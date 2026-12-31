@@ -13,6 +13,7 @@ function createMockElement(id = 'elem', tagName = 'div') {
   const children = [];
   const attrs = {};
   const listeners = {};
+  let innerHtmlValue = '';
   const el = {
     id,
     tagName: tagName.toUpperCase(),
@@ -33,7 +34,39 @@ function createMockElement(id = 'elem', tagName = 'div') {
       },
       contains: (c) => classes.has(c),
     },
-    innerHTML: '',
+    get innerHTML() {
+      return innerHtmlValue;
+    },
+    set innerHTML(val) {
+      innerHtmlValue = String(val || '');
+      if (el.id === 'modal-emoji-preview' && innerHtmlValue.includes('fa-emoji-preview-body')) {
+        children.length = 0;
+        el.firstElementChild = null;
+        const body = createMockElement('', 'div');
+        body.classList.add('fa-emoji-preview-body');
+        if (innerHtmlValue.includes('fa-emoji-preview-share')) {
+          const shareButton = createMockElement('', 'button');
+          shareButton.classList.add('fa-emoji-preview-share');
+          shareButton.setAttribute('type', 'button');
+          const shareAria = innerHtmlValue.match(
+            /class="[^"]*fa-emoji-preview-share[^"]*"[^>]*aria-label="([^"]+)"/
+          );
+          if (shareAria) shareButton.setAttribute('aria-label', shareAria[1]);
+          body.appendChild(shareButton);
+        }
+        if (innerHtmlValue.includes('fa-png-ready-badge')) {
+          const badgeButton = createMockElement('', 'button');
+          badgeButton.classList.add('fa-png-ready-badge');
+          badgeButton.setAttribute('type', 'button');
+          const badgeAria = innerHtmlValue.match(
+            /class="[^"]*fa-png-ready-badge[^"]*"[^>]*aria-label="([^"]+)"/
+          );
+          if (badgeAria) badgeButton.setAttribute('aria-label', badgeAria[1]);
+          body.appendChild(badgeButton);
+        }
+        el.appendChild(body);
+      }
+    },
     textContent: '',
     value: '',
     title: '',
@@ -68,6 +101,15 @@ function createMockElement(id = 'elem', tagName = 'div') {
         while (queue.length) {
           const node = queue.shift();
           if (node.id === targetId) return node;
+          if (Array.isArray(node.children)) queue.push(...node.children);
+        }
+      }
+      if (sel && sel.startsWith('.')) {
+        const targetClass = sel.slice(1);
+        const queue = [...children];
+        while (queue.length) {
+          const node = queue.shift();
+          if (node.classList && node.classList.contains(targetClass)) return node;
           if (Array.isArray(node.children)) queue.push(...node.children);
         }
       }
@@ -618,6 +660,8 @@ async function runAsyncModalTests() {
 
   const waBtn = env.mockWin.document.getElementById('modal-whatsapp-btn');
   const emojiPreview = env.mockWin.document.getElementById('modal-emoji-preview');
+  const emojiShareBtn = emojiPreview.querySelector('.fa-emoji-preview-share');
+  const pngReadyBadge = emojiPreview.querySelector('.fa-png-ready-badge');
   assert.strictEqual(
     typeof shareBtn.onclick,
     'function',
@@ -628,10 +672,34 @@ async function runAsyncModalTests() {
     'function',
     'FootyModal.show() must wire #modal-whatsapp-btn.onclick'
   );
-  assert.strictEqual(
+  assert.notStrictEqual(
     typeof emojiPreview.onclick,
     'function',
-    'FootyModal.show() must wire #modal-emoji-preview.onclick'
+    '#modal-emoji-preview container must not bind an onclick handler'
+  );
+  assert.strictEqual(
+    emojiShareBtn.tagName,
+    'BUTTON',
+    '.fa-emoji-preview-share must be a native button inside #modal-emoji-preview'
+  );
+  assert.strictEqual(
+    pngReadyBadge.tagName,
+    'BUTTON',
+    '.fa-png-ready-badge must be a native button inside #modal-emoji-preview'
+  );
+  assert.strictEqual(
+    emojiShareBtn.parentElement,
+    pngReadyBadge.parentElement,
+    '.fa-emoji-preview-share and .fa-png-ready-badge must be sibling buttons inside .fa-emoji-preview-body'
+  );
+  assert.ok(
+    emojiShareBtn.getAttribute('aria-label'),
+    '.fa-emoji-preview-share must expose a localized aria-label'
+  );
+  assert.strictEqual(
+    typeof emojiShareBtn.onclick,
+    'function',
+    'FootyModal.show() must wire .fa-emoji-preview-share.onclick'
   );
 
   // Click SHARE -> clipboard rejects -> falls back to document.execCommand('copy')
@@ -1502,9 +1570,20 @@ async function runAsyncModalTests() {
       return shareEvents[shareEvents.length - 1];
     };
 
-    // 1) #modal-emoji-preview
+    // 1) .fa-emoji-preview-share inside #modal-emoji-preview
+    assert.notStrictEqual(
+      typeof emojiPreviewS.onclick,
+      'function',
+      '#modal-emoji-preview must not have an onclick handler'
+    );
+    const emojiShareBtnS = emojiPreviewS.querySelector('.fa-emoji-preview-share');
+    assert.strictEqual(
+      emojiShareBtnS.tagName,
+      'BUTTON',
+      '.fa-emoji-preview-share must be a native button'
+    );
     envSurf.fetchCalls.length = 0;
-    emojiPreviewS.onclick();
+    emojiShareBtnS.onclick();
     await new Promise((resolve) => setImmediate(resolve));
     const emojiEv = getLastShareEvent();
     assert.strictEqual(emojiEv.method, 'clipboard');
