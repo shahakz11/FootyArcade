@@ -2915,6 +2915,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                 browser,
                 viewport={"width": 1280, "height": 900},
                 service_workers="block",
+                reduced_motion="reduce",
             )
             try:
                 ctx.add_init_script("\n".join(init_lines))
@@ -2938,7 +2939,11 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                     """() => {
                         const modal = document.querySelector('#fa-settings-modal');
                         if (!modal || modal.classList.contains('hidden')) return false;
-                        return parseFloat(getComputedStyle(modal).opacity) >= 0.99;
+                        const style = getComputedStyle(modal);
+                        if (style.position !== 'fixed') return false;
+                        const anims = typeof modal.getAnimations === 'function' ? modal.getAnimations() : [];
+                        if (anims.some((a) => a.playState === 'running')) return false;
+                        return parseFloat(style.opacity) >= 0.99;
                     }""",
                     timeout=2000,
                 )
@@ -2976,8 +2981,15 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                         const modal = document.querySelector('#fa-feedback-modal');
                         const card = modal && modal.querySelector('.fa-feedback-modal-card');
                         if (!modal || !card || modal.classList.contains('hidden')) return false;
+                        const mStyle = getComputedStyle(modal);
+                        if (mStyle.position !== 'fixed') return false;
+                        const anims = [
+                            ...(typeof modal.getAnimations === 'function' ? modal.getAnimations() : []),
+                            ...(typeof card.getAnimations === 'function' ? card.getAnimations() : []),
+                        ];
+                        if (anims.some((a) => a.playState === 'running')) return false;
                         return (
-                            parseFloat(getComputedStyle(modal).opacity) >= 0.99 &&
+                            parseFloat(mStyle.opacity) >= 0.99 &&
                             parseFloat(getComputedStyle(card).opacity) >= 0.99
                         );
                     }""",
