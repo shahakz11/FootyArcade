@@ -1414,12 +1414,17 @@ FootyUI.bootGamePermalink(
       if (hintBtn) hintBtn.classList.add('hidden');
       if (revealBtn) revealBtn.classList.add('hidden');
 
-      nameEl.textContent = name;
-      nameEl.classList.remove('text-on-surface-variant');
-
       // Find detail if available
       const details = puzzleData.answer_details || [];
       const pDetail = details.find((d) => norm(d.name) === norm(name)) || {};
+      const resolvedPid = validPlayerIds[index] ?? pDetail.player_id ?? null;
+
+      if (typeof FootyUI !== 'undefined' && typeof FootyUI.renderPlayerProfileLink === 'function') {
+        nameEl.innerHTML = FootyUI.renderPlayerProfileLink(name, resolvedPid);
+      } else {
+        nameEl.textContent = name;
+      }
+      nameEl.classList.remove('text-on-surface-variant');
       let nat = pDetail.nationality || '';
       let pos = pDetail.position || '';
 
