@@ -425,6 +425,47 @@ class TestTikTokUploader(unittest.TestCase):
         self.assertTrue(posted_es)
         self.assertEqual(pub_es, "pub_es")
 
+    def test_exchange_default_scopes_include_display_api(self):
+        from scripts.exchange_tiktok_token import DEFAULT_SCOPES, generate_auth_url
+
+        scopes = set(DEFAULT_SCOPES.split(","))
+        for required in (
+            "user.info.basic",
+            "user.info.stats",
+            "video.list",
+            "video.upload",
+            "video.publish",
+        ):
+            self.assertIn(required, scopes)
+
+        url = generate_auth_url("client_123", "https://playmaker.best/", state="state_abc")
+        self.assertIn("user.info.stats", url)
+        self.assertIn("video.list", url)
+
+    @patch("scripts.tiktok_uploader.save_config")
+    @patch("urllib.request.urlopen")
+    def test_refresh_access_token_persists_scope(self, mock_urlopen, mock_save_config):
+        mock_resp_data = {
+            "data": {
+                "access_token": "act.new_scoped_token",
+                "refresh_token": "rft.new_scoped_refresh",
+                "open_id": "test_open_id_12345",
+                "scope": "user.info.basic,user.info.stats,video.list,video.upload,video.publish",
+                "expires_in": 86400,
+                "refresh_expires_in": 31536000,
+            }
+        }
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = json.dumps(mock_resp_data).encode("utf-8")
+        mock_urlopen.return_value.__enter__.return_value = mock_resp
+
+        updated = refresh_access_token(self.mock_config.copy())
+        self.assertEqual(
+            updated["scope"],
+            "user.info.basic,user.info.stats,video.list,video.upload,video.publish",
+        )
+        mock_save_config.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -149,6 +149,8 @@ def refresh_access_token(config=None):
         config["refresh_token"] = token_data["refresh_token"]
     if token_data.get("open_id"):
         config["open_id"] = token_data["open_id"]
+    if token_data.get("scope"):
+        config["scope"] = token_data["scope"]
 
     config["expires_at"] = now_ts + int(expires_in)
     config["refresh_expires_at"] = now_ts + int(refresh_expires_in)

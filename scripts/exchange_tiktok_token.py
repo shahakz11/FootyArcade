@@ -3,7 +3,7 @@
 scripts/exchange_tiktok_token.py
 
 Interactive helper CLI to guide TikTok OAuth 2.0 Authorization Code exchange.
-1. Generates the authorization URL to grant permissions (video.upload, video.publish, user.info.basic).
+1. Generates the authorization URL to grant permissions (user.info.basic, user.info.stats, video.list, video.upload, video.publish).
 2. Prompts the user or accepts the authorization `code` via CLI argument.
 3. Exchanges authorization code for long-lived access_token and refresh_token.
 4. Saves tokens directly into private/tiktok_config.json.
@@ -28,7 +28,7 @@ sys.path.insert(0, BASE_DIR)
 PRIVATE_DIR = os.path.join(BASE_DIR, "private")
 CONFIG_FILE = os.path.join(PRIVATE_DIR, "tiktok_config.json")
 
-DEFAULT_SCOPES = "user.info.basic,video.upload,video.publish"
+DEFAULT_SCOPES = "user.info.basic,user.info.stats,video.list,video.upload,video.publish"
 
 
 def load_or_init_config():
@@ -123,6 +123,7 @@ def exchange_code_for_tokens(client_key, client_secret, code, redirect_uri):
         "access_token": access_token,
         "refresh_token": token_data.get("refresh_token", ""),
         "open_id": token_data.get("open_id", ""),
+        "scope": token_data.get("scope", ""),
         "expires_at": now_ts + int(expires_in),
         "refresh_expires_at": now_ts + int(refresh_expires_in),
     }
@@ -144,6 +145,12 @@ def main():
     parser.add_argument("--client-key", type=str, help="TikTok App Client Key")
     parser.add_argument(
         "--redirect-uri", type=str, help="Redirect URI configured in TikTok Developer Portal"
+    )
+    parser.add_argument(
+        "--scopes",
+        type=str,
+        default=DEFAULT_SCOPES,
+        help=f"Comma-separated TikTok OAuth scopes (default: {DEFAULT_SCOPES})",
     )
 
     args = parser.parse_args()
@@ -171,7 +178,9 @@ def main():
 
     if not code:
         expected_state = secrets.token_urlsafe(32)
-        auth_url = generate_auth_url(client_key, redirect_uri, state=expected_state)
+        auth_url = generate_auth_url(
+            client_key, redirect_uri, scopes=args.scopes, state=expected_state
+        )
         print("\n" + "=" * 70)
         print("              🔗 TIKTOK OAUTH AUTHORIZATION STEP")
         print("=" * 70)

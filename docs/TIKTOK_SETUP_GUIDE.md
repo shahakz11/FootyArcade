@@ -124,6 +124,8 @@ Under your app's **Login Kit** settings:
 In the **Permissions** tab for Login Kit and Content Posting API, toggle or request the following scopes:
 
 - [x] `user.info.basic`: Read basic user profile info (avatar, nickname, open_id).
+- [x] `user.info.stats`: Read creator profile statistics (follower count, following count, total likes, video count) via Display API (`get_tiktok_profile_stats`).
+- [x] `video.list`: List the creator's public videos and performance metrics (views, likes, comments, shares) via Display API (`list_tiktok_videos`).
 - [x] `video.publish`: Direct publishing of videos to user profile (public feed).
 - [x] `video.upload`: Upload video drafts directly to the creator's inbox on mobile.
 
@@ -215,11 +217,11 @@ python3 scripts/exchange_tiktok_token.py
 ```
 
 The script will:
-1. Construct the authorization URL with the correct scopes (`user.info.basic,video.publish,video.upload`).
+1. Construct the authorization URL with the correct scopes (`user.info.basic,user.info.stats,video.list,video.upload,video.publish`).
 2. Start a temporary local listener on `http://localhost:8080/callback`.
 3. Print the URL for you to open in your browser:
    ```text
-   https://www.tiktok.com/v2/auth/authorize/?client_key=YOUR_KEY&scope=user.info.basic,video.publish,video.upload&response_type=code&redirect_uri=http%3A%2F%2Flocalhost%3A8080%2Fcallback&state=playmaker_oauth
+   https://www.tiktok.com/v2/auth/authorize/?client_key=YOUR_KEY&scope=user.info.basic,user.info.stats,video.list,video.upload,video.publish&response_type=code&redirect_uri=http%3A%2F%2Flocalhost%3A8080%2Fcallback&state=playmaker_oauth
    ```
 4. In your browser:
    - Ensure you are logged in as `@playmaker.best`.
@@ -309,7 +311,7 @@ To enable headless cloud execution via GitHub Actions or remote cron jobs withou
    ```bash
    python3 scripts/sync_secrets_to_github.py
    ```
-   This automatically reads `private/tiktok_config.json` and updates the `TIKTOK_CONFIG_JSON` secret in your GitHub repository via the `gh` CLI.
+   This automatically reads `private/tiktok_config.json` and updates the `TIKTOK_CONFIG` secret in your GitHub repository via the `gh` CLI.
 
 ---
 
