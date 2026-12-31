@@ -33866,6 +33866,80 @@
         }
         return el;
       };
+      const isMobileModalViewport = () => {
+        if (typeof window === 'undefined') return false;
+        if (typeof window.matchMedia === 'function') {
+          try {
+            return Boolean(window.matchMedia('(max-width: 639px)')?.matches);
+          } catch (_) {}
+        }
+        return (
+          typeof window.innerWidth === 'number' && window.innerWidth > 0 && window.innerWidth <= 639
+        );
+      };
+      const secondarySummaryLabel = () =>
+        _mPick(
+          lang,
+          'More: Archive, Challenge & Standings',
+          'Más: Archivo, Reto y Clasificación',
+          'Mais: Arquivo, Desafio e Classificação'
+        );
+      const ensureSecondaryDrawer = () => {
+        if (!modalCard || typeof document.createElement !== 'function') {
+          return { drawer: null, summary: null, body: null };
+        }
+        let drawer = $id('fa-modal-secondary-drawer');
+        if (!drawer) {
+          drawer = $el('details');
+          drawer.id = 'fa-modal-secondary-drawer';
+          drawer.className = 'fa-modal-secondary-drawer';
+          modalCard.appendChild?.(drawer);
+        }
+        let summary = $id('fa-modal-secondary-summary');
+        if (!summary) {
+          summary = $el('summary');
+          summary.id = 'fa-modal-secondary-summary';
+          summary.className = 'fa-modal-secondary-summary';
+          if (drawer.insertBefore && drawer.firstElementChild) {
+            drawer.insertBefore(summary, drawer.firstElementChild);
+          } else {
+            drawer.appendChild?.(summary);
+          }
+        }
+        summary.innerHTML =
+          `<span class="fa-modal-secondary-summary-label">${escapeStatsHtml(secondarySummaryLabel())}</span>` +
+          `<span class="fa-modal-secondary-chevron" aria-hidden="true">${faIconSvg('M6 9l6 6 6-6', 18)}</span>`;
+        let body = $id('fa-modal-secondary-body');
+        if (!body) {
+          body = $el('div');
+          body.id = 'fa-modal-secondary-body';
+          body.className = 'fa-modal-secondary-body';
+          drawer.appendChild?.(body);
+        }
+        return { drawer, summary, body };
+      };
+      const setSecondaryDrawerOpen = (isOpen) => {
+        const { drawer } = ensureSecondaryDrawer();
+        if (!drawer) return;
+        drawer.open = Boolean(isOpen);
+        if (isOpen) drawer.setAttribute?.('open', '');
+        else drawer.removeAttribute?.('open');
+      };
+      const placeInSecondaryDrawer = (node, { prepend = false } = {}) => {
+        if (!node || !modalCard) return;
+        const { body } = ensureSecondaryDrawer();
+        if (!body || node === body || node === modalCard) return;
+        if (
+          prepend &&
+          body.insertBefore &&
+          body.firstElementChild &&
+          body.firstElementChild !== node
+        ) {
+          body.insertBefore(node, body.firstElementChild);
+        } else {
+          body.appendChild?.(node);
+        }
+      };
 
       modalCard?.classList?.[isWin ? 'add' : 'remove']?.('is-win');
       modalCard?.classList?.[isWin && suppressMotion ? 'add' : 'remove']?.('is-win-static');
@@ -34481,18 +34555,20 @@
         emojiPreviewEl = $el('div');
         emojiPreviewEl.id = 'modal-emoji-preview';
         emojiPreviewEl.className =
-          'w-full py-2.5 px-3 bg-black/40 border border-white/10 rounded-xl my-2 text-center font-mono text-sm sm:text-base tracking-widest leading-normal text-white select-all cursor-pointer hover:border-accent/40 transition-all';
-
-        if (inCard(bitWrapper)) {
-          modalCard.insertBefore(emojiPreviewEl, bitWrapper);
-        } else {
+          'fa-modal-emoji-preview w-full py-2 px-3 bg-black/40 border border-white/10 rounded-xl text-center font-mono text-sm sm:text-base tracking-widest leading-normal text-white select-all cursor-pointer hover:border-accent/40 transition-all';
+      }
+      if (emojiPreviewEl && modalCard) {
+        emojiPreviewEl.classList?.add?.('fa-modal-emoji-preview');
+        if (inCard(statsBox)) {
+          placeAfter(modalCard, emojiPreviewEl, statsBox);
+        } else if (!inCard(emojiPreviewEl)) {
           const actionGroup =
             modal.querySelector('#modal-share-btn')?.parentElement ||
             modal.querySelector('.flex.gap-3.pt-1');
-          if (actionGroup) {
+          if (inCard(actionGroup)) {
             modalCard.insertBefore(emojiPreviewEl, actionGroup);
           } else {
-            modalCard.appendChild(emojiPreviewEl);
+            modalCard.appendChild?.(emojiPreviewEl);
           }
         }
       }
@@ -34595,11 +34671,21 @@
           return b;
         };
 
+        if (!imageBtn) {
+          imageBtn = makeActionBtn(
+            'modal-image-btn',
+            'bg-[#1c2026] border border-accent/50 text-white hover:bg-[#252a32]',
+            shareBtn
+          );
+        }
+        imageBtn.innerHTML = imageHtml;
+        imageBtn.disabled = false;
+
         if (!copyBtn) {
           copyBtn = makeActionBtn(
             'modal-copy-btn',
             'bg-[#1c2026] border border-white/10 text-white hover:bg-[#252a32]',
-            shareBtn
+            imageBtn
           );
         }
         copyBtn.classList?.remove?.('is-copied');
@@ -34626,17 +34712,17 @@
         xBtn.innerHTML = xHtml;
         xBtn.removeAttribute?.('aria-label');
 
-        if (!imageBtn) {
-          imageBtn = makeActionBtn(
-            'modal-image-btn',
-            'bg-[#1c2026] border border-accent/50 text-white hover:bg-[#252a32]',
-            xBtn
-          );
+        // Keep DOM / keyboard focus order aligned with 2-row visual grid:
+        // Row 1: SHARE | IMAGE — Row 2: COPY | WHATSAPP | POST ON X
+        if (shareActionRow.appendChild) {
+          [shareBtn, imageBtn, copyBtn, waBtn, xBtn].forEach((btn) => {
+            if (btn && btn.parentElement === shareActionRow) {
+              shareActionRow.appendChild(btn);
+            }
+          });
         }
-        imageBtn.innerHTML = imageHtml;
-        imageBtn.disabled = false;
 
-        // Keep #modal-close-btn2 cleanly separated below #bit-wrapper so share actions stay a 3-button row
+        // Keep #modal-close-btn2 cleanly separated at bottom outside the secondary drawer
         const closeBtn2 = $id('modal-close-btn2');
         if (closeBtn2?.parentElement === shareActionRow && modalCard?.appendChild) {
           ensureBox('fa-modal-close-row', 'fa-modal-close-row').appendChild?.(closeBtn2);
@@ -34647,24 +34733,13 @@
 
         // Optional Display Name input stored in localStorage for outgoing challenge links
         if (modalCard && typeof document.createElement === 'function') {
-          const nameAnchor = inCard(bitWrapper) ? bitWrapper : null;
-          const nameWrap = ensureBox(
-            'fa-challenge-name-wrap',
-            'fa-challenge-name-wrap',
-            nameAnchor
-          );
+          const nameWrap = ensureBox('fa-challenge-name-wrap', 'fa-challenge-name-wrap');
           const nameLabel = uiT('challenge_name_label', 'Your name');
           const namePlaceholder = uiT('challenge_name_placeholder', 'Optional (max 16)');
           nameWrap.innerHTML =
             `<label for="fa-challenge-name-input" class="fa-challenge-name-label">${escapeStatsHtml(nameLabel)}</label>` +
             `<input id="fa-challenge-name-input" type="text" maxlength="16" autocomplete="nickname" placeholder="${escapeStatsHtml(namePlaceholder)}" />`;
-          if (modalCard.insertBefore) {
-            if (inCard(emojiPreviewEl)) {
-              modalCard.insertBefore(nameWrap, emojiPreviewEl.nextSibling || null);
-            } else if (inCard(bitWrapper)) {
-              modalCard.insertBefore(nameWrap, bitWrapper);
-            }
-          }
+          placeInSecondaryDrawer(nameWrap);
           const nameInput = qId(nameWrap, 'fa-challenge-name-input');
           if (nameInput) {
             const syncApi = window.FootyUI?._challengeApi;
@@ -34898,19 +34973,12 @@
             resolvedPuzzleNum,
             meta.leagueSlug
           );
-          const ocEl = ensureBox(
-            'fa-modal-open-challenge',
-            'fa-modal-open-challenge',
-            inCard(bitWrapper)
-              ? bitWrapper
-              : inCard(shareActionRow)
-                ? shareActionRow.nextSibling || null
-                : null
-          );
-          if (modalCard.insertBefore && inCard(shareActionRow)) {
-            modalCard.insertBefore(ocEl, shareActionRow.nextSibling || null);
-          }
+          const ocEl = ensureBox('fa-modal-open-challenge', 'fa-modal-open-challenge');
+          placeInSecondaryDrawer(ocEl);
           ocEl.classList?.remove('hidden');
+          if (activeOc) {
+            setSecondaryDrawerOpen(true);
+          }
 
           const drawActiveCard = (challenge, syncResult = null, cardOpts = {}) => {
             const ranked = challengeApi.rankOpenChallengeEntries(
@@ -35498,14 +35566,9 @@
           if (!lbEl && typeof document !== 'undefined') {
             lbEl = $el('div');
             lbEl.id = 'fa-modal-daily-lb';
-            const ocNode = modal.querySelector?.('#fa-modal-open-challenge');
-            if (ocNode?.parentNode) {
-              ocNode.parentNode.insertBefore(lbEl, ocNode.nextSibling || null);
-            } else {
-              const panel =
-                modal.querySelector?.('.fa-modal-panel') || modal.firstElementChild || modal;
-              panel.appendChild(lbEl);
-            }
+            placeInSecondaryDrawer(lbEl);
+          } else if (lbEl) {
+            placeInSecondaryDrawer(lbEl);
           }
           if (lbEl) {
             const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
@@ -35985,11 +36048,16 @@
       );
 
       // Daily Progress Bar + Primary Next-Game CTA (or League Pack Progress + Next League Puzzle CTA)
-      // Always anchored directly after statsBox so CTA stays above the mobile fold on all 12 modes
+      // Anchored directly after #modal-emoji-preview (or statsBox fallback) so Share Card + Share Bar + CTA stay above the fold
       try {
         clearDailyCountdown();
         if (modal && modalCard && typeof document.createElement === 'function') {
-          const actionAnchor = statsBox && inCard(statsBox) ? statsBox : null;
+          const actionAnchor =
+            emojiPreviewEl && inCard(emojiPreviewEl)
+              ? emojiPreviewEl
+              : statsBox && inCard(statsBox)
+                ? statsBox
+                : null;
           let actionZone = $id('fa-modal-action-zone');
           if (!actionZone) {
             actionZone = $el('section');
@@ -36021,11 +36089,7 @@
           if (actionAnchor) {
             placeAfter(modalCard, actionZone, actionAnchor);
           } else if (!inCard(actionZone)) {
-            const fallbackBefore = inCard(emojiPreviewEl)
-              ? emojiPreviewEl
-              : inCard(shareActionRow)
-                ? shareActionRow
-                : null;
+            const fallbackBefore = inCard(shareActionRow) ? shareActionRow : null;
             if (modalCard.insertBefore && fallbackBefore) {
               modalCard.insertBefore(actionZone, fallbackBefore);
             } else {
@@ -36124,14 +36188,6 @@
             milestoneEl.remove?.();
           }
 
-          let ctaWrap = $id('fa-modal-next-game-wrap');
-          if (!ctaWrap) {
-            ctaWrap = $el('div');
-            ctaWrap.id = 'fa-modal-next-game-wrap';
-            ctaWrap.className = 'fa-modal-next-cta-wrap';
-          }
-          actionZone.appendChild?.(ctaWrap);
-
           if (
             shareActionRow &&
             shareActionRow !== actionZone &&
@@ -36141,6 +36197,14 @@
             actionZone.appendChild?.(shareActionRow);
           }
 
+          let ctaWrap = $id('fa-modal-next-game-wrap');
+          if (!ctaWrap) {
+            ctaWrap = $el('div');
+            ctaWrap.id = 'fa-modal-next-game-wrap';
+            ctaWrap.className = 'fa-modal-next-cta-wrap';
+          }
+          actionZone.appendChild?.(ctaWrap);
+
           let progressEl = $id('fa-modal-daily-progress');
           if (!progressEl) {
             progressEl = $el('div');
@@ -36149,25 +36213,14 @@
           }
           actionZone.appendChild?.(progressEl);
 
-          // Keep arcade streak row, rarity breakdown, async community benchmark, and GIF strictly below the action zone
+          // Keep rarity breakdown, async community benchmark, GIF, and collapsible secondary drawer below action zone,
+          // with #fa-modal-close-row preserved cleanly at the bottom outside the drawer.
+          const { drawer: secondaryDrawer, body: secondaryBody } = ensureSecondaryDrawer();
           if (inCard(actionZone)) {
             let cursor = actionZone;
-            const arcadeRowNode = $id('modal-arcade-streak-row');
-            if (arcadeRowNode && arcadeRowNode !== modalCard) {
-              placeAfter(modalCard, arcadeRowNode, cursor);
-              cursor = arcadeRowNode;
-            }
             if (rarityRow && rarityRow !== modalCard && !rarityRow.classList?.contains('hidden')) {
               placeAfter(modalCard, rarityRow, cursor);
               cursor = rarityRow;
-            }
-            if (
-              timelineBox &&
-              timelineBox !== modalCard &&
-              !timelineBox.classList?.contains('hidden')
-            ) {
-              placeAfter(modalCard, timelineBox, cursor);
-              cursor = timelineBox;
             }
             if (benchBox && benchBox !== modalCard) {
               placeAfter(modalCard, benchBox, cursor);
@@ -36175,8 +36228,39 @@
             }
             if (gifContainer && gifContainer !== modalCard) {
               placeAfter(modalCard, gifContainer, cursor);
+              cursor = gifContainer;
+            }
+            if (secondaryDrawer && secondaryDrawer !== modalCard) {
+              placeAfter(modalCard, secondaryDrawer, cursor);
+              cursor = secondaryDrawer;
+            }
+            const closeRowNode = $id('fa-modal-close-row');
+            if (closeRowNode && closeRowNode !== modalCard) {
+              placeAfter(modalCard, closeRowNode, cursor);
             }
           }
+          if (secondaryBody) {
+            const arcadeRowNode = $id('modal-arcade-streak-row');
+            const nameWrapNode = $id('fa-challenge-name-wrap');
+            const ocNode = $id('fa-modal-open-challenge');
+            const lbNode = $id('fa-modal-daily-lb');
+            [arcadeRowNode, timelineBox, nameWrapNode, bitWrapper, ocNode, lbNode].forEach(
+              (node) => {
+                if (node && node !== modalCard && node !== secondaryBody) {
+                  secondaryBody.appendChild?.(node);
+                }
+              }
+            );
+          }
+          const hasActiveOpenChallenge = Boolean(
+            runtimeState.activeOpenChallenge ||
+            window.FootyUI?._challengeApi?.getActiveOpenChallenge?.(
+              activeGameId,
+              resolvedPuzzleNum,
+              meta.leagueSlug
+            )
+          );
+          setSecondaryDrawerOpen(hasActiveOpenChallenge);
 
           const renderBar = (label, rightHtml, ariaLabel, max, val, pct) =>
             `<div class="fa-modal-daily-progress-header"><span class="fa-modal-daily-progress-count">${label}</span>` +
@@ -36334,10 +36418,20 @@
               // On 12/12 Daily Sweep (non-archive), elevate the sweep banner + scorecard share CTAs
               // above the single-game share buttons so both stay above the fold on mobile.
               if (showSweepShareCtas) {
-                if (actionZone.insertBefore && ctaWrap.parentElement === actionZone) {
+                if (
+                  actionZone.insertBefore &&
+                  shareActionRow &&
+                  shareActionRow.parentElement === actionZone
+                ) {
+                  actionZone.insertBefore(progressEl, shareActionRow);
+                  actionZone.insertBefore(ctaWrap, shareActionRow);
+                } else if (actionZone.insertBefore && ctaWrap.parentElement === actionZone) {
                   actionZone.insertBefore(progressEl, ctaWrap);
                 }
               } else if (actionZone.appendChild) {
+                if (shareActionRow && shareActionRow.parentElement === actionZone) {
+                  actionZone.appendChild(ctaWrap);
+                }
                 actionZone.appendChild(progressEl);
               }
 
@@ -36481,6 +36575,15 @@
                     `</div>`
                   : '';
 
+                const moveQuickPicksToDrawer = Boolean(
+                  quickPicksHtml && isMobileModalViewport() && secondaryBody
+                );
+                const existingDrawerQuickPicks = $id('fa-modal-quick-picks-drawer-wrap');
+                if (existingDrawerQuickPicks) {
+                  existingDrawerQuickPicks.innerHTML = '';
+                  existingDrawerQuickPicks.classList?.add?.('hidden');
+                }
+
                 ctaWrap.innerHTML =
                   renderCta(
                     'fa-modal-next-game-cta',
@@ -36488,7 +36591,22 @@
                     `data-game-id="${dailyCta.gameId}" data-cta-slot="primary" data-pick-rank="1" data-target-status="${primaryStatus}"${dailyCta.isResume ? ' data-cta-mode="resume"' : ''}`,
                     dailyCta.title,
                     dailyCta.pill
-                  ) + quickPicksHtml;
+                  ) + (moveQuickPicksToDrawer ? '' : quickPicksHtml);
+
+                let quickPicksHost = ctaWrap;
+                if (moveQuickPicksToDrawer) {
+                  let drawerQpWrap = existingDrawerQuickPicks;
+                  if (!drawerQpWrap) {
+                    drawerQpWrap = $el('div');
+                    drawerQpWrap.id = 'fa-modal-quick-picks-drawer-wrap';
+                    drawerQpWrap.className = 'fa-modal-quick-picks-drawer-wrap';
+                  }
+                  drawerQpWrap.classList?.remove?.('hidden');
+                  drawerQpWrap.innerHTML = quickPicksHtml;
+                  placeInSecondaryDrawer(drawerQpWrap, { prepend: true });
+                  quickPicksHost = drawerQpWrap;
+                }
+
                 bindDailyCta('fa-modal-next-game-cta', 'next_game_cta_click', dailyCta.gameId, {
                   cta_slot: 'primary',
                   pick_rank: 1,
@@ -36496,11 +36614,19 @@
                 });
                 quickPicks.forEach((chip, idx) => {
                   const pickRank = idx + 2;
-                  bindDailyCta(`fa-modal-quick-pick-${pickRank}`, 'next_game_cta_click', chip.id, {
-                    cta_slot: 'quick_pick',
-                    pick_rank: pickRank,
-                    target_status: chip.status || 'unplayed',
-                  });
+                  qId(quickPicksHost, `fa-modal-quick-pick-${pickRank}`)?.addEventListener?.(
+                    'click',
+                    () =>
+                      trackEvent('next_game_cta_click', {
+                        from_game: activeGameId || 'unknown',
+                        to_game: chip.id,
+                        daily_completed: snapshot.completed,
+                        locale: snapshot.locale,
+                        cta_slot: 'quick_pick',
+                        pick_rank: pickRank,
+                        target_status: chip.status || 'unplayed',
+                      })
+                  );
                 });
               } else if (
                 dailyCta &&

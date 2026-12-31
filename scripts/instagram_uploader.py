@@ -146,17 +146,32 @@ def _detect_instagram_post_lang(caption=""):
 
 
 def build_instagram_caption(
-    game_id="top_transfers", target_name="", matchday_context=None, date_str=None, lang="en"
+    game_id="top_transfers",
+    target_name="",
+    matchday_context=None,
+    date_str=None,
+    lang="en",
+    puzzle_date=None,
+    context_date=None,
+    explicit_day=None,
 ):
     """Generates an engaging, high-converting caption with hashtags for Instagram Reels, gating matchday context on relevance."""
     norm_lang = _normalize_lang(lang)
     if matchday_context is None:
         matchday_context = load_matchday_context_for_date(date_str)
 
+    effective_context_date = context_date if context_date is not None else date_str
     try:
         from scripts.youtube_uploader import is_puzzle_context_matched
 
-        is_matched = is_puzzle_context_matched(game_id, target_name, matchday_context)
+        is_matched = is_puzzle_context_matched(
+            game_id,
+            target_name,
+            matchday_context,
+            puzzle_date=puzzle_date,
+            context_date=effective_context_date,
+            explicit_day=explicit_day,
+        )
     except Exception:
         is_matched = bool(matchday_context)
 

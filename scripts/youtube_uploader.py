@@ -19,9 +19,10 @@ try:
     from scripts.social_uploader_utils import (
         GAME_DEDUP_PATTERNS,
         PLAYMAKER_TZ,
+        build_matchday_youtube_title,
+        fit_youtube_title,
         load_matchday_context_for_date,
         normalize_lang as _normalize_lang,
-        resolve_matchday_hook,
         to_playmaker_date_str as _to_playmaker_date_str,
     )
 except ImportError:
@@ -29,9 +30,10 @@ except ImportError:
     from social_uploader_utils import (
         GAME_DEDUP_PATTERNS,
         PLAYMAKER_TZ,
+        build_matchday_youtube_title,
+        fit_youtube_title,
         load_matchday_context_for_date,
         normalize_lang as _normalize_lang,
-        resolve_matchday_hook,
         to_playmaker_date_str as _to_playmaker_date_str,
     )
 
@@ -202,13 +204,61 @@ def _club_names_match(name1, name2):
     return False
 
 
-def is_puzzle_context_matched(game_id, target_name="", matchday_context=None):
+def _normalize_date_str(value):
+    """Normalizes a date, datetime, or ISO string into a YYYY-MM-DD string."""
+    if value is None:
+        return ""
+    if isinstance(value, datetime.datetime):
+        return value.date().isoformat()
+    if isinstance(value, datetime.date):
+        return value.isoformat()
+    return str(value).strip()[:10]
+
+
+def _is_explicit_day_scheduled_for_context(game_id, explicit_day, context_date):
+    """Returns True only when explicit_day matches the scheduled matchday puzzle for (game_id, context_date)."""
+    if explicit_day is None or not context_date:
+        return False
+    try:
+        day_int = int(explicit_day)
+    except (TypeError, ValueError):
+        return False
+    ctx_date_str = _normalize_date_str(context_date)
+    if not ctx_date_str:
+        return False
+    try:
+        from scripts.schedule_resolver import resolve_game_puzzle_ids
+    except ImportError:
+        try:
+            from schedule_resolver import resolve_game_puzzle_ids
+        except ImportError:
+            return False
+    try:
+        chrono_pnum, content_id = resolve_game_puzzle_ids(game_id, target_date=ctx_date_str)
+    except Exception:
+        return False
+    return day_int in {p for p in (chrono_pnum, content_id) if p is not None}
+
+
+def is_puzzle_context_matched(
+    game_id,
+    target_name="",
+    matchday_context=None,
+    puzzle_date=None,
+    context_date=None,
+    explicit_day=None,
+):
     """
     Determines whether a specific puzzle/game matches the active matchday context.
-    Prevents attaching irrelevant matchday clash hooks or rival hashtags to unrelated puzzles.
+    Prevents attaching irrelevant matchday clash hooks or rival hashtags to unrelated puzzles,
+    N-2 delayed puzzles, or unverified --day overrides.
     """
     if not matchday_context or not isinstance(matchday_context, dict):
         return False
+
+    if puzzle_date is not None and context_date is not None:
+        if _normalize_date_str(puzzle_date) != _normalize_date_str(context_date):
+            return False
 
     target = (target_name or "").strip()
 
@@ -265,8 +315,13 @@ def is_puzzle_context_matched(game_id, target_name="", matchday_context=None):
         return False
 
     # 3. Player-based or other games: strictly False unless explicitly flagged in context
+    #    and (when explicit_day is set) verified against the scheduled matchday puzzle ID.
     explicit_games = matchday_context.get("context_matched_games", [])
     if game_id in explicit_games:
+        if explicit_day is not None and not _is_explicit_day_scheduled_for_context(
+            game_id, explicit_day, context_date
+        ):
+            return False
         return True
 
     return False
@@ -309,21 +364,34 @@ def _detect_youtube_video_lang(title="", description=""):
 
 
 def build_default_metadata(
-    game_id="top_transfers", target_name="", matchday_context=None, date_str=None, lang="en"
+    game_id="top_transfers",
+    target_name="",
+    matchday_context=None,
+    date_str=None,
+    lang="en",
+    puzzle_date=None,
+    context_date=None,
+    explicit_day=None,
 ):
     """Generates high-converting title, description, and tags for Shorts, gating matchday context on relevance."""
     norm_lang = _normalize_lang(lang)
     if matchday_context is None:
         matchday_context = load_matchday_context_for_date(date_str)
 
-    is_matched = is_puzzle_context_matched(game_id, target_name, matchday_context)
+    effective_context_date = context_date if context_date is not None else date_str
+    is_matched = is_puzzle_context_matched(
+        game_id,
+        target_name,
+        matchday_context,
+        puzzle_date=puzzle_date,
+        context_date=effective_context_date,
+        explicit_day=explicit_day,
+    )
 
-    hook_prefix = ""
     extra_desc = ""
     extra_tags = []
 
     if is_matched and matchday_context:
-        hook_prefix = f"{resolve_matchday_hook(matchday_context, lang=norm_lang)} "
         clash_name = matchday_context.get("clash_name", "")
         comp = matchday_context.get("competition", "")
         if norm_lang == "es":
@@ -351,19 +419,26 @@ def build_default_metadata(
 
     if norm_lang == "pt":
         game_titles_pt = {
-            "top_transfers": f"{hook_prefix}Adivinhe as maiores contratações de {target_name or 'este clube'}! ⚽ #Shorts",
-            "transfer_destination": f"{hook_prefix}Adivinhe a carreira do jogador misterioso ao contrário! ⚽ #Shorts",
-            "career_flight": f"{hook_prefix}Mapa de voos de {target_name or 'este craque'}! ✈️🌍 Onde jogou? #Shorts",
-            "player_chain": f"{hook_prefix}Consegue completar esta corrente de companheiros? ⚽ #Shorts",
-            "club_connect": f"{hook_prefix}Para qual clube todos esses jogadores foram? ⚽ #Shorts",
-            "top_scorers": f"{hook_prefix}Quem fez mais gols em {target_name or 'esta temporada'}? ⚽ #Shorts",
-            "passport_fc": f"{hook_prefix}Consegue completar o passaporte de clubes de {target_name or 'hoje'}? ✈️ #Shorts",
-            "linem_up": f"{hook_prefix}{target_name or 'Jogo Icônico'}: Quem foi MELHOR no auge? ⚔️ #Shorts",
-            "played_with": f"{hook_prefix}Quem sou eu? 5 companheiros de equipe ⚽ #Shorts",
-            "this_and_that": f"{hook_prefix}Adivinhe qual jogador jogou nos DOIS clubes! ⚽ #Shorts",
+            "top_transfers": f"Adivinhe as maiores contratações de {target_name or 'este clube'}! ⚽ #Shorts",
+            "transfer_destination": "Adivinhe a carreira do jogador misterioso ao contrário! ⚽ #Shorts",
+            "career_flight": f"Mapa de voos de {target_name or 'este craque'}! ✈️🌍 Onde jogou? #Shorts",
+            "player_chain": "Consegue completar esta corrente de companheiros? ⚽ #Shorts",
+            "club_connect": "Para qual clube todos esses jogadores foram? ⚽ #Shorts",
+            "top_scorers": f"Quem fez mais gols em {target_name or 'esta temporada'}? ⚽ #Shorts",
+            "passport_fc": f"Consegue completar o passaporte de clubes de {target_name or 'hoje'}? ✈️ #Shorts",
+            "linem_up": f"{target_name or 'Jogo Icônico'}: Quem foi MELHOR no auge? ⚔️ #Shorts",
+            "played_with": "Quem sou eu? 5 companheiros de equipe ⚽ #Shorts",
+            "this_and_that": "Adivinhe qual jogador jogou nos DOIS clubes! ⚽ #Shorts",
         }
-        title = game_titles_pt.get(
-            game_id, f"{hook_prefix}Quiz diário de futebol! Quantos você acerta? ⚽ #Shorts"
+        base_title = game_titles_pt.get(
+            game_id, "Quiz diário de futebol! Quantos você acerta? ⚽ #Shorts"
+        )
+        title = (
+            build_matchday_youtube_title(
+                base_title, matchday_context=matchday_context, lang=norm_lang, max_len=100
+            )
+            if is_matched and matchday_context
+            else fit_youtube_title(base_title, max_len=100)
         )
         description = (
             f"{extra_desc}"
@@ -390,19 +465,26 @@ def build_default_metadata(
 
     if norm_lang == "es":
         game_titles_es = {
-            "top_transfers": f"{hook_prefix}¿Adivinas los fichajes récord de {target_name or 'este club'}? ⚽ #Shorts",
-            "transfer_destination": f"{hook_prefix}¡Adivina la carrera del jugador misterioso al revés! ⚽ #Shorts",
-            "career_flight": f"{hook_prefix}¡Mapa de vuelos de {target_name or 'esta estrella'}! ✈️🌍 ¿Dónde jugó? #Shorts",
-            "player_chain": f"{hook_prefix}¿Puedes completar esta cadena de compañeros? ⚽ #Shorts",
-            "club_connect": f"{hook_prefix}¿A qué equipo ficharon todos estos jugadores? ⚽ #Shorts",
-            "top_scorers": f"{hook_prefix}¿Quién marcó más goles en {target_name or 'esta temporada'}? ⚽ #Shorts",
-            "passport_fc": f"{hook_prefix}¿Puedes completar el pasaporte de clubes de {target_name or 'hoy'}? ✈️ #Shorts",
-            "linem_up": f"{hook_prefix}{target_name or 'Partido Icónico'}: ¿Quién fue MEJOR en su prime? ⚔️ #Shorts",
-            "played_with": f"{hook_prefix}¿Quién soy? 5 compañeros de equipo ⚽ #Shorts",
-            "this_and_that": f"{hook_prefix}¿Adivinas qué jugador jugó en AMBOS clubes? ⚽ #Shorts",
+            "top_transfers": f"¿Adivinas los fichajes récord de {target_name or 'este club'}? ⚽ #Shorts",
+            "transfer_destination": "¡Adivina la carrera del jugador misterioso al revés! ⚽ #Shorts",
+            "career_flight": f"¡Mapa de vuelos de {target_name or 'esta estrella'}! ✈️🌍 ¿Dónde jugó? #Shorts",
+            "player_chain": "¿Puedes completar esta cadena de compañeros? ⚽ #Shorts",
+            "club_connect": "¿A qué equipo ficharon todos estos jugadores? ⚽ #Shorts",
+            "top_scorers": f"¿Quién marcó más goles en {target_name or 'esta temporada'}? ⚽ #Shorts",
+            "passport_fc": f"¿Puedes completar el pasaporte de clubes de {target_name or 'hoy'}? ✈️ #Shorts",
+            "linem_up": f"{target_name or 'Partido Icónico'}: ¿Quién fue MEJOR en su prime? ⚔️ #Shorts",
+            "played_with": "¿Quién soy? 5 compañeros de equipo ⚽ #Shorts",
+            "this_and_that": "¿Adivinas qué jugador jugó en AMBOS clubes? ⚽ #Shorts",
         }
-        title = game_titles_es.get(
-            game_id, f"{hook_prefix}¡Quiz diario de fútbol! ¿Cuántos aciertas? ⚽ #Shorts"
+        base_title = game_titles_es.get(
+            game_id, "¡Quiz diario de fútbol! ¿Cuántos aciertas? ⚽ #Shorts"
+        )
+        title = (
+            build_matchday_youtube_title(
+                base_title, matchday_context=matchday_context, lang=norm_lang, max_len=100
+            )
+            if is_matched and matchday_context
+            else fit_youtube_title(base_title, max_len=100)
         )
         description = (
             f"{extra_desc}"
@@ -429,17 +511,24 @@ def build_default_metadata(
         return title, description, tags
 
     game_titles = {
-        "top_transfers": f"{hook_prefix}Can you guess {target_name or 'the club'}'s record transfers? ⚽ #Shorts",
-        "transfer_destination": f"{hook_prefix}Guess the mystery player's career path backwards! ⚽ #Shorts",
-        "career_flight": f"{hook_prefix}{target_name or 'Superstar'}'s Career Flight Map! ✈️🌍 Where Did He Play? #Shorts",
-        "player_chain": f"{hook_prefix}Can you complete this teammate chain? ⚽ #Shorts",
-        "club_connect": f"{hook_prefix}Can you guess which team all of these players transferred to? ⚽ #Shorts",
-        "top_scorers": f"{hook_prefix}Who scored the most goals in {target_name or 'this season'}? ⚽ #Shorts",
-        "passport_fc": f"{hook_prefix}Can you complete {target_name or 'today'}'s club passport? ✈️ #Shorts",
-        "linem_up": f"{hook_prefix}{target_name or 'Iconic Match'}: Who was BETTER in their prime? ⚔️ #Shorts",
+        "top_transfers": f"Can you guess {target_name or 'the club'}'s record transfers? ⚽ #Shorts",
+        "transfer_destination": "Guess the mystery player's career path backwards! ⚽ #Shorts",
+        "career_flight": f"{target_name or 'Superstar'}'s Career Flight Map! ✈️🌍 Where Did He Play? #Shorts",
+        "player_chain": "Can you complete this teammate chain? ⚽ #Shorts",
+        "club_connect": "Can you guess which team all of these players transferred to? ⚽ #Shorts",
+        "top_scorers": f"Who scored the most goals in {target_name or 'this season'}? ⚽ #Shorts",
+        "passport_fc": f"Can you complete {target_name or 'today'}'s club passport? ✈️ #Shorts",
+        "linem_up": f"{target_name or 'Iconic Match'}: Who was BETTER in their prime? ⚔️ #Shorts",
     }
 
-    title = game_titles.get(game_id, f"{hook_prefix}Daily Football Quiz Challenge! ⚽ #Shorts")
+    base_title = game_titles.get(game_id, "Daily Football Quiz Challenge! ⚽ #Shorts")
+    title = (
+        build_matchday_youtube_title(
+            base_title, matchday_context=matchday_context, lang=norm_lang, max_len=100
+        )
+        if is_matched and matchday_context
+        else fit_youtube_title(base_title, max_len=100)
+    )
 
     description = (
         f"{extra_desc}"
@@ -605,24 +694,7 @@ def upload_short(
     clean_title = (
         (title or "Daily Football Quiz ⚽ #Shorts").replace("<", "").replace(">", "").strip()
     )
-    shorts_suffix = " #Shorts"
-    if "#shorts" not in clean_title.lower():
-        if len(clean_title) + len(shorts_suffix) <= 100:
-            clean_title = f"{clean_title}{shorts_suffix}"
-        else:
-            max_base = 100 - len(f"...{shorts_suffix}")
-            clean_title = f"{clean_title[:max_base].rstrip()}...{shorts_suffix}"
-    elif len(clean_title) > 100:
-        base_title = re.sub(r"(?i)\s*#shorts\b\s*$", "", clean_title).strip()
-        if (
-            "#shorts" in base_title.lower()
-            and base_title.lower().index("#shorts") + len("#shorts") <= 97
-        ):
-            clean_title = clean_title[:97].rstrip() + "..."
-        else:
-            base_title = re.sub(r"(?i)\s*#shorts\b", "", clean_title).strip()
-            max_base = 100 - len(f"...{shorts_suffix}")
-            clean_title = f"{base_title[:max_base].rstrip()}...{shorts_suffix}"
+    clean_title = fit_youtube_title(clean_title, max_len=100)
 
     clean_description = (description or "").replace("<", "").replace(">", "")
     if len(clean_description) > 5000:
