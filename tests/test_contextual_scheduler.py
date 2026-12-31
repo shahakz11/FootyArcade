@@ -5245,6 +5245,122 @@ class TestContextualScheduler(unittest.TestCase):
             "Derby alternation must alternate featured_club on repeat head-to-head meetings",
         )
 
+    def test_is_puzzle_context_matched_date_alignment_and_explicit_day_gating(self):
+        """Rejects N-2 date mismatches and unverified --day overrides while preserving backward compatibility."""
+        from scripts.tiktok_uploader import build_tiktok_caption
+
+        dec30_ctx = self.ledger["2026-12-30"]["matchday_context"]
+        self.assertIsNotNone(dec30_ctx)
+        self.assertEqual(dec30_ctx["clash_name"], "Aston Villa vs Liverpool")
+        self.assertIn("played_with", dec30_ctx.get("context_matched_games", []))
+        self.assertIn("this_and_that", dec30_ctx.get("context_matched_games", []))
+
+        # 1. Backward compatibility: omitting optional date/day args still matches context_matched_games
+        self.assertTrue(is_puzzle_context_matched("played_with", "Ezri Konsa", dec30_ctx))
+
+        # 2. N-2 delayed puzzle date (2026-12-28) vs matchday context date (2026-12-30) MUST return False
+        self.assertFalse(
+            is_puzzle_context_matched(
+                "played_with",
+                "Marquinhos",
+                dec30_ctx,
+                puzzle_date="2026-12-28",
+                context_date="2026-12-30",
+            )
+        )
+        self.assertFalse(
+            is_puzzle_context_matched(
+                "teammates",
+                "GUESS THE TEAMMATE #222",
+                dec30_ctx,
+                puzzle_date=date(2026, 12, 28),
+                context_date=date(2026, 12, 30),
+            )
+        )
+        self.assertFalse(
+            is_puzzle_context_matched(
+                "career_flight",
+                "Test Player",
+                dec30_ctx,
+                puzzle_date="2026-12-28",
+                context_date="2026-12-30",
+            )
+        )
+
+        # 3. Same-day puzzle date matches cleanly when explicit_day is None
+        self.assertTrue(
+            is_puzzle_context_matched(
+                "this_and_that",
+                "Played for Aston Villa & Played for Inter",
+                dec30_ctx,
+                puzzle_date="2026-12-30",
+                context_date="2026-12-30",
+                explicit_day=None,
+            )
+        )
+
+        # 4. Explicit --day override rejects unrelated historical puzzle ID, accepts scheduled matchday ID
+        scheduled_tat_id = self.ledger["2026-12-30"]["puzzles"]["this_and_that"]
+        self.assertFalse(
+            is_puzzle_context_matched(
+                "this_and_that",
+                "Played for Arsenal & Played for Chelsea",
+                dec30_ctx,
+                puzzle_date="2026-12-30",
+                context_date="2026-12-30",
+                explicit_day=1,
+            )
+        )
+        self.assertTrue(
+            is_puzzle_context_matched(
+                "this_and_that",
+                "Played for Aston Villa & Played for Inter",
+                dec30_ctx,
+                puzzle_date="2026-12-30",
+                context_date="2026-12-30",
+                explicit_day=scheduled_tat_id,
+            )
+        )
+        # Explicit --day without context_date cannot verify scheduled matchday ID -> False
+        self.assertFalse(
+            is_puzzle_context_matched(
+                "this_and_that",
+                "Played for Aston Villa & Played for Inter",
+                dec30_ctx,
+                explicit_day=scheduled_tat_id,
+            )
+        )
+
+        # 5. Propagates date-mismatch rejection across YouTube, Instagram, and TikTok default builders
+        yt_title, yt_desc, yt_tags = build_default_metadata(
+            "played_with",
+            "Marquinhos",
+            matchday_context=dec30_ctx,
+            date_str="2026-12-30",
+            puzzle_date="2026-12-28",
+            context_date="2026-12-30",
+        )
+        ig_cap = build_instagram_caption(
+            "played_with",
+            "Marquinhos",
+            matchday_context=dec30_ctx,
+            date_str="2026-12-30",
+            puzzle_date="2026-12-28",
+            context_date="2026-12-30",
+        )
+        tt_cap = build_tiktok_caption(
+            "played_with",
+            "Marquinhos",
+            matchday_context=dec30_ctx,
+            date_str="2026-12-30",
+            puzzle_date="2026-12-28",
+            context_date="2026-12-30",
+        )
+        for text in (yt_title, yt_desc, ig_cap, tt_cap):
+            self.assertNotIn("PREMIER LEAGUE MATCHDAY SPECIAL", text)
+            self.assertNotIn("Aston Villa vs Liverpool", text)
+        self.assertNotIn("AstonVilla", yt_tags)
+
     def test_load_puzzle_metadata_skips_all_players_json_and_matches_full_profile_load(self):
         from unittest import mock
 
