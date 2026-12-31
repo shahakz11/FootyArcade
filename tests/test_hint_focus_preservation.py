@@ -324,6 +324,91 @@ class TestHintFocusPreservation(unittest.TestCase):
             finally:
                 ctx.close()
 
+    def test_more_or_less_scoped_shortcuts_en_es_pt(self):
+        """WCAG 2.2 SC 2.1.4: More or Less shortcuts are scoped to #fa-guess-panel and blocked behind modals."""
+        cases = [
+            ("games/more_or_less.html", "When focused on More/Less"),
+            ("es/games/more_or_less.html", "Con foco en Más/Menos"),
+            ("pt/games/more_or_less.html", "Com foco em Mais/Menos"),
+        ]
+        for rel_path, expected_hint_prefix in cases:
+            ctx, page, guard = self._open_page(rel_path)
+            try:
+                page.wait_for_selector("#btn-more", state="visible", timeout=10000)
+                kbd_hint = (page.locator("#kbd-hint").text_content() or "").strip()
+                self.assertIn(
+                    expected_hint_prefix,
+                    kbd_hint,
+                    f"{rel_path}: unexpected #kbd-hint copy: {kbd_hint!r}",
+                )
+
+                # 1. Pressing ArrowDown with focus on document.body scrolls the page instead of guessing
+                page.evaluate("() => window.scrollTo(0, 0)")
+                self.assertEqual(
+                    self._active_info(page)["tag"],
+                    "BODY",
+                    f"{rel_path}: expected initial focus on BODY",
+                )
+                page.keyboard.press("ArrowDown")
+                page.keyboard.press("ArrowDown")
+                page.wait_for_timeout(150)
+                scroll_y = page.evaluate("() => window.scrollY")
+                self.assertGreater(
+                    scroll_y,
+                    0,
+                    f"{rel_path}: ArrowDown with focus on body must scroll page (scrollY={scroll_y})",
+                )
+                self.assertEqual(
+                    (page.locator("#challenger-stat-value").text_content() or "").strip(),
+                    "?",
+                    f"{rel_path}: ArrowDown with focus on body must not submit a guess",
+                )
+
+                # 2. Pressing 'm' while #fa-settings-modal is open must NOT submit a guess
+                page.evaluate("() => window.scrollTo(0, 0)")
+                page.locator("#fa-settings-btn").click()
+                page.wait_for_selector("#fa-settings-modal", state="visible", timeout=5000)
+                page.keyboard.press("m")
+                page.wait_for_timeout(120)
+                self.assertEqual(
+                    (page.locator("#challenger-stat-value").text_content() or "").strip(),
+                    "?",
+                    f"{rel_path}: pressing 'm' behind #fa-settings-modal must not submit a guess",
+                )
+                page.keyboard.press("Escape")
+                page.wait_for_selector("#fa-settings-modal", state="hidden", timeout=5000)
+
+                # 3. Pressing 'm' with focus on #btn-more submits round 1 and keeps focus on #btn-more
+                btn_more = page.locator("#btn-more")
+                btn_more.scroll_into_view_if_needed()
+                btn_more.focus()
+                page.keyboard.press("m")
+                page.wait_for_function(
+                    "() => (document.getElementById('challenger-stat-value')?.textContent || '').trim() !== '?'",
+                    timeout=5000,
+                )
+                # Wait for reveal transition to round 2 and confirm focus returns to #btn-more
+                page.wait_for_function(
+                    "() => !document.getElementById('btn-more')?.disabled && (document.getElementById('challenger-stat-value')?.textContent || '').trim() === '?'",
+                    timeout=5000,
+                )
+                active_after = self._active_info(page)
+                self.assertEqual(
+                    active_after["id"],
+                    "btn-more",
+                    f"{rel_path}: focus should remain on #btn-more after reveal transition: {active_after}",
+                )
+
+                # 4. Pressing ArrowUp while #btn-more is focused submits round 2
+                page.keyboard.press("ArrowUp")
+                page.wait_for_function(
+                    "() => (document.getElementById('challenger-stat-value')?.textContent || '').trim() !== '?'",
+                    timeout=5000,
+                )
+                guard.assert_no_errors(rel_path)
+            finally:
+                ctx.close()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
