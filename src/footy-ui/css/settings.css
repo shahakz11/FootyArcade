@@ -229,6 +229,37 @@
   white-space: nowrap;
 }
 
+/* ── Offline Daily Pack Row inside #fa-settings-modal ────── */
+.fa-settings-offline-control {
+  flex-shrink: 0;
+}
+
+.fa-settings-offline-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.55rem 0.85rem;
+  white-space: nowrap;
+}
+
+.fa-settings-offline-btn.is-ready {
+  border: 1px solid var(--fa-badge-solved-border);
+  background: var(--fa-badge-solved-bg);
+  color: var(--fa-badge-solved-text);
+  box-shadow: none;
+  cursor: default;
+}
+
+.fa-settings-offline-btn:disabled {
+  opacity: 0.85;
+  cursor: default;
+}
+
+[data-contrast='high'] .fa-settings-offline-btn.is-ready {
+  background: rgba(var(--fa-correct-rgb), 0.18);
+  border-color: var(--fa-correct-hex);
+  color: var(--fa-correct-hex);
+}
+
 /* ── Daily Reminders Section inside #fa-settings-modal ────── */
 .fa-reminders-section {
   margin-top: 0.75rem;
