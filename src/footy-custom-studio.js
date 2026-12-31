@@ -290,7 +290,10 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
 
   function readSavedCreatorName() {
     const ui = getUI();
-    if (ui?.getChallengeName) return ui.getChallengeName() || '';
+    if (ui?.getChallengeName) {
+      const saved = ui.getChallengeName();
+      if (typeof saved === 'string') return saved;
+    }
     try {
       const raw = window.localStorage?.getItem(CHALLENGE_NAME_KEY) || '';
       return ui?.sanitizeCustomText ? ui.sanitizeCustomText(raw, 16) : raw.trim().slice(0, 16);
