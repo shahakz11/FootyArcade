@@ -161,6 +161,26 @@ MONITORED_WORKFLOWS: tuple[dict[str, Any], ...] = (
             "Service Worker version skew, or GAS `?action=health` regressions on `https://playmaker.best`."
         ),
     },
+    {
+        "slug": "data-freshness-sla",
+        "name": "Data Freshness SLA Audit",
+        "domain": "domain:data-integrity",
+        "severity": "sev:p2-hygiene",
+        "remediation": (
+            "Inspect the `Data Freshness SLA Audit` step summary and refresh any dataset "
+            "exceeding its freshness SLA (e.g., Transfermarkt CSVs or fixture calendar)."
+        ),
+    },
+    {
+        "slug": "deploy-ops-cron-worker",
+        "name": "Deploy Ops Cron Worker (Cloudflare)",
+        "domain": "domain:hosting-edge",
+        "severity": "sev:p1-degraded",
+        "remediation": (
+            "Check `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `OPS_CRON_GITHUB_TOKEN`, "
+            "and `workers/ops-cron/wrangler.toml` custom domain bindings (`ops.playmaker.best`)."
+        ),
+    },
 )
 
 FAILURE_CONCLUSIONS = frozenset({"failure", "timed_out", "startup_failure", "action_required"})

@@ -325,26 +325,43 @@ const _normalizePrefs = (r) => ({
 
 export function getDisplayPrefs() {
   try {
-    const raw = localStorage?.getItem(DISPLAY_PREFS_STORAGE_KEY);
-    if (raw) return { ...(_memoryDisplayPrefs = _normalizePrefs(JSON.parse(raw))) };
+    if (localStorage?.getItem) {
+      const raw = localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY);
+      _memoryDisplayPrefs = _normalizePrefs(raw && JSON.parse(raw));
+    }
   } catch {}
   return { ...(_memoryDisplayPrefs || _normalizePrefs()) };
 }
 
-export function applyDisplayPrefs(prefs) {
+export function applyDisplayPrefs(prefs, notify) {
   const n = (_memoryDisplayPrefs = _normalizePrefs(prefs));
-  const root = typeof document < 'u' && document.documentElement;
-  if (root) {
-    root.setAttribute?.('data-theme', n.theme);
-    root.setAttribute?.('data-contrast', n.contrast);
-    root.classList?.[n.theme === 'dark' ? 'add' : 'remove']('dark');
-    let meta = document.querySelector?.('meta[name="theme-color"]');
-    if (!meta && document.head && document.createElement) {
-      meta = $el('meta');
-      meta.name = 'theme-color';
-      document.head.appendChild(meta);
+  if (typeof document < 'u') {
+    const root = document.documentElement;
+    if (root) {
+      root.setAttribute?.('data-theme', n.theme);
+      root.setAttribute?.('data-contrast', n.contrast);
+      root.classList?.[n.theme === 'dark' ? 'add' : 'remove']('dark');
+      let meta = document.querySelector?.('meta[name="theme-color"]');
+      if (!meta && document.head && document.createElement) {
+        (meta = $el('meta')).name = 'theme-color';
+        document.head.appendChild(meta);
+      }
+      meta?.setAttribute?.('content', n.theme === 'dark' ? '#0f172a' : '#f8fafc');
     }
-    meta?.setAttribute?.('content', n.theme === 'dark' ? '#0f172a' : '#f8fafc');
+    [
+      ['dark-theme', n.theme === 'dark'],
+      ['high-contrast', n.contrast === 'high'],
+      ['sound-effects', n.sound !== 'off'],
+    ].forEach(([k, v]) => $id(`fa-toggle-${k}`)?.setAttribute?.('aria-checked', `${v}`));
+  }
+  if (notify) {
+    try {
+      const type = 'footy:display-prefs-changed';
+      const detail = { ...n };
+      window?.dispatchEvent?.(
+        typeof CustomEvent < 'u' ? new CustomEvent(type, { detail }) : { type, detail }
+      );
+    } catch {}
   }
   return n;
 }
@@ -354,20 +371,7 @@ export function setDisplayPrefs(partial) {
   try {
     localStorage?.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify(next));
   } catch {}
-  applyDisplayPrefs(next);
-  [
-    ['dark-theme', next.theme === 'dark'],
-    ['high-contrast', next.contrast === 'high'],
-    ['sound-effects', next.sound !== 'off'],
-  ].forEach(([k, v]) => $id(`fa-toggle-${k}`)?.setAttribute?.('aria-checked', `${v}`));
-  try {
-    const type = 'footy:display-prefs-changed';
-    const detail = { ...next };
-    window?.dispatchEvent?.(
-      typeof CustomEvent === 'function' ? new CustomEvent(type, { detail }) : { type, detail }
-    );
-  } catch {}
-  return next;
+  return applyDisplayPrefs(next, 1);
 }
 
 export const isPendingLeagueLoad = (gameId) => {

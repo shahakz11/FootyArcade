@@ -15,7 +15,7 @@ on:
         description: 'Fail if push.playmaker.best/api/push/health is unreachable'
         type: boolean
         required: false
-        default: false
+        default: true
 
 permissions:
   contents: read
@@ -45,7 +45,7 @@ jobs:
 
       - name: Run zero-pollution live production canary
         env:
-          STRICT_PUSH: ${{ inputs.strict_push || false }}
+          STRICT_PUSH: ${{ github.event_name == 'workflow_dispatch' && inputs.strict_push == false && 'false' || 'true' }}
         run: |
           args=()
           if [ "${STRICT_PUSH}" = "true" ]; then
