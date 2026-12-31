@@ -3459,6 +3459,93 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
             f"{SITE_URL}/assets/og/game-{live_games[0]['id']}-en.png",
         )
 
+    def test_quick_facts_tables_use_shared_fa_scroll_region_wrapper(self):
+        """All Quick Facts tables (generator, 12 templates, 288 EN/ES/PT pages) use the shared .fa-scroll-region wrapper."""
+        expected_wrapper = (
+            '<div class="overflow-x-auto fa-scroll-region" '
+            'tabindex="0" role="region" aria-labelledby="quick-facts-heading">'
+        )
+        bare_quick_facts_re = re.compile(
+            r'<div\s+class="overflow-x-auto"\s*>\s*<table\b[^>]*aria-labelledby="quick-facts-heading"',
+            flags=re.IGNORECASE,
+        )
+        accessible_quick_facts_re = re.compile(
+            r'<div\s+class="overflow-x-auto fa-scroll-region"\s+tabindex="0"\s+role="region"\s+aria-labelledby="quick-facts-heading"\s*>\s*'
+            r'<table\b[^>]*aria-labelledby="quick-facts-heading"',
+            flags=re.IGNORECASE,
+        )
+
+        # 1. Generator output for EN, ES, PT
+        games = build_geo_surfaces.load_games_registry(os.path.join(ROOT_DIR, "games.json"))
+        live_games = [g for g in games if g.get("status", "live") == "live"]
+        self.assertEqual(len(live_games), 12)
+        for lang in ("en", "es", "pt"):
+            rendered = build_geo_surfaces.render_game_quick_facts_table(live_games[0], lang=lang)
+            self.assertIn(
+                expected_wrapper,
+                rendered,
+                f"render_game_quick_facts_table(lang={lang}) missing shared .fa-scroll-region wrapper",
+            )
+            self.assertIsNone(
+                bare_quick_facts_re.search(rendered),
+                f"render_game_quick_facts_table(lang={lang}) emitted bare overflow-x-auto wrapper",
+            )
+
+        # 2. All 12 templates/*_template.html files
+        template_files = sorted(
+            os.path.join(ROOT_DIR, "templates", name)
+            for name in os.listdir(os.path.join(ROOT_DIR, "templates"))
+            if name.endswith("_template.html")
+        )
+        self.assertEqual(
+            len(template_files),
+            12,
+            f"Expected 12 game templates, found {len(template_files)}",
+        )
+        for tpl_path in template_files:
+            html = open(tpl_path, encoding="utf-8").read()
+            rel = os.path.relpath(tpl_path, ROOT_DIR)
+            self.assertIsNotNone(
+                accessible_quick_facts_re.search(html),
+                f"{rel} missing accessible .fa-scroll-region Quick Facts wrapper",
+            )
+            self.assertIsNone(
+                bare_quick_facts_re.search(html),
+                f"{rel} still contains bare overflow-x-auto Quick Facts wrapper",
+            )
+
+        # 3. All 288 generated EN/ES/PT canonical and 7-day archive game pages
+        game_page_count = 0
+        for rel_dir in ("games", os.path.join("es", "games"), os.path.join("pt", "games")):
+            abs_dir = os.path.join(ROOT_DIR, rel_dir)
+            html_files = sorted(
+                os.path.join(abs_dir, name)
+                for name in os.listdir(abs_dir)
+                if name.endswith(".html")
+            )
+            self.assertEqual(
+                len(html_files),
+                96,
+                f"Expected 96 game pages in {rel_dir}, found {len(html_files)}",
+            )
+            for page_path in html_files:
+                html = open(page_path, encoding="utf-8").read()
+                rel = os.path.relpath(page_path, ROOT_DIR)
+                self.assertIsNotNone(
+                    accessible_quick_facts_re.search(html),
+                    f"{rel} missing accessible .fa-scroll-region Quick Facts wrapper",
+                )
+                self.assertIsNone(
+                    bare_quick_facts_re.search(html),
+                    f"{rel} still contains bare overflow-x-auto Quick Facts wrapper",
+                )
+                game_page_count += 1
+        self.assertEqual(
+            game_page_count,
+            288,
+            f"Expected 288 EN/ES/PT canonical and archive game pages, checked {game_page_count}",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
