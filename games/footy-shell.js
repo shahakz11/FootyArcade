@@ -6353,9 +6353,14 @@
   const ES_MODE_SLUGS = csv(
     'top-fichajes,destino-de-fichaje,maximos-goleadores,conexion-de-clubes,cadena-de-jugadores,jugo-con,pasaporte-fc,esto-y-aquello,cualquiera-menos,once-inicial,companeros,mas-o-menos'
   );
+  const PT_MODE_SLUGS = csv(
+    'top-transferencias,destino-da-transferencia,artilheiros,conexao-de-clubes,cadeia-de-jogadores,jogou-com,passaporte-fc,isso-e-aquilo,qualquer-um-menos,escalacao,companheiros,mais-ou-menos'
+  );
 
   const resolveLeagueModeSlug = (s) => {
-    const m = GAMES_REGISTRY[ES_MODE_SLUGS.indexOf(s)]?.id || s.replace(/-/g, '_');
+    const esIdx = ES_MODE_SLUGS.indexOf(s);
+    const idx = esIdx < 0 ? PT_MODE_SLUGS.indexOf(s) : esIdx;
+    const m = GAMES_REGISTRY[idx]?.id || s.replace(/-/g, '_');
     return isKnownGameId(m) ? m : '';
   };
 
@@ -6456,7 +6461,8 @@
     return !!(m && m[1].toLowerCase() !== 'en' && isSupportedLocale(m[1]));
   };
   const PLAY_OPEN_CHALLENGE_HREF_RE =
-    /(?:^|\/)(?:jugar\/reto-online|play\/online-challenge)(?:\/(?:index\.html)?)?$/i;
+    /(?:^|\/)(?:jogar\/desafio-online|jugar\/reto-online|play\/online-challenge)(?:\/(?:index\.html)?)?$/i;
+  const BREADCRUMB_ARIA_RE = /^(?:navegação(?:\s+estrutural)?)$|breadcrumb|ruta|trilha|caminho/i;
   const CONTENT_CTA_ROUTES = new Set([...ROUTE_PREFIXES, 'marketing', '404']);
   const tagOf = (el) => String(el?.tagName || '').toUpperCase();
   const getAnswersSurface = () =>
@@ -6633,7 +6639,8 @@
               anchor,
               (n) =>
                 tagOf(n) === 'NAV' &&
-                /breadcrumb|ruta|trilha|caminho/i.test(attr(n, 'aria-label') || '')
+                (dataAttr(n, 'breadcrumb') === 'true' ||
+                  BREADCRUMB_ARIA_RE.test((attr(n, 'aria-label') || '').trim()))
             );
             const inMain = !isBc && !!findAncestor(anchor, (n) => tagOf(n) === 'MAIN');
             const daily = matchDailyGame(cleanHref);
