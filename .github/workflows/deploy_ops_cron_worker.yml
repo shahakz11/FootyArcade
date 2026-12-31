@@ -78,7 +78,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          GITHUB_DISPATCH_TOKEN: ${{ secrets.GITHUB_CRON_TOKEN }}
+          GITHUB_DISPATCH_TOKEN: ${{ secrets.OPS_CRON_GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           for var in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
@@ -88,7 +88,7 @@ jobs:
             fi
           done
           if [ -z "${GITHUB_DISPATCH_TOKEN:-}" ]; then
-            echo "::warning::Repository secret GITHUB_CRON_TOKEN is not set yet; Ops Cron Worker will run synthetic probes but skip GitHub workflow_dispatch triggers until GITHUB_CRON_TOKEN is configured."
+            echo "::warning::Repository secret OPS_CRON_GITHUB_TOKEN is not set yet; Ops Cron Worker will run synthetic probes but skip GitHub workflow_dispatch triggers until OPS_CRON_GITHUB_TOKEN is configured."
           fi
 
       - name: Deploy Ops Cron Worker
@@ -107,7 +107,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          GITHUB_DISPATCH_TOKEN: ${{ secrets.GITHUB_CRON_TOKEN }}
+          GITHUB_DISPATCH_TOKEN: ${{ secrets.OPS_CRON_GITHUB_TOKEN }}
           OPS_CRON_ADMIN_TOKEN: ${{ secrets.ADMIN_API_TOKEN }}
         run: |
           set -euo pipefail

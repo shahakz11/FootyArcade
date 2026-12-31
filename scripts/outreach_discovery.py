@@ -254,7 +254,7 @@ EXCLUDED_DISCOVERY_DOMAINS = (
 ITUNES_COUNTRY_STOREFRONTS: dict[str, tuple[str, ...]] = {
     "en": ("US", "CA", "GB"),
     "es": ("AR", "MX", "CO", "PE", "CL", "ES"),
-    "pt": ("BR",),
+    "pt": ("BR", "PT"),
 }
 
 ITUNES_SEARCH_TERMS: dict[str, tuple[str, ...]] = {
@@ -263,7 +263,7 @@ ITUNES_SEARCH_TERMS: dict[str, tuple[str, ...]] = {
         "soccer trivia",
         "mls podcast",
         "usmnt podcast",
-        "world cup 2026 soccer",
+        "north american soccer podcast",
         "canadian soccer podcast",
         "premier league podcast",
         "fantasy premier league",
@@ -289,10 +289,16 @@ ITUNES_SEARCH_TERMS: dict[str, tuple[str, ...]] = {
         "copa libertadores podcast",
         "cartola fc podcast",
         "trivia futebol",
+        "quiz futebol",
+        "jogos de futebol",
         "historia do futebol",
         "flamengo podcast",
         "palmeiras podcast",
         "futebol internacional podcast",
+        "futebol portugues podcast",
+        "primeira liga portugal podcast",
+        "benfica porto sporting podcast",
+        "fantasy futebol portugal",
     ),
 }
 
@@ -372,7 +378,7 @@ CURATED_DIRECTORY_SEEDS: dict[str, tuple[str, ...]] = {
         "resultados-futbol.com",
     ),
     "pt": (
-        # Brazilian football journalism, clubs, stats, fantasy & podcasts
+        # Brazilian football journalism, clubs & stats
         "trivela.com.br",
         "lance.com.br",
         "gazetaesportiva.com",
@@ -388,6 +394,31 @@ CURATED_DIRECTORY_SEEDS: dict[str, tuple[str, ...]] = {
         "esportenewsmundo.com.br",
         "bolavip.com",
         "futebolinterior.com.br",
+        # Portugal sports media & portals
+        "abola.pt",
+        "record.pt",
+        "ojogo.pt",
+        "zerozero.pt",
+        "bolanarede.pt",
+        "noticiasaominuto.com",
+        "rr.pt",
+        # Cartola FC & Portuguese fantasy football
+        "cartolafcmix.com",
+        "cartolafcbrasil.com.br",
+        "dicascartola.com.br",
+        "realfevr.com",
+        # Brazilian & Portuguese football podcasts
+        "footure.com.br",
+        "central3.com.br",
+        "b9.com.br",
+        "charlapodcast.com.br",
+        "flowsportclub.com.br",
+        "oficinadopodcast.com",
+        # Portuguese football trivia & daily game directories
+        "quizur.com",
+        "jogos360.com.br",
+        "clickjogos.com.br",
+        "rachacuca.com.br",
     ),
 }
 
@@ -463,12 +494,43 @@ CURATED_DIRECTORY_SEED_META: dict[str, tuple[str, str]] = {
     "nossopalestra.com.br": ("BR", "br_media"),
     "ogol.com.br": ("BR", "br_media"),
     "placar.com.br": ("BR", "br_media"),
+    "uol.com.br": ("BR", "br_media"),
     "meutimao.com.br": ("BR", "br_media"),
     "netflu.com.br": ("BR", "br_media"),
     "fogao.net": ("BR", "br_media"),
     "diariodopeixe.com.br": ("BR", "br_media"),
     "esportenewsmundo.com.br": ("BR", "br_media"),
     "futebolinterior.com.br": ("BR", "br_media"),
+    # PT Portugal sports media & portals
+    "abola.pt": ("PT", "br_media"),
+    "record.pt": ("PT", "br_media"),
+    "ojogo.pt": ("PT", "br_media"),
+    "zerozero.pt": ("PT", "br_media"),
+    "bolanarede.pt": ("PT", "br_media"),
+    "noticiasaominuto.com": ("PT", "br_media"),
+    "rr.pt": ("PT", "br_media"),
+    # PT Cartola FC & fantasy football
+    "cartolafcmix.com": ("BR", "br_media"),
+    "cartolafcbrasil.com.br": ("BR", "br_media"),
+    "dicascartola.com.br": ("BR", "br_media"),
+    "realfevr.com": ("PT", "br_media"),
+    # PT Brazil & Portugal football podcasts
+    "footure.com.br": ("BR", "br_podcast"),
+    "central3.com.br": ("BR", "br_podcast"),
+    "b9.com.br": ("BR", "br_podcast"),
+    "charlapodcast.com.br": ("BR", "br_podcast"),
+    "flowsportclub.com.br": ("BR", "br_podcast"),
+    "oficinadopodcast.com": ("PT", "br_podcast"),
+    # PT football trivia & game directories
+    "quizur.com": ("BR", "football_trivia"),
+    "jogos360.com.br": ("BR", "football_trivia"),
+    "clickjogos.com.br": ("BR", "football_trivia"),
+    "rachacuca.com.br": ("BR", "football_trivia"),
+}
+
+# Language-specific overrides for shared multi-region domains present in multiple seed lists.
+CURATED_DIRECTORY_SEED_META_BY_LANG: dict[tuple[str, str], tuple[str, str]] = {
+    ("pt", "bolavip.com"): ("BR", "br_media"),
 }
 
 LATAM_REGIONS = frozenset({"AR", "MX", "CO", "PE", "CL", "UY", "EC", "LATAM"})
@@ -521,14 +583,15 @@ DEFAULT_DISCOVERY_QUOTAS: dict[str, dict[str, Any]] = {
             "br_media": 0.45,
         },
         "region_shares": {
-            "BR": 0.80,
+            "BR": 0.60,
+            "PT": 0.25,
         },
-        "max_region_share": 1.0,
+        "max_region_share": 0.75,
     },
 }
 
 _TRIVIA_SIGNAL_RE = re.compile(
-    r"(trivia|quiz|grid|wordle|missing11|whoareya|futgrid|futbol-11|juegos|cerebriti)",
+    r"(trivia|quiz|grid|wordle|missing11|whoareya|futgrid|futbol-11|juegos|jogos|cerebriti)",
     re.IGNORECASE,
 )
 _US_NA_SIGNAL_RE = re.compile(
@@ -605,8 +668,13 @@ def classify_candidate_region_and_bucket(
     """Classifies a discovered candidate domain into (region, category_bucket)."""
     dom = str(domain or "").strip().lower()
     lang_key = _normalize_discovery_language(language)
+    if (lang_key, dom) in CURATED_DIRECTORY_SEED_META_BY_LANG:
+        return CURATED_DIRECTORY_SEED_META_BY_LANG[(lang_key, dom)]
     if dom in CURATED_DIRECTORY_SEED_META:
-        return CURATED_DIRECTORY_SEED_META[dom]
+        meta_region, meta_bucket = CURATED_DIRECTORY_SEED_META[dom]
+        if lang_key == "pt" and meta_region in LATAM_REGIONS:
+            return ("BR", "br_podcast" if "podcast" in meta_bucket else "br_media")
+        return meta_region, meta_bucket
 
     region = ""
     for suffix, reg in sorted(_TLD_REGION_MAP.items(), key=lambda kv: len(kv[0]), reverse=True):

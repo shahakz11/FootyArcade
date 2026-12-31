@@ -156,6 +156,7 @@ class _MockLeaderboardBackend:
         }
         self.me_weekly: dict[str, Any] | None = None
         self.get_failures_remaining: int = 0
+        self.get_failure_http_status: int = 200
         self.post_status: int = 200
         self.include_submit_snapshot: bool = True
         self.include_league_snapshot: bool = True
@@ -285,7 +286,7 @@ class _MockLeaderboardBackend:
                     self._deliver_get(
                         route,
                         {"status": "error", "message": "Service temporarily unavailable"},
-                        status=200,
+                        status=self.get_failure_http_status,
                     )
                     return
 
@@ -1866,6 +1867,133 @@ Object.defineProperty(navigator, 'clipboard', {
         err_el.wait_for(state="visible", timeout=5000)
         self.assertEqual(page.locator("#fa-lb-deeplink-join-form").count(), 0)
         self.assert_no_page_errors(guard, context="deeplink invalid code error card")
+
+    def test_private_league_deeplink_retry_preserves_modal_focus(self) -> None:
+        """Enter-activated deep-link preview retry keeps focus inside modal across loading, 503, 200, and league_not_found."""
+        active_focus_js = """() => {
+            const el = document.activeElement;
+            const modal = document.getElementById('fa-daily-leaderboard-modal');
+            return {
+                tag: el ? el.tagName : null,
+                id: el ? el.id : null,
+                action: el ? el.getAttribute('data-lb-action') : null,
+                ariaDisabled: el ? el.getAttribute('aria-disabled') : null,
+                ariaBusy: el ? el.getAttribute('aria-busy') : null,
+                inModal: Boolean(modal && el && modal.contains(el)),
+            };
+        }"""
+
+        http_503_console = "Failed to load resource: the server responded with a status of 503"
+
+        # Part A: Initial 503 -> Enter retry (loading) -> repeated 503 -> Enter retry -> 200 success
+        backend = _MockLeaderboardBackend()
+        backend.add_league("RTRY53", "Focus Rovers", member_count=6)
+        backend.get_failures_remaining = 99
+        backend.get_failure_http_status = 503
+
+        page, guard = self._open_page_with_backend(
+            backend, allowed_console_errors=[http_503_console]
+        )
+        page.goto(self.url_for("/?league=RTRY53"), wait_until="domcontentloaded")
+
+        retry_btn = page.locator('[data-lb-action="retry-deeplink-preview"]')
+        retry_btn.wait_for(state="visible", timeout=10000)
+
+        # Hold the retry GET so we can verify in-flight state & duplicate Enter guard
+        reqs_before_retry = len([r for r in backend.requests if r["leagueCode"] == "RTRY53"])
+        backend.hold_gets = True
+        retry_btn.focus()
+        page.keyboard.press("Enter")
+        page.wait_for_function(
+            """() => {
+                const btn = document.querySelector('[data-lb-action="retry-deeplink-preview"]');
+                return Boolean(
+                    btn &&
+                    btn.getAttribute('aria-disabled') === 'true' &&
+                    btn.getAttribute('aria-busy') === 'true'
+                );
+            }""",
+            timeout=5000,
+        )
+        # Press Enter again while in-flight — must not fire a duplicate GET
+        page.keyboard.press("Enter")
+        page.wait_for_timeout(150)
+        inflight_focus = page.evaluate(active_focus_js)
+        self.assertTrue(inflight_focus["inModal"])
+        self.assertEqual(inflight_focus["action"], "retry-deeplink-preview")
+        self.assertEqual(inflight_focus["ariaDisabled"], "true")
+        self.assertEqual(inflight_focus["ariaBusy"], "true")
+        self.assertEqual(
+            len([r for r in backend.requests if r["leagueCode"] == "RTRY53"]),
+            reqs_before_retry + 1,
+            "Duplicate Enter while retry is aria-disabled/in-flight must not trigger another fetch",
+        )
+
+        # Release repeated 503 failure — Retry button must re-enable and keep focus
+        backend.hold_gets = False
+        backend.flush_held_gets()
+        page.wait_for_function(
+            """() => {
+                const btn = document.querySelector('[data-lb-action="retry-deeplink-preview"]');
+                return Boolean(btn && !btn.hasAttribute('aria-disabled') && !btn.hasAttribute('aria-busy'));
+            }""",
+            timeout=10000,
+        )
+        after_second_503_focus = page.evaluate(active_focus_js)
+        self.assertTrue(after_second_503_focus["inModal"])
+        self.assertEqual(after_second_503_focus["action"], "retry-deeplink-preview")
+
+        # Activate Retry again with Enter -> resolves 200 success -> focus moves to #fa-lb-deeplink-nick
+        backend.get_failures_remaining = 0
+        page.keyboard.press("Enter")
+        page.wait_for_function(
+            """() => {
+                const h = document.querySelector('#fa-lb-deeplink-join-form .fa-lb-manage-title');
+                const errSlot = document.getElementById('fa-lb-deeplink-preview-error');
+                return Boolean(
+                    h &&
+                    h.textContent.includes('Focus Rovers') &&
+                    errSlot &&
+                    errSlot.classList.contains('hidden')
+                );
+            }""",
+            timeout=5000,
+        )
+        after_success_focus = page.evaluate(active_focus_js)
+        self.assertTrue(after_success_focus["inModal"])
+        self.assertEqual(after_success_focus["id"], "fa-lb-deeplink-nick")
+        self.assertNotIn("league=", page.url)
+        self.assert_no_page_errors(guard, context="deeplink retry focus recovery")
+
+        # Part B: Initial 503 -> Enter retry -> terminal league_not_found -> focus moves to back-to-standings
+        term_backend = _MockLeaderboardBackend()
+        term_backend.get_failures_remaining = 99
+        term_backend.get_failure_http_status = 503
+
+        term_page, term_guard = self._open_page_with_backend(
+            term_backend, allowed_console_errors=[http_503_console]
+        )
+        term_page.goto(self.url_for("/?league=GONE99"), wait_until="domcontentloaded")
+        term_retry = term_page.locator('[data-lb-action="retry-deeplink-preview"]')
+        term_retry.wait_for(state="visible", timeout=10000)
+
+        term_backend.get_failures_remaining = 0
+        term_retry.focus()
+        term_page.keyboard.press("Enter")
+        term_page.wait_for_function(
+            """() => {
+                const form = document.getElementById('fa-lb-deeplink-join-form');
+                const backBtn = document.querySelector('#fa-lb-modal-body [data-lb-action="back-to-standings"]');
+                return !form && Boolean(backBtn);
+            }""",
+            timeout=5000,
+        )
+        terminal_focus = term_page.evaluate(active_focus_js)
+        self.assertTrue(terminal_focus["inModal"])
+        self.assertEqual(terminal_focus["action"], "back-to-standings")
+        self.assert_no_page_errors(
+            term_guard, context="deeplink retry terminal league_not_found focus"
+        )
 
     def test_pre_hydration_click_replay_and_create_form_preservation(self) -> None:
         """First pre-hydration click on + League or Weekly tab executes immediately; create form survives slow GET."""
