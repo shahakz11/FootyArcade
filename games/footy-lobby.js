@@ -565,29 +565,29 @@
 
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
+    'chunk-43KVPNTN.js',
+    'chunk-65N5AA6Z.js',
     'chunk-6YWW3JYV.js',
-    'chunk-CDWT6EQU.js',
+    'chunk-AGNYKU4O.js',
     'chunk-D5AEM6ST.js',
     'chunk-GH3QO5O3.js',
     'chunk-IRD4DWI6.js',
     'chunk-J344KZ37.js',
+    'chunk-MMAMKATG.js',
     'chunk-NLHJEVGG.js',
     'chunk-NWOGPJ3Z.js',
     'chunk-OS7GAGEE.js',
-    'chunk-RIPWHFEG.js',
-    'chunk-UIPRSMS7.js',
-    'chunk-ULLLBIOU.js',
-    'chunk-WITCGZYB.js',
     'chunk-X5PMZB7M.js',
-    'daily-scorecard-share-S652FUPC.js',
-    'modal-EJZKUNEH.js',
-    'onboarding-TPHVIBJV.js',
-    'pwa-GW2QW4EN.js',
-    'settings-QM3Y3GS6.js',
-    'share-F24TIXAB.js',
-    'shell-i18n-TNSZKNLO.js',
-    'stats-JMPK6TZE.js',
-    'var-AKKEIHA3.js',
+    'chunk-ZITNAN26.js',
+    'daily-scorecard-share-LTIPA7TF.js',
+    'modal-5Z7RQSTY.js',
+    'onboarding-KQA4PCWW.js',
+    'pwa-7QC3HVL6.js',
+    'settings-P476LNTD.js',
+    'share-P5VIO3CE.js',
+    'shell-i18n-CZGH6C4T.js',
+    'stats-EOICYAMP.js',
+    'var-FX46SRHM.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
@@ -1223,14 +1223,12 @@
 
   function dismissStreakRiskTodayLocal() {
     const today = getUtcTodayStr();
-    for (const s of [
-      typeof sessionStorage !== 'undefined' && sessionStorage,
-      typeof localStorage !== 'undefined' && localStorage,
-    ]) {
-      try {
-        s?.setItem?.(STREAK_RISK_KEY, today);
-      } catch (_) {}
-    }
+    try {
+      if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(STREAK_RISK_KEY, today);
+    } catch (_) {}
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(STREAK_RISK_KEY, today);
+    } catch (_) {}
   }
 
   function resolveLocaleGamesPrefix(lang) {
