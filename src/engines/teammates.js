@@ -89,6 +89,9 @@ FootyUI.bootGamePermalink(
     // Session State
     let currentRoundIdx = 0; // 0 .. 9
     let newlySolvedRoundIdx = null;
+    let shouldAnimateActiveCard = false;
+    let activeCardRevealTimer = null;
+    let activeCardRevealHandler = null;
     let roundResults = []; // [{ round, name, peak_value_eur, shared_clubs, status: 'guessed'|'skipped', hintUsed }]
     let currentRoundHintRevealed = false;
     let currentRoundNatHintRevealed = false;
@@ -237,6 +240,8 @@ FootyUI.bootGamePermalink(
         puzzleNum = initialPuzzleNum;
       }
       currentRoundIdx = 0;
+      newlySolvedRoundIdx = null;
+      shouldAnimateActiveCard = false;
       roundResults = [];
       currentRoundHintRevealed = false;
       currentRoundNatHintRevealed = false;
@@ -512,11 +517,42 @@ FootyUI.bootGamePermalink(
         }
         renderInlineSummary();
         newlySolvedRoundIdx = null;
+        shouldAnimateActiveCard = false;
         return;
       }
 
       activeCard.classList.remove('hidden');
       summaryCard.classList.add('hidden');
+      if (shouldAnimateActiveCard) {
+        shouldAnimateActiveCard = false;
+        if (activeCardRevealTimer) {
+          clearTimeout(activeCardRevealTimer);
+          activeCardRevealTimer = null;
+        }
+        if (activeCardRevealHandler) {
+          activeCard.removeEventListener('animationend', activeCardRevealHandler);
+          activeCardRevealHandler = null;
+        }
+        activeCard.classList.remove('fa-reveal-slot');
+        void activeCard.offsetWidth;
+        activeCard.classList.add('fa-reveal-slot');
+        const cleanupActiveCardReveal = () => {
+          activeCard.classList.remove('fa-reveal-slot');
+          if (activeCardRevealTimer) {
+            clearTimeout(activeCardRevealTimer);
+            activeCardRevealTimer = null;
+          }
+          if (activeCardRevealHandler) {
+            activeCard.removeEventListener('animationend', activeCardRevealHandler);
+            activeCardRevealHandler = null;
+          }
+        };
+        activeCardRevealHandler = (e) => {
+          if (e.target === activeCard) cleanupActiveCardReveal();
+        };
+        activeCard.addEventListener('animationend', activeCardRevealHandler);
+        activeCardRevealTimer = setTimeout(cleanupActiveCardReveal, 450);
+      }
 
       const teammate = activeGameData.teammates[currentRoundIdx];
       const roundNumber = currentRoundIdx + 1;
@@ -1014,6 +1050,7 @@ FootyUI.bootGamePermalink(
         endGame();
       } else {
         persistence.save();
+        shouldAnimateActiveCard = true;
         renderState();
       }
     }
