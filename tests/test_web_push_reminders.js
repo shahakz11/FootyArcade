@@ -1824,12 +1824,12 @@ async function runTests() {
     assert.strictEqual(disableTimeoutRes.ok, true, 'Disable must complete cleanly even on timeout');
   });
 
-  await test('wrangler.toml and GitHub Actions workflow configure D1, 15-min cron, and secret-driven Wrangler deploy', async () => {
+  await test('wrangler.toml and GitHub Actions workflow configure D1, 3-min cron, and secret-driven Wrangler deploy', async () => {
     const wranglerToml = fs.readFileSync(
       path.join(REPO_ROOT, 'workers', 'push-reminders', 'wrangler.toml'),
       'utf8'
     );
-    assert.ok(wranglerToml.includes('crons = ["*/15 * * * *"]'), 'Cron must be */15 * * * *');
+    assert.ok(wranglerToml.includes('crons = ["*/3 * * * *"]'), 'Cron must be */3 * * * *');
     assert.ok(wranglerToml.includes('[[d1_databases]]'), 'Must configure D1 database binding');
     assert.ok(!wranglerToml.includes('kv_namespaces'), 'Must remove KV namespace binding');
     assert.ok(!wranglerToml.includes('REPLACE_WITH_'), 'Must not contain placeholder IDs');
@@ -2088,12 +2088,12 @@ async function runTests() {
       assert.ok(!JSON.stringify(row).includes('email'), 'D1 record must never store email/PII');
     }
 
-    // Run Cron at 09:07 UTC (within 15-min catch-up window for 09:00):
+    // Run Cron at 09:14 UTC (past the 0..14 min daily jitter window for 09:00):
     // EN succeeds (201), ES returns 410 (deleted), PT returns 502 (logged with hash & status, zero PII)
     const sentPayloads = [];
     const errorLogs = [];
     const stats = await worker.handleScheduled(
-      { scheduledTime: Date.parse('2026-12-27T09:07:00Z') },
+      { scheduledTime: Date.parse('2026-12-27T09:14:00Z') },
       env,
       {
         logger: { error: (msg) => errorLogs.push(String(msg)) },
@@ -2119,9 +2119,9 @@ async function runTests() {
     );
     assert.ok(!errorLogs[0].includes('Qpt-sub-1'), 'Error log must never log raw endpoint');
 
-    // Re-running Cron at 09:12 UTC respects 15-min backoff (PT is not retried yet, EN is not double-sent)
+    // Re-running Cron at 09:19 UTC respects 15-min backoff (PT is not retried yet, EN is not double-sent)
     const earlyRetry = await worker.handleScheduled(
-      { scheduledTime: Date.parse('2026-12-27T09:12:00Z') },
+      { scheduledTime: Date.parse('2026-12-27T09:19:00Z') },
       env,
       {
         sendPush: async () => ({ ok: true, status: 201 }),
@@ -2130,13 +2130,13 @@ async function runTests() {
     assert.strictEqual(
       earlyRetry.sent,
       0,
-      'PT subscriber must remain in 15-minute backoff at 09:12'
+      'PT subscriber must remain in 15-minute backoff at 09:19'
     );
 
-    // Re-running Cron at 09:22 UTC delivers PT (after 15-min backoff) and does NOT double-send EN
+    // Re-running Cron at 09:29 UTC delivers PT (after 15-min backoff) and does NOT double-send EN
     const secondSent = [];
     const stats2 = await worker.handleScheduled(
-      { scheduledTime: Date.parse('2026-12-27T09:22:00Z') },
+      { scheduledTime: Date.parse('2026-12-27T09:29:00Z') },
       env,
       {
         sendPush: async ({ subscription, payload }) => {
@@ -2611,10 +2611,10 @@ async function runTests() {
       assert.strictEqual(row.locale, 'pt', 'D1 must persist normalized locale "pt"');
     }
 
-    // Run Cron at 11:30 UTC (08:30 America/Sao_Paulo, UTC-3)
+    // Run Cron at 11:44 UTC (08:44 America/Sao_Paulo, UTC-3, past 0..14 min daily jitter window)
     const sentPayloads = [];
     const stats = await worker.handleScheduled(
-      { scheduledTime: Date.parse('2026-12-27T11:30:00Z') },
+      { scheduledTime: Date.parse('2026-12-27T11:44:00Z') },
       env,
       {
         sendPush: async ({ subscription, payload }) => {
@@ -3287,12 +3287,12 @@ async function runTests() {
       const utcDay = days[d];
       const localPrevDay = prevDays[d];
 
-      // 00:05 UTC: Sao Paulo (21:05 BRT) and Tokyo (09:05 JST post-rollover catch-up) fire
-      const tick0005 = await runTick(`${utcDay}T00:05:00Z`);
+      // 00:15 UTC: Sao Paulo (21:15 BRT) and Tokyo (09:15 JST post-rollover catch-up) fire
+      const tick0005 = await runTick(`${utcDay}T00:15:00Z`);
       assert.deepStrictEqual(
         new Set(tick0005.sentEndpoints),
         new Set([spEndpoint, tokyoEndpoint]),
-        `Day ${d + 1} 00:05Z must send to Sao Paulo and Tokyo`
+        `Day ${d + 1} 00:15Z must send to Sao Paulo and Tokyo`
       );
       assert.strictEqual(db.rows.get(spHash).last_sent_date, localPrevDay);
       assert.strictEqual(db.rows.get(spHash).last_sent_utc_date, utcDay);
@@ -3303,12 +3303,12 @@ async function runTests() {
       const tick0035 = await runTick(`${utcDay}T00:35:00Z`);
       assert.strictEqual(tick0035.stats.sent, 0, `Day ${d + 1} 00:35Z repeat must be suppressed`);
 
-      // 01:05 UTC: New York (20:05 EST) and Los Angeles (17:05 PST) fire
-      const tick0105 = await runTick(`${utcDay}T01:05:00Z`);
+      // 01:15 UTC: New York (20:15 EST) and Los Angeles (17:15 PST) fire
+      const tick0105 = await runTick(`${utcDay}T01:15:00Z`);
       assert.deepStrictEqual(
         new Set(tick0105.sentEndpoints),
         new Set([nyEndpoint, laEndpoint]),
-        `Day ${d + 1} 01:05Z must send to New York and Los Angeles`
+        `Day ${d + 1} 01:15Z must send to New York and Los Angeles`
       );
       assert.strictEqual(db.rows.get(nyHash).last_sent_date, localPrevDay);
       assert.strictEqual(db.rows.get(nyHash).last_sent_utc_date, utcDay);
@@ -3319,8 +3319,8 @@ async function runTests() {
       const tick0135 = await runTick(`${utcDay}T01:35:00Z`);
       assert.strictEqual(tick0135.stats.sent, 0, `Day ${d + 1} 01:35Z repeat must be suppressed`);
 
-      // 09:05 UTC: UTC subscriber fires
-      const tick0905 = await runTick(`${utcDay}T09:05:00Z`);
+      // 09:15 UTC: UTC subscriber fires
+      const tick0905 = await runTick(`${utcDay}T09:15:00Z`);
       assert.deepStrictEqual(tick0905.sentEndpoints, [utcEndpoint]);
       assert.strictEqual(db.rows.get(utcHash).last_sent_date, utcDay);
       assert.strictEqual(db.rows.get(utcHash).last_sent_utc_date, utcDay);
@@ -3345,9 +3345,9 @@ async function runTests() {
       const utcDay = days[d];
       const localPrevDay = prevDays[d];
 
-      // 00:05 UTC: UTC 23:55 wraps to previous UTC/local day
+      // 00:10 UTC: UTC 23:55 wraps to previous UTC/local day (past 0..14 min daily jitter)
       const utcWrapSend = await worker.handleScheduled(
-        { scheduledTime: Date.parse(`${utcDay}T00:05:00Z`) },
+        { scheduledTime: Date.parse(`${utcDay}T00:10:00Z`) },
         env,
         { sendPush: async () => ({ ok: true, status: 201 }) }
       );
@@ -3366,9 +3366,9 @@ async function runTests() {
         `UTC midnight wrap day ${d + 1} repeat must be suppressed`
       );
 
-      // 05:05 UTC (00:05 EST): America/New_York 23:55 wraps to localPrevDay while UTC date is utcDay
+      // 05:10 UTC (00:10 EST): America/New_York 23:55 wraps to localPrevDay while UTC date is utcDay
       const nyWrapSend = await worker.handleScheduled(
-        { scheduledTime: Date.parse(`${utcDay}T05:05:00Z`) },
+        { scheduledTime: Date.parse(`${utcDay}T05:10:00Z`) },
         env,
         { sendPush: async () => ({ ok: true, status: 201 }) }
       );
@@ -3413,7 +3413,7 @@ async function runTests() {
     assert.strictEqual(db.rows.get(legacyNyHash).last_sent_utc_date, null);
 
     const legacyNextDay = await worker.handleScheduled(
-      { scheduledTime: Date.parse('2026-01-12T01:05:00Z') },
+      { scheduledTime: Date.parse('2026-01-12T01:15:00Z') },
       env,
       { sendPush: async () => ({ ok: true, status: 201 }) }
     );
@@ -3426,14 +3426,14 @@ async function runTests() {
     assert.strictEqual(db.rows.get(legacyNyHash).last_sent_utc_date, '2026-01-12');
 
     const legacyNextDayRepeat = await worker.handleScheduled(
-      { scheduledTime: Date.parse('2026-01-12T01:20:00Z') },
+      { scheduledTime: Date.parse('2026-01-12T01:25:00Z') },
       env,
       { sendPush: async () => ({ ok: true, status: 201 }) }
     );
     assert.strictEqual(legacyNextDayRepeat.sent, 0, 'Backfilled row must suppress same-day repeat');
 
     const legacyThirdDay = await worker.handleScheduled(
-      { scheduledTime: Date.parse('2026-01-13T01:05:00Z') },
+      { scheduledTime: Date.parse('2026-01-13T01:15:00Z') },
       env,
       { sendPush: async () => ({ ok: true, status: 201 }) }
     );
@@ -3533,10 +3533,13 @@ async function runTests() {
     assert.strictEqual(playedRes.status, 200);
     const hash = await worker.hashPushEndpoint(endpoint);
     assert.strictEqual(db.rows.get(hash).last_played_utc_date, '2026-12-28');
+    const expectedNextDayJitter = worker.computeDailyJitterMinutes(hash, '2026-12-29');
     assert.strictEqual(
       db.rows.get(hash).next_due_at,
-      '2026-12-29T09:00:00.000Z',
-      '/api/push/played must advance next_due_at to the next UTC puzzle day'
+      new Date(
+        Date.parse('2026-12-29T09:00:00.000Z') + expectedNextDayJitter * 60_000
+      ).toISOString(),
+      '/api/push/played must advance next_due_at to the next UTC puzzle day (with daily jitter)'
     );
 
     // handleScheduled on 2026-12-28 skips the row without even scanning it via next_due_at index
@@ -4087,8 +4090,8 @@ async function runTests() {
     assert.strictEqual(stats.sent, 12);
     assert.deepStrictEqual(
       db.batchCalls,
-      [5, 5, 2],
-      'D1 batch must execute once per micro-batch (5, 5, 2)'
+      [5, 5, 5, 5, 2, 2],
+      'D1 batch must execute pre-claim + post-send once per micro-batch (5, 5, 5, 5, 2, 2)'
     );
     assert.strictEqual(
       persistedBeforeChunk2,
@@ -4096,7 +4099,7 @@ async function runTests() {
       'All 5 rows from micro-batch 1 must already have last_sent_utc_date persisted before micro-batch 2 runs'
     );
 
-    // Simulate a D1 batch failure on micro-batch 2: micro-batch 1 stays persisted and error is logged structurally
+    // Simulate a D1 batch failure on micro-batch 2 pre-claim: micro-batch 1 and 3 persist cleanly and micro-batch 2 skips sendPush
     for (let i = 0; i < hashes.length; i++) {
       const row = db.rows.get(hashes[i]);
       row.last_sent_date = null;
@@ -4110,7 +4113,8 @@ async function runTests() {
       ...db,
       async batch(statements) {
         batchInvocation += 1;
-        if (batchInvocation === 2) {
+        // Invocation 1: chunk 1 pre-claim, 2: chunk 1 post-send, 3: chunk 2 pre-claim (fails!)
+        if (batchInvocation === 3) {
           const err = new Error('D1 transient write error');
           err.name = 'D1Error';
           throw err;
@@ -4127,13 +4131,18 @@ async function runTests() {
         sendPush: async () => ({ ok: true, status: 201 }),
       }
     );
-    assert.strictEqual(flakyStats.sent, 12);
+    assert.strictEqual(
+      flakyStats.sent,
+      7,
+      'Chunks 1 (5) and 3 (2) send while failed pre-claim chunk 2 skips sendPush'
+    );
     assert.strictEqual(checkpointErrors.length, 1);
     const parsedCheckpointErr = JSON.parse(checkpointErrors[0]);
     assert.strictEqual(parsedCheckpointErr.event, 'push_db_checkpoint_error');
+    assert.strictEqual(parsedCheckpointErr.phase, 'pre_claim');
     assert.strictEqual(parsedCheckpointErr.batch_size, 5);
     assert.strictEqual(parsedCheckpointErr.error, 'D1Error');
-    // Micro-batch 1 (0..4) and micro-batch 3 (10..11) persisted cleanly despite micro-batch 2 D1 error
+    // Micro-batch 1 (0..4) and micro-batch 3 (10..11) persisted cleanly despite micro-batch 2 pre-claim D1 error
     for (let j = 0; j < 5; j++) {
       assert.strictEqual(db.rows.get(hashes[j]).last_sent_utc_date, '2026-12-28');
     }
@@ -4332,12 +4341,11 @@ async function runTests() {
       assert.strictEqual(
         tick.checked,
         worker.MAX_DISPATCHES_PER_TICK,
-        `Indexed query must read at most ${worker.MAX_DISPATCHES_PER_TICK} due rows`
+        `Dispatch loop must cap due dispatches at ${worker.MAX_DISPATCHES_PER_TICK} per tick`
       );
-      assert.strictEqual(
-        db.metrics.rowsRead,
-        worker.MAX_DISPATCHES_PER_TICK,
-        'Must never scan the 500 future non-due rows'
+      assert.ok(
+        db.metrics.rowsRead <= worker.MAX_SCAN_ROWS_PER_TICK,
+        `Indexed query must scan at most ${worker.MAX_SCAN_ROWS_PER_TICK} due rows and never scan the 500 future non-due rows (got ${db.metrics.rowsRead})`
       );
       assert.strictEqual(tick.failed, worker.MAX_DISPATCHES_PER_TICK);
       assert.strictEqual(tick.sent, 0);
@@ -4548,7 +4556,11 @@ async function runTests() {
           : { ok: false, status: 500, retryAfterSeconds: null },
     });
     assert.strictEqual(db.rows.get(hash429).consecutive_failures, 0);
-    assert.strictEqual(db.rows.get(hash429).next_due_at, '2026-12-29T09:00:00.000Z');
+    const expected429NextDue = new Date(
+      Date.parse('2026-12-29T09:00:00.000Z') +
+        worker.computeDailyJitterMinutes(hash429, '2026-12-29') * 60_000
+    ).toISOString();
+    assert.strictEqual(db.rows.get(hash429).next_due_at, expected429NextDue);
     assert.strictEqual(db.rows.get(hash500).consecutive_failures, 3);
     assert.strictEqual(db.rows.get(hash500).next_due_at, '2026-12-28T14:15:00.000Z'); // +4h
 
@@ -4560,9 +4572,9 @@ async function runTests() {
     assert.strictEqual(db.rows.get(hash500).consecutive_failures, 4);
     assert.strictEqual(db.rows.get(hash500).next_due_at, '2026-12-29T02:15:00.000Z'); // +12h
 
-    // Failure #5 at 2026-12-29T02:15:00Z: reaches 5 consecutive failures -> deleted!
+    // Failure #5 at 2026-12-29T09:00:00Z (when 09:00 UTC reminder is due): reaches 5 consecutive failures -> deleted!
     const r5 = await worker.handleScheduled(
-      { scheduledTime: Date.parse('2026-12-29T02:15:00Z') },
+      { scheduledTime: Date.parse('2026-12-29T09:00:00Z') },
       env,
       {
         logger: { error() {} },
@@ -5170,7 +5182,11 @@ async function runTests() {
     const postSubJson = await postSubPlayed.json();
     assert.notStrictEqual(postSubJson.deduplicated, true);
     assert.strictEqual(db.rows.get(endpointHash).last_played_utc_date, '2026-12-28');
-    assert.strictEqual(db.rows.get(endpointHash).next_due_at, '2026-12-29T09:00:00.000Z');
+    const expectedPostSubNextDue = new Date(
+      Date.parse('2026-12-29T09:00:00.000Z') +
+        worker.computeDailyJitterMinutes(endpointHash, '2026-12-29') * 60_000
+    ).toISOString();
+    assert.strictEqual(db.rows.get(endpointHash).next_due_at, expectedPostSubNextDue);
     assert.strictEqual(cacheStore.size, 1);
 
     // 4. Cron at 09:05 UTC does not dispatch today's reminder
@@ -5238,10 +5254,14 @@ async function runTests() {
       { now: () => Date.parse('2026-12-28T08:30:00Z') }
     );
     assert.strictEqual(updatePlayedRes.status, 200);
+    const expectedPlayedTomorrow = new Date(
+      Date.parse('2026-12-29T10:00:00.000Z') +
+        worker.computeDailyJitterMinutes(playedHash, '2026-12-29') * 60_000
+    ).toISOString();
     assert.strictEqual(
       db.rows.get(playedHash).next_due_at,
-      '2026-12-29T10:00:00.000Z',
-      'Updating schedule on a row with last_played_utc_date=today must schedule tomorrow'
+      expectedPlayedTomorrow,
+      'Updating schedule on a row with last_played_utc_date=today must schedule tomorrow (with daily jitter)'
     );
     assert.strictEqual(db.rows.get(playedHash).locale, 'es');
 
@@ -5285,10 +5305,14 @@ async function runTests() {
       { now: () => Date.parse('2026-12-28T10:00:00Z') }
     );
     assert.strictEqual(updateSentRes.status, 200);
+    const expectedSentTomorrow = new Date(
+      Date.parse('2026-12-29T11:00:00.000Z') +
+        worker.computeDailyJitterMinutes(sentHash, '2026-12-29') * 60_000
+    ).toISOString();
     assert.strictEqual(
       db.rows.get(sentHash).next_due_at,
-      '2026-12-29T11:00:00.000Z',
-      'Updating schedule on a row with last_sent_utc_date=today must schedule tomorrow'
+      expectedSentTomorrow,
+      'Updating schedule on a row with last_sent_utc_date=today must schedule tomorrow (with daily jitter)'
     );
 
     // Cron checks later today must not re-dispatch either row
@@ -5416,7 +5440,11 @@ async function runTests() {
       { sendPush: async () => ({ ok: true, status: 201 }) }
     );
     assert.strictEqual(fallTick1.sent, 1, 'Fall-back row at 06:15 UTC must dispatch once');
-    assert.strictEqual(db.rows.get(fallHash).next_due_at, '2026-11-02T06:30:00.000Z');
+    const expectedFallTomorrow = new Date(
+      Date.parse('2026-11-02T06:30:00.000Z') +
+        worker.computeDailyJitterMinutes(fallHash, '2026-11-02') * 60_000
+    ).toISOString();
+    assert.strictEqual(db.rows.get(fallHash).next_due_at, expectedFallTomorrow);
     assert.ok(
       db.rows.get(fallHash).next_due_at > '2026-11-01T06:15:00.000Z',
       'Fall-back next_due_at must be strictly greater than now'
@@ -6360,6 +6388,520 @@ async function runTests() {
     assert.strictEqual(deniedRes2.ok, false);
     assert.strictEqual(deniedRes2.reason, 'not_enabled');
     assert.strictEqual(deniedFetchCount, 1, 'Must stop sending played syncs after disabling push');
+  });
+
+  await test('200 clustered 09:00 UTC subscribers drain within 90-min window at 3-min ticks (<= 20/tick) with daily-rotated jitter', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const worker = await import(workerUrl);
+
+    const db = createMockD1();
+    const env = {
+      ALLOWED_ORIGINS: 'https://playmaker.best',
+      VAPID_SUBJECT: 'mailto:support@playmaker.best',
+      VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: 'TestPriv',
+      PUSH_DB: db,
+    };
+
+    const hashes = [];
+    const jitterBucketsDay1 = new Set();
+    let rotatedAcrossDays = 0;
+
+    for (let i = 0; i < 200; i++) {
+      const endpoint = `https://fcm.googleapis.com/fcm/send/clustered-${String(i).padStart(3, '0')}`;
+      const hash = await worker.hashPushEndpoint(endpoint);
+      hashes.push(hash);
+
+      const jitterDay1 = worker.computeDailyJitterMinutes(hash, '2026-12-27');
+      const jitterDay2 = worker.computeDailyJitterMinutes(hash, '2026-12-28');
+      assert.ok(jitterDay1 >= 0 && jitterDay1 <= 14, `Jitter must be 0..14, got ${jitterDay1}`);
+      assert.ok(jitterDay2 >= 0 && jitterDay2 <= 14, `Jitter must be 0..14, got ${jitterDay2}`);
+      jitterBucketsDay1.add(jitterDay1);
+      if (jitterDay1 !== jitterDay2) rotatedAcrossDays += 1;
+
+      const nextDue = worker.computeNextDueAt({
+        now: new Date('2026-12-27T08:00:00Z'),
+        time: '09:00',
+        timeZone: 'UTC',
+        endpointHash: hash,
+      });
+      db.rows.set(hash, {
+        endpoint_hash: hash,
+        endpoint,
+        p256dh: VALID_TEST_P256DH,
+        auth: VALID_TEST_AUTH,
+        time: '09:00',
+        time_zone: 'UTC',
+        locale: 'en',
+        last_sent_date: null,
+        last_sent_utc_date: null,
+        last_played_utc_date: null,
+        next_due_at: nextDue,
+        consecutive_failures: 0,
+        updated_at: '2026-12-27T08:00:00.000Z',
+      });
+    }
+
+    assert.ok(
+      jitterBucketsDay1.size >= 10,
+      `Expected clustered subscribers to spread across 0..14 minute jitter buckets, got ${jitterBucketsDay1.size}`
+    );
+    assert.ok(
+      rotatedAcrossDays >= 150,
+      `Expected daily jitter rotation across consecutive UTC days, only ${rotatedAcrossDays}/200 changed`
+    );
+
+    const deliveryCounts = new Map();
+    const startMs = Date.parse('2026-12-27T09:00:00Z');
+    // 31 ticks at 3-minute intervals from 09:00 to 10:30 UTC (90-minute catch-up window)
+    for (let minute = 0; minute <= 90; minute += 3) {
+      let tickDispatches = 0;
+      const stats = await worker.handleScheduled(
+        { scheduledTime: startMs + minute * 60_000 },
+        env,
+        {
+          sendPush: async ({ subscription }) => {
+            tickDispatches += 1;
+            deliveryCounts.set(
+              subscription.endpoint,
+              (deliveryCounts.get(subscription.endpoint) || 0) + 1
+            );
+            return { ok: true, status: 201 };
+          },
+        }
+      );
+      assert.ok(
+        tickDispatches <= worker.MAX_DISPATCHES_PER_TICK,
+        `Tick +${minute}m exceeded ${worker.MAX_DISPATCHES_PER_TICK} dispatches: ${tickDispatches}`
+      );
+      assert.strictEqual(
+        stats.missed,
+        0,
+        `No subscriber should miss the 90-min window at +${minute}m`
+      );
+    }
+
+    assert.strictEqual(
+      deliveryCounts.size,
+      200,
+      'All 200 clustered subscribers must receive their reminder within the 90-minute window'
+    );
+    for (const [ep, count] of deliveryCounts.entries()) {
+      assert.strictEqual(
+        count,
+        1,
+        `Subscriber ${ep} must receive exactly 1 reminder, got ${count}`
+      );
+    }
+  });
+
+  await test('50 invalid or already-played rows ahead of 20 due rows still dispatch all 20 due rows in the same tick', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const worker = await import(workerUrl);
+
+    const db = createMockD1();
+    const env = {
+      ALLOWED_ORIGINS: 'https://playmaker.best',
+      VAPID_SUBJECT: 'mailto:support@playmaker.best',
+      VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: 'TestPriv',
+      PUSH_DB: db,
+    };
+
+    // 25 invalid rows at 08:55:00Z
+    for (let i = 0; i < 25; i++) {
+      const hash = `0000invalid${String(i).padStart(4, '0')}`;
+      db.rows.set(hash, {
+        endpoint_hash: hash,
+        endpoint: 'https://evil.example/not-allowed',
+        p256dh: VALID_TEST_P256DH,
+        auth: VALID_TEST_AUTH,
+        time: '09:00',
+        time_zone: 'UTC',
+        locale: 'en',
+        last_sent_date: null,
+        last_sent_utc_date: null,
+        last_played_utc_date: null,
+        next_due_at: '2026-12-27T08:55:00.000Z',
+        consecutive_failures: 0,
+        updated_at: '2026-12-26T00:00:00.000Z',
+      });
+    }
+
+    // 25 already-played rows with stale next_due_at at 08:56:00Z
+    for (let i = 0; i < 25; i++) {
+      const endpoint = `https://fcm.googleapis.com/fcm/send/played-ahead-${String(i).padStart(2, '0')}`;
+      const hash = await worker.hashPushEndpoint(endpoint);
+      db.rows.set(hash, {
+        endpoint_hash: hash,
+        endpoint,
+        p256dh: VALID_TEST_P256DH,
+        auth: VALID_TEST_AUTH,
+        time: '09:00',
+        time_zone: 'UTC',
+        locale: 'en',
+        last_sent_date: null,
+        last_sent_utc_date: null,
+        last_played_utc_date: '2026-12-27',
+        next_due_at: '2026-12-27T08:56:00.000Z',
+        consecutive_failures: 0,
+        updated_at: '2026-12-27T08:00:00.000Z',
+      });
+    }
+
+    // 20 valid due rows at 09:00:00Z
+    const expectedDueEndpoints = [];
+    for (let i = 0; i < 20; i++) {
+      const endpoint = `https://fcm.googleapis.com/fcm/send/due-behind-${String(i).padStart(2, '0')}`;
+      expectedDueEndpoints.push(endpoint);
+      const hash = await worker.hashPushEndpoint(endpoint);
+      db.rows.set(hash, {
+        endpoint_hash: hash,
+        endpoint,
+        p256dh: VALID_TEST_P256DH,
+        auth: VALID_TEST_AUTH,
+        time: '09:00',
+        time_zone: 'UTC',
+        locale: 'en',
+        last_sent_date: null,
+        last_sent_utc_date: null,
+        last_played_utc_date: null,
+        next_due_at: '2026-12-27T09:00:00.000Z',
+        consecutive_failures: 0,
+        updated_at: '2026-12-26T00:00:00.000Z',
+      });
+    }
+
+    const delivered = [];
+    const stats = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-27T09:03:00Z') },
+      env,
+      {
+        sendPush: async ({ subscription }) => {
+          delivered.push(subscription.endpoint);
+          return { ok: true, status: 201 };
+        },
+      }
+    );
+
+    assert.strictEqual(stats.deleted, 25, 'All 25 invalid rows must be deleted');
+    assert.strictEqual(stats.suppressed, 25, 'All 25 already-played rows must be suppressed');
+    assert.strictEqual(
+      stats.sent,
+      20,
+      'All 20 due rows behind invalid/played rows must dispatch in the same tick'
+    );
+    assert.deepStrictEqual(delivered.sort(), expectedDueEndpoints.sort());
+  });
+
+  await test('Asia/Tokyo 23:00 retry at 15:45Z (after local midnight) dispatches and resets consecutive_failures, and missed catch-up window logs structured warning', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const worker = await import(workerUrl);
+
+    const db = createMockD1();
+    const env = {
+      ALLOWED_ORIGINS: 'https://playmaker.best',
+      VAPID_SUBJECT: 'mailto:support@playmaker.best',
+      VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: 'TestPriv',
+      PUSH_DB: db,
+    };
+
+    // 1. Asia/Tokyo 23:00 on 2026-12-27 is 14:00Z; backoff due at 15:45Z (00:45 2026-12-28 local)
+    const tokyoEndpoint = 'https://fcm.googleapis.com/fcm/send/tokyo-retry-2300';
+    const tokyoHash = await worker.hashPushEndpoint(tokyoEndpoint);
+    db.rows.set(tokyoHash, {
+      endpoint_hash: tokyoHash,
+      endpoint: tokyoEndpoint,
+      p256dh: VALID_TEST_P256DH,
+      auth: VALID_TEST_AUTH,
+      time: '23:00',
+      time_zone: 'Asia/Tokyo',
+      locale: 'en',
+      last_sent_date: null,
+      last_sent_utc_date: null,
+      last_played_utc_date: null,
+      next_due_at: '2026-12-27T15:45:00.000Z',
+      consecutive_failures: 1,
+      updated_at: '2026-12-27T14:45:00.000Z',
+    });
+
+    // 2. Expired row that missed the 90-min catch-up window (09:00 UTC checked at 15:45Z) with stale consecutive_failures = 0
+    const missedEndpoint = 'https://fcm.googleapis.com/fcm/send/missed-window-0900';
+    const missedHash = await worker.hashPushEndpoint(missedEndpoint);
+    db.rows.set(missedHash, {
+      endpoint_hash: missedHash,
+      endpoint: missedEndpoint,
+      p256dh: VALID_TEST_P256DH,
+      auth: VALID_TEST_AUTH,
+      time: '09:00',
+      time_zone: 'UTC',
+      locale: 'en',
+      last_sent_date: null,
+      last_sent_utc_date: null,
+      last_played_utc_date: null,
+      next_due_at: '2026-12-27T09:05:00.000Z',
+      consecutive_failures: 0,
+      updated_at: '2026-12-26T09:00:00.000Z',
+    });
+
+    // 3. Expired retry row from yesterday whose today's due time hasn't passed yet (UTC 20:00 checked at 15:45Z)
+    const expiredRetryEndpoint = 'https://fcm.googleapis.com/fcm/send/expired-retry-2000';
+    const expiredRetryHash = await worker.hashPushEndpoint(expiredRetryEndpoint);
+    db.rows.set(expiredRetryHash, {
+      endpoint_hash: expiredRetryHash,
+      endpoint: expiredRetryEndpoint,
+      p256dh: VALID_TEST_P256DH,
+      auth: VALID_TEST_AUTH,
+      time: '20:00',
+      time_zone: 'UTC',
+      locale: 'en',
+      last_sent_date: null,
+      last_sent_utc_date: null,
+      last_played_utc_date: null,
+      next_due_at: '2026-12-27T02:00:00.000Z',
+      consecutive_failures: 3,
+      updated_at: '2026-12-26T22:00:00.000Z',
+    });
+
+    const warnings = [];
+    const sentEndpoints = [];
+    const stats = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-27T15:45:00Z') },
+      env,
+      {
+        logger: {
+          error() {},
+          warn: (msg) => warnings.push(String(msg)),
+        },
+        sendPush: async ({ subscription }) => {
+          sentEndpoints.push(subscription.endpoint);
+          return { ok: true, status: 201 };
+        },
+      }
+    );
+
+    assert.deepStrictEqual(sentEndpoints, [tokyoEndpoint]);
+    assert.strictEqual(stats.sent, 1);
+    assert.strictEqual(db.rows.get(tokyoHash).consecutive_failures, 0);
+    assert.strictEqual(db.rows.get(tokyoHash).last_sent_utc_date, '2026-12-27');
+    assert.strictEqual(db.rows.get(tokyoHash).last_sent_date, '2026-12-27');
+
+    // Expired retry row must have consecutive_failures reset to 0 and normalized to future
+    assert.strictEqual(db.rows.get(expiredRetryHash).consecutive_failures, 0);
+    assert.ok(db.rows.get(expiredRetryHash).next_due_at > '2026-12-27T15:45:00.000Z');
+
+    // Missed catch-up window must emit structured warning without PII
+    assert.strictEqual(stats.missed, 1);
+    assert.strictEqual(warnings.length, 1);
+    const parsedWarn = JSON.parse(warnings[0]);
+    assert.strictEqual(parsedWarn.event, 'push_catchup_window_missed');
+    assert.strictEqual(parsedWarn.endpoint_hash, missedHash);
+    assert.strictEqual(parsedWarn.utc_date, '2026-12-27');
+    assert.strictEqual(parsedWarn.window_minutes, worker.CATCHUP_WINDOW_MINUTES);
+    assert.ok(!warnings[0].includes(missedEndpoint), 'Warning log must not leak endpoint URL');
+  });
+
+  await test('Pre-claim D1 error aborts sendPush cleanly, and post-send D1 error produces zero duplicate pushes on next tick', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const worker = await import(workerUrl);
+
+    const db = createMockD1();
+    const env = {
+      ALLOWED_ORIGINS: 'https://playmaker.best',
+      VAPID_SUBJECT: 'mailto:support@playmaker.best',
+      VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: 'TestPriv',
+      PUSH_DB: db,
+    };
+
+    const endpoint = 'https://fcm.googleapis.com/fcm/send/preclaim-guard-sub';
+    const hash = await worker.hashPushEndpoint(endpoint);
+    db.rows.set(hash, {
+      endpoint_hash: hash,
+      endpoint,
+      p256dh: VALID_TEST_P256DH,
+      auth: VALID_TEST_AUTH,
+      time: '09:00',
+      time_zone: 'UTC',
+      locale: 'en',
+      last_sent_date: null,
+      last_sent_utc_date: null,
+      last_played_utc_date: null,
+      next_due_at: '2026-12-27T09:00:00.000Z',
+      consecutive_failures: 0,
+      updated_at: '2026-12-26T00:00:00.000Z',
+    });
+
+    // 1. Pre-claim D1 error: zero pushes sent on that tick, row stays due for next tick
+    const preClaimErrors = [];
+    let preClaimSendCalls = 0;
+    const failPreClaimDb = {
+      ...db,
+      async batch() {
+        const err = new Error('D1 pre-claim unavailable');
+        err.name = 'D1Error';
+        throw err;
+      },
+    };
+    const preClaimStats = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-27T09:00:00Z') },
+      { ...env, PUSH_DB: failPreClaimDb },
+      {
+        logger: { error: (msg) => preClaimErrors.push(String(msg)) },
+        sendPush: async () => {
+          preClaimSendCalls += 1;
+          return { ok: true, status: 201 };
+        },
+      }
+    );
+    assert.strictEqual(preClaimSendCalls, 0, 'Pre-claim D1 error must send zero pushes');
+    assert.strictEqual(preClaimStats.dispatched, 0);
+    assert.strictEqual(preClaimStats.sent, 0);
+    assert.strictEqual(preClaimErrors.length, 1);
+    assert.strictEqual(JSON.parse(preClaimErrors[0]).phase, 'pre_claim');
+    assert.strictEqual(db.rows.get(hash).next_due_at, '2026-12-27T09:00:00.000Z');
+
+    // 2. Post-send D1 error (even when batch retry AND per-statement fallback fail):
+    //    push delivers once on tick 1, and tick 2 (+3m) sends ZERO duplicate pushes
+    const postSendErrors = [];
+    let postSendBatchCalls = 0;
+    let totalPushesSent = 0;
+    const failPostSendDb = {
+      ...db,
+      prepare(sql) {
+        const prepared = db.prepare(sql);
+        const isPostSendUpdate = /SET last_sent_date = \?/i.test(sql);
+        return {
+          bind(...params) {
+            const bound = prepared.bind(...params);
+            if (!isPostSendUpdate) return bound;
+            return {
+              ...bound,
+              async run() {
+                const err = new Error('D1 post-send statement failed');
+                err.name = 'D1Error';
+                throw err;
+              },
+            };
+          },
+        };
+      },
+      async batch(statements) {
+        postSendBatchCalls += 1;
+        // Call 1 is pre-claim (succeeds); calls 2 & 3 are post-send initial + retry (fail)
+        if (postSendBatchCalls >= 2) {
+          const err = new Error('D1 post-send batch failed');
+          err.name = 'D1Error';
+          throw err;
+        }
+        return db.batch(statements);
+      },
+    };
+
+    const tick1Stats = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-27T09:03:00Z') },
+      { ...env, PUSH_DB: failPostSendDb },
+      {
+        logger: { error: (msg) => postSendErrors.push(String(msg)) },
+        sendPush: async () => {
+          totalPushesSent += 1;
+          return { ok: true, status: 201 };
+        },
+      }
+    );
+    assert.strictEqual(tick1Stats.sent, 1);
+    assert.strictEqual(totalPushesSent, 1);
+    assert.strictEqual(
+      postSendBatchCalls,
+      3,
+      'Post-send must attempt batch + 1 retry before fallback'
+    );
+    assert.strictEqual(postSendErrors.length, 1);
+    assert.strictEqual(JSON.parse(postSendErrors[0]).phase, 'post_send');
+    assert.ok(
+      db.rows.get(hash).next_due_at > '2026-12-27T09:03:00.000Z',
+      'Pre-claim must have already advanced next_due_at to tomorrow'
+    );
+
+    // Next cron tick 3 minutes later on healthy DB must send ZERO duplicate pushes
+    const tick2Stats = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-27T09:06:00Z') },
+      env,
+      {
+        sendPush: async () => {
+          totalPushesSent += 1;
+          return { ok: true, status: 201 };
+        },
+      }
+    );
+    assert.strictEqual(tick2Stats.checked, 0);
+    assert.strictEqual(tick2Stats.sent, 0);
+    assert.strictEqual(
+      totalPushesSent,
+      1,
+      'Must never send duplicate pushes on next tick after post-send D1 error'
+    );
+
+    // 3. Transient post-send batch failure recovers via per-statement fallback when batch fails twice
+    const epFallback = 'https://fcm.googleapis.com/fcm/send/postsend-fallback-sub';
+    const hashFallback = await worker.hashPushEndpoint(epFallback);
+    db.rows.set(hashFallback, {
+      endpoint_hash: hashFallback,
+      endpoint: epFallback,
+      p256dh: VALID_TEST_P256DH,
+      auth: VALID_TEST_AUTH,
+      time: '09:00',
+      time_zone: 'UTC',
+      locale: 'en',
+      last_sent_date: null,
+      last_sent_utc_date: null,
+      last_played_utc_date: null,
+      next_due_at: '2026-12-27T09:00:00.000Z',
+      consecutive_failures: 0,
+      updated_at: '2026-12-26T00:00:00.000Z',
+    });
+    let fallbackBatchCalls = 0;
+    const fallbackErrors = [];
+    const fallbackDb = {
+      ...db,
+      async batch(statements) {
+        fallbackBatchCalls += 1;
+        // Call 1 = pre-claim succeeds; Calls 2 & 3 = post-send batch + retry fail -> falls back to stmt.run()
+        if (fallbackBatchCalls >= 2) {
+          throw new Error('Batch endpoint flaky');
+        }
+        return db.batch(statements);
+      },
+    };
+    const fallbackStats = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-27T09:09:00Z') },
+      { ...env, PUSH_DB: fallbackDb },
+      {
+        logger: { error: (msg) => fallbackErrors.push(String(msg)) },
+        sendPush: async () => ({ ok: true, status: 201 }),
+      }
+    );
+    assert.strictEqual(fallbackStats.sent, 1);
+    assert.strictEqual(fallbackBatchCalls, 3);
+    assert.strictEqual(
+      fallbackErrors.length,
+      0,
+      'Per-statement fallback recovery must leave zero errors'
+    );
+    assert.strictEqual(
+      db.rows.get(hashFallback).last_sent_utc_date,
+      '2026-12-27',
+      'Per-statement fallback must persist last_sent_utc_date'
+    );
   });
 
   console.log(`\nAll ${passed} Web Push daily reminder tests passed!`);
