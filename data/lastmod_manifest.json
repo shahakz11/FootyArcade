@@ -2,7 +2,7 @@
   "version": 1,
   "routes": {
     "about.html": {
-      "sha256": "73c61c9f62985564859cc9fad149e270d0bf40d1902b9700cd0a7da3ef3c45c1",
+      "sha256": "6dee4d21b498124fd8a393158062d282e6073476bb52d91bcf2de3ef459c3346",
       "lastmod": "2026-12-31"
     },
     "awards/ballon-dor/index.html": {
@@ -186,11 +186,11 @@
       "lastmod": "2026-12-31"
     },
     "contact.html": {
-      "sha256": "ac5387e9d886913b006de2cea0c30dd16e52f767d5a5c78b50bdc8717b1125f9",
+      "sha256": "5ba25d21e0e695080aebe88032503ea10f762c04d57cacbf3ff893cc59fb5ee7",
       "lastmod": "2026-12-31"
     },
     "es/about.html": {
-      "sha256": "1f53f6eb950a3dd6e65b833e9e2c6afd0db1ff9ab8f749749167bd6017c81546",
+      "sha256": "82af753e8791561341084c1e8ee51c5985f6a7b642a5df847b8b22fd81b74546",
       "lastmod": "2026-12-31"
     },
     "es/clubes/ac-milan/index.html": {
@@ -358,7 +358,7 @@
       "lastmod": "2026-12-31"
     },
     "es/contact.html": {
-      "sha256": "320e461be81d9cedc3e1a8ace4c548939b1ab813919d0d45ec110afc3f091a8b",
+      "sha256": "57f6779e19fd7d7962aa99009f187a589917654fa77c73de186fd021d375a260",
       "lastmod": "2026-12-31"
     },
     "es/guias/alternativas-trivia-futbol-diaria/index.html": {
@@ -950,11 +950,11 @@
       "lastmod": "2026-12-31"
     },
     "es/privacy.html": {
-      "sha256": "d16dbbe557c81c0a729c40fac2a9fb95f612f7346e3ddc77a956344dd5d226c6",
+      "sha256": "1ba64c1cdf7afc2fbe595b2247da43b62de0c9c0204ade345da91ad9d09c4bc1",
       "lastmod": "2026-12-31"
     },
     "es/report-bug.html": {
-      "sha256": "c81456a5aa9eb81bea1d85295e65d45fa2dcfce5cc5dee1d6cf47035773b021c",
+      "sha256": "3e562fae754383da5fb2ff5145e7831ccb1c57bd3e326cc4222ce0ed1f0033d9",
       "lastmod": "2026-12-31"
     },
     "es/selecciones/alemania/index.html": {
@@ -1026,7 +1026,7 @@
       "lastmod": "2026-12-31"
     },
     "es/terms.html": {
-      "sha256": "578a4b4c241215d36f36105d5508a4faa4648f9cf741b27e541a8c5050028ca1",
+      "sha256": "274f11792d89a3b13100a126f8d43f680654c156c000173a71d0676371681e06",
       "lastmod": "2026-12-31"
     },
     "es/trivia/index.html": {
@@ -1674,11 +1674,11 @@
       "lastmod": "2026-12-31"
     },
     "privacy.html": {
-      "sha256": "53d592d52c3c711ccd6c5e29889897793513abc202c6da384af818aa57a26d36",
+      "sha256": "0b8af4efe6a818f0a9f0894d439bb8829fd5e2d230494a05e7dbe1d9f58fb21e",
       "lastmod": "2026-12-31"
     },
     "pt/about.html": {
-      "sha256": "5888e0d3a2ad711c85afcd2d7d2c8f2032f6749a942ddad700e851ff84e05c74",
+      "sha256": "2352172795231dc5edef3a751c5e7fb2a2cc801b0c6b606fcd278710e7c11e5f",
       "lastmod": "2026-12-31"
     },
     "pt/clubes/benfica/index.html": {
@@ -1706,7 +1706,7 @@
       "lastmod": "2026-12-31"
     },
     "pt/contact.html": {
-      "sha256": "dad62a819f2116dde767e0ddc6712500e1b68bdf4f7fb81f4c1aa84d5d14b6f0",
+      "sha256": "33590b6cbb1bfa0a6891c8f85eb7a2d4efba5b5fe26ab829b43bdee9e9a978af",
       "lastmod": "2026-12-31"
     },
     "pt/guias/alternativas-trivia-futebol-diaria/index.html": {
@@ -2230,11 +2230,11 @@
       "lastmod": "2026-12-30"
     },
     "pt/privacy.html": {
-      "sha256": "4bb299a6689a2b6630752bf06a6533c5f7896a76d938cf7e8fbec8779436a19c",
+      "sha256": "0bc9c71ac5a9d37dc23199cbaaa2a31503507914cffb5481a4ce53731bdabbe0",
       "lastmod": "2026-12-31"
     },
     "pt/report-bug.html": {
-      "sha256": "1d8039d70f102eedd8f95ddcdb26274ffedab68b1b0668c17751d545c060d599",
+      "sha256": "9a4de2ef690077576adfd48bd89811fa4ddbdd557184c8de5481556abbbee77d",
       "lastmod": "2026-12-31"
     },
     "pt/selecoes/brasil/index.html": {
@@ -2250,15 +2250,15 @@
       "lastmod": "2026-12-31"
     },
     "pt/terms.html": {
-      "sha256": "7907957a41d3d0f0388b27fcb606a0fb6aa35b9396145dbc3acbac1ede46a1b4",
+      "sha256": "9a7c4e264d419e56ffd1710aa5fd04c6c4bb214da24157bcfecf59dbb0374347",
       "lastmod": "2026-12-31"
     },
     "report-bug.html": {
-      "sha256": "645ffa6e3bcd55fb9839207029d4a0623eab306c38a4baeb1885a3babfa99790",
+      "sha256": "ff1a3498a861aaab7ef9baf8470690a8f4635eb914ed67c4718d05d2e0092b2a",
       "lastmod": "2026-12-31"
     },
     "terms.html": {
-      "sha256": "b8557a5223d2e8430e7124f3bd657d1020ecc29f10fab83a28d2aa6487def6f0",
+      "sha256": "eacb9a45cc8b60f1f03f1a49cefb23de8626920c1f7b84b89e311acbdd7c241e",
       "lastmod": "2026-12-31"
     },
     "trivia/index.html": {

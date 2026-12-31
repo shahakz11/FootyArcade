@@ -16,9 +16,11 @@ Use this skill whenever triaging priorities, refreshing workspace snapshots, or 
   - **GAS Backend Health:** `GET https://script.google.com/macros/s/AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA/exec?action=health` (returns `cacheHealthy` and `varKeyOutageCached`).
   - **GAS Deep Diagnostics (Admin Token):** `POST type: "diagnostics"` (sheet row/col counts, installed triggers) and `POST type: "run_maintenance"` (`dryRun: true|false`).
   - **Outreach Health (Outreach Token):** `POST action: "get_outreach_health"` (MailApp remaining quota, bounce circuit breaker state, per-tab counts).
-  - **Push Worker Health:** `GET https://push.playmaker.best/api/push/health`.
-  - **Automated CI / PR Alerts:** Open GitHub Issues labeled `ops-watchdog` (managed by `.github/workflows/ops_watchdog.yml` & `scripts/ops_issue_sync.py`).
+  - **Edge Observability & Cron Worker:** `https://ops.playmaker.best/health`, `POST https://ops.playmaker.best/api/obs/csp` (wired via `firebase.json` `report-uri` / `Reporting-Endpoints`), `POST https://ops.playmaker.best/api/obs/rum`, and Bearer-protected `GET https://ops.playmaker.best/api/obs/summary`.
+  - **Push Worker Health:** `GET https://push.playmaker.best/api/push/health` (enforced strictly by `Live Production Canary`).
+  - **Automated CI / PR Alerts:** Open GitHub Issues labeled `ops-watchdog` (managed by `.github/workflows/ops_watchdog.yml` & `scripts/ops_issue_sync.py`, including `Live Production Canary`, `Data Freshness SLA Audit`, and `Deploy Ops Cron Worker (Cloudflare)`).
   - **Dataset Freshness:** Weekly `Data Freshness SLA Audit` (`.github/workflows/data_freshness_sla.yml` & `scripts/check_data_freshness.py`).
+  - **Ignore Unused Standalone GCP MCPs:** Playmaker does not use Firestore (it runs on static Firebase Hosting + GAS + Cloudflare D1), and GA4 `545336808` + GSC already work through the Playmaker growth integration. Do not file tasks for `401`/`403` errors on standalone `gcp-logging-mcp`, `gcp-firestore-mcp`, `google-analytics-data-mcp`, or `google-search-console-mcp`.
 
 ## 2. Clearing the 12-Task Cap Bottleneck
 

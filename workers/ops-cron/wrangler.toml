@@ -3,6 +3,10 @@ main = "src/index.js"
 compatibility_date = "2026-12-31"
 workers_dev = true
 
+routes = [
+  { pattern = "ops.playmaker.best", custom_domain = true, zone_name = "playmaker.best" }
+]
+
 [observability]
 enabled = true
 
