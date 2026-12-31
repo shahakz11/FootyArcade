@@ -5182,6 +5182,503 @@ async function run() {
     }
   });
 
+  // ── All-Time Leaderboard Rollup, API, Sharded Cache & Client Tests ─────
+  await test('GAS All-Time: prune rolls up expired rows into AllTime_Leaderboard_Totals with dedupe, watermark idempotency, and v4/SpreadsheetApp parity', () => {
+    const { ctx, rpcCounts } = createGasSandbox({ enableSheetsV4: true });
+    const doc = ctx.SpreadsheetApp.getActiveSpreadsheet();
+    const scriptProps = ctx.PropertiesService.getScriptProperties();
+    const nowMs = Date.UTC(2026, 11, 24, 12, 0, 0); // 2026-12-24
+    const dayOld1 = '2026-12-01'; // expired (>14d)
+    const dayOld2 = '2026-12-02'; // expired (>14d)
+    const dayRecent = '2026-12-23'; // active (within 14d)
+
+    const dailySheet = ctx.ensureDailyLeaderboardSheet_(doc);
+    dailySheet.getRange(2, 1, 6, 8).setValues([
+      [dayOld1, 'p_alpha123', 'AlphaOld', 'top_transfers', 6, 10, 60, '2026-12-01T08:00:00.000Z'],
+      [dayOld1, 'p_alpha123', 'AlphaNew', 'top_transfers', 9, 10, 90, '2026-12-01T10:00:00.000Z'],
+      [dayOld1, 'p_alpha123', 'AlphaNew', 'passport_fc', 6, 6, 100, '2026-12-01T10:05:00.000Z'],
+      [dayOld2, 'p_alpha123', 'AlphaLatest', 'club_connect', 1, 5, 100, '2026-12-02T11:00:00.000Z'],
+      [dayOld1, 'p_beta1234', 'BetaStar', 'top_transfers', 8, 10, 80, '2026-12-01T09:00:00.000Z'],
+      [
+        dayRecent,
+        'p_alpha123',
+        'AlphaToday',
+        'top_transfers',
+        10,
+        10,
+        100,
+        '2026-12-23T12:00:00.000Z',
+      ],
+    ]);
+
+    const res1 = ctx.pruneExpiredDailyLeaderboardEntries(nowMs);
+    assert.strictEqual(res1.prunedEntries, 5);
+    assert.strictEqual(res1.remainingEntries, 1);
+    assert.strictEqual(res1.rolledUpParticipants, 2);
+    assert.strictEqual(res1.rollupWatermarkDate, '2026-12-02');
+    assert.strictEqual(
+      scriptProps.getProperty('ALLTIME_LEADERBOARD_ROLLUP_WATERMARK_V1'),
+      '2026-12-02'
+    );
+
+    const allTimeSheet = doc.getSheetByName('AllTime_Leaderboard_Totals');
+    assert.ok(allTimeSheet, 'Expected AllTime_Leaderboard_Totals sheet to be created');
+    const headers = allTimeSheet._rows[0];
+    assert.deepStrictEqual(headers, [
+      'Participant ID',
+      'Player Name',
+      'Total Points',
+      'Games Completed',
+      'Days Played',
+      'Last Played UTC Date',
+      'Updated At',
+    ]);
+    assert.ok(
+      !headers.some((h) => /\b(email|phone|ip|address)\b/i.test(String(h))),
+      'AllTime_Leaderboard_Totals must not store PII columns'
+    );
+
+    const rowsByPid = new Map(allTimeSheet._rows.slice(1).map((r) => [r[0], r]));
+    const alpha = rowsByPid.get('p_alpha123');
+    const beta = rowsByPid.get('p_beta1234');
+    assert.ok(alpha && beta, 'Both participants should be rolled up');
+    assert.strictEqual(alpha[1], 'AlphaLatest');
+    assert.strictEqual(Number(alpha[2]), 290);
+    assert.strictEqual(Number(alpha[3]), 3);
+    assert.strictEqual(Number(alpha[4]), 2);
+    assert.strictEqual(ctx.normalizeSheetDateString_(alpha[5]), dayOld2);
+    assert.strictEqual(beta[1], 'BetaStar');
+    assert.strictEqual(Number(beta[2]), 80);
+    assert.strictEqual(Number(beta[3]), 1);
+    assert.strictEqual(Number(beta[4]), 1);
+    assert.strictEqual(ctx.normalizeSheetDateString_(beta[5]), dayOld1);
+
+    // Re-insert an already-rolled-up date (<= watermark) and re-run prune: must delete without double-counting
+    dailySheet.appendRow([
+      dayOld1,
+      'p_alpha123',
+      'AlphaOld',
+      'top_transfers',
+      9,
+      10,
+      90,
+      '2026-12-01T10:00:00.000Z',
+    ]);
+    const res2 = ctx.pruneExpiredDailyLeaderboardEntries(nowMs);
+    assert.strictEqual(res2.prunedEntries, 1);
+    assert.strictEqual(res2.rolledUpParticipants, 0);
+    const alphaAfterRepeat = new Map(allTimeSheet._rows.slice(1).map((r) => [r[0], r])).get(
+      'p_alpha123'
+    );
+    assert.strictEqual(
+      Number(alphaAfterRepeat[2]),
+      290,
+      'Must never double-count rolled-up points'
+    );
+    assert.strictEqual(Number(alphaAfterRepeat[3]), 3, 'Must never double-count rolled-up games');
+
+    // Advance 1 day so a brand new expired date (2026-12-03 > watermark 2026-12-02) is rolled up
+    dailySheet.appendRow([
+      '2026-12-03',
+      'p_alpha123',
+      'AlphaDay3',
+      'teammates',
+      5,
+      5,
+      100,
+      '2026-12-03T14:00:00.000Z',
+    ]);
+    const res3 = ctx.pruneExpiredDailyLeaderboardEntries(nowMs + 86400000);
+    assert.strictEqual(res3.rolledUpParticipants, 1);
+    assert.strictEqual(res3.rollupWatermarkDate, '2026-12-03');
+    const alphaAfterDay3 = new Map(allTimeSheet._rows.slice(1).map((r) => [r[0], r])).get(
+      'p_alpha123'
+    );
+    assert.strictEqual(alphaAfterDay3[1], 'AlphaDay3');
+    assert.strictEqual(Number(alphaAfterDay3[2]), 390);
+    assert.strictEqual(Number(alphaAfterDay3[3]), 4);
+    assert.strictEqual(Number(alphaAfterDay3[4]), 3);
+    assert.strictEqual(ctx.normalizeSheetDateString_(alphaAfterDay3[5]), '2026-12-03');
+    assert.ok(rpcCounts.v4Get >= 1, 'Expected Sheets v4 Values.get usage during rollup');
+
+    // Verify SpreadsheetApp fallback when Sheets v4 is unavailable
+    const sbFallback = createGasSandbox();
+    sbFallback.ctx.Sheets = null;
+    const fbDoc = sbFallback.ctx.SpreadsheetApp.getActiveSpreadsheet();
+    const fbDaily = sbFallback.ctx.ensureDailyLeaderboardSheet_(fbDoc);
+    fbDaily
+      .getRange(2, 1, 1, 8)
+      .setValues([
+        [
+          '2026-11-20',
+          'p_fb123456',
+          'FallbackHero',
+          'top_transfers',
+          10,
+          10,
+          100,
+          '2026-11-20T12:00:00.000Z',
+        ],
+      ]);
+    const fbRes = sbFallback.ctx.pruneExpiredDailyLeaderboardEntries(nowMs);
+    assert.strictEqual(fbRes.prunedEntries, 1);
+    assert.strictEqual(fbRes.rolledUpParticipants, 1);
+    const fbAllTime = fbDoc.getSheetByName('AllTime_Leaderboard_Totals');
+    assert.ok(fbAllTime && fbAllTime._rows.length === 2);
+    assert.strictEqual(Number(fbAllTime._rows[1][2]), 100);
+  });
+
+  await test('GAS All-Time: global period=all_time merges rolled-up + active rows, stays under CACHE_MAX_BYTES for 1,000 players, and resolves #850 via tail shards', () => {
+    const { ctx, cacheStore } = createGasSandbox();
+    const doc = ctx.SpreadsheetApp.getActiveSpreadsheet();
+    const today = new Date().toISOString().slice(0, 10);
+
+    const allTimeSheet = ctx.ensureAllTimeLeaderboardSheet_(doc);
+    const allTimeRows = [];
+    for (let i = 1; i <= 1000; i += 1) {
+      allTimeRows.push([
+        `p_all_${String(i).padStart(4, '0')}`,
+        `Legend${i}`,
+        5001 - i,
+        60 + (i % 50),
+        10 + (i % 20),
+        '2026-11-01',
+        '2026-11-01T12:00:00.000Z',
+      ]);
+    }
+    allTimeSheet.getRange(2, 1, allTimeRows.length, 7).setValues(allTimeRows);
+
+    const dailySheet = ctx.ensureDailyLeaderboardSheet_(doc);
+    dailySheet.getRange(2, 1, 2, 8).setValues([
+      [today, 'p_all_0001', 'Legend1Live', 'top_transfers', 10, 10, 100, `${today}T10:00:00.000Z`],
+      [today, 'p_all_0850', 'MidTableHero', 'passport_fc', 6, 6, 100, `${today}T11:00:00.000Z`],
+    ]);
+
+    const coldRes = JSON.parse(
+      ctx
+        .doGet({
+          parameter: {
+            action: 'get_daily_leaderboard',
+            period: 'all_time',
+            participantId: 'p_all_0001',
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(coldRes.status, 'success');
+    assert.strictEqual(coldRes.period, 'all_time');
+    assert.strictEqual(coldRes.maxPoints, null);
+    assert.strictEqual(coldRes.maxGames, null);
+    assert.strictEqual(coldRes.totalPlayers, 1000);
+    assert.strictEqual(coldRes.entries.length, 50);
+    assert.strictEqual(coldRes.entries[0].nickname, 'Legend1Live');
+    assert.strictEqual(coldRes.entries[0].totalPoints, 5100);
+    assert.strictEqual(coldRes.entries[0].gamesCompleted, 62);
+
+    for (const [k, v] of cacheStore.entries()) {
+      const byteLen = Buffer.byteLength(v, 'utf8');
+      assert.ok(byteLen <= 95 * 1024, `Cache key ${k} exceeded CACHE_MAX_BYTES: ${byteLen} bytes`);
+    }
+
+    const cachedRes = JSON.parse(
+      ctx
+        .doGet({
+          parameter: {
+            action: 'get_daily_leaderboard',
+            period: 'all_time',
+            participantId: 'p_all_0850',
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(cachedRes.status, 'success');
+    assert.strictEqual(cachedRes.cached, true);
+    assert.ok(cachedRes.me, 'Expected out-of-top-50 player to resolve from all_time tail shard');
+    assert.strictEqual(cachedRes.me.nickname, 'MidTableHero');
+    assert.strictEqual(cachedRes.me.totalPoints, 4251);
+    assert.strictEqual(cachedRes.me.rank, 750);
+  });
+
+  await test('GAS Private Leagues All-Time: merges rolled-up totals + active rows for league members and stays under CACHE_MAX_BYTES', () => {
+    const { ctx, cacheStore } = createGasSandbox();
+    const doc = ctx.SpreadsheetApp.getActiveSpreadsheet();
+    const today = new Date().toISOString().slice(0, 10);
+
+    const createRes = JSON.parse(
+      ctx
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'create_private_league',
+              participantId: 'p_owner123',
+              nickname: 'Captain',
+              leagueName: 'Legends Cup',
+              origin: 'https://playmaker.best',
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(createRes.status, 'success');
+    const code = createRes.league.code;
+
+    const joinRes = JSON.parse(
+      ctx
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'join_private_league',
+              participantId: 'p_mate1234',
+              nickname: 'ViceCaptain',
+              leagueCode: code,
+              origin: 'https://playmaker.best',
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(joinRes.status, 'success');
+
+    const allTimeSheet = ctx.ensureAllTimeLeaderboardSheet_(doc);
+    allTimeSheet.getRange(2, 1, 2, 7).setValues([
+      ['p_owner123', 'Captain', 1800, 20, 4, '2026-11-10', '2026-11-10T12:00:00.000Z'],
+      ['p_outsider', 'Outsider', 9999, 100, 30, '2026-11-10', '2026-11-10T12:00:00.000Z'],
+    ]);
+    const dailySheet = ctx.ensureDailyLeaderboardSheet_(doc);
+    dailySheet
+      .getRange(2, 1, 1, 8)
+      .setValues([
+        [today, 'p_owner123', 'Captain', 'top_transfers', 10, 10, 100, `${today}T10:00:00.000Z`],
+      ]);
+
+    const leagueRes = JSON.parse(
+      ctx
+        .doGet({
+          parameter: {
+            action: 'get_daily_leaderboard',
+            period: 'all_time',
+            leagueCode: code,
+            participantId: 'p_mate1234',
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(leagueRes.status, 'success');
+    assert.strictEqual(leagueRes.period, 'all_time');
+    assert.strictEqual(leagueRes.maxPoints, null);
+    assert.strictEqual(leagueRes.maxGames, null);
+    assert.strictEqual(leagueRes.totalPlayers, 2);
+    assert.strictEqual(leagueRes.entries.length, 2);
+    assert.strictEqual(leagueRes.entries[0].nickname, 'Captain');
+    assert.strictEqual(leagueRes.entries[0].totalPoints, 1900);
+    assert.strictEqual(leagueRes.entries[0].gamesCompleted, 21);
+    assert.strictEqual(leagueRes.entries[1].nickname, 'ViceCaptain');
+    assert.strictEqual(leagueRes.entries[1].totalPoints, 0);
+    assert.strictEqual(
+      leagueRes.memberGames,
+      undefined,
+      'all_time league snapshot must omit heavy memberGames'
+    );
+
+    for (const [k, v] of cacheStore.entries()) {
+      assert.ok(
+        Buffer.byteLength(v, 'utf8') <= 95 * 1024,
+        `Private league cache key ${k} exceeded 95 KB`
+      );
+    }
+  });
+
+  await test('Client All-Time: EN/ES/PT markup, keyboard tablist across 3 tabs, uncapped games UI, and share text', async () => {
+    const PT_INDEX_HTML = fs.readFileSync(path.join(__dirname, '..', 'pt', 'index.html'), 'utf8');
+    const FETCH_DAILY_PY = fs.readFileSync(path.join(__dirname, '..', 'fetch_daily.py'), 'utf8');
+    assert.ok(INDEX_HTML.includes('id="fa-lb-tab-all-time"'));
+    assert.ok(INDEX_HTML.includes('>All-Time</button>'));
+    assert.ok(ES_INDEX_HTML.includes('id="fa-lb-tab-all-time"'));
+    assert.ok(ES_INDEX_HTML.includes('>Histórica</button>'));
+    assert.ok(PT_INDEX_HTML.includes('id="fa-lb-tab-all-time"'));
+    assert.ok(PT_INDEX_HTML.includes('>Geral</button>'));
+    assert.ok(FETCH_DAILY_PY.includes('id="fa-lb-tab-all-time"'));
+
+    const env = createMiniDom('en');
+    const FOOTY_UI_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
+    vm.runInContext(FOOTY_UI_CODE, env.ctx, { filename: 'games/footy-ui.js' });
+    const ui = env.ctx.FootyUI;
+
+    const allTimeSnap = {
+      status: 'success',
+      period: 'all_time',
+      maxPoints: null,
+      maxGames: null,
+      totalPlayers: 320,
+      entries: [
+        {
+          rank: 1,
+          nickname: 'Gaffer',
+          totalPoints: 12450,
+          gamesCompleted: 142,
+          daysPlayed: 28,
+          isMe: true,
+        },
+        {
+          rank: 2,
+          nickname: 'Tactician',
+          totalPoints: 11200,
+          gamesCompleted: 128,
+          daysPlayed: 25,
+          isMe: false,
+        },
+      ],
+      me: {
+        rank: 1,
+        nickname: 'Gaffer',
+        totalPoints: 12450,
+        gamesCompleted: 142,
+        daysPlayed: 28,
+        isMe: true,
+      },
+    };
+
+    const shareEn = ui.buildGlobalLeaderboardShareText(allTimeSnap, {
+      period: 'all_time',
+      lang: 'en',
+    });
+    assert.ok(shareEn.includes('All-Time Leaderboard'), `Unexpected EN share text: ${shareEn}`);
+    assert.ok(
+      shareEn.includes('142 games'),
+      `Expected uncapped games in EN share text: ${shareEn}`
+    );
+    assert.ok(
+      !shareEn.includes('/12') && !shareEn.includes('/84'),
+      'All-Time share text must not show /12 or /84'
+    );
+
+    const shareEs = ui.buildGlobalLeaderboardShareText(allTimeSnap, {
+      period: 'all_time',
+      lang: 'es',
+    });
+    assert.ok(shareEs.includes('Clasificación Histórica'), `Unexpected ES share text: ${shareEs}`);
+    assert.ok(
+      shareEs.includes('142 juegos'),
+      `Expected uncapped games in ES share text: ${shareEs}`
+    );
+    assert.ok(!shareEs.includes('/12') && !shareEs.includes('/84'));
+
+    const sharePt = ui.buildGlobalLeaderboardShareText(allTimeSnap, {
+      period: 'all_time',
+      lang: 'pt',
+    });
+    assert.ok(sharePt.includes('Classificação Geral'), `Unexpected PT share text: ${sharePt}`);
+    assert.ok(
+      sharePt.includes('142 jogos'),
+      `Expected uncapped games in PT share text: ${sharePt}`
+    );
+    assert.ok(!sharePt.includes('/12') && !sharePt.includes('/84'));
+
+    const section = env.document.getElementById('fa-daily-leaderboard-section');
+    const titleEl = env.document.getElementById('fa-lb-title');
+    const tabDaily = env.document.getElementById('fa-lb-tab-daily');
+    const tabWeekly = env.document.getElementById('fa-lb-tab-weekly');
+    let tabAllTime = env.document.getElementById('fa-lb-tab-all-time');
+    if (!tabAllTime) {
+      tabAllTime = env.document.createElement('button');
+      tabAllTime.id = 'fa-lb-tab-all-time';
+      tabAllTime.className = 'fa-lb-tab';
+      tabAllTime.setAttribute('role', 'tab');
+      tabAllTime.setAttribute('aria-selected', 'false');
+      tabAllTime.setAttribute('tabindex', '-1');
+      tabAllTime.setAttribute('data-lb-period', 'all_time');
+      env.elMap['fa-lb-tab-all-time'] = tabAllTime;
+      if (tabWeekly && tabWeekly.parentNode) {
+        tabWeekly.parentNode.appendChild(tabAllTime);
+      } else if (section) {
+        section.appendChild(tabAllTime);
+      }
+    }
+    const tableWrap = env.document.getElementById('fa-lb-preview-table-wrap');
+    const personalBar = env.document.getElementById('fa-lb-personal-bar');
+
+    const requestedUrls = [];
+    const mockFetch = async (url) => {
+      requestedUrls.push(String(url));
+      if (String(url).includes('period=all_time')) {
+        return { ok: true, status: 200, json: async () => allTimeSnap };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          status: 'success',
+          period: String(url).includes('period=weekly') ? 'weekly' : 'daily',
+          maxPoints: String(url).includes('period=weekly') ? 8400 : 1200,
+          maxGames: String(url).includes('period=weekly') ? 84 : 12,
+          totalPlayers: 2,
+          entries: [
+            { rank: 1, nickname: 'Gaffer', totalPoints: 900, gamesCompleted: 9, isMe: true },
+          ],
+          me: { rank: 1, nickname: 'Gaffer', totalPoints: 900, gamesCompleted: 9, isMe: true },
+        }),
+      };
+    };
+
+    await ui.initLobbyLeaderboard({ lang: 'en', fetchImpl: mockFetch });
+    let prevented = false;
+    section.dispatchEvent({
+      type: 'keydown',
+      target: tabDaily,
+      key: 'ArrowRight',
+      preventDefault: () => {
+        prevented = true;
+      },
+    });
+    assert.strictEqual(prevented, true);
+    await new Promise((r) => setTimeout(r, 15));
+    assert.strictEqual(tabWeekly.getAttribute('aria-selected'), 'true');
+
+    section.dispatchEvent({
+      type: 'keydown',
+      target: tabWeekly,
+      key: 'ArrowRight',
+      preventDefault: () => {},
+    });
+    await new Promise((r) => setTimeout(r, 15));
+    assert.strictEqual(tabAllTime.getAttribute('aria-selected'), 'true');
+    assert.ok(
+      requestedUrls.some((u) => u.includes('period=all_time')),
+      'Expected fetchDailyLeaderboard request for period=all_time'
+    );
+    assert.strictEqual(titleEl.textContent, 'ALL-TIME LEADERBOARD');
+    assert.ok(
+      tableWrap.innerHTML.includes('142 games'),
+      `Expected uncapped games in All-Time table, got: ${tableWrap.innerHTML}`
+    );
+    assert.ok(
+      !tableWrap.innerHTML.includes('/12') && !tableWrap.innerHTML.includes('/84'),
+      'All-Time table must not show /12 or /84'
+    );
+    assert.ok(
+      personalBar.innerHTML.includes('142 games'),
+      `Expected uncapped games in personal summary bar, got: ${personalBar.innerHTML}`
+    );
+
+    section.dispatchEvent({
+      type: 'keydown',
+      target: tabAllTime,
+      key: 'Home',
+      preventDefault: () => {},
+    });
+    await new Promise((r) => setTimeout(r, 15));
+    assert.strictEqual(tabDaily.getAttribute('aria-selected'), 'true');
+
+    section.dispatchEvent({
+      type: 'keydown',
+      target: tabDaily,
+      key: 'End',
+      preventDefault: () => {},
+    });
+    await new Promise((r) => setTimeout(r, 15));
+    assert.strictEqual(tabAllTime.getAttribute('aria-selected'), 'true');
+  });
+
   await test('Client: full leaderboard lifecycle telemetry (auto_sync, modal, tabs, retry, jump-to-me, debounced search, CTA, errors, zero PII)', async () => {
     const { ctx, document, localStorage, elMap } = createMiniDom('en');
     ctx.location.hostname = 'playmaker.best';

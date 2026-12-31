@@ -142,12 +142,32 @@ def _make_weekly_entries() -> list[dict[str, Any]]:
     ]
 
 
+def _make_all_time_entries() -> list[dict[str, Any]]:
+    return [
+        {
+            "rank": 1,
+            "nickname": "LegendXI",
+            "gamesCompleted": 164,
+            "totalPoints": 14820,
+            "isMe": False,
+        },
+        {
+            "rank": 2,
+            "nickname": "WeeklyKing",
+            "gamesCompleted": 142,
+            "totalPoints": 12950,
+            "isMe": False,
+        },
+    ]
+
+
 class _MockLeaderboardBackend:
-    """In-memory mock for Daily & Weekly Leaderboard GAS endpoints."""
+    """In-memory mock for Daily, Weekly & All-Time Leaderboard GAS endpoints."""
 
     def __init__(self) -> None:
         self.daily_entries: list[dict[str, Any]] = _make_daily_entries(include_me=True)
         self.weekly_entries: list[dict[str, Any]] = _make_weekly_entries()
+        self.all_time_entries: list[dict[str, Any]] = _make_all_time_entries()
         self.me_daily: dict[str, Any] | None = {
             "rank": 18,
             "nickname": "GoalPoacher",
@@ -155,6 +175,7 @@ class _MockLeaderboardBackend:
             "totalPoints": 670,
         }
         self.me_weekly: dict[str, Any] | None = None
+        self.me_all_time: dict[str, Any] | None = None
         self.get_failures_remaining: int = 0
         self.get_failure_http_status: int = 200
         self.post_status: int = 200
@@ -335,6 +356,21 @@ class _MockLeaderboardBackend:
                             "totalPlayers": len(self.weekly_entries),
                             "entries": self.weekly_entries,
                             "me": self.me_weekly,
+                        },
+                    )
+                    return
+
+                if period == "all_time":
+                    self._deliver_get(
+                        route,
+                        {
+                            "status": "success",
+                            "period": "all_time",
+                            "maxGames": None,
+                            "maxPoints": None,
+                            "totalPlayers": len(self.all_time_entries),
+                            "entries": self.all_time_entries,
+                            "me": self.me_all_time,
                         },
                     )
                     return
@@ -1429,6 +1465,20 @@ class TestDailyLeaderboardE2E(PlaywrightE2ETestCase):
                     "fa-lb-tab-weekly",
                 )
 
+                page.keyboard.press("ArrowRight")
+                self.assertEqual(
+                    page.evaluate("() => document.activeElement?.id"), "fa-lb-tab-all-time"
+                )
+                self.assertEqual(
+                    page.locator("#fa-lb-tab-all-time").get_attribute("aria-selected"), "true"
+                )
+                self.assertEqual(page.locator("#fa-lb-tab-all-time").get_attribute("tabindex"), "0")
+                self.assertEqual(page.locator("#fa-lb-tab-weekly").get_attribute("tabindex"), "-1")
+                self.assertEqual(
+                    page.locator("#fa-lb-preview-panel").get_attribute("aria-labelledby"),
+                    "fa-lb-tab-all-time",
+                )
+
                 page.keyboard.press("Home")
                 self.assertEqual(
                     page.evaluate("() => document.activeElement?.id"), "fa-lb-tab-daily"
@@ -1439,6 +1489,15 @@ class TestDailyLeaderboardE2E(PlaywrightE2ETestCase):
                 )
 
                 page.keyboard.press("End")
+                self.assertEqual(
+                    page.evaluate("() => document.activeElement?.id"), "fa-lb-tab-all-time"
+                )
+                self.assertEqual(
+                    page.locator("#fa-lb-preview-panel").get_attribute("aria-labelledby"),
+                    "fa-lb-tab-all-time",
+                )
+
+                page.keyboard.press("ArrowLeft")
                 self.assertEqual(
                     page.evaluate("() => document.activeElement?.id"), "fa-lb-tab-weekly"
                 )
@@ -1481,7 +1540,25 @@ class TestDailyLeaderboardE2E(PlaywrightE2ETestCase):
                     "fa-lb-modal-tab-weekly",
                 )
 
-                page.keyboard.press("ArrowLeft")
+                page.keyboard.press("End")
+                self.assertEqual(
+                    page.evaluate("() => document.activeElement?.id"), "fa-lb-modal-tab-all-time"
+                )
+                self.assertEqual(
+                    page.locator("#fa-lb-modal-tab-all-time").get_attribute("aria-selected"), "true"
+                )
+                self.assertEqual(
+                    page.locator("#fa-lb-modal-tab-all-time").get_attribute("tabindex"), "0"
+                )
+                self.assertEqual(
+                    page.locator("#fa-lb-modal-tab-weekly").get_attribute("tabindex"), "-1"
+                )
+                self.assertEqual(
+                    page.locator("#fa-lb-modal-tabpanel").get_attribute("aria-labelledby"),
+                    "fa-lb-modal-tab-all-time",
+                )
+
+                page.keyboard.press("Home")
                 self.assertEqual(
                     page.evaluate("() => document.activeElement?.id"), "fa-lb-modal-tab-daily"
                 )
