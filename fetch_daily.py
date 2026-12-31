@@ -1385,6 +1385,7 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None, matchday_con
                 <div class="fa-lb-tabs" role="tablist" aria-label="Período da classificação">
                     <button id="fa-lb-tab-daily" type="button" class="fa-lb-tab is-active min-h-[44px] min-w-[44px]" role="tab" aria-selected="true" aria-controls="fa-lb-preview-panel" tabindex="0" data-lb-period="daily">Diária</button>
                     <button id="fa-lb-tab-weekly" type="button" class="fa-lb-tab min-h-[44px] min-w-[44px]" role="tab" aria-selected="false" aria-controls="fa-lb-preview-panel" tabindex="-1" data-lb-period="weekly">Semanal</button>
+                    <button id="fa-lb-tab-all-time" type="button" class="fa-lb-tab min-h-[44px] min-w-[44px]" role="tab" aria-selected="false" aria-controls="fa-lb-preview-panel" tabindex="-1" data-lb-period="all_time">Geral</button>
                     <button id="fa-lb-tab-h2h" type="button" class="fa-lb-tab hidden min-h-[44px] min-w-[44px]" role="tab" aria-selected="false" aria-controls="fa-lb-preview-panel" tabindex="-1" data-lb-period="h2h" hidden>Confrontos</button>
                 </div>
             </div>

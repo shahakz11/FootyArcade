@@ -14467,7 +14467,15 @@
   const SEARCH_DEBOUNCE_MS = 400;
 
   function _dataPeriodFor(period) {
+    if (period === 'all_time') return 'all_time';
     return period === 'weekly' || period === 'h2h' ? 'weekly' : 'daily';
+  }
+
+  function _normalizeLeaderboardPeriod(period, fallback = 'daily') {
+    if (period === 'all_time' || period === 'weekly' || period === 'daily') {
+      return period;
+    }
+    return fallback;
   }
 
   function _scopeKey(scope, period) {
@@ -14554,17 +14562,39 @@
     return getLocale();
   }
 
-  function _t(key, fallbackEn, fallbackEs, vars, lang) {
-    return trLeaderboard(key, fallbackEn, fallbackEs, vars, _getLang(lang));
+  function _t(key, fallbackEn, fallbackEs, vars, lang, fallbackPt) {
+    return trLeaderboard(key, fallbackEn, fallbackEs, vars, _getLang(lang), fallbackPt);
   }
 
   function _fmtNum(n, lang) {
     return formatLocaleNumber(n, _getLang(lang));
   }
 
+  function _formatGamesLabel(completed, maxGames, lang) {
+    const safeCompleted = Math.max(0, Math.round(Number(completed) || 0));
+    if (maxGames === null || maxGames === undefined || !(Number(maxGames) > 0)) {
+      return _t(
+        'lb_games_uncapped',
+        '{completed} games',
+        '{completed} juegos',
+        { completed: _fmtNum(safeCompleted, lang) },
+        lang,
+        '{completed} jogos'
+      );
+    }
+    return _t(
+      'lb_games_label',
+      '{completed}/{total} games',
+      '{completed}/{total} juegos',
+      { completed: safeCompleted, total: maxGames },
+      lang,
+      '{completed}/{total} jogos'
+    );
+  }
+
   function buildGlobalLeaderboardUrl(lang, utmSource = 'share', period = 'daily') {
     const resolvedLang = _getLang(lang);
-    const safePeriod = period === 'weekly' ? 'weekly' : 'daily';
+    const safePeriod = _normalizeLeaderboardPeriod(period, 'daily');
     const safeSource = String(utmSource || 'share')
       .trim()
       .toLowerCase()
@@ -14577,9 +14607,10 @@
 
   function buildGlobalLeaderboardShareText(snapshot, opts = {}) {
     const lang = _getLang(opts.lang);
-    const period = opts.period === 'weekly' || snapshot?.period === 'weekly' ? 'weekly' : 'daily';
+    const period = _normalizeLeaderboardPeriod(opts.period || snapshot?.period, 'daily');
+    const isAllTime = period === 'all_time';
     const isWeekly = period === 'weekly';
-    const maxGames = snapshot?.maxGames || (isWeekly ? 84 : 12);
+    const maxGames = isAllTime ? null : snapshot?.maxGames || (isWeekly ? 84 : 12);
     const me = opts.me || snapshot?.me;
     const utmSource = opts.utmSource || 'share';
     const url = opts.url || buildGlobalLeaderboardUrl(lang, utmSource, period);
@@ -14589,19 +14620,25 @@
     }
 
     const pts = _fmtNum(me.totalPoints, lang);
-    const games = `${me.gamesCompleted}/${maxGames}`;
+    const games = isAllTime ? _fmtNum(me.gamesCompleted, lang) : `${me.gamesCompleted}/${maxGames}`;
     const periodLabel = pickLocale(
-      isWeekly
+      isAllTime
         ? {
-            en: 'Weekly Leaderboard',
-            es: 'Clasificación Semanal',
-            pt: 'Classificação Semanal',
+            en: 'All-Time Leaderboard',
+            es: 'Clasificación Histórica',
+            pt: 'Classificação Geral',
           }
-        : {
-            en: 'Daily Leaderboard',
-            es: 'Clasificación Diaria',
-            pt: 'Classificação Diária',
-          },
+        : isWeekly
+          ? {
+              en: 'Weekly Leaderboard',
+              es: 'Clasificación Semanal',
+              pt: 'Classificação Semanal',
+            }
+          : {
+              en: 'Daily Leaderboard',
+              es: 'Clasificación Diaria',
+              pt: 'Classificação Diária',
+            },
       lang
     );
     const headline = `🏆 Playmaker · ${periodLabel}`;
@@ -14626,7 +14663,7 @@
 
   function buildGlobalLeaderboardInviteText(opts = {}) {
     const lang = _getLang(opts.lang);
-    const period = opts.period === 'weekly' ? 'weekly' : 'daily';
+    const period = _normalizeLeaderboardPeriod(opts.period, 'daily');
     const url = opts.url || buildGlobalLeaderboardUrl(lang, 'invite', period);
     return pickLocale(
       {
@@ -14640,9 +14677,10 @@
 
   function buildPrivateLeagueShareText(snapshot, league, opts = {}) {
     const lang = _getLang(opts.lang);
-    const period = opts.period === 'weekly' || snapshot?.period === 'weekly' ? 'weekly' : 'daily';
+    const period = _normalizeLeaderboardPeriod(opts.period || snapshot?.period, 'daily');
+    const isAllTime = period === 'all_time';
     const isWeekly = period === 'weekly';
-    const maxGames = snapshot?.maxGames || (isWeekly ? 84 : 12);
+    const maxGames = isAllTime ? null : snapshot?.maxGames || (isWeekly ? 84 : 12);
     const me = opts.me || snapshot?.me;
     const code = normalizePrivateLeagueCode(league?.code || snapshot?.league?.code || opts.scope);
     const leagueName =
@@ -14657,11 +14695,13 @@
     }
 
     const pts = _fmtNum(me.totalPoints, lang);
-    const games = `${me.gamesCompleted}/${maxGames}`;
+    const games = isAllTime ? _fmtNum(me.gamesCompleted, lang) : `${me.gamesCompleted}/${maxGames}`;
     const periodLabel = pickLocale(
-      isWeekly
-        ? { en: 'Weekly', es: 'Semanal', pt: 'Semanal' }
-        : { en: 'Daily', es: 'Diaria', pt: 'Diária' },
+      isAllTime
+        ? { en: 'All-Time', es: 'Histórica', pt: 'Geral' }
+        : isWeekly
+          ? { en: 'Weekly', es: 'Semanal', pt: 'Semanal' }
+          : { en: 'Daily', es: 'Diaria', pt: 'Diária' },
       lang
     );
     const headline = `🏆 Playmaker · ${leagueName} (${periodLabel})`;
@@ -14713,12 +14753,10 @@
   }
 
   function _resolveShareContext(opts = {}) {
-    const period =
-      opts.period === 'weekly' || opts.snapshot?.period === 'weekly'
-        ? 'weekly'
-        : opts.period === 'daily' || opts.snapshot?.period === 'daily'
-          ? 'daily'
-          : _state.period || 'daily';
+    const period = _normalizeLeaderboardPeriod(
+      opts.period || opts.snapshot?.period,
+      _dataPeriodFor(_state.period)
+    );
 
     let scope;
     if (opts.scope !== undefined && opts.scope !== null && opts.scope !== '') {
@@ -14774,9 +14812,10 @@
 
   function buildGlobalLeaderboardScorecardPayload(snapshot, opts = {}) {
     const lang = _getLang(opts.lang);
-    const period = opts.period === 'weekly' || snapshot?.period === 'weekly' ? 'weekly' : 'daily';
+    const period = _normalizeLeaderboardPeriod(opts.period || snapshot?.period, 'daily');
+    const isAllTime = period === 'all_time';
     const isWeekly = period === 'weekly';
-    const maxGames = snapshot?.maxGames || (isWeekly ? 84 : 12);
+    const maxGames = isAllTime ? null : snapshot?.maxGames || (isWeekly ? 84 : 12);
     const entries = Array.isArray(snapshot?.entries) ? snapshot.entries.slice(0, 5) : [];
     const me = opts.me || snapshot?.me || null;
     const utcDate = snapshot?.utcDate || opts.utcDate || todayStr();
@@ -15084,17 +15123,23 @@
     const title = isPrivate
       ? `Playmaker · ${league.name}`
       : pickLocale(
-          period === 'weekly'
+          period === 'all_time'
             ? {
-                en: 'Playmaker · Weekly Leaderboard',
-                es: 'Playmaker · Clasificación Semanal',
-                pt: 'Playmaker · Classificação Semanal',
+                en: 'Playmaker · All-Time Leaderboard',
+                es: 'Playmaker · Clasificación Histórica',
+                pt: 'Playmaker · Classificação Geral',
               }
-            : {
-                en: 'Playmaker · Daily Leaderboard',
-                es: 'Playmaker · Clasificación Diaria',
-                pt: 'Playmaker · Classificação Diária',
-              },
+            : period === 'weekly'
+              ? {
+                  en: 'Playmaker · Weekly Leaderboard',
+                  es: 'Playmaker · Clasificación Semanal',
+                  pt: 'Playmaker · Classificação Semanal',
+                }
+              : {
+                  en: 'Playmaker · Daily Leaderboard',
+                  es: 'Playmaker · Clasificación Diaria',
+                  pt: 'Playmaker · Classificação Diária',
+                },
           lang
         );
     const text = isPrivate
@@ -15512,7 +15557,7 @@
         .toLowerCase()
         .replace(/[^a-z0-9_-]/g, '') || 'invite';
     const campaign =
-      period === 'daily' || period === 'weekly'
+      period === 'daily' || period === 'weekly' || period === 'all_time'
         ? `private_league_${period}`
         : 'private_league_invite';
     return `${origin}${basePath}?league=${encodeURIComponent(norm)}&utm_source=${encodeURIComponent(safeSource)}&utm_medium=social_share&utm_campaign=${encodeURIComponent(campaign)}`;
@@ -15603,7 +15648,7 @@
   }
 
   async function fetchDailyLeaderboard(opts = {}) {
-    const period = opts.period === 'weekly' ? 'weekly' : 'daily';
+    const period = _normalizeLeaderboardPeriod(opts.period, 'daily');
     const participantId = opts.participantId || getLeaderboardParticipantId();
     const baseUrl = opts.apiUrl || getLeaderboardApiUrl();
     const sep = baseUrl.includes('?') ? '&' : '?';
@@ -15665,7 +15710,9 @@
     const updateNicknameOnly = Boolean(opts.updateNicknameOnly || entries.length === 0);
 
     const includeSnapshotPeriod =
-      opts.includeSnapshotPeriod === 'daily' || opts.includeSnapshotPeriod === 'weekly'
+      opts.includeSnapshotPeriod === 'daily' ||
+      opts.includeSnapshotPeriod === 'weekly' ||
+      opts.includeSnapshotPeriod === 'all_time'
         ? opts.includeSnapshotPeriod
         : '';
 
@@ -15721,7 +15768,9 @@
     }
     const participantId = opts.participantId || getLeaderboardParticipantId();
     const includeSnapshotPeriod =
-      opts.includeSnapshotPeriod === 'daily' || opts.includeSnapshotPeriod === 'weekly'
+      opts.includeSnapshotPeriod === 'daily' ||
+      opts.includeSnapshotPeriod === 'weekly' ||
+      opts.includeSnapshotPeriod === 'all_time'
         ? opts.includeSnapshotPeriod
         : '';
     const rawEntries = Array.isArray(opts.entries)
@@ -15786,7 +15835,9 @@
     }
     const participantId = opts.participantId || getLeaderboardParticipantId();
     const includeSnapshotPeriod =
-      opts.includeSnapshotPeriod === 'daily' || opts.includeSnapshotPeriod === 'weekly'
+      opts.includeSnapshotPeriod === 'daily' ||
+      opts.includeSnapshotPeriod === 'weekly' ||
+      opts.includeSnapshotPeriod === 'all_time'
         ? opts.includeSnapshotPeriod
         : '';
     const rawEntries = Array.isArray(opts.entries)
@@ -15880,6 +15931,7 @@
       }
       delete _state.snapshots[_scopeKey(leagueCode, 'daily')];
       delete _state.snapshots[_scopeKey(leagueCode, 'weekly')];
+      delete _state.snapshots[_scopeKey(leagueCode, 'all_time')];
     }
     return data;
   }
@@ -16128,7 +16180,12 @@
     e.preventDefault?.();
     const nextTab = tabs[nextIdx];
     const nextPeriod = nextTab?.getAttribute?.('data-lb-period');
-    if (nextPeriod === 'daily' || nextPeriod === 'weekly' || nextPeriod === 'h2h') {
+    if (
+      nextPeriod === 'daily' ||
+      nextPeriod === 'weekly' ||
+      nextPeriod === 'all_time' ||
+      nextPeriod === 'h2h'
+    ) {
       onSelectPeriod(nextPeriod);
     }
     nextTab?.focus?.();
@@ -16216,7 +16273,8 @@
     const snap =
       _state.snapshots[_scopeKey(targetScope, _state.period)] ||
       _state.snapshots[_scopeKey(targetScope, 'daily')] ||
-      _state.snapshots[_scopeKey(targetScope, 'weekly')];
+      _state.snapshots[_scopeKey(targetScope, 'weekly')] ||
+      _state.snapshots[_scopeKey(targetScope, 'all_time')];
     const memberCount = snap?.league?.memberCount ?? snap?.totalPlayers;
     if (found) {
       return {
@@ -16281,13 +16339,23 @@
         const meBadge = row.isMe
           ? ` <span class="fa-lb-me-pill">${escapeStatsHtml(_t('lb_you_badge', 'YOU', 'TÚ', null, lang))}</span>`
           : '';
-        const gamesStr = _t(
-          'lb_games_short',
-          '{completed}/{total}',
-          '{completed}/{total}',
-          { completed: row.gamesCompleted, total: maxGames },
-          lang
-        );
+        const gamesStr =
+          maxGames === null || maxGames === undefined || !(Number(maxGames) > 0)
+            ? _t(
+                'lb_games_uncapped',
+                '{completed} games',
+                '{completed} juegos',
+                { completed: _fmtNum(row.gamesCompleted, lang) },
+                lang,
+                '{completed} jogos'
+              )
+            : _t(
+                'lb_games_short',
+                '{completed}/{total}',
+                '{completed}/{total}',
+                { completed: row.gamesCompleted, total: maxGames },
+                lang
+              );
         const ptsStr = _t(
           'lb_pts_unit',
           '{pts} pts',
@@ -16450,18 +16518,20 @@
     const key = _scopeKey(scope, period);
     const isH2H = isPrivate && period === 'h2h';
     const isWeekly = period === 'weekly';
+    const isAllTime = period === 'all_time';
     const activeLeague = isPrivate ? _getActiveLeagueInfo() : null;
     const snapshot = _state.snapshots[key];
     const isLoading = Boolean(_state.loading[key]);
     const errObj = _state.errors[key];
     const nickname = getDailyLeaderboardNickname();
-    const maxGames = snapshot?.maxGames || (isWeekly || isH2H ? 84 : 12);
+    const maxGames = isAllTime ? null : snapshot?.maxGames || (isWeekly || isH2H ? 84 : 12);
 
     const titleEl = $id('fa-lb-title');
     const subtitleEl = $id('fa-lb-subtitle');
     const scopeBar = $id('fa-lb-scope-bar');
     const tabDaily = $id('fa-lb-tab-daily');
     const tabWeekly = $id('fa-lb-tab-weekly');
+    const tabAllTime = $id('fa-lb-tab-all-time');
     const tabH2H = $id('fa-lb-tab-h2h');
     const bodyEl = $id('fa-lb-preview-body');
     const statusEl = $id('fa-lb-preview-status');
@@ -16480,9 +16550,18 @@
       if (isPrivate && activeLeague) {
         titleEl.textContent = (snapshot?.league?.name || activeLeague.name).toUpperCase();
       } else {
-        titleEl.textContent = isWeekly
-          ? _t('lb_title_weekly', 'WEEKLY LEADERBOARD', 'CLASIFICACIÓN SEMANAL', null, lang)
-          : _t('lb_title_daily', 'DAILY LEADERBOARD', 'CLASIFICACIÓN DIARIA', null, lang);
+        titleEl.textContent = isAllTime
+          ? _t(
+              'lb_title_all_time',
+              'ALL-TIME LEADERBOARD',
+              'CLASIFICACIÓN HISTÓRICA',
+              null,
+              lang,
+              'CLASSIFICAÇÃO GERAL'
+            )
+          : isWeekly
+            ? _t('lb_title_weekly', 'WEEKLY LEADERBOARD', 'CLASIFICACIÓN SEMANAL', null, lang)
+            : _t('lb_title_daily', 'DAILY LEADERBOARD', 'CLASIFICACIÓN DIARIA', null, lang);
       }
     }
     if (subtitleEl) {
@@ -16494,21 +16573,30 @@
             null,
             lang
           )
-        : isWeekly
+        : isAllTime
           ? _t(
-              'lb_subtitle_weekly',
-              'Rolling 7-day normalized score across all daily games',
-              'Puntuación normalizada acumulada de los últimos 7 días',
+              'lb_subtitle_all_time',
+              'Cumulative normalized score across all daily games',
+              'Puntuación normalizada acumulada de todos los tiempos',
               null,
-              lang
+              lang,
+              'Pontuação normalizada acumulada de todos os tempos'
             )
-          : _t(
-              'lb_subtitle_daily',
-              'Combined normalized score across all 12 daily games (1,200 pts max)',
-              'Puntuación normalizada combinada en los 12 juegos diarios (máx. 1.200 pts)',
-              null,
-              lang
-            );
+          : isWeekly
+            ? _t(
+                'lb_subtitle_weekly',
+                'Rolling 7-day normalized score across all daily games',
+                'Puntuación normalizada acumulada de los últimos 7 días',
+                null,
+                lang
+              )
+            : _t(
+                'lb_subtitle_daily',
+                'Combined normalized score across all 12 daily games (1,200 pts max)',
+                'Puntuación normalizada combinada en los 12 juegos diarios (máx. 1.200 pts)',
+                null,
+                lang
+              );
       if (isPrivate) {
         const memberCount = snapshot?.league?.memberCount ?? snapshot?.totalPlayers;
         const prefix =
@@ -16527,13 +16615,19 @@
       }
     }
     if (tabDaily && tabWeekly) {
-      const isDailyActive = !isWeekly && !isH2H;
+      const isDailyActive = !isWeekly && !isAllTime && !isH2H;
       tabDaily.classList.toggle('is-active', isDailyActive);
       tabDaily.setAttribute('aria-selected', String(isDailyActive));
       tabDaily.setAttribute('tabindex', isDailyActive ? '0' : '-1');
       tabWeekly.classList.toggle('is-active', isWeekly);
       tabWeekly.setAttribute('aria-selected', String(isWeekly));
       tabWeekly.setAttribute('tabindex', isWeekly ? '0' : '-1');
+    }
+    if (tabAllTime) {
+      tabAllTime.textContent = _t('lb_tab_all_time', 'All-Time', 'Histórica', null, lang, 'Geral');
+      tabAllTime.classList.toggle('is-active', isAllTime);
+      tabAllTime.setAttribute('aria-selected', String(isAllTime));
+      tabAllTime.setAttribute('tabindex', isAllTime ? '0' : '-1');
     }
     if (tabH2H) {
       tabH2H.textContent = _t('lb_tab_h2h', 'Head-to-Head', 'Cara a Cara', null, lang);
@@ -16546,7 +16640,13 @@
     if (previewPanel) {
       previewPanel.setAttribute(
         'aria-labelledby',
-        isH2H ? 'fa-lb-tab-h2h' : isWeekly ? 'fa-lb-tab-weekly' : 'fa-lb-tab-daily'
+        isH2H
+          ? 'fa-lb-tab-h2h'
+          : isAllTime
+            ? 'fa-lb-tab-all-time'
+            : isWeekly
+              ? 'fa-lb-tab-weekly'
+              : 'fa-lb-tab-daily'
       );
     }
 
@@ -16616,21 +16716,30 @@
                 null,
                 lang
               )
-            : isWeekly
+            : isAllTime
               ? _t(
-                  'lb_empty_weekly',
-                  'No weekly scores posted yet. Be the first on the board!',
-                  'Aún no hay puntuaciones esta semana. ¡Sé el primero!',
+                  'lb_empty_all_time',
+                  'No all-time scores posted yet. Be the first on the board!',
+                  'Aún no hay puntuaciones históricas. ¡Sé el primero en subir!',
                   null,
-                  lang
+                  lang,
+                  'Ainda não há pontuações no ranking geral. Seja o primeiro!'
                 )
-              : _t(
-                  'lb_empty_daily',
-                  'No scores posted yet today. Be the first on the board!',
-                  'Aún no hay puntuaciones hoy. ¡Sé el primero en subir!',
-                  null,
-                  lang
-                );
+              : isWeekly
+                ? _t(
+                    'lb_empty_weekly',
+                    'No weekly scores posted yet. Be the first on the board!',
+                    'Aún no hay puntuaciones esta semana. ¡Sé el primero!',
+                    null,
+                    lang
+                  )
+                : _t(
+                    'lb_empty_daily',
+                    'No scores posted yet today. Be the first on the board!',
+                    'Aún no hay puntuaciones hoy. ¡Sé el primero en subir!',
+                    null,
+                    lang
+                  );
           statusEl.innerHTML = `<p class="fa-lb-status-text">${escapeStatsHtml(emptyMsg)}</p>`;
         }
       } else {
@@ -16680,13 +16789,7 @@
           { name: me.nickname || nickname },
           lang
         );
-        const gamesLabel = _t(
-          'lb_games_label',
-          '{completed}/{total} games',
-          '{completed}/{total} juegos',
-          { completed: me.gamesCompleted, total: maxGames },
-          lang
-        );
+        const gamesLabel = _formatGamesLabel(me.gamesCompleted, maxGames, lang);
         const ptsLabel = _t(
           'lb_pts_unit',
           '{pts} pts',
@@ -16710,14 +16813,8 @@
           { name: nickname },
           lang
         );
-        if (!isWeekly && localEntries.length > 0) {
-          const gamesLabel = _t(
-            'lb_games_label',
-            '{completed}/{total} games',
-            '{completed}/{total} juegos',
-            { completed: localEntries.length, total: 12 },
-            lang
-          );
+        if (!isWeekly && !isAllTime && localEntries.length > 0) {
+          const gamesLabel = _formatGamesLabel(localEntries.length, 12, lang);
           const ptsLabel = _t(
             'lb_pts_unit',
             '{pts} pts',
@@ -16731,21 +16828,30 @@
             `<span class="fa-lb-personal-games">${escapeStatsHtml(gamesLabel)}</span>` +
             `<span class="fa-lb-personal-points">${escapeStatsHtml(ptsLabel)}</span>`;
         } else {
-          const hint = isWeekly
+          const hint = isAllTime
             ? _t(
-                'lb_not_ranked_weekly',
-                'Play a daily game this week to appear on the weekly board.',
-                'Juega un reto diario esta semana para aparecer en el ranking semanal.',
+                'lb_not_ranked_all_time',
+                'Play a daily game to appear on the all-time board.',
+                'Juega un reto diario para aparecer en la tabla histórica.',
                 null,
-                lang
+                lang,
+                'Jogue um desafio diário para aparecer no ranking geral.'
               )
-            : _t(
-                'lb_not_ranked_yet',
-                'Play a daily game to appear on today’s board.',
-                'Juega un reto diario para aparecer hoy en la tabla.',
-                null,
-                lang
-              );
+            : isWeekly
+              ? _t(
+                  'lb_not_ranked_weekly',
+                  'Play a daily game this week to appear on the weekly board.',
+                  'Juega un reto diario esta semana para aparecer en el ranking semanal.',
+                  null,
+                  lang
+                )
+              : _t(
+                  'lb_not_ranked_yet',
+                  'Play a daily game to appear on today’s board.',
+                  'Juega un reto diario para aparecer hoy en la tabla.',
+                  null,
+                  lang
+                );
           infoHtml =
             `<span class="fa-lb-personal-name">${escapeStatsHtml(youLabel)}</span>` +
             `<span class="fa-lb-personal-hint">${escapeStatsHtml(hint)}</span>`;
@@ -16926,6 +17032,7 @@
       `<div class="fa-lb-tabs" role="tablist" aria-label="${escapeStatsHtml(tablistAria)}">` +
       `<button type="button" id="fa-lb-modal-tab-daily" class="fa-lb-tab is-active" role="tab" aria-selected="true" aria-controls="fa-lb-modal-tabpanel" tabindex="0" data-lb-period="daily"></button>` +
       `<button type="button" id="fa-lb-modal-tab-weekly" class="fa-lb-tab" role="tab" aria-selected="false" aria-controls="fa-lb-modal-tabpanel" tabindex="-1" data-lb-period="weekly"></button>` +
+      `<button type="button" id="fa-lb-modal-tab-all-time" class="fa-lb-tab" role="tab" aria-selected="false" aria-controls="fa-lb-modal-tabpanel" tabindex="-1" data-lb-period="all_time"></button>` +
       `<button type="button" id="fa-lb-modal-tab-h2h" class="fa-lb-tab hidden" role="tab" aria-selected="false" aria-controls="fa-lb-modal-tabpanel" tabindex="-1" data-lb-period="h2h" hidden></button>` +
       `</div>` +
       `<div class="fa-lb-search-wrap">` +
@@ -16973,7 +17080,12 @@
     modalTablist.addEventListener?.('keydown', (e) => {
       _handleTablistKeydown(
         e,
-        ['fa-lb-modal-tab-daily', 'fa-lb-modal-tab-weekly', 'fa-lb-modal-tab-h2h'],
+        [
+          'fa-lb-modal-tab-daily',
+          'fa-lb-modal-tab-weekly',
+          'fa-lb-modal-tab-all-time',
+          'fa-lb-modal-tab-h2h',
+        ],
         selectModalPeriod
       );
     });
@@ -17019,7 +17131,12 @@
         return;
       }
       const nextPeriod = target.getAttribute?.('data-lb-period');
-      if (nextPeriod === 'daily' || nextPeriod === 'weekly' || nextPeriod === 'h2h') {
+      if (
+        nextPeriod === 'daily' ||
+        nextPeriod === 'weekly' ||
+        nextPeriod === 'all_time' ||
+        nextPeriod === 'h2h'
+      ) {
         selectModalPeriod(nextPeriod);
         return;
       }
@@ -17353,7 +17470,9 @@
         });
         const returnedSnapshot = res.snapshot;
         const snapshotPeriod =
-          returnedSnapshot?.period === 'weekly' || returnedSnapshot?.period === 'daily'
+          returnedSnapshot?.period === 'weekly' ||
+          returnedSnapshot?.period === 'daily' ||
+          returnedSnapshot?.period === 'all_time'
             ? returnedSnapshot.period
             : submitPeriod;
         if (returnedSnapshot?.status === 'success' && Array.isArray(returnedSnapshot.entries)) {
@@ -17486,7 +17605,9 @@
 
       const returnedSnapshot = res.snapshot;
       const snapshotPeriod =
-        returnedSnapshot?.period === 'weekly' || returnedSnapshot?.period === 'daily'
+        returnedSnapshot?.period === 'weekly' ||
+        returnedSnapshot?.period === 'daily' ||
+        returnedSnapshot?.period === 'all_time'
           ? returnedSnapshot.period
           : submitPeriod;
       const hasValidSnapshot = Boolean(
@@ -17511,6 +17632,7 @@
         } else {
           delete _state.snapshots[_scopeKey(res.league.code, 'daily')];
           delete _state.snapshots[_scopeKey(res.league.code, 'weekly')];
+          delete _state.snapshots[_scopeKey(res.league.code, 'all_time')];
           _state.snapshots[snapKey] = returnedSnapshot;
           _state.fetchedAt[snapKey] = Date.now();
         }
@@ -17651,7 +17773,9 @@
 
       const returnedSnapshot = res.snapshot;
       const snapshotPeriod =
-        returnedSnapshot?.period === 'weekly' || returnedSnapshot?.period === 'daily'
+        returnedSnapshot?.period === 'weekly' ||
+        returnedSnapshot?.period === 'daily' ||
+        returnedSnapshot?.period === 'all_time'
           ? returnedSnapshot.period
           : submitPeriod;
       const hasValidSnapshot = Boolean(
@@ -17676,6 +17800,7 @@
         } else {
           delete _state.snapshots[_scopeKey(res.league.code, 'daily')];
           delete _state.snapshots[_scopeKey(res.league.code, 'weekly')];
+          delete _state.snapshots[_scopeKey(res.league.code, 'all_time')];
           _state.snapshots[snapKey] = returnedSnapshot;
           _state.fetchedAt[snapKey] = Date.now();
         }
@@ -17689,6 +17814,7 @@
       } else {
         delete _state.snapshots[_scopeKey(res.league.code, 'daily')];
         delete _state.snapshots[_scopeKey(res.league.code, 'weekly')];
+        delete _state.snapshots[_scopeKey(res.league.code, 'all_time')];
         const loadKey = _scopeKey(res.league.code, _state.period);
         _state.loading[loadKey] = true;
         _renderLobbyCard(curLang);
@@ -18003,11 +18129,12 @@
     const key = _scopeKey(scope, period);
     const isH2H = isPrivate && period === 'h2h';
     const isWeekly = period === 'weekly';
+    const isAllTime = period === 'all_time';
     const activeLeague = isPrivate ? _getActiveLeagueInfo() : null;
     const snapshot = _state.snapshots[key];
     const isLoading = Boolean(_state.loading[key]);
     const errObj = _state.errors[key];
-    const maxGames = snapshot?.maxGames || (isWeekly || isH2H ? 84 : 12);
+    const maxGames = isAllTime ? null : snapshot?.maxGames || (isWeekly || isH2H ? 84 : 12);
     const isStandings = _state.modalView === 'standings';
 
     const heading = $id('fa-lb-modal-heading');
@@ -18018,6 +18145,7 @@
     const nickForm = $id('fa-lb-nickname-form');
     const tabDaily = $id('fa-lb-modal-tab-daily');
     const tabWeekly = $id('fa-lb-modal-tab-weekly');
+    const tabAllTime = $id('fa-lb-modal-tab-all-time');
     const tabH2H = $id('fa-lb-modal-tab-h2h');
     const searchInput = $id('fa-lb-search-input');
     const jumpBtn = $id('fa-lb-jump-me-btn');
@@ -18107,21 +18235,30 @@
               null,
               lang
             )
-          : isWeekly
+          : isAllTime
             ? _t(
-                'lb_subtitle_weekly',
-                'Rolling 7-day normalized score across all daily games',
-                'Puntuación normalizada acumulada de los últimos 7 días',
+                'lb_subtitle_all_time',
+                'Cumulative normalized score across all daily games',
+                'Puntuación normalizada acumulada de todos los tiempos',
                 null,
-                lang
+                lang,
+                'Pontuação normalizada acumulada de todos os tempos'
               )
-            : _t(
-                'lb_subtitle_daily',
-                'Combined normalized score across all 12 daily games (1,200 pts max)',
-                'Puntuación normalizada combinada en los 12 juegos diarios (máx. 1.200 pts)',
-                null,
-                lang
-              );
+            : isWeekly
+              ? _t(
+                  'lb_subtitle_weekly',
+                  'Rolling 7-day normalized score across all daily games',
+                  'Puntuación normalizada acumulada de los últimos 7 días',
+                  null,
+                  lang
+                )
+              : _t(
+                  'lb_subtitle_daily',
+                  'Combined normalized score across all 12 daily games (1,200 pts max)',
+                  'Puntuación normalizada combinada en los 12 juegos diarios (máx. 1.200 pts)',
+                  null,
+                  lang
+                );
         if (isPrivate) {
           const memberCount = snapshot?.league?.memberCount ?? snapshot?.totalPlayers;
           const prefix =
@@ -18152,17 +18289,23 @@
       );
     }
     if (tabDaily) {
-      const isDailyActive = !isWeekly && !isH2H;
-      tabDaily.textContent = _t('lb_tab_daily', 'Daily', 'Diaria', null, lang);
+      const isDailyActive = !isWeekly && !isAllTime && !isH2H;
+      tabDaily.textContent = _t('lb_tab_daily', 'Daily', 'Diaria', null, lang, 'Diária');
       tabDaily.classList.toggle('is-active', isDailyActive);
       tabDaily.setAttribute('aria-selected', String(isDailyActive));
       tabDaily.setAttribute('tabindex', isDailyActive ? '0' : '-1');
     }
     if (tabWeekly) {
-      tabWeekly.textContent = _t('lb_tab_weekly', 'Weekly', 'Semanal', null, lang);
+      tabWeekly.textContent = _t('lb_tab_weekly', 'Weekly', 'Semanal', null, lang, 'Semanal');
       tabWeekly.classList.toggle('is-active', isWeekly);
       tabWeekly.setAttribute('aria-selected', String(isWeekly));
       tabWeekly.setAttribute('tabindex', isWeekly ? '0' : '-1');
+    }
+    if (tabAllTime) {
+      tabAllTime.textContent = _t('lb_tab_all_time', 'All-Time', 'Histórica', null, lang, 'Geral');
+      tabAllTime.classList.toggle('is-active', isAllTime);
+      tabAllTime.setAttribute('aria-selected', String(isAllTime));
+      tabAllTime.setAttribute('tabindex', isAllTime ? '0' : '-1');
     }
     if (tabH2H) {
       tabH2H.textContent = _t('lb_tab_h2h', 'Head-to-Head', 'Cara a Cara', null, lang);
@@ -18177,9 +18320,11 @@
         'aria-labelledby',
         isH2H
           ? 'fa-lb-modal-tab-h2h'
-          : isWeekly
-            ? 'fa-lb-modal-tab-weekly'
-            : 'fa-lb-modal-tab-daily'
+          : isAllTime
+            ? 'fa-lb-modal-tab-all-time'
+            : isWeekly
+              ? 'fa-lb-modal-tab-weekly'
+              : 'fa-lb-modal-tab-daily'
       );
     }
     if (bodyEl) {
@@ -18374,21 +18519,30 @@
                 null,
                 lang
               )
-            : isWeekly
+            : isAllTime
               ? _t(
-                  'lb_empty_weekly',
-                  'No weekly scores posted yet. Be the first on the board!',
-                  'Aún no hay puntuaciones esta semana. ¡Sé el primero!',
+                  'lb_empty_all_time',
+                  'No all-time scores posted yet. Be the first on the board!',
+                  'Aún no hay puntuaciones históricas. ¡Sé el primero en subir!',
                   null,
-                  lang
+                  lang,
+                  'Ainda não há pontuações no ranking geral. Seja o primeiro!'
                 )
-              : _t(
-                  'lb_empty_daily',
-                  'No scores posted yet today. Be the first on the board!',
-                  'Aún no hay puntuaciones hoy. ¡Sé el primero en subir!',
-                  null,
-                  lang
-                );
+              : isWeekly
+                ? _t(
+                    'lb_empty_weekly',
+                    'No weekly scores posted yet. Be the first on the board!',
+                    'Aún no hay puntuaciones esta semana. ¡Sé el primero!',
+                    null,
+                    lang
+                  )
+                : _t(
+                    'lb_empty_daily',
+                    'No scores posted yet today. Be the first on the board!',
+                    'Aún no hay puntuaciones hoy. ¡Sé el primero en subir!',
+                    null,
+                    lang
+                  );
           bodyEl.innerHTML = `<div class="fa-lb-modal-empty"><p class="fa-lb-status-text">${escapeStatsHtml(emptyMsg)}</p></div>`;
         } else if (filtered.length === 0) {
           bodyEl.innerHTML = `<div class="fa-lb-modal-empty"><p class="fa-lb-status-text">${escapeStatsHtml(_t('lb_search_no_results', 'No players match your search.', 'Ningún jugador coincide con tu búsqueda.', null, lang))}</p></div>`;
@@ -18416,13 +18570,7 @@
             { name: me.nickname },
             lang
           );
-          const gamesLabel = _t(
-            'lb_games_label',
-            '{completed}/{total} games',
-            '{completed}/{total} juegos',
-            { completed: me.gamesCompleted, total: maxGames },
-            lang
-          );
+          const gamesLabel = _formatGamesLabel(me.gamesCompleted, maxGames, lang);
           const ptsLabel = _t(
             'lb_pts_unit',
             '{pts} pts',
@@ -18453,7 +18601,7 @@
     if (opts.apiUrl || opts.fetchImpl) {
       _state.lobbyOpts = { ...(_state.lobbyOpts || {}), ...opts };
     }
-    if (opts.period === 'daily' || opts.period === 'weekly') {
+    if (opts.period === 'daily' || opts.period === 'weekly' || opts.period === 'all_time') {
       _state.period = opts.period;
     }
     if (opts.scope) {
@@ -18670,7 +18818,7 @@
       lobbyTablist.addEventListener?.('keydown', (e) => {
         _handleTablistKeydown(
           e,
-          ['fa-lb-tab-daily', 'fa-lb-tab-weekly', 'fa-lb-tab-h2h'],
+          ['fa-lb-tab-daily', 'fa-lb-tab-weekly', 'fa-lb-tab-all-time', 'fa-lb-tab-h2h'],
           selectLobbyPeriod
         );
       });
@@ -18703,7 +18851,12 @@
           return;
         }
         const nextPeriod = target.getAttribute?.('data-lb-period');
-        if (nextPeriod === 'daily' || nextPeriod === 'weekly' || nextPeriod === 'h2h') {
+        if (
+          nextPeriod === 'daily' ||
+          nextPeriod === 'weekly' ||
+          nextPeriod === 'all_time' ||
+          nextPeriod === 'h2h'
+        ) {
           selectLobbyPeriod(nextPeriod);
           return;
         }
@@ -30303,9 +30456,11 @@
   function renderGlobalLeaderboardScorecardCanvas(data, canvasFactory) {
     const { opts, lang, palette, canvas, ctx } = initScorecardCanvas(data, canvasFactory);
     const isLight = palette.theme === 'light';
+    const isAllTime = opts.period === 'all_time';
     const isWeekly = opts.period === 'weekly';
-    const maxGames =
-      Number.isFinite(Number(opts.maxGames)) && Number(opts.maxGames) > 0
+    const maxGames = isAllTime
+      ? null
+      : Number.isFinite(Number(opts.maxGames)) && Number(opts.maxGames) > 0
         ? Math.round(Number(opts.maxGames))
         : isWeekly
           ? 84
@@ -30375,46 +30530,75 @@
       ctx,
       palette,
       isPrivateLeague
-        ? isWeekly
+        ? isAllTime
           ? _scPick(
               {
-                en: 'PRIVATE LEAGUE · WEEKLY',
-                es: 'LIGA PRIVADA · SEMANAL',
-                pt: 'LIGA PRIVADA · SEMANAL',
+                en: 'PRIVATE LEAGUE · ALL-TIME',
+                es: 'LIGA PRIVADA · HISTÓRICA',
+                pt: 'LIGA PRIVADA · GERAL',
               },
               lang
             )
-          : _scPick(
-              {
-                en: 'PRIVATE LEAGUE · DAILY',
-                es: 'LIGA PRIVADA · DIARIA',
-                pt: 'LIGA PRIVADA · DIÁRIA',
-              },
-              lang
-            )
-        : isWeekly
+          : isWeekly
+            ? _scPick(
+                {
+                  en: 'PRIVATE LEAGUE · WEEKLY',
+                  es: 'LIGA PRIVADA · SEMANAL',
+                  pt: 'LIGA PRIVADA · SEMANAL',
+                },
+                lang
+              )
+            : _scPick(
+                {
+                  en: 'PRIVATE LEAGUE · DAILY',
+                  es: 'LIGA PRIVADA · DIARIA',
+                  pt: 'LIGA PRIVADA · DIÁRIA',
+                },
+                lang
+              )
+        : isAllTime
           ? _scPick(
               {
-                en: 'WEEKLY LEADERBOARD',
-                es: 'CLASIFICACIÓN SEMANAL',
-                pt: 'CLASSIFICAÇÃO SEMANAL',
+                en: 'ALL-TIME LEADERBOARD',
+                es: 'CLASIFICACIÓN HISTÓRICA',
+                pt: 'CLASSIFICAÇÃO GERAL',
               },
               lang
             )
-          : _scPick(
-              {
-                en: 'DAILY LEADERBOARD',
-                es: 'CLASIFICACIÓN DIARIA',
-                pt: 'CLASSIFICAÇÃO DIÁRIA',
-              },
-              lang
-            )
+          : isWeekly
+            ? _scPick(
+                {
+                  en: 'WEEKLY LEADERBOARD',
+                  es: 'CLASIFICACIÓN SEMANAL',
+                  pt: 'CLASSIFICAÇÃO SEMANAL',
+                },
+                lang
+              )
+            : _scPick(
+                {
+                  en: 'DAILY LEADERBOARD',
+                  es: 'CLASIFICACIÓN DIARIA',
+                  pt: 'CLASSIFICAÇÃO DIÁRIA',
+                },
+                lang
+              )
     );
 
     let cursorY = 176;
     const dateLabel = String(opts.utcDate || '').trim();
     const subParts = [];
-    if (isWeekly) {
+    if (isAllTime) {
+      subParts.push(
+        _scPick(
+          {
+            en: 'CUMULATIVE CAREER STANDINGS',
+            es: 'ACUMULADO HISTÓRICO',
+            pt: 'ACUMULADO GERAL',
+          },
+          lang
+        )
+      );
+    } else if (isWeekly) {
       subParts.push(
         _scPick(
           { en: 'ROLLING 7-DAY STANDINGS', es: 'ACUMULADO 7 DÍAS', pt: 'ACUMULADO 7 DIAS' },
@@ -30448,15 +30632,20 @@
     cursorY = drawScorecardHeader(ctx, palette, {
       gameName: isPrivateLeague
         ? leagueName.toUpperCase()
-        : isWeekly
+        : isAllTime
           ? _scPick(
-              { en: 'GLOBAL WEEKLY TOP', es: 'TOP SEMANAL GLOBAL', pt: 'TOP SEMANAL GLOBAL' },
+              { en: 'GLOBAL ALL-TIME TOP', es: 'TOP HISTÓRICO GLOBAL', pt: 'TOP GERAL GLOBAL' },
               lang
             )
-          : _scPick(
-              { en: 'GLOBAL DAILY TOP', es: 'TOP DIARIO GLOBAL', pt: 'TOP DIÁRIO GLOBAL' },
-              lang
-            ),
+          : isWeekly
+            ? _scPick(
+                { en: 'GLOBAL WEEKLY TOP', es: 'TOP SEMANAL GLOBAL', pt: 'TOP SEMANAL GLOBAL' },
+                lang
+              )
+            : _scPick(
+                { en: 'GLOBAL DAILY TOP', es: 'TOP DIARIO GLOBAL', pt: 'TOP DIÁRIO GLOBAL' },
+                lang
+              ),
       lang,
       y: cursorY,
       size: 54,
@@ -30483,7 +30672,7 @@
             lbl: _scPick({ en: 'TOTAL POINTS', es: 'PUNTOS', pt: 'PONTOS' }, lang),
           },
           {
-            val: `${meRow.gamesCompleted}/${maxGames}`,
+            val: isAllTime ? fmtPts(meRow.gamesCompleted) : `${meRow.gamesCompleted}/${maxGames}`,
             lbl: _scPick({ en: 'GAMES PLAYED', es: 'JUEGOS', pt: 'JOGOS' }, lang),
           },
         ]
@@ -30495,12 +30684,18 @@
               : _scPick({ en: 'PLAYERS', es: 'JUGADORES', pt: 'JOGADORES' }, lang),
           },
           {
-            val: isWeekly ? _scPick({ en: '7 DAYS', es: '7 DÍAS', pt: '7 DIAS' }, lang) : '24H',
+            val: isAllTime
+              ? _scPick({ en: 'ALL-TIME', es: 'HISTÓRICA', pt: 'GERAL' }, lang)
+              : isWeekly
+                ? _scPick({ en: '7 DAYS', es: '7 DÍAS', pt: '7 DIAS' }, lang)
+                : '24H',
             lbl: _scPick({ en: 'PERIOD', es: 'PERIODO', pt: 'PERÍODO' }, lang),
           },
           {
-            val: String(maxGames),
-            lbl: _scPick({ en: 'MAX GAMES', es: 'JUEGOS MÁX.', pt: 'JOGOS MÁX.' }, lang),
+            val: isAllTime ? '∞' : String(maxGames),
+            lbl: isAllTime
+              ? _scPick({ en: 'CAREER GAMES', es: 'JUEGOS', pt: 'JOGOS' }, lang)
+              : _scPick({ en: 'MAX GAMES', es: 'JUEGOS MÁX.', pt: 'JOGOS MÁX.' }, lang),
           },
         ];
     cursorY = drawMetricStrip(ctx, palette, cursorY, metrics);
@@ -30601,9 +30796,12 @@
               rowCtx.textBaseline = 'middle';
               rowCtx.font = `700 20px ${FONT_MONO}`;
               rowCtx.fillStyle = palette.textSecondary;
-              rowCtx.fillText(`${row.gamesCompleted}/${maxGames}`, gamesX, ry + 33);
+              const gamesText = isAllTime
+                ? `${fmtPts(row.gamesCompleted)} ${_scPick({ en: 'games', es: 'juegos', pt: 'jogos' }, lang)}`
+                : `${row.gamesCompleted}/${maxGames}`;
+              rowCtx.fillText(gamesText, gamesX, ry + 33);
 
-              return gamesX - 96;
+              return gamesX - (isAllTime ? 136 : 96);
             },
           }
         );
