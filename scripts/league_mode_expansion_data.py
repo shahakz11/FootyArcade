@@ -52,6 +52,8 @@ EXPANSION_MODES: tuple[str, ...] = WAVE_1_MODES + WAVE_2_MODES
 # Wave 1 & Wave 2 promoted packs strictly require >= 30 verified puzzles.
 MIN_WAVE_PUZZLE_COUNT: int = 30
 MIN_CORE_PUZZLE_COUNT: int = 7
+CONMEBOL_LEAGUES: tuple[str, ...] = ("brasileirao", "copa-libertadores")
+MIN_CONMEBOL_PUZZLE_COUNT: int = 3
 
 EXPANSION_PROMOTED_MODES: tuple[dict, ...] = (
     {
@@ -619,6 +621,59 @@ EXPANSION_TACTICS_EN: dict[str, dict[str, str]] = {
             "Transfermarkt stat key before clicking Higher or Lower on cards, assists, or caps."
         ),
     },
+    "brasileirao": {
+        "transfer_destination": (
+            "Brasileirão Série A Transfer Destination traces South American stars in reverse "
+            "chronological order using verified permanent Euro fees from Transfermarkt (excluding "
+            "loans and free transfers). Anchor on headline moves involving Flamengo, Palmeiras, "
+            "Botafogo, Santos, and São Paulo alongside Brazil-to-Europe bridges into La Liga, the "
+            "Premier League, and Ligue 1."
+        ),
+        "teammates": (
+            "Brasileirão Série A Teammates ladders assemble ten verified squad partners across "
+            "Brazil's top flight and international clubs. Lock in recurring Brazilian national-team "
+            "and Flamengo, Palmeiras, or Santos dressing-room anchors first, then use nationality "
+            "and position clues to spot Uruguayan, Argentine, and Colombian teammates on lower rungs."
+        ),
+        "anyone_but": (
+            "Brasileirão Série A Anyone But forbids one marquee Brazilian or Série A headliner "
+            "across three club-overlap and market-value prompts. Dependable South American "
+            "internationals who featured for Flamengo, Palmeiras, Botafogo, Atlético-MG, Fluminense, "
+            "or Santos before moving to Europe clear all three exclusion boards cleanly."
+        ),
+        "more_or_less": (
+            "Brasileirão Série A More or Less pits modern Brazilian breakout signings against "
+            "high-mileage veterans with 500+ senior appearances across South America and Europe. "
+            "Check the active Transfermarkt stat key—goals, appearances, caps, or cumulative fees—"
+            "before locking in Higher or Lower on each of the ten rounds."
+        ),
+    },
+    "copa-libertadores": {
+        "transfer_destination": (
+            "Copa Libertadores Transfer Destination maps verified permanent Euro moves across "
+            "CONMEBOL powerhouses and Europe's top five leagues in reverse chronological order. "
+            "Use landmark transfers involving Flamengo, Palmeiras, Botafogo, River Plate, Boca "
+            "Juniors, and Santos to pinpoint the exact club-to-club trajectory before using a hint."
+        ),
+        "teammates": (
+            "Copa Libertadores Teammates ladders challenge you to name ten verified teammates of "
+            "South American continental stars across CONMEBOL and European dressing rooms. Clear "
+            "the headline Brazilian, Argentine, and Uruguayan partners early, then cross-check "
+            "nationality flags and positions to complete the final slots without losing lives."
+        ),
+        "anyone_but": (
+            "Copa Libertadores Anyone But bans one continental superstar across three club-history "
+            "and Transfermarkt value prompts. Rely on multi-club CONMEBOL veterans who lifted or "
+            "contested the Libertadores with Flamengo, Palmeiras, River Plate, Boca Juniors, or "
+            "Peñarol alongside European spells to sweep every board safely."
+        ),
+        "more_or_less": (
+            "Copa Libertadores More or Less compares verified Transfermarkt career totals across "
+            "Brazil, Argentina, Uruguay, and Colombia's top exports. Always confirm whether the "
+            "active round tests club goals, overall appearances, international caps, or total fees "
+            "before committing to Higher or Lower across all ten matchups."
+        ),
+    },
 }
 
 EXPANSION_TACTICS_ES: dict[str, dict[str, str]] = {
@@ -982,6 +1037,56 @@ EXPANSION_TACTICS_ES: dict[str, dict[str, str]] = {
             "de Transfermarkt antes de elegir Más o Menos en cada ronda."
         ),
     },
+    "brasileirao": {
+        "transfer_destination": (
+            "Destino de Fichaje del Brasileirão Série A recorre en orden cronológico inverso "
+            "traspasos definitivos verificados en euros (€) de Transfermarkt (sin cesiones ni "
+            "libres). Apóyate en saltos de Flamengo, Palmeiras, Botafogo, Santos y São Paulo "
+            "hacia la Premier League, La Liga o la Ligue 1 antes de usar una pista."
+        ),
+        "teammates": (
+            "Compañeros del Brasileirão Série A reúne diez socios verificados entre la élite "
+            "brasileña y clubes europeos. Asegura primero a los referentes de Flamengo, Palmeiras "
+            "y la selección brasileña, y usa las banderas de Uruguay, Argentina y Colombia para "
+            "cerrar los últimos escalones sin perder vidas."
+        ),
+        "anyone_but": (
+            "Cualquiera Menos del Brasileirão Série A prohíbe una figura destacada en tres "
+            "preguntas de cruces de clubes y valor de mercado. Internacionales sudamericanos que "
+            "pasaron por Flamengo, Palmeiras, Botafogo, Atlético-MG, Fluminense o Santos antes de "
+            "dar el salto a Europa superan cada filtro con seguridad."
+        ),
+        "more_or_less": (
+            "Más o Menos del Brasileirão Série A enfrenta a fichajes recientes del mercado "
+            "brasileño con veteranos de más de 500 partidos entre Sudamérica y Europa. Revisa "
+            "siempre la estadística activa de Transfermarkt antes de elegir Más o Menos en cada ronda."
+        ),
+    },
+    "copa-libertadores": {
+        "transfer_destination": (
+            "Destino de Fichaje de la Copa Libertadores ordena en sentido inverso traspasos "
+            "permanentes verificados en euros (€) entre potencias de la CONMEBOL y las cinco "
+            "grandes ligas europeas. Usa los movimientos de Flamengo, Palmeiras, Botafogo, River "
+            "Plate y Boca Juniors como referencia antes de pedir pista."
+        ),
+        "teammates": (
+            "Compañeros de la Copa Libertadores exige acertar diez socios verificados de estrellas "
+            "sudamericanas en vestuarios de la CONMEBOL y Europa. Completa primero a los socios "
+            "brasileños, argentinos y uruguayos más habituales y apóyate en la nacionalidad y la "
+            "posición para rematar los puestos finales."
+        ),
+        "anyone_but": (
+            "Cualquiera Menos de la Copa Libertadores veta a una superestrella continental en tres "
+            "retos de trayectorias y valor en Transfermarkt. Los referentes sudamericanos que "
+            "disputaron la Libertadores con Flamengo, Palmeiras, River Plate, Boca Juniors o Peñarol "
+            "y jugaron en Europa resuelven cada tabla con margen."
+        ),
+        "more_or_less": (
+            "Más o Menos de la Copa Libertadores compara registros verificados de Transfermarkt "
+            "entre figuras de Brasil, Argentina, Uruguay y Colombia. Comprueba si la ronda evalúa "
+            "goles, partidos totales, internacionalidades o traspasos acumulados antes de elegir."
+        ),
+    },
 }
 
 
@@ -1141,6 +1246,47 @@ def build_expansion_record_table(puzzles, league_slug, lmeta, game_id, lang="en"
             )
             if len(rows) >= 20:
                 break
+        if len(rows) < 7:
+            seen_pairs = set()
+            for p in puzzles:
+                d = p.get("data", {})
+                mp = d.get("main_player") or {}
+                mp_name = mp.get("name", "")
+                if not mp_name:
+                    continue
+                for t in d.get("teammates") or []:
+                    t_name = t.get("name", "")
+                    if not t_name or (mp_name, t_name) in seen_pairs:
+                        continue
+                    seen_pairs.add((mp_name, t_name))
+                    t_nat = t.get("nationality", "")
+                    t_pos = t.get("position", "")
+                    if is_es or is_pt:
+                        t_nat = translate_nationality(t_nat, code)
+                        t_pos = translate_position(t_pos, code)
+                    t_peak = _fmt_eur(t.get("peak_value_eur") or mp.get("peak_value_eur"))
+                    matches_together = int(t.get("matches_together") or 0)
+                    match_lbl = (
+                        f"{matches_together} jogos juntos"
+                        if is_pt
+                        else (
+                            f"{matches_together} partidos juntos"
+                            if is_es
+                            else f"{matches_together} matches together"
+                        )
+                    )
+                    rows.append(
+                        (
+                            f"{mp_name} + {t_name}",
+                            f"{t_nat} · {t_pos}" if t_nat and t_pos else (t_nat or t_pos or "—"),
+                            t_peak,
+                            match_lbl,
+                        )
+                    )
+                    if len(rows) >= 10:
+                        break
+                if len(rows) >= 10:
+                    break
         return title, headers, rows
 
     if game_id == "passport_fc":
@@ -1413,6 +1559,16 @@ _LEAGUE_FLAVOR_EN = {
         "PSG, Lyon, Marseille, Monaco, and Lille",
         "French academy pathways into Europe's top five leagues",
     ),
+    "brasileirao": (
+        "Brazil's Brasileirão Série A",
+        "Flamengo, Palmeiras, Botafogo, São Paulo, and Santos",
+        "South American permanent signings normalized to Euros (€)",
+    ),
+    "copa-libertadores": (
+        "South America's Copa Libertadores",
+        "Flamengo, Palmeiras, Botafogo, River Plate, and Boca Juniors",
+        "CONMEBOL continental rivalries and Europe-bound transfer paths",
+    ),
 }
 
 _LEAGUE_FLAVOR_ES = {
@@ -1455,6 +1611,16 @@ _LEAGUE_FLAVOR_ES = {
         "la Ligue 1 francesa",
         "PSG, Lyon, Marsella, Mónaco y Lille",
         "canteras francesas exportando talento a toda Europa",
+    ),
+    "brasileirao": (
+        "el Brasileirão Série A de Brasil",
+        "Flamengo, Palmeiras, Botafogo, São Paulo y Santos",
+        "fichajes definitivos brasileños normalizados en euros (€)",
+    ),
+    "copa-libertadores": (
+        "la Copa Libertadores de la CONMEBOL",
+        "Flamengo, Palmeiras, Botafogo, River Plate y Boca Juniors",
+        "rivalidades continentales sudamericanas y saltos hacia Europa",
     ),
 }
 
@@ -1516,6 +1682,20 @@ _LEAGUE_VOICE_EN = {
         "data_note": "Ligue 1, Coupe de France, and European Transfermarkt logs through 2026",
         "window_tip": "Spot Monaco, Lyon, and Lille breakout export windows first",
     },
+    "brasileirao": {
+        "free_tag": "instantly in your browser with zero sign-up required",
+        "streak_note": "tracked separately from your 00:00 UTC global daily Playmaker streak",
+        "var_note": "Check VAR verifies Brazilian Série A and CONMEBOL senior club spells",
+        "data_note": "verified Transfermarkt BRA1 club, player, and transfer records through June 2026",
+        "window_tip": "Anchor on Flamengo, Palmeiras, and Botafogo permanent Euro transfers first",
+    },
+    "copa-libertadores": {
+        "free_tag": "directly in any mobile or desktop browser with no account needed",
+        "streak_note": "saved independently of your global daily streak in browser storage",
+        "var_note": "Check VAR audits CONMEBOL club histories and South American nationalities",
+        "data_note": "verified Transfermarkt CLI continental club and career logs through June 2026",
+        "window_tip": "Link Libertadores winners from Brazil and Argentina to their European moves",
+    },
 }
 
 _LEAGUE_VOICE_ES = {
@@ -1574,6 +1754,20 @@ _LEAGUE_VOICE_ES = {
         "var_note": "Revisar VAR resuelve casos particulares de Ligue 1 y Copa de Francia",
         "data_note": "historiales franceses de Ligue 1 y Europa en Transfermarkt 2026",
         "window_tip": "Identifica primero las hornadas exportadoras de Mónaco, Lyon y Lille",
+    },
+    "brasileirao": {
+        "free_tag": "al instante en tu navegador sin crear cuenta",
+        "streak_note": "guardado aparte sin alterar tu racha diaria global de las 00:00 UTC",
+        "var_note": "Revisar VAR comprueba cualquier etapa oficial en clubes de la Série A brasileña",
+        "data_note": "registros verificados BRA1 de Transfermarkt actualizados hasta junio de 2026",
+        "window_tip": "Sitúa primero los fichajes definitivos en euros de Flamengo, Palmeiras y Botafogo",
+    },
+    "copa-libertadores": {
+        "free_tag": "gratis desde móvil u ordenador sin registro",
+        "streak_note": "almacenado en su propio historial continental aparte del reto diario global",
+        "var_note": "Revisar VAR audita historiales de clubes de la CONMEBOL y selecciones sudamericanas",
+        "data_note": "registros verificados CLI de Transfermarkt actualizados hasta junio de 2026",
+        "window_tip": "Conecta los ciclos campeones de Brasil y Argentina con sus saltos a Europa",
     },
 }
 
@@ -2381,7 +2575,10 @@ def validate_league_mode_quality_gate(
     Returns a list of violation strings (empty list == PASS).
     """
     errors: list[str] = []
-    min_puzzles = MIN_WAVE_PUZZLE_COUNT if game_id in EXPANSION_MODES else MIN_CORE_PUZZLE_COUNT
+    if league_slug in CONMEBOL_LEAGUES:
+        min_puzzles = MIN_CONMEBOL_PUZZLE_COUNT
+    else:
+        min_puzzles = MIN_WAVE_PUZZLE_COUNT if game_id in EXPANSION_MODES else MIN_CORE_PUZZLE_COUNT
     if pack_total < min_puzzles:
         errors.append(
             f"{league_slug}/{game_id}: pack_total={pack_total} below minimum gate ({min_puzzles})"

@@ -1969,6 +1969,146 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/ligue-1/more-or-less/"/>
   </url>
   <url>
+    <loc>https://playmaker.best/leagues/brasileirao/club-connect/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/brasileirao/club-connect/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/brasileirao/conexion-de-clubes/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/brasileirao/conexao-de-clubes/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/brasileirao/club-connect/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/leagues/brasileirao/top-transfers/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/brasileirao/top-transfers/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/brasileirao/top-fichajes/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/brasileirao/top-transferencias/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/brasileirao/top-transfers/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/leagues/brasileirao/player-chain/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/brasileirao/player-chain/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/brasileirao/cadena-de-jugadores/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/brasileirao/cadeia-de-jogadores/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/brasileirao/player-chain/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/leagues/brasileirao/transfer-destination/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/brasileirao/transfer-destination/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/brasileirao/destino-de-fichaje/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/brasileirao/destino-da-transferencia/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/brasileirao/transfer-destination/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/leagues/brasileirao/teammates/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/brasileirao/teammates/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/brasileirao/companeros/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/brasileirao/companheiros/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/brasileirao/teammates/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/leagues/brasileirao/anyone-but/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/brasileirao/anyone-but/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/brasileirao/cualquiera-menos/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/brasileirao/qualquer-um-menos/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/brasileirao/anyone-but/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/leagues/brasileirao/more-or-less/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/brasileirao/more-or-less/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/brasileirao/mas-o-menos/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/brasileirao/mais-ou-menos/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/brasileirao/more-or-less/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/leagues/copa-libertadores/club-connect/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/copa-libertadores/club-connect/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/copa-libertadores/conexion-de-clubes/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/copa-libertadores/conexao-de-clubes/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/copa-libertadores/club-connect/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/leagues/copa-libertadores/top-transfers/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/copa-libertadores/top-transfers/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/copa-libertadores/top-fichajes/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/copa-libertadores/top-transferencias/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/copa-libertadores/top-transfers/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/leagues/copa-libertadores/player-chain/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/copa-libertadores/player-chain/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/copa-libertadores/cadena-de-jugadores/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/copa-libertadores/cadeia-de-jogadores/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/copa-libertadores/player-chain/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/leagues/copa-libertadores/transfer-destination/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/copa-libertadores/transfer-destination/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/copa-libertadores/destino-de-fichaje/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/copa-libertadores/destino-da-transferencia/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/copa-libertadores/transfer-destination/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/leagues/copa-libertadores/teammates/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/copa-libertadores/teammates/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/copa-libertadores/companeros/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/copa-libertadores/companheiros/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/copa-libertadores/teammates/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/leagues/copa-libertadores/anyone-but/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/copa-libertadores/anyone-but/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/copa-libertadores/cualquiera-menos/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/copa-libertadores/qualquer-um-menos/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/copa-libertadores/anyone-but/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/leagues/copa-libertadores/more-or-less/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/copa-libertadores/more-or-less/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/copa-libertadores/mas-o-menos/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/copa-libertadores/mais-ou-menos/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/copa-libertadores/more-or-less/"/>
+  </url>
+  <url>
     <loc>https://playmaker.best/trivia/</loc>
     <lastmod>2026-12-31</lastmod>
     <changefreq>weekly</changefreq>
@@ -3956,6 +4096,146 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/ligue-1/more-or-less/"/>
   </url>
   <url>
+    <loc>https://playmaker.best/es/ligas/brasileirao/conexion-de-clubes/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/brasileirao/club-connect/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/brasileirao/conexion-de-clubes/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/brasileirao/conexao-de-clubes/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/brasileirao/club-connect/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/ligas/brasileirao/top-fichajes/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/brasileirao/top-transfers/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/brasileirao/top-fichajes/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/brasileirao/top-transferencias/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/brasileirao/top-transfers/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/ligas/brasileirao/cadena-de-jugadores/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/brasileirao/player-chain/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/brasileirao/cadena-de-jugadores/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/brasileirao/cadeia-de-jogadores/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/brasileirao/player-chain/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/ligas/brasileirao/destino-de-fichaje/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/brasileirao/transfer-destination/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/brasileirao/destino-de-fichaje/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/brasileirao/destino-da-transferencia/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/brasileirao/transfer-destination/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/ligas/brasileirao/companeros/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/brasileirao/teammates/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/brasileirao/companeros/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/brasileirao/companheiros/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/brasileirao/teammates/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/ligas/brasileirao/cualquiera-menos/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/brasileirao/anyone-but/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/brasileirao/cualquiera-menos/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/brasileirao/qualquer-um-menos/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/brasileirao/anyone-but/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/ligas/brasileirao/mas-o-menos/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/brasileirao/more-or-less/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/brasileirao/mas-o-menos/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/brasileirao/mais-ou-menos/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/brasileirao/more-or-less/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/ligas/copa-libertadores/conexion-de-clubes/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/copa-libertadores/club-connect/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/copa-libertadores/conexion-de-clubes/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/copa-libertadores/conexao-de-clubes/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/copa-libertadores/club-connect/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/ligas/copa-libertadores/top-fichajes/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/copa-libertadores/top-transfers/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/copa-libertadores/top-fichajes/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/copa-libertadores/top-transferencias/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/copa-libertadores/top-transfers/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/ligas/copa-libertadores/cadena-de-jugadores/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/copa-libertadores/player-chain/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/copa-libertadores/cadena-de-jugadores/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/copa-libertadores/cadeia-de-jogadores/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/copa-libertadores/player-chain/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/ligas/copa-libertadores/destino-de-fichaje/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/copa-libertadores/transfer-destination/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/copa-libertadores/destino-de-fichaje/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/copa-libertadores/destino-da-transferencia/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/copa-libertadores/transfer-destination/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/ligas/copa-libertadores/companeros/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/copa-libertadores/teammates/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/copa-libertadores/companeros/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/copa-libertadores/companheiros/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/copa-libertadores/teammates/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/ligas/copa-libertadores/cualquiera-menos/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/copa-libertadores/anyone-but/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/copa-libertadores/cualquiera-menos/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/copa-libertadores/qualquer-um-menos/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/copa-libertadores/anyone-but/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/ligas/copa-libertadores/mas-o-menos/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/copa-libertadores/more-or-less/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/copa-libertadores/mas-o-menos/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/copa-libertadores/mais-ou-menos/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/copa-libertadores/more-or-less/"/>
+  </url>
+  <url>
     <loc>https://playmaker.best/es/trivia/</loc>
     <lastmod>2026-12-31</lastmod>
     <changefreq>weekly</changefreq>
@@ -5345,6 +5625,146 @@
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/ligue-1/mas-o-menos/"/>
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/ligue-1/mais-ou-menos/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/ligue-1/more-or-less/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/ligas/brasileirao/conexao-de-clubes/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/brasileirao/club-connect/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/brasileirao/conexion-de-clubes/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/brasileirao/conexao-de-clubes/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/brasileirao/club-connect/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/ligas/brasileirao/top-transferencias/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/brasileirao/top-transfers/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/brasileirao/top-fichajes/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/brasileirao/top-transferencias/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/brasileirao/top-transfers/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/ligas/brasileirao/cadeia-de-jogadores/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/brasileirao/player-chain/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/brasileirao/cadena-de-jugadores/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/brasileirao/cadeia-de-jogadores/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/brasileirao/player-chain/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/ligas/brasileirao/destino-da-transferencia/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/brasileirao/transfer-destination/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/brasileirao/destino-de-fichaje/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/brasileirao/destino-da-transferencia/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/brasileirao/transfer-destination/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/ligas/brasileirao/companheiros/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/brasileirao/teammates/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/brasileirao/companeros/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/brasileirao/companheiros/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/brasileirao/teammates/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/ligas/brasileirao/qualquer-um-menos/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/brasileirao/anyone-but/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/brasileirao/cualquiera-menos/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/brasileirao/qualquer-um-menos/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/brasileirao/anyone-but/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/ligas/brasileirao/mais-ou-menos/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/brasileirao/more-or-less/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/brasileirao/mas-o-menos/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/brasileirao/mais-ou-menos/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/brasileirao/more-or-less/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/ligas/copa-libertadores/conexao-de-clubes/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/copa-libertadores/club-connect/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/copa-libertadores/conexion-de-clubes/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/copa-libertadores/conexao-de-clubes/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/copa-libertadores/club-connect/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/ligas/copa-libertadores/top-transferencias/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/copa-libertadores/top-transfers/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/copa-libertadores/top-fichajes/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/copa-libertadores/top-transferencias/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/copa-libertadores/top-transfers/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/ligas/copa-libertadores/cadeia-de-jogadores/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/copa-libertadores/player-chain/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/copa-libertadores/cadena-de-jugadores/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/copa-libertadores/cadeia-de-jogadores/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/copa-libertadores/player-chain/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/ligas/copa-libertadores/destino-da-transferencia/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/copa-libertadores/transfer-destination/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/copa-libertadores/destino-de-fichaje/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/copa-libertadores/destino-da-transferencia/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/copa-libertadores/transfer-destination/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/ligas/copa-libertadores/companheiros/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/copa-libertadores/teammates/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/copa-libertadores/companeros/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/copa-libertadores/companheiros/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/copa-libertadores/teammates/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/ligas/copa-libertadores/qualquer-um-menos/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/copa-libertadores/anyone-but/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/copa-libertadores/cualquiera-menos/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/copa-libertadores/qualquer-um-menos/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/copa-libertadores/anyone-but/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/ligas/copa-libertadores/mais-ou-menos/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/copa-libertadores/more-or-less/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/copa-libertadores/mas-o-menos/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/copa-libertadores/mais-ou-menos/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/copa-libertadores/more-or-less/"/>
   </url>
   <url>
     <loc>https://playmaker.best/pt/respostas/</loc>

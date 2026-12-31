@@ -57,6 +57,8 @@ _CURATED_LEAGUE_LABELS: tuple[tuple[str, str, str], ...] = (
     ("serie-a", "Serie A", "serie-a"),
     ("bundesliga", "Bundesliga", "bundesliga"),
     ("ligue-1", "Ligue 1", "ligue-1"),
+    ("brasileirao", "Brasileirão Série A", "brasileirao"),
+    ("copa-libertadores", "Copa Libertadores", "copa-libertadores"),
 )
 
 _CURATED_LEAGUE_PT_SLUGS: dict[str, str] = {
@@ -68,7 +70,30 @@ _CURATED_LEAGUE_PT_SLUGS: dict[str, str] = {
     "serie-a": "serie-a",
     "bundesliga": "bundesliga",
     "ligue-1": "ligue-1",
+    "brasileirao": "brasileirao",
+    "copa-libertadores": "copa-libertadores",
 }
+
+_CONMEBOL_CURATED_MODES: frozenset[str] = frozenset(
+    {
+        "anyone_but",
+        "club_connect",
+        "more_or_less",
+        "player_chain",
+        "teammates",
+        "top_transfers",
+        "transfer_destination",
+    }
+)
+
+
+def _is_curated_league_mode(l_slug: str, gid: str) -> bool:
+    if l_slug == "world-cup" and gid == "club_connect":
+        return False
+    if l_slug in ("brasileirao", "copa-libertadores"):
+        return gid in _CONMEBOL_CURATED_MODES
+    return True
+
 
 _CURATED_MODE_SPECS: tuple[tuple[str, str, str, str, str], ...] = (
     ("club_connect", "Club Connect", "Conexión de Clubes", "club-connect", "conexion-de-clubes"),
@@ -114,7 +139,7 @@ CURATED_LEAGUE_MODE_ROUTES: tuple[tuple[str, str, str], ...] = tuple(
     )
     for l_slug, l_name, l_es_slug in _CURATED_LEAGUE_LABELS
     for gid, m_en, m_es, slug_en, slug_es in _CURATED_MODE_SPECS
-    if not (l_slug == "world-cup" and gid == "club_connect")
+    if _is_curated_league_mode(l_slug, gid)
 )
 
 CURATED_LEAGUE_MODE_PT_BY_EN: dict[str, str] = {
@@ -123,7 +148,7 @@ CURATED_LEAGUE_MODE_PT_BY_EN: dict[str, str] = {
     )
     for l_slug, _, _ in _CURATED_LEAGUE_LABELS
     for gid, _, _, slug_en, _ in _CURATED_MODE_SPECS
-    if not (l_slug == "world-cup" and gid == "club_connect")
+    if _is_curated_league_mode(l_slug, gid)
 }
 
 # All non-daily canonical routes tracked via content-hash manifest

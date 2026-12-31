@@ -75,6 +75,22 @@ PT_LEAGUE_META: dict[str, dict[str, str]] = {
         "award_pt": "Artilharia da Ligue 1",
         "era_pt": "2012/13–2025/26",
     },
+    "brasileirao": {
+        "name_pt": "Brasileirão Série A",
+        "short_pt": "Brasileirão",
+        "prep_pt": "do",
+        "hub_pt": "/pt/ligas/brasileirao/",
+        "award_pt": "Artilharia do Brasileirão",
+        "era_pt": "2012–2026",
+    },
+    "copa-libertadores": {
+        "name_pt": "Copa Libertadores",
+        "short_pt": "Libertadores",
+        "prep_pt": "da",
+        "hub_pt": "/pt/ligas/copa-libertadores/",
+        "award_pt": "Artilharia da Libertadores",
+        "era_pt": "2012–2026",
+    },
 }
 
 _HEADER_EN_TO_PT = {
@@ -228,7 +244,21 @@ def build_faqs_pt(
     prep = lmeta["prep_pt"]
     unit = mode["unit_pt"]
     top_tr = records["top_transfer"]
-    peak = records["peak"]
+    peak = records.get("peak")
+    if peak and peak.get("goals"):
+        data_answer = (
+            f"Todos os registros vêm de snapshots verificados do Transfermarkt até junho de 2026, "
+            f"incluindo marcas como {top_tr['player_name']} ({top_tr['fee_str']}, {top_tr['to_club']}) "
+            f"e {peak['scorers']} ({peak['goals']} gols em {peak['season']})."
+        )
+    else:
+        club_cnt = records.get("club_count", 0)
+        player_cnt = records.get("player_count", 0)
+        data_answer = (
+            f"Todos os registros vêm de snapshots verificados do Transfermarkt até junho de 2026, "
+            f"cobrindo {club_cnt} clubes e {player_cnt} jogadores catalogados, liderados por "
+            f"{top_tr['player_name']} ({top_tr['fee_str']}, {top_tr['to_club']}, {top_tr['year']})."
+        )
     return [
         (
             f"Quantos desafios existem no pacote {mname} {prep} {lname}?",
@@ -246,11 +276,7 @@ def build_faqs_pt(
         ),
         (
             f"Quais dados reais alimentam os desafios {prep} {lname}?",
-            (
-                f"Todos os registros vêm de snapshots verificados do Transfermarkt até junho de 2026, "
-                f"incluindo marcas como {top_tr['player_name']} ({top_tr['fee_str']}, {top_tr['to_club']}) "
-                f"e {peak['scorers']} ({peak['goals']} gols em {peak['season']})."
-            ),
+            data_answer,
         ),
         (
             f"Posso jogar {mname} {prep} {lname} no celular sem criar conta?",
@@ -307,15 +333,31 @@ def build_factoids_pt(
     prep = lmeta["prep_pt"]
     unit = mode["unit_pt"]
     top_tr = records["top_transfer"]
-    peak = records["peak"]
-    linem_count = records["linem_count"]
+    peak = records.get("peak")
+    linem_count = records.get("linem_count", 0)
     heading = f"Destaques Verificados · {lname} {mname}"
-    factoids = [
-        f"Pacote completo com {pack_total} {unit} exclusivos {prep} {lname}.",
-        f"Contratação destaque no arquivo: {top_tr['player_name']} ({top_tr['fee_str']}, {top_tr['to_club']}, {top_tr['year']}).",
-        f"Marca histórica de artilharia: {peak['scorers']} com {peak['goals']} gols ({peak['clubs']}, {peak['season']}).",
-        f"Acervo da competição com {linem_count} partidas históricas verificadas no Transfermarkt até junho de 2026.",
-    ]
+    if peak and peak.get("goals"):
+        factoids = [
+            f"Pacote completo com {pack_total} {unit} exclusivos {prep} {lname}.",
+            f"Contratação destaque no arquivo: {top_tr['player_name']} ({top_tr['fee_str']}, {top_tr['to_club']}, {top_tr['year']}).",
+            f"Marca histórica de artilharia: {peak['scorers']} com {peak['goals']} gols ({peak['clubs']}, {peak['season']}).",
+            f"Acervo da competição com {linem_count} partidas históricas verificadas no Transfermarkt até junho de 2026.",
+        ]
+    else:
+        club_cnt = records.get("club_count", 0)
+        player_cnt = records.get("player_count", 0)
+        standout = (records.get("standout_players") or [{}])[0]
+        standout_line = (
+            f"Destaque de carreira no índice: {standout['name']} ({standout['total_goals']} gols em {standout['total_appearances']} jogos, {standout['primary_club']})."
+            if standout.get("name")
+            else f"Acervo com {player_cnt} jogadores catalogados no Transfermarkt até junho de 2026."
+        )
+        factoids = [
+            f"Pacote completo com {pack_total} {unit} exclusivos {prep} {lname}.",
+            f"Contratação destaque no arquivo: {top_tr['player_name']} ({top_tr['fee_str']}, {top_tr['to_club']}, {top_tr['year']}).",
+            standout_line,
+            f"Base verificada cobrindo {club_cnt} clubes e {player_cnt} jogadores no Transfermarkt até junho de 2026.",
+        ]
     return heading, factoids
 
 
@@ -324,16 +366,42 @@ def build_editorial_intro_pt(lmeta: dict, mode: dict, records: dict, pack_total:
     mname = mode["name_pt"]
     prep = lmeta["prep_pt"]
     unit = mode["unit_pt"]
-    peak = records["peak"]
+    peak = records.get("peak")
     top_tr = records["top_transfer"]
-    linem_count = records["linem_count"]
+    linem_count = records.get("linem_count", 0)
+    if peak and peak.get("goals"):
+        return (
+            f"O pacote de <strong>{html_lib.escape(mname)} {html_lib.escape(prep)} "
+            f"{html_lib.escape(lname)}</strong> reúne <strong>{pack_total} {html_lib.escape(unit)}</strong> "
+            f"verificados no Transfermarkt (junho de 2026). Entre os marcos da competição estão "
+            f"<strong>{html_lib.escape(peak['scorers'])}</strong> com <strong>{peak['goals']} gols</strong> "
+            f"({html_lib.escape(peak['clubs'])}, {html_lib.escape(peak['season'])}), a transferência de "
+            f"<strong>{html_lib.escape(top_tr['player_name'])}</strong> ({html_lib.escape(top_tr['fee_str'])}, "
+            f"{html_lib.escape(top_tr['to_club'])}, {top_tr['year']}) e <strong>{linem_count} jogos "
+            f"históricos</strong> no acervo do Playmaker."
+        )
+    club_cnt = records.get("club_count", 0)
+    player_cnt = records.get("player_count", 0)
+    if "Libertadores" in lname:
+        return (
+            f"Nas noites de mata-mata continental, o pacote de <strong>{html_lib.escape(mname)} "
+            f"{html_lib.escape(prep)} {html_lib.escape(lname)}</strong> reúne "
+            f"<strong>{pack_total} {html_lib.escape(unit)}</strong> documentados no Transfermarkt (junho de 2026). "
+            f"A edição continental cobre <strong>{club_cnt} clubes</strong> e "
+            f"<strong>{player_cnt} atletas internacionais</strong> de Brasil, Argentina, Uruguai, Colômbia e Chile, "
+            f"liderados na tabela de mercado por <strong>{html_lib.escape(top_tr['player_name'])}</strong> "
+            f"({html_lib.escape(top_tr['fee_str'])}, {html_lib.escape(top_tr['to_club'])}, {top_tr['year']}). "
+            f"Reviva confrontos históricos envolvendo River Plate, Boca Juniors, Peñarol, Nacional, Independiente, "
+            f"Olimpia e campeões recentes da América em partidas independentes apoiadas pelos dados oficiais abaixo."
+        )
     return (
         f"O pacote de <strong>{html_lib.escape(mname)} {html_lib.escape(prep)} "
         f"{html_lib.escape(lname)}</strong> reúne <strong>{pack_total} {html_lib.escape(unit)}</strong> "
-        f"verificados no Transfermarkt (junho de 2026). Entre os marcos da competição estão "
-        f"<strong>{html_lib.escape(peak['scorers'])}</strong> com <strong>{peak['goals']} gols</strong> "
-        f"({html_lib.escape(peak['clubs'])}, {html_lib.escape(peak['season'])}), a transferência de "
-        f"<strong>{html_lib.escape(top_tr['player_name'])}</strong> ({html_lib.escape(top_tr['fee_str'])}, "
-        f"{html_lib.escape(top_tr['to_club'])}, {top_tr['year']}) e <strong>{linem_count} jogos "
-        f"históricos</strong> no acervo do Playmaker."
+        f"verificados no Transfermarkt (junho de 2026). A cobertura brasileira reúne "
+        f"<strong>{club_cnt} clubes</strong> e <strong>{player_cnt} jogadores catalogados</strong>, "
+        f"com destaque para a transferência de <strong>{html_lib.escape(top_tr['player_name'])}</strong> "
+        f"({html_lib.escape(top_tr['fee_str'])}, {html_lib.escape(top_tr['to_club'])}, {top_tr['year']}) "
+        f"no acervo oficial do Playmaker. Cada tabuleiro valida transferências definitivas em euros, "
+        f"vínculos reais de vestiário e pontes de carreira entre Flamengo, Palmeiras, Botafogo, São Paulo, "
+        f"Corinthians, Santos, Fluminense e Atlético-MG rumo às cinco grandes ligas europeias."
     )

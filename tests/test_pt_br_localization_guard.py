@@ -320,7 +320,7 @@ class TestPtBrLocalizationGuard(unittest.TestCase):
         # 2. Audit all 95 generated PT-BR League x Mode HTML pages
         pt_pages = sorted((REPO_ROOT / "pt" / "ligas").glob("*/*/index.html"))
         self.assertEqual(
-            len(pt_pages), 95, f"Expected 95 PT League x Mode pages, got {len(pt_pages)}"
+            len(pt_pages), 109, f"Expected 109 PT League x Mode pages, got {len(pt_pages)}"
         )
 
         table_leaks: list[tuple[str, list[str]]] = []

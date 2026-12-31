@@ -81,15 +81,119 @@ def build_homepage_faqs(games, lang="en", root_dir=None):
     by_id = {g["id"]: g for g in live_games}
     linem_en = by_id.get("linem_up", {}).get("name", "Lin'em Up")
     linem_es = by_id.get("linem_up", {}).get("name_es", "Once Inicial")
+    linem_pt = by_id.get("linem_up", {}).get("name_pt", "Escalação")
     freshness_en = get_dataset_cutoff(lang="en", root_dir=root_dir)
     freshness_es = get_dataset_cutoff(lang="es", root_dir=root_dir)
+    freshness_pt = get_dataset_cutoff(lang="pt", root_dir=root_dir)
     mol_freshness_en = get_dataset_cutoff(lang="en", game_id="more_or_less", root_dir=root_dir)
     mol_freshness_es = get_dataset_cutoff(lang="es", game_id="more_or_less", root_dir=root_dir)
+    mol_freshness_pt = get_dataset_cutoff(lang="pt", game_id="more_or_less", root_dir=root_dir)
     pnp_en, _ = get_pass_and_play_mode_lists(live_games, lang="en")
     pnp_es, _ = get_pass_and_play_mode_lists(live_games, lang="es")
+    pnp_pt, _ = get_pass_and_play_mode_lists(live_games, lang="pt")
     pnp_count = len(pnp_en)
     pnp_en_str = format_localized_list(pnp_en, lang="en")
     pnp_es_str = format_localized_list(pnp_es, lang="es")
+    pnp_pt_str = format_localized_list(pnp_pt, lang="pt")
+
+    if lang == "pt":
+        return [
+            {
+                "question": "O que é o Playmaker?",
+                "answer": (
+                    f"Playmaker é um arcade diário gratuito de trivia de futebol no navegador com {mode_count} modos "
+                    "de jogo diários em português. Todos os dias, novos desafios testam seu conhecimento sobre "
+                    "transferências recordes, trajetórias, companheiros, escalações e artilheiros da Europa, "
+                    "Brasileirão Série A e Copa Libertadores."
+                ),
+            },
+            {
+                "question": "Os jogos diários do Playmaker em português são gratuitos?",
+                "answer": (
+                    f"Sim. Todos os {mode_count} modos diários em português rodam direto no navegador, 100% grátis "
+                    "e sem cadastro ou download. Todo o seu progresso, pontuações e sequências ficam salvos "
+                    "localmente com privacidade no navegador."
+                ),
+            },
+            {
+                "question": "Como se joga Playmaker?",
+                "answer": (
+                    f"Escolha qualquer um dos {mode_count} desafios diários, digite nomes de jogadores ou clubes "
+                    "no buscador com autocompletar e resolva o tabuleiro antes de ficar sem vidas. Mantenha sua "
+                    "sequência ativa e compartilhe seus resultados com amigos."
+                ),
+            },
+            {
+                "question": "O que é Cadeia de Jogadores?",
+                "answer": (
+                    "Cadeia de Jogadores é um quebra-cabeça diário de carreira em que você deduz o Jogador "
+                    "Misterioso do Dia nomeando atletas que conectam passo a passo uma cadeia crescente de clubes, "
+                    "ou garante vitória instantânea se identificar o craque diretamente."
+                ),
+            },
+            {
+                "question": "Quando saem novos desafios diários?",
+                "answer": (
+                    f"Todos os dias às 00:00 UTC os {mode_count} modos de jogo recebem um novo desafio diário. "
+                    "Você também pode jogar os últimos 7 dias pelo arquivo de desafios anteriores."
+                ),
+            },
+            {
+                "question": "De onde vêm os dados de transferências, artilheiros e clubes?",
+                "answer": (
+                    "Todos os valores de transferências em euros (€), partidas, gols e elencos do Brasileirão "
+                    "Série A, Copa Libertadores e grandes ligas europeias são verificados no Transfermarkt "
+                    f"(além de registros oficiais da UEFA, FIFA e ligas nacionais para {linem_pt}), atualizados "
+                    f"até {freshness_pt}"
+                    + (
+                        f" ({mol_freshness_pt} para Mais ou Menos)."
+                        if mol_freshness_pt != freshness_pt
+                        else f" em todos os {mode_count} modos."
+                    )
+                ),
+            },
+            {
+                "question": "Qual é a versão de futebol do Wordle ou Termo?",
+                "answer": (
+                    "O Playmaker oferece desafios diários de futebol no estilo Wordle e Termo com grades de "
+                    f"emojis compartilháveis, acompanhamento de sequências, revisão VAR e {mode_count} modos "
+                    "diários cobrindo transferências, trajetórias, companheiros, escalações e artilheiros."
+                ),
+            },
+            {
+                "question": "Posso jogar para 2 jogadores ou desafiar amigos?",
+                "answer": (
+                    "Sim. O Playmaker inclui o modo Passa e Joga local para 2 jogadores no mesmo aparelho sem "
+                    f"cadastro em {pnp_count} modos ({pnp_pt_str}) com cronômetro opcional por turno, "
+                    "desempates determinísticos e placar de série, além do Desafio Online com ranking ao vivo "
+                    "para até 200 participantes por link compartilhado."
+                ),
+            },
+            {
+                "question": "Como funcionam a Classificação Global e as Referências Diárias da Comunidade?",
+                "answer": (
+                    f"A Classificação Global Diária e Semanal combina suas pontuações normalizadas nos {mode_count} "
+                    "jogos diários até o máximo de 1.200 pontos por dia sem criar conta. Ao concluir cada modo, "
+                    "as Referências da Comunidade mostram a taxa global de vitória, a média do dia e seu percentil Top X%."
+                ),
+            },
+            {
+                "question": "O Playmaker tem Ligas Privadas de Amigos, Raridade de Escolha ao vivo e Estante de Troféus?",
+                "answer": (
+                    "Sim. Nas Ligas Privadas sem cadastro você cria ou entra em grupos com códigos de 6 caracteres "
+                    "e links ?league=CODE com rankings diários e semanais. A Raridade de Escolha ao vivo exibe "
+                    "o percentual de cada resposta por posição (Unicórnio, Joia Rara, Ídolo Cult, Favorito e Clássico), "
+                    "e a Estante de Troféus salva 18 medalhas de conquistas no navegador em 5 categorias."
+                ),
+            },
+            {
+                "question": "Posso alternar entre Português, Inglês e Espanhol?",
+                "answer": (
+                    "Sim. Use o seletor EN | ES | PT no topo da página para alternar instantaneamente entre os "
+                    "três idiomas mantendo sua preferência salva no navegador."
+                ),
+            },
+        ]
 
     if lang == "es":
         return [
@@ -2670,9 +2774,18 @@ def build_homepage_jsonld(games, lang="en", date_modified=None):
     live_games = get_live_games(games)
     mode_count = len(live_games)
     is_es = lang == "es"
+    is_pt = lang == "pt"
     resolved_date_modified = resolve_date_modified(date_modified)
 
-    if is_es:
+    if is_pt:
+        hub_url = f"{SITE_URL}/pt/"
+        website_name = "Playmaker"
+        website_desc = (
+            f"Jogue grátis {mode_count} modos diários de trivia de futebol no navegador sem cadastro: "
+            "transferências, escalações, companheiros e artilheiros do Brasileirão, Libertadores e Europa."
+        )
+        list_name = "Modos de Jogo Diários do Playmaker em Português"
+    elif is_es:
         hub_url = f"{SITE_URL}/es/"
         website_name = "Playmaker"
         website_desc = (
@@ -2689,8 +2802,25 @@ def build_homepage_jsonld(games, lang="en", date_modified=None):
         )
         list_name = "Playmaker Daily Football Trivia Game Modes"
 
-    faqs_src = build_homepage_faqs(games, lang="es" if is_es else "en")
-    if is_es:
+    resolved_lang = "pt" if is_pt else ("es" if is_es else "en")
+    faqs_src = build_homepage_faqs(games, lang=resolved_lang)
+    if is_pt:
+        feature_list = [
+            f"{mode_count} modos diários gratuitos de trivia de futebol em português",
+            "Reinício diário sincronizado às 00:00 UTC",
+            "Arquivo jogável dos últimos 7 dias",
+            "Modo Passa e Joga para 2 jogadores no mesmo aparelho",
+            "Desafio Online com ranking compartilhável ao vivo",
+            "Ligas Privadas de Amigos sem cadastro com códigos de 6 caracteres e links ?league=CODE",
+            "Raridade de Escolha ao vivo por posição com percentuais e níveis de raridade",
+            "Estante de Troféus com 18 medalhas de conquistas em 5 categorias salvas no navegador",
+            "Revisão VAR instantânea baseada em registros verificados do Transfermarkt",
+        ]
+        screenshots = [
+            f"{SITE_URL}/assets/social_share.png",
+            f"{SITE_URL}/assets/og/default-pt.png",
+        ]
+    elif is_es:
         feature_list = [
             f"{mode_count} modos diarios gratuitos de trivia de fútbol",
             "Reinicio diario sincronizado a las 00:00 UTC",
@@ -2726,9 +2856,9 @@ def build_homepage_jsonld(games, lang="en", date_modified=None):
     return {
         "@context": "https://schema.org",
         "@graph": [
-            build_organization_node(games=games, lang="es" if is_es else "en"),
+            build_organization_node(games=games, lang=resolved_lang),
             build_website_node(
-                lang="es" if is_es else "en",
+                lang=resolved_lang,
                 name=website_name,
                 description=website_desc,
                 url=hub_url,
@@ -2742,7 +2872,7 @@ def build_homepage_jsonld(games, lang="en", date_modified=None):
                 "url": hub_url,
                 "applicationCategory": "GameApplication",
                 "operatingSystem": "Web",
-                "inLanguage": "es" if is_es else "en",
+                "inLanguage": "pt-BR" if is_pt else ("es" if is_es else "en"),
                 "image": LOGO_URL,
                 "screenshot": screenshots,
                 "featureList": feature_list,
@@ -2756,10 +2886,14 @@ def build_homepage_jsonld(games, lang="en", date_modified=None):
                 name=list_name,
                 items=[
                     (
-                        g["name_es"] if is_es else g["name"],
-                        f"{SITE_URL}/es/games/{g['id']}.html"
-                        if is_es
-                        else f"{SITE_URL}/games/{g['id']}.html",
+                        get_game_locale_field(g, "name", resolved_lang),
+                        f"{SITE_URL}/pt/games/{g['id']}.html"
+                        if is_pt
+                        else (
+                            f"{SITE_URL}/es/games/{g['id']}.html"
+                            if is_es
+                            else f"{SITE_URL}/games/{g['id']}.html"
+                        ),
                     )
                     for g in live_games
                 ],
@@ -2806,18 +2940,73 @@ def accent_hue_from_hex(accent_hex):
     return ACCENT_HEX_TO_HUE.get((accent_hex or "").strip().lower(), "green")
 
 
+PT_HOME_TABLE_COPY = {
+    "top_transfers": (
+        "Adivinhe as 10 maiores contratações históricas em euros (€) de um clube ou seleção.",
+        "Ranking Top 10 de transferências com pistas de valor e ano",
+    ),
+    "transfer_destination": (
+        "Reconstrua os clubes anteriores de um craque passo a passo em ordem cronológica inversa.",
+        "Linha do tempo inversa de transferências definitivas pagas",
+    ),
+    "top_scorers": (
+        "Nomeie os 10 maiores artilheiros de uma temporada em uma grande liga ou clube desde 2012.",
+        "Ranking Top 10 de gols com pistas de clube e nacionalidade",
+    ),
+    "club_connect": (
+        "Identifique o único clube que contratou todos os 5 jogadores revelados progressivamente.",
+        "5 pistas progressivas de jogadores com valor e ano da contratação",
+    ),
+    "player_chain": (
+        "Deduza o Jogador Misterioso conectando uma cadeia crescente de clubes da carreira dele.",
+        "Cadeia crescente de clubes com vitória instantânea ao acertar o craque",
+    ),
+    "played_with": (
+        "Descubra o jogador misterioso a partir de 5 companheiros ordenados por jogos juntos.",
+        "5 pistas de companheiros reveladas por total de partidas juntos",
+    ),
+    "passport_fc": (
+        "Complete 4 níveis de nacionalidades verificadas até encontrar O Unicórnio.",
+        "4 níveis crescentes de raridade com até 10 palpites",
+    ),
+    "this_and_that": (
+        "Nomeie todos os jogadores que cumprem simultaneamente as duas condições da grade diária.",
+        "Interseção diária de 2 critérios com verificação instantânea",
+    ),
+    "anyone_but": (
+        "Trivia inversa: preencha 3 tabelas de clubes ou ligas evitando o craque excluído do dia.",
+        "3 listas temáticas com um jogador proibido por desafio",
+    ),
+    "linem_up": (
+        "Monte os 11 titulares de uma final ou clássico histórico diretamente no campo tático.",
+        "Formação tática de 11 titulares com registros oficiais",
+    ),
+    "teammates": (
+        "Identifique 10 companheiros de equipe do craque do dia usando fotos e clubes em comum.",
+        "10 companheiros verificados com pistas visuais e de clube",
+    ),
+    "more_or_less": (
+        "Compare valores de transferência, gols e marcas de carreira em 10 rodadas consecutivas.",
+        "10 duelos rápidos de Maior ou Menor em dados verificados",
+    ),
+}
+
+
 def render_homepage_noscript_cards(games, lang="en", indent="                "):
     live_games = get_live_games(games)
     is_es = lang == "es"
+    is_pt = lang == "pt"
+    resolved_lang = "pt" if is_pt else ("es" if is_es else "en")
     lines = ["<noscript>", '    <div class="col-span-2 space-y-4">']
     for g in live_games:
         gid = g["id"]
         hue = accent_hue_from_hex(g.get("accentHex", "#39ff14"))
-        name = (g["name_es"] if is_es else g["name"]).upper()
-        desc = g["description_es"] if is_es else g["description"]
+        name = get_game_locale_field(g, "name", resolved_lang).upper()
+        desc = get_game_locale_field(g, "description", resolved_lang)
+        href = f"/pt/games/{gid}.html" if is_pt else f"games/{gid}.html"
         lines.extend(
             [
-                f'        <a href="games/{gid}.html" class="glass-card rounded-2xl p-6 block fa-accent-hover-{hue} transition-colors">',
+                f'        <a href="{href}" class="glass-card rounded-2xl p-6 block fa-accent-hover-{hue} transition-colors">',
                 f'            <h4 class="font-headline text-2xl uppercase italic fa-accent-{hue}">{_escape_text(name)}</h4>',
                 f'            <p class="text-on-surface-variant text-sm mt-2">{_escape_text(desc)}</p>',
                 "        </a>",
@@ -2830,8 +3019,15 @@ def render_homepage_noscript_cards(games, lang="en", indent="                "):
 def render_homepage_overview_table(games, lang="en", indent="        "):
     live_games = get_live_games(games)
     is_es = lang == "es"
+    is_pt = lang == "pt"
 
-    if is_es:
+    if is_pt:
+        heading = "MODOS DE JOGO DIÁRIOS E REGRAS"
+        col_mode = "Modo de Jogo"
+        col_obj = "Objetivo Principal"
+        col_lives = "Vidas"
+        col_fmt = "Formato e Dificuldade"
+    elif is_es:
         heading = "MODOS DE JUEGO DIARIOS Y REGLAS"
         col_mode = "Modo de Juego"
         col_obj = "Objetivo Principal"
@@ -2848,18 +3044,30 @@ def render_homepage_overview_table(games, lang="en", indent="        "):
     for g in live_games:
         gid = g["id"]
         hue = accent_hue_from_hex(g.get("accentHex", "#39ff14"))
-        name = g["name_es"] if is_es else g["name"]
-        if is_es:
+        if is_pt:
+            name = get_game_locale_field(g, "name", "pt")
+            pt_obj, pt_fmt = PT_HOME_TABLE_COPY.get(
+                gid,
+                (get_game_locale_field(g, "description", "pt"), "Desafio diário verificado"),
+            )
+            obj = g.get("rulesSummary_pt") or pt_obj
+            fmt = g.get("rulesFormat_pt") or pt_fmt
+            href = f"/pt/games/{gid}.html"
+        elif is_es:
+            name = g["name_es"]
             obj = g.get("rulesSummary_es") or g.get("geoSummary_es") or g.get("description_es", "")
             fmt = g.get("rulesFormat_es") or g.get("difficultyFormat_es") or ""
+            href = f"games/{gid}.html"
         else:
+            name = g["name"]
             obj = g.get("rulesSummary") or g.get("geoSummary") or g.get("description", "")
             fmt = g.get("rulesFormat") or g.get("difficultyFormat") or ""
+            href = f"games/{gid}.html"
         lives_str = format_lives_label(g, lang=lang)
         rows.extend(
             [
                 "                <tr>",
-                f'                    <td class="py-2.5 pr-2 sm:py-3 sm:pr-4 font-bold fa-accent-{hue}"><a href="games/{gid}.html" class="hover:underline">{_escape_text(name)}</a></td>',
+                f'                    <td class="py-2.5 pr-2 sm:py-3 sm:pr-4 font-bold fa-accent-{hue}"><a href="{href}" class="hover:underline">{_escape_text(name)}</a></td>',
                 f'                    <td class="py-2.5 px-2 sm:py-3 sm:px-4">{_escape_text(obj)}</td>',
                 f'                    <td class="py-2.5 px-2 sm:py-3 sm:px-4 text-center font-bold text-on-background whitespace-nowrap">{_escape_text(lives_str)}</td>',
                 f'                    <td class="py-2.5 pl-2 sm:py-3 sm:pl-4">{_escape_text(fmt)}</td>',
@@ -2894,8 +3102,14 @@ def render_homepage_overview_table(games, lang="en", indent="        "):
 
 def render_homepage_faqs(games, lang="en", indent="        "):
     is_es = lang == "es"
-    heading = "PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"
-    faqs_src = build_homepage_faqs(games, lang="es" if is_es else "en")
+    is_pt = lang == "pt"
+    resolved_lang = "pt" if is_pt else ("es" if is_es else "en")
+    heading = (
+        "PERGUNTAS FREQUENTES"
+        if is_pt
+        else ("PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS")
+    )
+    faqs_src = build_homepage_faqs(games, lang=resolved_lang)
 
     items = []
     for faq in faqs_src:
@@ -2910,10 +3124,16 @@ def render_homepage_faqs(games, lang="en", indent="        "):
             ]
         )
 
+    section_open = (
+        '<section aria-labelledby="pt-faq-heading" class="space-y-6">'
+        if is_pt
+        else '<section class="space-y-6">'
+    )
+    heading_attr = ' id="pt-faq-heading"' if is_pt else ""
     raw = "\n".join(
         [
-            '<section class="space-y-6">',
-            f'    <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_escape_text(heading)}</h2>',
+            section_open,
+            f'    <h2{heading_attr} class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_escape_text(heading)}</h2>',
             '    <div class="space-y-4">',
             *items,
             "    </div>",
@@ -3297,6 +3517,8 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/leagues/bundesliga/player-chain/", "Bundesliga"),
             ("/leagues/ligue-1/player-chain/", "Ligue 1"),
             ("/leagues/europa-league/player-chain/", "Europa League"),
+            ("/leagues/brasileirao/player-chain/", "Brasileirão"),
+            ("/leagues/copa-libertadores/player-chain/", "Copa Libertadores"),
         ],
         "es": [
             ("/es/ligas/premier-league/cadena-de-jugadores/", "Premier League"),
@@ -3307,6 +3529,8 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/es/ligas/bundesliga/cadena-de-jugadores/", "Bundesliga"),
             ("/es/ligas/ligue-1/cadena-de-jugadores/", "Ligue 1"),
             ("/es/ligas/europa-league/cadena-de-jugadores/", "Europa League"),
+            ("/es/ligas/brasileirao/cadena-de-jugadores/", "Brasileirão"),
+            ("/es/ligas/copa-libertadores/cadena-de-jugadores/", "Copa Libertadores"),
         ],
     },
     "club_connect": {
@@ -3318,6 +3542,8 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/leagues/bundesliga/club-connect/", "Bundesliga"),
             ("/leagues/ligue-1/club-connect/", "Ligue 1"),
             ("/leagues/europa-league/club-connect/", "Europa League"),
+            ("/leagues/brasileirao/club-connect/", "Brasileirão"),
+            ("/leagues/copa-libertadores/club-connect/", "Copa Libertadores"),
         ],
         "es": [
             ("/es/ligas/premier-league/conexion-de-clubes/", "Premier League"),
@@ -3327,6 +3553,8 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/es/ligas/bundesliga/conexion-de-clubes/", "Bundesliga"),
             ("/es/ligas/ligue-1/conexion-de-clubes/", "Ligue 1"),
             ("/es/ligas/europa-league/conexion-de-clubes/", "Europa League"),
+            ("/es/ligas/brasileirao/conexion-de-clubes/", "Brasileirão"),
+            ("/es/ligas/copa-libertadores/conexion-de-clubes/", "Copa Libertadores"),
         ],
     },
     "top_transfers": {
@@ -3339,6 +3567,8 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/leagues/bundesliga/top-transfers/", "Bundesliga"),
             ("/leagues/ligue-1/top-transfers/", "Ligue 1"),
             ("/leagues/europa-league/top-transfers/", "Europa League"),
+            ("/leagues/brasileirao/top-transfers/", "Brasileirão"),
+            ("/leagues/copa-libertadores/top-transfers/", "Copa Libertadores"),
         ],
         "es": [
             ("/es/ligas/premier-league/top-fichajes/", "Premier League"),
@@ -3349,6 +3579,8 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/es/ligas/bundesliga/top-fichajes/", "Bundesliga"),
             ("/es/ligas/ligue-1/top-fichajes/", "Ligue 1"),
             ("/es/ligas/europa-league/top-fichajes/", "Europa League"),
+            ("/es/ligas/brasileirao/top-fichajes/", "Brasileirão"),
+            ("/es/ligas/copa-libertadores/top-fichajes/", "Copa Libertadores"),
         ],
     },
     "top_scorers": {
@@ -3405,6 +3637,8 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/leagues/bundesliga/transfer-destination/", "Bundesliga"),
             ("/leagues/ligue-1/transfer-destination/", "Ligue 1"),
             ("/leagues/europa-league/transfer-destination/", "Europa League"),
+            ("/leagues/brasileirao/transfer-destination/", "Brasileirão"),
+            ("/leagues/copa-libertadores/transfer-destination/", "Copa Libertadores"),
         ],
         "es": [
             ("/es/ligas/premier-league/destino-de-fichaje/", "Premier League"),
@@ -3415,6 +3649,8 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/es/ligas/bundesliga/destino-de-fichaje/", "Bundesliga"),
             ("/es/ligas/ligue-1/destino-de-fichaje/", "Ligue 1"),
             ("/es/ligas/europa-league/destino-de-fichaje/", "Europa League"),
+            ("/es/ligas/brasileirao/destino-de-fichaje/", "Brasileirão"),
+            ("/es/ligas/copa-libertadores/destino-de-fichaje/", "Copa Libertadores"),
         ],
     },
     "played_with": {
@@ -3449,6 +3685,8 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/leagues/bundesliga/teammates/", "Bundesliga"),
             ("/leagues/ligue-1/teammates/", "Ligue 1"),
             ("/leagues/europa-league/teammates/", "Europa League"),
+            ("/leagues/brasileirao/teammates/", "Brasileirão"),
+            ("/leagues/copa-libertadores/teammates/", "Copa Libertadores"),
         ],
         "es": [
             ("/es/ligas/premier-league/companeros/", "Premier League"),
@@ -3459,6 +3697,8 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/es/ligas/bundesliga/companeros/", "Bundesliga"),
             ("/es/ligas/ligue-1/companeros/", "Ligue 1"),
             ("/es/ligas/europa-league/companeros/", "Europa League"),
+            ("/es/ligas/brasileirao/companeros/", "Brasileirão"),
+            ("/es/ligas/copa-libertadores/companeros/", "Copa Libertadores"),
         ],
     },
     "passport_fc": {
@@ -3493,6 +3733,8 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/leagues/bundesliga/anyone-but/", "Bundesliga"),
             ("/leagues/ligue-1/anyone-but/", "Ligue 1"),
             ("/leagues/europa-league/anyone-but/", "Europa League"),
+            ("/leagues/brasileirao/anyone-but/", "Brasileirão"),
+            ("/leagues/copa-libertadores/anyone-but/", "Copa Libertadores"),
         ],
         "es": [
             ("/es/ligas/premier-league/cualquiera-menos/", "Premier League"),
@@ -3503,6 +3745,8 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/es/ligas/bundesliga/cualquiera-menos/", "Bundesliga"),
             ("/es/ligas/ligue-1/cualquiera-menos/", "Ligue 1"),
             ("/es/ligas/europa-league/cualquiera-menos/", "Europa League"),
+            ("/es/ligas/brasileirao/cualquiera-menos/", "Brasileirão"),
+            ("/es/ligas/copa-libertadores/cualquiera-menos/", "Copa Libertadores"),
         ],
     },
     "more_or_less": {
@@ -3515,6 +3759,8 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/leagues/bundesliga/more-or-less/", "Bundesliga"),
             ("/leagues/ligue-1/more-or-less/", "Ligue 1"),
             ("/leagues/europa-league/more-or-less/", "Europa League"),
+            ("/leagues/brasileirao/more-or-less/", "Brasileirão"),
+            ("/leagues/copa-libertadores/more-or-less/", "Copa Libertadores"),
         ],
         "es": [
             ("/es/ligas/premier-league/mas-o-menos/", "Premier League"),
@@ -3525,6 +3771,8 @@ PROMOTED_MODE_LEAGUE_LINKS = {
             ("/es/ligas/bundesliga/mas-o-menos/", "Bundesliga"),
             ("/es/ligas/ligue-1/mas-o-menos/", "Ligue 1"),
             ("/es/ligas/europa-league/mas-o-menos/", "Europa League"),
+            ("/es/ligas/brasileirao/mas-o-menos/", "Brasileirão"),
+            ("/es/ligas/copa-libertadores/mas-o-menos/", "Copa Libertadores"),
         ],
     },
 }
@@ -3608,14 +3856,16 @@ def _render_hub_and_guide_footer_lines(lang="en"):
 def render_homepage_footer_links(games, lang="en", indent="        "):
     active_ids = set(get_active_games(lang))
     live_games = [g for g in get_live_games(games) if g["id"] in active_ids]
+    is_pt = lang == "pt"
     lines = ['<div class="fa-footer-links mt-2">']
     for idx, g in enumerate(live_games):
         gid = g["id"]
         name = get_game_locale_field(g, "name", lang)
+        href = f"/pt/games/{gid}.html" if is_pt else f"games/{gid}.html"
         if idx > 0:
             lines.append('    <span aria-hidden="true">·</span>')
         lines.append(
-            f'    <a href="games/{gid}.html" class="hover:underline hover:text-accent transition-colors">{_escape_text(name)}</a>'
+            f'    <a href="{href}" class="hover:underline hover:text-accent transition-colors">{_escape_text(name)}</a>'
         )
     lines.append("</div>")
     lines.extend(_render_hub_and_guide_footer_lines(lang=lang))
@@ -4162,7 +4412,7 @@ def sync_game_template(
 
 
 def generate_all_geo_surfaces(games, root_dir, build_date=None):
-    """Regenerates robots.txt, llms.txt, llms-full.txt, index.html, es/index.html, templates/*_template.html GEO blocks, and all 10 EN/ES trust page footers deterministically from data/locales.json and games.json."""
+    """Regenerates robots.txt, llms.txt, llms-full.txt, index.html, es/index.html, pt/index.html, templates/*_template.html GEO blocks, and all 15 EN/ES/PT trust page footers deterministically from data/locales.json and games.json."""
     robots_path = write_robots_txt(root_dir)
     llms_path = write_llms_txt(games, root_dir, build_date=build_date)
     llms_full_path = write_llms_full_txt(games, root_dir, build_date=build_date)
@@ -4172,12 +4422,16 @@ def generate_all_geo_surfaces(games, root_dir, build_date=None):
     es_home = sync_homepage(
         games, os.path.join(root_dir, "es", "index.html"), lang="es", build_date=build_date
     )
+    pt_home = sync_homepage(
+        games, os.path.join(root_dir, "pt", "index.html"), lang="pt", build_date=build_date
+    )
     outputs = {
         "robots": robots_path,
         "llms": llms_path,
         "llms_full": llms_full_path,
         "en_home": en_home,
         "es_home": es_home,
+        "pt_home": pt_home,
     }
     seo_metadata = load_seo_metadata(root_dir=root_dir)
     for g in get_live_games(games):
@@ -4220,7 +4474,7 @@ def main():
     outputs = generate_all_geo_surfaces(games, root_dir)
     print(
         f"✓ Generated GEO surfaces: {outputs['llms']}, {outputs['llms_full']}, "
-        f"{outputs['en_home']}, {outputs['es_home']}"
+        f"{outputs['en_home']}, {outputs['es_home']}, {outputs['pt_home']}"
     )
 
 
