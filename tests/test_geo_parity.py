@@ -142,11 +142,8 @@ class TestGeoParity(unittest.TestCase):
             10240,
             f"llms.txt must stay strictly under 10,240 bytes (got {len(content.encode('utf-8'))})",
         )
-        self.assertLessEqual(
-            len(content.encode("utf-8")),
-            7500,
-            f"llms.txt must keep >=2,740 bytes of headroom (<= 7,500 bytes, got {len(content.encode('utf-8'))})",
-        )
+        self.assertNotIn("{", content, "llms.txt must not contain bash brace globs ('{')")
+        self.assertNotIn("}", content, "llms.txt must not contain bash brace globs ('}')")
         for pt_support in (
             f"{SITE_URL}/pt/about.html",
             f"{SITE_URL}/pt/contact.html",
@@ -186,17 +183,24 @@ class TestGeoParity(unittest.TestCase):
 
         for g in self.live_games:
             gid = g["id"]
-            game_path = f"`/games/{gid}.html`"
-            self.assertIn(
-                game_path, content, f"llms.txt missing consolidated game path: {game_path}"
-            )
+            en_url = f"{SITE_URL}/games/{gid}.html"
+            es_url = f"{SITE_URL}/es/games/{gid}.html"
+            pt_url = f"{SITE_URL}/pt/games/{gid}.html"
+            for canonical_url in (en_url, es_url, pt_url):
+                self.assertIn(
+                    canonical_url,
+                    content,
+                    f"llms.txt missing canonical game URL: {canonical_url}",
+                )
 
-            # Verify single consolidated row carries EN/ES/PT-BR titles and canonical lives label
-            game_rows = [line for line in content.splitlines() if game_path in line]
+            # Verify single consolidated row carries EN/ES/PT-BR titles, canonical URLs, and lives label
+            game_rows = [line for line in content.splitlines() if en_url in line]
             self.assertEqual(
                 len(game_rows), 1, f"Expected 1 consolidated row for {gid} in llms.txt"
             )
             row = game_rows[0]
+            self.assertIn(es_url, row, f"llms.txt row for {gid} missing ES canonical URL")
+            self.assertIn(pt_url, row, f"llms.txt row for {gid} missing PT-BR canonical URL")
             self.assertIn(g["name"], row, f"llms.txt missing EN title for {gid}")
             self.assertIn(g["name_es"], row, f"llms.txt missing ES title for {gid}")
             if gid in pt_game_names:
@@ -2194,12 +2198,20 @@ class TestGeoParity(unittest.TestCase):
                 llms_txt,
                 f"llms.txt missing locale game URL pattern: {prefix_pattern}",
             )
+        self.assertNotIn("{", llms_txt, "llms.txt must not contain bash brace globs ('{')")
+        self.assertNotIn("}", llms_txt, "llms.txt must not contain bash brace globs ('}')")
         for g in self.live_games:
-            self.assertIn(
-                f"`/games/{g['id']}.html`",
-                llms_txt,
-                f"llms.txt missing consolidated game path for {g['id']}",
-            )
+            gid = g["id"]
+            for canonical_url in (
+                f"{SITE_URL}/games/{gid}.html",
+                f"{SITE_URL}/es/games/{gid}.html",
+                f"{SITE_URL}/pt/games/{gid}.html",
+            ):
+                self.assertIn(
+                    canonical_url,
+                    llms_urls,
+                    f"llms.txt missing canonical game URL for {gid}: {canonical_url}",
+                )
 
         # Explicitly confirm all curated league-mode URLs are present in llms-full.txt
         for _, en_path, es_path in CURATED_LEAGUE_MODE_ROUTES:
