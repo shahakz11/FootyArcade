@@ -506,6 +506,8 @@
   }
 
   // ── Module: src/footy-ui/js/header-overflow.js ──
+  const _sc = () => FootyShortcuts;
+
   const _moreLabel = () => _tKey('ho_more', 'More options');
   const _btnText = (el, fallback) => {
     if (!el) return fallback;
@@ -944,7 +946,23 @@
     _hoAttr(btn, 'aria-controls', 'fa-header-overflow-menu');
   }
 
-  const _mo = mountHeaderOverflowMenu;
+  function scheduleModalPrefetch() {
+    if (runtimeState.modalPrefetchScheduled || !$id('result-modal')) return;
+    runtimeState.modalPrefetchScheduled = true;
+    const evs = ['pointerdown', 'keydown'];
+    const onFirstInteract = () => {
+      evs.forEach((ev) => document.removeEventListener(ev, onFirstInteract, true));
+      window.FootyUI?.playSfx?.();
+      const run = () =>
+        globalThis.navigator?.onLine !== false && runtimeState._st?.l?.().catch?.(() => {});
+      window.requestIdleCallback?.(run, { timeout: 4000 }) ?? setTimeout(run, 1500);
+    };
+    evs.forEach((ev) =>
+      document.addEventListener(ev, onFirstInteract, { capture: true, passive: true })
+    );
+  }
+
+  const _mo = () => (FootyShortcuts.init(), scheduleModalPrefetch(), mountHeaderOverflowMenu());
 
   // ── Module: src/footy-ui/js/gas-client.js ──
   // Shared lazy-loaded Google Apps Script JSON client with bounded timeouts,
@@ -39933,6 +39951,10 @@
       FOOTER_BTN_ID: SHORTCUTS_FOOTER_BTN_ID,
     };
   })();
+
+  if (typeof window !== 'undefined' && window.FootyUI) {
+    window.FootyUI.FootyShortcuts = FootyShortcuts;
+  }
 
   // ── Module: src/footy-ui/js/runtime-bootstrap.js ──
   // Shared runtime bootstrap helpers for ESM (index.js, shell.js) and

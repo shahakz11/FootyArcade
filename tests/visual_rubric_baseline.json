@@ -97,11 +97,11 @@
   },
   "below_fold_controls": {
     "min_size_px": 44,
-    "max_total_undersized": 356,
+    "max_total_undersized": 352,
     "max_clipped_controls_320": 0,
     "per_route_max_undersized": {
-      "/": 2,
-      "/es/": 2,
+      "/": 0,
+      "/es/": 0,
       "/games/top_transfers.html": 1,
       "/games/transfer_destination.html": 1,
       "/games/top_scorers.html": 1,

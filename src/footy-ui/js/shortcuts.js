@@ -1,4 +1,5 @@
 // Shared desktop keyboard shortcuts controller and bilingual help modal (#fa-shortcuts-modal)
+import '../css/shortcuts.css';
 import { $id, $el, uiT, escapeStatsHtml, faIconSvg, ICON_CLOSE } from './core.js';
 import { FootyDialogProxy, focusSafely } from './accessibility.js';
 import { runtimeState } from './state.js';
@@ -566,3 +567,7 @@ export const FootyShortcuts = (() => {
     FOOTER_BTN_ID: SHORTCUTS_FOOTER_BTN_ID,
   };
 })();
+
+if (typeof window !== 'undefined' && window.FootyUI) {
+  window.FootyUI.FootyShortcuts = FootyShortcuts;
+}

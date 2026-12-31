@@ -83,10 +83,9 @@ const EXPECTED_DEFERRED_CSS_PARTIALS = [
   'suggestions.css',
   'rollover-banner.css',
   'support-status.css',
-  'shortcuts.css',
 ];
 
-const EXPECTED_LOBBY_DEFERRED_CSS_PARTIALS = ['lobby-secondary.css'];
+const EXPECTED_LOBBY_DEFERRED_CSS_PARTIALS = ['lobby-secondary.css', 'leaderboard-shell.css'];
 
 const EXPECTED_GAMEPLAY_DEFERRED_CSS_PARTIALS = ['dropdown.css', 'gameplay.css'];
 
@@ -107,6 +106,7 @@ const EXPECTED_LAZY_CSS_PARTIALS = [
   'settings.css',
   'challenge.css',
   'leaderboard.css',
+  'shortcuts.css',
 ];
 
 const EXPECTED_CSS_PARTIALS = [
