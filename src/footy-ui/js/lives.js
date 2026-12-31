@@ -103,7 +103,7 @@ export function FootyLives(cfg, onDeadCb) {
     update(prev, { announce: 1, deferDead: opts?.deferDead });
   };
   this.loseLife = this.lose;
-  this.add = (n = 1, reason = 'bonus', opts) => {
+  this.add = (n = 1, reason = 'bonus', opts = {}) => {
     const before = lives;
     lives += n;
     // Skip duplicate FootyLives announcement when toast() announces the bonus life or VAR announces the overrule
