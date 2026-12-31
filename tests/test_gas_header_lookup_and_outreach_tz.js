@@ -1555,6 +1555,8 @@ test('GAS Main: getCachedSheetHeadersForV4_ rejects expired/invalid header cache
     'Match ID',
     'Next Challenge ID',
     'Max Score',
+    'Series ID',
+    'Parent Challenge ID',
   ];
   cacheStore.set(config.cacheKey, JSON.stringify(liveBlankColJHeaders));
   assert.deepStrictEqual(

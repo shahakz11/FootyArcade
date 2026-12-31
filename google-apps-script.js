@@ -170,6 +170,8 @@ function isSupportedOutreachAttribution_(medium, campaign) {
 const OPEN_CHALLENGES_SHEET_NAME = 'Open_Challenges';
 const OPEN_CHALLENGE_ENTRIES_SHEET_NAME = 'Open_Challenge_Entries';
 const OPEN_CHALLENGE_CACHE_PREFIX = 'open_challenge_v1_';
+const OPEN_CHALLENGE_SERIES_CACHE_PREFIX = 'open_challenge_series_v1_';
+const OPEN_CHALLENGE_SERIES_MAX_ROUNDS = 50;
 const OPEN_CHALLENGE_CACHE_TTL_SECONDS = 21600; // 6 hours (Apps Script CacheService maximum)
 const OPEN_CHALLENGE_NEGATIVE_CACHE_TTL_SECONDS = 60;
 const SHEET_INIT_CACHE_KEY_OPEN_CHALLENGES = 'sheet_init_v1_open_challenges';
@@ -267,6 +269,8 @@ const OPEN_CHALLENGE_HEADERS = [
   'Match ID',
   'Next Challenge ID',
   'Max Score',
+  'Series ID',
+  'Parent Challenge ID',
 ];
 const OPEN_CHALLENGE_ENTRIES_HEADERS = [
   'Challenge ID',
@@ -15795,6 +15799,21 @@ function generateOpenChallengeId_() {
   return 'oc_' + suffix;
 }
 
+function generateOpenChallengeSeriesId_() {
+  const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+  let suffix = '';
+  for (let i = 0; i < 8; i++) {
+    suffix += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return 'ocs_' + suffix;
+}
+
+function normalizeOpenChallengeSeriesId_(raw) {
+  if (raw === undefined || raw === null) return '';
+  const cleaned = String(raw).trim().toLowerCase();
+  return /^[a-z0-9_-]{6,32}$/.test(cleaned) ? cleaned : '';
+}
+
 function hasSheetsValuesMethod_(methodName) {
   return Boolean(
     typeof Sheets !== 'undefined' &&
@@ -15822,6 +15841,8 @@ const OPEN_CHALLENGES_SHEET_HEADER_CONFIG_ = {
     { name: 'Match ID', exact: ['match id'] },
     { name: 'Next Challenge ID', exact: ['next challenge id'] },
     { name: 'Max Score', exact: ['max score'] },
+    { name: 'Series ID', exact: ['series id'] },
+    { name: 'Parent Challenge ID', exact: ['parent challenge id'] },
   ],
 };
 
@@ -16074,6 +16095,11 @@ function buildOpenChallengeRow_(headers, fields) {
     'match id': fields.matchId,
     'next challenge id': fields.nextChallengeId !== undefined ? fields.nextChallengeId : '',
     'max score': fields.maxScore !== undefined && fields.maxScore !== null ? fields.maxScore : '',
+    'series id': fields.seriesId !== undefined && fields.seriesId !== null ? fields.seriesId : '',
+    'parent challenge id':
+      fields.parentChallengeId !== undefined && fields.parentChallengeId !== null
+        ? fields.parentChallengeId
+        : '',
   });
 }
 
@@ -16221,9 +16247,16 @@ function readExistingOpenChallengeIds_(docRef) {
   return { existingIds: existingIds, rowNumberById: rowNumberById, doc: doc };
 }
 
-function linkParentOpenChallenge_(docRef, parentChallengeId, nextChallengeId, parentRowNumHint) {
+function linkParentOpenChallenge_(
+  docRef,
+  parentChallengeId,
+  nextChallengeId,
+  parentRowNumHint,
+  seriesId
+) {
   const safeParentId = normalizeOpenChallengeId_(parentChallengeId);
   const safeNextId = normalizeOpenChallengeId_(nextChallengeId);
+  const safeSeriesId = normalizeOpenChallengeSeriesId_(seriesId);
   if (!safeParentId || !safeNextId || safeParentId === safeNextId) {
     return { linked: false, existingNextChallengeId: '', doc: docRef || null };
   }
@@ -16245,48 +16278,68 @@ function linkParentOpenChallenge_(docRef, parentChallengeId, nextChallengeId, pa
         const headerMap = buildHeaderIndexMap_(cachedHeaders);
         const idColIdx = resolveHeaderIdx_(headerMap, 'challenge id', 0);
         const nextColIdx = resolveHeaderIdx_(headerMap, 'next challenge id', 10);
-        const lastColLetter = colIndexToLetter_(Math.max(cachedHeaders.length - 1, nextColIdx));
-        const nextColLetter = colIndexToLetter_(nextColIdx);
-        const readRange =
-          OPEN_CHALLENGES_SHEET_NAME +
-          '!A' +
-          parentRowNumHint +
-          ':' +
-          lastColLetter +
-          parentRowNumHint;
-        const batch = Sheets.Spreadsheets.Values.batchGet(persistedSpreadsheetId, {
-          ranges: [readRange],
-        });
-        const rowVals =
-          batch &&
-          Array.isArray(batch.valueRanges) &&
-          batch.valueRanges[0] &&
-          Array.isArray(batch.valueRanges[0].values) &&
-          batch.valueRanges[0].values[0];
-        if (
-          rowVals &&
-          normalizeOpenChallengeId_(unquoteSheetCell_(rowVals[idColIdx])) === safeParentId
-        ) {
-          const existingNext =
-            rowVals.length > nextColIdx
-              ? normalizeOpenChallengeId_(unquoteSheetCell_(rowVals[nextColIdx]))
-              : '';
-          if (existingNext) {
-            return { linked: false, existingNextChallengeId: existingNext, doc: null };
-          }
-          Sheets.Spreadsheets.Values.batchUpdate(
-            {
-              valueInputOption: 'RAW',
-              data: [
-                {
-                  range: "'" + OPEN_CHALLENGES_SHEET_NAME + "'!" + nextColLetter + parentRowNumHint,
-                  values: [[sanitizeCellValue(safeNextId)]],
-                },
-              ],
-            },
-            persistedSpreadsheetId
+        const seriesColIdx = resolveHeaderIdx_(headerMap, 'series id', -1);
+        if (!safeSeriesId || seriesColIdx >= 0) {
+          const lastColLetter = colIndexToLetter_(
+            Math.max(cachedHeaders.length - 1, nextColIdx, seriesColIdx)
           );
-          return { linked: true, existingNextChallengeId: '', doc: null };
+          const nextColLetter = colIndexToLetter_(nextColIdx);
+          const readRange =
+            OPEN_CHALLENGES_SHEET_NAME +
+            '!A' +
+            parentRowNumHint +
+            ':' +
+            lastColLetter +
+            parentRowNumHint;
+          const batch = Sheets.Spreadsheets.Values.batchGet(persistedSpreadsheetId, {
+            ranges: [readRange],
+          });
+          const rowVals =
+            batch &&
+            Array.isArray(batch.valueRanges) &&
+            batch.valueRanges[0] &&
+            Array.isArray(batch.valueRanges[0].values) &&
+            batch.valueRanges[0].values[0];
+          if (
+            rowVals &&
+            normalizeOpenChallengeId_(unquoteSheetCell_(rowVals[idColIdx])) === safeParentId
+          ) {
+            const existingNext =
+              rowVals.length > nextColIdx
+                ? normalizeOpenChallengeId_(unquoteSheetCell_(rowVals[nextColIdx]))
+                : '';
+            if (existingNext) {
+              return { linked: false, existingNextChallengeId: existingNext, doc: null };
+            }
+            const updates = [
+              {
+                range: "'" + OPEN_CHALLENGES_SHEET_NAME + "'!" + nextColLetter + parentRowNumHint,
+                values: [[sanitizeCellValue(safeNextId)]],
+              },
+            ];
+            if (safeSeriesId && seriesColIdx >= 0) {
+              const existingSeries =
+                rowVals.length > seriesColIdx
+                  ? normalizeOpenChallengeSeriesId_(unquoteSheetCell_(rowVals[seriesColIdx]))
+                  : '';
+              if (!existingSeries) {
+                const seriesColLetter = colIndexToLetter_(seriesColIdx);
+                updates.push({
+                  range:
+                    "'" + OPEN_CHALLENGES_SHEET_NAME + "'!" + seriesColLetter + parentRowNumHint,
+                  values: [[sanitizeCellValue(safeSeriesId)]],
+                });
+              }
+            }
+            Sheets.Spreadsheets.Values.batchUpdate(
+              {
+                valueInputOption: 'RAW',
+                data: updates,
+              },
+              persistedSpreadsheetId
+            );
+            return { linked: true, existingNextChallengeId: '', doc: null };
+          }
         }
       } catch (v4LinkErr) {
         console.warn(
@@ -16310,6 +16363,7 @@ function linkParentOpenChallenge_(docRef, parentChallengeId, nextChallengeId, pa
   const headerMap = buildHeaderIndexMap_(liveHeaders);
   const idColIdx = resolveHeaderIdx_(headerMap, 'challenge id', 0);
   const nextColIdx = resolveHeaderIdx_(headerMap, 'next challenge id', 10);
+  const seriesColIdx = resolveHeaderIdx_(headerMap, 'series id', -1);
   const idColNumber = idColIdx + 1;
   const nextColNumber = nextColIdx + 1;
 
@@ -16357,6 +16411,18 @@ function linkParentOpenChallenge_(docRef, parentChallengeId, nextChallengeId, pa
   }
 
   sheet.getRange(targetRowNum, nextColNumber, 1, 1).setValues([[sanitizeCellValue(safeNextId)]]);
+  if (safeSeriesId && seriesColIdx >= 0) {
+    const seriesColNumber = seriesColIdx + 1;
+    const currentSeriesVals = sheet.getRange(targetRowNum, seriesColNumber, 1, 1).getValues();
+    const existingSeries = normalizeOpenChallengeSeriesId_(
+      unquoteSheetCell_(currentSeriesVals && currentSeriesVals[0] && currentSeriesVals[0][0])
+    );
+    if (!existingSeries) {
+      sheet
+        .getRange(targetRowNum, seriesColNumber, 1, 1)
+        .setValues([[sanitizeCellValue(safeSeriesId)]]);
+    }
+  }
   return { linked: true, existingNextChallengeId: '', doc: doc };
 }
 
@@ -16407,6 +16473,8 @@ function parseOpenChallengeMetaRow_(row, expectedChallengeId, headerMap) {
     headerMap && typeof headerMap === 'object' && Object.keys(headerMap).length > 0
   );
   const maxScoreIdx = hasHeaderMap ? resolveHeaderIdx_(headerMap, 'max score', -1) : 11;
+  const seriesIdIdx = hasHeaderMap ? resolveHeaderIdx_(headerMap, 'series id', -1) : 12;
+  const parentIdIdx = hasHeaderMap ? resolveHeaderIdx_(headerMap, 'parent challenge id', -1) : 13;
 
   const rowId = normalizeOpenChallengeId_(unquoteSheetCell_(row[idIdx]));
   if (!rowId || (expectedChallengeId && rowId !== expectedChallengeId)) {
@@ -16417,6 +16485,14 @@ function parseOpenChallengeMetaRow_(row, expectedChallengeId, headerMap) {
   const parsedMaxScoreNum = rawMaxScore !== '' ? Number(rawMaxScore) : NaN;
   const maxScore =
     Number.isInteger(parsedMaxScoreNum) && parsedMaxScoreNum >= 1 ? parsedMaxScoreNum : null;
+  const seriesId =
+    seriesIdIdx >= 0 && row.length > seriesIdIdx
+      ? normalizeOpenChallengeSeriesId_(unquoteSheetCell_(row[seriesIdIdx]))
+      : '';
+  const parentChallengeId =
+    parentIdIdx >= 0 && row.length > parentIdIdx
+      ? normalizeOpenChallengeId_(unquoteSheetCell_(row[parentIdIdx]))
+      : '';
   return {
     id: rowId,
     createdAt: unquoteSheetCell_(row[createdAtIdx]),
@@ -16436,6 +16512,8 @@ function parseOpenChallengeMetaRow_(row, expectedChallengeId, headerMap) {
     nextChallengeId:
       row.length > nextIdIdx ? normalizeOpenChallengeId_(unquoteSheetCell_(row[nextIdIdx])) : '',
     maxScore: maxScore,
+    seriesId: seriesId,
+    parentChallengeId: parentChallengeId,
     entries: [],
   };
 }
@@ -16873,7 +16951,436 @@ function sanitizeOpenChallengeEntryForResponse_(entry, callerParticipantId, crea
   };
 }
 
-function sanitizeOpenChallengeForResponse_(challenge, callerParticipantId) {
+function invalidateOpenChallengeSeriesCache_(seriesId) {
+  const safeSeriesId = normalizeOpenChallengeSeriesId_(seriesId);
+  if (!safeSeriesId) return;
+  safeCacheRemoveKeys_([OPEN_CHALLENGE_SERIES_CACHE_PREFIX + safeSeriesId]);
+}
+
+function ocServerOutcomeRank_(entry) {
+  const o = String((entry && entry.outcome) || '')
+    .trim()
+    .toLowerCase();
+  if (o === 'win') return 2;
+  if (o === 'partial') return 1;
+  if (o === 'loss') return 0;
+  return 1;
+}
+
+function compareOpenChallengeEntryTuplesServer_(a, b) {
+  if (a.lowerIsBetter) {
+    if (a.outcomeRank !== b.outcomeRank) return b.outcomeRank - a.outcomeRank;
+    if (a.outcomeRank === 0 && b.outcomeRank === 0) return 0;
+    if (a.score !== b.score) return a.score - b.score;
+  } else {
+    if (a.score !== b.score) return b.score - a.score;
+    if (a.outcomeRank !== b.outcomeRank) return b.outcomeRank - a.outcomeRank;
+    if (a.outcomeRank === 0 && b.outcomeRank === 0) return 0;
+  }
+  if (a.lives !== b.lives) return b.lives - a.lives;
+  if (a.rarity !== b.rarity) {
+    if (a.rarity === null) return 1;
+    if (b.rarity === null) return -1;
+    return a.rarity - b.rarity;
+  }
+  if (a.timeSec !== b.timeSec) {
+    if (a.timeSec === null) return 1;
+    if (b.timeSec === null) return -1;
+    return a.timeSec - b.timeSec;
+  }
+  return 0;
+}
+
+function rankOpenChallengeEntriesServer_(entries, gameId) {
+  if (!Array.isArray(entries) || entries.length === 0) return [];
+  const rules = getOpenChallengeGameRules_(gameId);
+  const lowerIsBetter = Boolean(rules && rules.lowerIsBetter);
+  const enriched = entries.map((entry, idx) => {
+    const score = Number.isFinite(Number(entry && entry.score)) ? Number(entry.score) : 0;
+    const lives =
+      entry && entry.lives != null && Number.isFinite(Number(entry.lives))
+        ? Number(entry.lives)
+        : 0;
+    const rarity =
+      entry &&
+      entry.rarityScore != null &&
+      entry.rarityScore !== '' &&
+      Number.isFinite(Number(entry.rarityScore))
+        ? Number(entry.rarityScore)
+        : null;
+    const timeSec =
+      entry &&
+      entry.solveTimeSec != null &&
+      entry.solveTimeSec !== '' &&
+      Number.isFinite(Number(entry.solveTimeSec)) &&
+      Number(entry.solveTimeSec) > 0
+        ? Math.round(Number(entry.solveTimeSec))
+        : null;
+    const ts = entry && entry.submittedAt ? Date.parse(entry.submittedAt) || 0 : 0;
+    return {
+      entry: entry,
+      idx: idx,
+      ts: ts,
+      tuple: {
+        outcomeRank: ocServerOutcomeRank_(entry),
+        score: score,
+        lives: lives,
+        rarity: rarity,
+        timeSec: timeSec,
+        lowerIsBetter: lowerIsBetter,
+      },
+    };
+  });
+
+  enriched.sort((a, b) => {
+    const cmp = compareOpenChallengeEntryTuplesServer_(a.tuple, b.tuple);
+    if (cmp !== 0) return cmp;
+    if (a.ts !== b.ts) return a.ts - b.ts;
+    return a.idx - b.idx;
+  });
+
+  let currentRank = 1;
+  return enriched.map((item, i) => {
+    if (i > 0) {
+      const prev = enriched[i - 1];
+      if (compareOpenChallengeEntryTuplesServer_(prev.tuple, item.tuple) !== 0) {
+        currentRank = i + 1;
+      }
+    }
+    return Object.assign({}, item.entry, { rank: currentRank });
+  });
+}
+
+function orderOpenChallengeSeriesRounds_(rounds) {
+  if (!Array.isArray(rounds) || rounds.length <= 1) {
+    return Array.isArray(rounds) ? rounds.slice(0, OPEN_CHALLENGE_SERIES_MAX_ROUNDS) : [];
+  }
+  const byId = Object.create(null);
+  const childByParent = Object.create(null);
+  for (let i = 0; i < rounds.length; i++) {
+    const r = rounds[i];
+    if (!r || !r.id) continue;
+    byId[r.id] = r;
+  }
+  for (let i = 0; i < rounds.length; i++) {
+    const r = rounds[i];
+    if (!r || !r.id) continue;
+    if (r.parentChallengeId && byId[r.parentChallengeId] && !childByParent[r.parentChallengeId]) {
+      childByParent[r.parentChallengeId] = r.id;
+    }
+    if (r.nextChallengeId && byId[r.nextChallengeId] && !childByParent[r.id]) {
+      childByParent[r.id] = r.nextChallengeId;
+    }
+  }
+  const sortedByTime = rounds.slice().sort((a, b) => {
+    const ta = a.createdAt ? Date.parse(a.createdAt) || 0 : 0;
+    const tb = b.createdAt ? Date.parse(b.createdAt) || 0 : 0;
+    if (ta !== tb) return ta - tb;
+    return String(a.id || '').localeCompare(String(b.id || ''));
+  });
+  const roots = sortedByTime.filter((r) => !r.parentChallengeId || !byId[r.parentChallengeId]);
+  const ordered = [];
+  const visited = Object.create(null);
+  const walkFrom = (startId) => {
+    let curId = startId;
+    while (
+      curId &&
+      byId[curId] &&
+      !visited[curId] &&
+      ordered.length < OPEN_CHALLENGE_SERIES_MAX_ROUNDS
+    ) {
+      visited[curId] = true;
+      ordered.push(byId[curId]);
+      curId = childByParent[curId] || '';
+    }
+  };
+  for (let i = 0; i < roots.length; i++) {
+    walkFrom(roots[i].id);
+  }
+  for (
+    let i = 0;
+    i < sortedByTime.length && ordered.length < OPEN_CHALLENGE_SERIES_MAX_ROUNDS;
+    i++
+  ) {
+    if (!visited[sortedByTime[i].id]) {
+      walkFrom(sortedByTime[i].id);
+    }
+  }
+  return ordered;
+}
+
+function readOpenChallengeSeriesRounds_(docRef, seriesId, anchorChallenge) {
+  const safeSeriesId = normalizeOpenChallengeSeriesId_(seriesId);
+  if (!safeSeriesId) return [];
+
+  const roundsById = Object.create(null);
+  if (
+    anchorChallenge &&
+    anchorChallenge.id &&
+    normalizeOpenChallengeSeriesId_(anchorChallenge.seriesId) === safeSeriesId
+  ) {
+    roundsById[anchorChallenge.id] = Object.assign({}, anchorChallenge, {
+      entries: Array.isArray(anchorChallenge.entries) ? anchorChallenge.entries.slice() : [],
+    });
+  }
+
+  let loadedViaV4 = false;
+  if (!docRef && hasSheetsValuesMethod_('batchGet')) {
+    const persistedSpreadsheetId = getPersistedSpreadsheetId_();
+    const challengeHeaders = getCachedSheetHeadersForV4_(
+      OPEN_CHALLENGES_SHEET_HEADER_CONFIG_,
+      SHEET_INIT_CACHE_KEY_OPEN_CHALLENGES
+    );
+    const entryHeaders = getCachedSheetHeadersForV4_(
+      OPEN_CHALLENGE_ENTRIES_SHEET_HEADER_CONFIG_,
+      SHEET_INIT_CACHE_KEY_OPEN_CHALLENGE_ENTRIES
+    );
+    if (persistedSpreadsheetId && challengeHeaders && entryHeaders) {
+      const cHeaderMap = buildHeaderIndexMap_(challengeHeaders);
+      const eHeaderMap = buildHeaderIndexMap_(entryHeaders);
+      const seriesColIdx = resolveHeaderIdx_(cHeaderMap, 'series id', -1);
+      if (seriesColIdx >= 0) {
+        try {
+          const cLastCol = colIndexToLetter_(challengeHeaders.length - 1);
+          const eLastCol = colIndexToLetter_(entryHeaders.length - 1);
+          const batch = Sheets.Spreadsheets.Values.batchGet(persistedSpreadsheetId, {
+            ranges: [
+              OPEN_CHALLENGES_SHEET_NAME + '!A2:' + cLastCol,
+              OPEN_CHALLENGE_ENTRIES_SHEET_NAME + '!A2:' + eLastCol,
+            ],
+          });
+          if (batch && Array.isArray(batch.valueRanges) && batch.valueRanges.length >= 2) {
+            const cRows = Array.isArray(batch.valueRanges[0] && batch.valueRanges[0].values)
+              ? batch.valueRanges[0].values
+              : [];
+            const eRows = Array.isArray(batch.valueRanges[1] && batch.valueRanges[1].values)
+              ? batch.valueRanges[1].values
+              : [];
+            const matchedIds = Object.create(null);
+            let matchedCount = 0;
+            for (
+              let i = 0;
+              i < cRows.length && matchedCount < OPEN_CHALLENGE_SERIES_MAX_ROUNDS;
+              i++
+            ) {
+              const rowSeries =
+                cRows[i] && cRows[i].length > seriesColIdx
+                  ? normalizeOpenChallengeSeriesId_(unquoteSheetCell_(cRows[i][seriesColIdx]))
+                  : '';
+              if (rowSeries !== safeSeriesId) continue;
+              const meta = parseOpenChallengeMetaRow_(cRows[i], '', cHeaderMap);
+              if (meta && meta.id && !matchedIds[meta.id]) {
+                matchedIds[meta.id] = true;
+                roundsById[meta.id] = meta;
+                matchedCount++;
+              }
+            }
+            const eIdIdx = resolveHeaderIdx_(eHeaderMap, 'challenge id', 0);
+            for (let j = 0; j < eRows.length; j++) {
+              const r = eRows[j];
+              if (!Array.isArray(r) || r.length === 0) continue;
+              const cid = normalizeOpenChallengeId_(unquoteSheetCell_(r[eIdIdx]));
+              if (!cid || !matchedIds[cid]) continue;
+              const parsed = parseOpenChallengeEntryRow_(r, cid, eHeaderMap);
+              if (parsed) {
+                roundsById[cid].entries.push(parsed);
+              }
+            }
+            loadedViaV4 = true;
+          }
+        } catch (v4SeriesErr) {
+          console.warn(
+            'Sheets v4 series lookup failed; falling back to SpreadsheetApp:',
+            v4SeriesErr
+          );
+        }
+      }
+    }
+  }
+
+  if (!loadedViaV4) {
+    const activeDoc = docRef || getActiveSpreadsheetAndPersistId_();
+    const challengesSheet = activeDoc && activeDoc.getSheetByName(OPEN_CHALLENGES_SHEET_NAME);
+    if (challengesSheet && challengesSheet.getLastRow() >= 2) {
+      const cData = challengesSheet.getDataRange().getValues();
+      const cHeaderMap = buildHeaderIndexMap_(cData[0]);
+      const seriesColIdx = resolveHeaderIdx_(cHeaderMap, 'series id', -1);
+      const matchedIds = Object.create(null);
+      let matchedCount = 0;
+      if (seriesColIdx >= 0) {
+        for (let i = 1; i < cData.length && matchedCount < OPEN_CHALLENGE_SERIES_MAX_ROUNDS; i++) {
+          const row = cData[i];
+          const rowSeries =
+            row && row.length > seriesColIdx
+              ? normalizeOpenChallengeSeriesId_(unquoteSheetCell_(row[seriesColIdx]))
+              : '';
+          if (rowSeries !== safeSeriesId) continue;
+          const meta = parseOpenChallengeMetaRow_(row, '', cHeaderMap);
+          if (meta && meta.id && !matchedIds[meta.id]) {
+            matchedIds[meta.id] = true;
+            roundsById[meta.id] = meta;
+            matchedCount++;
+          }
+        }
+      }
+      const entriesSheet = activeDoc.getSheetByName(OPEN_CHALLENGE_ENTRIES_SHEET_NAME);
+      if (entriesSheet && entriesSheet.getLastRow() >= 2 && matchedCount > 0) {
+        const eData = entriesSheet.getDataRange().getValues();
+        const eHeaderMap = buildHeaderIndexMap_(eData[0]);
+        const eIdIdx = resolveHeaderIdx_(eHeaderMap, 'challenge id', 0);
+        for (let j = 1; j < eData.length; j++) {
+          const r = eData[j];
+          if (!Array.isArray(r) || r.length === 0) continue;
+          const cid = normalizeOpenChallengeId_(unquoteSheetCell_(r[eIdIdx]));
+          if (!cid || !matchedIds[cid]) continue;
+          const parsed = parseOpenChallengeEntryRow_(r, cid, eHeaderMap);
+          if (parsed) {
+            roundsById[cid].entries.push(parsed);
+          }
+        }
+      }
+    }
+  }
+
+  // Ensure anchorChallenge entries are reflected if fresher than sheet read (e.g. just appended)
+  if (
+    anchorChallenge &&
+    anchorChallenge.id &&
+    roundsById[anchorChallenge.id] &&
+    Array.isArray(anchorChallenge.entries) &&
+    anchorChallenge.entries.length > roundsById[anchorChallenge.id].entries.length
+  ) {
+    roundsById[anchorChallenge.id].entries = anchorChallenge.entries.slice();
+  }
+
+  const allRounds = Object.keys(roundsById).map((id) => roundsById[id]);
+  return orderOpenChallengeSeriesRounds_(allRounds);
+}
+
+function computeOpenChallengeSeriesRaw_(seriesId, orderedRounds) {
+  const safeSeriesId = normalizeOpenChallengeSeriesId_(seriesId);
+  if (!safeSeriesId || !Array.isArray(orderedRounds) || orderedRounds.length === 0) {
+    return null;
+  }
+  const participantsByPid = Object.create(null);
+  const ensureParticipant = (pid, name) => {
+    if (!pid) return null;
+    if (!participantsByPid[pid]) {
+      participantsByPid[pid] = {
+        participantId: pid,
+        playerName: name || 'Player',
+        wins: 0,
+        draws: 0,
+        losses: 0,
+        roundsPlayed: 0,
+      };
+    } else if (name) {
+      participantsByPid[pid].playerName = name;
+    }
+    return participantsByPid[pid];
+  };
+
+  let completedRounds = 0;
+  const roundIds = [];
+  for (let i = 0; i < orderedRounds.length && i < OPEN_CHALLENGE_SERIES_MAX_ROUNDS; i++) {
+    const round = orderedRounds[i];
+    if (!round || !round.id) continue;
+    roundIds.push(round.id);
+    const rawEntries = Array.isArray(round.entries) ? round.entries : [];
+    // Deduplicate entries by participantId within a round
+    const seenPid = Object.create(null);
+    const dedupEntries = [];
+    for (let j = 0; j < rawEntries.length; j++) {
+      const e = rawEntries[j];
+      const pid = sanitizeOpenChallengeParticipantId_(e && e.participantId);
+      if (!pid || seenPid[pid]) continue;
+      seenPid[pid] = true;
+      dedupEntries.push(e);
+      const rec = ensureParticipant(pid, sanitizeOpenChallengeName_(e.playerName));
+      if (rec) rec.roundsPlayed++;
+    }
+    if (dedupEntries.length < 2) continue;
+    completedRounds++;
+    const ranked = rankOpenChallengeEntriesServer_(dedupEntries, round.gameId);
+    const winners = ranked.filter((e) => e.rank === 1);
+    const isTopTie = winners.length > 1;
+    for (let k = 0; k < ranked.length; k++) {
+      const rEntry = ranked[k];
+      const pid = sanitizeOpenChallengeParticipantId_(rEntry.participantId);
+      const rec = ensureParticipant(pid, sanitizeOpenChallengeName_(rEntry.playerName));
+      if (!rec) continue;
+      if (rEntry.rank === 1) {
+        if (isTopTie) rec.draws++;
+        else rec.wins++;
+      } else {
+        rec.losses++;
+      }
+    }
+  }
+
+  const participants = Object.keys(participantsByPid).map((pid) => participantsByPid[pid]);
+  return {
+    seriesId: safeSeriesId,
+    roundIds: roundIds,
+    totalRounds: roundIds.length,
+    completedRounds: completedRounds,
+    participants: participants,
+  };
+}
+
+function getOrBuildOpenChallengeSeriesRaw_(challenge, docRef) {
+  if (!challenge || typeof challenge !== 'object') return null;
+  const seriesId = normalizeOpenChallengeSeriesId_(challenge.seriesId);
+  if (!seriesId) return null;
+  const cacheKey = OPEN_CHALLENGE_SERIES_CACHE_PREFIX + seriesId;
+  const cached = safeCacheGetJson_(cacheKey);
+  if (
+    cached &&
+    cached.seriesId === seriesId &&
+    Array.isArray(cached.roundIds) &&
+    Array.isArray(cached.participants)
+  ) {
+    return cached;
+  }
+  const rounds = readOpenChallengeSeriesRounds_(docRef || null, seriesId, challenge);
+  const raw = computeOpenChallengeSeriesRaw_(seriesId, rounds);
+  if (raw) {
+    safeCachePutJson_(cacheKey, raw, OPEN_CHALLENGE_CACHE_TTL_SECONDS);
+  }
+  return raw;
+}
+
+function projectOpenChallengeSeriesSummary_(seriesRaw, currentChallengeId, callerParticipantId) {
+  if (!seriesRaw || typeof seriesRaw !== 'object') return null;
+  const callerPid = sanitizeOpenChallengeParticipantId_(callerParticipantId);
+  const roundIds = Array.isArray(seriesRaw.roundIds) ? seriesRaw.roundIds : [];
+  const idx = currentChallengeId ? roundIds.indexOf(currentChallengeId) : -1;
+  const roundNumber = idx >= 0 ? idx + 1 : Math.max(1, Number(seriesRaw.totalRounds) || 1);
+  const participants = (Array.isArray(seriesRaw.participants) ? seriesRaw.participants : [])
+    .map((p) => ({
+      playerName: p.playerName || 'Player',
+      wins: Number(p.wins) || 0,
+      draws: Number(p.draws) || 0,
+      losses: Number(p.losses) || 0,
+      roundsPlayed: Number(p.roundsPlayed) || 0,
+      isMe: Boolean(callerPid && p.participantId && p.participantId === callerPid),
+    }))
+    .sort((a, b) => {
+      if (b.wins !== a.wins) return b.wins - a.wins;
+      if (b.draws !== a.draws) return b.draws - a.draws;
+      if (a.losses !== b.losses) return a.losses - b.losses;
+      return String(a.playerName).localeCompare(String(b.playerName));
+    });
+  return {
+    seriesId: seriesRaw.seriesId,
+    roundNumber: roundNumber,
+    totalRounds: Math.max(roundNumber, Number(seriesRaw.totalRounds) || roundIds.length || 1),
+    completedRounds: Number(seriesRaw.completedRounds) || 0,
+    participants: participants,
+  };
+}
+
+function sanitizeOpenChallengeForResponse_(challenge, callerParticipantId, seriesRawOpt) {
   if (!challenge || typeof challenge !== 'object') return null;
   const callerPid = sanitizeOpenChallengeParticipantId_(callerParticipantId);
   const creatorPid = sanitizeOpenChallengeParticipantId_(challenge.creatorParticipantId);
@@ -16887,7 +17394,15 @@ function sanitizeOpenChallengeForResponse_(challenge, callerParticipantId) {
   }
   const maxScoreNum = Number(challenge.maxScore);
   const maxScore = Number.isInteger(maxScoreNum) && maxScoreNum >= 1 ? maxScoreNum : null;
-  return {
+  const seriesId = normalizeOpenChallengeSeriesId_(challenge.seriesId);
+  const parentChallengeId = normalizeOpenChallengeId_(challenge.parentChallengeId);
+  let seriesSummary = null;
+  if (seriesId) {
+    const seriesRaw =
+      seriesRawOpt !== undefined ? seriesRawOpt : getOrBuildOpenChallengeSeriesRaw_(challenge);
+    seriesSummary = projectOpenChallengeSeriesSummary_(seriesRaw, challenge.id, callerPid);
+  }
+  const resp = {
     id: challenge.id,
     createdAt: challenge.createdAt,
     gameId: challenge.gameId,
@@ -16902,6 +17417,10 @@ function sanitizeOpenChallengeForResponse_(challenge, callerParticipantId) {
     isCreator: Boolean(callerPid && creatorPid && callerPid === creatorPid),
     entries: sanitizedEntries,
   };
+  if (seriesId) resp.seriesId = seriesId;
+  if (parentChallengeId) resp.parentChallengeId = parentChallengeId;
+  if (seriesSummary) resp.seriesSummary = seriesSummary;
+  return resp;
 }
 
 function handleGetOpenChallenge_(params) {
@@ -17039,7 +17558,7 @@ function handleCreateOpenChallenge_(payload) {
       : gameRules.maxScore;
 
   const createdAt = new Date().toISOString();
-  const buildOpenChallengeRowBuilders = (id) => ({
+  const buildOpenChallengeRowBuilders = (id, seriesIdVal, parentIdVal) => ({
     challengeRowBuilder: (liveHeaders) =>
       sanitizeRow(
         buildOpenChallengeRow_(liveHeaders, {
@@ -17055,6 +17574,8 @@ function handleCreateOpenChallenge_(payload) {
           matchId: matchId,
           nextChallengeId: '',
           maxScore: challengeMaxScore,
+          seriesId: seriesIdVal || '',
+          parentChallengeId: parentIdVal || '',
         })
       ),
     initialEntryRowBuilder: initialEntry
@@ -17062,7 +17583,8 @@ function handleCreateOpenChallenge_(payload) {
       : null,
   });
   let challengeId = generateOpenChallengeId_();
-  let { challengeRowBuilder, initialEntryRowBuilder } = buildOpenChallengeRowBuilders(challengeId);
+  let challengeRowBuilder;
+  let initialEntryRowBuilder;
 
   const persistedSpreadsheetId = getPersistedSpreadsheetId_();
   const canUseV4Create = Boolean(
@@ -17099,6 +17621,8 @@ function handleCreateOpenChallenge_(payload) {
     doc = existingLookup.doc;
 
     let canLinkParent = false;
+    let resolvedSeriesId = '';
+    let resolvedParentChallengeId = '';
     if (parentChallengeId && existingIds.has(parentChallengeId)) {
       const parentReadState = { doc: doc };
       const parentChallenge = readOpenChallengeFromSheets_(doc, parentChallengeId, parentReadState);
@@ -17193,6 +17717,9 @@ function handleCreateOpenChallenge_(payload) {
                       true
                     );
                     existingNextChallenge.entries.push(initialEntry);
+                    if (existingNextChallenge.seriesId) {
+                      invalidateOpenChallengeSeriesCache_(existingNextChallenge.seriesId);
+                    }
                   }
                 }
               }
@@ -17207,6 +17734,10 @@ function handleCreateOpenChallenge_(payload) {
             }
           } else {
             canLinkParent = true;
+            resolvedParentChallengeId = parentChallengeId;
+            resolvedSeriesId =
+              normalizeOpenChallengeSeriesId_(parentChallenge.seriesId) ||
+              generateOpenChallengeSeriesId_();
           }
         }
       }
@@ -17228,9 +17759,12 @@ function handleCreateOpenChallenge_(payload) {
             message: 'Failed to generate unique challenge ID, please retry',
           });
         }
-        ({ challengeRowBuilder, initialEntryRowBuilder } =
-          buildOpenChallengeRowBuilders(challengeId));
       }
+      ({ challengeRowBuilder, initialEntryRowBuilder } = buildOpenChallengeRowBuilders(
+        challengeId,
+        resolvedSeriesId,
+        resolvedParentChallengeId
+      ));
 
       doc = appendOpenChallengeRow_(
         OPEN_CHALLENGES_SHEET_NAME,
@@ -17265,6 +17799,8 @@ function handleCreateOpenChallenge_(payload) {
         matchId: matchId,
         nextChallengeId: '',
         maxScore: challengeMaxScore,
+        seriesId: resolvedSeriesId,
+        parentChallengeId: resolvedParentChallengeId,
         entries: entries,
       };
 
@@ -17274,12 +17810,16 @@ function handleCreateOpenChallenge_(payload) {
           doc,
           parentChallengeId,
           challengeId,
-          existingLookup.rowNumberById ? existingLookup.rowNumberById[parentChallengeId] : null
+          existingLookup.rowNumberById ? existingLookup.rowNumberById[parentChallengeId] : null,
+          resolvedSeriesId
         );
         doc = linkRes.doc || doc;
         if (linkRes.linked) {
           keysToInvalidate.push(OPEN_CHALLENGE_CACHE_PREFIX + parentChallengeId);
         }
+      }
+      if (resolvedSeriesId) {
+        keysToInvalidate.push(OPEN_CHALLENGE_SERIES_CACHE_PREFIX + resolvedSeriesId);
       }
 
       const cacheKey = OPEN_CHALLENGE_CACHE_PREFIX + challenge.id;
@@ -17486,6 +18026,9 @@ function handleSubmitOpenChallengeEntry_(payload) {
 
       challenge.entries.push(entry);
       safeCachePutJson_(cacheKey, challenge, OPEN_CHALLENGE_CACHE_TTL_SECONDS);
+      if (challenge.seriesId) {
+        invalidateOpenChallengeSeriesCache_(challenge.seriesId);
+      }
       resultDuplicate = false;
       resultEntry = entry;
       resultChallenge = challenge;
@@ -21234,11 +21777,109 @@ function buildPrivateLeagueLeaderboardSnapshot_(
     }
   }
 
-  return buildRankedLeaderboardSnapshot_(membersByPid, period, todayUtc, leagueMeta);
+  const snapshot = buildRankedLeaderboardSnapshot_(membersByPid, period, todayUtc, leagueMeta);
+  const memberGames = {};
+  membersByPid.forEach((rec, pid) => {
+    const gamesObj = {};
+    rec.games.forEach((val, key) => {
+      gamesObj[key] = val.pts;
+    });
+    memberGames[pid] = {
+      nickname: rec.nickname,
+      games: gamesObj,
+    };
+  });
+  snapshot.memberGames = memberGames;
+  return snapshot;
+}
+
+function computePrivateLeagueHeadToHead_(snapshot, participantId) {
+  const safePid = String(participantId || '').trim();
+  const memberGames =
+    snapshot && snapshot.memberGames && typeof snapshot.memberGames === 'object'
+      ? snapshot.memberGames
+      : null;
+  if (!safePid || !memberGames || !memberGames[safePid]) {
+    return [];
+  }
+  const myGames = memberGames[safePid].games || {};
+  const myKeys = Object.keys(myGames);
+  if (myKeys.length === 0) {
+    return [];
+  }
+
+  const rivals = [];
+  const pids = Object.keys(memberGames);
+  for (let i = 0; i < pids.length; i++) {
+    const rivalPid = pids[i];
+    if (rivalPid === safePid) continue;
+    const rivalRec = memberGames[rivalPid];
+    if (!rivalRec || !rivalRec.games) continue;
+    const rivalGames = rivalRec.games;
+
+    let wins = 0;
+    let draws = 0;
+    let losses = 0;
+    let netPoints = 0;
+    const sharedList = [];
+
+    for (let j = 0; j < myKeys.length; j++) {
+      const key = myKeys[j];
+      if (!Object.prototype.hasOwnProperty.call(rivalGames, key)) continue;
+      const myPts = Number(myGames[key]) || 0;
+      const rivalPts = Number(rivalGames[key]) || 0;
+      let outcome = 'draw';
+      if (myPts > rivalPts) {
+        wins++;
+        outcome = 'win';
+      } else if (myPts < rivalPts) {
+        losses++;
+        outcome = 'loss';
+      } else {
+        draws++;
+      }
+      netPoints += myPts - rivalPts;
+      const sepIdx = key.indexOf('|');
+      const utcDate = sepIdx > 0 ? key.slice(0, sepIdx) : '';
+      const gameId = sepIdx > 0 ? key.slice(sepIdx + 1) : key;
+      sharedList.push({
+        utcDate: utcDate,
+        gameId: gameId,
+        myPoints: myPts,
+        rivalPoints: rivalPts,
+        outcome: outcome,
+      });
+    }
+
+    if (sharedList.length === 0) continue;
+    sharedList.sort((a, b) => {
+      if (a.utcDate !== b.utcDate) return b.utcDate.localeCompare(a.utcDate);
+      return a.gameId.localeCompare(b.gameId);
+    });
+
+    rivals.push({
+      nickname: rivalRec.nickname || 'Player',
+      wins: wins,
+      draws: draws,
+      losses: losses,
+      sharedGames: sharedList.length,
+      netPoints: netPoints,
+      games: sharedList,
+    });
+  }
+
+  rivals.sort((a, b) => {
+    if (b.sharedGames !== a.sharedGames) return b.sharedGames - a.sharedGames;
+    if (b.netPoints !== a.netPoints) return b.netPoints - a.netPoints;
+    if (b.wins !== a.wins) return b.wins - a.wins;
+    return String(a.nickname).localeCompare(String(b.nickname));
+  });
+  return rivals;
 }
 
 function formatPrivateLeagueLeaderboardResponse_(snapshot, participantId, fromCache) {
   const projected = projectLeaderboardEntries_(snapshot.ranked, participantId);
+  const headToHead = computePrivateLeagueHeadToHead_(snapshot, participantId);
 
   return {
     status: 'success',
@@ -21256,6 +21897,7 @@ function formatPrivateLeagueLeaderboardResponse_(snapshot, participantId, fromCa
     },
     entries: projected.entries,
     me: projected.me,
+    headToHead: headToHead,
   };
 }
 
