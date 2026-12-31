@@ -1900,6 +1900,26 @@ async function runTests() {
         assert.strictEqual(reuseEvents[0].payload.method, 'cache_reuse');
         assert.strictEqual(reuseEvents[0].payload.date_key, todayUtc);
         assert.strictEqual(reuseEvents[0].payload.locale, lang);
+        assert.strictEqual(
+          typeof lobbySandbox.FootyLobby.getOfflinePackState,
+          'function',
+          `${relPath} (${lang}): FootyLobby must expose getOfflinePackState`
+        );
+        assert.strictEqual(
+          typeof lobbySandbox.FootyLobby.triggerOfflinePackSave,
+          'function',
+          `${relPath} (${lang}): FootyLobby must expose triggerOfflinePackSave`
+        );
+        const readyState = lobbySandbox.FootyLobby.getOfflinePackState(lang);
+        assert.strictEqual(readyState.status, 'ready');
+        assert.strictEqual(readyState.ready, true);
+        assert.strictEqual(pillEl.getAttribute('aria-label'), readyState.label);
+        assert.strictEqual(pillEl.getAttribute('title'), readyState.label);
+        assert.strictEqual(
+          lobbySandbox.FootyLobby.triggerOfflinePackSave({ lang, surface: 'settings_modal' }),
+          false,
+          `${relPath} (${lang}): triggerOfflinePackSave must no-op when already ready`
+        );
       }
     }
 

@@ -1789,12 +1789,14 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
         # and 7-day archive variance when three ~55 KB national-team player_chain puzzles (d0/d2/d7)
         # overlap simultaneously above main's 17.098 KB baseline,
         # and to 17.30 KB (+0.10 KB) for the 14 CONMEBOL (Brasileirão + Copa Libertadores) promoted
-        # league-mode cross-links added to PROMOTED_MODE_LEAGUE_LINKS on the 7 CONMEBOL modes.
+        # league-mode cross-links added to PROMOTED_MODE_LEAGUE_LINKS on the 7 CONMEBOL modes,
+        # and to 17.35 KB (+0.05 KB) for the WCAG 2.2 SC 2.1.1 focusable .fa-scroll-region wrapper
+        # (tabindex="0" role="region" aria-labelledby="quick-facts-heading") on Quick Facts tables.
         avg_gz_kb = (sum(gz_sizes) / len(gz_sizes)) / 1024.0
         self.assertLess(
             avg_gz_kb,
-            17.30,
-            f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 17.30 KB budget",
+            17.35,
+            f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 17.35 KB budget",
         )
 
     def test_embedded_players_manifest_parity(self):
