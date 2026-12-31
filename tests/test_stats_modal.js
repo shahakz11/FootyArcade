@@ -160,7 +160,9 @@ function createHarness(pathname, opts = {}) {
 
   const document = {
     readyState: 'loading',
-    documentElement: { lang: pathname.startsWith('/es/') ? 'es' : 'en' },
+    documentElement: {
+      lang: pathname.startsWith('/es/') ? 'es' : pathname.startsWith('/pt/') ? 'pt-BR' : 'en',
+    },
     body,
     activeElement: null,
     getElementById(id) {
@@ -1350,6 +1352,181 @@ test('handles corrupted localStorage stats records gracefully and clamps winPct 
   assert.ok(modal.innerHTML.includes('80%'), 'lobby modal should display clamped 80% win rate');
   assert.ok(!modal.innerHTML.includes('NaN'), 'lobby modal must never render NaN');
   h.FootyUI.closeStatsModal();
+});
+
+test('exposes date arrays and renders Monthly Streak Calendar tab with state precedence, ARIA labels, and bounds', () => {
+  const h = createHarness('/index.html');
+  h.localStorage.setItem('playmaker_cookie_consent', 'granted');
+  const refDate = '2026-12-28';
+
+  h.localStorage.setItem(
+    'footy_v2_top_transfers',
+    JSON.stringify({
+      played: 4,
+      won: 3,
+      streak: 3,
+      bestStreak: 3,
+      lastPlayedDate: refDate,
+      lastPuzzleNum: 150,
+      history: {
+        147: { won: true, outcome: 'win', score: 10, maxScore: 10, date: '2026-12-10' },
+        148: { won: true, outcome: 'win', score: 10, maxScore: 10, date: '2026-12-27' },
+        149: { won: true, outcome: 'win', score: 10, maxScore: 10, date: refDate },
+      },
+    })
+  );
+  h.localStorage.setItem(
+    'footy_v2_arcade_streak',
+    JSON.stringify({
+      version: 1,
+      current: 3,
+      best: 5,
+      freezes: 1,
+      lastPlayedDate: refDate,
+      lastEarnedAtStreak: 5,
+      frozenDates: ['2026-12-16'],
+      repairedDates: ['2026-12-10'],
+    })
+  );
+
+  const lobbyData = h.FootyUI.computeLobbyStatsData(refDate);
+  assert.strictEqual(lobbyData.todayDate, refDate);
+  assert.deepStrictEqual(Array.from(lobbyData.playedDates), [
+    '2026-12-10',
+    '2026-12-27',
+    '2026-12-28',
+  ]);
+  assert.deepStrictEqual(Array.from(lobbyData.frozenDates), ['2026-12-16']);
+  assert.deepStrictEqual(Array.from(lobbyData.repairedDates), ['2026-12-10']);
+
+  h.FootyUI.openStatsModal('lobby', null, { view: 'calendar', referenceDate: refDate });
+  const modal = h.document.getElementById('stats-modal');
+  assert.ok(
+    modal && !modal.classList.contains('hidden'),
+    '#stats-modal must open on calendar view'
+  );
+  assert.ok(
+    modal.innerHTML.includes('id="stats-tab-calendar"') &&
+      modal.innerHTML.includes('aria-selected="true" aria-controls="stats-streak-calendar"'),
+    'Calendar tab must be active when opened with view: calendar'
+  );
+  assert.ok(
+    modal.innerHTML.includes('id="stats-streak-calendar"'),
+    '#stats-streak-calendar panel must render'
+  );
+  // Repaired takes precedence over played when date is in both arrays
+  assert.ok(
+    modal.innerHTML.includes('data-cal-date="2026-12-10" data-cal-state="repaired"'),
+    '2026-12-10 in both playedDates and repairedDates must classify as repaired'
+  );
+  assert.ok(
+    modal.innerHTML.includes('data-cal-date="2026-12-16" data-cal-state="frozen"'),
+    '2026-12-16 must classify as frozen'
+  );
+  assert.ok(
+    modal.innerHTML.includes('data-cal-date="2026-12-27" data-cal-state="played"'),
+    '2026-12-27 must classify as played'
+  );
+  assert.ok(
+    modal.innerHTML.includes(
+      'data-cal-date="2026-12-28" data-cal-state="played" data-cal-today="true"'
+    ),
+    'Today cell must carry is-today / data-cal-today="true"'
+  );
+  assert.ok(
+    modal.innerHTML.includes('data-cal-date="2026-12-29" data-cal-state="future"'),
+    'Future days must classify as future'
+  );
+  assert.ok(
+    modal.innerHTML.includes('data-cal-date="2026-12-03" data-cal-state="missed"'),
+    'Unplayed past days must classify as missed'
+  );
+  // Localized UTC ARIA labels
+  assert.ok(
+    modal.innerHTML.includes('aria-label="December 28, 2026, Today, Played"'),
+    'Today played cell must include full UTC date, Today, and Played in ARIA label'
+  );
+  assert.ok(
+    modal.innerHTML.includes('aria-label="December 10, 2026, Repaired"'),
+    'Repaired cell must include full UTC date and Repaired in ARIA label'
+  );
+  assert.ok(
+    modal.innerHTML.includes('aria-label="December 16, 2026, Frozen"'),
+    'Frozen cell must include full UTC date and Frozen in ARIA label'
+  );
+  // Next month button disabled on current UTC month
+  assert.ok(
+    modal.innerHTML.includes(
+      'id="stats-cal-next" type="button" class="fa-cal-nav-btn" aria-label="Next month" disabled'
+    ),
+    'Next month button must be disabled on the current UTC month'
+  );
+  // Monthly totals: 2 played (27, 28), 1 frozen (16), 1 repaired (10)
+  assert.ok(modal.innerHTML.includes('2 Played'), 'Summary must count non-repaired played days');
+  assert.ok(modal.innerHTML.includes('1 Frozen'), 'Summary must count frozen days');
+  assert.ok(modal.innerHTML.includes('1 Repaired'), 'Summary must count repaired days');
+
+  // Navigating backward to an empty month shows empty-month note and enables Next month
+  modal._faLobbySetCalendarMonth(2026, 10); // November 2026
+  const calEl = h.document.getElementById('stats-streak-calendar');
+  assert.ok(calEl.innerHTML.includes('id="stats-cal-empty"'), 'Empty month must render empty note');
+  assert.ok(
+    !calEl.innerHTML.includes('aria-label="Next month" disabled'),
+    'Next month button must be enabled when viewing a past month'
+  );
+
+  // Clamping backward navigation to 12 months back disables Prev button
+  modal._faLobbySetCalendarMonth(2024, 0);
+  assert.ok(
+    calEl.innerHTML.includes('data-cal-year="2025" data-cal-month="11"'),
+    'Backward navigation must clamp to 12 months before todayDate when no older dates exist'
+  );
+  assert.ok(
+    calEl.innerHTML.includes('aria-label="Previous month" disabled'),
+    'Previous month button must be disabled at lower bound'
+  );
+
+  // 3-tab switching via _faLobbySetView
+  const prevSwitchCount = h.gtagCalls.filter(
+    (a) => a[0] === 'event' && a[1] === 'stats_modal_view_switch'
+  ).length;
+  modal._faLobbySetView('trophies');
+  modal._faLobbySetView('overview');
+  modal._faLobbySetView('calendar');
+  const nextSwitchCount = h.gtagCalls.filter(
+    (a) => a[0] === 'event' && a[1] === 'stats_modal_view_switch'
+  ).length;
+  assert.strictEqual(
+    nextSwitchCount,
+    prevSwitchCount + 3,
+    'Switching across trophies, overview, and calendar must track 3 stats_modal_view_switch events'
+  );
+
+  h.FootyUI.closeStatsModal();
+});
+
+test('localizes Monthly Streak Calendar tab and ARIA labels in ES and PT-BR', () => {
+  for (const [pathname, expectedTab, expectedEmpty, expectedPlayed] of [
+    ['/es/index.html', 'Calendario', 'Sin actividad de racha en este mes.', 'Jugado'],
+    ['/pt/index.html', 'Calendário', 'Sem atividade de sequência neste mês.', 'Jogado'],
+  ]) {
+    const h = createHarness(pathname);
+    h.FootyUI.openStatsModal('lobby', null, { view: 'calendar', referenceDate: '2026-12-28' });
+    const modal = h.document.getElementById('stats-modal');
+    assert.ok(
+      modal.innerHTML.includes(`>${expectedTab}<`),
+      `${pathname}: expected ${expectedTab} tab`
+    );
+    assert.ok(
+      modal.innerHTML.includes(expectedEmpty),
+      `${pathname}: expected localized empty-month note`
+    );
+    assert.ok(
+      modal.innerHTML.includes(expectedPlayed),
+      `${pathname}: expected localized Played label`
+    );
+    h.FootyUI.closeStatsModal();
+  }
 });
 
 console.log(`\nAll ${passed} tests passed!`);
