@@ -1008,7 +1008,7 @@ function testAllEightEnginesStaticAndBehavioralContracts() {
       saveSessionProgress: () => {},
       renderChainUI: () => {},
       updateActiveStepPanel: () => {},
-      saveCurrentProgress: () => {},
+      persistence: { save: () => {} },
       endGame: () => {},
     };
     ctx.varLifecycle = FootyUI.createVarLifecycleController({
@@ -1093,7 +1093,7 @@ function testAllEightEnginesStaticAndBehavioralContracts() {
       FootyI18n: { t: () => '' },
       renderLadderUI: () => {},
       updateActiveStepPanel: () => {},
-      saveCurrentProgress: () => {},
+      persistence: { save: () => {} },
       endGame: () => {},
     };
     ctx.varLifecycle = FootyUI.createVarLifecycleController({
@@ -1235,7 +1235,7 @@ function testAllEightEnginesStaticAndBehavioralContracts() {
         isSpanishLocale: () => false,
         toast: () => {},
       },
-      saveCurrentProgress: () => {},
+      persistence: { save: () => {} },
       checkWinCondition: () => {},
       endGame: () => {},
       ...spec.extraCtx,

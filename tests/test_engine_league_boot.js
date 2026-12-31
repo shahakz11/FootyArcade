@@ -480,8 +480,8 @@ async function flushAsync(turns = 10) {
     const brokenCode = playedWithCode
       .replace(match[1], '\n')
       .replace(
-        '\n    function saveCurrentProgress() {',
-        `${match[1]}\n    function saveCurrentProgress() {`
+        '\n    function resetBoardForMatch(',
+        `${match[1]}\n    function resetBoardForMatch(`
       );
     const { sandbox } = createEngineSandbox({
       pathname: '/games/played_with.html',
@@ -745,6 +745,184 @@ async function flushAsync(turns = 10) {
     );
   }
   console.log('PASS: Anyone But trilingual label lookup (ES, PT, and daily fallback) verified');
+
+  // 6. bootGamePermalink bare lexical global fallback resolution & maxBackDays delivery
+  {
+    const clearBootGlobals = (sb) => {
+      delete sb.PUZZLE_NUMBER;
+      delete sb.PUZZLE_ID;
+      delete sb.IS_BACK_IN_TIME;
+      delete sb.DAY_OFFSET;
+      delete sb.MAX_BACK_DAYS;
+    };
+
+    // 6a. Bare top-level const bindings are resolved when opts omits those fields
+    const { sandbox: lexicalSb } = createEngineSandbox({
+      pathname: '/games/played_with.html',
+      search: '',
+      readyState: 'complete',
+    });
+    clearBootGlobals(lexicalSb);
+    vm.runInContext(
+      `
+        const PUZZLE_NUMBER = 42;
+        const PUZZLE_ID = 9001;
+        const IS_BACK_IN_TIME = true;
+        const DAY_OFFSET = 3;
+        const MAX_BACK_DAYS = 14;
+      `,
+      lexicalSb,
+      { filename: 'embedded-globals.js' }
+    );
+    assert.strictEqual(lexicalSb.window.PUZZLE_NUMBER, undefined);
+    assert.strictEqual(lexicalSb.window.PUZZLE_ID, undefined);
+    assert.strictEqual(lexicalSb.window.IS_BACK_IN_TIME, undefined);
+    assert.strictEqual(lexicalSb.window.DAY_OFFSET, undefined);
+    assert.strictEqual(lexicalSb.window.MAX_BACK_DAYS, undefined);
+    let lexicalPayload = null;
+    lexicalSb.FootyUI.bootGamePermalink(
+      { gameId: 'played_with', embeddedData: { ok: true } },
+      (payload) => {
+        lexicalPayload = payload;
+      }
+    );
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(lexicalPayload)), {
+      gameData: { ok: true },
+      puzzleNum: 42,
+      puzzleId: 9001,
+      isBackInTime: true,
+      dayOffset: 3,
+      maxBackDays: 14,
+    });
+
+    // 6b. Missing bare globals default to puzzleNum=1, puzzleId=1, isBackInTime=false, dayOffset=0, maxBackDays=7
+    const { sandbox: defaultSb } = createEngineSandbox({
+      pathname: '/games/played_with.html',
+      search: '',
+      readyState: 'complete',
+    });
+    clearBootGlobals(defaultSb);
+    let defaultPayload = null;
+    defaultSb.FootyUI.bootGamePermalink(
+      { gameId: 'played_with', embeddedData: { ok: 'default' } },
+      (payload) => {
+        defaultPayload = payload;
+      }
+    );
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(defaultPayload)), {
+      gameData: { ok: 'default' },
+      puzzleNum: 1,
+      puzzleId: 1,
+      isBackInTime: false,
+      dayOffset: 0,
+      maxBackDays: 7,
+    });
+
+    // 6c. Explicit opts.embeddedPuzzleNum override (e.g. linem_up.js DAILY_LINEMUP_GAME.game_day)
+    let overridePayload = null;
+    defaultSb.FootyUI.bootGamePermalink(
+      { gameId: 'linem_up', embeddedData: { game_day: 17 }, embeddedPuzzleNum: 17 },
+      (payload) => {
+        overridePayload = payload;
+      }
+    );
+    assert.strictEqual(overridePayload.puzzleNum, 17);
+    assert.strictEqual(overridePayload.puzzleId, 17);
+    assert.strictEqual(overridePayload.maxBackDays, 7);
+
+    // 6d. Permalink route delivers resolved maxBackDays in launch payload
+    const { sandbox: permalinkSb } = createEngineSandbox({
+      pathname: '/games/played_with_p42.html',
+      search: '',
+      readyState: 'complete',
+    });
+    vm.runInContext(
+      `
+        const PUZZLE_NUMBER = 42;
+        const PUZZLE_ID = 42;
+        const MAX_BACK_DAYS = 11;
+      `,
+      permalinkSb,
+      { filename: 'permalink-globals.js' }
+    );
+    let permalinkPayload = null;
+    permalinkSb.FootyUI.bootGamePermalink(
+      { gameId: 'played_with', embeddedData: { ok: 'permalink' } },
+      (payload) => {
+        permalinkPayload = payload;
+      }
+    );
+    assert.strictEqual(permalinkPayload.puzzleNum, 42);
+    assert.strictEqual(permalinkPayload.maxBackDays, 11);
+
+    // 6e. League Mode wrappedBootGamePermalink delivers maxBackDays (bare const, opts override, default 7)
+    for (const tc of [
+      { label: 'default', opts: {}, constMaxBack: null, expected: 7 },
+      { label: 'bare const', opts: {}, constMaxBack: 12, expected: 12 },
+      { label: 'opts override', opts: { maxBackDays: 9 }, constMaxBack: 12, expected: 9 },
+    ]) {
+      const { sandbox: leagueSb } = createEngineSandbox({
+        pathname: '/games/played_with.html',
+        search: '?league=premier-league',
+        readyState: 'complete',
+        fetchImpl: makePlayedWithLeagueFetch(leaguePack),
+      });
+      clearBootGlobals(leagueSb);
+      if (tc.constMaxBack !== null) {
+        vm.runInContext(`const MAX_BACK_DAYS = ${tc.constMaxBack};`, leagueSb, {
+          filename: 'league-max-back.js',
+        });
+      }
+      let leaguePayload = null;
+      await leagueSb.FootyUI.bootGamePermalink(
+        { gameId: 'played_with', embeddedData: SAMPLE_PLAYED_WITH_PUZZLE, ...tc.opts },
+        (payload) => {
+          leaguePayload = payload;
+        }
+      );
+      await flushAsync();
+      assert.strictEqual(
+        leaguePayload.maxBackDays,
+        tc.expected,
+        `League Mode maxBackDays mismatch for ${tc.label}`
+      );
+    }
+
+    // 6f. Static guard: direct persistence & centralized boot defaults across all engines
+    const nonTop10 = engineFiles.filter((f) => f !== 'top_scorers.js' && f !== 'top_transfers.js');
+    const bannedWrappers =
+      /\bfunction\s+(saveCurrentProgress|saveGameProgress|saveInProgressState|savePendingLossProgress|restoreInProgressState|checkAlreadyPlayed)\s*\(/;
+    for (const fileName of engineFiles) {
+      const code = fs.readFileSync(path.join(ENGINES_DIR, fileName), 'utf8');
+      assert.ok(
+        !/\bconst\s+maxBackDays\s*=/.test(code),
+        `${fileName} must destructure maxBackDays from bootGamePermalink instead of re-declaring it`
+      );
+      assert.ok(
+        !/\b(embeddedPuzzleId|embeddedIsBackInTime|embeddedDayOffset)\s*:/.test(code),
+        `${fileName} must not duplicate embedded global fields in bootGamePermalink`
+      );
+      if (nonTop10.includes(fileName)) {
+        assert.ok(
+          code.includes('persistence.hydrate()'),
+          `${fileName} must call persistence.hydrate() at boot`
+        );
+        assert.ok(
+          !bannedWrappers.test(code),
+          `${fileName} must not define thin persistence wrapper functions`
+        );
+        const lifecycleCalls = code.match(/FootyEngineKit\.createPersistenceLifecycle\(/g) || [];
+        assert.strictEqual(
+          lifecycleCalls.length,
+          1,
+          `${fileName} must call FootyEngineKit.createPersistenceLifecycle exactly once`
+        );
+      }
+    }
+  }
+  console.log(
+    'PASS: bootGamePermalink global defaults, maxBackDays, and direct persistence verified'
+  );
 })().catch((err) => {
   console.error(err);
   process.exit(1);
