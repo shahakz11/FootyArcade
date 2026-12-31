@@ -4611,6 +4611,7 @@
     // Inline clear button inside input's relative wrapper (guarded for headless tests without parentNode)
     const clearBtnId = `${cfg.inputId}-clear-btn`;
     let clearBtn = null;
+    let unbindClear = null;
     const clearBtnLabel = () => _tKey('clear_search_aria', 'Clear search');
     const clearBtnParent = input.parentNode?.appendChild ? input.parentNode : null;
 
@@ -4648,16 +4649,17 @@
         clearBtn.innerHTML = faIconSvg(ICON_CLOSE, 16, '', '', 2.2);
         clearBtnParent.appendChild(clearBtn);
       } else {
-        clearBtn._faOnMouseDown &&
-          clearBtn.removeEventListener?.('mousedown', clearBtn._faOnMouseDown);
-        clearBtn._faOnClick && clearBtn.removeEventListener?.('click', clearBtn._faOnClick);
+        clearBtn._faUnbind?.();
       }
       clearBtn.type = 'button';
       setAttr(clearBtn, 'type', 'button');
-      clearBtn._faOnMouseDown = handleClearMouseDown;
-      clearBtn._faOnClick = handleClearClick;
       clearBtn.addEventListener('mousedown', handleClearMouseDown);
       clearBtn.addEventListener('click', handleClearClick);
+      unbindClear = () => {
+        clearBtn.removeEventListener?.('mousedown', handleClearMouseDown);
+        clearBtn.removeEventListener?.('click', handleClearClick);
+      };
+      clearBtn._faUnbind = unbindClear;
       input.classList.add('fa-has-clear-btn');
       syncClearButton();
     }
@@ -4733,17 +4735,10 @@
         (vvTop + vvH - r.bottom - 16);
       if (needed <= 8) return;
 
+      const ds = document.documentElement?.dataset;
       const maxByTop = Math.max(
         0,
-        r.top -
-          (vvTop +
-            (vvH >= 220
-              ? 56 +
-                (+(
-                  document.documentElement?.dataset?.pnpStickyOffset ||
-                  document.documentElement?.dataset?.pnpSticky
-                ) || 0)
-              : 16))
+        r.top - (vvTop + (vvH >= 220 ? 56 + (+(ds?.pnpStickyOffset || ds?.pnpSticky) || 0) : 16))
       );
       const scrollH = docScrollH();
       const viewH = ih > 0 ? Math.min(ih, vvH) : vvH;
@@ -5866,10 +5861,8 @@
       clearTimeout(debounceTimer);
       debounceTimer = null;
       if (clearBtn) {
-        clearBtn.removeEventListener?.('mousedown', handleClearMouseDown);
-        clearBtn.removeEventListener?.('click', handleClearClick);
-        if (clearBtn._faOnMouseDown === handleClearMouseDown) delete clearBtn._faOnMouseDown;
-        if (clearBtn._faOnClick === handleClearClick) delete clearBtn._faOnClick;
+        unbindClear?.();
+        if (clearBtn._faUnbind === unbindClear) delete clearBtn._faUnbind;
         setHidden(clearBtn, true);
       }
       localPoolIndex?.cancel();
