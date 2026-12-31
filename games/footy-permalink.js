@@ -1114,9 +1114,13 @@
           : lang === 'pt'
             ? 'Abrir arquivo de 90 dias'
             : 'Open 90-day archive browser';
+      const visibleText = (puzzleBadge.textContent || '').trim();
       puzzleBadge.setAttribute?.('aria-haspopup', 'dialog');
       puzzleBadge.setAttribute?.('title', badgeTitle);
-      puzzleBadge.setAttribute?.('aria-label', badgeTitle);
+      puzzleBadge.setAttribute?.(
+        'aria-label',
+        visibleText ? `${visibleText} — ${badgeTitle}` : badgeTitle
+      );
       if (!puzzleBadge._faArchiveBound && typeof puzzleBadge.addEventListener === 'function') {
         puzzleBadge._faArchiveBound = true;
         puzzleBadge.addEventListener('click', (ev) => {
