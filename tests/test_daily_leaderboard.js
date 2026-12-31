@@ -576,10 +576,28 @@ function createMiniDom(lang = 'en') {
       }
       return null;
     }
+    contains(node) {
+      for (let cur = node; cur; cur = cur.parentNode) {
+        if (cur === this) return true;
+      }
+      return false;
+    }
     querySelector(sel) {
       if (sel.startsWith('#')) return findById(this, sel.slice(1));
       if (sel.startsWith('.')) return findByClass(this, sel.slice(1));
       if (sel === 'button[type="submit"]') return findByTag(this, 'BUTTON');
+      if (sel.startsWith('[') && sel.endsWith(']')) {
+        const inner = sel.slice(1, -1);
+        const eqIdx = inner.indexOf('=');
+        if (eqIdx > 0) {
+          const attr = inner.slice(0, eqIdx).trim();
+          const val = inner
+            .slice(eqIdx + 1)
+            .trim()
+            .replace(/^["']|["']$/g, '');
+          return findByAttr(this, attr, val);
+        }
+      }
       return null;
     }
   }
@@ -604,6 +622,14 @@ function createMiniDom(lang = 'en') {
     if (root.tagName === tag) return root;
     for (const c of root.children) {
       const found = findByTag(c, tag);
+      if (found) return found;
+    }
+    return null;
+  }
+  function findByAttr(root, attr, val) {
+    if (root.getAttribute(attr) === val) return root;
+    for (const c of root.children) {
+      const found = findByAttr(c, attr, val);
       if (found) return found;
     }
     return null;
@@ -2548,7 +2574,9 @@ async function run() {
       path.join(ROOT, 'src', 'footy-ui', 'js', 'leaderboard.js'),
       'utf8'
     );
-    assert.ok(lbSrc.includes("import { FootyDialog, setFieldInvalid } from './dialog.js';"));
+    assert.ok(
+      lbSrc.includes("import { FootyDialog, moveFocusSafely, setFieldInvalid } from './dialog.js';")
+    );
     assert.ok(
       lbSrc.includes(
         'id="fa-lb-modal-body" class="fa-lb-modal-body fa-scroll-region" tabindex="0" role="region"'
@@ -4253,6 +4281,9 @@ async function run() {
       const nickInput = document.createElement('input');
       nickInput.id = 'fa-lb-deeplink-nick';
       nickInput.value = 'MyTypedNick';
+      nickInput._onFocus = (el) => {
+        document.activeElement = el;
+      };
       formEl.appendChild(codeInput);
       formEl.appendChild(titleEl);
       formEl.appendChild(descEl);
@@ -4271,14 +4302,50 @@ async function run() {
       assert.ok(errSlot.innerHTML.includes('data-lb-action="retry-deeplink-preview"'));
       assert.strictEqual(replaceCalls.length, 0);
 
+      // Mount real error text & retry button nodes inside errSlot to verify in-place patching and focus preservation
+      const errTextEl = document.createElement('p');
+      errTextEl.className = 'fa-lb-status-text fa-lb-status-text--error';
+      const retryBtnEl = document.createElement('button');
+      retryBtnEl.setAttribute('data-lb-action', 'retry-deeplink-preview');
+      retryBtnEl.closest = () => retryBtnEl;
+      errSlot.appendChild(errTextEl);
+      errSlot.appendChild(retryBtnEl);
+      document.activeElement = retryBtnEl;
+
       // Click Retry twice concurrently — second click must be ignored while in-flight
-      await dispatchModalAction(modal, document, 'retry-deeplink-preview');
-      await dispatchModalAction(modal, document, 'retry-deeplink-preview');
+      const clickListeners = modal.listeners.get('click') || [];
+      assert.ok(clickListeners.length > 0, 'Expected modal click listener to be bound');
+      for (const fn of clickListeners) {
+        await fn({ target: retryBtnEl, preventDefault: () => {} });
+      }
+      for (const fn of clickListeners) {
+        await fn({ target: retryBtnEl, preventDefault: () => {} });
+      }
       assert.strictEqual(previewCalls, 2, 'Concurrent retry clicks must not duplicate fetch');
       assert.strictEqual(
         errSlot.classList.contains('hidden'),
-        true,
-        'Error slot clears while retry is loading'
+        false,
+        'Error slot must remain visible while retry is loading'
+      );
+      assert.strictEqual(
+        retryBtnEl.getAttribute('aria-disabled'),
+        'true',
+        'Retry button must set aria-disabled="true" while retry is in-flight'
+      );
+      assert.strictEqual(
+        retryBtnEl.getAttribute('aria-busy'),
+        'true',
+        'Retry button must set aria-busy="true" while retry is in-flight'
+      );
+      assert.strictEqual(
+        retryBtnEl.disabled,
+        false,
+        'Retry button must not use native disabled attribute that drops focus'
+      );
+      assert.strictEqual(
+        document.activeElement,
+        retryBtnEl,
+        'Focus must remain on Retry button while retry is in-flight'
       );
 
       resolveRetryFetch();
@@ -4287,6 +4354,11 @@ async function run() {
       assert.ok(descEl.textContent.includes('9'));
       assert.strictEqual(nickInput.value, 'MyTypedNick', 'Nickname must stay intact after retry');
       assert.strictEqual(errSlot.classList.contains('hidden'), true);
+      assert.strictEqual(
+        document.activeElement,
+        nickInput,
+        'Focus must move to #fa-lb-deeplink-nick when Retry error slot hides on success'
+      );
       assert.strictEqual(replaceCalls.length, 1, 'Retry success must strip ?league=CODE');
       assert.strictEqual(ctx.location.search, '');
     }
