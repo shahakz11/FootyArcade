@@ -3561,6 +3561,79 @@ vm.createContext(sandbox);
                 f"inject_inline_route_prefetch did not produce canonical tag for {rel}",
             )
 
+    def test_homepages_defer_footy_lobby_and_gate_bootstrap_on_domcontentloaded(self):
+        """All three localized homepages must defer footy-lobby.min.js, have zero sync external scripts, and gate FootyLobby.init on DOMContentLoaded."""
+        expected_v = fetch_daily.ASSET_VERSION
+        next_v = str(int(expected_v) + 1)
+        script_tag_re = re.compile(r"<script\b[^>]*>", re.IGNORECASE)
+        inline_script_re = re.compile(
+            r"<script\b(?![^>]*\bsrc=)[^>]*>(.*?)</script>", re.IGNORECASE | re.DOTALL
+        )
+        homepages = (
+            (os.path.join(ROOT_DIR, "index.html"), "en", "games/"),
+            (os.path.join(ROOT_DIR, "es", "index.html"), "es", "../games/"),
+            (os.path.join(ROOT_DIR, "pt", "index.html"), "pt", "../games/"),
+        )
+        for path, lang, prefix in homepages:
+            rel = os.path.relpath(path, ROOT_DIR)
+            with open(path, encoding="utf-8") as f:
+                html = f.read()
+
+            tags = script_tag_re.findall(html)
+            external_tags = [t for t in tags if re.search(r"\bsrc\s*=", t, re.IGNORECASE)]
+            sync_external = [
+                t
+                for t in external_tags
+                if not re.search(
+                    r'\b(?:defer|async)\b|\btype\s*=\s*["\']module["\']', t, re.IGNORECASE
+                )
+            ]
+            self.assertEqual(
+                sync_external,
+                [],
+                f"{rel} must have zero synchronous external scripts, found: {sync_external}",
+            )
+
+            expected_i18n = f'<script defer src="{prefix}footy-i18n.{lang}.min.js?v={expected_v}">'
+            expected_shell = (
+                f'<script type="module" src="{prefix}footy-shell.min.js?v={expected_v}">'
+            )
+            expected_lobby = f'<script defer src="{prefix}footy-lobby.min.js?v={expected_v}">'
+            self.assertIn(expected_i18n, tags, f"{rel} missing deferred i18n script tag")
+            self.assertIn(expected_shell, tags, f"{rel} missing module shell script tag")
+            self.assertIn(expected_lobby, tags, f"{rel} missing deferred footy-lobby script tag")
+            self.assertLess(
+                tags.index(expected_i18n),
+                tags.index(expected_shell),
+                f"{rel} must load footy-i18n before footy-shell",
+            )
+            self.assertLess(
+                tags.index(expected_shell),
+                tags.index(expected_lobby),
+                f"{rel} must load footy-shell before footy-lobby",
+            )
+
+            init_scripts = [
+                body for body in inline_script_re.findall(html) if "FootyLobby.init(" in body
+            ]
+            self.assertEqual(
+                len(init_scripts),
+                1,
+                f"{rel} must contain exactly one inline FootyLobby.init bootstrap script",
+            )
+            init_body = init_scripts[0]
+            self.assertIn("typeof FootyLobby !== 'undefined'", init_body)
+            self.assertIn("document.readyState === 'loading'", init_body)
+            self.assertIn("DOMContentLoaded", init_body)
+            self.assertIn("{ once: true }", init_body)
+
+            bumped = fetch_daily.inject_asset_version(html, version=next_v)
+            self.assertIn(
+                f'<script defer src="{prefix}footy-lobby.min.js?v={next_v}"></script>',
+                bumped,
+                f"inject_asset_version failed to preserve defer on footy-lobby.min.js in {rel}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
