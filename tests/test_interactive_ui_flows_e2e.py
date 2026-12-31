@@ -1799,30 +1799,36 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                     }"""
                 )
 
+                emoji_preview = page.locator("#modal-emoji-preview")
                 action_zone = page.locator("#fa-modal-action-zone")
+                secondary_drawer = page.locator("#fa-modal-secondary-drawer")
                 arcade_row = page.locator("#modal-arcade-streak-row")
                 rarity_row = page.locator("#modal-rarity-row")
                 milestone_banner = page.locator(
                     '#fa-modal-action-zone #fa-modal-milestone-banner[data-milestone-tier="7"]'
                 )
 
+                emoji_preview.wait_for(state="visible", timeout=5000)
                 action_zone.wait_for(state="visible", timeout=5000)
-                arcade_row.wait_for(state="visible", timeout=5000)
                 rarity_row.wait_for(state="visible", timeout=5000)
                 milestone_banner.wait_for(state="visible", timeout=5000)
+                self.assertFalse(
+                    secondary_drawer.evaluate("el => el.open"),
+                    f"{route}: #fa-modal-secondary-drawer must start collapsed by default",
+                )
 
+                emoji_box = emoji_preview.bounding_box()
                 action_box = action_zone.bounding_box()
-                arcade_box = arcade_row.bounding_box()
                 rarity_box = rarity_row.bounding_box()
+                self.assertIsNotNone(emoji_box)
                 self.assertIsNotNone(action_box)
-                self.assertIsNotNone(arcade_box)
                 self.assertIsNotNone(rarity_box)
 
                 self.assertLessEqual(
-                    action_box["y"] + action_box["height"],
-                    arcade_box["y"] + 1,
-                    f"{route}: #fa-modal-action-zone must sit strictly above #modal-arcade-streak-row "
-                    f"(action bottom={action_box['y'] + action_box['height']:.1f}, arcade top={arcade_box['y']:.1f})",
+                    emoji_box["y"] + emoji_box["height"],
+                    action_box["y"] + 1,
+                    f"{route}: #modal-emoji-preview must sit strictly above #fa-modal-action-zone "
+                    f"(emoji bottom={emoji_box['y'] + emoji_box['height']:.1f}, action top={action_box['y']:.1f})",
                 )
                 self.assertLessEqual(
                     action_box["y"] + action_box["height"],
@@ -1830,10 +1836,18 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                     f"{route}: #fa-modal-action-zone must sit strictly above #modal-rarity-row "
                     f"(action bottom={action_box['y'] + action_box['height']:.1f}, rarity top={rarity_box['y']:.1f})",
                 )
+
+                page.locator("#fa-modal-secondary-summary").click()
+                arcade_row.wait_for(state="visible", timeout=5000)
+                action_box_after = action_zone.bounding_box()
+                arcade_box = arcade_row.bounding_box()
+                self.assertIsNotNone(action_box_after)
+                self.assertIsNotNone(arcade_box)
                 self.assertLessEqual(
-                    arcade_box["y"] + arcade_box["height"],
-                    rarity_box["y"] + 1,
-                    f"{route}: #modal-arcade-streak-row must sit above #modal-rarity-row",
+                    action_box_after["y"] + action_box_after["height"],
+                    arcade_box["y"] + 1,
+                    f"{route}: #fa-modal-action-zone must sit strictly above #modal-arcade-streak-row "
+                    f"(action bottom={action_box_after['y'] + action_box_after['height']:.1f}, arcade top={arcade_box['y']:.1f})",
                 )
 
                 self.assertEqual(
@@ -2936,6 +2950,10 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
         """Assert collapsed-by-default state, aria-expanded toggle, localized metrics, and step rows."""
         result_modal = page.locator("#result-modal")
         result_modal.wait_for(state="visible", timeout=5000)
+
+        secondary_drawer = page.locator("#fa-modal-secondary-drawer")
+        if secondary_drawer.count() > 0 and not secondary_drawer.evaluate("el => el.open"):
+            page.locator("#fa-modal-secondary-summary").click()
 
         timeline = page.locator("#modal-guess-timeline")
         timeline.wait_for(state="visible", timeout=5000)

@@ -3867,5 +3867,194 @@ class TestVisualRubricAndDensity(unittest.TestCase):
         self.assertEqual(len(motion_failures), 3)
 
 
+class TestResultModalShareCardAndDrawer(unittest.TestCase):
+    """Playwright visual rubric checks for the promoted Share Card and collapsible secondary drawer."""
+
+    server: LocalStaticServer
+    base_url: str
+    pw: Any
+    browser: Any
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.server = LocalStaticServer(REPO_ROOT)
+        cls.server.__enter__()
+        cls.base_url = cls.server.base_url
+        cls.pw = sync_playwright().start()
+        cls.browser = cls.pw.chromium.launch(args=["--no-sandbox"])
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        if getattr(cls, "browser", None):
+            cls.browser.close()
+        if getattr(cls, "pw", None):
+            cls.pw.stop()
+        if getattr(cls, "server", None):
+            cls.server.__exit__(None, None, None)
+
+    def test_result_modal_share_card_above_fold_and_secondary_drawer(self) -> None:
+        """Verify promoted #modal-emoji-preview fold bounds, collapsed scroll height, zero overflow, >=44px touch targets, and secondary drawer expansion."""
+        routes = (
+            ("/games/top_transfers.html", "top_transfers"),
+            ("/es/games/top_transfers.html", "top_transfers"),
+            ("/games/top_transfers_d1.html", "top_transfers"),
+            ("/games/this_and_that.html", "this_and_that"),
+        )
+        viewports = (
+            ("390x844", MOBILE_VIEWPORT, 794, 780),
+            ("320x568", NARROW_VIEWPORT, 550, 840),
+        )
+        embedded_puzzle_date = _get_embedded_puzzle_utc_date(
+            "top_transfers", "games/top_transfers.html"
+        )
+        embedded_puzzle_clock_iso = f"{embedded_puzzle_date}T12:00:00Z"
+        for route, game_id in routes:
+            for vp_label, viewport, max_emoji_bottom, max_card_scroll_h in viewports:
+                with self.subTest(route=route, viewport=vp_label):
+                    ctx = self.browser.new_context(viewport=viewport, service_workers="block")
+                    ctx.clock.install(time=embedded_puzzle_clock_iso)
+                    ctx.add_init_script(
+                        "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                        f"localStorage.setItem('footy_v2_{game_id}_htp_seen', '1');"
+                        f"localStorage.setItem('footy_rules_seen_{game_id}', '1');"
+                    )
+                    try:
+                        page, guard = open_guarded_page(ctx)
+                        install_external_route_blocker(page)
+                        page.goto(f"{self.base_url}{route}", wait_until="domcontentloaded")
+                        page.wait_for_function(
+                            "() => Boolean(window.FootyUI && window.FootyUI.FootyModal)",
+                            timeout=10000,
+                        )
+                        page.evaluate(
+                            """(gid) => {
+                                const modal = new window.FootyUI.FootyModal({
+                                    modalId: 'result-modal',
+                                    scoreId: 'modal-score',
+                                    streakId: 'modal-streak',
+                                    backInTimeContainerId: 'back-in-time-container',
+                                });
+                                modal.show({
+                                    gameId: gid,
+                                    puzzleNum: 157,
+                                    won: true,
+                                    outcome: 'partial',
+                                    score: 3,
+                                    maxScore: 5,
+                                    streak: 4,
+                                    bestStreak: 9,
+                                    arcadeStreak: 4,
+                                    skipConfetti: true,
+                                    guessHistory: gid === 'top_transfers'
+                                        ? [{ action: 'guess', outcome: 'correct', label: 'Jude Bellingham' }]
+                                        : undefined,
+                                    backInTimeLinks: [
+                                        { label: 'Yesterday #156', href: '/games/top_transfers_d1.html', status: 'unplayed' },
+                                        { label: '2 days ago #155', href: '/games/top_transfers_d2.html', status: 'won' },
+                                    ],
+                                });
+                            }""",
+                            game_id,
+                        )
+                        page.wait_for_selector("#result-modal:not(.hidden)", timeout=5000)
+                        page.wait_for_timeout(350)
+
+                        metrics = page.evaluate(
+                            """() => {
+                                const card = document.querySelector('#result-modal .fa-modal-card');
+                                const emoji = document.getElementById('modal-emoji-preview');
+                                const actionZone = document.getElementById('fa-modal-action-zone');
+                                const drawer = document.getElementById('fa-modal-secondary-drawer');
+                                const eRect = emoji ? emoji.getBoundingClientRect() : null;
+                                const aRect = actionZone ? actionZone.getBoundingClientRect() : null;
+                                const controls = Array.from(
+                                    document.querySelectorAll('#result-modal button, #result-modal a, #result-modal input, #result-modal summary')
+                                ).filter((el) => {
+                                    const r = el.getBoundingClientRect();
+                                    return r.width > 0 && r.height > 0;
+                                });
+                                const smallControls = controls
+                                    .map((el) => ({
+                                        id: el.id || el.className,
+                                        height: Math.round(el.getBoundingClientRect().height * 10) / 10,
+                                    }))
+                                    .filter((c) => c.height < 44);
+                                return {
+                                    cardScrollHeight: card ? card.scrollHeight : null,
+                                    cardOverflowX: card ? Math.max(0, card.scrollWidth - card.clientWidth) : null,
+                                    docOverflowPx: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
+                                    emojiBottom: eRect ? Math.round(eRect.bottom) : null,
+                                    actionTop: aRect ? Math.round(aRect.top) : null,
+                                    drawerTag: drawer ? drawer.tagName : null,
+                                    drawerOpen: drawer ? drawer.open : null,
+                                    smallControls,
+                                };
+                            }"""
+                        )
+
+                        self.assertIsNotNone(metrics["emojiBottom"])
+                        self.assertLessEqual(
+                            metrics["emojiBottom"],
+                            max_emoji_bottom,
+                            f"{route} ({vp_label}): #modal-emoji-preview bottom {metrics['emojiBottom']}px exceeds {max_emoji_bottom}px",
+                        )
+                        self.assertLessEqual(
+                            metrics["emojiBottom"],
+                            metrics["actionTop"] + 1,
+                            f"{route} ({vp_label}): #modal-emoji-preview must sit above #fa-modal-action-zone",
+                        )
+                        self.assertLess(
+                            metrics["cardScrollHeight"],
+                            max_card_scroll_h,
+                            f"{route} ({vp_label}): collapsed .fa-modal-card scrollHeight {metrics['cardScrollHeight']}px >= {max_card_scroll_h}px",
+                        )
+                        self.assertEqual(
+                            metrics["cardOverflowX"],
+                            0,
+                            f"{route} ({vp_label}): horizontal overflow inside .fa-modal-card",
+                        )
+                        self.assertEqual(
+                            metrics["docOverflowPx"],
+                            0,
+                            f"{route} ({vp_label}): document horizontal overflow",
+                        )
+                        self.assertEqual(
+                            metrics["smallControls"],
+                            [],
+                            f"{route} ({vp_label}): interactive controls below 44px: {metrics['smallControls']}",
+                        )
+                        self.assertEqual(metrics["drawerTag"], "DETAILS")
+                        self.assertFalse(metrics["drawerOpen"])
+
+                        # Expand drawer via <summary> and verify secondary widgets become visible
+                        page.locator("#fa-modal-secondary-summary").click()
+                        page.wait_for_function(
+                            "() => Boolean(document.getElementById('fa-modal-secondary-drawer')?.open)",
+                            timeout=3000,
+                        )
+                        expanded_state = page.evaluate(
+                            """() => {
+                                const body = document.getElementById('fa-modal-secondary-body');
+                                const ids = [
+                                    'modal-arcade-streak-row',
+                                    'fa-challenge-name-wrap',
+                                    'bit-wrapper',
+                                    'fa-modal-open-challenge',
+                                ];
+                                return ids.every((id) => {
+                                    const el = document.getElementById(id);
+                                    return Boolean(el && body && body.contains(el));
+                                });
+                            }"""
+                        )
+                        self.assertTrue(
+                            expanded_state,
+                            f"{route} ({vp_label}): secondary widgets must live inside #fa-modal-secondary-body",
+                        )
+                        guard.assert_no_errors(context=f"{route} ({vp_label})")
+                    finally:
+                        ctx.close()
+
+
 if __name__ == "__main__":
     unittest.main()
