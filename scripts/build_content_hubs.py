@@ -2050,9 +2050,13 @@ def esc_attr(value):
     return html_lib.escape(str(value), quote=True)
 
 
-def render_scrollable_table_wrapper(table_html, heading_id):
+def render_scrollable_table_wrapper(table_html, heading_id, extra_classes=""):
+    classes = "overflow-x-auto fa-scroll-region"
+    extra = extra_classes.strip()
+    if extra:
+        classes = f"{classes} {extra}"
     return (
-        f'            <div class="overflow-x-auto fa-scroll-region" tabindex="0" role="region" aria-labelledby="{esc_attr(heading_id)}">\n'
+        f'            <div class="{esc_attr(classes)}" tabindex="0" role="region" aria-labelledby="{esc_attr(heading_id)}">\n'
         f"{table_html}\n"
         f"            </div>"
     )
@@ -10162,6 +10166,38 @@ def render_latam_competition_hub(
     )
 
     nav_aria = "Navegação" if is_pt else ("Ruta de navegación" if is_es else "Breadcrumb")
+    tx_table_html = (
+        '                <table class="w-full text-left text-sm">\n'
+        '                    <thead class="border-b border-white/10 text-xs font-mono uppercase text-on-surface-variant">\n'
+        "                        <tr>\n"
+        '                            <th class="py-3 px-3">#</th>\n'
+        f'                            <th class="py-3 px-3">{"Jogador" if is_pt else ("Jugador" if is_es else "Player")}</th>\n'
+        f'                            <th class="py-3 px-3">{"Clube" if is_pt else "Club"}</th>\n'
+        f'                            <th class="py-3 px-3">{"Valor (EUR)" if is_pt else ("Coste (EUR)" if is_es else "Fee (EUR)")}</th>\n'
+        f'                            <th class="py-3 px-3">{"Ano" if is_pt else ("Año" if is_es else "Year")}</th>\n'
+        "                        </tr>\n"
+        "                    </thead>\n"
+        "                    <tbody>\n"
+        f"{tx_rows_html}\n"
+        "                    </tbody>\n"
+        "                </table>"
+    )
+    players_table_html = (
+        '                <table class="w-full text-left text-sm">\n'
+        '                    <thead class="border-b border-white/10 text-xs font-mono uppercase text-on-surface-variant">\n'
+        "                        <tr>\n"
+        f'                            <th class="py-3 px-3">{"Jogador" if is_pt else ("Jugador" if is_es else "Player")}</th>\n'
+        f'                            <th class="py-3 px-3">{"Clube Principal" if is_pt else ("Club Principal" if is_es else "Primary Club")}</th>\n'
+        f'                            <th class="py-3 px-3">{"Jogos" if is_pt else ("Partidos" if is_es else "Apps")}</th>\n'
+        f'                            <th class="py-3 px-3">{"Gols" if is_pt else ("Goles" if is_es else "Goals")}</th>\n'
+        "                        </tr>\n"
+        "                    </thead>\n"
+        "                    <tbody>\n"
+        f"{player_rows_html}\n"
+        "                    </tbody>\n"
+        "                </table>"
+    )
+    table_card_classes = "glass-card rounded-2xl border border-white/10"
     return f"""{head_html}
 <body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col hub-hero-glow">
 {header_html}
@@ -10219,42 +10255,13 @@ def render_latam_competition_hub(
         </section>
 
         <section class="space-y-3">
-            <h2 class="font-headline text-2xl font-extrabold uppercase italic text-on-background">{esc(tx_title)}</h2>
-            <div class="overflow-x-auto glass-card rounded-2xl border border-white/10">
-                <table class="w-full text-left text-sm">
-                    <thead class="border-b border-white/10 text-xs font-mono uppercase text-on-surface-variant">
-                        <tr>
-                            <th class="py-3 px-3">#</th>
-                            <th class="py-3 px-3">{"Jogador" if is_pt else ("Jugador" if is_es else "Player")}</th>
-                            <th class="py-3 px-3">{"Clube" if is_pt else "Club"}</th>
-                            <th class="py-3 px-3">{"Valor (EUR)" if is_pt else ("Coste (EUR)" if is_es else "Fee (EUR)")}</th>
-                            <th class="py-3 px-3">{"Ano" if is_pt else ("Año" if is_es else "Year")}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-{tx_rows_html}
-                    </tbody>
-                </table>
-            </div>
+            <h2 id="conmebol-top-transfers-heading" class="font-headline text-2xl font-extrabold uppercase italic text-on-background">{esc(tx_title)}</h2>
+{render_scrollable_table_wrapper(tx_table_html, "conmebol-top-transfers-heading", extra_classes=table_card_classes)}
         </section>
 
         <section class="space-y-3">
-            <h2 class="font-headline text-2xl font-extrabold uppercase italic text-on-background">{esc(players_title)}</h2>
-            <div class="overflow-x-auto glass-card rounded-2xl border border-white/10">
-                <table class="w-full text-left text-sm">
-                    <thead class="border-b border-white/10 text-xs font-mono uppercase text-on-surface-variant">
-                        <tr>
-                            <th class="py-3 px-3">{"Jogador" if is_pt else ("Jugador" if is_es else "Player")}</th>
-                            <th class="py-3 px-3">{"Clube Principal" if is_pt else ("Club Principal" if is_es else "Primary Club")}</th>
-                            <th class="py-3 px-3">{"Jogos" if is_pt else ("Partidos" if is_es else "Apps")}</th>
-                            <th class="py-3 px-3">{"Gols" if is_pt else ("Goles" if is_es else "Goals")}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-{player_rows_html}
-                    </tbody>
-                </table>
-            </div>
+            <h2 id="conmebol-featured-players-heading" class="font-headline text-2xl font-extrabold uppercase italic text-on-background">{esc(players_title)}</h2>
+{render_scrollable_table_wrapper(players_table_html, "conmebol-featured-players-heading", extra_classes=table_card_classes)}
         </section>
 
         <section class="space-y-3">
