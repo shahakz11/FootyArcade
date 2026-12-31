@@ -215,7 +215,7 @@ footer div:has(> .fa-social-link) {
     display: none;
   }
 
-  body:has(#guess-input) section > .fa-game-header-title ~ p {
+  section > .fa-game-header-title ~ p {
     display: none;
   }
 
@@ -238,6 +238,28 @@ footer div:has(> .fa-social-link) {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  #mystery-player-card div:has(> #hint-nat-container) {
+    flex-wrap: nowrap;
+    width: 100%;
+    gap: 0.375rem;
+  }
+
+  #mystery-player-card :is(#hint-nat-container, #hint-pos-container) {
+    flex: 1 1 0%;
+    min-width: 0;
+  }
+
+  #mystery-player-card :is(#hint-nat-container, #hint-pos-container) > * {
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
+    padding-inline: 0.375rem;
+    font-size: 11px;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    gap: 0.25rem;
   }
 
   #fa-lives-bar {
