@@ -4006,11 +4006,12 @@ export function FootyModal(cfg, facade) {
                 }
                 if (fb) {
                   fb.textContent = trLeaderboard(
-                    'lb_offline_error',
-                    'Could not load global standings right now.',
-                    'No se pudo cargar la clasificación global ahora mismo.',
+                    'lb_submit_score_error',
+                    'Could not save your score right now. Check your connection and try again.',
+                    'No se pudo guardar tu puntuación ahora mismo. Comprueba tu conexión e inténtalo de nuevo.',
                     null,
-                    lbLang
+                    lbLang,
+                    'Não foi possível salvar sua pontuação agora. Verifique sua conexão e tente novamente.'
                   );
                   fb.classList.remove('hidden', 'is-ok');
                   fb.classList.add('is-error');
