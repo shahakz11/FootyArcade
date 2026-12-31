@@ -2658,6 +2658,7 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
         hub_links = [
             ("/pt/", "Arcade PT-BR"),
             ("/pt/respostas/", "Respostas de Ontem"),
+            ("/pt/ligas/", "Todas as Ligas"),
             ("/pt/ligas/brasileirao/", "Brasileirão Série A"),
             ("/pt/ligas/copa-libertadores/", "Copa Libertadores"),
             ("/pt/selecoes/brasil/", "Seleção Brasileira"),
