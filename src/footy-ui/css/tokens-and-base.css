@@ -47,7 +47,7 @@
   font-style: normal;
   font-weight: 400 700;
   font-display: optional;
-  src: url('./fonts/barlow-condensed-700.woff2?v=209') format('woff2');
+  src: url('./fonts/barlow-condensed-700.woff2?v=211') format('woff2');
 }
 
 @font-face {
@@ -55,7 +55,7 @@
   font-style: italic;
   font-weight: 400 700;
   font-display: optional;
-  src: url('./fonts/barlow-condensed-700-italic.woff2?v=209') format('woff2');
+  src: url('./fonts/barlow-condensed-700-italic.woff2?v=211') format('woff2');
 }
 
 @font-face {
@@ -63,7 +63,7 @@
   font-style: normal;
   font-weight: 800;
   font-display: optional;
-  src: url('./fonts/barlow-condensed-800.woff2?v=209') format('woff2');
+  src: url('./fonts/barlow-condensed-800.woff2?v=211') format('woff2');
 }
 
 @font-face {
@@ -71,7 +71,7 @@
   font-style: italic;
   font-weight: 800;
   font-display: optional;
-  src: url('./fonts/barlow-condensed-800-italic.woff2?v=209') format('woff2');
+  src: url('./fonts/barlow-condensed-800-italic.woff2?v=211') format('woff2');
 }
 
 @font-face {
@@ -79,7 +79,7 @@
   font-style: normal;
   font-weight: 400;
   font-display: optional;
-  src: url('./fonts/plus-jakarta-sans-400.woff2?v=209') format('woff2');
+  src: url('./fonts/plus-jakarta-sans-400.woff2?v=211') format('woff2');
 }
 
 @font-face {
@@ -87,7 +87,7 @@
   font-style: normal;
   font-weight: 600;
   font-display: optional;
-  src: url('./fonts/plus-jakarta-sans-600.woff2?v=209') format('woff2');
+  src: url('./fonts/plus-jakarta-sans-600.woff2?v=211') format('woff2');
 }
 
 @font-face {
@@ -95,14 +95,14 @@
   font-style: normal;
   font-weight: 700;
   font-display: optional;
-  src: url('./fonts/plus-jakarta-sans-700.woff2?v=209') format('woff2');
+  src: url('./fonts/plus-jakarta-sans-700.woff2?v=211') format('woff2');
 }
 
 /* ── Self-hosted subsetted Material Symbols Outlined icon font (zero external dependency) ── */
 @font-face {
   font-family: 'Material Symbols Outlined';
   font-display: block;
-  src: url('./fonts/material-symbols-outlined.woff2?v=209') format('woff2');
+  src: url('./fonts/material-symbols-outlined.woff2?v=211') format('woff2');
 }
 
 .material-symbols-outlined {
@@ -470,6 +470,12 @@ html {
 
 body.fa-consent-open {
   padding-bottom: calc(var(--fa-consent-height, 0px) + env(safe-area-inset-bottom, 0px) + 16px);
+}
+
+body.fa-consent-open :is(#fa-guess-panel, #guess-input, #submit-btn) {
+  scroll-margin-bottom: calc(
+    var(--fa-consent-height, 0px) + env(safe-area-inset-bottom, 0px) + 16px
+  );
 }
 
 /* ── Shared two-color keyboard focus ring (WCAG 2.2 SC 2.4.7 / 1.4.11 / 2.4.13, G195, C40) ── */

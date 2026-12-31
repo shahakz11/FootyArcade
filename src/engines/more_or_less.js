@@ -433,9 +433,20 @@ FootyUI.bootGamePermalink(
     function initUI() {
       const puzzleBadge = document.getElementById('puzzle-badge');
       if (puzzleBadge) {
-        puzzleBadge.textContent = isBackInTime
-          ? tr('puzzle_badge_past', `PUZZLE #${puzzleNum} — PAST`, { num: puzzleNum })
-          : tr('puzzle_badge_current', `PUZZLE #${puzzleNum}`, { num: puzzleNum });
+        const isNarrowBadge =
+          typeof window !== 'undefined' &&
+          typeof window.innerWidth === 'number' &&
+          window.innerWidth > 0 &&
+          window.innerWidth <= 429 &&
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(max-width: 429px)').matches;
+        puzzleBadge.textContent = isNarrowBadge
+          ? isBackInTime
+            ? `#${puzzleNum} ↺`
+            : `#${puzzleNum}`
+          : isBackInTime
+            ? tr('puzzle_badge_past', `PUZZLE #${puzzleNum} — PAST`, { num: puzzleNum })
+            : tr('puzzle_badge_current', `PUZZLE #${puzzleNum}`, { num: puzzleNum });
       }
 
       const titleEl = document.getElementById('game-title-heading');
