@@ -336,6 +336,9 @@ FootyUI.bootGamePermalink(
         );
       };
 
+      const isRemoteOpponentTurn = () =>
+        typeof window !== 'undefined' && window.FootyPassAndPlay?.isLocalPlayersTurn?.() === false;
+
       if (FootyUI?.FootyShortcuts?.registerModeShortcuts) {
         FootyUI.FootyShortcuts.registerModeShortcuts([
           {
@@ -344,7 +347,12 @@ FootyUI.bootGamePermalink(
             labelKey: 'shortcuts_action_more_or_less_more',
             label: 'Choose More (when focused)',
             scope: '#fa-guess-panel',
-            when: () => !gameOver && !isRevealing && !isPnpResultModalVisible(),
+            when: () =>
+              !gameOver &&
+              !isRevealing &&
+              !isPnpResultModalVisible() &&
+              !isRemoteOpponentTurn() &&
+              !document.getElementById('btn-more')?.disabled,
             handler: () => handleGuess('more'),
           },
           {
@@ -353,7 +361,12 @@ FootyUI.bootGamePermalink(
             labelKey: 'shortcuts_action_more_or_less_less',
             label: 'Choose Less (when focused)',
             scope: '#fa-guess-panel',
-            when: () => !gameOver && !isRevealing && !isPnpResultModalVisible(),
+            when: () =>
+              !gameOver &&
+              !isRevealing &&
+              !isPnpResultModalVisible() &&
+              !isRemoteOpponentTurn() &&
+              !document.getElementById('btn-less')?.disabled,
             handler: () => handleGuess('less'),
           },
         ]);
@@ -361,7 +374,9 @@ FootyUI.bootGamePermalink(
         const guessPanel = document.getElementById('fa-guess-panel');
         if (guessPanel) {
           guessPanel.addEventListener('keydown', (e) => {
-            if (gameOver || isRevealing || isPnpResultModalVisible()) return;
+            if (gameOver || isRevealing || isPnpResultModalVisible() || isRemoteOpponentTurn()) {
+              return;
+            }
             if (e.metaKey || e.ctrlKey || e.altKey) return;
             const isInsideGuessPanel =
               e.target &&
@@ -389,9 +404,11 @@ FootyUI.bootGamePermalink(
               }
             }
             if (e.key === 'ArrowUp' || e.key === 'm' || e.key === 'M') {
+              if (document.getElementById('btn-more')?.disabled) return;
               e.preventDefault();
               handleGuess('more');
             } else if (e.key === 'ArrowDown' || e.key === 'l' || e.key === 'L') {
+              if (document.getElementById('btn-less')?.disabled) return;
               e.preventDefault();
               handleGuess('less');
             }
@@ -616,7 +633,9 @@ FootyUI.bootGamePermalink(
         }
       );
 
-      setControlsDisabled(false);
+      const isOpponentTurn =
+        typeof window !== 'undefined' && window.FootyPassAndPlay?.isLocalPlayersTurn?.() === false;
+      setControlsDisabled(isOpponentTurn);
 
       if (
         animateSlide &&
@@ -643,6 +662,13 @@ FootyUI.bootGamePermalink(
     }
 
     function handleGuess(choice) {
+      const isReplaying = Boolean(
+        typeof window !== 'undefined' && window.FootyPassAndPlay?.isReplayingRemoteMove?.()
+      );
+      if (isReplaying && isRevealing) {
+        clearRevealTimer();
+        isRevealing = false;
+      }
       if (gameOver || isRevealing || currentRoundIdx >= totalRounds) return;
       const anchor = chain[currentRoundIdx];
       const challenger = chain[currentRoundIdx + 1];
@@ -765,6 +791,17 @@ FootyUI.bootGamePermalink(
       }
 
       clearRevealTimer();
+      if (isReplaying) {
+        isRevealing = false;
+        if (!outOfLives && !completedAll) {
+          currentRoundIdx += 1;
+          renderState(false);
+        } else if (completedAll) {
+          currentRoundIdx = totalRounds;
+          renderState(false);
+        }
+        return;
+      }
       if (outOfLives || completedAll) {
         const delayMs = prefersReducedMotion() ? 150 : 900;
         revealTimerId = setTimeout(() => {
@@ -780,7 +817,10 @@ FootyUI.bootGamePermalink(
           revealTimerId = null;
           isRevealing = false;
           renderState(true);
-          if (FootyEngineKit.isPassAndPlayActive() && !gameOver) {
+          const isOpponentTurn =
+            typeof window !== 'undefined' &&
+            window.FootyPassAndPlay?.isLocalPlayersTurn?.() === false;
+          if (FootyEngineKit.isPassAndPlayActive() && !gameOver && !isOpponentTurn) {
             FootyEngineKit.startTurnTimer?.();
           }
         }, delayMs);

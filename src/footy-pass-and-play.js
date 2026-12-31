@@ -2755,7 +2755,7 @@ function syncRemoteControlLocks() {
 
   if (typeof document.querySelectorAll === 'function') {
     const hintAndRevealBtns = document.querySelectorAll(
-      '[id^="hint-btn-"], [id^="reveal-btn-"], #hint-btn, #reveal-btn, [data-hint-btn], .fa-hint-btn'
+      '[id^="hint-btn-"], [id^="reveal-btn-"], #hint-btn, #reveal-btn, #skip-clue-btn, #skip-step-btn, #skip-btn, [data-hint-btn], .fa-hint-btn'
     );
     hintAndRevealBtns.forEach((btn) => {
       if (!btn) return;
@@ -2894,12 +2894,27 @@ async function replaySingleRemoteMove(move) {
   if (!move || typeof document === 'undefined') return;
   if (move.kind !== 'guess' && move.kind !== 'reveal') return;
   const guessText = String(move.guessText || '').trim();
+  if (move.kind === 'reveal') {
+    if (typeof activeAdapter?.replayReveal === 'function') {
+      isReplayingRemoteMove = true;
+      if (matchState) matchState.activeIndex = Number(move.playerIndex) || 0;
+      try {
+        await activeAdapter.replayReveal(move);
+      } finally {
+        isReplayingRemoteMove = false;
+        pendingReplayResolve = null;
+      }
+      return;
+    }
+    if (!guessText) return;
+  }
   if (!guessText) return;
   if (
     move.kind === 'guess' &&
     !move.isCorrect &&
     matchState?.gameId !== 'club_connect' &&
-    matchState?.gameId !== 'more_or_less'
+    matchState?.gameId !== 'more_or_less' &&
+    matchState?.gameId !== 'played_with'
   ) {
     return;
   }
@@ -6128,6 +6143,7 @@ global.FootyPassAndPlay = {
   joinLiveRoom,
   isLiveRoomActive,
   isLocalPlayersTurn,
+  isReplayingRemoteMove: () => isReplayingRemoteMove,
   getLiveRoomState: () => (liveRoomState ? { ...liveRoomState } : null),
   normalizeRoomCode,
   formatRoomCode,

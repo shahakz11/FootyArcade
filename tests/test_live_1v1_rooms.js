@@ -253,11 +253,20 @@ function createClientSandbox({ fetchImpl, search = '', pathname = '/games/top_tr
   submitBtn.id = 'submit-btn';
   const hintBtn = createFakeElement('button');
   hintBtn.id = 'hint-btn';
+  const skipClueBtn = createFakeElement('button');
+  skipClueBtn.id = 'skip-clue-btn';
+  const skipStepBtn = createFakeElement('button');
+  skipStepBtn.id = 'skip-step-btn';
+  const skipBtn = createFakeElement('button');
+  skipBtn.id = 'skip-btn';
   const pnpBtn = createFakeElement('button');
   pnpBtn.id = 'pnp-trigger-btn';
   main.appendChild(guessInput);
   main.appendChild(submitBtn);
   main.appendChild(hintBtn);
+  main.appendChild(skipClueBtn);
+  main.appendChild(skipStepBtn);
+  main.appendChild(skipBtn);
   body.appendChild(pnpBtn);
   body.appendChild(main);
 
@@ -288,7 +297,14 @@ function createClientSandbox({ fetchImpl, search = '', pathname = '/games/top_tr
       if (sel.startsWith('#')) return findById(body, sel.slice(1));
       return null;
     },
-    querySelectorAll: (sel) => (String(sel || '').includes('#hint-btn') ? [hintBtn] : []),
+    querySelectorAll: (sel) => {
+      const s = String(sel || '');
+      const matched = [];
+      for (const btn of [hintBtn, skipClueBtn, skipStepBtn, skipBtn]) {
+        if (s.includes(`#${btn.id}`)) matched.push(btn);
+      }
+      return matched;
+    },
     addEventListener(evt, fn) {
       if (!docListeners[evt]) docListeners[evt] = [];
       docListeners[evt].push(fn);
@@ -375,6 +391,9 @@ function createClientSandbox({ fetchImpl, search = '', pathname = '/games/top_tr
     guessInput,
     submitBtn,
     hintBtn,
+    skipClueBtn,
+    skipStepBtn,
+    skipBtn,
     toasts,
     scheduledTimeouts,
     setVisibility(state) {
@@ -795,6 +814,288 @@ test('Client: polling pauses when tab is hidden and backs off on HTTP 429', asyn
   assert.strictEqual(env.sandbox.FootyPassAndPlay.getLiveRoomState().pollBackoffMs, 8000);
 
   env.sandbox.FootyPassAndPlay.stopLivePolling();
+});
+
+test('Client: syncRemoteControlLocks disables skip buttons during opponent turn and restores prior disabled state', async () => {
+  const gas = createGasSandbox();
+  const fetchImpl = async (url, init = {}) => {
+    if ((init.method || 'GET').toUpperCase() === 'POST') {
+      const data = gas.post(JSON.parse(init.body));
+      return { ok: true, status: 200, json: async () => data };
+    }
+    const params = {};
+    new URL(url).searchParams.forEach((v, k) => {
+      params[k] = v;
+    });
+    const data = gas.get(params);
+    return { ok: true, status: 200, json: async () => data };
+  };
+
+  const env = createClientSandbox({ fetchImpl, pathname: '/games/played_with.html' });
+  env.skipClueBtn.disabled = false;
+  env.skipStepBtn.disabled = true; // pre-existing disabled state must be preserved
+  env.skipBtn.disabled = false;
+
+  const adapter = {
+    gameId: 'played_with',
+    initialLives: 5,
+    getPuzzleNum: () => 12,
+    resetBoardForMatch() {},
+    replayReveal() {},
+  };
+  env.sandbox.FootyPassAndPlay.openSetup(adapter, { initialTab: 'live' });
+  const createRes = await env.sandbox.FootyPassAndPlay.createLiveRoom({ playerName: 'Host' });
+  const code = createRes.room.code;
+
+  gas.post({
+    type: 'join_live_room',
+    code,
+    participantId: 'oc_p2_skip_locks',
+    playerName: 'Guest',
+  });
+  await env.sandbox.FootyPassAndPlay.pollLiveRoomOnce();
+  assert.strictEqual(env.sandbox.FootyPassAndPlay.isLocalPlayersTurn(), true);
+  assert.strictEqual(env.skipClueBtn.disabled, false);
+  assert.strictEqual(env.skipStepBtn.disabled, true);
+  assert.strictEqual(env.skipBtn.disabled, false);
+
+  // Local player submits a guess -> opponent's turn -> all skip buttons lock
+  env.sandbox.FootyPassAndPlay.onGuessResult({
+    isCorrect: false,
+    guess: 'Wrong Player',
+    boardExhausted: false,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.strictEqual(env.sandbox.FootyPassAndPlay.isLocalPlayersTurn(), false);
+  assert.strictEqual(env.skipClueBtn.disabled, true);
+  assert.strictEqual(env.skipStepBtn.disabled, true);
+  assert.strictEqual(env.skipBtn.disabled, true);
+
+  // Opponent reveals a clue -> turn returns to local player -> prior disabled states restored
+  const snap = gas.get({ action: 'get_live_room', code, participantId: 'oc_p2_skip_locks' });
+  gas.post({
+    type: 'submit_live_turn',
+    code,
+    participantId: 'oc_p2_skip_locks',
+    expectedTurnVersion: snap.room.turnVersion,
+    kind: 'reveal',
+    deductLife: false,
+    slotIds: ['1'],
+    guessText: '',
+    boardExhausted: false,
+  });
+  await env.sandbox.FootyPassAndPlay.pollLiveRoomOnce();
+  assert.strictEqual(env.sandbox.FootyPassAndPlay.isLocalPlayersTurn(), true);
+  assert.strictEqual(env.skipClueBtn.disabled, false);
+  assert.strictEqual(
+    env.skipStepBtn.disabled,
+    true,
+    'Previously disabled skip button must stay disabled when local turn resumes'
+  );
+  assert.strictEqual(env.skipBtn.disabled, false);
+
+  env.sandbox.FootyPassAndPlay.stopLivePolling();
+});
+
+test('Client: replaySingleRemoteMove routes empty and named reveals to activeAdapter.replayReveal without #guess-input submission', async () => {
+  const gas = createGasSandbox();
+  const fetchImpl = async (url, init = {}) => {
+    if ((init.method || 'GET').toUpperCase() === 'POST') {
+      const data = gas.post(JSON.parse(init.body));
+      return { ok: true, status: 200, json: async () => data };
+    }
+    const params = {};
+    new URL(url).searchParams.forEach((v, k) => {
+      params[k] = v;
+    });
+    const data = gas.get(params);
+    return { ok: true, status: 200, json: async () => data };
+  };
+
+  const env = createClientSandbox({ fetchImpl, pathname: '/games/this_and_that.html' });
+  const replayedReveals = [];
+  let submitClicks = 0;
+  let replayFlagDuringHook = false;
+  env.submitBtn.addEventListener('click', () => {
+    submitClicks += 1;
+  });
+
+  const adapter = {
+    gameId: 'this_and_that',
+    initialLives: 5,
+    getPuzzleNum: () => 8,
+    resetBoardForMatch() {},
+    replayReveal(mv) {
+      replayFlagDuringHook = env.sandbox.FootyPassAndPlay.isReplayingRemoteMove();
+      replayedReveals.push(mv);
+    },
+  };
+  env.sandbox.FootyPassAndPlay.openSetup(adapter, { initialTab: 'live' });
+  const createRes = await env.sandbox.FootyPassAndPlay.createLiveRoom({ playerName: 'P1' });
+  const code = createRes.room.code;
+
+  gas.post({
+    type: 'join_live_room',
+    code,
+    participantId: 'oc_p2_reveal_test',
+    playerName: 'P2',
+  });
+  await env.sandbox.FootyPassAndPlay.pollLiveRoomOnce();
+
+  // P1 makes a wrong guess so turn passes to P2
+  env.sandbox.FootyPassAndPlay.onGuessResult({ isCorrect: false, guess: 'Miss' });
+  await new Promise((r) => setTimeout(r, 20));
+
+  // P2 submits a reveal with empty guessText (passport_fc/played_with/etc. style)
+  let snap = gas.get({ action: 'get_live_room', code, participantId: 'oc_p2_reveal_test' });
+  gas.post({
+    type: 'submit_live_turn',
+    code,
+    participantId: 'oc_p2_reveal_test',
+    expectedTurnVersion: snap.room.turnVersion,
+    kind: 'reveal',
+    deductLife: false,
+    slotIds: ['0'],
+    guessText: '',
+    boardExhausted: false,
+  });
+  await env.sandbox.FootyPassAndPlay.pollLiveRoomOnce();
+  assert.strictEqual(replayedReveals.length, 1, 'Empty-guessText reveal must invoke replayReveal');
+  assert.deepStrictEqual(replayedReveals[0].slotIds, ['0']);
+  assert.strictEqual(replayFlagDuringHook, true, 'isReplayingRemoteMove() must be true in hook');
+  assert.strictEqual(
+    env.sandbox.FootyPassAndPlay.isReplayingRemoteMove(),
+    false,
+    'isReplayingRemoteMove() must reset to false after replay'
+  );
+  assert.strictEqual(submitClicks, 0, 'Reveal must never submit through #submit-btn');
+
+  // P1 makes another wrong guess, then P2 submits a this_and_that reveal with guessText + slotId
+  env.sandbox.FootyPassAndPlay.onGuessResult({ isCorrect: false, guess: 'Miss 2' });
+  await new Promise((r) => setTimeout(r, 20));
+  snap = gas.get({ action: 'get_live_room', code, participantId: 'oc_p2_reveal_test' });
+  gas.post({
+    type: 'submit_live_turn',
+    code,
+    participantId: 'oc_p2_reveal_test',
+    expectedTurnVersion: snap.room.turnVersion,
+    kind: 'reveal',
+    deductLife: true,
+    slotIds: ['2'],
+    guessText: 'Kylian Mbappe',
+    boardExhausted: false,
+  });
+  await env.sandbox.FootyPassAndPlay.pollLiveRoomOnce();
+  assert.strictEqual(
+    replayedReveals.length,
+    2,
+    'this_and_that reveal with guessText must invoke replayReveal'
+  );
+  assert.strictEqual(replayedReveals[1].guessText, 'Kylian Mbappe');
+  assert.deepStrictEqual(replayedReveals[1].slotIds, ['2']);
+  assert.strictEqual(
+    submitClicks,
+    0,
+    'this_and_that reveal must not replay as a correct guess via #submit-btn'
+  );
+
+  env.sandbox.FootyPassAndPlay.stopLivePolling();
+});
+
+test('Client: replaySingleRemoteMove replays played_with wrong guesses through #guess-input/#submit-btn', async () => {
+  const gas = createGasSandbox();
+  const fetchImpl = async (url, init = {}) => {
+    if ((init.method || 'GET').toUpperCase() === 'POST') {
+      const data = gas.post(JSON.parse(init.body));
+      return { ok: true, status: 200, json: async () => data };
+    }
+    const params = {};
+    new URL(url).searchParams.forEach((v, k) => {
+      params[k] = v;
+    });
+    const data = gas.get(params);
+    return { ok: true, status: 200, json: async () => data };
+  };
+
+  const env = createClientSandbox({ fetchImpl, pathname: '/games/played_with.html' });
+  const replayedGuesses = [];
+  env.submitBtn.addEventListener('click', () => {
+    assert.strictEqual(env.sandbox.FootyPassAndPlay.isReplayingRemoteMove(), true);
+    replayedGuesses.push(env.guessInput.value);
+    env.sandbox.FootyPassAndPlay.onGuessResult({
+      isCorrect: false,
+      guess: env.guessInput.value,
+      boardExhausted: false,
+    });
+  });
+
+  const adapter = {
+    gameId: 'played_with',
+    initialLives: 5,
+    getPuzzleNum: () => 19,
+    resetBoardForMatch() {},
+    replayReveal() {},
+  };
+  env.sandbox.FootyPassAndPlay.openSetup(adapter, { initialTab: 'live' });
+  const createRes = await env.sandbox.FootyPassAndPlay.createLiveRoom({ playerName: 'P1' });
+  const code = createRes.room.code;
+
+  gas.post({
+    type: 'join_live_room',
+    code,
+    participantId: 'oc_p2_played_with',
+    playerName: 'P2',
+  });
+  await env.sandbox.FootyPassAndPlay.pollLiveRoomOnce();
+
+  // P1 submits wrong guess -> turn passes to P2
+  env.sandbox.FootyPassAndPlay.onGuessResult({ isCorrect: false, guess: 'Toni Kroos' });
+  await new Promise((r) => setTimeout(r, 20));
+
+  // P2 submits wrong guess -> P1 polls and must replay P2's wrong guess to unlock clue
+  const snap = gas.get({ action: 'get_live_room', code, participantId: 'oc_p2_played_with' });
+  gas.post({
+    type: 'submit_live_turn',
+    code,
+    participantId: 'oc_p2_played_with',
+    expectedTurnVersion: snap.room.turnVersion,
+    kind: 'guess',
+    isCorrect: false,
+    points: 0,
+    slotIds: [],
+    guessText: 'Luka Modric',
+    boardExhausted: false,
+  });
+  await env.sandbox.FootyPassAndPlay.pollLiveRoomOnce();
+
+  assert.deepStrictEqual(
+    replayedGuesses,
+    ['Luka Modric'],
+    'played_with wrong guess must be replayed on remote board'
+  );
+  assert.strictEqual(env.sandbox.FootyPassAndPlay.isReplayingRemoteMove(), false);
+
+  env.sandbox.FootyPassAndPlay.stopLivePolling();
+});
+
+test('Engines: all six reveal-capable engines register replayReveal on pnpAdapter', () => {
+  const engines = [
+    'src/engines/passport_fc.js',
+    'src/engines/played_with.js',
+    'src/engines/player_chain.js',
+    'src/engines/teammates.js',
+    'src/engines/transfer_destination.js',
+    'src/engines/this_and_that.js',
+  ];
+  for (const rel of engines) {
+    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.ok(src.includes('function replayReveal(move)'), `${rel} missing replayReveal(move)`);
+    assert.match(
+      src,
+      /const pnpAdapter = \{[\s\S]*?\breplayReveal\b[\s\S]*?\};/,
+      `${rel} missing replayReveal in pnpAdapter`
+    );
+  }
 });
 
 test('Landing pages: EN & ES Pass & Play and Online Challenge hubs include Live 1v1 Room tab and room-code join bar', () => {
