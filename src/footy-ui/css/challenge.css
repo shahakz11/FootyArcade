@@ -1075,3 +1075,74 @@
   outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
   outline-offset: 2px;
 }
+
+/* ── Open Challenge Series Rivalry Strip ──────────────────── */
+.fa-oc-series-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-bottom: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 0.875rem;
+  background: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.08);
+  border: 1px solid rgba(var(--fa-accent-rgb, 4, 120, 87), 0.28);
+}
+.fa-oc-series-head {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--fa-font-mono, ui-monospace, monospace);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgb(var(--fa-accent-rgb, 4, 120, 87));
+}
+.fa-oc-series-icon {
+  flex-shrink: 0;
+  color: rgb(var(--fa-accent-rgb, 4, 120, 87));
+}
+.fa-oc-series-tallies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.fa-oc-series-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.6rem;
+  border-radius: 9999px;
+  background: var(--fa-surface-bg, #ffffff);
+  border: 1px solid var(--fa-border-default, rgba(15, 23, 42, 0.14));
+  font-size: 0.78rem;
+  line-height: 1.25;
+  color: var(--fa-text-strong, #0f172a);
+  max-width: 100%;
+}
+.fa-oc-series-pill.is-me {
+  border-color: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.55);
+  background: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.12);
+}
+.fa-oc-series-name {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 130px;
+}
+.fa-oc-series-wdl {
+  font-family: var(--fa-font-mono, ui-monospace, monospace);
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--fa-accent-rgb, 4, 120, 87));
+}
+:root[data-theme='dark'] .fa-oc-series-strip {
+  background: rgba(var(--fa-accent-rgb, 52, 211, 153), 0.12);
+  border-color: rgba(var(--fa-accent-rgb, 52, 211, 153), 0.35);
+}
+:root[data-theme='dark'] .fa-oc-series-pill {
+  background: rgba(15, 23, 42, 0.65);
+  border-color: rgba(255, 255, 255, 0.14);
+}
