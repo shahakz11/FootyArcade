@@ -1,4 +1,9 @@
+import { safeFetch } from './safe_fetch.mjs';
+
 const YT_API_BASE = 'https://www.googleapis.com/youtube/v3';
+const YOUTUBE_TIMEDTEXT_ALLOWED_HOSTS = ['www.youtube.com', '*.youtube.com'];
+const YOUTUBE_TIMEDTEXT_ALLOWED_PATHS = ['/api/timedtext'];
+const YOUTUBE_FETCH_TIMEOUT_MS = 15_000;
 
 let cachedOAuthToken = { accessToken: '', expiresAtMs: 0 };
 
@@ -377,7 +382,11 @@ export async function getVideoDetailsAndComments(
   };
 }
 
-export async function getYouTubeTranscript({ videoRef, lang = 'en' }, fetchImpl = fetch) {
+export async function getYouTubeTranscript(
+  { videoRef, lang = 'en' },
+  fetchImpl = fetch,
+  { lookupImpl, timeoutMs = YOUTUBE_FETCH_TIMEOUT_MS } = {}
+) {
   const videoId = extractYouTubeVideoId(videoRef);
   if (!videoId) {
     throw new Error(`Could not extract a YouTube video ID from "${videoRef}".`);
@@ -388,6 +397,7 @@ export async function getYouTubeTranscript({ videoRef, lang = 'en' }, fetchImpl 
       'Accept-Language': `${lang},en;q=0.9`,
       'User-Agent': 'Mozilla/5.0 (compatible; PlaymakerSocialMCP/1.0)',
     },
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!watchRes.ok) {
     throw new Error(`Failed to fetch YouTube watch page (HTTP ${watchRes.status}).`);
@@ -434,8 +444,17 @@ export async function getYouTubeTranscript({ videoRef, lang = 'en' }, fetchImpl 
     };
   }
 
-  const capRes = await fetchImpl(chosen.baseUrl);
+  const capRes = await safeFetch(chosen.baseUrl, {
+    allowedHosts: YOUTUBE_TIMEDTEXT_ALLOWED_HOSTS,
+    allowedPathnames: YOUTUBE_TIMEDTEXT_ALLOWED_PATHS,
+    label: 'YouTube caption track URL',
+    maxRedirects: 3,
+    timeoutMs,
+    fetchImpl,
+    ...(lookupImpl ? { lookupImpl } : {}),
+  });
   if (!capRes.ok) {
+    await capRes.body?.cancel?.().catch(() => {});
     throw new Error(`Failed to fetch caption track (HTTP ${capRes.status}).`);
   }
   const xml = await capRes.text();
