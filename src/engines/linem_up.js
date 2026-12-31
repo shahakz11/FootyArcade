@@ -36,23 +36,22 @@ FootyUI.bootGamePermalink(
             away_lineup: [],
             total_missing: 6,
           },
-    embeddedPuzzleNum:
-      typeof PUZZLE_NUMBER !== 'undefined'
-        ? PUZZLE_NUMBER
-        : typeof DAILY_LINEMUP_GAME !== 'undefined' &&
-            DAILY_LINEMUP_GAME &&
-            DAILY_LINEMUP_GAME.game_day
-          ? DAILY_LINEMUP_GAME.game_day
-          : 1,
-    embeddedPuzzleId: typeof PUZZLE_ID !== 'undefined' ? PUZZLE_ID : undefined,
-    embeddedIsBackInTime: typeof IS_BACK_IN_TIME !== 'undefined' ? IS_BACK_IN_TIME : false,
-    embeddedDayOffset: typeof DAY_OFFSET !== 'undefined' ? DAY_OFFSET : 0,
-    maxBackDays: typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7,
+    ...(typeof PUZZLE_NUMBER === 'undefined' &&
+    typeof DAILY_LINEMUP_GAME !== 'undefined' &&
+    DAILY_LINEMUP_GAME &&
+    DAILY_LINEMUP_GAME.game_day
+      ? { embeddedPuzzleNum: DAILY_LINEMUP_GAME.game_day }
+      : {}),
   },
-  ({ gameData: initialPuzzleData, puzzleNum: initialPuzzleNum, isBackInTime, dayOffset }) => {
+  ({
+    gameData: initialPuzzleData,
+    puzzleNum: initialPuzzleNum,
+    isBackInTime,
+    dayOffset,
+    maxBackDays = 7,
+  }) => {
     let puzzleData = initialPuzzleData;
     let puzzleNum = initialPuzzleNum;
-    const maxBackDays = typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7;
 
     // Game State
     let livesCtrl;
@@ -202,10 +201,7 @@ FootyUI.bootGamePermalink(
       initFootyUI();
       renderMatchHeader();
       renderPitchBoards();
-      const played = checkAlreadyPlayed();
-      if (!played) {
-        restoreInProgressState();
-      }
+      persistence.hydrate();
     });
 
     function initFootyUI() {
@@ -409,9 +405,9 @@ FootyUI.bootGamePermalink(
       puzzleData = initialPuzzleData;
       puzzleNum = initialPuzzleNum;
       resetBoardForMatch();
-      const played = checkAlreadyPlayed();
+      const played = persistence.checkPlayed();
       if (!played) {
-        restoreInProgressState();
+        persistence.restore();
       }
     }
 
@@ -919,7 +915,7 @@ FootyUI.bootGamePermalink(
             : p.zone || '';
         FootyUI.toast(`💡 ${hintLabel}: ${p.flag || ''} ${hintNat} · ${hintPos}`, 'info');
       }
-      saveGameProgress();
+      persistence.save();
     };
 
     async function handleGuessSubmit(selectedPlayer = null) {
@@ -1117,7 +1113,7 @@ FootyUI.bootGamePermalink(
         );
         FootyUI.toast(msg, 'success');
 
-        saveGameProgress();
+        persistence.save();
 
         // Check Win condition
         if (boardExhausted || pnpRes?.ended) {
@@ -1288,7 +1284,7 @@ FootyUI.bootGamePermalink(
         guess: guessName,
         canVar: false,
       });
-      saveGameProgress();
+      persistence.save();
     }
 
     function updateCounters() {
@@ -1546,18 +1542,6 @@ FootyUI.bootGamePermalink(
       );
 
       showResultModal(isFullWin, finalOutcome, false, null, Boolean(isSurrender));
-    }
-
-    function saveGameProgress() {
-      return persistence.save();
-    }
-
-    function checkAlreadyPlayed() {
-      return persistence.checkPlayed();
-    }
-
-    function restoreInProgressState() {
-      return persistence.restore();
     }
   }
 );
