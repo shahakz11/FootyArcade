@@ -2775,6 +2775,61 @@ function _renderDashboardView(card, challenge, opts = {}) {
       ? `<div class="fa-oc-returning-note">${escapeStatsHtml(_ocT('oc_returning_notice', `Welcome back, ${myEntry.playerName}! Your result is already recorded on this leaderboard.`, `¡Bienvenido de nuevo, ${myEntry.playerName}! Tu resultado ya está guardado en esta clasificación.`, { name: myEntry.playerName }))}</div>`
       : '';
 
+  const seriesSummary =
+    challenge.seriesSummary && typeof challenge.seriesSummary === 'object'
+      ? challenge.seriesSummary
+      : null;
+  const showSeriesBanner = Boolean(
+    seriesSummary &&
+    (Number(seriesSummary.totalRounds) >= 2 ||
+      Number(seriesSummary.roundNumber) >= 2 ||
+      Number(seriesSummary.completedRounds) >= 1)
+  );
+  const seriesRoundNum = Math.max(
+    1,
+    Number(seriesSummary?.roundNumber) || Number(seriesSummary?.totalRounds) || 1
+  );
+  const seriesParticipants = Array.isArray(seriesSummary?.participants)
+    ? seriesSummary.participants
+    : [];
+  let seriesBannerHtml = '';
+  if (showSeriesBanner) {
+    const seriesRoundLabel = _ocT(
+      'oc_series_round_label',
+      `Series (Round ${seriesRoundNum})`,
+      `Serie (Ronda ${seriesRoundNum})`,
+      { round: seriesRoundNum }
+    );
+    const seriesAria = _ocT('oc_series_aria', 'Series rivalry scoreboard', 'Marcador de la serie');
+    const pillsHtml = seriesParticipants
+      .slice(0, 4)
+      .map((p) => {
+        const w = Number(p.wins) || 0;
+        const d = Number(p.draws) || 0;
+        const l = Number(p.losses) || 0;
+        const wdl = _ocT('oc_series_wdl_short', `${w}W-${d}D-${l}L`, `${w}V-${d}E-${l}D`, {
+          w,
+          d,
+          l,
+        });
+        return (
+          `<span class="fa-oc-series-pill${p.isMe ? ' is-me' : ''}">` +
+          `<span class="fa-oc-series-name">${escapeStatsHtml(p.playerName || 'Player')}</span>` +
+          `<span class="fa-oc-series-wdl">${escapeStatsHtml(wdl)}</span>` +
+          `</span>`
+        );
+      })
+      .join('');
+    seriesBannerHtml =
+      `<div id="fa-oc-series-strip" class="fa-oc-series-strip" role="region" aria-label="${escapeStatsHtml(seriesAria)}">` +
+      `<div class="fa-oc-series-head">` +
+      `${faIconSvg(ICON_EMOJI_EVENTS, 15, 'fa-oc-series-icon')}` +
+      `<span class="fa-oc-series-label">${escapeStatsHtml(seriesRoundLabel)}</span>` +
+      `</div>` +
+      (pillsHtml ? `<div class="fa-oc-series-tallies">${pillsHtml}</div>` : '') +
+      `</div>`;
+  }
+
   const needsPlayCta =
     !myEntry &&
     ranked.length > 0 &&
@@ -2838,6 +2893,7 @@ function _renderDashboardView(card, challenge, opts = {}) {
     sub,
     syncNoticeHtml +
       returningBanner +
+      seriesBannerHtml +
       `<div class="fa-oc-summary-strip">` +
       `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${totalPlayers}</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_ocT('oc_stat_players', 'Players', 'Jugadores'))}</span></div>` +
       `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${solvedPct}%</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_ocT('oc_stat_solved', 'Solved', 'Resueltos'))}</span></div>` +
@@ -2892,6 +2948,7 @@ function _renderDashboardView(card, challenge, opts = {}) {
           challenge,
           ranked,
           myParticipantId,
+          seriesSummary: showSeriesBanner ? seriesSummary : null,
           shareUrl: imageShareUrl,
           shareSurface: 'oc_dashboard',
         })
@@ -2927,7 +2984,7 @@ function _renderDashboardView(card, challenge, opts = {}) {
       const numVal = Number(challenge.puzzleNum);
       const hasValidNum = Number.isInteger(numVal) && numVal > 0;
       const gameLabel = hasValidNum ? `${gameName} #${numVal}` : gameName;
-      const msg = _ocT(
+      let msg = _ocT(
         hasValidNum ? 'oc_share_wa_text' : 'oc_share_wa_text_no_num',
         `⚽ Join my Playmaker Open Challenge (${gameLabel})! Play the exact same puzzle and see where you rank: ${waShareUrl}`,
         `⚽ ¡Únete a mi Reto Abierto de Playmaker (${gameLabel})! Juega el mismo reto y mira tu puesto: ${waShareUrl}`,
@@ -2935,6 +2992,33 @@ function _renderDashboardView(card, challenge, opts = {}) {
           ? { game: gameName, num: numVal, url: waShareUrl }
           : { game: gameName, url: waShareUrl }
       );
+      if (showSeriesBanner && seriesParticipants.length > 0) {
+        let tallyStr;
+        if (seriesParticipants.length === 2) {
+          const [p1, p2] = seriesParticipants;
+          const d = Number(p1.draws) || 0;
+          const drawSuffix =
+            d > 0 ? ` (${_ocT('oc_series_draws_short', `${d}D`, `${d}E`, { d })})` : '';
+          tallyStr = `${p1.playerName} ${Number(p1.wins) || 0}-${Number(p2.wins) || 0} ${p2.playerName}${drawSuffix}`;
+        } else {
+          tallyStr = seriesParticipants
+            .slice(0, 3)
+            .map((p) => {
+              const w = Number(p.wins) || 0;
+              const d = Number(p.draws) || 0;
+              const l = Number(p.losses) || 0;
+              return `${p.playerName} ${_ocT('oc_series_wdl_short', `${w}W-${d}D-${l}L`, `${w}V-${d}E-${l}D`, { w, d, l })}`;
+            })
+            .join(' · ');
+        }
+        const seriesLine = _ocT(
+          'oc_series_share_line',
+          `🏆 Series (Round ${seriesRoundNum}): ${tallyStr}`,
+          `🏆 Serie (Ronda ${seriesRoundNum}): ${tallyStr}`,
+          { round: seriesRoundNum, tally: tallyStr }
+        );
+        msg = `${seriesLine}\n${msg}`;
+      }
       window.open?.(
         `https://wa.me/?text=${encodeURIComponent(msg)}`,
         '_blank',
