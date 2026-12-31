@@ -1114,7 +1114,14 @@ class TestMatchdayHooksAllSixModes(unittest.IsolatedAsyncioTestCase):
                 ig_cap = cap["ig"]
                 tt_cap = cap["tt"]
 
-                self.assertTrue(yt_title.startswith("⚔️ EL CLASICO SPECIAL!"))
+                if game_id in ("player_chain", "passport_fc"):
+                    self.assertTrue(
+                        yt_title.startswith("⚔️ MATCHDAY: "),
+                        f"Expected compact badge for long {game_id} title, got: {yt_title!r}",
+                    )
+                    self.assertNotIn("...", yt_title)
+                else:
+                    self.assertTrue(yt_title.startswith("⚔️ EL CLASICO SPECIAL!"))
                 self.assertLessEqual(len(yt_title), 100)
                 self.assertTrue(yt_title.endswith("#Shorts"))
                 self.assertIn("Real Madrid vs FC Barcelona", yt_desc)
@@ -1594,6 +1601,243 @@ class TestFiveModeCronParityAndLocalization(unittest.IsolatedAsyncioTestCase):
         pc_cap_es = rugc.generate_social_copy(pc_country, lang="es")
         self.assertIn("Nombra UN jugador de Países Bajos que jugó en Barcelona", pc_cap_es)
         self.assertNotIn("Netherlands", pc_cap_es)
+
+
+class TestMatchdayDateAlignmentAndDayOverrideGating(unittest.IsolatedAsyncioTestCase):
+    """Verifies per-game effective puzzle date resolution, N-2 matchday gating, and --day override gating."""
+
+    def test_resolve_effective_puzzle_date_n_minus_2_vs_same_day(self):
+        import datetime
+        from scripts.upload_daily_shorts import resolve_effective_puzzle_date
+
+        op_date = datetime.date(2026, 12, 30)
+        for delayed_mode in ("played_with", "teammates", "career_flight"):
+            self.assertEqual(
+                resolve_effective_puzzle_date(delayed_mode, op_date),
+                datetime.date(2026, 12, 28),
+            )
+        for same_day_mode in (
+            "this_and_that",
+            "linem_up",
+            "top_transfers",
+            "club_connect",
+            "top_scorers",
+            "player_chain",
+            "passport_fc",
+        ):
+            self.assertEqual(
+                resolve_effective_puzzle_date(same_day_mode, op_date),
+                op_date,
+            )
+
+    async def test_played_with_on_2026_12_30_unmatched_across_yt_ig_tt(self):
+        """Running upload_daily_shorts on 2026-12-30 leaves played_with (game_day=142, Marquinhos) unmatched."""
+        from contextlib import ExitStack
+
+        fake_video = os.path.join(BASE_DIR, "output_shorts", "mock_pw_dec30.mp4")
+        os.makedirs(os.path.dirname(fake_video), exist_ok=True)
+        with open(fake_video, "w") as f:
+            f.write("mock video")
+
+        real_exists = os.path.exists
+        captured = {}
+
+        def fake_yt(**kwargs):
+            captured["yt"] = kwargs
+            return ("vid_pw", "https://youtube.com/shorts/vid_pw")
+
+        def fake_ig(video_path, caption, **kwargs):
+            captured["ig"] = caption
+            return ("ig_pw", "https://instagram.com/reel/ig_pw")
+
+        def fake_tt(**kwargs):
+            captured["tt"] = kwargs["caption"]
+            return ("tt_pw", {"status": "PUBLISH_COMPLETE"})
+
+        try:
+            patches = [
+                patch.dict(os.environ, {"TESTING": "true"}),
+                patch("scripts.upload_daily_shorts.ensure_server_running", return_value=None),
+                patch("scripts.upload_daily_shorts.select_broll_clip", return_value=None),
+                patch(
+                    "scripts.upload_daily_shorts.prepare_youtube_video",
+                    side_effect=lambda p, **k: p,
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.get_channel_info",
+                    return_value=("Playmaker", "UC1"),
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.check_ig_connection",
+                    return_value=("playmaker", "IG1"),
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.check_tt_connection",
+                    return_value={"username": "playmaker", "display_name": "Playmaker"},
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.is_youtube_already_uploaded",
+                    return_value=(False, ""),
+                ),
+                patch("scripts.upload_daily_shorts.is_ig_already_posted", return_value=(False, "")),
+                patch("scripts.upload_daily_shorts.is_tt_already_posted", return_value=(False, "")),
+                patch("scripts.upload_daily_shorts.mark_ig_as_posted"),
+                patch("scripts.upload_daily_shorts.mark_tt_as_posted"),
+                patch("scripts.upload_daily_shorts.upload_short", side_effect=fake_yt),
+                patch("scripts.upload_daily_shorts.upload_reel_now", side_effect=fake_ig),
+                patch("scripts.upload_daily_shorts.upload_tiktok_now", side_effect=fake_tt),
+                patch("render_played_with_short.render_played_with_video", return_value=fake_video),
+                patch(
+                    "os.path.exists",
+                    side_effect=lambda p: (
+                        True if str(p).endswith("tiktok_config.json") else real_exists(p)
+                    ),
+                ),
+            ]
+            with ExitStack() as stack:
+                for p in patches:
+                    stack.enter_context(p)
+                results = await process_all_games(
+                    mode="played_with",
+                    selected_game="played_with",
+                    dry_run=False,
+                    date="2026-12-30",
+                    no_youtube=False,
+                    no_instagram=False,
+                    no_tiktok=False,
+                )
+
+            self.assertEqual(len(results), 1)
+            self.assertEqual(results[0]["yt_status"], "Live Now")
+            self.assertEqual(results[0]["ig_status"], "Live Now")
+            self.assertEqual(results[0]["tt_status"], "Live Now")
+
+            # Must NOT carry Dec 30 Aston Villa vs Liverpool matchday hooks/tags on any platform
+            for payload in (
+                captured["yt"]["title"],
+                captured["yt"]["description"],
+                captured["ig"],
+                captured["tt"],
+            ):
+                self.assertNotIn("PREMIER LEAGUE MATCHDAY SPECIAL", payload)
+                self.assertNotIn("Aston Villa vs Liverpool", payload)
+                self.assertNotIn("#AstonVilla", payload)
+                self.assertNotIn("#Liverpool", payload)
+            self.assertNotIn("AstonVilla", captured["yt"]["tags"])
+            self.assertNotIn("Liverpool", captured["yt"]["tags"])
+        finally:
+            if real_exists(fake_video):
+                os.remove(fake_video)
+
+    async def test_this_and_that_on_2026_12_30_same_day_matches_and_day_override_gates(self):
+        """Same-day This & That on 2026-12-30 applies compact word-safe title; explicit unrelated --day skips matchday context."""
+        from contextlib import ExitStack
+
+        fake_video = os.path.join(BASE_DIR, "output_shorts", "mock_tat_dec30.mp4")
+        os.makedirs(os.path.dirname(fake_video), exist_ok=True)
+        with open(fake_video, "w") as f:
+            f.write("mock video")
+
+        real_exists = os.path.exists
+
+        async def _run_tat(day_override):
+            captured = {}
+
+            async def fake_tat_render(*args, **kwargs):
+                return fake_video
+
+            def fake_yt(**kwargs):
+                captured["yt"] = kwargs
+                return ("vid_tat", "https://youtube.com/shorts/vid_tat")
+
+            def fake_ig(video_path, caption, **kwargs):
+                captured["ig"] = caption
+                return ("ig_tat", "https://instagram.com/reel/ig_tat")
+
+            def fake_tt(**kwargs):
+                captured["tt"] = kwargs["caption"]
+                return ("tt_tat", {"status": "PUBLISH_COMPLETE"})
+
+            patches = [
+                patch.dict(os.environ, {"TESTING": "true"}),
+                patch("scripts.upload_daily_shorts.ensure_server_running", return_value=None),
+                patch(
+                    "scripts.upload_daily_shorts.prepare_youtube_video",
+                    side_effect=lambda p, **k: p,
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.get_channel_info",
+                    return_value=("Playmaker", "UC1"),
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.check_ig_connection",
+                    return_value=("playmaker", "IG1"),
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.check_tt_connection",
+                    return_value={"username": "playmaker", "display_name": "Playmaker"},
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.is_youtube_already_uploaded",
+                    return_value=(False, ""),
+                ),
+                patch("scripts.upload_daily_shorts.is_ig_already_posted", return_value=(False, "")),
+                patch("scripts.upload_daily_shorts.is_tt_already_posted", return_value=(False, "")),
+                patch("scripts.upload_daily_shorts.mark_ig_as_posted"),
+                patch("scripts.upload_daily_shorts.mark_tt_as_posted"),
+                patch("scripts.upload_daily_shorts.upload_short", side_effect=fake_yt),
+                patch("scripts.upload_daily_shorts.upload_reel_now", side_effect=fake_ig),
+                patch("scripts.upload_daily_shorts.upload_tiktok_now", side_effect=fake_tt),
+                patch("render_this_and_that_final_video.render_video", side_effect=fake_tat_render),
+                patch(
+                    "os.path.exists",
+                    side_effect=lambda p: (
+                        True if str(p).endswith("tiktok_config.json") else real_exists(p)
+                    ),
+                ),
+            ]
+            with ExitStack() as stack:
+                for p in patches:
+                    stack.enter_context(p)
+                await process_all_games(
+                    mode="this_and_that",
+                    selected_game="this_and_that",
+                    dry_run=False,
+                    date="2026-12-30",
+                    day=day_override,
+                    no_youtube=False,
+                    no_instagram=False,
+                    no_tiktok=False,
+                )
+            return captured
+
+        try:
+            # 1. Normal same-day run (day=None): matches Dec 30 context and uses compact badge keeping both clubs visible
+            cap_same_day = await _run_tat(day_override=None)
+            yt_title = cap_same_day["yt"]["title"]
+            self.assertLessEqual(len(yt_title), 100)
+            self.assertTrue(yt_title.startswith("⚔️ MATCHDAY: "), yt_title)
+            self.assertIn("Aston Villa", yt_title)
+            self.assertIn("Inter", yt_title)
+            self.assertNotIn("...", yt_title)
+            self.assertIn("Aston Villa vs Liverpool", cap_same_day["yt"]["description"])
+            self.assertIn("PREMIER LEAGUE MATCHDAY SPECIAL", cap_same_day["ig"])
+            self.assertIn("PREMIER LEAGUE MATCHDAY SPECIAL", cap_same_day["tt"])
+
+            # 2. Explicit unrelated --day override (day=1): skips date-based matchday context across all 3 platforms
+            cap_override = await _run_tat(day_override=1)
+            for payload in (
+                cap_override["yt"]["title"],
+                cap_override["yt"]["description"],
+                cap_override["ig"],
+                cap_override["tt"],
+            ):
+                self.assertNotIn("MATCHDAY", payload)
+                self.assertNotIn("Aston Villa vs Liverpool", payload)
+                self.assertNotIn("#AstonVilla", payload)
+        finally:
+            if real_exists(fake_video):
+                os.remove(fake_video)
 
 
 if __name__ == "__main__":
