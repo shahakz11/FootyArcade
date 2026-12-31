@@ -88,18 +88,20 @@ div:has(> #guess-input),
 @media (max-width: 639px) {
   .fa-game-matchday-pill {
     flex-wrap: nowrap;
+    justify-content: flex-start;
     white-space: nowrap;
-    overflow: hidden;
+    overflow-x: auto;
+    scrollbar-width: none;
     gap: 4px;
     padding: 3px 10px;
     max-width: 100%;
     text-align: left;
   }
+  .fa-game-matchday-pill::-webkit-scrollbar {
+    display: none;
+  }
   .fa-game-matchday-pill-hook {
-    flex-shrink: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    flex-shrink: 0;
     font-size: 0.72rem;
     line-height: 1.2;
   }
@@ -107,10 +109,7 @@ div:has(> #guess-input),
     flex-shrink: 0;
   }
   .fa-game-matchday-pill-clash {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    flex-shrink: 0;
     white-space: nowrap;
     font-size: 0.7rem;
   }

@@ -1540,6 +1540,7 @@ footer div:has(> .fa-social-link) {
   }
   .fa-title-stepper-row {
     width: 100%;
+    min-height: 44px;
     flex-direction: row !important;
     flex-wrap: nowrap !important;
     align-items: center;
@@ -1576,15 +1577,7 @@ footer div:has(> .fa-social-link) {
     display: none;
   }
   body:has(#guess-input) section > .fa-game-header-title ~ p {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
+    display: none;
   }
   #active-round-card div:has(> #hint-btn) {
     flex-wrap: nowrap;

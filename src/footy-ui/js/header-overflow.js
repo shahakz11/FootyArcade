@@ -62,6 +62,7 @@ export function toggleHeaderOverflowMenu(btn, header, controls) {
     !el ||
     el.disabled ||
     el.classList?.contains?.('hidden') ||
+    el.style?.display === 'none' ||
     el.getAttribute?.('aria-hidden') === 'true';
 
   const addAction = (label, srcEl, iconFallback) => {
@@ -282,6 +283,7 @@ function mountLivesBarActionsMenu() {
     !el ||
     el.disabled ||
     el.classList?.contains?.('hidden') ||
+    el.style?.display === 'none' ||
     el.getAttribute?.('aria-hidden') === 'true';
 
   const close = (restoreFocus) => {

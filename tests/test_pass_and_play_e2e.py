@@ -1563,8 +1563,28 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                 # Exit to Solo restores #give-up-btn and #pnp-trigger-btn and removes #fa-pnp-hud
                 page.locator("#fa-pnp-exit-btn").click()
                 expect(page.locator("#fa-pnp-hud")).to_be_hidden(timeout=5000)
-                expect(page.locator("#give-up-btn")).to_be_visible(timeout=5000)
-                expect(page.locator("#pnp-trigger-btn")).to_be_visible(timeout=5000)
+                if not is_more_or_less and width < 640:
+                    restored_styles = page.evaluate(
+                        """() => ({
+                            giveUp: document.getElementById('give-up-btn')?.style.display ?? null,
+                            pnp: document.getElementById('pnp-trigger-btn')?.style.display ?? null,
+                        })"""
+                    )
+                    self.assertEqual(
+                        restored_styles,
+                        {"giveUp": "", "pnp": ""},
+                        f"{route} ({width}x{height}): exiting Pass & Play must clear inline display:none on solo buttons",
+                    )
+                    page.locator("#fa-header-more-btn").click()
+                    expect(
+                        page.locator('#fa-header-overflow-menu [data-source-id="give-up-btn"]')
+                    ).to_be_visible(timeout=5000)
+                    expect(
+                        page.locator('#fa-header-overflow-menu [data-source-id="pnp-trigger-btn"]')
+                    ).to_be_visible(timeout=5000)
+                else:
+                    expect(page.locator("#give-up-btn")).to_be_visible(timeout=5000)
+                    expect(page.locator("#pnp-trigger-btn")).to_be_visible(timeout=5000)
 
                 guard.assert_no_errors(
                     context=f"pass_and_play HUD anchor layout ({route} {width}x{height})"
