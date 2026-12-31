@@ -2201,7 +2201,7 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                     "--fa-rarity-pick-bg": "#18110c",
                     "--fa-rarity-pick-text": "#ffcfb3",
                     "--fa-rarity-rarest-bg": "#1d130b",
-                    "--fa-rarity-rarest-border": "#f5793a",
+                    "--fa-rarity-rarest-border": "#fdba74",
                     "--fa-rarity-rarest-text": "#ffcfb3",
                     "--fa-rarity-popular-bg": "#1b1e22",
                     "--fa-rarity-popular-text": "#e5e7eb",
