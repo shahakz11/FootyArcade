@@ -1318,9 +1318,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 .getroot()
                 .findall("sm:url", ns)
             )
-            self.assertEqual(len(core_nodes), 566)
+            self.assertEqual(len(core_nodes), 608)
             self.assertEqual(len(archive_nodes), 3 * len(retained_dates))
-            self.assertEqual(len(url_nodes), 566 + 3 * len(retained_dates))
+            self.assertEqual(len(url_nodes), 608 + 3 * len(retained_dates))
 
             by_loc = {}
             for node in url_nodes:
@@ -1608,7 +1608,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "pt", "respostas", d, "index.html"))
         ]
-        expected_canonical_count = 566 + 3 * len(dated_dirs)
+        expected_canonical_count = 608 + 3 * len(dated_dirs)
         self.assertEqual(
             len(url_nodes),
             expected_canonical_count,
@@ -2062,7 +2062,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "pt", "respostas", d, "index.html"))
         ]
-        self.assertEqual(len(url_nodes), 566 + 3 * len(dated_dirs))
+        self.assertEqual(len(url_nodes), 608 + 3 * len(dated_dirs))
 
         locs = []
         for node in url_nodes:
@@ -2490,8 +2490,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         routes = manifest.get("routes", {})
         self.assertEqual(
             len(routes),
-            524,
-            f"Expected exactly 524 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
+            566,
+            f"Expected exactly 566 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
         )
         self.assertEqual(
             set(routes.keys()),
@@ -2555,7 +2555,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 n.findtext("sm:loc", namespaces=ns): n.findtext("sm:lastmod", namespaces=ns)
                 for n in future_nodes
             }
-            self.assertEqual(len(future_locs), 587)
+            self.assertEqual(len(future_locs), 629)
 
             future_base_dt = date.fromisoformat(future_date)
             future_dated_urls = {}
@@ -2820,7 +2820,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "pt", "respostas", d, "index.html"))
         ]
-        expected_canonical_count = 566 + 3 * len(dated_dirs)
+        expected_canonical_count = 608 + 3 * len(dated_dirs)
         self.assertEqual(
             len(locs),
             expected_canonical_count,
@@ -2969,7 +2969,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         """Enforce 54 canonical League x Mode pages, unique metadata, Transfermarkt tables, and <40% 5-gram overlap."""
         from scripts import build_league_mode_pages
 
-        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 95)
+        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 109)
         self.assertNotIn(
             ("world-cup", "club_connect"),
             build_league_mode_pages.PROMOTED_ROUTE_MAP,
@@ -3039,8 +3039,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                     _visible_main_shingles(content)
                 )
 
-        self.assertEqual(len(seen_titles), 190)
-        self.assertEqual(len(seen_descs), 190)
+        self.assertEqual(len(seen_titles), 218)
+        self.assertEqual(len(seen_descs), 218)
 
         for (lang, game_id), league_map in shingles_by_group.items():
             leagues = sorted(league_map.keys())

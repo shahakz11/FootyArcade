@@ -72,6 +72,7 @@
             background-size: 100% 100%, 24px 24px;
         }
     </style>
+    <!-- GEO:HOME_JSONLD_START -->
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -122,20 +123,34 @@
           "publisher": {
             "@id": "https://playmaker.best/#organization"
           },
-          "description": "Jogue 12 desafios diários grátis de trivia de futebol em português: Top Transferências, Artilheiros, Escalação, Passaporte FC, Jogou Com e Mais ou Menos.",
+          "description": "Jogue grátis 12 modos diários de trivia de futebol no navegador sem cadastro: transferências, escalações, companheiros e artilheiros do Brasileirão, Libertadores e Europa.",
           "datePublished": "2026-06-01",
           "dateModified": "2026-12-31"
         },
         {
           "@type": "WebApplication",
-          "name": "Playmaker PT-BR",
+          "name": "Playmaker",
+          "description": "Jogue grátis 12 modos diários de trivia de futebol no navegador sem cadastro: transferências, escalações, companheiros e artilheiros do Brasileirão, Libertadores e Europa.",
           "url": "https://playmaker.best/pt/",
-          "inLanguage": "pt-BR",
-          "description": "Jogue 12 desafios diários grátis de trivia de futebol em português: Top Transferências, Artilheiros, Escalação, Passaporte FC, Jogou Com e Mais ou Menos.",
           "applicationCategory": "GameApplication",
           "operatingSystem": "Web",
-          "isAccessibleForFree": true,
-          "dateModified": "2026-12-31",
+          "inLanguage": "pt-BR",
+          "image": "https://playmaker.best/assets/logo.png",
+          "screenshot": [
+            "https://playmaker.best/assets/social_share.png",
+            "https://playmaker.best/assets/og/default-pt.png"
+          ],
+          "featureList": [
+            "12 modos diários gratuitos de trivia de futebol em português",
+            "Reinício diário sincronizado às 00:00 UTC",
+            "Arquivo jogável dos últimos 7 dias",
+            "Modo Passa e Joga para 2 jogadores no mesmo aparelho",
+            "Desafio Online com ranking compartilhável ao vivo",
+            "Ligas Privadas de Amigos sem cadastro com códigos de 6 caracteres e links ?league=CODE",
+            "Raridade de Escolha ao vivo por posição com percentuais e níveis de raridade",
+            "Estante de Troféus com 18 medalhas de conquistas em 5 categorias salvas no navegador",
+            "Revisão VAR instantânea baseada em registros verificados do Transfermarkt"
+          ],
           "offers": {
             "@type": "Offer",
             "price": "0",
@@ -144,8 +159,7 @@
         },
         {
           "@type": "ItemList",
-          "@id": "https://playmaker.best/pt/#itemlist",
-          "name": "Jogos Diários de Futebol PT-BR",
+          "name": "Modos de Jogo Diários do Playmaker em Português",
           "numberOfItems": 12,
           "itemListElement": [
             {
@@ -223,26 +237,46 @@
           ]
         },
         {
-          "@type": "BreadcrumbList",
-          "itemListElement": [
-            {
-              "@type": "ListItem",
-              "position": 1,
-              "name": "Início",
-              "item": "https://playmaker.best/pt/"
-            }
-          ],
-          "@id": "https://playmaker.best/pt/#breadcrumb"
-        },
-        {
           "@type": "FAQPage",
           "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "O que é o Playmaker?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Playmaker é um arcade diário gratuito de trivia de futebol no navegador com 12 modos de jogo diários em português. Todos os dias, novos desafios testam seu conhecimento sobre transferências recordes, trajetórias, companheiros, escalações e artilheiros da Europa, Brasileirão Série A e Copa Libertadores."
+              }
+            },
             {
               "@type": "Question",
               "name": "Os jogos diários do Playmaker em português são gratuitos?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Sim. Todos os 12 modos diários em português rodam direto no navegador, 100% grátis e sem cadastro, com novo desafio todos os dias às 00:00 UTC."
+                "text": "Sim. Todos os 12 modos diários em português rodam direto no navegador, 100% grátis e sem cadastro ou download. Todo o seu progresso, pontuações e sequências ficam salvos localmente com privacidade no navegador."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Como se joga Playmaker?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Escolha qualquer um dos 12 desafios diários, digite nomes de jogadores ou clubes no buscador com autocompletar e resolva o tabuleiro antes de ficar sem vidas. Mantenha sua sequência ativa e compartilhe seus resultados com amigos."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "O que é Cadeia de Jogadores?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Cadeia de Jogadores é um quebra-cabeça diário de carreira em que você deduz o Jogador Misterioso do Dia nomeando atletas que conectam passo a passo uma cadeia crescente de clubes, ou garante vitória instantânea se identificar o craque diretamente."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Quando saem novos desafios diários?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Todos os dias às 00:00 UTC os 12 modos de jogo recebem um novo desafio diário. Você também pode jogar os últimos 7 dias pelo arquivo de desafios anteriores."
               }
             },
             {
@@ -250,7 +284,39 @@
               "name": "De onde vêm os dados de transferências, artilheiros e clubes?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Todos os valores em euros (€), carreiras, elencos do Brasileirão Série A e Copa Libertadores são verificados no Transfermarkt até junho de 2026."
+                "text": "Todos os valores de transferências em euros (€), partidas, gols e elencos do Brasileirão Série A, Copa Libertadores e grandes ligas europeias são verificados no Transfermarkt (além de registros oficiais da UEFA, FIFA e ligas nacionais para Escalação), atualizados até junho de 2026 em todos os 12 modos."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Qual é a versão de futebol do Wordle ou Termo?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "O Playmaker oferece desafios diários de futebol no estilo Wordle e Termo com grades de emojis compartilháveis, acompanhamento de sequências, revisão VAR e 12 modos diários cobrindo transferências, trajetórias, companheiros, escalações e artilheiros."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Posso jogar para 2 jogadores ou desafiar amigos?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Sim. O Playmaker inclui o modo Passa e Joga local para 2 jogadores no mesmo aparelho sem cadastro em 12 modos (Top Transferências, Destino da Transferência, Artilheiros, Conexão de Clubes, Cadeia de Jogadores, Jogou Com, Passaporte FC, Isso e Aquilo, Qualquer Um Menos, Escalação, Companheiros e Mais ou Menos) com cronômetro opcional por turno, desempates determinísticos e placar de série, além do Desafio Online com ranking ao vivo para até 200 participantes por link compartilhado."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Como funcionam a Classificação Global e as Referências Diárias da Comunidade?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "A Classificação Global Diária e Semanal combina suas pontuações normalizadas nos 12 jogos diários até o máximo de 1.200 pontos por dia sem criar conta. Ao concluir cada modo, as Referências da Comunidade mostram a taxa global de vitória, a média do dia e seu percentil Top X%."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "O Playmaker tem Ligas Privadas de Amigos, Raridade de Escolha ao vivo e Estante de Troféus?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Sim. Nas Ligas Privadas sem cadastro você cria ou entra em grupos com códigos de 6 caracteres e links ?league=CODE com rankings diários e semanais. A Raridade de Escolha ao vivo exibe o percentual de cada resposta por posição (Unicórnio, Joia Rara, Ídolo Cult, Favorito e Clássico), e a Estante de Troféus salva 18 medalhas de conquistas no navegador em 5 categorias."
               }
             },
             {
@@ -258,7 +324,7 @@
               "name": "Posso alternar entre Português, Inglês e Espanhol?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Sim. Use o seletor EN | ES | PT no topo da página para alternar instantaneamente mantendo sua preferência salva no navegador."
+                "text": "Sim. Use o seletor EN | ES | PT no topo da página para alternar instantaneamente entre os três idiomas mantendo sua preferência salva no navegador."
               }
             }
           ]
@@ -266,6 +332,7 @@
       ]
     }
     </script>
+<!-- GEO:HOME_JSONLD_END -->
 </head>
 <body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
     <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-4 sm:px-6 shadow-[0_4px_30px_rgba(0,0,0,0.8)]">
@@ -329,58 +396,60 @@
             </div>
             <div id="games-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6 min-h-[2160px]">
                 <div class="col-span-2 text-center py-12 text-on-surface-variant" id="games-loading">Carregando desafios...</div>
+                <!-- GEO:HOME_NOSCRIPT_START -->
                 <noscript>
                     <div class="col-span-2 space-y-4">
-                        <a href="/pt/games/top_transfers.html" class="glass-card rounded-2xl p-6 block fa-accent-hover-accent transition-colors">
-                            <h4 class="font-headline text-2xl uppercase italic fa-accent-accent">TOP TRANSFERÊNCIAS</h4>
+                        <a href="/pt/games/top_transfers.html" class="glass-card rounded-2xl p-6 block fa-accent-hover-cyan transition-colors">
+                            <h4 class="font-headline text-2xl uppercase italic fa-accent-cyan">TOP TRANSFERÊNCIAS</h4>
                             <p class="text-on-surface-variant text-sm mt-2">Adivinhe as 10 maiores contratações em euros (€) de um clube ou seleção.</p>
                         </a>
-                        <a href="/pt/games/transfer_destination.html" class="glass-card rounded-2xl p-6 block fa-accent-hover-cyan transition-colors">
-                            <h4 class="font-headline text-2xl uppercase italic fa-accent-cyan">DESTINO DA TRANSFERÊNCIA</h4>
+                        <a href="/pt/games/transfer_destination.html" class="glass-card rounded-2xl p-6 block fa-accent-hover-green transition-colors">
+                            <h4 class="font-headline text-2xl uppercase italic fa-accent-green">DESTINO DA TRANSFERÊNCIA</h4>
                             <p class="text-on-surface-variant text-sm mt-2">Reconstrua a carreira de um craque clube a clube em ordem inversa.</p>
                         </a>
-                        <a href="/pt/games/top_scorers.html" class="glass-card rounded-2xl p-6 block fa-accent-hover-purple transition-colors">
-                            <h4 class="font-headline text-2xl uppercase italic fa-accent-purple">ARTILHEIROS</h4>
+                        <a href="/pt/games/top_scorers.html" class="glass-card rounded-2xl p-6 block fa-accent-hover-amber transition-colors">
+                            <h4 class="font-headline text-2xl uppercase italic fa-accent-amber">ARTILHEIROS</h4>
                             <p class="text-on-surface-variant text-sm mt-2">Nomeie os 10 maiores goleadores das grandes ligas e clubes desde 2012.</p>
                         </a>
-                        <a href="/pt/games/club_connect.html" class="glass-card rounded-2xl p-6 block fa-accent-hover-purple transition-colors">
-                            <h4 class="font-headline text-2xl uppercase italic fa-accent-purple">CONEXÃO DE CLUBES</h4>
+                        <a href="/pt/games/club_connect.html" class="glass-card rounded-2xl p-6 block fa-accent-hover-fuchsia transition-colors">
+                            <h4 class="font-headline text-2xl uppercase italic fa-accent-fuchsia">CONEXÃO DE CLUBES</h4>
                             <p class="text-on-surface-variant text-sm mt-2">5 jogadores, 1 clube misterioso contratou todos. Adivinhe qual clube é.</p>
                         </a>
-                        <a href="/pt/games/player_chain.html" class="glass-card rounded-2xl p-6 block fa-accent-hover-cyan transition-colors">
-                            <h4 class="font-headline text-2xl uppercase italic fa-accent-cyan">CADEIA DE JOGADORES</h4>
+                        <a href="/pt/games/player_chain.html" class="glass-card rounded-2xl p-6 block fa-accent-hover-sky transition-colors">
+                            <h4 class="font-headline text-2xl uppercase italic fa-accent-sky">CADEIA DE JOGADORES</h4>
                             <p class="text-on-surface-variant text-sm mt-2">Adivinhe o Jogador Misterioso conectando uma cadeia crescente de clubes.</p>
                         </a>
-                        <a href="/pt/games/played_with.html" class="glass-card rounded-2xl p-6 block fa-accent-hover-amber transition-colors">
-                            <h4 class="font-headline text-2xl uppercase italic fa-accent-amber">JOGOU COM</h4>
+                        <a href="/pt/games/played_with.html" class="glass-card rounded-2xl p-6 block fa-accent-hover-orange transition-colors">
+                            <h4 class="font-headline text-2xl uppercase italic fa-accent-orange">JOGOU COM</h4>
                             <p class="text-on-surface-variant text-sm mt-2">5 companheiros revelados por jogos juntos. Descubra o craque misterioso.</p>
                         </a>
-                        <a href="/pt/games/passport_fc.html" class="glass-card rounded-2xl p-6 block fa-accent-hover-cyan transition-colors">
-                            <h4 class="font-headline text-2xl uppercase italic fa-accent-cyan">PASSAPORTE FC</h4>
+                        <a href="/pt/games/passport_fc.html" class="glass-card rounded-2xl p-6 block fa-accent-hover-emerald transition-colors">
+                            <h4 class="font-headline text-2xl uppercase italic fa-accent-emerald">PASSAPORTE FC</h4>
                             <p class="text-on-surface-variant text-sm mt-2">Complete 4 níveis de nacionalidades verificadas até O Unicórnio.</p>
                         </a>
                         <a href="/pt/games/this_and_that.html" class="glass-card rounded-2xl p-6 block fa-accent-hover-purple transition-colors">
                             <h4 class="font-headline text-2xl uppercase italic fa-accent-purple">ISSO E AQUILO</h4>
                             <p class="text-on-surface-variant text-sm mt-2">Nomeie todos os jogadores que cumprem ambas as condições na grade diária.</p>
                         </a>
-                        <a href="/pt/games/anyone_but.html" class="glass-card rounded-2xl p-6 block fa-accent-hover-amber transition-colors">
-                            <h4 class="font-headline text-2xl uppercase italic fa-accent-amber">QUALQUER UM MENOS</h4>
+                        <a href="/pt/games/anyone_but.html" class="glass-card rounded-2xl p-6 block fa-accent-hover-pink transition-colors">
+                            <h4 class="font-headline text-2xl uppercase italic fa-accent-pink">QUALQUER UM MENOS</h4>
                             <p class="text-on-surface-variant text-sm mt-2">Trivia inversa: preencha 3 tabelas evitando o craque excluído do dia.</p>
                         </a>
-                        <a href="/pt/games/linem_up.html" class="glass-card rounded-2xl p-6 block fa-accent-hover-amber transition-colors">
-                            <h4 class="font-headline text-2xl uppercase italic fa-accent-amber">ESCALAÇÃO</h4>
+                        <a href="/pt/games/linem_up.html" class="glass-card rounded-2xl p-6 block fa-accent-hover-lime transition-colors">
+                            <h4 class="font-headline text-2xl uppercase italic fa-accent-lime">ESCALAÇÃO</h4>
                             <p class="text-on-surface-variant text-sm mt-2">Monte os 11 titulares de finais e clássicos inesquecíveis no campo tático.</p>
                         </a>
-                        <a href="/pt/games/teammates.html" class="glass-card rounded-2xl p-6 block fa-accent-hover-cyan transition-colors">
-                            <h4 class="font-headline text-2xl uppercase italic fa-accent-cyan">COMPANHEIROS</h4>
+                        <a href="/pt/games/teammates.html" class="glass-card rounded-2xl p-6 block fa-accent-hover-teal transition-colors">
+                            <h4 class="font-headline text-2xl uppercase italic fa-accent-teal">COMPANHEIROS</h4>
                             <p class="text-on-surface-variant text-sm mt-2">Identifique 10 companheiros do craque do dia por fotos e clubes em comum.</p>
                         </a>
-                        <a href="/pt/games/more_or_less.html" class="glass-card rounded-2xl p-6 block fa-accent-hover-accent transition-colors">
-                            <h4 class="font-headline text-2xl uppercase italic fa-accent-accent">MAIS OU MENOS</h4>
+                        <a href="/pt/games/more_or_less.html" class="glass-card rounded-2xl p-6 block fa-accent-hover-rose transition-colors">
+                            <h4 class="font-headline text-2xl uppercase italic fa-accent-rose">MAIS OU MENOS</h4>
                             <p class="text-on-surface-variant text-sm mt-2">Compare valores de transferência, gols e marcas de carreira em 10 rodadas.</p>
                         </a>
                     </div>
                 </noscript>
+<!-- GEO:HOME_NOSCRIPT_END -->
             </div>
         </section>
 
@@ -555,38 +624,240 @@
             </div>
         </section>
 
-        <section aria-labelledby="pt-faq-heading" class="space-y-4">
+        <!-- GEO:HOME_TABLE_START -->
+        <section class="space-y-4 min-w-0 max-w-full">
+            <h2 id="game-modes-overview-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">MODOS DE JOGO DIÁRIOS E REGRAS</h2>
+            <div class="glass-card rounded-2xl p-3 sm:p-6 overflow-x-auto max-w-full min-w-0">
+                <table aria-labelledby="game-modes-overview-heading" class="w-full text-left text-[11px] sm:text-sm font-mono text-on-surface-variant">
+                    <thead>
+                        <tr class="border-b border-white/10 text-on-background uppercase text-[10px] sm:text-[11px] tracking-wider">
+                            <th scope="col" class="py-2 pr-2 sm:py-2.5 sm:pr-4">Modo de Jogo</th>
+                            <th scope="col" class="py-2 px-2 sm:py-2.5 sm:px-4">Objetivo Principal</th>
+                            <th scope="col" class="py-2 px-2 sm:py-2.5 sm:px-4 text-center">Vidas</th>
+                            <th scope="col" class="py-2 pl-2 sm:py-2.5 sm:pl-4">Formato e Dificuldade</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5">
+                        <tr>
+                            <td class="py-1 pr-2 sm:pr-4 font-bold fa-accent-cyan"><a href="/pt/games/top_transfers.html" class="inline-flex items-center min-h-[44px] hover:underline">Top Transferências</a></td>
+                            <td class="py-2.5 px-2 sm:py-3 sm:px-4">Adivinhe as 10 maiores contratações históricas em euros (€) de um clube ou seleção.</td>
+                            <td class="py-2.5 px-2 sm:py-3 sm:px-4 text-center font-bold text-on-background whitespace-nowrap">5 Vidas</td>
+                            <td class="py-2.5 pl-2 sm:py-3 sm:pl-4">Ranking Top 10 de transferências com pistas de valor e ano</td>
+                        </tr>
+                        <tr>
+                            <td class="py-1 pr-2 sm:pr-4 font-bold fa-accent-green"><a href="/pt/games/transfer_destination.html" class="inline-flex items-center min-h-[44px] hover:underline">Destino da Transferência</a></td>
+                            <td class="py-2.5 px-2 sm:py-3 sm:px-4">Reconstrua os clubes anteriores de um craque passo a passo em ordem cronológica inversa.</td>
+                            <td class="py-2.5 px-2 sm:py-3 sm:px-4 text-center font-bold text-on-background whitespace-nowrap">5 Vidas</td>
+                            <td class="py-2.5 pl-2 sm:py-3 sm:pl-4">Linha do tempo inversa de transferências definitivas pagas</td>
+                        </tr>
+                        <tr>
+                            <td class="py-1 pr-2 sm:pr-4 font-bold fa-accent-amber"><a href="/pt/games/top_scorers.html" class="inline-flex items-center min-h-[44px] hover:underline">Artilheiros</a></td>
+                            <td class="py-2.5 px-2 sm:py-3 sm:px-4">Nomeie os 10 maiores artilheiros de uma temporada em uma grande liga ou clube desde 2012.</td>
+                            <td class="py-2.5 px-2 sm:py-3 sm:px-4 text-center font-bold text-on-background whitespace-nowrap">6 Vidas</td>
+                            <td class="py-2.5 pl-2 sm:py-3 sm:pl-4">Ranking Top 10 de gols com pistas de clube e nacionalidade</td>
+                        </tr>
+                        <tr>
+                            <td class="py-1 pr-2 sm:pr-4 font-bold fa-accent-fuchsia"><a href="/pt/games/club_connect.html" class="inline-flex items-center min-h-[44px] hover:underline">Conexão de Clubes</a></td>
+                            <td class="py-2.5 px-2 sm:py-3 sm:px-4">Identifique o único clube que contratou todos os 5 jogadores revelados progressivamente.</td>
+                            <td class="py-2.5 px-2 sm:py-3 sm:px-4 text-center font-bold text-on-background whitespace-nowrap">3 Vidas</td>
+                            <td class="py-2.5 pl-2 sm:py-3 sm:pl-4">5 pistas progressivas de jogadores com valor e ano da contratação</td>
+                        </tr>
+                        <tr>
+                            <td class="py-1 pr-2 sm:pr-4 font-bold fa-accent-sky"><a href="/pt/games/player_chain.html" class="inline-flex items-center min-h-[44px] hover:underline">Cadeia de Jogadores</a></td>
+                            <td class="py-2.5 px-2 sm:py-3 sm:px-4">Deduza o Jogador Misterioso conectando uma cadeia crescente de clubes da carreira dele.</td>
+                            <td class="py-2.5 px-2 sm:py-3 sm:px-4 text-center font-bold text-on-background whitespace-nowrap">5 Vidas</td>
+                            <td class="py-2.5 pl-2 sm:py-3 sm:pl-4">Cadeia crescente de clubes com vitória instantânea ao acertar o craque</td>
+                        </tr>
+                        <tr>
+                            <td class="py-1 pr-2 sm:pr-4 font-bold fa-accent-orange"><a href="/pt/games/played_with.html" class="inline-flex items-center min-h-[44px] hover:underline">Jogou Com</a></td>
+                            <td class="py-2.5 px-2 sm:py-3 sm:px-4">Descubra o jogador misterioso a partir de 5 companheiros ordenados por jogos juntos.</td>
+                            <td class="py-2.5 px-2 sm:py-3 sm:px-4 text-center font-bold text-on-background whitespace-nowrap">5 Vidas</td>
+                            <td class="py-2.5 pl-2 sm:py-3 sm:pl-4">5 pistas de companheiros reveladas por total de partidas juntos</td>
+                        </tr>
+                        <tr>
+                            <td class="py-1 pr-2 sm:pr-4 font-bold fa-accent-emerald"><a href="/pt/games/passport_fc.html" class="inline-flex items-center min-h-[44px] hover:underline">Passaporte FC</a></td>
+                            <td class="py-2.5 px-2 sm:py-3 sm:px-4">Complete 4 níveis de nacionalidades verificadas até encontrar O Unicórnio.</td>
+                            <td class="py-2.5 px-2 sm:py-3 sm:px-4 text-center font-bold text-on-background whitespace-nowrap">5 Vidas</td>
+                            <td class="py-2.5 pl-2 sm:py-3 sm:pl-4">4 níveis crescentes de raridade com até 10 palpites</td>
+                        </tr>
+                        <tr>
+                            <td class="py-1 pr-2 sm:pr-4 font-bold fa-accent-purple"><a href="/pt/games/this_and_that.html" class="inline-flex items-center min-h-[44px] hover:underline">Isso e Aquilo</a></td>
+                            <td class="py-2.5 px-2 sm:py-3 sm:px-4">Nomeie todos os jogadores que cumprem simultaneamente as duas condições da grade diária.</td>
+                            <td class="py-2.5 px-2 sm:py-3 sm:px-4 text-center font-bold text-on-background whitespace-nowrap">5 Vidas</td>
+                            <td class="py-2.5 pl-2 sm:py-3 sm:pl-4">Interseção diária de 2 critérios com verificação instantânea</td>
+                        </tr>
+                        <tr>
+                            <td class="py-1 pr-2 sm:pr-4 font-bold fa-accent-pink"><a href="/pt/games/anyone_but.html" class="inline-flex items-center min-h-[44px] hover:underline">Qualquer Um Menos</a></td>
+                            <td class="py-2.5 px-2 sm:py-3 sm:px-4">Trivia inversa: preencha 3 tabelas de clubes ou ligas evitando o craque excluído do dia.</td>
+                            <td class="py-2.5 px-2 sm:py-3 sm:px-4 text-center font-bold text-on-background whitespace-nowrap">5 Vidas</td>
+                            <td class="py-2.5 pl-2 sm:py-3 sm:pl-4">3 listas temáticas com um jogador proibido por desafio</td>
+                        </tr>
+                        <tr>
+                            <td class="py-1 pr-2 sm:pr-4 font-bold fa-accent-lime"><a href="/pt/games/linem_up.html" class="inline-flex items-center min-h-[44px] hover:underline">Escalação</a></td>
+                            <td class="py-2.5 px-2 sm:py-3 sm:px-4">Monte os 11 titulares de uma final ou clássico histórico diretamente no campo tático.</td>
+                            <td class="py-2.5 px-2 sm:py-3 sm:px-4 text-center font-bold text-on-background whitespace-nowrap">5 Vidas</td>
+                            <td class="py-2.5 pl-2 sm:py-3 sm:pl-4">Formação tática de 11 titulares com registros oficiais</td>
+                        </tr>
+                        <tr>
+                            <td class="py-1 pr-2 sm:pr-4 font-bold fa-accent-teal"><a href="/pt/games/teammates.html" class="inline-flex items-center min-h-[44px] hover:underline">Companheiros</a></td>
+                            <td class="py-2.5 px-2 sm:py-3 sm:px-4">Identifique 10 companheiros de equipe do craque do dia usando fotos e clubes em comum.</td>
+                            <td class="py-2.5 px-2 sm:py-3 sm:px-4 text-center font-bold text-on-background whitespace-nowrap">Sem limite (10 rodadas)</td>
+                            <td class="py-2.5 pl-2 sm:py-3 sm:pl-4">10 companheiros verificados com pistas visuais e de clube</td>
+                        </tr>
+                        <tr>
+                            <td class="py-1 pr-2 sm:pr-4 font-bold fa-accent-rose"><a href="/pt/games/more_or_less.html" class="inline-flex items-center min-h-[44px] hover:underline">Mais ou Menos</a></td>
+                            <td class="py-2.5 px-2 sm:py-3 sm:px-4">Compare valores de transferência, gols e marcas de carreira em 10 rodadas consecutivas.</td>
+                            <td class="py-2.5 px-2 sm:py-3 sm:px-4 text-center font-bold text-on-background whitespace-nowrap">5 Vidas</td>
+                            <td class="py-2.5 pl-2 sm:py-3 sm:pl-4">10 duelos rápidos de Maior ou Menor em dados verificados</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+<!-- GEO:HOME_TABLE_END -->
+
+        <!-- GEO:HOME_FAQ_START -->
+        <section aria-labelledby="pt-faq-heading" class="space-y-6">
             <h2 id="pt-faq-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">PERGUNTAS FREQUENTES</h2>
-            <div class="space-y-3">
-                <details class="glass-card rounded-2xl p-5 border border-white/10 group" open>
-                    <summary class="flex items-center justify-between gap-3 min-h-[44px] font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent">
-                        <span>Os jogos diários do Playmaker em português são gratuitos?</span>
-                        <span class="font-mono text-xs text-accent">+</span>
-                    </summary>
-                    <p class="mt-3 font-body text-sm text-on-surface-variant leading-relaxed">Sim. Todos os 12 modos diários em português rodam direto no navegador, 100% grátis e sem cadastro, com novo desafio todos os dias às 00:00 UTC.</p>
+            <div class="space-y-4">
+                <details class="glass-card rounded-xl px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">O que é o Playmaker?</summary>
+                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed">
+                        <p>Playmaker é um arcade diário gratuito de trivia de futebol no navegador com 12 modos de jogo diários em português. Todos os dias, novos desafios testam seu conhecimento sobre transferências recordes, trajetórias, companheiros, escalações e artilheiros da Europa, Brasileirão Série A e Copa Libertadores.</p>
+                    </div>
                 </details>
-                <details class="glass-card rounded-2xl p-5 border border-white/10 group">
-                    <summary class="flex items-center justify-between gap-3 min-h-[44px] font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent">
-                        <span>De onde vêm os dados de transferências, artilheiros e clubes?</span>
-                        <span class="font-mono text-xs text-accent">+</span>
-                    </summary>
-                    <p class="mt-3 font-body text-sm text-on-surface-variant leading-relaxed">Todos os valores em euros (€), carreiras, elencos do Brasileirão Série A e Copa Libertadores são verificados no Transfermarkt até junho de 2026.</p>
+                <details class="glass-card rounded-xl px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">Os jogos diários do Playmaker em português são gratuitos?</summary>
+                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed">
+                        <p>Sim. Todos os 12 modos diários em português rodam direto no navegador, 100% grátis e sem cadastro ou download. Todo o seu progresso, pontuações e sequências ficam salvos localmente com privacidade no navegador.</p>
+                    </div>
                 </details>
-                <details class="glass-card rounded-2xl p-5 border border-white/10 group">
-                    <summary class="flex items-center justify-between gap-3 min-h-[44px] font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent">
-                        <span>Posso alternar entre Português, Inglês e Espanhol?</span>
-                        <span class="font-mono text-xs text-accent">+</span>
-                    </summary>
-                    <p class="mt-3 font-body text-sm text-on-surface-variant leading-relaxed">Sim. Use o seletor EN | ES | PT no topo da página para alternar instantaneamente mantendo sua preferência salva no navegador.</p>
+                <details class="glass-card rounded-xl px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">Como se joga Playmaker?</summary>
+                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed">
+                        <p>Escolha qualquer um dos 12 desafios diários, digite nomes de jogadores ou clubes no buscador com autocompletar e resolva o tabuleiro antes de ficar sem vidas. Mantenha sua sequência ativa e compartilhe seus resultados com amigos.</p>
+                    </div>
+                </details>
+                <details class="glass-card rounded-xl px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">O que é Cadeia de Jogadores?</summary>
+                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed">
+                        <p>Cadeia de Jogadores é um quebra-cabeça diário de carreira em que você deduz o Jogador Misterioso do Dia nomeando atletas que conectam passo a passo uma cadeia crescente de clubes, ou garante vitória instantânea se identificar o craque diretamente.</p>
+                    </div>
+                </details>
+                <details class="glass-card rounded-xl px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">Quando saem novos desafios diários?</summary>
+                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed">
+                        <p>Todos os dias às 00:00 UTC os 12 modos de jogo recebem um novo desafio diário. Você também pode jogar os últimos 7 dias pelo arquivo de desafios anteriores.</p>
+                    </div>
+                </details>
+                <details class="glass-card rounded-xl px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">De onde vêm os dados de transferências, artilheiros e clubes?</summary>
+                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed">
+                        <p>Todos os valores de transferências em euros (€), partidas, gols e elencos do Brasileirão Série A, Copa Libertadores e grandes ligas europeias são verificados no Transfermarkt (além de registros oficiais da UEFA, FIFA e ligas nacionais para Escalação), atualizados até junho de 2026 em todos os 12 modos.</p>
+                    </div>
+                </details>
+                <details class="glass-card rounded-xl px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">Qual é a versão de futebol do Wordle ou Termo?</summary>
+                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed">
+                        <p>O Playmaker oferece desafios diários de futebol no estilo Wordle e Termo com grades de emojis compartilháveis, acompanhamento de sequências, revisão VAR e 12 modos diários cobrindo transferências, trajetórias, companheiros, escalações e artilheiros.</p>
+                    </div>
+                </details>
+                <details class="glass-card rounded-xl px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">Posso jogar para 2 jogadores ou desafiar amigos?</summary>
+                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed">
+                        <p>Sim. O Playmaker inclui o modo Passa e Joga local para 2 jogadores no mesmo aparelho sem cadastro em 12 modos (Top Transferências, Destino da Transferência, Artilheiros, Conexão de Clubes, Cadeia de Jogadores, Jogou Com, Passaporte FC, Isso e Aquilo, Qualquer Um Menos, Escalação, Companheiros e Mais ou Menos) com cronômetro opcional por turno, desempates determinísticos e placar de série, além do Desafio Online com ranking ao vivo para até 200 participantes por link compartilhado.</p>
+                    </div>
+                </details>
+                <details class="glass-card rounded-xl px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">Como funcionam a Classificação Global e as Referências Diárias da Comunidade?</summary>
+                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed">
+                        <p>A Classificação Global Diária e Semanal combina suas pontuações normalizadas nos 12 jogos diários até o máximo de 1.200 pontos por dia sem criar conta. Ao concluir cada modo, as Referências da Comunidade mostram a taxa global de vitória, a média do dia e seu percentil Top X%.</p>
+                    </div>
+                </details>
+                <details class="glass-card rounded-xl px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">O Playmaker tem Ligas Privadas de Amigos, Raridade de Escolha ao vivo e Estante de Troféus?</summary>
+                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed">
+                        <p>Sim. Nas Ligas Privadas sem cadastro você cria ou entra em grupos com códigos de 6 caracteres e links ?league=CODE com rankings diários e semanais. A Raridade de Escolha ao vivo exibe o percentual de cada resposta por posição (Unicórnio, Joia Rara, Ídolo Cult, Favorito e Clássico), e a Estante de Troféus salva 18 medalhas de conquistas no navegador em 5 categorias.</p>
+                    </div>
+                </details>
+                <details class="glass-card rounded-xl px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">Posso alternar entre Português, Inglês e Espanhol?</summary>
+                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed">
+                        <p>Sim. Use o seletor EN | ES | PT no topo da página para alternar instantaneamente entre os três idiomas mantendo sua preferência salva no navegador.</p>
+                    </div>
                 </details>
             </div>
         </section>
+<!-- GEO:HOME_FAQ_END -->
     </main>
     <footer class="mt-20 border-t border-white/5 pt-10 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4 px-4">
         <div>PLAYMAKER &copy; 2026. TODOS OS DIREITOS RESERVADOS.</div>
         <div class="fa-footer-links"><a href="/pt/about.html">Sobre</a><span aria-hidden="true">·</span><a href="/pt/report-bug.html">Reportar Erro</a><span aria-hidden="true">·</span><a href="/pt/contact.html">Contato</a><span aria-hidden="true">·</span><a href="/pt/privacy.html">Política de Privacidade</a><span aria-hidden="true">·</span><a href="/pt/terms.html">Termos de Uso</a><span aria-hidden="true">·</span><a href="javascript:void(0)" data-action="open-cookie-settings">Preferências de Cookies</a><span aria-hidden="true">·</span><a href="/pt/">Arcade Diário</a></div>
-        <div class="fa-footer-links"><a href="/pt/">Arcade PT-BR</a> <span aria-hidden="true">·</span> <a href="/pt/respostas/">Respostas de Ontem</a> <span aria-hidden="true">·</span> <a href="/pt/ligas/brasileirao/">Brasileirão Série A</a> <span aria-hidden="true">·</span> <a href="/pt/ligas/copa-libertadores/">Copa Libertadores</a> <span aria-hidden="true">·</span> <a href="/pt/selecoes/brasil/">Seleção Brasileira</a> <span aria-hidden="true">·</span> <a href="/pt/selecoes/portugal/">Seleção de Portugal</a> <span aria-hidden="true">·</span> <a href="/pt/clubes/flamengo/">Flamengo</a> <span aria-hidden="true">·</span> <a href="/pt/clubes/palmeiras/">Palmeiras</a> <span aria-hidden="true">·</span> <a href="/pt/clubes/benfica/">Benfica</a> <span aria-hidden="true">·</span> <a href="/pt/clubes/porto/">FC Porto</a> <span aria-hidden="true">·</span> <a href="/pt/clubes/sporting-cp/">Sporting CP</a></div>
-        <div class="fa-footer-links"><a href="/pt/games/top_transfers.html">Top Transferências</a> <span aria-hidden="true">·</span> <a href="/pt/games/transfer_destination.html">Destino da Transferência</a> <span aria-hidden="true">·</span> <a href="/pt/games/top_scorers.html">Artilheiros</a> <span aria-hidden="true">·</span> <a href="/pt/games/club_connect.html">Conexão de Clubes</a> <span aria-hidden="true">·</span> <a href="/pt/games/player_chain.html">Cadeia de Jogadores</a> <span aria-hidden="true">·</span> <a href="/pt/games/played_with.html">Jogou Com</a> <span aria-hidden="true">·</span> <a href="/pt/games/passport_fc.html">Passaporte FC</a> <span aria-hidden="true">·</span> <a href="/pt/games/this_and_that.html">Isso e Aquilo</a> <span aria-hidden="true">·</span> <a href="/pt/games/anyone_but.html">Qualquer Um Menos</a> <span aria-hidden="true">·</span> <a href="/pt/games/linem_up.html">Escalação</a> <span aria-hidden="true">·</span> <a href="/pt/games/teammates.html">Companheiros</a> <span aria-hidden="true">·</span> <a href="/pt/games/more_or_less.html">Mais ou Menos</a></div>
+        <!-- GEO:HOME_FOOTER_LINKS_START -->
+        <div class="fa-footer-links mt-2">
+            <a href="/pt/games/top_transfers.html" class="hover:underline hover:text-accent transition-colors">Top Transferências</a>
+            <span aria-hidden="true">·</span>
+            <a href="/pt/games/transfer_destination.html" class="hover:underline hover:text-accent transition-colors">Destino da Transferência</a>
+            <span aria-hidden="true">·</span>
+            <a href="/pt/games/top_scorers.html" class="hover:underline hover:text-accent transition-colors">Artilheiros</a>
+            <span aria-hidden="true">·</span>
+            <a href="/pt/games/club_connect.html" class="hover:underline hover:text-accent transition-colors">Conexão de Clubes</a>
+            <span aria-hidden="true">·</span>
+            <a href="/pt/games/player_chain.html" class="hover:underline hover:text-accent transition-colors">Cadeia de Jogadores</a>
+            <span aria-hidden="true">·</span>
+            <a href="/pt/games/played_with.html" class="hover:underline hover:text-accent transition-colors">Jogou Com</a>
+            <span aria-hidden="true">·</span>
+            <a href="/pt/games/passport_fc.html" class="hover:underline hover:text-accent transition-colors">Passaporte FC</a>
+            <span aria-hidden="true">·</span>
+            <a href="/pt/games/this_and_that.html" class="hover:underline hover:text-accent transition-colors">Isso e Aquilo</a>
+            <span aria-hidden="true">·</span>
+            <a href="/pt/games/anyone_but.html" class="hover:underline hover:text-accent transition-colors">Qualquer Um Menos</a>
+            <span aria-hidden="true">·</span>
+            <a href="/pt/games/linem_up.html" class="hover:underline hover:text-accent transition-colors">Escalação</a>
+            <span aria-hidden="true">·</span>
+            <a href="/pt/games/teammates.html" class="hover:underline hover:text-accent transition-colors">Companheiros</a>
+            <span aria-hidden="true">·</span>
+            <a href="/pt/games/more_or_less.html" class="hover:underline hover:text-accent transition-colors">Mais ou Menos</a>
+        </div>
+        <div class="fa-footer-links mt-2">
+            <a href="/pt/" class="hover:underline hover:text-accent transition-colors">Arcade PT-BR</a>
+            <span aria-hidden="true">·</span>
+            <a href="/pt/ligas/" class="hover:underline hover:text-accent transition-colors">Todas as Ligas</a>
+            <span aria-hidden="true">·</span>
+            <a href="/pt/ligas/brasileirao/" class="hover:underline hover:text-accent transition-colors">Brasileirão Série A</a>
+            <span aria-hidden="true">·</span>
+            <a href="/pt/ligas/copa-libertadores/" class="hover:underline hover:text-accent transition-colors">Copa Libertadores</a>
+            <span aria-hidden="true">·</span>
+            <a href="/pt/jogar/passa-e-joga/" class="hover:underline hover:text-accent transition-colors">Passa e Joga</a>
+            <span aria-hidden="true">·</span>
+            <a href="/pt/jogar/desafio-online/" class="hover:underline hover:text-accent transition-colors">Desafio Online</a>
+            <span aria-hidden="true">·</span>
+            <a href="/pt/jogar/pratica/" class="hover:underline hover:text-accent transition-colors">Prática</a>
+            <span aria-hidden="true">·</span>
+            <a href="/pt/respostas/" class="hover:underline hover:text-accent transition-colors">Respostas de Ontem</a>
+        </div>
+        <div class="fa-footer-links mt-2">
+            <a href="/pt/guias/" class="hover:underline hover:text-accent transition-colors">Guias PT-BR</a>
+            <span aria-hidden="true">·</span>
+            <a href="/pt/guias/como-jogar/" class="hover:underline hover:text-accent transition-colors">Como Jogar</a>
+            <span aria-hidden="true">·</span>
+            <a href="/pt/selecoes/brasil/" class="hover:underline hover:text-accent transition-colors">Seleção Brasileira</a>
+            <span aria-hidden="true">·</span>
+            <a href="/pt/selecoes/portugal/" class="hover:underline hover:text-accent transition-colors">Seleção de Portugal</a>
+            <span aria-hidden="true">·</span>
+            <a href="/pt/clubes/flamengo/" class="hover:underline hover:text-accent transition-colors">Flamengo</a>
+            <span aria-hidden="true">·</span>
+            <a href="/pt/clubes/palmeiras/" class="hover:underline hover:text-accent transition-colors">Palmeiras</a>
+            <span aria-hidden="true">·</span>
+            <a href="/pt/clubes/benfica/" class="hover:underline hover:text-accent transition-colors">Benfica</a>
+            <span aria-hidden="true">·</span>
+            <a href="/pt/clubes/porto/" class="hover:underline hover:text-accent transition-colors">FC Porto</a>
+            <span aria-hidden="true">·</span>
+            <a href="/pt/clubes/sporting-cp/" class="hover:underline hover:text-accent transition-colors">Sporting CP</a>
+            <span aria-hidden="true">·</span>
+            <a href="/pt/about.html" class="hover:underline hover:text-accent transition-colors">Metodologia e Dados</a>
+        </div>
+<!-- GEO:HOME_FOOTER_LINKS_END -->
     </footer>
     <script defer src="../games/footy-i18n.pt.min.js?v=217"></script>
     <script type="module" src="../games/footy-shell.min.js?v=217"></script>

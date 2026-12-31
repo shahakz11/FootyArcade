@@ -32,7 +32,12 @@ import html as html_lib
 import json
 import os
 import re
+import sys
 from urllib.parse import quote as url_quote
+
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
 
 from scripts.build_geo_surfaces import format_lives_label, load_seo_metadata
 from scripts.i18n_es import translate_nationality_es
@@ -89,6 +94,8 @@ FLAGSHIP_LEAGUES = (
     "serie-a",
     "bundesliga",
     "ligue-1",
+    "brasileirao",
+    "copa-libertadores",
 )
 
 PROMOTED_LEAGUE_MODES = {
@@ -170,6 +177,24 @@ PROMOTED_LEAGUE_MODES = {
         "player_chain",
         *WAVE_1_MODES,
         *WAVE_2_MODES,
+    ),
+    "brasileirao": (
+        "club_connect",
+        "top_transfers",
+        "player_chain",
+        "transfer_destination",
+        "teammates",
+        "anyone_but",
+        "more_or_less",
+    ),
+    "copa-libertadores": (
+        "club_connect",
+        "top_transfers",
+        "player_chain",
+        "transfer_destination",
+        "teammates",
+        "anyone_but",
+        "more_or_less",
     ),
 }
 
@@ -1095,6 +1120,112 @@ LEAGUE_META = {
             ),
         },
     },
+    "brasileirao": {
+        "name_en": "Brasileirão",
+        "name_es": "Brasileirão",
+        "short_en": "Brasileirão",
+        "short_es": "Brasileirão",
+        "prep_es": "del",
+        "hub_en": "/leagues/brasileirao/",
+        "hub_es": "/es/ligas/brasileirao/",
+        "award_en": "Brasileirão Série A",
+        "award_es": "Brasileirão Série A",
+        "era_en": "2010–2026",
+        "era_es": "2010–2026",
+        "tactics_en": {
+            "club_connect": (
+                "Brasileirão Club Connect isolates Brazil's biggest permanent spenders—Flamengo, "
+                "Palmeiras, and Botafogo—across five escalating Transfermarkt Euro fees. Use "
+                "Clue #1's selling club and arrival year to separate Rio de Janeiro's SAF-era "
+                "rebuilds from Palmeiras' steady South American and European recruitment."
+            ),
+            "top_transfers": (
+                "Brasileirão Top Transfers ranks the 10 costliest verified permanent arrivals "
+                "in Euros (€) at Flamengo, Palmeiras, and Botafogo, excluding temporary loans. "
+                "Anchor each board with modern record deals like Lucas Paquetá (€42M), Vitor "
+                "Roque (€25.5M), and Thiago Almada (€24.1M), then use year clues for the rest."
+            ),
+            "player_chain": (
+                "Brasileirão Player Chain traces 30 verified career paths linking Brazilian "
+                "giants like Flamengo, Palmeiras, Santos, São Paulo, and Internacional with "
+                "Europe's top five leagues. Use multi-club Brazilian internationals as early "
+                "bridge guesses to unlock nationality and position before calling the target."
+            ),
+        },
+        "tactics_es": {
+            "club_connect": (
+                "Conexión de Clubes del Brasileirão compara a los mayores compradores permanentes "
+                "de Brasil —Flamengo, Palmeiras y Botafogo— mediante cinco fichajes crecientes en "
+                "euros (€) de Transfermarkt. Usa el club vendedor y el año de la pista #1 para "
+                "distinguir las inversiones de Río de Janeiro frente al proyecto de Palmeiras."
+            ),
+            "top_transfers": (
+                "Top Fichajes del Brasileirão ordena las 10 compras definitivas más caras en "
+                "euros (€) de Flamengo, Palmeiras y Botafogo, excluyendo cesiones. Asegura "
+                "primero los récords recientes como Lucas Paquetá (€42M), Vitor Roque (€25.5M) "
+                "y Thiago Almada (€24.1M) antes de usar pistas de año."
+            ),
+            "player_chain": (
+                "Cadena de Jugadores del Brasileirão recorre 30 trayectorias verificadas que "
+                "unen a Flamengo, Palmeiras, Santos, São Paulo e Internacional con las cinco "
+                "grandes ligas europeas. Emplea internacionales brasileños con pasado múltiple "
+                "para abrir bandera y posición antes de arriesgar al Jugador Misterioso."
+            ),
+        },
+    },
+    "copa-libertadores": {
+        "name_en": "Copa Libertadores",
+        "name_es": "Copa Libertadores",
+        "short_en": "Libertadores",
+        "short_es": "Libertadores",
+        "prep_es": "de la",
+        "hub_en": "/leagues/copa-libertadores/",
+        "hub_es": "/es/ligas/copa-libertadores/",
+        "award_en": "Copa Libertadores",
+        "award_es": "Copa Libertadores",
+        "era_en": "2010–2026",
+        "era_es": "2010–2026",
+        "tactics_en": {
+            "club_connect": (
+                "Copa Libertadores Club Connect pairs South America's heavyweight buyers—"
+                "Flamengo, Palmeiras, Botafogo, and River Plate—through five ascending "
+                "Transfermarkt fees in Euros (€). Checking whether Clue #1 arrives from "
+                "Argentina, Colombia, Uruguay, or Europe quickly separates Buenos Aires from Brazil."
+            ),
+            "top_transfers": (
+                "Copa Libertadores Top Transfers covers verified permanent club records in "
+                "Euros (€) at Flamengo, Palmeiras, Botafogo, and River Plate, excluding loans. "
+                "Bank marquee CONMEBOL arrivals such as Lucas Paquetá (€42M), Vitor Roque "
+                "(€25.5M), and Kevin Castaño (€12.6M), then lean on signing-year hints."
+            ),
+            "player_chain": (
+                "Copa Libertadores Player Chain maps 43 verified South American career ladders "
+                "bridging River Plate, Boca Juniors, Flamengo, Palmeiras, and Santos with "
+                "European giants. Name Argentine, Brazilian, and Uruguayan bridge stars early "
+                "to reveal nationality and position and pinpoint the Mystery Player."
+            ),
+        },
+        "tactics_es": {
+            "club_connect": (
+                "Conexión de Clubes de la Copa Libertadores enfrenta a los grandes compradores "
+                "sudamericanos —Flamengo, Palmeiras, Botafogo y River Plate— con cinco fichajes "
+                "crecientes en euros (€). El origen del jugador en la pista #1 permite distinguir "
+                "enseguida entre el mercado argentino y la inversión brasileña."
+            ),
+            "top_transfers": (
+                "Top Fichajes de la Copa Libertadores clasifica las 10 compras definitivas más "
+                "caras en euros (€) de Flamengo, Palmeiras, Botafogo y River Plate, sin cesiones. "
+                "Asegura los techos como Lucas Paquetá (€42M), Vitor Roque (€25.5M) y Kevin "
+                "Castaño (€12.6M) y apóyate en el año de traspaso para el resto."
+            ),
+            "player_chain": (
+                "Cadena de Jugadores de la Copa Libertadores enlaza 43 trayectorias verificadas "
+                "entre River Plate, Boca Juniors, Flamengo, Palmeiras y Santos rumbo a Europa. "
+                "Usa futbolistas argentinos, brasileños y uruguayos con paso múltiple para "
+                "desbloquear bandera y posición antes de nombrar al Jugador Misterioso."
+            ),
+        },
+    },
 }
 
 # Merge Wave 1 & Wave 2 localized tactics copy + PT-BR metadata into LEAGUE_META
@@ -1488,6 +1619,29 @@ def _build_mode_record_table(root_dir, league_slug, game_id, records, lang="en")
                     picked.append(r)
                     picked_names.add(r[1])
             club_records = picked
+        if len(club_records) < 7:
+            expanded_records = []
+            for p in puzzles:
+                pdata = p.get("data", {})
+                club_name = pdata.get("name", "")
+                transfers = pdata.get("transfers") or []
+                if not club_name:
+                    continue
+                for tr in transfers[:5]:
+                    fee_val = float(tr.get("transfer_fee") or 0)
+                    expanded_records.append(
+                        (
+                            fee_val,
+                            club_name,
+                            tr["player_name"],
+                            tr.get("from_club_name", ""),
+                            _format_fee_eur(fee_val),
+                            str(tr.get("transfer_date", ""))[:4],
+                        )
+                    )
+            expanded_records.sort(key=lambda x: (-x[0], x[1], x[2]))
+            rows = [(c, pl, frm, fee_s, yr) for _, c, pl, frm, fee_s, yr in expanded_records[:10]]
+            return title, headers, rows
         rows = [(c, pl, frm, fee_s, yr) for _, c, pl, frm, fee_s, yr in club_records[:10]]
         return title, headers, rows
 
@@ -1559,6 +1713,41 @@ def _build_mode_record_table(root_dir, league_slug, game_id, records, lang="en")
                     span,
                 )
             )
+        if len(rows) < 7:
+            headers = (
+                ("Clube", "Pista", "Contratação Verificada", "Origem (Ano)")
+                if is_pt
+                else (
+                    ("Club", "Pista", "Fichaje Verificado", "Procedencia (Año)")
+                    if is_es
+                    else ("Club", "Clue", "Verified Signing", "From Club (Year)")
+                )
+            )
+            clue_rows = []
+            for p in puzzles:
+                pdata = p.get("data", {})
+                club_name = pdata.get("club", "")
+                players = pdata.get("players") or []
+                if not club_name or len(players) < 2:
+                    continue
+                sorted_p = sorted(players, key=lambda x: float(x.get("transfer_fee") or 0))
+                for idx, pl in enumerate(sorted_p, start=1):
+                    fee_val = float(pl.get("transfer_fee") or 0)
+                    yr = str(pl.get("transfer_date", ""))[:4]
+                    frm = pl.get("from_club_name", "")
+                    origin = f"{frm} ({yr})" if frm and yr else (frm or yr or "–")
+                    clue_label = f"#{idx}"
+                    clue_rows.append(
+                        (
+                            fee_val,
+                            club_name,
+                            clue_label,
+                            f"{pl['player_name']} ({_format_fee_eur(fee_val)})",
+                            origin,
+                        )
+                    )
+            clue_rows.sort(key=lambda x: (-x[0], x[1], x[2]))
+            rows = [(c, cl, sig, orig) for _, c, cl, sig, orig in clue_rows[:10]]
         return title, headers, rows
 
     if game_id == "this_and_that":
@@ -1619,6 +1808,11 @@ def _build_mode_record_table(root_dir, league_slug, game_id, records, lang="en")
 
     if game_id == "player_chain":
         puzzles = _load_pack_puzzles(root_dir, league_slug, "player_chain")
+        if league_slug == "copa-libertadores":
+            puzzles = sorted(
+                puzzles,
+                key=lambda p: 1 if p.get("data", {}).get("target_nationality") == "Brazil" else 0,
+            )
         title = (
             f"Cadeias de Carreira Verificadas {prep_pt} {lname} (Transfermarkt)"
             if is_pt
@@ -1911,13 +2105,18 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
         )
     award = lmeta["award_es"] if is_es else lmeta["award_en"]
     gid = mode["game_id"]
-    peak = records.get("peak_es", records["peak"]) if is_es else records["peak"]
-    latest = records.get("latest_es", records["latest"]) if is_es else records["latest"]
+    _empty_scorer = {"scorers": "", "goals": 0, "clubs": "", "season": ""}
+    peak = (
+        records.get("peak_es", records.get("peak")) if is_es else records.get("peak")
+    ) or _empty_scorer
+    latest = (
+        records.get("latest_es", records.get("latest")) if is_es else records.get("latest")
+    ) or _empty_scorer
     top_tr = records["top_transfer"]
     sample_match = (
-        records.get("sample_match_es", records["sample_match"])
+        records.get("sample_match_es", records.get("sample_match", ""))
         if is_es
-        else records["sample_match"]
+        else records.get("sample_match", "")
     )
 
     # Pull distinct factual examples from the verified table rows for this exact competition x mode
@@ -2058,6 +2257,42 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
                     (
                         "Do free transfers or academy graduates appear in Ligue 1 Club Connect?",
                         f"No—every card represents a paid permanent arrival in verified Euros (€), giving you five concrete fee-and-year checkpoints to solve each club within {lives_label}.",
+                    ),
+                ],
+                "brasileirao": [
+                    (
+                        "Which Brazilian clubs appear in Brasileirão Club Connect?",
+                        f"The Brasileirão edition features {pack_total} heavyweight Brazilian buyers—Flamengo, Palmeiras, and Botafogo—each built from five verified permanent arrivals in Transfermarkt Euros (€).",
+                    ),
+                    (
+                        "How are Brazilian Real transfer headlines converted on Brasileirão clue cards?",
+                        f"Every signing reported in Reais (R$) is standardized into verified Transfermarkt Euros (€). For example, {row0[0]}'s clue ladder includes {row0[2]} from {row0[3]}.",
+                    ),
+                    (
+                        "What separates Flamengo, Palmeiras, and Botafogo on early clues?",
+                        f"Check the selling club and arrival window on Clue #1: European repatriations, Argentine/Uruguayan signings, and 2024–2026 SAF investments split {row0[0]} from {row1[0]} inside {lives_label}.",
+                    ),
+                    (
+                        "Are loans or free transfers included in Brasileirão Club Connect?",
+                        "No—only paid permanent arrivals verified in Transfermarkt Euros (€) appear, giving five escalating fee checkpoints per club.",
+                    ),
+                ],
+                "copa-libertadores": [
+                    (
+                        "Which South American giants appear in Copa Libertadores Club Connect?",
+                        f"The continental pack features {pack_total} Copa Libertadores buyers—Flamengo, Palmeiras, Botafogo, and River Plate—each built from five verified permanent Transfermarkt signings.",
+                    ),
+                    (
+                        "How do fees distinguish Brazilian clubs from River Plate on early clues?",
+                        f"Recent €20M–€42M transfers anchor Brazilian ladders like {row0[0]} ({row0[2]}), whereas River Plate's verified board clusters around €8M–€13M South American and European deals.",
+                    ),
+                    (
+                        "Which feeder leagues show up most on Libertadores Club Connect cards?",
+                        f"Clubs across Brazil, Argentina, Colombia, Uruguay, and Europe's top five leagues feed these boards, letting you identify the mystery buyer before risking {lives_label}.",
+                    ),
+                    (
+                        "Does Copa Libertadores Club Connect save progress separately from daily mode?",
+                        "Yes—every Libertadores club board saves locally in your browser with zero sign-up and never affects your global daily Playmaker streak.",
                     ),
                 ],
             }
@@ -2207,6 +2442,42 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
                     (
                         "What helps solve Marseille, Lyon, Rennes, and Lille transfer boards?",
                         "Focus on €18M–€35M strikers and wingers signed from Italy, Portugal, Brazil, and Belgium—those fees routinely crack the Top 10 at France's top non-PSG clubs.",
+                    ),
+                ],
+                "brasileirao": [
+                    (
+                        "Which Brazilian club ledgers are playable in Brasileirão Top Transfers?",
+                        f"You can play {pack_total} Brazilian club ledgers—Flamengo, Palmeiras, and Botafogo—each ranking that club's 10 costliest verified permanent signings in Euros (€).",
+                    ),
+                    (
+                        "Who holds the top verified Brasileirão incoming fee in Playmaker?",
+                        f"{top_tr['player_name']} sets the tracked Brazilian ceiling at {top_tr['fee_str']} for {top_tr['to_club']} ({top_tr['year']}), alongside marquee signings like {row1[1]} ({row1[3]}, {row1[0]}).",
+                    ),
+                    (
+                        "Are temporary loans or free returns included on Brasileirão transfer boards?",
+                        "No—Transfermarkt excludes loans and free arrivals, ranking only verified permanent Euro fees so every board follows one consistent standard.",
+                    ),
+                    (
+                        "How can I clear lower Top 10 slots at Flamengo, Palmeiras, and Botafogo?",
+                        f"Lock in the €20M+ record deals first, then use arrival-year hints and selling-club clues to place €10M–€18M South American and European arrivals within {lives_label}.",
+                    ),
+                ],
+                "copa-libertadores": [
+                    (
+                        "Which clubs are included in Copa Libertadores Top Transfers?",
+                        f"This South American archive features {pack_total} Copa Libertadores club ledgers—Flamengo, Palmeiras, Botafogo, and River Plate—each with 10 verified permanent Euro signings.",
+                    ),
+                    (
+                        "Which signing tops Playmaker's verified Copa Libertadores transfer archive?",
+                        f"{top_tr['player_name']} leads our tracked CONMEBOL signings at {top_tr['fee_str']} for {top_tr['to_club']} ({top_tr['year']}), ahead of headline deals like {row1[1]} ({row1[3]}, {row1[0]}).",
+                    ),
+                    (
+                        "How does River Plate's transfer ceiling compare with Brazilian Libertadores rivals?",
+                        "While Flamengo, Palmeiras, and Botafogo now clear €23M–€42M on flagship signings, River Plate's Top 10 sits closer to €7M–€13M, rewarding recall of Argentine and Colombian arrivals.",
+                    ),
+                    (
+                        "Do Copa Libertadores Top Transfers boards count toward my daily streak?",
+                        f"No—all {pack_total} continental club boards run independently in your browser with {lives_label} and instant local progress saving.",
                     ),
                 ],
             }
@@ -2656,6 +2927,42 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
                         f"Yes—all {pack_total} French career chains save locally in your browser with {lives_label} per puzzle without affecting your global daily Playmaker streak.",
                     ),
                 ],
+                "brasileirao": [
+                    (
+                        "How many Brazilian career paths are in Brasileirão Player Chain?",
+                        f"The Brasileirão pack includes {pack_total} verified career chains—opening with {row0[0]} ({row0[1]}: {row0[3]}) and {row1[0]} ({row1[3]})—built from Transfermarkt senior club histories.",
+                    ),
+                    (
+                        "Which Brazilian-to-Europe corridors appear most in Brasileirão chains?",
+                        f"Steps frequently bridge Santos, Flamengo, Palmeiras, São Paulo, and Internacional into La Liga, Premier League, and Serie A, helping you pinpoint paths like {row2[0]} ({row2[3]}).",
+                    ),
+                    (
+                        "What bridge players work best on early Brasileirão Player Chain turns?",
+                        f"Name well-traveled Brazilian internationals who played across multiple Série A rivals to unlock nationality and position clues safely inside {lives_label}.",
+                    ),
+                    (
+                        "Can I guess the Brasileirão Mystery Player early without finishing every step?",
+                        "Yes—the moment the revealed club sequence and position confirm one unmistakable career, submit a direct Mystery Player guess for an instant win.",
+                    ),
+                ],
+                "copa-libertadores": [
+                    (
+                        "How many South American career trails are in Copa Libertadores Player Chain?",
+                        f"This continental pack features {pack_total} verified chains—headlined by {row0[0]} ({row0[1]}: {row0[3]}) and {row1[0]} ({row1[3]})—sourced from Transfermarkt senior records.",
+                    ),
+                    (
+                        "How do CONMEBOL academies help decode Copa Libertadores chains?",
+                        f"Spotting River Plate, Boca Juniors, Flamengo, Palmeiras, or Santos alongside a European destination quickly narrows targets like {row2[0]} ({row2[3]}).",
+                    ),
+                    (
+                        "Which nationalities dominate Copa Libertadores Player Chain targets?",
+                        f"Brazilian, Argentine, Uruguayan, and Colombian internationals anchor the pool, making multi-club CONMEBOL stars ideal bridges within {lives_label}.",
+                    ),
+                    (
+                        "Does Copa Libertadores Player Chain track progress independently of daily mode?",
+                        f"Yes—all {pack_total} South American chains save locally in your browser with zero sign-up and never disturb your daily Playmaker streak.",
+                    ),
+                ],
             }
             return en_map[league_slug]
 
@@ -2937,6 +3244,42 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
                     f"No: las cinco cartas corresponden a traspasos pagados en euros (€) verificados, ofreciendo cinco referencias exactas de precio y año dentro de tus {lives_label}.",
                 ),
             ],
+            "brasileirao": [
+                (
+                    "¿Qué clubes brasileños aparecen en Conexión de Clubes del Brasileirão?",
+                    f"El paquete reúne {pack_total} grandes compradores de Brasil —Flamengo, Palmeiras y Botafogo— con cinco incorporaciones definitivas verificadas en euros (€) por club.",
+                ),
+                (
+                    "¿Cómo se muestran los fichajes brasileños que se anunciaron en reales?",
+                    f"Transfermarkt convierte cada operación permanente a euros (€) verificados; por ejemplo, la escalera de {row0[0]} incluye a {row0[2]} procedente de {row0[3]}.",
+                ),
+                (
+                    "¿Cómo distinguir entre Flamengo, Palmeiras y Botafogo desde la pista #1?",
+                    f"Cruza el club vendedor y el año de llegada: las repatriaciones desde Europa y las inversiones SAF 2024–2026 separan a {row0[0]} de {row1[0]} dentro de tus {lives_label}.",
+                ),
+                (
+                    "¿Entran cesiones o agentes libres en Conexión de Clubes del Brasileirão?",
+                    "No: solo figuran compras definitivas pagadas y verificadas en Transfermarkt, ofreciendo cinco referencias reales de precio y temporada.",
+                ),
+            ],
+            "copa-libertadores": [
+                (
+                    "¿Qué clubes sudamericanos protagonizan Conexión de Clubes de la Libertadores?",
+                    f"El archivo continental incluye {pack_total} clubes compradores —Flamengo, Palmeiras, Botafogo y River Plate— con cinco fichajes definitivos verificados en euros (€).",
+                ),
+                (
+                    "¿Cómo diferenciar a River Plate de los clubes brasileños en las primeras pistas?",
+                    f"Las compras de €20M a €42M apuntan a clubes brasileños como {row0[0]} ({row0[2]}), mientras River Plate concentra sus pistas en torno a €8M–€13M.",
+                ),
+                (
+                    "¿Qué ligas proveedoras se repiten más en el paquete de Copa Libertadores?",
+                    f"Clubes de Brasil, Argentina, Colombia, Uruguay y las cinco grandes ligas europeas nutren las tarjetas, ayudándote a acertar antes de gastar tus {lives_label}.",
+                ),
+                (
+                    "¿El progreso de Copa Libertadores afecta a la racha diaria de Playmaker?",
+                    "No: cada tablero sudamericano se guarda localmente en tu navegador sin registro y corre independiente del modo diario global.",
+                ),
+            ],
         }
         return es_map[league_slug]
 
@@ -3084,6 +3427,42 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
                 (
                     "¿Qué perfiles dominan los Top 10 de Marsella, Lyon, Rennes y Lille?",
                     "Delanteros y extremos de €18M a €35M procedentes de Italia, Portugal, Brasil y Bélgica suelen completar los diez primeros puestos fuera del PSG.",
+                ),
+            ],
+            "brasileirao": [
+                (
+                    "¿Qué clubes brasileños tienen tablero en Top Fichajes del Brasileirão?",
+                    f"Dispones de {pack_total} tableros brasileños —Flamengo, Palmeiras y Botafogo— con las 10 compras definitivas más caras de cada club en euros (€).",
+                ),
+                (
+                    "¿Qué fichaje lidera el archivo verificado del Brasileirão en Playmaker?",
+                    f"{top_tr['player_name']} marca el techo brasileño con {top_tr['fee_str']} para {top_tr['to_club']} ({top_tr['year']}), junto a fichajes clave como {row1[1]} ({row1[3]}, {row1[0]}).",
+                ),
+                (
+                    "¿Se incluyen préstamos o regresos libres en Top Fichajes del Brasileirão?",
+                    "No: Transfermarkt computa únicamente traspasos permanentes verificados en euros (€) y excluye cesiones temporales y agentes libres.",
+                ),
+                (
+                    "¿Cómo acertar los puestos bajos de Flamengo, Palmeiras y Botafogo?",
+                    f"Asegura primero los fichajes récord de más de €20M y apóyate en el año de llegada y el club de origen para ordenar el rango de €10M–€18M con {lives_label}.",
+                ),
+            ],
+            "copa-libertadores": [
+                (
+                    "¿Cuántos clubes sudamericanos incluye Top Fichajes de la Copa Libertadores?",
+                    f"El paquete continental abarca {pack_total} clubes de la Libertadores —Flamengo, Palmeiras, Botafogo y River Plate— con sus 10 fichajes permanentes récord en euros (€).",
+                ),
+                (
+                    "¿Cuál es la compra más cara verificada en la Copa Libertadores?",
+                    f"{top_tr['player_name']} encabeza el archivo CONMEBOL con {top_tr['fee_str']} para {top_tr['to_club']} ({top_tr['year']}), seguido por operaciones como {row1[1]} ({row1[3]}, {row1[0]}).",
+                ),
+                (
+                    "¿En qué se diferencia el tablero de River Plate del de los clubes brasileños?",
+                    "Mientras Flamengo, Palmeiras y Botafogo alcanzan €23M–€42M en sus compras estrella, River Plate concentra su Top 10 entre €7M y €13M con figuras argentinas y colombianas.",
+                ),
+                (
+                    "¿Puedo jugar Top Fichajes de la Libertadores sin afectar mi racha diaria?",
+                    f"Sí: los {pack_total} tableros continentales se juegan gratis con {lives_label} y guardan tu avance de forma local en el navegador.",
                 ),
             ],
         }
@@ -3533,6 +3912,42 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
                     f"Sí, siempre que haya disputado partidos oficiales sénior con el club; cada eslabón refleja presencias reales para que puedas deducir el objetivo con tus {lives_label}.",
                 ),
             ],
+            "brasileirao": [
+                (
+                    "¿Cuántas trayectorias brasileñas trae Cadena de Jugadores del Brasileirão?",
+                    f"El paquete brasileño suma {pack_total} cadenas verificadas —como {row0[0]} ({row0[2]} clubes, {row0[3]}) y {row1[0]} ({row1[2]} clubes)— basadas en carreras sénior de Transfermarkt.",
+                ),
+                (
+                    "¿Qué rutas entre Brasil y Europa se repiten más en este paquete?",
+                    "Muchos objetivos saltan desde Santos, Flamengo, Palmeiras, São Paulo o Internacional hacia LaLiga, Premier League y Serie A, facilitando identificar la escalera.",
+                ),
+                (
+                    "¿Qué futbolistas puente funcionan mejor en Cadena de Jugadores del Brasileirão?",
+                    f"Nombra internacionales brasileños con paso por varios clubes de la Série A para desbloquear país y posición sin arriesgar tus {lives_label}.",
+                ),
+                (
+                    "¿Puedo adivinar al Jugador Misterioso antes de completar toda la cadena?",
+                    "Sí: en cuanto dos clubes brasileños y su salto europeo confirmen una trayectoria única, envía tu respuesta directa para ganar al instante.",
+                ),
+            ],
+            "copa-libertadores": [
+                (
+                    "¿Cuántas carreras sudamericanas incluye Cadena de Jugadores de la Libertadores?",
+                    f"El archivo continental ofrece {pack_total} cadenas verificadas —encabezadas por {row0[0]} ({row0[2]} clubes, {row0[3]}) y {row1[0]} ({row1[2]} clubes)— extraídas de Transfermarkt.",
+                ),
+                (
+                    "¿Por qué las canteras de River, Boca, Flamengo y Santos son clave aquí?",
+                    "Reconocer el club sudamericano formador junto a un destino europeo reduce de golpe el universo de candidatos y acelera la deducción.",
+                ),
+                (
+                    "¿Qué nacionalidades dominan las cadenas de la Copa Libertadores?",
+                    f"Futbolistas de Brasil, Argentina, Uruguay y Colombia forman el núcleo del archivo, por lo que usar puentes sudamericanos protege tus {lives_label}.",
+                ),
+                (
+                    "¿Cada cadena de la Copa Libertadores guarda progreso aparte del modo diario?",
+                    f"Sí: las {pack_total} trayectorias se guardan localmente en tu navegador sin registro y no interfieren con tu racha diaria global.",
+                ),
+            ],
         }
         return es_map[league_slug]
 
@@ -3822,6 +4237,34 @@ def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
                         "Pide el año del traspaso o la suma en euros en los últimos espacios y recorre los tableros de Ligue 1 sin presión diaria.",
                     ),
                 ],
+                "brasileirao": [
+                    (
+                        "Identifica el club brasileño del tablero",
+                        f"Comprueba qué gigante del Brasileirão encabeza el ranking entre los {pack_total} {unit} verificados.",
+                    ),
+                    (
+                        "Completa las diez compras récord en Brasil",
+                        f"Selecciona fichajes definitivos en euros (€) del autocompletado hasta cerrar los diez puestos con {lives_label}.",
+                    ),
+                    (
+                        "Apóyate en pistas de año y coste",
+                        "Desbloquea el año de llegada o el importe exacto en euros para resolver los últimos huecos sin tocar tu racha diaria.",
+                    ),
+                ],
+                "copa-libertadores": [
+                    (
+                        "Revisa el club de Copa Libertadores activo",
+                        f"Identifica qué potencia sudamericana protagoniza este tablero dentro de los {pack_total} {unit} verificados.",
+                    ),
+                    (
+                        "Nombra sus diez fichajes definitivos récord",
+                        f"Elige incorporaciones permanentes en euros (€) en el buscador hasta llenar la lista dentro de tus {lives_label}.",
+                    ),
+                    (
+                        "Usa pistas de temporada y cifra",
+                        "Consulta el año del traspaso o el coste exacto en euros en las plazas bajas para completar toda la colección continental.",
+                    ),
+                ],
             },
             "top_scorers": {
                 "premier-league": [
@@ -4034,6 +4477,34 @@ def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
                     (
                         "Conecta hasta el fichaje cumbre galo",
                         "Cada pista adicional revela una operación mayor del mismo club para ayudarte a resolver el paquete francés.",
+                    ),
+                ],
+                "brasileirao": [
+                    (
+                        "Analiza la pista inicial del Brasileirão",
+                        f"Revisa el coste en euros, el año y el club de origen del primer jugador entre los {pack_total} {unit} brasileños.",
+                    ),
+                    (
+                        "Identifica al club comprador brasileño",
+                        f"Elige qué gigante de la Série A completó esas compras permanentes cuidando tus {lives_label}.",
+                    ),
+                    (
+                        "Escala hasta el fichaje récord",
+                        "Cada fallo destapa un traspaso más caro del mismo club para confirmar el destino exacto en Brasil.",
+                    ),
+                ],
+                "copa-libertadores": [
+                    (
+                        "Examina la primera pista sudamericana",
+                        f"Observa el club vendedor, el año y la tarifa en euros del fichaje inicial en los {pack_total} {unit} de Libertadores.",
+                    ),
+                    (
+                        "Adivina el club comprador de CONMEBOL",
+                        f"Selecciona el gigante sudamericano que firmó esa escalera de jugadores sin agotar tus {lives_label}.",
+                    ),
+                    (
+                        "Conecta las cinco compras progresivas",
+                        "Las pistas sucesivas suben hasta el fichaje estrella del club para resolver cada reto continental.",
                     ),
                 ],
             },
@@ -4378,6 +4849,34 @@ def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
                         "Adivina al Jugador Misterioso en cuanto la trayectoria francesa encaje para superar todo el paquete.",
                     ),
                 ],
+                "brasileirao": [
+                    (
+                        "Revisa los clubes brasileños revelados",
+                        f"Observa qué etapas del Brasileirão y Europa aparecen abiertas entre las {pack_total} {unit} verificadas.",
+                    ),
+                    (
+                        "Enlaza puentes del fútbol brasileño",
+                        f"Introduce jugadores que hayan vestido todos los escudos activos para desbloquear país y posición con {lives_label}.",
+                    ),
+                    (
+                        "Resuelve al Jugador Misterioso",
+                        "Envía tu respuesta directa apenas la secuencia brasileña confirme una carrera única.",
+                    ),
+                ],
+                "copa-libertadores": [
+                    (
+                        "Estudia la ruta sudamericana inicial",
+                        f"Comprueba qué clubes de Copa Libertadores y Europa figuran en estas {pack_total} {unit} verificadas.",
+                    ),
+                    (
+                        "Conecta puentes de CONMEBOL",
+                        f"Nombra futbolistas que hayan jugado en todos los clubes visibles para abrir nacionalidad y demarcación con {lives_label}.",
+                    ),
+                    (
+                        "Adivina al Jugador Misterioso",
+                        "Lanza el acierto directo en cuanto la trayectoria sudamericana señale a un solo futbolista.",
+                    ),
+                ],
             },
         }
         raw_steps = es_steps_by_mode[gid][league_slug]
@@ -4499,6 +4998,34 @@ def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
                     (
                         "Use Ligue 1 Fee & Year Clues",
                         "Unmask the transfer year or Euro fee on tight lower ranks to clear the French archive independently of daily mode.",
+                    ),
+                ],
+                "brasileirao": [
+                    (
+                        "Spot the Featured Brazilian Club",
+                        f"Check which Brasileirão heavyweight headlines this 10-slot signings chart across {pack_total} {unit}.",
+                    ),
+                    (
+                        "Fill Ten Permanent Brazilian Signings",
+                        f"Pick verified Euro-fee arrivals from autocomplete to lock all ten slots while protecting your {lives_label}.",
+                    ),
+                    (
+                        "Use Transfer Year & Fee Clues",
+                        "Reveal arrival years or exact Euro fees on lower slots to finish every Brasileirão board at your own pace.",
+                    ),
+                ],
+                "copa-libertadores": [
+                    (
+                        "Check the Featured CONMEBOL Club",
+                        f"See which Copa Libertadores powerhouse leads this 10-player transfer board out of {pack_total} {unit}.",
+                    ),
+                    (
+                        "Name Ten Verified Record Arrivals",
+                        f"Select permanent South American club signings in Euros (€) from the dropdown within {lives_label}.",
+                    ),
+                    (
+                        "Unlock Fee & Season Hints",
+                        "Open transfer-year or Euro-fee clues on deep-cut slots to clear the Libertadores transfer archive.",
                     ),
                 ],
             },
@@ -4713,6 +5240,34 @@ def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
                     (
                         "Link Five Rising French Signings",
                         "Each clue climbs toward the club's headline fee so you can clear the full Ligue 1 club archive.",
+                    ),
+                ],
+                "brasileirao": [
+                    (
+                        "Inspect Clue #1 From Brazil",
+                        f"Review the opening signing's Euro fee, year, and selling club across {pack_total} {unit} in the Brasileirão.",
+                    ),
+                    (
+                        "Guess the Buying Brazilian Club",
+                        f"Identify which Brazilian giant completed these permanent deals before exhausting your {lives_label}.",
+                    ),
+                    (
+                        "Follow the Five-Clue Fee Ramp",
+                        "Each missed guess unveils a pricier permanent arrival by the same club to guide your final answer.",
+                    ),
+                ],
+                "copa-libertadores": [
+                    (
+                        "Study the Opening CONMEBOL Clue",
+                        f"Check Clue #1's transfer fee, arrival window, and origin club across {pack_total} {unit} in Copa Libertadores.",
+                    ),
+                    (
+                        "Name the South American Buyer",
+                        f"Pick the Copa Libertadores club linking every revealed signing while protecting your {lives_label}.",
+                    ),
+                    (
+                        "Climb the Five-Signing Ladder",
+                        "Additional clues escalate toward the club's record arrival until the mystery club clicks.",
                     ),
                 ],
             },
@@ -5057,6 +5612,34 @@ def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
                         "Call the Mystery Player as soon as the French club sequence narrows to one unmistakable career.",
                     ),
                 ],
+                "brasileirao": [
+                    (
+                        "Inspect the Brazilian Career Trail",
+                        f"Check the revealed Brasileirão and European clubs in this chain out of {pack_total} verified {unit}.",
+                    ),
+                    (
+                        "Link Stops With Brazilian Bridges",
+                        f"Enter footballers who played for every active club to unlock nationality and position clues within {lives_label}.",
+                    ),
+                    (
+                        "Call the Brasileirão Mystery Player",
+                        "Submit an instant-win guess once the club ladder narrows to one unmistakable career.",
+                    ),
+                ],
+                "copa-libertadores": [
+                    (
+                        "Read the South American Club Trail",
+                        f"Inspect the unlocked CONMEBOL and European stops across {pack_total} verified {unit}.",
+                    ),
+                    (
+                        "Connect Clubs With CONMEBOL Bridges",
+                        f"Name players who represented every active club to reveal nationality and position inside {lives_label}.",
+                    ),
+                    (
+                        "Solve the Libertadores Mystery Star",
+                        "Call the Mystery Player directly as soon as the South American career path locks in.",
+                    ),
+                ],
             },
         }
         raw_steps = en_steps_by_mode[gid][league_slug]
@@ -5283,6 +5866,8 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es, lan
                 "serie-a": "Referencias Históricas del Mercado del Calcio",
                 "bundesliga": "Marcas Verificadas de Fichajes en Alemania",
                 "ligue-1": "Registros Destacados del Mercado Francés",
+                "brasileirao": "Hitos Verificados del Mercado Brasileño",
+                "copa-libertadores": "Récords Verificados del Mercado de Libertadores",
             }
             es_top_labels = {
                 "premier-league": "Cima financiera en Inglaterra",
@@ -5293,6 +5878,8 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es, lan
                 "serie-a": "Máximas inversiones del Calcio",
                 "bundesliga": "Fichajes cumbre en Alemania",
                 "ligue-1": "Récords del mercado galo",
+                "brasileirao": "Techos de inversión en Brasil",
+                "copa-libertadores": "Fichajes cumbre en Sudamérica",
             }
             es_tenth_labels = {
                 "premier-league": "Barrera #10 inglesa",
@@ -5303,6 +5890,8 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es, lan
                 "serie-a": "Filtro #10 italiano",
                 "bundesliga": "Exigencia #10 germana",
                 "ligue-1": "Límite #10 francés",
+                "brasileirao": "Umbral #10 brasileño",
+                "copa-libertadores": "Corte #10 en Libertadores",
             }
             if len(board_tops) >= 2:
                 f1, b1, p1, fr1, to1, y1 = board_tops[0]
@@ -5350,6 +5939,8 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es, lan
                 "serie-a": "Serie A Historic Transfer Benchmarks",
                 "bundesliga": "Bundesliga Verified Signing Milestones",
                 "ligue-1": "Ligue 1 Transfer Record Highlights",
+                "brasileirao": "Brasileirão Verified Transfer Milestones",
+                "copa-libertadores": "Copa Libertadores Transfer Record Highlights",
             }
             if len(board_tops) >= 2:
                 f1, b1, p1, fr1, to1, y1 = board_tops[0]
@@ -5582,6 +6173,8 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es, lan
                 "serie-a": "Referencias de Fichajes en Conexión del Calcio",
                 "bundesliga": "Datos de Traspasos en Clubes de Bundesliga",
                 "ligue-1": "Tendencias de Fichajes en Clubes de Ligue 1",
+                "brasileirao": "Claves de Fichajes en Clubes del Brasileirão",
+                "copa-libertadores": "Radiografía de Clubes de Copa Libertadores",
             }
             if max_gap:
                 _, cl, lon, lof, hin, hif = max_gap
@@ -5621,6 +6214,8 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es, lan
                 "serie-a": "Serie A Club Connect Transfer Notes",
                 "bundesliga": "Bundesliga Club Connect Benchmarks",
                 "ligue-1": "Ligue 1 Club Connect Archive Notes",
+                "brasileirao": "Brasileirão Club Connect Market Notes",
+                "copa-libertadores": "Copa Libertadores Club Connect Highlights",
             }
             if max_gap:
                 _, cl, lon, lof, hin, hif = max_gap
@@ -5800,6 +6395,8 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es, lan
                 "serie-a": "Trayectorias Verificadas del Calcio",
                 "bundesliga": "Rutas de Clubes Verificadas en Bundesliga",
                 "ligue-1": "Cadenas de Trayectorias en Ligue 1",
+                "brasileirao": "Rutas Verificadas del Brasileirão",
+                "copa-libertadores": "Cadenas Sudamericanas de Copa Libertadores",
             }
             if longest:
                 steps_n, tgt, clubs = longest
@@ -5829,6 +6426,8 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es, lan
                 "serie-a": "Serie A Verified Career Chain Notes",
                 "bundesliga": "Bundesliga Player Chain Benchmarks",
                 "ligue-1": "Ligue 1 Career Trail Highlights",
+                "brasileirao": "Brasileirão Career Chain Highlights",
+                "copa-libertadores": "Copa Libertadores Career Trail Benchmarks",
             }
             if longest:
                 steps_n, tgt, clubs = longest
@@ -6028,15 +6627,22 @@ def _render_editorial_article(
         else (lmeta["tactics_es"][gid] if is_es else lmeta["tactics_en"][gid])
     )
 
-    peak = records.get("peak_es", records["peak"]) if is_es else records["peak"]
-    latest = records.get("latest_es", records["latest"]) if is_es else records["latest"]
+    _empty_scorer = {"scorers": "", "goals": 0, "clubs": "", "season": ""}
+    peak = (
+        records.get("peak_es", records.get("peak")) if is_es else records.get("peak")
+    ) or _empty_scorer
+    latest = (
+        records.get("latest_es", records.get("latest")) if is_es else records.get("latest")
+    ) or _empty_scorer
     top_tr = records["top_transfer"]
-    linem_count = records["linem_count"]
+    linem_count = records.get("linem_count", 0)
     sample_match = (
-        records.get("sample_match_es", records["sample_match"])
+        records.get("sample_match_es", records.get("sample_match", ""))
         if is_es
-        else records["sample_match"]
+        else records.get("sample_match", "")
     )
+    club_count = records.get("club_count", 0)
+    player_count = records.get("player_count", 0)
 
     # League-specific editorial intro frames to avoid boilerplate 5-gram overlap
     if is_pt:
@@ -6125,11 +6731,34 @@ def _render_editorial_article(
             "ligue-1": (
                 f"Desde Francia llegan <strong>{pack_total} {html_lib.escape(unit)}</strong> en "
                 f"<strong>{html_lib.escape(mname)} de la Ligue 1</strong> con archivo de Transfermarkt. "
-                f"<strong>{html_lib.escape(peak['scorers'])}</strong> marca <strong>{peak['goals']} goles</strong> "
-                f"({html_lib.escape(peak['clubs'])}, {html_lib.escape(peak['season'])}), "
+                f"<strong>{html_lib.escape(peak.get('scorers', ''))}</strong> marca <strong>{peak.get('goals', '')} goles</strong> "
+                f"({html_lib.escape(peak.get('clubs', ''))}, {html_lib.escape(peak.get('season', ''))}), "
                 f"<strong>{html_lib.escape(top_tr['player_name'])}</strong> lidera el mercado en "
                 f"<strong>{html_lib.escape(top_tr['fee_str'])}</strong> ({html_lib.escape(top_tr['to_club'])}, {top_tr['year']}) y "
                 f"hay <strong>{linem_count} clásicos galos</strong> como {html_lib.escape(sample_match)}."
+            ),
+            "brasileirao": (
+                f"El archivo brasileño de <strong>{html_lib.escape(mname)} del Brasileirão</strong> reúne "
+                f"<strong>{pack_total} {html_lib.escape(unit)}</strong> verificados en Transfermarkt (junio 2026). "
+                f"La cobertura abarca <strong>{club_count} clubes</strong> y <strong>{player_count} futbolistas</strong> "
+                f"de la Série A, encabezados en traspasos por <strong>{html_lib.escape(top_tr['player_name'])}</strong> "
+                f"(<strong>{html_lib.escape(top_tr['fee_str'])}</strong>, {html_lib.escape(top_tr['to_club'])}, {top_tr['year']}). "
+                f"Cada tablero cruza operaciones definitivas en euros, vínculos de vestuario y trayectorias "
+                f"entre Flamengo, Palmeiras, Botafogo, São Paulo, Corinthians, Santos, Fluminense, Atlético-MG "
+                f"y los grandes destinos europeos de Premier League, LaLiga, Serie A, Bundesliga y Ligue 1. "
+                f"Juega sin afectar tu racha diaria global, compara registros reales en la tabla inferior y "
+                f"salta al instante entre los siete modos sudamericanos disponibles para el campeonato brasileño."
+            ),
+            "copa-libertadores": (
+                f"En la gran cita continental, <strong>{html_lib.escape(mname)} de la Copa Libertadores</strong> "
+                f"reúne <strong>{pack_total} {html_lib.escape(unit)}</strong> documentados en Transfermarkt (junio 2026). "
+                f"El torneo sudamericano abarca <strong>{club_count} instituciones</strong> y "
+                f"<strong>{player_count} figuras internacionales</strong> de Argentina, Brasil, Uruguay, Colombia y Chile, "
+                f"con <strong>{html_lib.escape(top_tr['player_name'])}</strong> como operación récord en "
+                f"<strong>{html_lib.escape(top_tr['fee_str'])}</strong> ({html_lib.escape(top_tr['to_club'])}, {top_tr['year']}). "
+                f"Cruza nocauts históricos de River Plate, Boca Juniors, Peñarol, Nacional, Independiente, "
+                f"Olimpia, Colo-Colo y campeones recientes hacia el fútbol europeo en partidas dedicadas "
+                f"con respaldo estadístico verificado."
             ),
         }
         stats_p = intro_frames_es[league_slug]
@@ -6219,11 +6848,32 @@ def _render_editorial_article(
             "ligue-1": (
                 f"French football's <strong>{html_lib.escape(lname)} {html_lib.escape(mname)}</strong> lineup "
                 f"curates <strong>{pack_total} {html_lib.escape(unit)}</strong> verified via Transfermarkt. "
-                f"<strong>{html_lib.escape(peak['scorers'])}</strong> holds the <strong>{peak['goals']}-goal</strong> "
-                f"standard ({html_lib.escape(peak['clubs'])}, {html_lib.escape(peak['season'])}), "
+                f"<strong>{html_lib.escape(peak.get('scorers', ''))}</strong> holds the <strong>{peak.get('goals', '')}-goal</strong> "
+                f"standard ({html_lib.escape(peak.get('clubs', ''))}, {html_lib.escape(peak.get('season', ''))}), "
                 f"<strong>{html_lib.escape(top_tr['player_name'])}</strong> headlines transfers at "
                 f"<strong>{html_lib.escape(top_tr['fee_str'])}</strong> ({html_lib.escape(top_tr['to_club'])}, {top_tr['year']}), "
                 f"and <strong>{linem_count} French classics</strong> include {html_lib.escape(sample_match)}."
+            ),
+            "brasileirao": (
+                f"Brazil's <strong>{html_lib.escape(lname)} {html_lib.escape(mname)}</strong> pack compiles "
+                f"<strong>{pack_total} {html_lib.escape(unit)}</strong> verified in Transfermarkt (June 2026). "
+                f"The Série A dataset spans <strong>{club_count} clubs</strong> and <strong>{player_count} players</strong>, "
+                f"headlined on the transfer ledger by <strong>{html_lib.escape(top_tr['player_name'])}</strong> at "
+                f"<strong>{html_lib.escape(top_tr['fee_str'])}</strong> ({html_lib.escape(top_tr['to_club'])}, {top_tr['year']}). "
+                f"Every board verifies permanent Euro transfer fees, shared dressing rooms, and career bridges "
+                f"connecting Flamengo, Palmeiras, Botafogo, São Paulo, Corinthians, Santos, Fluminense, and "
+                f"Atlético-MG with Europe's top five divisions. Sessions run independently of your global "
+                f"daily streak so you can practice Série A market history alongside the verified table below."
+            ),
+            "copa-libertadores": (
+                f"Across South American knockout nights, <strong>{html_lib.escape(lname)} {html_lib.escape(mname)}</strong> "
+                f"curates <strong>{pack_total} {html_lib.escape(unit)}</strong> documented via Transfermarkt (June 2026). "
+                f"This continental edition tracks <strong>{club_count} clubs</strong> and <strong>{player_count} internationals</strong> "
+                f"representing Argentina, Brazil, Uruguay, Colombia, and Chile, topped on the market ledger by "
+                f"<strong>{html_lib.escape(top_tr['player_name'])}</strong>'s <strong>{html_lib.escape(top_tr['fee_str'])}</strong> "
+                f"switch to {html_lib.escape(top_tr['to_club'])} ({top_tr['year']}). Test cross-border rivalries "
+                f"featuring River Plate, Boca Juniors, Peñarol, Nacional, Independiente, Olimpia, and recent "
+                f"continental champions in standalone rounds backed by the official ledger below."
             ),
         }
         stats_p = intro_frames_en[league_slug]
@@ -7219,3 +7869,48 @@ def generate_all_league_mode_pages(
                 )
                 written.append(write_page_fn(root_dir, entry[path_key], rendered_html))
     return written
+
+
+if __name__ == "__main__":
+    from scripts.build_content_hubs import (
+        LATAM_LEAGUE_CONFIGS,
+        LEAGUE_CONFIGS,
+        _build_latam_league_mode_records,
+        compute_latam_competition_records,
+        compute_league_records,
+        load_datasets,
+        write_manifest_page,
+        write_page,
+    )
+
+    (
+        _games,
+        _scorers_by_league,
+        _transfers_by_club,
+        _linem_by_comp,
+        _nationality_transfers,
+        _passport_fc,
+    ) = load_datasets(_REPO_ROOT)
+    _records_by_league = {
+        cfg["slug"]: compute_league_records(
+            cfg,
+            _scorers_by_league,
+            _transfers_by_club,
+            _linem_by_comp,
+            nationality_transfers=_nationality_transfers,
+            passport_fc=_passport_fc,
+        )
+        for cfg in LEAGUE_CONFIGS
+    }
+    for _latam_cfg in LATAM_LEAGUE_CONFIGS:
+        _latam_rec = compute_latam_competition_records(_latam_cfg, _transfers_by_club, _REPO_ROOT)
+        _records_by_league[_latam_cfg["slug"]] = _build_latam_league_mode_records(_latam_rec)
+
+    _written = generate_all_league_mode_pages(
+        root_dir=_REPO_ROOT,
+        records_by_league=_records_by_league,
+        games=_games,
+        write_page_fn=write_page,
+        write_manifest_page_fn=write_manifest_page,
+    )
+    print(f"Generated {len(_written)} playable league x mode pages.")

@@ -2239,8 +2239,17 @@ class TestBuildPerformanceRegressions(unittest.TestCase):
                 self.assertIn('id="fa-league-hub-mode-toggle"', html_text, f"{hub_file}")
                 self.assertIn("footy-league-hub.min.js", html_text, f"{hub_file}")
                 self.assertIn("footy-league-hub.min.css", html_text, f"{hub_file}")
+                from scripts import build_league_mode_pages
+
                 for mode in expected_modes:
-                    expected_href = f'href="{game_prefix}{mode}.html?league={slug}"'
+                    promoted_href = build_league_mode_pages.get_promoted_league_mode_href(
+                        slug, mode, is_es=(lang_code == "es"), lang=lang_code
+                    )
+                    expected_href = (
+                        f'href="{promoted_href}"'
+                        if promoted_href
+                        else f'href="{game_prefix}{mode}.html?league={slug}"'
+                    )
                     self.assertIn(expected_href, html_text, f"{hub_file} missing {expected_href}")
                     self.assertIn(
                         f'data-league-slug="{slug}" data-game-id="{mode}"',

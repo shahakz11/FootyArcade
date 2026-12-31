@@ -1186,8 +1186,20 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None, matchday_con
         f"{noscript_ui_link}\n        {noscript_lobby_link}",
         1,
     )
+    head_html = re.sub(
+        r'(<script type="application/ld\+json">[\s\S]*?</script>)',
+        r"<!-- GEO:HOME_JSONLD_START -->\n    \1\n<!-- GEO:HOME_JSONLD_END -->",
+        head_html,
+        count=1,
+    )
     header_html = build_content_hubs.render_header("pt", "../", "/", "/es/", pt_path="/pt/")
     footer_html = build_content_hubs.render_footer("pt", "../")
+    footer_html = re.sub(
+        r'(<div class="fa-footer-links"><a href="/pt/about\.html">[\s\S]*?</div>)\s*<div class="fa-footer-links">[\s\S]*?</footer>',
+        r"\1\n        <!-- GEO:HOME_FOOTER_LINKS_START -->\n<!-- GEO:HOME_FOOTER_LINKS_END -->\n    </footer>",
+        footer_html,
+        count=1,
+    )
     lobby_boot_scripts = (
         f'    <script defer src="../games/footy-i18n.pt.min.js?v={asset_ver}"></script>\n'
         f'    <script type="module" src="../games/footy-shell.min.js?v={asset_ver}"></script>\n'
@@ -1315,11 +1327,13 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None, matchday_con
             </div>
             <div id="games-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6 min-h-[2160px]">
                 <div class="col-span-2 text-center py-12 text-on-surface-variant" id="games-loading">Carregando desafios...</div>
+                <!-- GEO:HOME_NOSCRIPT_START -->
                 <noscript>
                     <div class="col-span-2 space-y-4">
 {noscript_cards_html}
                     </div>
                 </noscript>
+<!-- GEO:HOME_NOSCRIPT_END -->
             </div>
         </section>
 
@@ -1452,12 +1466,17 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None, matchday_con
             </div>
         </section>
 
+        <!-- GEO:HOME_TABLE_START -->
+<!-- GEO:HOME_TABLE_END -->
+
+        <!-- GEO:HOME_FAQ_START -->
         <section aria-labelledby="pt-faq-heading" class="space-y-4">
             <h2 id="pt-faq-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">PERGUNTAS FREQUENTES</h2>
             <div class="space-y-3">
 {faq_html}
             </div>
         </section>
+<!-- GEO:HOME_FAQ_END -->
     </main>
 {footer_html}
 """
@@ -1465,6 +1484,7 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None, matchday_con
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as f:
         f.write(page_html)
+    build_geo_surfaces.sync_homepage(games, out_path, lang="pt", build_date=date_modified)
     generate_pt_manifest(root_dir=root_dir)
     return out_path
 
@@ -5443,15 +5463,15 @@ def main():
             if isinstance(build_ledger_entry, dict)
             else None
         )
-        # Regenerate llms.txt, EN/ES homepage GEO surfaces, and legal footers deterministically
-        geo_outputs = build_geo_surfaces.generate_all_geo_surfaces(
-            all_games, ROOT_DIR, build_date=build_base_date.isoformat()
-        )
+        # Regenerate PT homepage skeleton first, then sync all EN/ES/PT GEO surfaces deterministically
         pt_home_path = generate_pt_homepage(
             all_games,
             ROOT_DIR,
             build_date=build_base_date.isoformat(),
             matchday_context=build_matchday_context,
+        )
+        geo_outputs = build_geo_surfaces.generate_all_geo_surfaces(
+            all_games, ROOT_DIR, build_date=build_base_date.isoformat()
         )
         sync_lobby_matchday_banners(ROOT_DIR, matchday_context=build_matchday_context)
         offline_outputs = build_offline_pages.generate_offline_pages(ROOT_DIR)

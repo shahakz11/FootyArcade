@@ -723,7 +723,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         )
         self.assertGreaterEqual(len(dated_dirs), 7)
         self.assertLessEqual(len(dated_dirs), 90)
-        expected_total = 566 + 3 * len(dated_dirs)
+        expected_total = 608 + 3 * len(dated_dirs)
         self.assertEqual(
             len(locs),
             expected_total,
@@ -1169,7 +1169,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
                     self._active_heading_id = None
                     self._active_heading_chunks = []
 
-        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 95)
+        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 109)
         total_wrappers = 0
         required_records_classes = {
             "rounded-xl",
@@ -1239,8 +1239,8 @@ class TestContentHubsAndGuides(unittest.TestCase):
 
         self.assertEqual(
             total_wrappers,
-            380,
-            f"Expected 380 league mode table wrappers across 190 pages, verified {total_wrappers}",
+            436,
+            f"Expected 436 league mode table wrappers across 218 pages, verified {total_wrappers}",
         )
 
     def test_spanish_mundial_grammar_and_laliga_keyword_blending(self):
@@ -2111,7 +2111,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         """All 54 promoted League x Mode pages must have <40% pairwise 5-gram Jaccard overlap within each mode/lang."""
         from scripts.jsonld_graph import CURATED_LEAGUE_MODE_ROUTES
 
-        self.assertEqual(len(CURATED_LEAGUE_MODE_ROUTES), 95)
+        self.assertEqual(len(CURATED_LEAGUE_MODE_ROUTES), 109)
         by_lang_mode: dict[tuple[str, str], list[tuple[str, set[tuple[str, ...]]]]] = {}
 
         def _extract_main_5grams(rel_path: str) -> set[tuple[str, ...]]:
@@ -2377,8 +2377,8 @@ class TestContentHubsAndGuides(unittest.TestCase):
         ]
         self.assertEqual(
             len(selected),
-            16,
-            "Expected 16 EN/ES pairs (32 pages) for This & That + Player Chain",
+            18,
+            "Expected 18 EN/ES pairs (36 pages) for This & That + Player Chain",
         )
 
         def _extract_main_5grams(html: str) -> set[tuple[str, ...]]:
@@ -2412,8 +2412,11 @@ class TestContentHubsAndGuides(unittest.TestCase):
                 )
 
         for (lang, mode_slug), entries in by_lang_mode.items():
+            expected_leagues = 10 if mode_slug in ("player-chain", "cadena-de-jugadores") else 8
             self.assertEqual(
-                len(entries), 8, f"{lang}/{mode_slug} must cover all 8 flagship leagues"
+                len(entries),
+                expected_leagues,
+                f"{lang}/{mode_slug} must cover all {expected_leagues} flagship leagues",
             )
             for i in range(len(entries)):
                 for j in range(i + 1, len(entries)):
@@ -2992,7 +2995,7 @@ class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
         import html as html_lib
         from scripts import build_league_mode_pages
 
-        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 95)
+        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 109)
         self.assertNotIn(("world-cup", "club_connect"), build_league_mode_pages.PROMOTED_ROUTE_MAP)
         self.assertIn(("europa-league", "linem_up"), build_league_mode_pages.PROMOTED_ROUTE_MAP)
         for entry in build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS:
@@ -3249,7 +3252,7 @@ class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
         """All 166 static league pages emit a <900 B head prefetcher with c0.json hash and strip daily puzzle payloads."""
         from scripts import build_league_mode_pages
 
-        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 95)
+        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 109)
         for entry in build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS:
             league_slug = entry["league_slug"]
             game_id = entry["game_id"]

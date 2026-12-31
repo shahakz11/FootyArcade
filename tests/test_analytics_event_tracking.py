@@ -4013,8 +4013,8 @@ console.log('CONSENT_PUB_PARITY_OK');
         pt_pratica_hrefs = _extract_league_mode_hrefs("pt/jogar/pratica/index.html")
         self.assertEqual(
             len(pt_ligas_hrefs),
-            95,
-            f"Expected 95 PT-BR league-mode links on pt/ligas/index.html, found {len(pt_ligas_hrefs)}",
+            109,
+            f"Expected 109 PT-BR league-mode links on pt/ligas/index.html, found {len(pt_ligas_hrefs)}",
         )
         self.assertEqual(
             len(pt_pratica_hrefs),

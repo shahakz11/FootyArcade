@@ -3342,12 +3342,8 @@ def _build_league_hub_challenges(
             is_intl=is_intl,
             lang=resolved_lang,
         )
-        promoted_href = (
-            None
-            if is_pt
-            else build_league_mode_pages.get_promoted_league_mode_href(
-                league_slug, game_id, is_es=is_es
-            )
+        promoted_href = build_league_mode_pages.get_promoted_league_mode_href(
+            league_slug, game_id, is_es=is_es, lang=resolved_lang
         )
         challenges.append(
             {
@@ -9197,68 +9193,93 @@ LATAM_LEAGUE_CONFIGS = [
             (
                 "Why Brasileirão Série A Knowledge Gives You an Edge in Daily Trivia",
                 "Brazil's Série A is both South America's deepest domestic league and the world's premier "
-                "launchpad for global football talent. Across Playmaker's verified Transfermarkt league "
-                "membership index (updated to June 2026), our BRA1 dataset tracks {club_count} verified "
-                "Brazilian clubs and {player_count} catalogued players spanning modern stars, Copa "
-                "Libertadores winners, and World Cup icons. Knowing which Brazilian clubs signed "
-                "headline arrivals—led in our verified transfer ledger by {top_transfer_player} "
-                "({top_transfer_fee} to {top_transfer_club}, {top_transfer_year})—unlocks fast wins "
-                "in Top Transfers, Transfer Destination, Club Connect, and Passport FC.",
+                "launchpad for elite football talent. Across Playmaker's verified Transfermarkt league "
+                "membership index (updated through June 2026), our BRA1 dataset tracks {club_count} verified "
+                "Brazilian clubs and {player_count} catalogued players spanning modern Série A stars, Copa "
+                "Libertadores champions, and FIFA World Cup icons. Knowing which Brazilian clubs completed "
+                "headline permanent arrivals—led in our verified transfer ledger by {top_transfer_player} "
+                "({top_transfer_fee} to {top_transfer_club}, {top_transfer_year}) alongside marquee deals such "
+                "as Vitor Roque (€25.5M) and Jhon Arias (€25M) at Palmeiras or Thiago Almada (€24.1M) and "
+                "Danilo (€23M) at Botafogo—unlocks fast wins across our seven dedicated Brasileirão league "
+                "packs. Whether you are climbing five escalating fee clues in Club Connect, ordering ten "
+                "record signings in Top Transfers, or comparing career totals in More or Less, grounding your "
+                "guesses in real Transfermarkt numbers separates confident daily streaks from guesswork and "
+                "keeps your five lives intact through tougher late-board prompts.",
             ),
             (
                 "Transfermarkt Verification Across Flamengo, Palmeiras, Botafogo & Beyond",
-                "Every fee, appearance count, and career profile on this Brasileirão Série A hub comes "
-                "directly from Playmaker's verified Transfermarkt snapshots (updated to June 2026, "
-                "normalized to Euros and excluding temporary loan deals or free transfers). Brazilian "
-                "clubs have reshaped the South American transfer market with multi-million-euro permanent "
-                "signings led by Flamengo, Palmeiras, and Botafogo alongside historic giants such as "
-                "Atlético-MG, Fluminense, Cruzeiro, Grêmio, Internacional, São Paulo, and Santos. "
-                "Reviewing the verified signing table above before the 00:00 UTC daily reset helps you "
-                "recall exact fees, signing years, and destination clubs under pressure.",
+                "Every transfer fee, career appearance count, and club membership displayed on this "
+                "Brasileirão Série A hub comes directly from Playmaker's verified Transfermarkt snapshots "
+                "(updated through June 2026, standardized into Euros, and excluding temporary loan spells or "
+                "free transfers). Over the last several transfer windows, Brazilian clubs have reshaped the "
+                "South American market with multi-million-euro permanent investments spearheaded by Flamengo, "
+                "Palmeiras, and Botafogo alongside traditional giants including Atlético-MG, Fluminense, "
+                "Cruzeiro, Grêmio, Internacional, São Paulo, and Santos. Because Brazilian media often "
+                "report headline fees in Reais while Transfermarkt logs historical Euro equivalents, "
+                "reviewing the verified transfer ledger above before the 00:00 UTC daily reset helps you "
+                "anchor exact Euro ceilings, arrival years, and selling clubs under pressure. That preparation "
+                "pays off immediately on both our Brasileirão Top Transfers boards and our five-clue "
+                "Brasileirão Club Connect ladders, where recognizing whether a €20M+ signing landed at "
+                "Flamengo, Palmeiras, or Botafogo eliminates wrong guesses in seconds.",
             ),
             (
                 "The Brazil-to-Europe Talent Pipeline in Career-Path Trivia Modes",
-                "Brasileirão Série A graduates anchor almost every European top-five league puzzle in "
-                "Playmaker. Standout figures in our BRA1 career index—including Neymar, Rodrygo, Luis "
-                "Suárez, Alisson, Bruno Guimarães, Gabriel Jesus, James Rodríguez, and João Pedro—bridge "
-                "Brazilian domestic football with Real Madrid, Barcelona, Liverpool, Manchester City, "
-                "and Newcastle United. Recognizing those exact club hops gives you an immediate edge in "
-                "Transfer Destination (guessing a star's career path in reverse), Player Chain (linking "
-                "two footballers through shared teammates), Played With, and This & That grid squares "
-                "that pair South American nationality with European clubs.",
+                "Brasileirão Série A graduates anchor an extraordinary share of European top-five league "
+                "puzzles across Playmaker. Standout figures in our verified BRA1 career index—including "
+                "Neymar (Santos, 445 goals in 740 appearances), Rodrygo (Real Madrid, 95 goals in 405 "
+                "appearances), Luis Suárez (Barcelona, 578 goals in 988 appearances), Alisson (Liverpool, "
+                "572 appearances), and Bruno Guimarães (Newcastle United, 416 appearances)—bridge Brazilian "
+                "domestic football with La Liga, the Premier League, Serie A, and Ligue 1. Tracing those "
+                "exact club hops gives you an immediate advantage in our dedicated Brasileirão Transfer "
+                "Destination pack (29 verified club-to-club moves) and Brasileirão Player Chain pack (30 "
+                "verified multi-club trails). When a chain opens with Santos, Flamengo, Palmeiras, São Paulo, "
+                "or Internacional, naming a well-traveled Brazilian international as a bridge player safely "
+                "unlocks nationality and position hints without wasting lives, letting you deduce the final "
+                "target in fewer steps and protect your daily arcade streak.",
             ),
             (
                 "How to Use This Hub's Tables & 15-Question Quiz to Build Your Streak",
-                "Start at the top of this page to launch any instant-play trivia mode directly in your "
-                "browser with zero sign-up, either Solo or in 2-Player Pass & Play on the same device. "
-                "Once you finish a round, scroll down to study the {club_count} verified BRA1 clubs, "
-                "the top permanent transfer fees in Euros, and the career appearances and goals of the "
-                "highest-profile players in our {player_count}-player index. Then test your recall in "
-                "the interactive 15-question Brasileirão quiz below—every question and explanation is "
-                "deterministically generated from our verified Transfermarkt tables.",
+                "Start at the top of this page to launch any of Playmaker's seven canonical Brasileirão "
+                "league-mode pages—Club Connect, Top Transfers, Player Chain, Transfer Destination, "
+                "Teammates, Anyone But, and More or Less—directly in your browser with zero sign-up, either "
+                "Solo or in 2-Player Pass & Play on the same device. Each league-mode pack maintains its own "
+                "local browser progress so you can practice all 121 verified Brasileirão puzzles without "
+                "disturbing your global daily streak. After finishing a session, scroll down to study the "
+                "{club_count} verified BRA1 clubs, the permanent transfer fee leaderboard in Euros, and the "
+                "career appearance and goal totals of our {player_count}-player index. Finish by testing your "
+                "memory in the interactive 15-question Brasileirão quiz below, where every question, answer "
+                "choice, and explanation is deterministically generated from verified Transfermarkt tables "
+                "so every practice round reinforces exact fees, clubs, and nationalities.",
             ),
             (
                 "Zero-Sign-Up Daily Arcade & Built-In VAR Record Verification",
-                "Every daily puzzle on Playmaker resets simultaneously at 00:00 UTC (21:00 Brasília "
-                "time), keeping your streaks, win totals, and personal stats stored privately in your "
-                "browser without requiring an account or download. If an open-answer trivia board ever "
-                "rejects a Brasileirão player you believe qualifies, click Consult VAR to audit the "
-                "player's official Transfermarkt career record on the spot. From here, you can also "
-                "jump straight into our Copa Libertadores hub, Brazil National Team hub, or dedicated "
-                "Flamengo and Palmeiras club hubs to keep your South American football trivia run going.",
+                "Every daily puzzle across Playmaker's 12 global arcade modes resets simultaneously at "
+                "00:00 UTC (21:00 Brasília time), storing your streaks, win percentages, and solved pack "
+                "boards privately in browser localStorage with no account creation or app download required. "
+                "Whenever an open-answer trivia board rejects a Brasileirão player you believe satisfies the "
+                "prompt, click Consult VAR to inspect that player's official Transfermarkt career record on "
+                "the spot and verify club spells, transfer years, or appearances transparently. From this "
+                "Brasileirão Série A hub, you can also navigate straight into our Copa Libertadores hub to "
+                "compare Brazilian spending against River Plate and CONMEBOL rivals, or open our dedicated "
+                "Brazil National Team, Flamengo, and Palmeiras entity hubs to drill deeper into verified "
+                "South American club rosters, transfer ledgers, and career stat benchmarks before tackling "
+                "today's global leaderboard or challenging friends in a Private Friend League with a "
+                "six-character invite code.",
             ),
             (
                 "Mastering Brasileirão Série A Club & Nationality Crossovers",
-                "Beyond headline fees, Brasileirão Série A clubs are rich in cross-border storylines "
-                "that pay off across Playmaker's open-answer modes. Uruguayan, Argentine, Colombian, "
-                "and Chilean internationals frequently headline Flamengo, Palmeiras, Botafogo, São "
-                "Paulo, and Atlético-MG squads alongside Brazilian academy graduates who later shine "
-                "in the Premier League, La Liga, Serie A, and Ligue 1. Tracking those dual-continent "
-                "careers helps you uncover low-rarity picks in This & That, Passport FC, and Anyone "
-                "But, boosting both your daily normalized score and your private friend league ranking "
-                "with zero guesswork. Bookmark this Brasileirão Série A hub, review the verified "
-                "Transfermarkt club directory and transfer ledger before each daily reset, and test "
-                "your recall with the 15-question interactive quiz below whenever you want extra practice.",
+                "Beyond headline transfer fees, Brasileirão Série A squads are packed with cross-border "
+                "storylines that pay off across Playmaker's open-answer and comparative modes. Uruguayan, "
+                "Argentine, Colombian, and Chilean internationals regularly share dressing rooms at "
+                "Flamengo, Palmeiras, Botafogo, São Paulo, and Atlético-MG alongside Brazilian academy "
+                "graduates who later headline clubs in England, Spain, Italy, and France. Tracking those "
+                "dual-continent careers helps you uncover low-rarity picks in our Brasileirão Anyone But "
+                "pack (22 prompts), connect shared dressing-room partners in Brasileirão Teammates, and "
+                "calibrate market-value or career-stat comparisons in Brasileirão More or Less (30 rounds). "
+                "Bookmark this Brasileirão Série A hub, review the verified Transfermarkt club directory "
+                "and signing ledger before each daily reset, and revisit the 15-question interactive quiz "
+                "below whenever you want fast, fact-checked practice that sharpens both solo accuracy and "
+                "2-Player Pass & Play head-to-head results across every verified BRA1 mode and daily reset.",
             ),
         ],
         "editorial_es": [
@@ -9266,65 +9287,87 @@ LATAM_LEAGUE_CONFIGS = [
                 "Por qué dominar el Brasileirão Série A te da ventaja en la trivia diaria",
                 "La Série A de Brasil es la liga doméstica más profunda de Sudamérica y el mayor "
                 "semillero de estrellas del fútbol mundial. En el índice verificado de Transfermarkt de "
-                "Playmaker (actualizado a junio de 2026), nuestra cobertura BRA1 incluye {club_count} "
-                "clubes brasileños verificados y {player_count} futbolistas catalogados que abarcan "
-                "figuras actuales, campeones de Libertadores y leyendas mundialistas. Recordar los "
-                "grandes traspasos locales—encabezados por {top_transfer_player} ({top_transfer_fee} "
-                "a {top_transfer_club}, {top_transfer_year})—te da ventaja directa en Top Fichajes, "
-                "Destino de Fichaje, Conexión de Clubes y Pasaporte FC.",
+                "Playmaker (actualizado hasta junio de 2026), nuestra base BRA1 reúne {club_count} clubes "
+                "brasileños verificados y {player_count} futbolistas catalogados que abarcan figuras "
+                "actuales, campeones de Copa Libertadores y leyendas mundialistas. Recordar qué clubes "
+                "brasileños cerraron los grandes fichajes definitivos—encabezados en nuestro archivo por "
+                "{top_transfer_player} ({top_transfer_fee} a {top_transfer_club}, {top_transfer_year}) "
+                "junto a operaciones como Vitor Roque (€25.5M) y Jhon Arias (€25M) en Palmeiras o Thiago "
+                "Almada (€24.1M) y Danilo (€23M) en Botafogo—te da ventaja directa en los siete packs "
+                "dedicados del Brasileirão. Tanto al descifrar cinco pistas crecientes en Conexión de "
+                "Clubes como al ordenar diez compras récord en Top Fichajes o comparar carreras en Más o "
+                "Menos, apoyarte en datos verificados de Transfermarkt protege tu racha diaria y evita "
+                "errores costosos en las rondas finales.",
             ),
             (
                 "Datos verificados de Transfermarkt para Flamengo, Palmeiras y Botafogo",
-                "Cada cifra de traspaso, partido disputado y perfil de carrera de este hub proviene "
-                "directamente de los registros verificados de Transfermarkt de Playmaker (actualizados "
-                "a junio de 2026, expresados en euros y excluyendo cesiones temporales o traspasos a "
-                "coste cero). Clubes como Flamengo, Palmeiras y Botafogo han elevado el mercado "
-                "brasileño con incorporaciones definitivas millonarias junto a históricos como "
-                "Atlético-MG, Fluminense, Cruzeiro, Grêmio, Internacional, São Paulo y Santos. Repasar "
-                "las tablas verificadas arriba antes del reinicio diario de las 00:00 UTC te permite "
-                "memorizar clubes compradores, años clave y montos exactos.",
+                "Cada cifra de traspaso, total de partidos disputados y perfil de carrera publicado en "
+                "este hub del Brasileirão Série A procede directamente de los registros verificados de "
+                "Transfermarkt en Playmaker (actualizados hasta junio de 2026, expresados en euros y "
+                "excluyendo cesiones temporales o llegadas libres). En los últimos mercados, Flamengo, "
+                "Palmeiras y Botafogo han transformado la escala financiera del fútbol sudamericano con "
+                "incorporaciones definitivas millonarias junto a históricos como Atlético-MG, Fluminense, "
+                "Cruzeiro, Grêmio, Internacional, São Paulo y Santos. Como la prensa brasileña suele "
+                "publicar los traspasos en reales mientras Transfermarkt estandariza cada operación en "
+                "euros históricos, consultar la tabla verificada arriba antes del reinicio diario de las "
+                "00:00 UTC te ayuda a memorizar clubes compradores, años exactos y techos económicos para "
+                "dominar los tableros de Top Fichajes y Conexión de Clubes del Brasileirão sin dudar "
+                "entre los grandes compradores brasileños cuando bajan las pistas de importe.",
             ),
             (
                 "El puente entre el Brasileirão y las cinco grandes ligas europeas",
                 "Los futbolistas formados o consolidados en el Brasileirão Série A aparecen a diario en "
-                "los retos de ligas europeas de Playmaker. Figuras destacadas del índice verificado "
-                "BRA1—como Neymar, Rodrygo, Luis Suárez, Alisson, Bruno Guimarães, Gabriel Jesus, "
-                "James Rodríguez y João Pedro—conectan el fútbol brasileño con gigantes como Real "
-                "Madrid, Barcelona, Liverpool, Manchester City y Newcastle United. Dominar esos saltos "
-                "de club resulta decisivo en Destino de Fichaje, Cadena de Jugadores, Jugó Con y los "
-                "cruces de Esto y Aquello que combinan nacionalidad brasileña con equipos europeos.",
+                "los retos de ligas europeas de Playmaker. Figuras destacadas del índice verificado BRA1—"
+                "como Neymar (Santos, 445 goles en 740 partidos), Rodrygo (Real Madrid, 95 goles en 405 "
+                "partidos), Luis Suárez (Barcelona, 578 goles en 988 partidos), Alisson (Liverpool, 572 "
+                "partidos) y Bruno Guimarães (Newcastle United, 416 partidos)—conectan la Série A con "
+                "LaLiga, la Premier League, la Serie A italiana y la Ligue 1. Dominar esos saltos de club "
+                "resulta decisivo en nuestros packs dedicados de Destino de Fichaje (29 movimientos "
+                "verificados) y Cadena de Jugadores del Brasileirão (30 trayectorias verificadas). Cuando "
+                "una cadena arranca en Santos, Flamengo, Palmeiras, São Paulo o Internacional, nombrar un "
+                "internacional brasileño con paso por varios clubes abre bandera y posición sin arriesgar "
+                "tus vidas disponibles y te acerca a la respuesta exacta.",
             ),
             (
                 "Cómo aprovechar las tablas verificadas y el quiz interactivo de 15 preguntas",
-                "En la parte superior puedes abrir al instante cualquiera de los modos diarios de "
-                "trivia en tu navegador, tanto en modo Solo como en 2P Pasa y Juega en el mismo "
-                "dispositivo y sin registro. Después de completar tu partida, repasa los {club_count} "
-                "clubes verificados del índice BRA1, las mayores contrataciones en euros y los totales "
-                "de partidos y goles de las figuras de nuestra base de {player_count} jugadores. Por "
-                "último, pon a prueba tu memoria con el quiz interactivo de 15 preguntas del "
-                "Brasileirão que encontrarás más abajo, generado a partir de datos verificados.",
+                "En la parte superior puedes abrir al instante cualquiera de las siete páginas canónicas "
+                "de modo del Brasileirão—Conexión de Clubes, Top Fichajes, Cadena de Jugadores, Destino "
+                "de Fichaje, Compañeros, Cualquiera Menos y Más o Menos—en tu navegador sin registro, "
+                "tanto en modo Solo como en 2P Pasa y Juega en el mismo dispositivo. Cada pack de liga "
+                "guarda su avance de forma independiente en el navegador para que puedas completar los 121 "
+                "retos verificados del Brasileirão sin alterar tu racha diaria global. Después de jugar, "
+                "explora los {club_count} clubes verificados del índice BRA1, las mayores contrataciones "
+                "en euros y las marcas de carrera dentro de los {player_count} futbolistas catalogados. "
+                "Por último, pon a prueba tu memoria con el quiz interactivo de 15 preguntas del "
+                "Brasileirão más abajo, generado de forma determinista desde datos oficiales de "
+                "Transfermarkt con explicaciones claras tras cada respuesta.",
             ),
             (
                 "Arcade diario gratuito, reinicio a las 00:00 UTC y revisión automática del VAR",
-                "Todos los tableros diarios de Playmaker se renuevan a la vez a las 00:00 UTC, "
-                "guardando tus rachas y estadísticas de forma local y privada en el navegador sin "
-                "pedir cuenta ni descarga. Si en un modo de respuesta abierta crees que un jugador del "
-                "Brasileirão cumple el criterio oficial, utiliza Consultar VAR para verificar su "
-                "historial en Transfermarkt al instante. Desde este hub también puedes navegar hacia "
-                "la Copa Libertadores, la Selección de Brasil, Flamengo y Palmeiras.",
+                "Todos los tableros diarios de los 12 modos globales de Playmaker se renuevan a la vez a "
+                "las 00:00 UTC, guardando tus rachas, porcentajes de victoria y packs completados de forma "
+                "local y privada en el navegador sin pedir cuenta ni descarga. Si en un modo de respuesta "
+                "abierta crees que un jugador del Brasileirão cumple el criterio oficial, utiliza Consultar "
+                "VAR para comprobar su historial verificado en Transfermarkt al instante y revisar clubes, "
+                "años de fichaje o presencias oficiales con total transparencia. Desde este hub del "
+                "Brasileirão Série A también puedes saltar directamente al hub de la Copa Libertadores para "
+                "comparar la inversión brasileña con River Plate y otros rivales de CONMEBOL, o visitar los "
+                "hubs de la Selección de Brasil, Flamengo y Palmeiras para profundizar en sus plantillas y "
+                "fichajes históricos antes de competir en la clasificación global.",
             ),
             (
                 "Cruces de clubes y nacionalidades del Brasileirão para sumar puntos extra",
-                "Más allá de los traspasos récord, los clubes del Brasileirão Série A concentran "
-                "historias internacionales muy útiles en los modos de respuesta abierta de Playmaker. "
-                "Futbolistas uruguayos, argentinos, colombianos y chilenos comparten vestuario en "
-                "Flamengo, Palmeiras, Botafogo, São Paulo y Atlético-MG con canteranos brasileños "
-                "que luego brillan en Premier League, La Liga, Serie A y Ligue 1. Recordar esas "
-                "carreras entre Sudamérica y Europa te ayuda a encontrar respuestas poco comunes en "
-                "Esto y Aquello, Pasaporte FC y Cualquiera Menos, mejorando tu porcentaje de rareza "
-                "y tu posición en la clasificación diaria. Guarda este hub del Brasileirão Série A "
-                "en favoritos, repasa las tablas verificadas antes del reinicio diario y practica "
-                "cuando quieras con el quiz interactivo de 15 preguntas.",
+                "Más allá de los traspasos récord, los clubes del Brasileirão Série A concentran historias "
+                "internacionales muy valiosas en los modos de respuesta abierta y comparación de Playmaker. "
+                "Futbolistas uruguayos, argentinos, colombianos y chilenos comparten vestuario en Flamengo, "
+                "Palmeiras, Botafogo, São Paulo y Atlético-MG con canteranos brasileños que luego brillan "
+                "en Premier League, LaLiga, Serie A y Ligue 1. Recordar esas carreras entre Sudamérica y "
+                "Europa te ayuda a encontrar respuestas de baja rareza en Cualquiera Menos del Brasileirão "
+                "(22 retos verificados), enlazar compañeros de vestuario en Compañeros del Brasileirão y "
+                "afinar comparaciones estadísticas en Más o Menos (30 rondas). Guarda este hub del "
+                "Brasileirão Série A en favoritos, repasa las tablas verificadas antes del reinicio diario "
+                "y entrena cuando quieras con el quiz interactivo de 15 preguntas para mejorar tus duelos "
+                "individuales y partidas locales para 2 jugadores en todos los modos del Brasileirão.",
             ),
         ],
         "editorial_pt": [
@@ -9334,63 +9377,86 @@ LATAM_LEAGUE_CONFIGS = [
                 "maior celeiro de craques do futebol mundial. No índice verificado do Transfermarkt no "
                 "Playmaker (atualizado até junho de 2026), nossa base BRA1 acompanha {club_count} clubes "
                 "brasileiros verificados e {player_count} jogadores catalogados entre estrelas atuais, "
-                "campeões da Libertadores e ídolos da Seleção Brasileira. Lembrar as maiores "
-                "contratações do país—lideradas no nosso acervo por {top_transfer_player} "
-                "({top_transfer_fee} no {top_transfer_club}, {top_transfer_year})—ajuda você a pontuar "
-                "alto em Top Transferências, Destino da Transferência, Conexão de Clubes e Passaporte FC.",
+                "campeões da Libertadores e ídolos da Seleção Brasileira. Lembrar quais clubes brasileiros "
+                "fecharam as maiores contratações definitivas—lideradas no nosso acervo por "
+                "{top_transfer_player} ({top_transfer_fee} no {top_transfer_club}, {top_transfer_year}) "
+                "ao lado de negócios como Vitor Roque (€25.5M) e Jhon Arias (€25M) no Palmeiras ou Thiago "
+                "Almada (€24.1M) e Danilo (€23M) no Botafogo—garante vantagem imediata nos sete pacotes "
+                "dedicados do Brasileirão. Seja escalando cinco pistas em Conexão de Clubes, ordenando dez "
+                "compras recordes em Top Transferências ou comparando números em Mais ou Menos, jogar com "
+                "dados verificados do Transfermarkt protege sua sequência diária e reduz erros nas rodadas "
+                "mais difíceis.",
             ),
             (
                 "Verificação Transfermarkt para Flamengo, Palmeiras, Botafogo e Gigantes da Série A",
-                "Todos os valores de transferência, números de jogos e perfis de carreira desta página "
-                "vêm diretamente das bases verificadas do Transfermarkt no Playmaker (atualizadas até "
-                "junho de 2026, padronizadas em euros e sem empréstimos ou chegadas sem custo). Nos "
-                "últimos anos, Flamengo, Palmeiras e Botafogo elevaram o patamar financeiro do mercado "
-                "nacional ao lado de potências tradicionais como Atlético-MG, Fluminense, Cruzeiro, "
-                "Grêmio, Internacional, São Paulo e Santos. Consultar a tabela verificada acima antes "
-                "do reinício diário às 00:00 UTC (21h de Brasília) facilita lembrar valores exatos e anos "
-                "de cada negociação.",
+                "Todos os valores de transferência, números de jogos e perfis de carreira desta página do "
+                "Brasileirão Série A vêm diretamente das bases verificadas do Transfermarkt no Playmaker "
+                "(atualizadas até junho de 2026, padronizadas em euros e sem empréstimos ou chegadas sem "
+                "custo). Nas últimas janelas, Flamengo, Palmeiras e Botafogo elevaram o patamar financeiro "
+                "do mercado sul-americano com compras definitivas milionárias ao lado de potências "
+                "tradicionais como Atlético-MG, Fluminense, Cruzeiro, Grêmio, Internacional, São Paulo e "
+                "Santos. Como o noticiário brasileiro costuma divulgar valores em reais enquanto o "
+                "Transfermarkt registra cada transferência em euros históricos, consultar a tabela "
+                "verificada acima antes do reinício diário às 00:00 UTC (21h de Brasília) facilita lembrar "
+                "tetos financeiros, anos de chegada e clubes vendedores para gabaritar Top Transferências "
+                "e Conexão de Clubes do Brasileirão com confiança mesmo sob pressão quando as pistas de "
+                "valor em euros apontam para compras acima de €20M.",
             ),
             (
                 "A Ponte entre o Brasileirão e a Europa nos Modos de Carreira",
-                "Quem conhece bem o Brasileirão Série A ganha vantagem até nos desafios das cinco "
-                "grandes ligas europeias. Craques presentes no índice verificado BRA1—como Neymar, "
-                "Rodrygo, Luis Suárez, Alisson, Bruno Guimarães, Gabriel Jesus, James Rodríguez e João "
-                "Pedro—ligam clubes brasileiros a gigantes como Real Madrid, Barcelona, Liverpool, "
-                "Manchester City e Newcastle United. Recordar essas passagens em ordem cronológica "
-                "destrava acertos rápidos em Destino da Transferência, Cadeia de Jogadores, Jogou Com "
-                "e nos cruzamentos de Isso e Aquilo entre nacionalidade brasileira e clubes europeus.",
+                "Quem conhece bem o Brasileirão Série A ganha vantagem até nos desafios das cinco grandes "
+                "ligas europeias do Playmaker. Craques presentes no índice verificado BRA1—como Neymar "
+                "(Santos, 445 gols em 740 jogos), Rodrygo (Real Madrid, 95 gols em 405 jogos), Luis Suárez "
+                "(Barcelona, 578 gols em 988 jogos), Alisson (Liverpool, 572 jogos) e Bruno Guimarães "
+                "(Newcastle United, 416 jogos)—ligam o futebol brasileiro a La Liga, Premier League, Serie "
+                "A italiana e Ligue 1. Recordar essas passagens em ordem cronológica destrava acertos "
+                "rápidos nos nossos pacotes exclusivos de Destino da Transferência (29 negociações "
+                "verificadas) e Cadeia de Jogadores do Brasileirão (30 trajetórias verificadas). Quando uma "
+                "cadeia começa em Santos, Flamengo, Palmeiras, São Paulo ou Internacional, usar um jogador "
+                "brasileiro rodado como ponte revela bandeira e posição sem desperdiçar vidas e acelera a "
+                "descoberta do jogador misterioso em menos palpites.",
             ),
             (
                 "Como Usar as Tabelas Verificadas e o Quiz de 15 Perguntas do Brasileirão",
-                "Logo no topo da página você encontra os cards de jogo instantâneo para abrir qualquer "
-                "modo no navegador sem cadastro, seja no modo Solo ou no modo 2P Passar e Jogar no "
-                "mesmo celular. Depois de jogar, explore os {club_count} clubes verificados do índice "
-                "BRA1, o ranking das contratações recordes em euros e as estatísticas de carreira dos "
-                "destaques dentro dos {player_count} jogadores catalogados. Em seguida, desafie sua "
+                "Logo no topo da página você abre qualquer uma das sete páginas canônicas do Brasileirão—"
+                "Conexão de Clubes, Top Transferências, Cadeia de Jogadores, Destino da Transferência, "
+                "Companheiros, Qualquer Um Menos e Mais ou Menos—direto no navegador sem cadastro, no modo "
+                "Solo ou em 2P Passar e Jogar no mesmo celular. Cada pacote de liga salva o progresso "
+                "separadamente no navegador para que você conclua todos os 121 desafios verificados do "
+                "Brasileirão sem interferir na sua sequência diária global. Depois de jogar, explore os "
+                "{club_count} clubes verificados do índice BRA1, o ranking de contratações recordes em "
+                "euros e as estatísticas dos {player_count} jogadores catalogados. Em seguida, desafie sua "
                 "memória no quiz interativo de 15 perguntas do Brasileirão logo abaixo, com gabarito "
-                "comentado baseado nos registros oficiais do Transfermarkt.",
+                "comentado gerado a partir de registros oficiais do Transfermarkt para fixar valores, "
+                "clubes e nacionalidades antes do próximo reinício diário.",
             ),
             (
                 "Arcade Diário Estilo Wordle de Futebol com Revisão do VAR",
-                "Todos os 12 modos diários do Playmaker rodam 100% grátis no navegador, salvam sua "
-                "sequência localmente com privacidade e renovam juntos todos os dias às 00:00 UTC. "
-                "Se em um tabuleiro aberto você citar um jogador do Brasileirão que acredita cumprir "
-                "a regra, clique em Consultar VAR para auditar o histórico verificado em segundos. "
-                "Aproveite também os links relacionados para visitar os hubs da Copa Libertadores, "
-                "Seleção Brasileira, Flamengo e Palmeiras e continuar sua maratona de trivia.",
+                "Todos os 12 modos diários globais do Playmaker rodam 100% grátis no navegador, salvam sua "
+                "sequência e seus pacotes resolvidos localmente com privacidade no aparelho e renovam "
+                "juntos todos os dias às 00:00 UTC (21h no horário de Brasília), sem exigir login ou "
+                "download. Se em um tabuleiro de resposta aberta você citar um jogador do Brasileirão que "
+                "acredita cumprir o critério, clique em Consultar VAR para auditar o histórico verificado "
+                "no Transfermarkt em segundos e conferir clubes, anos e partidas oficiais com total "
+                "transparência. Aproveite também os links relacionados deste hub para visitar a Copa "
+                "Libertadores e comparar os investimentos brasileiros com o River Plate, ou abrir os hubs "
+                "dedicados da Seleção Brasileira, Flamengo e Palmeiras para continuar sua maratona antes de "
+                "disputar a Classificação Global ou desafiar amigos em uma Liga Privada com código de "
+                "seis caracteres e ranking diário atualizado.",
             ),
             (
                 "Cruzamentos de Clubes e Nacionalidades da Série A para Acertos Raros",
                 "Além das contratações recordes em euros, os elencos do Brasileirão Série A reúnem "
-                "conexões internacionais valiosas para os modos de resposta aberta do Playmaker. "
-                "Jogadores uruguaios, argentinos, colombianos e chilenos dividem vestiário em "
-                "Flamengo, Palmeiras, Botafogo, São Paulo e Atlético-MG com revelações brasileiras "
-                "que depois brilham na Premier League, La Liga, Serie A e Ligue 1. Lembrar essas "
-                "trajetórias entre América do Sul e Europa ajuda a acertar opções menos óbvias em "
-                "Isso e Aquilo, Passaporte FC e Qualquer Um Menos, elevando sua raridade por casa "
-                "e sua pontuação diária na Classificação Global. Salve este hub do Brasileirão Série A "
-                "nos favoritos, revise as tabelas verificadas do Transfermarkt antes do reinício "
-                "diário e treine sempre que quiser com o quiz interativo de 15 perguntas logo abaixo.",
+                "conexões internacionais valiosas para os modos de resposta aberta e comparação do "
+                "Playmaker. Jogadores uruguaios, argentinos, colombianos e chilenos dividem vestiário em "
+                "Flamengo, Palmeiras, Botafogo, São Paulo e Atlético-MG com revelações brasileiras que "
+                "depois brilham na Premier League, La Liga, Serie A e Ligue 1. Lembrar essas trajetórias "
+                "entre América do Sul e Europa ajuda a acertar opções raras em Qualquer Um Menos do "
+                "Brasileirão (22 desafios verificados), conectar ex-colegas de elenco em Companheiros do "
+                "Brasileirão e acertar comparações em Mais ou Menos (30 rodadas). Salve este hub do "
+                "Brasileirão Série A nos favoritos, revise as tabelas verificadas antes do reinício diário "
+                "e treine sempre que quiser no quiz interativo de 15 perguntas para aumentar sua precisão "
+                "solo e nos duelos 2P Passar e Jogar em toda a Série A.",
             ),
         ],
         "faqs_en": [
@@ -9523,139 +9589,209 @@ LATAM_LEAGUE_CONFIGS = [
             (
                 "South America's Premier Continental Stage in Verified Transfermarkt Data",
                 "The Copa Libertadores unites Brazil, Argentina, Uruguay, Colombia, Chile, Paraguay, "
-                "and the rest of CONMEBOL in football's fiercest continental competition. Playmaker's "
-                "verified CLI membership index (updated to June 2026) tracks {club_count} South "
-                "American clubs and {player_count} catalogued Transfermarkt players. In our verified "
-                "transfer ledger, {top_transfer_player} ({top_transfer_fee} to {top_transfer_club}, "
-                "{top_transfer_year}) tops the tracked Libertadores contenders across Flamengo, "
-                "Palmeiras, Botafogo, and River Plate, with every fee normalized to Euros and "
-                "excluding temporary loan deals.",
+                "and the rest of CONMEBOL in football's fiercest continental club competition. Playmaker's "
+                "verified CLI membership index (updated through June 2026) tracks {club_count} South "
+                "American clubs and {player_count} catalogued Transfermarkt players across historic "
+                "champions and modern contenders. In our verified transfer ledger, {top_transfer_player} "
+                "({top_transfer_fee} to {top_transfer_club}, {top_transfer_year}) tops the tracked "
+                "Libertadores buyers spanning Flamengo, Palmeiras, Botafogo, and River Plate, with every "
+                "fee standardized into Euros and excluding temporary loans or free moves. Comparing "
+                "Brazil's €23M–€42M ceiling (Vitor Roque, Jhon Arias, Thiago Almada, Danilo) against "
+                "River Plate's €12.6M benchmark (Kevin Castaño, 2025) immediately sharpens your instincts "
+                "in our dedicated Copa Libertadores Top Transfers and Club Connect packs, letting you "
+                "separate record Brazilian outlays from Argentine permanent signings without burning "
+                "early lives on misremembered fees or confusing domestic currency headlines with official "
+                "Transfermarkt Euro valuations.",
             ),
             (
                 "How Libertadores Rivalries Power Your Daily Playmaker Streaks",
-                "Players who lift the Copa Libertadores routinely cross between South American giants "
-                "and Europe's top five leagues. Memorizing those bridges—whether a Brazilian forward "
-                "moving from Flamengo, Palmeiras, or Santos to La Liga or an Argentine or Uruguayan "
-                "midfielder graduating from River Plate, Boca Juniors, Peñarol, or Nacional to the "
-                "Premier League—gives you an immediate edge in Transfer Destination, Top Transfers, "
-                "Passport FC, Club Connect, and More or Less. Our CLI standout index highlights "
-                "verified career totals for global stars like Neymar, Federico Valverde, Rodrygo, "
-                "Julián Alvarez, Alexis Mac Allister, Luis Suárez, Enzo Fernández, and Alisson.",
+                "Players who lift the Copa Libertadores routinely bridge South America's biggest clubs "
+                "and Europe's top five leagues, making continental knowledge one of the highest-value "
+                "skills across Playmaker. Memorizing those corridors—whether a Brazilian forward stepping "
+                "from Flamengo, Palmeiras, or Santos into La Liga, or an Argentine or Uruguayan star "
+                "graduating from River Plate, Boca Juniors, Peñarol, or Nacional into the Premier League—"
+                "unlocks fast solves across our seven dedicated Copa Libertadores league packs (177 "
+                "verified puzzles total). Our CLI standout index highlights verified career totals for "
+                "global icons including Neymar (445 goals in 740 appearances), Federico Valverde (Real "
+                "Madrid, 479 appearances), Rodrygo (405 appearances), Julián Alvarez (146 goals in 377 "
+                "appearances), and Alexis Mac Allister (414 appearances), giving you concrete anchors for "
+                "Transfer Destination (47 moves), Player Chain (43 chains), and More or Less (30 rounds) "
+                "whenever continental stars appear in daily or league-scoped prompts.",
             ),
             (
                 "Verified Coverage Across 32 CONMEBOL Clubs & 405 Players",
-                "Unlike generic quiz lists built on unverified trivia claims, every club badge, "
-                "transfer fee, and career appearance count on this Copa Libertadores page is pulled "
-                "directly from Playmaker's verified CLI dataset ({club_count} clubs and {player_count} "
-                "players through June 2026). That spans Brazilian powerhouses (Flamengo, Palmeiras, "
-                "Botafogo, Fluminense, Atlético-MG, Cruzeiro, Grêmio, Internacional, São Paulo), "
-                "Argentine icons (River Plate, Boca Juniors, Racing, Estudiantes), and historic "
-                "continental champions such as Atlético Nacional, Colo-Colo, Peñarol, and Nacional.",
+                "Unlike generic quiz lists built on unverified trivia claims, every club badge, permanent "
+                "transfer fee, and career appearance count on this Copa Libertadores hub is pulled directly "
+                "from Playmaker's verified CLI dataset ({club_count} clubs and {player_count} players "
+                "updated through June 2026). That breadth spans Brazilian powerhouses such as Flamengo, "
+                "Palmeiras, Botafogo, Fluminense, Atlético-MG, Cruzeiro, Grêmio, Internacional, and São "
+                "Paulo, Argentine titans River Plate and Boca Juniors alongside Racing and Estudiantes, and "
+                "historic continental champions including Atlético Nacional, Colo-Colo, Peñarol, and "
+                "Nacional. Having all {club_count} verified CONMEBOL clubs organized in one searchable "
+                "reference above lets you spot feeder-club patterns before launching Copa Libertadores "
+                "Anyone But (45 verified prompts) or Teammates, reducing risky guesses when you are down "
+                "to your final lives and helping you lock in consistent high-accuracy finishes across all "
+                "seven continental packs without relying on unverified memory or guesswork when every "
+                "life counts.",
             ),
             (
                 "Play Instant-Launch Modes & Test Your Recall in the 15-Question Quiz",
-                "Above the fold, you can jump straight into Playmaker's instant-play trivia modes "
-                "in Solo mode or 2-Player Pass & Play with zero account creation. Below the verified "
-                "signing and career tables, challenge yourself with our deterministic 15-question "
-                "Copa Libertadores quiz: every multiple-choice question tests real Transfermarkt "
-                "signing fees, destination clubs, primary career clubs, and FIFA nationalities from "
-                "our CLI index, with immediate verified explanations after each pick.",
+                "Above the fold, you can jump straight into any of Playmaker's seven canonical Copa "
+                "Libertadores league-mode pages—Club Connect, Top Transfers, Player Chain, Transfer "
+                "Destination, Teammates, Anyone But, and More or Less—in Solo mode or 2-Player Pass & "
+                "Play with zero account creation. Every dedicated Libertadores mode saves its progress "
+                "separately in browser localStorage so you can sweep all 177 continental puzzles at your "
+                "own pace without risking your daily global streak. Below the verified transfer ledger "
+                "and career tables, challenge yourself with our deterministic 15-question Copa Libertadores "
+                "quiz: every multiple-choice prompt tests real Transfermarkt signing fees, destination "
+                "clubs, primary career clubs, and FIFA nationalities drawn straight from our CLI dataset, "
+                "paired with immediate fact-checked explanations after every single pick so every practice "
+                "session builds durable memory for future daily resets, private leagues, and head-to-head "
+                "challenges across every verified Copa Libertadores trivia pack.",
             ),
             (
                 "Daily 00:00 UTC Reset, Built-In VAR Audit & Connected LatAm Hubs",
-                "All 12 daily Playmaker arcade games reset together at 00:00 UTC and keep your "
-                "progress stored privately in browser localStorage. Whenever an open-answer board "
-                "raises a debate about a South American player's eligibility, click Consult VAR to "
-                "validate the record against our verified Transfermarkt database in real time. Use "
-                "the related hub links on this page to continue straight into our Brasileirão Série A, "
-                "Flamengo, Palmeiras, Brazil, and Argentina hubs.",
+                "All 12 daily Playmaker arcade games reset together at 00:00 UTC and keep your personal "
+                "streaks, win counts, and solved league packs stored privately in your browser without "
+                "requiring registration or downloads. Whenever an open-answer board raises a debate about "
+                "a South American footballer's club history or eligibility, click Consult VAR to audit "
+                "that player's verified Transfermarkt record in real time and confirm exact club spells, "
+                "transfer dates, or appearances transparently. From this Copa Libertadores hub, you can "
+                "also use the related links to jump directly into our Brasileirão Série A hub, our "
+                "dedicated Flamengo and Palmeiras club hubs, or the Brazil and Argentina national team "
+                "hubs—building a complete South American study loop that strengthens both solo streaks "
+                "and head-to-head match play across Playmaker's global daily arcade, continental packs, "
+                "and weekly friend leaderboards every single day of the football calendar.",
             ),
             (
                 "Why CONMEBOL Transfer & Career History Unlocks Rare Grid Answers",
-                "Across Playmaker's 12 daily modes, South American club histories consistently unlock "
-                "the toughest and lowest-rarity squares. Many World Cup winners and UEFA Champions "
-                "League stars launched their senior careers in the Copa Libertadores before moving "
-                "to Europe—or returned to Flamengo, Palmeiras, Botafogo, River Plate, or Boca Juniors "
-                "after a decade in the Premier League, La Liga, or Serie A. Studying the verified "
-                "top-signing table and standout career totals above trains you to connect clubs, "
-                "transfer fees, and FIFA nationalities rapidly across Transfer Destination, Player "
-                "Chain, Teammates, Club Connect, and Passport FC.",
+                "Across Playmaker's daily and league-scoped modes, South American club histories "
+                "consistently unlock the toughest and lowest-rarity squares. Many FIFA World Cup winners "
+                "and UEFA Champions League stars launched their senior careers in the Copa Libertadores "
+                "before crossing the Atlantic—or returned to Flamengo, Palmeiras, Botafogo, River Plate, "
+                "or Boca Juniors after a decade in the Premier League, La Liga, or Serie A. Studying the "
+                "verified top-signing table and standout career totals above trains you to connect clubs, "
+                "permanent Euro fees, and CONMEBOL nationalities rapidly across Transfer Destination, "
+                "Player Chain, Teammates, Club Connect, and Anyone But. Pairing Argentine, Brazilian, "
+                "Uruguayan, and Colombian career routes gives you safe bridge players early in each board "
+                "and low-rarity finishes when it counts, turning deep continental knowledge into higher "
+                "daily leaderboard scores, rarer community pick badges, and longer verified winning streaks "
+                "across every Playmaker football trivia mode.",
             ),
             (
                 "Compete With Friends in 2-Player Pass & Play & Private Leagues",
-                "South American football rivalries are built for head-to-head debate. Toggle 2P Pass "
-                "& Play at the top of the challenge cards to alternate guesses on the same phone or "
-                "laptop with customizable lives and optional turn timers, or open a zero-sign-up "
-                "Private Friend League with a 6-character invite code so your group can compare "
-                "daily and weekly scores across all 12 Playmaker modes.",
+                "South American football rivalries are built for head-to-head debate, and every Copa "
+                "Libertadores mode on Playmaker supports fast social competition without sign-up friction. "
+                "Toggle 2P Pass & Play above the challenge cards to alternate turns on the same phone or "
+                "laptop with customizable life counts, optional turn timers, and automatic series scoring "
+                "across Club Connect, Top Transfers, Player Chain, Transfer Destination, Teammates, Anyone "
+                "But, and More or Less. For ongoing group rivalries, open a zero-sign-up Private Friend "
+                "League using a 6-character invite code so friends can compare daily and weekly scores "
+                "across all 12 Playmaker modes. Bookmark this Copa Libertadores hub to review the verified "
+                "Transfermarkt tables and 15-question quiz before your next head-to-head showdown, or share "
+                "an Open Challenge link to see who knows CONMEBOL transfer history, squads, and club "
+                "records best across South America and Europe every single day.",
             ),
         ],
         "editorial_es": [
             (
                 "La gran competición sudamericana con registros verificados de Transfermarkt",
-                "La Copa Libertadores reúne a los gigantes de Brasil, Argentina, Uruguay, Colombia, "
-                "Chile, Paraguay y toda la CONMEBOL en el torneo de clubes más apasionante de América. "
-                "El índice verificado CLI de Playmaker (actualizado a junio de 2026) cubre {club_count} "
-                "clubes sudamericanos y {player_count} futbolistas catalogados. En nuestro archivo "
-                "verificado de traspasos, {top_transfer_player} ({top_transfer_fee} a "
-                "{top_transfer_club}, {top_transfer_year}) encabeza las operaciones rastreadas de "
-                "Flamengo, Palmeiras, Botafogo y River Plate, expresadas en euros y sin cesiones.",
+                "La Copa Libertadores reúne a los gigantes de Brasil, Argentina, Uruguay, Colombia, Chile, "
+                "Paraguay y toda la CONMEBOL en el torneo de clubes más apasionante de América. El índice "
+                "verificado CLI de Playmaker (actualizado hasta junio de 2026) cubre {club_count} clubes "
+                "sudamericanos y {player_count} futbolistas catalogados entre campeones históricos y "
+                "aspirantes modernos. En nuestro archivo verificado de traspasos, {top_transfer_player} "
+                "({top_transfer_fee} a {top_transfer_club}, {top_transfer_year}) encabeza las operaciones "
+                "rastreadas de Flamengo, Palmeiras, Botafogo y River Plate, expresadas en euros y sin "
+                "cesiones ni agentes libres. Contrastar el techo brasileño de €23M a €42M (Vitor Roque, "
+                "Jhon Arias, Thiago Almada y Danilo) frente a la referencia de River Plate (€12.6M por "
+                "Kevin Castaño en 2025) te da ventaja inmediata en Top Fichajes y Conexión de Clubes de "
+                "la Copa Libertadores, permitiéndote distinguir rápidamente las compras récord de Brasil "
+                "frente a las de Argentina sin gastar vidas en fallos evitables.",
             ),
             (
                 "Cómo la historia de la Libertadores impulsa tu racha diaria en Playmaker",
-                "Las figuras que brillan en la Copa Libertadores conectan habitualmente clubes "
-                "históricos sudamericanos con las cinco grandes ligas europeas. Recordar esos saltos "
-                "entre River Plate, Boca Juniors, Flamengo, Palmeiras, Botafogo, Peñarol o Nacional y "
-                "Europa te da ventaja directa en Destino de Fichaje, Top Fichajes, Pasaporte FC, "
-                "Conexión de Clubes y Más o Menos. La tabla de figuras verificadas del índice CLI "
-                "reúne trayectorias de estrellas como Neymar, Federico Valverde, Rodrygo, Julián "
-                "Alvarez, Alexis Mac Allister, Luis Suárez, Enzo Fernández y Alisson.",
+                "Las figuras que brillan en la Copa Libertadores conectan habitualmente clubes históricos "
+                "sudamericanos con las cinco grandes ligas europeas, convirtiendo la memoria continental "
+                "en una ventaja decisiva en Playmaker. Recordar esos saltos—desde River Plate, Boca "
+                "Juniors, Flamengo, Palmeiras, Botafogo, Peñarol o Nacional hacia LaLiga, Premier League "
+                "o Serie A—acelera tus aciertos en los siete packs dedicados de la Copa Libertadores (177 "
+                "retos verificados en total). La tabla de figuras verificadas del índice CLI reúne marcas "
+                "oficiales de estrellas como Neymar (445 goles en 740 partidos), Federico Valverde (Real "
+                "Madrid, 479 partidos), Rodrygo (405 partidos), Julián Alvarez (146 goles en 377 partidos) "
+                "y Alexis Mac Allister (414 partidos), ofreciéndote referencias exactas para Destino de "
+                "Fichaje (47 movimientos), Cadena de Jugadores (43 cadenas) y Más o Menos (30 rondas) "
+                "tanto en los packs continentales como en los retos diarios globales.",
             ),
             (
                 "Cobertura verificada de 32 clubes sudamericanos y 405 futbolistas",
-                "Cada cifra de traspaso, partido disputado y total de goles de este hub de la Copa "
-                "Libertadores proviene directamente del conjunto verificado CLI de Playmaker "
-                "({club_count} clubes y {player_count} jugadores actualizados hasta junio de 2026). "
-                "La lista abarca potencias brasileñas (Flamengo, Palmeiras, Botafogo, Fluminense, "
-                "Atlético-MG, Cruzeiro, Grêmio, Internacional y São Paulo), gigantes argentinos (River "
-                "Plate, Boca Juniors) y campeones continentales históricos como Atlético Nacional, "
-                "Colo-Colo, Peñarol y Nacional.",
+                "A diferencia de listados genéricos sin respaldo estadístico, cada cifra de traspaso, "
+                "total de partidos disputados y marca goleadora de este hub de la Copa Libertadores "
+                "proviene directamente del conjunto verificado CLI de Playmaker ({club_count} clubes y "
+                "{player_count} jugadores actualizados hasta junio de 2026). La lista abarca potencias "
+                "brasileñas como Flamengo, Palmeiras, Botafogo, Fluminense, Atlético-MG, Cruzeiro, Grêmio, "
+                "Internacional y São Paulo, gigantes argentinos como River Plate, Boca Juniors, Racing y "
+                "Estudiantes, además de campeones continentales históricos como Atlético Nacional, "
+                "Colo-Colo, Peñarol y Nacional. Consultar los {club_count} clubes verificados arriba te "
+                "permite detectar patrones de cantera y fichajes antes de abrir Cualquiera Menos de la "
+                "Libertadores (45 retos verificados) o Compañeros, evitando errores innecesarios cuando te "
+                "quedan pocas vidas y asegurando cierres consistentes en los siete packs continentales "
+                "con datos comprobados de clubes, traspasos y trayectorias sudamericanas de Transfermarkt "
+                "hasta junio de 2026.",
             ),
             (
                 "Modos instantáneos arriba y quiz interactivo de 15 preguntas abajo",
-                "En la parte superior puedes lanzar al instante cualquier modo de trivia en modo Solo "
-                "o en 2P Pasa y Juega en el mismo dispositivo sin crear cuenta. Después de revisar las "
-                "tablas verificadas de fichajes récord y carreras destacadas, pon a prueba tu memoria "
-                "con el quiz interactivo de 15 preguntas de la Copa Libertadores que aparece más abajo: "
-                "todas las preguntas y explicaciones salen directamente de nuestros registros "
-                "verificados de Transfermarkt.",
+                "En la parte superior puedes lanzar al instante cualquiera de las siete páginas canónicas "
+                "de la Copa Libertadores—Conexión de Clubes, Top Fichajes, Cadena de Jugadores, Destino "
+                "de Fichaje, Compañeros, Cualquiera Menos y Más o Menos—en modo Solo o en 2P Pasa y Juega "
+                "en el mismo dispositivo sin crear cuenta. Cada modo continental guarda su progreso por "
+                "separado en el navegador para que disfrutes de los 177 retos verificados de la "
+                "Libertadores sin poner en riesgo tu racha diaria global. Después de revisar las tablas "
+                "verificadas de fichajes récord y carreras destacadas, pon a prueba tu memoria con el quiz "
+                "interactivo de 15 preguntas de la Copa Libertadores más abajo: todas las preguntas, "
+                "opciones y explicaciones salen de forma determinista de nuestros registros verificados "
+                "de Transfermarkt para consolidar cifras, clubes y nacionalidades antes de cada partida "
+                "diaria o duelo entre amigos.",
             ),
             (
                 "Reinicio diario a las 00:00 UTC, VAR automático y hubs conectados",
-                "Los 12 juegos diarios de Playmaker se actualizan cada día a las 00:00 UTC y guardan "
-                "tu racha de forma local en el navegador. Si surge una duda sobre un futbolista "
-                "sudamericano en un modo de respuesta abierta, pulsa Consultar VAR para comprobar su "
-                "historial oficial al instante. Desde aquí también puedes pasar a los hubs del "
-                "Brasileirão, Flamengo, Palmeiras, Selección de Brasil y Selección de Argentina.",
+                "Los 12 juegos diarios globales de Playmaker se actualizan cada día a las 00:00 UTC y "
+                "guardan tu racha, tus victorias y tus packs completados de forma local y privada en el "
+                "navegador sin exigir registro ni descargas. Si surge una duda sobre la trayectoria o "
+                "elegibilidad de un futbolista sudamericano en un modo de respuesta abierta, pulsa "
+                "Consultar VAR para comprobar su historial verificado en Transfermarkt al instante y "
+                "auditar clubes, años de traspaso o presencias oficiales con transparencia. Desde este "
+                "hub de la Copa Libertadores también puedes pasar directamente a los hubs del Brasileirão "
+                "Série A, Flamengo, Palmeiras, Selección de Brasil y Selección de Argentina, completando "
+                "un recorrido sudamericano que fortalece tanto tus rachas diarias en solitario como tus "
+                "duelos frente a amigos en los retos globales y packs regionales cada jornada oficial "
+                "del calendario futbolístico sudamericano.",
             ),
             (
                 "Por qué la historia de la CONMEBOL desbloquea respuestas de baja rareza",
-                "En los 12 modos diarios de Playmaker, conocer las trayectorias sudamericanas marca "
-                "la diferencia en las casillas más exigentes. Numerosos campeones del mundo y figuras "
-                "de la Champions League debutaron en la Copa Libertadores antes de dar el salto a "
-                "Europa, o regresaron a Flamengo, Palmeiras, Botafogo, River Plate o Boca Juniors tras "
-                "años en la Premier League, La Liga o la Serie A. Repasar las tablas verificadas de "
-                "fichajes récord y carreras destacadas te entrena para conectar clubes, cifras en "
-                "euros y nacionalidades FIFA en Destino de Fichaje, Cadena de Jugadores, Compañeros, "
-                "Conexión de Clubes y Pasaporte FC.",
+                "En los modos diarios y de liga de Playmaker, conocer las trayectorias sudamericanas marca "
+                "la diferencia en las casillas más exigentes y con mejor porcentaje de rareza. Numerosos "
+                "campeones del mundo y figuras de la UEFA Champions League debutaron en la Copa "
+                "Libertadores antes de dar el salto a Europa, o regresaron a Flamengo, Palmeiras, "
+                "Botafogo, River Plate o Boca Juniors tras años en la Premier League, LaLiga o la Serie A. "
+                "Repasar las tablas verificadas de fichajes récord y carreras destacadas arriba te entrena "
+                "para conectar clubes, cifras definitivas en euros y nacionalidades FIFA en Destino de "
+                "Fichaje, Cadena de Jugadores, Compañeros, Conexión de Clubes y Cualquiera Menos. Cruzar "
+                "rutas de Brasil, Argentina, Uruguay y Colombia te brinda puentes seguros desde el primer "
+                "intento y mejora tu puntuación diaria y tus insignias de rareza en comunidad global.",
             ),
             (
                 "Compite con amigos en 2P Pasa y Juega y Ligas Privadas sin registro",
-                "Las rivalidades sudamericanas se disfrutan aún más cara a cara. Activa 2P Pasa y "
+                "Las rivalidades sudamericanas se disfrutan aún más cara a cara, y cada modo de la Copa "
+                "Libertadores en Playmaker permite competir al instante sin registro. Activa 2P Pasa y "
                 "Juega encima de las tarjetas para turnarte en el mismo móvil o portátil con vidas "
-                "configurables y reloj opcional por turno, o crea una Liga Privada gratuita con un "
-                "código de 6 caracteres para comparar puntuaciones diarias y semanales con tu grupo "
-                "en los 12 modos de Playmaker.",
+                "configurables, reloj opcional por turno y marcador automático de serie en Conexión de "
+                "Clubes, Top Fichajes, Cadena de Jugadores, Destino de Fichaje, Compañeros, Cualquiera "
+                "Menos y Más o Menos. Si buscas una competición continua con tu grupo, abre una Liga "
+                "Privada gratuita con un código de 6 caracteres para comparar puntuaciones diarias y "
+                "semanales en los 12 modos de Playmaker. Guarda este hub en favoritos para repasar las "
+                "tablas verificadas y el quiz de 15 preguntas antes de cada duelo o comparte un Reto "
+                "Abierto en directo con tus amigos del fútbol para demostrar quién domina la Libertadores.",
             ),
         ],
         "editorial_pt": [
@@ -9664,66 +9800,99 @@ LATAM_LEAGUE_CONFIGS = [
                 "A Copa Libertadores reúne os maiores clubes do Brasil, Argentina, Uruguai, Colômbia, "
                 "Chile, Paraguai e de toda a CONMEBOL na competição continental mais apaixonante do "
                 "futebol. O índice verificado CLI do Playmaker (atualizado até junho de 2026) acompanha "
-                "{club_count} clubes sul-americanos e {player_count} jogadores catalogados. No nosso "
-                "acervo verificado de transferências, {top_transfer_player} ({top_transfer_fee} no "
-                "{top_transfer_club}, {top_transfer_year}) lidera as contratações rastreadas de "
-                "Flamengo, Palmeiras, Botafogo e River Plate, com valores em euros e sem empréstimos.",
+                "{club_count} clubes sul-americanos e {player_count} jogadores catalogados entre campeões "
+                "históricos e forças atuais. No nosso acervo verificado de transferências, "
+                "{top_transfer_player} ({top_transfer_fee} no {top_transfer_club}, {top_transfer_year}) "
+                "lidera as contratações rastreadas de Flamengo, Palmeiras, Botafogo e River Plate, com "
+                "valores padronizados em euros e sem empréstimos ou chegadas sem custo. Comparar o teto "
+                "brasileiro de €23M a €42M (Vitor Roque, Jhon Arias, Thiago Almada e Danilo) com a marca "
+                "do River Plate (€12.6M por Kevin Castaño em 2025) acelera seus acertos em Top "
+                "Transferências e Conexão de Clubes da Libertadores, ajudando você a distinguir compras "
+                "recordes do Brasil e da Argentina sem perder vidas no início.",
             ),
             (
                 "Como a Memória da Libertadores Fortalece sua Sequência Diária no Playmaker",
-                "Craques que brilham na Libertadores frequentemente conectam gigantes sul-americanos "
-                "às cinco principais ligas da Europa. Lembrar essas pontes entre Flamengo, Palmeiras, "
-                "Botafogo, River Plate, Boca Juniors, Peñarol ou Nacional e o futebol europeu ajuda "
-                "você a vencer em Destino da Transferência, Top Transferências, Passaporte FC, Conexão "
-                "de Clubes e Mais ou Menos. Nossa tabela de destaques verificados do índice CLI traz "
-                "números de carreira de nomes como Neymar, Federico Valverde, Rodrygo, Julián Alvarez, "
-                "Alexis Mac Allister, Luis Suárez, Enzo Fernández e Alisson.",
+                "Craques que brilham na Copa Libertadores frequentemente conectam gigantes sul-americanos "
+                "às cinco principais ligas da Europa, tornando o repertório continental uma das maiores "
+                "vantagens no Playmaker. Lembrar essas pontes entre Flamengo, Palmeiras, Botafogo, River "
+                "Plate, Boca Juniors, Peñarol ou Nacional e o futebol europeu ajuda você a vencer nos sete "
+                "pacotes dedicados da Libertadores (177 desafios verificados no total). Nossa tabela de "
+                "destaques verificados do índice CLI traz marcas oficiais de carreira de nomes como Neymar "
+                "(445 gols em 740 jogos), Federico Valverde (Real Madrid, 479 jogos), Rodrygo (405 jogos), "
+                "Julián Alvarez (146 gols em 377 jogos) e Alexis Mac Allister (414 jogos), oferecendo "
+                "referências reais para Destino da Transferência (47 negociações), Cadeia de Jogadores (43 "
+                "cadeias) e Mais ou Menos (30 rodadas) sempre que estrelas sul-americanas surgem nos "
+                "tabuleiros diários e continentais do Playmaker sem precisar arriscar vidas.",
             ),
             (
                 "Cobertura Verificada de 32 Clubes da CONMEBOL e 405 Jogadores",
-                "Diferente de listas genéricas de perguntas sem fonte, cada clube, taxa em euros e "
-                "marca de jogos ou gols neste hub da Copa Libertadores vem diretamente da base "
-                "verificada CLI do Playmaker ({club_count} clubes e {player_count} jogadores até junho "
-                "de 2026). O catálogo cobre forças brasileiras (Flamengo, Palmeiras, Botafogo, "
-                "Fluminense, Atlético-MG, Cruzeiro, Grêmio, Internacional e São Paulo), rivais "
-                "argentinos (River Plate e Boca Juniors) e campeões tradicionais como Atlético "
-                "Nacional, Colo-Colo, Peñarol e Nacional.",
+                "Diferente de listas genéricas de perguntas sem fonte, cada clube, taxa permanente em "
+                "euros e marca de jogos ou gols neste hub da Copa Libertadores vem diretamente da base "
+                "verificada CLI do Playmaker ({club_count} clubes e {player_count} jogadores atualizados "
+                "até junho de 2026). O catálogo cobre forças brasileiras como Flamengo, Palmeiras, "
+                "Botafogo, Fluminense, Atlético-MG, Cruzeiro, Grêmio, Internacional e São Paulo, rivais "
+                "argentinos como River Plate, Boca Juniors, Racing e Estudiantes, e campeões tradicionais "
+                "como Atlético Nacional, Colo-Colo, Peñarol e Nacional. Consultar todos os {club_count} "
+                "clubes verificados da CONMEBOL acima ajuda a reconhecer padrões de base e transferências "
+                "antes de abrir Qualquer Um Menos da Libertadores (45 desafios verificados) ou "
+                "Companheiros, evitando palpites arriscados quando restam poucas vidas e garantindo "
+                "resultados consistentes nos sete pacotes continentais com base em registros oficiais "
+                "de transferências, clubes e nacionalidades verificados no Transfermarkt até junho de 2026.",
             ),
             (
                 "Cards de Jogo Instantâneo e Quiz Interativo de 15 Perguntas da Libertadores",
-                "Logo no topo você abre qualquer desafio no navegador sem cadastro, escolhendo entre "
-                "o modo Solo e o modo 2P Passar e Jogar no mesmo celular ou computador. Depois de "
-                "conferir as tabelas verificadas de maiores contratações e craques do índice CLI, "
-                "teste seus conhecimentos no quiz interativo de 15 perguntas da Copa Libertadores logo "
-                "abaixo — cada alternativa e explicação é gerada a partir de dados oficiais conferidos "
-                "no Transfermarkt.",
+                "Logo no topo você abre qualquer uma das sete páginas canônicas da Copa Libertadores—"
+                "Conexão de Clubes, Top Transferências, Cadeia de Jogadores, Destino da Transferência, "
+                "Companheiros, Qualquer Um Menos e Mais ou Menos—direto no navegador sem cadastro, no modo "
+                "Solo ou em 2P Passar e Jogar no mesmo celular ou computador. Cada pacote continental "
+                "salva seu progresso separadamente no aparelho para que você complete os 177 desafios "
+                "verificados da Libertadores sem afetar sua sequência diária global. Depois de conferir as "
+                "tabelas verificadas de contratações recordes e craques do índice CLI, teste sua memória "
+                "no quiz interativo de 15 perguntas da Copa Libertadores logo abaixo, com alternativas e "
+                "explicações geradas diretamente dos registros oficiais do Transfermarkt para consolidar "
+                "valores em euros, clubes e nacionalidades a cada rodada e fortalecer sua rotina diária "
+                "no arcade de futebol gratuito do Playmaker no navegador.",
             ),
             (
                 "Renovação Diária às 00:00 UTC, Consulta ao VAR e Hubs Relacionados",
-                "Todos os 12 modos diários do Playmaker renovam juntos às 00:00 UTC (21h no horário "
-                "de Brasília) e mantêm sua sequência salva localmente no navegador sem exigir login. "
-                "Em modos de resposta aberta, o botão Consultar VAR audita instantaneamente qualquer "
-                "jogador sul-americano contra nosso banco verificado. Continue sua jornada pelos links "
-                "relacionados do Brasileirão Série A, Flamengo, Palmeiras e Seleção Brasileira.",
+                "Todos os 12 modos diários globais do Playmaker renovam juntos às 00:00 UTC (21h no "
+                "horário de Brasília) e mantêm sua sequência, suas vitórias e seus pacotes resolvidos "
+                "salvos localmente com privacidade no navegador, sem exigir login ou download. Em modos de "
+                "resposta aberta, sempre que surgir dúvida sobre a carreira de um jogador sul-americano, "
+                "o botão Consultar VAR audita instantaneamente o histórico verificado no Transfermarkt e "
+                "exibe clubes, datas de transferência e jogos oficiais com total transparência. Continue "
+                "sua jornada pelos links relacionados deste hub para visitar o Brasileirão Série A, "
+                "Flamengo, Palmeiras e a Seleção Brasileira, montando uma rotina completa de estudo do "
+                "futebol sul-americano para jogos solo, disputas entre amigos e rankings diários do "
+                "Playmaker em todos os pacotes continentais e globais verificados a cada rodada diária "
+                "sem precisar criar conta ou instalar aplicativos no celular.",
             ),
             (
                 "Por que a História da CONMEBOL Destrava Acertos Raros na Grade Diária",
-                "Nos 12 modos diários do Playmaker, dominar as carreiras sul-americanas resolve as "
-                "casas mais difíceis e garante selos de raridade mais altos. Muitos campeões mundiais "
-                "e destaques da Liga dos Campeões começaram na Copa Libertadores antes de ir para a "
-                "Europa — ou voltaram para Flamengo, Palmeiras, Botafogo, River Plate e Boca Juniors "
-                "depois de temporadas na Premier League, La Liga ou Serie A. Estudar as tabelas "
-                "verificadas de contratações recordes e estatísticas acima treina seu raciocínio "
-                "para conectar clubes, valores em euros e nacionalidades FIFA em Destino da "
-                "Transferência, Cadeia de Jogadores, Companheiros, Conexão de Clubes e Passaporte FC.",
+                "Nos modos diários e de liga do Playmaker, dominar as carreiras sul-americanas resolve as "
+                "casas mais difíceis e garante selos de raridade mais altos. Muitos campeões mundiais e "
+                "destaques da UEFA Champions League começaram na Copa Libertadores antes de ir para a "
+                "Europa—ou voltaram para Flamengo, Palmeiras, Botafogo, River Plate e Boca Juniors depois "
+                "de temporadas na Premier League, La Liga ou Serie A. Estudar as tabelas verificadas de "
+                "contratações recordes e estatísticas acima treina seu raciocínio para conectar clubes, "
+                "valores definitivos em euros e nacionalidades FIFA em Destino da Transferência, Cadeia de "
+                "Jogadores, Companheiros, Conexão de Clubes e Qualquer Um Menos. Cruzar trajetórias de "
+                "Brasil, Argentina, Uruguai e Colômbia garante pontes seguras desde o primeiro palpite e "
+                "eleva sua pontuação na Classificação Global e nas medalhas de raridade da comunidade "
+                "todos os dias nos desafios do Playmaker.",
             ),
             (
                 "Desafie Amigos em 2P Passar e Jogar e Ligas Privadas sem Cadastro",
-                "As grandes rivalidades sul-americanas combinam perfeitamente com duelos diretos. "
-                "Ative o botão 2P Passar e Jogar acima dos cards para alternar palpites no mesmo "
-                "celular ou computador com vidas ajustáveis e cronômetro opcional por turno, ou crie "
-                "uma Liga Privada gratuita com código de 6 caracteres para disputar o ranking diário "
-                "e semanal com seu grupo nos 12 modos do Playmaker.",
+                "As grandes rivalidades sul-americanas combinam perfeitamente com duelos diretos, e cada "
+                "modo da Copa Libertadores no Playmaker oferece disputa rápida sem precisar criar conta. "
+                "Ative o botão 2P Passar e Jogar acima dos cards para alternar palpites no mesmo celular "
+                "ou computador com vidas ajustáveis, cronômetro opcional por turno e placar automático em "
+                "Conexão de Clubes, Top Transferências, Cadeia de Jogadores, Destino da Transferência, "
+                "Companheiros, Qualquer Um Menos e Mais ou Menos. Para disputar a semana inteira com seu "
+                "grupo, crie uma Liga Privada gratuita com código de 6 caracteres e compare pontuações "
+                "diárias nos 12 modos do Playmaker. Salve este hub nos favoritos para revisar as tabelas "
+                "verificadas e o quiz de 15 perguntas antes do próximo desafio ou compartilhe um Desafio "
+                "Online ao vivo com sua turma de futebol para provar quem domina a Copa Libertadores.",
             ),
         ],
         "faqs_en": [
@@ -9812,6 +9981,25 @@ def evaluate_latam_hub_gate(records: dict) -> tuple[bool, list[str]]:
             f"top_transfers={len(records.get('top_transfers') or [])} < {LATAM_HUB_MIN_TRANSFERS}"
         )
     return (len(reasons) == 0), reasons
+
+
+def _build_latam_league_mode_records(latam_records: dict) -> dict:
+    """Normalize LatAm competition records into the shape expected by build_league_mode_pages."""
+    top_tx = (latam_records.get("top_transfers") or [{}])[0]
+    return {
+        "competition_id": latam_records.get("competition_id", ""),
+        "club_count": int(latam_records.get("club_count", 0)),
+        "player_count": int(latam_records.get("player_count", 0)),
+        "club_names": list(latam_records.get("club_names") or []),
+        "top_transfers": list(latam_records.get("top_transfers") or []),
+        "standout_players": list(latam_records.get("standout_players") or []),
+        "top_transfer": {
+            "player_name": top_tx.get("player", ""),
+            "fee_str": top_tx.get("fee_display", ""),
+            "to_club": top_tx.get("club", ""),
+            "year": str(top_tx.get("year", "")),
+        },
+    }
 
 
 def compute_latam_competition_records(cfg: dict, transfers_by_club: dict, root_dir: str) -> dict:
@@ -10361,6 +10549,7 @@ def generate_all_content_hubs(root_dir, puzzle_for_offset_fn=None, build_date=No
             raise ValueError(
                 f"LatAm competition hub quality gate failed for {cfg['slug']}: {', '.join(reasons)}"
             )
+        records_by_league[cfg["slug"]] = _build_latam_league_mode_records(latam_records)
         for lang_code, path_key in (("en", "en_path"), ("es", "es_path"), ("pt", "pt_path")):
             written.append(
                 write_manifest_page(

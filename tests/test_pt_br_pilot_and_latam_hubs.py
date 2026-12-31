@@ -129,7 +129,7 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
         for slug in ("about", "contact", "privacy", "terms", "report-bug", "marketing"):
             trilingual_groups.append((f"/{slug}.html", f"/es/{slug}.html", f"/pt/{slug}.html"))
 
-        self.assertEqual(len(trilingual_groups), 144)
+        self.assertEqual(len(trilingual_groups), 158)
 
         def _file_for(route: str) -> Path:
             if route == "/":
