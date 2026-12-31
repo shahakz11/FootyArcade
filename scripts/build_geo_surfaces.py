@@ -1936,6 +1936,7 @@ def _build_game_jsonld_graph(
     date_modified=None,
     games=None,
     supports_pass_and_play=False,
+    image=None,
 ):
     resolved_lang = "pt-BR" if lang == "pt" else ("es" if lang == "es" else "en")
     node_lang = "pt" if lang == "pt" else ("es" if lang == "es" else "en")
@@ -1959,7 +1960,7 @@ def _build_game_jsonld_graph(
                 "description": description,
                 "inLanguage": resolved_lang,
                 "url": game_url,
-                "image": SOCIAL_SHARE_URL,
+                "image": image or SOCIAL_SHARE_URL,
                 "datePublished": resolved_date_published,
                 "dateModified": resolved_date_modified,
                 "genre": genre,
@@ -2033,6 +2034,7 @@ def build_game_jsonld_from_registry(
         date_modified=date_modified,
         games=all_games,
         supports_pass_and_play=bool(game_cfg.get("supportsPassAndPlay", False)),
+        image=entry.get("og_image") or SOCIAL_SHARE_URL,
     )
 
 
@@ -2076,6 +2078,14 @@ def build_game_jsonld(game_cfg, lang="en", games=None, date_modified=None, seo_m
         steps_src = game_cfg["howToSteps"]
         faqs_src = game_cfg["faqs"]
 
+    fallback_lang = "pt" if lang == "pt" else ("es" if is_es else "en")
+    candidate_og_rel = os.path.join("assets", "og", f"game-{gid}-{fallback_lang}.png")
+    fallback_image = (
+        f"{SITE_URL}/assets/og/game-{gid}-{fallback_lang}.png"
+        if os.path.isfile(os.path.join(_ROOT_DIR, candidate_og_rel))
+        else SOCIAL_SHARE_URL
+    )
+
     return _build_game_jsonld_graph(
         lang="es" if is_es else "en",
         video_game_name=video_game_name,
@@ -2093,6 +2103,7 @@ def build_game_jsonld(game_cfg, lang="en", games=None, date_modified=None, seo_m
         date_modified=date_modified,
         games=games,
         supports_pass_and_play=bool(game_cfg.get("supportsPassAndPlay", False)),
+        image=fallback_image,
     )
 
 
