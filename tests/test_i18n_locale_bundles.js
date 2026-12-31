@@ -492,6 +492,19 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
   }
 }
 
+function reportBundleHeadroom(label, sizeBytes, capBytes) {
+  const remaining = capBytes - sizeBytes;
+  const pct = ((sizeBytes / capBytes) * 100).toFixed(1);
+  console.log(
+    `[budget] ${label}: ${sizeBytes} B / ${capBytes} B (${pct}% used, ${remaining} B headroom)`
+  );
+  if (sizeBytes / capBytes > 0.9) {
+    console.warn(
+      `::warning::Bundle budget >90%: ${label} is at ${sizeBytes} B / ${capBytes} B (${pct}%, ${remaining} B remaining)`
+    );
+  }
+}
+
 // 7. Payload size reduction checks vs combined baseline (41,693 B raw / 17,375 B gz9)
 {
   const PT_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.pt.min.js'), 'utf8');
@@ -501,6 +514,13 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
   const enGz9 = zlib.gzipSync(Buffer.from(EN_CODE, 'utf8'), { level: 9 }).length;
   const esGz9 = zlib.gzipSync(Buffer.from(ES_CODE, 'utf8'), { level: 9 }).length;
   const ptGz9 = zlib.gzipSync(Buffer.from(PT_CODE, 'utf8'), { level: 9 }).length;
+
+  reportBundleHeadroom('games/footy-i18n.en.min.js (raw)', enRaw, 44000);
+  reportBundleHeadroom('games/footy-i18n.es.min.js (raw)', esRaw, 51000);
+  reportBundleHeadroom('games/footy-i18n.pt.min.js (raw)', ptRaw, 51000);
+  reportBundleHeadroom('games/footy-i18n.en.min.js (gz9)', enGz9, 18500);
+  reportBundleHeadroom('games/footy-i18n.es.min.js (gz9)', esGz9, 21500);
+  reportBundleHeadroom('games/footy-i18n.pt.min.js (gz9)', ptGz9, 21500);
 
   assert.ok(enRaw < 44000, `EN bundle raw size too large: ${enRaw} B (cap 44000 B)`);
   assert.ok(esRaw < 51000, `ES bundle raw size too large: ${esRaw} B (cap 51000 B)`);
@@ -690,6 +710,7 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
     modalCodes[loc] = modalCode;
 
     const shellGz9 = zlib.gzipSync(Buffer.from(shellCode, 'utf8'), { level: 9 }).length;
+    reportBundleHeadroom(`games/footy-i18n-shell.${loc}.min.js (gz9)`, shellGz9, 3500);
     assert.ok(
       shellGz9 < 3500,
       `games/footy-i18n-shell.${loc}.min.js gz9 size must stay < 3,500 B, got ${shellGz9} B`

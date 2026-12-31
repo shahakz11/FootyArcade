@@ -94,8 +94,11 @@ function pwaT(key, vars) {
 }
 
 function getPwaI18nSrc(lang) {
-  const ex = document.querySelector?.('script[src*="i18n-shell."]')?.getAttribute?.('src');
-  if (ex) return ex.replace('i18n-shell.', 'i18n-modals.');
+  const ex = (
+    document.querySelector?.('script[src*="i18n-shell."]') ||
+    document.querySelector?.('script[src*="footy-i18n."]')
+  )?.getAttribute?.('src');
+  if (ex) return ex.replace(/i18n(?:-shell)?\./, 'i18n-modals.');
   const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-(?:shell|ui)\b[^?]*(\?[^#]*)?/);
   return `${m?.[1] || '/games/'}footy-i18n-modals.${lang}.min.js${m?.[2] || ''}`;
 }

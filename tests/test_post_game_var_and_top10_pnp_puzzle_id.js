@@ -682,7 +682,15 @@ function createFootyUISandbox() {
   ctx.window = ctx;
   ctx.globalThis = ctx;
 
-  vm.runInNewContext(TOP10_SRC, ctx, { filename: 'games/footy-top10-engine.js' });
+  const mockKit = ctx.FootyEngineKit;
+  vm.createContext(ctx);
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, '..', 'games', 'footy-engine-kit.js'), 'utf8'),
+    ctx,
+    { filename: 'games/footy-engine-kit.js' }
+  );
+  if (mockKit) Object.assign(ctx.FootyEngineKit, mockKit);
+  vm.runInContext(TOP10_SRC, ctx, { filename: 'games/footy-top10-engine.js' });
 
   ctx.FootyTop10.init({
     gameId: 'top_transfers',
