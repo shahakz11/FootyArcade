@@ -18,7 +18,7 @@ enabled = true
 head_sampling_rate = 0.05
 
 [triggers]
-crons = ["*/15 * * * *"]
+crons = ["*/3 * * * *"]
 
 [[d1_databases]]
 binding = "PUSH_DB"
