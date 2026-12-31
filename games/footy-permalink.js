@@ -557,7 +557,380 @@
     return ISO_DATE_RE.test(raw) ? raw : '';
   }
 
+  function renderCustomPuzzleRecovery(opts = {}) {
+    const gameId = opts.gameId || '';
+    const lang = _getNavLocale();
+    const pick = (en, esStr, ptStr) => (lang === 'es' ? esStr : lang === 'pt' ? ptStr : en);
+    const studioHref = lang === 'es' ? '/es/jugar/crear/' : '/play/create/';
+    const title = pick(
+      'Custom puzzle link is invalid',
+      'El enlace del puzzle personalizado no es válido',
+      'O link do desafio personalizado é inválido'
+    );
+    const body = pick(
+      'This custom puzzle link appears to be corrupted, truncated, or meant for a different game mode. Jump into today\u2019s daily puzzle or build your own in the Custom Puzzle Studio.',
+      'Este enlace de puzzle personalizado parece estar dañado, incompleto o corresponde a otro modo de juego. Juega el reto diario de hoy o crea el tuyo en el Estudio de Puzzles.',
+      'Este link de desafio personalizado parece estar corrompido, incompleto ou é de outro modo de jogo. Jogue o desafio diário de hoje ou crie o seu no Estúdio de Desafios.'
+    );
+    const dailyCta = pick(
+      "Play Today's Puzzle",
+      'Jugar el puzzle de hoy',
+      'Jogar o desafio de hoje'
+    );
+    const studioCta = pick(
+      'Open Custom Puzzle Studio',
+      'Abrir Estudio de Puzzles',
+      'Abrir Estúdio de Desafios'
+    );
+    const badgeTxt = pick(
+      'CUSTOM PUZZLE — INVALID LINK',
+      'PUZZLE PERSONALIZADO — ENLACE INVÁLIDO',
+      'DESAFIO PERSONALIZADO — LINK INVÁLIDO'
+    );
+
+    const mount = () => {
+      const badge =
+        typeof document !== 'undefined' ? document.getElementById('puzzle-badge') : null;
+      if (badge) badge.textContent = badgeTxt;
+      const panel =
+        typeof document !== 'undefined' ? document.getElementById('fa-guess-panel') : null;
+      if (panel && panel.style) panel.style.display = 'none';
+      const navBack =
+        typeof document !== 'undefined' ? document.getElementById('nav-back-btn') : null;
+      const navFront =
+        typeof document !== 'undefined' ? document.getElementById('nav-front-btn') : null;
+      if (navBack) navBack.classList?.add('hidden');
+      if (navFront) navFront.classList?.add('hidden');
+
+      const main =
+        (typeof document !== 'undefined' &&
+          document.querySelector &&
+          document.querySelector('main')) ||
+        (typeof document !== 'undefined' ? document.body : null);
+      if (!main) return;
+
+      const card = document.createElement('section');
+      card.id = 'fa-permalink-recovery';
+      card.setAttribute('data-recovery-reason', 'invalid_custom');
+      card.className =
+        'w-full max-w-lg mx-auto my-8 p-6 rounded-2xl border border-on-background/10 bg-surface text-center shadow-xl';
+      card.setAttribute('role', 'alert');
+      card.innerHTML =
+        `<div style="width:3rem;height:3rem" class="inline-flex items-center justify-center h-12 rounded-full bg-error/15 text-error mb-4">` +
+        `<span class="material-symbols-outlined text-2xl" aria-hidden="true">link_off</span></div>` +
+        `<h2 class="text-xl font-bold text-on-background mb-2">${title}</h2>` +
+        `<p class="text-sm text-on-surface-variant mb-6 leading-relaxed">${body}</p>` +
+        `<div class="flex flex-col sm:flex-row gap-3 justify-center">` +
+        `<a href="${gameId}.html" id="fa-permalink-today" style="min-height:44px" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-accent text-white font-bold text-sm hover:opacity-90 transition-opacity">` +
+        `<span>${dailyCta}</span><span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span></a>` +
+        `<a href="${studioHref}" id="fa-permalink-create" style="min-height:44px" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-surface-container text-on-background border border-on-background/15 font-bold text-sm hover:bg-surface-container-high transition-colors">` +
+        `<span class="material-symbols-outlined text-base" aria-hidden="true">edit</span><span>${studioCta}</span></a>` +
+        `</div>`;
+
+      const headerSelectors =
+        '#puzzle-badge, #nav-back-btn, #prev-puzzle-btn, #nav-front-btn, #next-puzzle-btn';
+      let preservedHeader = null;
+      if (main.children && main.children.length) {
+        for (let i = 0; i < main.children.length; i++) {
+          const child = main.children[i];
+          if (
+            child &&
+            ((typeof child.matches === 'function' && child.matches(headerSelectors)) ||
+              (typeof child.querySelector === 'function' && child.querySelector(headerSelectors)))
+          ) {
+            preservedHeader = child;
+            break;
+          }
+        }
+      }
+      if (preservedHeader) {
+        const toRemove = [];
+        for (let i = 0; i < main.children.length; i++) {
+          if (main.children[i] !== preservedHeader) toRemove.push(main.children[i]);
+        }
+        for (let i = 0; i < toRemove.length; i++) {
+          const node = toRemove[i];
+          if (typeof node.remove === 'function') node.remove();
+          else if (typeof main.removeChild === 'function') main.removeChild(node);
+        }
+        main.appendChild?.(card);
+      } else {
+        main.innerHTML = '';
+        main.appendChild?.(card);
+      }
+    };
+
+    if (typeof document === 'undefined' || document.readyState !== 'loading') mount();
+    else document.addEventListener('DOMContentLoaded', mount, { once: true });
+  }
+
+  function renderCustomPuzzleBanner(meta = {}) {
+    if (typeof document === 'undefined') return;
+    const lang = _getNavLocale();
+    const pick = (en, esStr, ptStr) => (lang === 'es' ? esStr : lang === 'pt' ? ptStr : en);
+    const studioHref = lang === 'es' ? '/es/jugar/crear/' : '/play/create/';
+    const badgeLabel = pick('CUSTOM PUZZLE', 'PUZZLE PERSONALIZADO', 'DESAFIO PERSONALIZADO');
+    const byPrefix = pick('Created by', 'Creado por', 'Criado por');
+    const anonLabel = pick(
+      'Custom friend challenge',
+      'Reto personalizado de un amigo',
+      'Desafio personalizado de um amigo'
+    );
+    const createCta = pick('Create Your Own', 'Crea el Tuyo', 'Crie o Seu');
+    const isolatedHint = pick(
+      'Does not affect your daily streak',
+      'No afecta tu racha diaria',
+      'Não afeta sua sequência diária'
+    );
+
+    const mount = () => {
+      const badge = document.getElementById('puzzle-badge');
+      if (badge) badge.textContent = badgeLabel;
+      const navBack = document.getElementById('nav-back-btn');
+      const navFront = document.getElementById('nav-front-btn');
+      if (navBack) navBack.classList?.add('hidden');
+      if (navFront) navFront.classList?.add('hidden');
+      const pnpBtn = document.getElementById('pnp-trigger-btn');
+      const ocBtn = document.getElementById('fa-oc-lobby-btn');
+      if (pnpBtn) pnpBtn.classList?.add('hidden');
+      if (ocBtn) ocBtn.classList?.add('hidden');
+
+      const main = document.querySelector?.('main');
+      if (!main || document.getElementById('fa-custom-puzzle-banner')) return;
+
+      const banner = document.createElement('section');
+      banner.id = 'fa-custom-puzzle-banner';
+      banner.setAttribute('role', 'region');
+      banner.setAttribute('aria-label', badgeLabel);
+      banner.className =
+        'w-full max-w-2xl mx-auto mb-3 px-4 py-3 rounded-2xl border border-accent/35 bg-surface shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-left';
+
+      const left = document.createElement('div');
+      left.className = 'min-w-0 space-y-0.5';
+
+      const pillRow = document.createElement('div');
+      pillRow.className = 'flex items-center gap-2 flex-wrap';
+      const pill = document.createElement('span');
+      pill.className =
+        'inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-accent/15 text-accent font-mono text-[10px] font-bold uppercase tracking-widest';
+      pill.textContent = badgeLabel;
+      pillRow.appendChild(pill);
+
+      const isolatedSpan = document.createElement('span');
+      isolatedSpan.className = 'text-[11px] font-mono text-on-surface-variant';
+      isolatedSpan.textContent = isolatedHint;
+      pillRow.appendChild(isolatedSpan);
+      left.appendChild(pillRow);
+
+      const creatorLine = document.createElement('p');
+      creatorLine.id = 'fa-custom-puzzle-creator';
+      creatorLine.className = 'text-sm font-bold text-on-background truncate';
+      creatorLine.textContent = meta.creatorName ? `${byPrefix} ${meta.creatorName}` : anonLabel;
+      left.appendChild(creatorLine);
+
+      if (meta.note) {
+        const noteLine = document.createElement('p');
+        noteLine.id = 'fa-custom-puzzle-note';
+        noteLine.className = 'text-xs text-on-surface-variant leading-snug';
+        noteLine.textContent = meta.note;
+        left.appendChild(noteLine);
+      }
+
+      const ctaLink = document.createElement('a');
+      ctaLink.href = studioHref;
+      ctaLink.id = 'fa-custom-banner-create-link';
+      ctaLink.className =
+        'inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-xl border border-accent/40 bg-accent/10 text-accent hover:bg-accent/20 font-mono text-xs font-bold uppercase tracking-wider transition-colors shrink-0';
+      ctaLink.textContent = createCta;
+
+      banner.appendChild(left);
+      banner.appendChild(ctaLink);
+
+      if (main.firstElementChild && main.firstElementChild.nextSibling) {
+        main.insertBefore(banner, main.firstElementChild.nextSibling);
+      } else {
+        main.appendChild(banner);
+      }
+    };
+
+    if (document.readyState !== 'loading') mount();
+    else document.addEventListener('DOMContentLoaded', mount, { once: true });
+  }
+
+  function setCustomPuzzleHead(creatorName) {
+    if (typeof document === 'undefined') return;
+    try {
+      if (document.head) {
+        let meta = document.querySelector?.('meta[name="robots"]');
+        if (!meta && typeof document.createElement === 'function') {
+          meta = document.createElement('meta');
+          meta.setAttribute('name', 'robots');
+          document.head.appendChild(meta);
+        }
+        meta?.setAttribute?.('content', 'noindex, follow');
+      }
+      if (typeof document.title === 'string' && document.title) {
+        const lang = _getNavLocale();
+        const tag =
+          lang === 'es'
+            ? creatorName
+              ? `Puzzle de ${creatorName}`
+              : 'Puzzle Personalizado'
+            : creatorName
+              ? `Custom Puzzle by ${creatorName}`
+              : 'Custom Puzzle';
+        if (!document.title.includes(tag)) {
+          document.title = document.title.includes('|')
+            ? document.title.replace(/\s*\|/, ` — ${tag} |`)
+            : `${document.title} — ${tag}`;
+        }
+      }
+    } catch (_) {}
+  }
+
+  function readCustomPuzzleParam(rawHashOverride) {
+    const ui = typeof window !== 'undefined' ? window.FootyUI : null;
+    if (typeof ui?.readCustomPuzzleHash === 'function') {
+      return ui.readCustomPuzzleHash(
+        typeof rawHashOverride === 'string' ? rawHashOverride : getLoc()
+      );
+    }
+    const raw = typeof rawHashOverride === 'string' ? rawHashOverride : getLoc()?.hash || '';
+    const clean = raw.replace(/^#/, '');
+    if (!clean) return null;
+    if (clean === 'cp' || clean.startsWith('cp=')) {
+      const ampIdx = clean.indexOf('&');
+      const part = ampIdx >= 0 ? clean.slice(0, ampIdx) : clean;
+      const eqIdx = part.indexOf('=');
+      return eqIdx >= 0 ? part.slice(eqIdx + 1) : '';
+    }
+    try {
+      const params = new URLSearchParams(clean);
+      return params.has('cp') ? params.get('cp') || '' : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function tryBootCustomPuzzle(opts, startFn) {
+    const rawCp = readCustomPuzzleParam(opts?.hash);
+    if (rawCp === null) return { handled: false };
+
+    const gameId = opts?.gameId || '';
+    const ui = typeof window !== 'undefined' ? window.FootyUI : null;
+
+    const finish = (codec) => {
+      const decoded =
+        typeof codec?.decodeCustomPuzzlePayload === 'function'
+          ? codec.decodeCustomPuzzlePayload(rawCp)
+          : null;
+      const hydrated =
+        decoded && decoded.gameId === gameId && typeof codec?.hydrateCustomPuzzleData === 'function'
+          ? codec.hydrateCustomPuzzleData(decoded)
+          : null;
+
+      if (!decoded || !hydrated) {
+        setCustomPuzzleHead('');
+        renderCustomPuzzleRecovery({ gameId });
+        return null;
+      }
+
+      const customPuzzleMeta = {
+        active: true,
+        gameId,
+        creatorName: decoded.creatorName || '',
+        note: decoded.note || '',
+        encoded: rawCp,
+      };
+
+      if (typeof window !== 'undefined') {
+        window.__FA_CUSTOM_PUZZLE__ = customPuzzleMeta;
+        window.IS_BACK_IN_TIME = false;
+        window.DAY_OFFSET = 0;
+        ui?.setBootIsBackInTime?.(false);
+      }
+
+      syncWindowPuzzleMaxScore(gameId, hydrated);
+      setCustomPuzzleHead(customPuzzleMeta.creatorName);
+      renderCustomPuzzleBanner(customPuzzleMeta);
+
+      ui?.trackEvent?.('custom_puzzle_opened', {
+        gameId,
+        custom_mode: gameId,
+        has_creator_name: Boolean(customPuzzleMeta.creatorName),
+        payload_len: rawCp.length,
+      });
+
+      const maxBackDays =
+        typeof opts?.maxBackDays === 'number'
+          ? opts.maxBackDays
+          : typeof MAX_BACK_DAYS !== 'undefined'
+            ? MAX_BACK_DAYS
+            : 7;
+
+      return startFn({
+        gameData: hydrated,
+        puzzleNum: 0,
+        puzzleId: 'custom',
+        puzzleDate: null,
+        isBackInTime: false,
+        dayOffset: 0,
+        maxBackDays,
+        isCustomPuzzle: true,
+        customPuzzleMeta,
+      });
+    };
+
+    if (
+      typeof ui?.decodeCustomPuzzlePayload === 'function' &&
+      typeof ui?.hydrateCustomPuzzleData === 'function'
+    ) {
+      return { handled: true, result: finish(ui) };
+    }
+
+    const codecLoader =
+      typeof ui?._loadCustomPuzzleCodec === 'function'
+        ? () => ui._loadCustomPuzzleCodec()
+        : () => {
+            let gamesBase = '../games';
+            try {
+              const cat =
+                typeof window !== 'undefined' && window.FootyUI && window.FootyUI.FootyCatalog;
+              const catBase =
+                cat && typeof cat.getConfig === 'function' ? cat.getConfig().baseUrl : '';
+              if (typeof catBase === 'string' && /\/catalog\/?$/.test(catBase)) {
+                gamesBase = catBase.replace(/\/catalog\/?$/, '');
+              } else if (
+                typeof window !== 'undefined' &&
+                window.location &&
+                window.location.pathname
+              ) {
+                gamesBase = /\/[a-z]{2}\/games\//i.test(window.location.pathname)
+                  ? '../../games'
+                  : '../games';
+              }
+            } catch (_) {}
+            const version = resolveAssetVersion();
+            const vQuery = version ? `?v=${version}` : '';
+            const codecRel = `${gamesBase}/footy-custom-codec.min.js${vQuery}`;
+            const codecUrl = new URL(codecRel, getLoc()?.href || 'https://playmaker.best/').href;
+            return import(codecUrl);
+          };
+
+    const result = Promise.resolve()
+      .then(codecLoader)
+      .then((codec) => finish(codec))
+      .catch(() => {
+        setCustomPuzzleHead('');
+        renderCustomPuzzleRecovery({ gameId });
+        return null;
+      });
+    return { handled: true, result };
+  }
+
   function bootGamePermalinkCore(opts, startFn) {
+    const customBoot = tryBootCustomPuzzle(opts, startFn);
+    if (customBoot.handled) return customBoot.result;
     const gameId = opts.gameId;
     const embeddedData = opts.embeddedData;
     const embeddedPuzzleNum =
@@ -761,6 +1134,8 @@
   }
 
   function bootGamePermalink(opts, startFn) {
+    const customBoot = tryBootCustomPuzzle(opts, startFn);
+    if (customBoot.handled) return customBoot.result;
     const gameId = opts?.gameId || '';
     if (
       typeof window !== 'undefined' &&
@@ -1872,6 +2247,7 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
     window.FootyUI.parsePermalinkRoute = parsePermalinkRoute;
     window.FootyUI.resolvePuzzleJsonUrl = resolvePuzzleJsonUrl;
     window.FootyUI.renderPermalinkRecovery = renderPermalinkRecovery;
+    window.FootyUI.renderCustomPuzzleRecovery = renderCustomPuzzleRecovery;
     window.FootyUI.bootGamePermalink = bootGamePermalink;
     window.FootyUI.hasPendingLeagueParam = hasPendingLeagueParam;
     window.FootyUI.openArchiveBrowser = openArchiveBrowser;

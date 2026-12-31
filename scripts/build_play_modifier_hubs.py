@@ -739,11 +739,18 @@ def _render_live_1v1_entry_bar(cfg: dict, code: str, game_prefix: str) -> str:
         else f'<a href="{oc_href}" class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl border font-title text-xs sm:text-sm font-bold transition-all {idle_cls}">{_esc(tab_async)}</a>'
     )
 
+    create_href = "/es/jugar/crear/" if is_es else "/play/create/"
+    create_label = (
+        "🧩 Crear Reto" if is_es else ("🧩 Criar Desafio" if is_pt else "🧩 Create Puzzle")
+    )
+    create_tab_html = f'<a href="{create_href}" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl border font-title text-xs sm:text-sm font-bold transition-all {idle_cls}">{_esc(create_label)}</a>'
+
     return f"""        <section class="max-w-4xl mx-auto space-y-4" aria-label="{_esc(tab_live)}">
             <div class="flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Play mode switcher">
                 {local_tab_html}
                 {live_tab_html}
                 {async_tab_html}
+                {create_tab_html}
             </div>
             <div id="fa-hub-live-join-card" class="glass-card rounded-2xl p-4 sm:p-5 border border-emerald-500/30 flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div class="space-y-1">

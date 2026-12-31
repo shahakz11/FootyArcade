@@ -24418,6 +24418,547 @@
     return decoded;
   }
 
+  // ── Module: src/footy-ui/js/custom-puzzle-codec.js ──
+  // Pure stateless URL-encoded custom puzzle codec (#cp=) and engine hydration helpers
+
+  const CUSTOM_PUZZLE_SCHEMA_VERSION = 1;
+  const CUSTOM_PUZZLE_MAX_ENCODED_LEN = 1200;
+  const CUSTOM_PUZZLE_MODES = ['club_connect', 'played_with', 'transfer_destination'];
+
+  const MODE_TO_CODE = {
+    club_connect: 'cc',
+    played_with: 'pw',
+    transfer_destination: 'td',
+  };
+  const CODE_TO_MODE = {
+    cc: 'club_connect',
+    pw: 'played_with',
+    td: 'transfer_destination',
+  };
+
+  const CP_B64URL_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  const MAX_ENTITY_NAME_LEN = 64;
+  const MAX_NOTE_LEN = 80;
+  const MAX_META_LEN = 36;
+  const MIN_YEAR = 1900;
+  const MAX_YEAR = 2035;
+  const MAX_FEE_MILLIONS = 500;
+
+  function sanitizeCreatorName(raw) {
+    return sanitizeCustomText(raw, 16);
+  }
+
+  function cpUtf8ToBytes(str) {
+    const bytes = [];
+    encodeURIComponent(str).replace(/%([0-9A-F]{2})|./g, (m, h) =>
+      bytes.push(h ? parseInt(h, 16) : m.charCodeAt(0))
+    );
+    return bytes;
+  }
+
+  const cpBytesToUtf8 = (bytes) =>
+    decodeURIComponent(bytes.map((b) => '%' + b.toString(16).padStart(2, '0')).join(''));
+
+  function cpToBase64Url(str) {
+    const bytes = cpUtf8ToBytes(str);
+    let out = '';
+    for (let i = 0; i < bytes.length; i += 3) {
+      const t = (bytes[i] << 16) | ((bytes[i + 1] || 0) << 8) | (bytes[i + 2] || 0);
+      out += CP_B64URL_CHARS[(t >> 18) & 63] + CP_B64URL_CHARS[(t >> 12) & 63];
+      if (i + 1 < bytes.length) out += CP_B64URL_CHARS[(t >> 6) & 63];
+      if (i + 2 < bytes.length) out += CP_B64URL_CHARS[t & 63];
+    }
+    return out;
+  }
+
+  function cpFromBase64Url(b64) {
+    if (typeof b64 !== 'string' || !b64 || b64.length > CUSTOM_PUZZLE_MAX_ENCODED_LEN) return null;
+    if (!/^[A-Za-z0-9_-]+$/.test(b64) || b64.length % 4 === 1) return null;
+    const bytes = [];
+    for (let i = 0; i < b64.length; i += 4) {
+      const c = [0, 1, 2, 3].map((k) => (b64[i + k] ? CP_B64URL_CHARS.indexOf(b64[i + k]) : -1));
+      bytes.push((c[0] << 2) | (c[1] >> 4));
+      if (c[2] >= 0) bytes.push(((c[1] & 15) << 4) | (c[2] >> 2));
+      if (c[3] >= 0) bytes.push(((c[2] & 3) << 6) | c[3]);
+    }
+    try {
+      return cpBytesToUtf8(bytes);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function sanitizeCustomText(raw, maxLen = MAX_ENTITY_NAME_LEN) {
+    if (raw == null) return '';
+    return (
+      String(raw)
+        .replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '')
+        .replace(/<[^>]*>/g, '')
+        // eslint-disable-next-line no-control-regex
+        .replace(/[<>"'`\u0000-\u001F\u007F]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, maxLen)
+        .trim()
+    );
+  }
+
+  function sanitizeOptionalId(raw) {
+    if (raw == null || raw === '') return undefined;
+    if (typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 && raw <= 99999999) return raw;
+    const s = String(raw).trim();
+    if (/^\d{1,8}$/.test(s)) return Number(s);
+    const clean = s.replace(/[^a-zA-Z0-9:_-]/g, '').slice(0, 48);
+    return clean || undefined;
+  }
+
+  function sanitizeOptionalYear(raw) {
+    if (raw == null || raw === '') return '';
+    const m = String(raw)
+      .trim()
+      .match(/^(\d{4})/);
+    if (!m) return '';
+    const y = Number(m[1]);
+    return Number.isInteger(y) && y >= MIN_YEAR && y <= MAX_YEAR ? String(y) : '';
+  }
+
+  function sanitizeOptionalFeeMillions(raw) {
+    if (raw == null || raw === '') return 0;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n <= 0) return 0;
+    const millions = n > 10000 ? n / 1e6 : n;
+    const rounded = Math.round(millions * 10) / 10;
+    return rounded > 0 && rounded <= MAX_FEE_MILLIONS ? rounded : 0;
+  }
+
+  function trimTuple(arr) {
+    const out = [...arr];
+    while (out.length > 0) {
+      const last = out[out.length - 1];
+      if (last === undefined || last === null || last === '' || last === 0) out.pop();
+      else break;
+    }
+    return out;
+  }
+
+  function resolveMode(raw) {
+    if (typeof raw !== 'string') return '';
+    const key = raw.trim().toLowerCase();
+    if (MODE_TO_CODE[key]) return key;
+    if (CODE_TO_MODE[key]) return CODE_TO_MODE[key];
+    return '';
+  }
+
+  /**
+   * Validates and encodes a custom puzzle payload into a compact Base64URL string.
+   * Returns '' if invalid or if the encoded string exceeds CUSTOM_PUZZLE_MAX_ENCODED_LEN.
+   */
+  function encodeCustomPuzzlePayload(input) {
+    if (!input || typeof input !== 'object') return '';
+    const gameId = resolveMode(input.gameId || input.mode || input.m);
+    if (!gameId) return '';
+
+    const compact = {
+      v: CUSTOM_PUZZLE_SCHEMA_VERSION,
+      m: MODE_TO_CODE[gameId],
+    };
+
+    const creatorName = sanitizeCreatorName(input.creatorName ?? input.by ?? '');
+    if (creatorName) compact.by = creatorName;
+    const note = sanitizeCustomText(input.note ?? input.nt ?? '', MAX_NOTE_LEN);
+    if (note) compact.nt = note;
+
+    if (gameId === 'club_connect') {
+      const club = sanitizeCustomText(input.club ?? input.c, MAX_ENTITY_NAME_LEN);
+      const rawPlayers = Array.isArray(input.players) ? input.players : input.p;
+      if (!club || !Array.isArray(rawPlayers) || rawPlayers.length !== 5) return '';
+      const players = [];
+      for (let i = 0; i < 5; i++) {
+        const item = rawPlayers[i];
+        const name = sanitizeCustomText(
+          typeof item === 'string'
+            ? item
+            : Array.isArray(item)
+              ? item[0]
+              : (item?.player_name ?? item?.name ?? item?.Name),
+          MAX_ENTITY_NAME_LEN
+        );
+        if (!name) return '';
+        const fromClub = sanitizeCustomText(
+          Array.isArray(item) ? item[1] : (item?.from_club_name ?? item?.fromClub ?? ''),
+          MAX_ENTITY_NAME_LEN
+        );
+        const year = sanitizeOptionalYear(
+          Array.isArray(item) ? item[2] : (item?.year ?? item?.transfer_date ?? '')
+        );
+        const feeM = sanitizeOptionalFeeMillions(
+          Array.isArray(item) ? item[3] : (item?.feeM ?? item?.transfer_fee ?? 0)
+        );
+        const tuple = trimTuple([name, fromClub, year, feeM]);
+        players.push(tuple.length === 1 ? tuple[0] : tuple);
+      }
+      compact.c = club;
+      const cid = sanitizeOptionalId(input.clubId ?? input.club_id ?? input.cid);
+      if (cid !== undefined) compact.cid = cid;
+      compact.p = players;
+    } else if (gameId === 'played_with') {
+      const target = sanitizeCustomText(
+        input.mysteryPlayer ?? input.mystery_player ?? input.t,
+        MAX_ENTITY_NAME_LEN
+      );
+      const rawSteps = Array.isArray(input.teammates)
+        ? input.teammates
+        : Array.isArray(input.steps)
+          ? input.steps
+          : input.s;
+      if (!target || !Array.isArray(rawSteps) || rawSteps.length !== 5) return '';
+      const steps = [];
+      for (let i = 0; i < 5; i++) {
+        const item = rawSteps[i];
+        const name = sanitizeCustomText(
+          typeof item === 'string'
+            ? item
+            : Array.isArray(item)
+              ? item[0]
+              : (item?.teammate_name ?? item?.name ?? item?.Name),
+          MAX_ENTITY_NAME_LEN
+        );
+        if (!name) return '';
+        const sharedClub = sanitizeCustomText(
+          Array.isArray(item)
+            ? item[1]
+            : (item?.sharedClub ?? (Array.isArray(item?.shared_clubs) ? item.shared_clubs[0] : '')),
+          MAX_ENTITY_NAME_LEN
+        );
+        const nat = sanitizeCustomText(
+          Array.isArray(item)
+            ? item[2]
+            : (item?.nationality ?? item?.teammate_nationality ?? item?.Nationality ?? ''),
+          MAX_META_LEN
+        );
+        const tuple = trimTuple([name, sharedClub, nat]);
+        steps.push(tuple.length === 1 ? tuple[0] : tuple);
+      }
+      compact.t = target;
+      const tid = sanitizeOptionalId(input.mysteryId ?? input.mystery_id ?? input.tid);
+      if (tid !== undefined) compact.tid = tid;
+      const tn = sanitizeCustomText(
+        input.nationality ?? input.mystery_nationality ?? input.tn ?? '',
+        MAX_META_LEN
+      );
+      if (tn) compact.tn = tn;
+      const tp = sanitizeCustomText(
+        input.position ?? input.mystery_position ?? input.tp ?? '',
+        MAX_META_LEN
+      );
+      if (tp) compact.tp = tp;
+      compact.s = steps;
+    } else if (gameId === 'transfer_destination') {
+      const player = sanitizeCustomText(
+        input.playerName ?? input.player_name ?? input.t,
+        MAX_ENTITY_NAME_LEN
+      );
+      const rawTransfers = Array.isArray(input.transfers) ? input.transfers : input.x;
+      if (
+        !player ||
+        !Array.isArray(rawTransfers) ||
+        rawTransfers.length < 3 ||
+        rawTransfers.length > 6
+      ) {
+        return '';
+      }
+      const transfers = [];
+      for (let i = 0; i < rawTransfers.length; i++) {
+        const item = rawTransfers[i];
+        const fromClub = sanitizeCustomText(
+          Array.isArray(item) ? item[0] : (item?.from_club_name ?? item?.fromClub ?? ''),
+          MAX_ENTITY_NAME_LEN
+        );
+        const toClub = sanitizeCustomText(
+          Array.isArray(item) ? item[1] : (item?.to_club_name ?? item?.toClub ?? ''),
+          MAX_ENTITY_NAME_LEN
+        );
+        if (!fromClub || !toClub || fromClub.toLowerCase() === toClub.toLowerCase()) return '';
+        const year = sanitizeOptionalYear(
+          Array.isArray(item) ? item[2] : (item?.year ?? item?.transfer_date ?? '')
+        );
+        const feeM = sanitizeOptionalFeeMillions(
+          Array.isArray(item) ? item[3] : (item?.feeM ?? item?.transfer_fee ?? 0)
+        );
+        transfers.push(trimTuple([fromClub, toClub, year, feeM]));
+      }
+      compact.t = player;
+      const tid = sanitizeOptionalId(input.playerId ?? input.player_id ?? input.tid);
+      if (tid !== undefined) compact.tid = tid;
+      const tn = sanitizeCustomText(input.nationality ?? input.tn ?? '', MAX_META_LEN);
+      if (tn) compact.tn = tn;
+      const tp = sanitizeCustomText(input.position ?? input.tp ?? '', MAX_META_LEN);
+      if (tp) compact.tp = tp;
+      compact.x = transfers;
+    }
+
+    try {
+      const encoded = cpToBase64Url(JSON.stringify(compact));
+      if (!encoded || encoded.length > CUSTOM_PUZZLE_MAX_ENCODED_LEN) return '';
+      return encoded;
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /**
+   * Decodes and strictly validates a Base64URL `#cp=` custom puzzle payload.
+   * Returns a normalized decoded object or null on any schema, type, or safety error.
+   */
+  function decodeCustomPuzzlePayload(encoded) {
+    const jsonStr = cpFromBase64Url(encoded);
+    if (!jsonStr) return null;
+    let parsed;
+    try {
+      parsed = JSON.parse(jsonStr);
+    } catch (_) {
+      return null;
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    if (parsed.v !== CUSTOM_PUZZLE_SCHEMA_VERSION) return null;
+    const gameId = CODE_TO_MODE[parsed.m];
+    if (!gameId) return null;
+
+    if (parsed.by !== undefined && typeof parsed.by !== 'string') return null;
+    if (parsed.nt !== undefined && typeof parsed.nt !== 'string') return null;
+    const creatorName = parsed.by ? sanitizeCreatorName(parsed.by) : '';
+    const note = parsed.nt ? sanitizeCustomText(parsed.nt, MAX_NOTE_LEN) : '';
+
+    if (gameId === 'club_connect') {
+      if (typeof parsed.c !== 'string' || !Array.isArray(parsed.p) || parsed.p.length !== 5) {
+        return null;
+      }
+      const club = sanitizeCustomText(parsed.c, MAX_ENTITY_NAME_LEN);
+      if (!club) return null;
+      const players = [];
+      for (let i = 0; i < 5; i++) {
+        const entry = parsed.p[i];
+        if (typeof entry === 'string') {
+          const name = sanitizeCustomText(entry, MAX_ENTITY_NAME_LEN);
+          if (!name) return null;
+          players.push({ player_name: name, from_club_name: '', year: '', feeM: 0 });
+        } else if (Array.isArray(entry) && entry.length >= 1 && entry.length <= 4) {
+          if (typeof entry[0] !== 'string') return null;
+          const name = sanitizeCustomText(entry[0], MAX_ENTITY_NAME_LEN);
+          if (!name) return null;
+          const fromClub =
+            typeof entry[1] === 'string' ? sanitizeCustomText(entry[1], MAX_ENTITY_NAME_LEN) : '';
+          const year = entry[2] != null ? sanitizeOptionalYear(entry[2]) : '';
+          const feeM = entry[3] != null ? sanitizeOptionalFeeMillions(entry[3]) : 0;
+          players.push({ player_name: name, from_club_name: fromClub, year, feeM });
+        } else {
+          return null;
+        }
+      }
+      return {
+        version: parsed.v,
+        gameId,
+        creatorName,
+        note,
+        club,
+        clubId: sanitizeOptionalId(parsed.cid),
+        players,
+      };
+    }
+
+    if (gameId === 'played_with') {
+      if (typeof parsed.t !== 'string' || !Array.isArray(parsed.s) || parsed.s.length !== 5) {
+        return null;
+      }
+      const mysteryPlayer = sanitizeCustomText(parsed.t, MAX_ENTITY_NAME_LEN);
+      if (!mysteryPlayer) return null;
+      const teammates = [];
+      for (let i = 0; i < 5; i++) {
+        const entry = parsed.s[i];
+        if (typeof entry === 'string') {
+          const name = sanitizeCustomText(entry, MAX_ENTITY_NAME_LEN);
+          if (!name) return null;
+          teammates.push({ teammate_name: name, sharedClub: '', nationality: '' });
+        } else if (Array.isArray(entry) && entry.length >= 1 && entry.length <= 3) {
+          if (typeof entry[0] !== 'string') return null;
+          const name = sanitizeCustomText(entry[0], MAX_ENTITY_NAME_LEN);
+          if (!name) return null;
+          const sharedClub =
+            typeof entry[1] === 'string' ? sanitizeCustomText(entry[1], MAX_ENTITY_NAME_LEN) : '';
+          const nationality =
+            typeof entry[2] === 'string' ? sanitizeCustomText(entry[2], MAX_META_LEN) : '';
+          teammates.push({ teammate_name: name, sharedClub, nationality });
+        } else {
+          return null;
+        }
+      }
+      return {
+        version: parsed.v,
+        gameId,
+        creatorName,
+        note,
+        mysteryPlayer,
+        mysteryId: sanitizeOptionalId(parsed.tid),
+        nationality:
+          typeof parsed.tn === 'string' ? sanitizeCustomText(parsed.tn, MAX_META_LEN) : '',
+        position: typeof parsed.tp === 'string' ? sanitizeCustomText(parsed.tp, MAX_META_LEN) : '',
+        teammates,
+      };
+    }
+
+    if (gameId === 'transfer_destination') {
+      if (
+        typeof parsed.t !== 'string' ||
+        !Array.isArray(parsed.x) ||
+        parsed.x.length < 3 ||
+        parsed.x.length > 6
+      ) {
+        return null;
+      }
+      const playerName = sanitizeCustomText(parsed.t, MAX_ENTITY_NAME_LEN);
+      if (!playerName) return null;
+      const transfers = [];
+      for (let i = 0; i < parsed.x.length; i++) {
+        const entry = parsed.x[i];
+        if (!Array.isArray(entry) || entry.length < 2 || entry.length > 4) return null;
+        if (typeof entry[0] !== 'string' || typeof entry[1] !== 'string') return null;
+        const fromClub = sanitizeCustomText(entry[0], MAX_ENTITY_NAME_LEN);
+        const toClub = sanitizeCustomText(entry[1], MAX_ENTITY_NAME_LEN);
+        if (!fromClub || !toClub) return null;
+        const year = entry[2] != null ? sanitizeOptionalYear(entry[2]) : '';
+        const feeM = entry[3] != null ? sanitizeOptionalFeeMillions(entry[3]) : 0;
+        transfers.push({ fromClub, toClub, year, feeM });
+      }
+      return {
+        version: parsed.v,
+        gameId,
+        creatorName,
+        note,
+        playerName,
+        playerId: sanitizeOptionalId(parsed.tid),
+        nationality:
+          typeof parsed.tn === 'string' ? sanitizeCustomText(parsed.tn, MAX_META_LEN) : '',
+        position: typeof parsed.tp === 'string' ? sanitizeCustomText(parsed.tp, MAX_META_LEN) : '',
+        transfers,
+      };
+    }
+
+    return null;
+  }
+
+  /**
+   * Hydrates a decoded custom puzzle payload into the exact gameData object
+   * shape expected by club_connect.js, played_with.js, or transfer_destination.js.
+   */
+  function hydrateCustomPuzzleData(decoded) {
+    if (!decoded || typeof decoded !== 'object') return null;
+
+    if (decoded.gameId === 'club_connect') {
+      const out = {
+        club: decoded.club,
+        players: decoded.players.map((p) => ({
+          player_name: p.player_name,
+          from_club_name: p.from_club_name || '',
+          transfer_fee: p.feeM > 0 ? Math.round(p.feeM * 1e6) : 0,
+          transfer_date: p.year ? `${p.year}-07-01` : '',
+        })),
+      };
+      if (decoded.clubId !== undefined) out.club_id = decoded.clubId;
+      return out;
+    }
+
+    if (decoded.gameId === 'played_with') {
+      const out = {
+        mystery_player: decoded.mysteryPlayer,
+        mystery_nationality: decoded.nationality || '',
+        mystery_position: decoded.position || '',
+        mystery_peak_value: 0,
+        total_steps: decoded.teammates.length,
+        steps: decoded.teammates.map((tm, idx) => ({
+          step_number: idx + 1,
+          clue_tier: `Clue ${idx + 1}`,
+          teammate_name: tm.teammate_name,
+          teammate_nationality: tm.nationality || '',
+          shared_clubs: tm.sharedClub ? [tm.sharedClub] : [],
+          appearances_together: 0,
+        })),
+      };
+      if (decoded.mysteryId !== undefined) out.mystery_id = decoded.mysteryId;
+      return out;
+    }
+
+    if (decoded.gameId === 'transfer_destination') {
+      const out = {
+        player_name: decoded.playerName,
+        nationality: decoded.nationality || '',
+        position: decoded.position || '',
+        transfers: decoded.transfers.map((tr) => ({
+          transfer_date: tr.year ? `${tr.year}-07-01 00:00:00` : '',
+          from_club_name: tr.fromClub,
+          to_club_name: tr.toClub,
+          transfer_fee: tr.feeM > 0 ? Math.round(tr.feeM * 1e6) : 0,
+          market_value_in_eur: 0,
+          transfer_type: 'Transfer',
+        })),
+      };
+      if (decoded.playerId !== undefined) out.player_id = decoded.playerId;
+      return out;
+    }
+
+    return null;
+  }
+
+  /**
+   * Reads the raw `#cp=` hash parameter from a Location-like object or hash string.
+   * Returns null if `#cp=` is not present, or string (possibly empty) if present.
+   */
+  function readCustomPuzzleHash(locOrHash) {
+    let rawHash = '';
+    if (typeof locOrHash === 'string') {
+      rawHash = locOrHash;
+    } else if (locOrHash && typeof locOrHash.hash === 'string') {
+      rawHash = locOrHash.hash;
+    } else if (typeof window !== 'undefined' && window.location) {
+      rawHash = window.location.hash || '';
+    }
+    const clean = rawHash.replace(/^#/, '');
+    if (!clean) return null;
+    if (clean === 'cp' || clean.startsWith('cp=')) {
+      const ampIdx = clean.indexOf('&');
+      const part = ampIdx >= 0 ? clean.slice(0, ampIdx) : clean;
+      const eqIdx = part.indexOf('=');
+      return eqIdx >= 0 ? part.slice(eqIdx + 1) : '';
+    }
+    try {
+      const params = new URLSearchParams(clean);
+      if (!params.has('cp')) return null;
+      return params.get('cp') || '';
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /**
+   * Builds a complete shareable URL for a custom puzzle payload.
+   */
+  function buildCustomPuzzleUrl(input, opts = {}) {
+    const gameId = resolveMode(input?.gameId || input?.mode || input?.m);
+    if (!gameId) return '';
+    const encoded = encodeCustomPuzzlePayload(input);
+    if (!encoded) return '';
+    const origin =
+      typeof opts.origin === 'string' && opts.origin
+        ? opts.origin.replace(/\/+$/, '')
+        : typeof window !== 'undefined' && window.location?.origin
+          ? window.location.origin.replace(/\/+$/, '')
+          : 'https://playmaker.best';
+    const locale = String(opts.locale || '')
+      .trim()
+      .toLowerCase();
+    const prefix = locale === 'es' ? '/es' : locale === 'pt' ? '/pt' : '';
+    return `${origin}${prefix}/games/${gameId}.html#cp=${encoded}`;
+  }
+
   // ── Module: src/footy-ui/js/h2h-share-copy.js ──
   // Pure Head-to-Head (H2H) share copy formatter shared by share.js and scorecard-image.js.
   // Zero DOM or Canvas dependencies; keeps scorecard-image.js and challenge.js lazy-loaded.
@@ -32002,6 +32543,12 @@
       ? active
       : null;
   };
+  const _cpState = () => _w()?.__FA_CUSTOM_PUZZLE__;
+  const _activeCustomPuzzle = (o) =>
+    (o?.isCustomPuzzle && o.customPuzzleMeta) || (_cpState()?.active ? _cpState() : null);
+  const _readActiveCpHash = (u) =>
+    /(?:^|[#&])cp=([^&]+)/.exec(u?.hash || _w()?.location?.hash || '')?.[1]?.trim() ||
+    String(_cpState()?.encoded || '').trim();
   const _challengeApi = () => _w()?.FootyUI?._challengeApi || null;
   const _lastShareAt = {};
   const _throttle = (k) => {
@@ -32014,9 +32561,9 @@
     const loc = _w()?.location;
     if (!loc) return `${_PLAYMAKER_ORIGIN}/`;
     const { hostname: h, pathname: p, search = '', href } = loc;
-    return h === 'playmaker.best' || h === 'www.playmaker.best' || !p || p === '/'
+    return /^(?:www\.)?playmaker\.best$/.test(h) || !p || p === '/'
       ? href
-      : _PLAYMAKER_ORIGIN + (p.startsWith('/') ? p : '/' + p) + search;
+      : _PLAYMAKER_ORIGIN + (p[0] === '/' ? p : '/' + p) + search;
   }
 
   // ────────────────────────────────────────────────────────
@@ -32032,60 +32579,58 @@
     const base = rawUrl || _defaultBaseUrl();
     let _m;
     const meta = () => {
-      if (_m === undefined) {
+      if (_m === undefined)
         try {
           _m = getActiveGameMetadata() || null;
         } catch (_) {
           _m = null;
         }
-      }
       return _m;
     };
     const getGid = (p) => {
       if (typeof gameId === 'string' && gameId.trim()) return gameId.trim();
-      const m = typeof p === 'string' && p.match(/\/games\/([\w-]+?)(?:_(?:d|p)\d+)?\.html/);
-      if (m?.[1]) return m[1];
-      const id = meta()?.gameId;
+      const m = p.match(/\/games\/([\w-]+?)(?:_(?:d|p)\d+)?\.html/);
+      const id = m?.[1] || meta()?.gameId;
       return id && id !== 'lobby' ? id : '';
     };
     const getPnum = (p) =>
-      _posInt(puzzleNum) ||
-      _posInt(typeof p === 'string' && p.match(/_p(\d+)\.html$/)?.[1]) ||
-      _posInt(meta()?.puzzleNum);
+      _posInt(puzzleNum) || _posInt(p.match(/_p(\d+)\.html$/)?.[1]) || _posInt(meta()?.puzzleNum);
     const gameBase = (p, g, suf = '') => {
-      const m = typeof p === 'string' && p.match(/^\/([a-z]{2})(?:\/|$)/i);
+      const m = p.match(/^\/([a-z]{2})(?:\/|$)/i);
       return `${_PLAYMAKER_ORIGIN}${m ? `/${m[1].toLowerCase()}` : !rawUrl ? getLocalePrefix() : ''}/games/${g}${suf}.html`;
     };
     try {
       const u = new URL(base, _PLAYMAKER_ORIGIN);
-      const g = getGid(u.pathname);
-      const pn = getPnum(u.pathname);
-      const local =
-        /^(?:(?:www\.)?playmaker\.best|localhost|127\.0\.0\.1)$/.test(u.hostname) ||
-        u.hostname === _w()?.location?.hostname;
-      const psp = u.searchParams;
-      const pnp = _low(psp.get('mode')) === 'pass-and-play';
-      const act = _activeLeague(g, u.pathname);
-      const slug = _low(psp.get('league')) || _low(act?.slug);
+      const p = u.pathname,
+        g = getGid(p),
+        pn = getPnum(p),
+        psp = u.searchParams,
+        pnp = _low(psp.get('mode')) === 'pass-and-play',
+        act = _activeLeague(g, p),
+        slug = _low(psp.get('league')) || _low(act?.slug),
+        cpEncoded = !enc ? _readActiveCpHash(u) : '',
+        local =
+          /^(?:(?:www\.)?playmaker\.best|localhost|127\.0\.0\.1)$/.test(u.hostname) ||
+          u.hostname === _w()?.location?.hostname;
       let out = u;
-      if (local && g && slug) {
-        out = new URL(gameBase(u.pathname, g));
-        const tsp = out.searchParams;
-        tsp.set('league', slug);
-        const lm =
-          (psp.get('match') || '').trim() ||
-          (g === 'linem_up' && act?.matchId ? String(act.matchId).trim() : '');
-        if (lm) tsp.set('match', lm);
-        else {
-          const lp =
-            _posInt(psp.get('p') || psp.get('idx')) ||
-            (Number.isInteger(act?.index) && act.index >= 0 ? act.index + 1 : 0) ||
-            pn;
-          if (lp > 0) tsp.set('p', String(lp));
+      if (local && g && (cpEncoded || slug)) {
+        out = new URL(gameBase(p, g));
+        if (!cpEncoded) {
+          const tsp = out.searchParams;
+          tsp.set('league', slug);
+          const lm =
+            (psp.get('match') || '').trim() ||
+            (g === 'linem_up' && act?.matchId ? String(act.matchId).trim() : '');
+          if (lm) tsp.set('match', lm);
+          else {
+            const lp =
+              _posInt(psp.get('p') || psp.get('idx')) ||
+              (Number.isInteger(act?.index) && act.index >= 0 ? act.index + 1 : 0) ||
+              pn;
+            if (lp > 0) tsp.set('p', String(lp));
+          }
         }
-      } else if (local && g && pn > 0) {
-        out = new URL(gameBase(u.pathname, g, `_p${pn}`));
-      }
+      } else if (local && g && pn > 0) out = new URL(gameBase(p, g, `_p${pn}`));
       const sp = out.searchParams;
       for (const k of 'utm_source,utm_medium,utm_campaign,utm_content,utm_term,ref,source,c,oc'.split(
         ','
@@ -32098,15 +32643,13 @@
         if (g) sp.set('utm_campaign', g);
       }
       if (enc) out.hash = `c=${enc}`;
-      else {
-        const hp = new URLSearchParams(out.hash.slice(1));
-        if (hp.has('c') || hp.has('oc')) out.hash = '';
-      }
+      else if (cpEncoded) out.hash = `cp=${cpEncoded}`;
+      else if (/(?:^|[#&])(?:c|oc)(?:=|&|$)/.test(out.hash)) out.hash = '';
       return out.toString();
     } catch (_) {
-      const clean = (base || `${_PLAYMAKER_ORIGIN}/`).split(/[?#]/)[0];
-      const g = getGid(clean);
-      const pn = getPnum(clean);
+      const clean = String(base || `${_PLAYMAKER_ORIGIN}/`).split(/[?#]/)[0],
+        g = getGid(clean),
+        pn = getPnum(clean);
       let out = g && pn > 0 ? gameBase(clean, g, `_p${pn}`) : clean;
       if (/[?&]mode=pass-and-play(?:&|$)/i.test(String(base || ''))) out += '?mode=pass-and-play';
       if (source) out = appendSocialUtm(out, { utmSource: source, utmCampaign: g });
@@ -32115,29 +32658,29 @@
   }
 
   function _buildChallengePayloadFromOpts(opts) {
-    if (!opts || opts.includeChallenge === false || opts.passAndPlay) return null;
+    if (!opts || opts.includeChallenge === false || opts.passAndPlay || _activeCustomPuzzle(opts))
+      return null;
     if (opts.challengePayload && typeof opts.challengePayload === 'object')
       return opts.challengePayload;
     const { score } = opts;
     const maxScore = opts.maxScore ?? 10;
     if (score == null || !Number.isInteger(+maxScore) || +maxScore < 1) return null;
-    const payload = {
+    const m = getActiveGameMetadata();
+    const g = opts.gameId || (m.gameId && m.gameId !== 'lobby' ? m.gameId : '');
+    const pn = _posInt(opts.puzzleNum) || _posInt(m.puzzleNum);
+    return {
       score,
       maxScore,
       lives: opts.lives ?? 0,
       outcome: _outcome(opts),
       name: opts.challengerName ?? getChallengeName(),
+      ...(g && { gameId: g }),
+      ...(pn > 0 && { puzzleNum: pn }),
+      ...(opts.rarityScore != null &&
+        Number.isFinite(+opts.rarityScore) && { rarityScore: Math.round(+opts.rarityScore) }),
+      ...(opts.solveTimeSec != null &&
+        +opts.solveTimeSec > 0 && { solveTimeSec: Math.round(+opts.solveTimeSec) }),
     };
-    const m = getActiveGameMetadata();
-    const g = opts.gameId || (m.gameId && m.gameId !== 'lobby' ? m.gameId : '');
-    const pn = _posInt(opts.puzzleNum) || _posInt(m.puzzleNum);
-    if (g) payload.gameId = g;
-    if (pn > 0) payload.puzzleNum = pn;
-    if (opts.rarityScore != null && Number.isFinite(+opts.rarityScore))
-      payload.rarityScore = Math.round(+opts.rarityScore);
-    if (opts.solveTimeSec != null && +opts.solveTimeSec > 0)
-      payload.solveTimeSec = Math.round(+opts.solveTimeSec);
-    return payload;
   }
 
   function _trackShareEvent(
@@ -32151,10 +32694,11 @@
   ) {
     const ss = opts?.shareSurface || opts?.share_surface;
     const es = opts?.entrySource || opts?.entry_source;
+    const safeShareUrl = String(shareUrl || '').replace(/#cp=[^&\s]*/i, '#cp=custom');
     trackEvent(eventName, {
       method,
       shareChannel,
-      shareUrl,
+      shareUrl: safeShareUrl,
       extraDetails: `share_channel: ${shareChannel}`,
       gameId,
       won: opts.won,
@@ -32193,41 +32737,33 @@
     if (!opts || opts.h2h === false || opts.passAndPlay) return '';
     const ex = opts.h2h && typeof opts.h2h === 'object' ? opts.h2h : null;
     const api = _challengeApi();
-    const fmt = (score, maxScore, lives, o, gId) =>
+    const fmt = (score, maxScore, lives, o, gId = gameId) =>
       api?.formatChallengeStats
-        ? api.formatChallengeStats({
-            gameId: gId || gameId,
-            score,
-            maxScore,
-            lives,
-            outcome: o,
-            lang,
-          }).scoreText
+        ? api.formatChallengeStats({ gameId: gId, score, maxScore, lives, outcome: o, lang })
+            .scoreText
         : `${Number.isFinite(+score) ? +score : 0}/${+maxScore > 0 ? +maxScore : 10}`;
 
     let verdict, tieBreaker, playerName, challengerName, playerScoreText, challengerScoreText;
     if (ex?.you && ex?.challenger) {
-      const mx = ex.you.maxScore ?? ex.challenger.maxScore ?? opts.maxScore ?? 10;
+      const { you: y, challenger: c } = ex,
+        mx = y.maxScore ?? c.maxScore ?? opts.maxScore ?? 10;
       ({ verdict, tieBreaker } = ex);
-      playerName = ex.you.name || ex.playerName;
-      challengerName = ex.challenger.name || ex.challengerName;
-      playerScoreText = ex.you.scoreText || fmt(ex.you.score, mx, ex.you.lives, ex.you.outcome);
-      challengerScoreText =
-        ex.challenger.scoreText ||
-        fmt(ex.challenger.score, mx, ex.challenger.lives, ex.challenger.outcome);
+      playerName = y.name || ex.playerName;
+      challengerName = c.name || ex.challengerName;
+      playerScoreText = y.scoreText || fmt(y.score, mx, y.lives, y.outcome);
+      challengerScoreText = c.scoreText || fmt(c.score, mx, c.lives, c.outcome);
     } else {
       let cmp = ex?.comparison || (ex?.verdict ? ex : null);
-      if (!cmp && api && opts.score != null) {
+      if (!cmp && api && opts.score != null)
         try {
           const ch = api.getActiveChallenge?.(gameId, puzzleNum, meta?.leagueSlug);
           if (ch)
             cmp = api.compareChallengeResults?.({ ...opts, gameId, won: !!opts.won, outcome }, ch);
         } catch (_) {}
-      }
       if (!cmp) return '';
-      const gId = cmp.gameId || gameId;
-      const mx = cmp.maxScore ?? opts.maxScore ?? 10;
-      verdict = cmp.verdict;
+      const gId = cmp.gameId || gameId,
+        mx = cmp.maxScore ?? opts.maxScore ?? 10;
+      ({ verdict } = cmp);
       tieBreaker = cmp.tieBreaker || ex?.tieBreaker;
       playerName = ex?.playerName || cmp.playerName;
       challengerName = cmp.challengerName || ex?.challengerName;
@@ -32270,186 +32806,172 @@
     const t = (en, es, pt = es) => pickLocale({ en, es, pt }, lang);
     const fallbackGameName = _resolveImageGameName(gameId, opts.gameName, lang);
 
-    if (opts.passAndPlay && typeof opts.passAndPlay === 'object') {
-      const pnp = opts.passAndPlay;
-      const n = (v, d = 0) => Number(v) || d;
-      const pLabel = t('Player', 'Jugador', 'Jogador');
-      const p1Name = _sanitizeShareName(pnp.p1?.name, `${pLabel} 1`);
-      const p2Name = _sanitizeShareName(pnp.p2?.name, `${pLabel} 2`);
-      const p1Score = n(pnp.p1?.score);
-      const p2Score = n(pnp.p2?.score);
-      const maxL = n(pnp.livesPerPlayer, 5);
-      const pLine = (ic, name, p, scVal) =>
-        `${ic} ${name}: ${scVal} (❤️ ${n(p?.lives)}/${n(p?.maxLives, maxL)})`;
-      const isDraw = typeof pnp.isDraw === 'boolean' ? pnp.isDraw : p1Score === p2Score;
-      const winnerIndex =
-        typeof pnp.winnerIndex === 'number'
-          ? pnp.winnerIndex
-          : isDraw
-            ? -1
-            : p1Score > p2Score
-              ? 0
-              : 1;
-      const winnerName = winnerIndex === 0 ? p1Name : winnerIndex === 1 ? p2Name : '';
-      const puzzleSuffix = _posInt(puzzleNum) ? ` #${puzzleNum}` : '';
-      const sc = n(pnp.shotClockSeconds);
-      const s = pnp.series && typeof pnp.series === 'object' ? pnp.series : null;
-      const sP1 = n(s?.p1Wins);
-      const sP2 = n(s?.p2Wins);
-      const sDraws = n(s?.draws);
-      const tb = pnp.tiebreaker;
+    const cpMeta = _activeCustomPuzzle(opts);
+
+    if (!cpMeta && opts.passAndPlay && typeof opts.passAndPlay === 'object') {
+      const pnp = opts.passAndPlay,
+        n = (v, d = 0) => Number(v) || d,
+        c = pickLocale(
+          {
+            en: "Player|Pass & Play|Shot clock|It's a draw in 2P Pass & Play!|{n} wins!|Tie-breaker|More lives left|Fewer hints used|Series|D|Play a 2-player local match on one device:",
+            es: 'Jugador|Pasar y Jugar|Reloj de turno|¡Empate en duelo local 2J!|¡Gana {n}!|Desempate|Más vidas restantes|Menos pistas usadas|Serie|E|¿Os atrevéis a jugar un duelo 2J en el mismo dispositivo?',
+            pt: 'Jogador|Passa e Joga|Relógio de turno|Empate no duelo local 2J!|{n} venceu!|Desempate|Mais vidas restantes|Menos dicas usadas|Série|E|Encaram um duelo local 2J no mesmo aparelho?',
+          },
+          lang
+        ).split('|'),
+        p1Name = _sanitizeShareName(pnp.p1?.name, `${c[0]} 1`),
+        p2Name = _sanitizeShareName(pnp.p2?.name, `${c[0]} 2`),
+        p1Score = n(pnp.p1?.score),
+        p2Score = n(pnp.p2?.score),
+        maxL = n(pnp.livesPerPlayer, 5),
+        pLine = (ic, nm, p, scVal) =>
+          `${ic} ${nm}: ${scVal} (❤️ ${n(p?.lives)}/${n(p?.maxLives, maxL)})`,
+        isDraw = typeof pnp.isDraw === 'boolean' ? pnp.isDraw : p1Score === p2Score,
+        wIdx =
+          typeof pnp.winnerIndex === 'number'
+            ? pnp.winnerIndex
+            : isDraw
+              ? -1
+              : +(p2Score > p1Score),
+        wName = [p1Name, p2Name][wIdx] || '',
+        sc = n(pnp.shotClockSeconds),
+        s = pnp.series && typeof pnp.series === 'object' ? pnp.series : null,
+        sP1 = n(s?.p1Wins),
+        sP2 = n(s?.p2Wins),
+        sDraws = n(s?.draws),
+        tb = pnp.tiebreaker;
       return [
-        `⚽ Playmaker ${t('Pass & Play', 'Pasar y Jugar', 'Passa e Joga')}: ${fallbackGameName}${puzzleSuffix}`,
-        pnp.puzzleLabel ? `🎯 ${pnp.puzzleLabel}` : '',
-        sc > 0 ? `⏱️ ${t('Shot clock', 'Reloj de turno', 'Relógio de turno')}: ${sc}s` : '',
-        isDraw
-          ? `🤝 ${t("It's a draw in 2P Pass & Play!", '¡Empate en duelo local 2J!', 'Empate no duelo local 2J!')}`
-          : `🏆 ${t(`${winnerName} wins!`, `¡Gana ${winnerName}!`, `${winnerName} venceu!`)}`,
-        !isDraw && (tb === 'lives' || tb === 'hints')
-          ? `⚖️ ${t('Tie-breaker', 'Desempate')}: ${
-              tb === 'lives'
-                ? t('More lives left', 'Más vidas restantes', 'Mais vidas restantes')
-                : t('Fewer hints used', 'Menos pistas usadas', 'Menos dicas usadas')
-            }`
-          : '',
+        `⚽ Playmaker ${c[1]}: ${fallbackGameName}${_posInt(puzzleNum) ? ` #${puzzleNum}` : ''}`,
+        pnp.puzzleLabel && `🎯 ${pnp.puzzleLabel}`,
+        sc > 0 && `⏱️ ${c[2]}: ${sc}s`,
+        isDraw ? `🤝 ${c[3]}` : `🏆 ${c[4].replace('{n}', wName)}`,
+        !isDraw &&
+          (tb === 'lives' || tb === 'hints') &&
+          `⚖️ ${c[5]}: ${tb === 'lives' ? c[6] : c[7]}`,
         pLine('🟣', p1Name, pnp.p1, p1Score),
         pLine('🟢', p2Name, pnp.p2, p2Score),
-        sP1 + sP2 + sDraws > 0
-          ? `📊 ${t('Series', 'Serie', 'Série')}: ${p1Name} ${sP1}–${sP2} ${p2Name}${sDraws > 0 ? ` (${sDraws}${t('D', 'E')})` : ''}`
-          : '',
-        t(
-          'Play a 2-player local match on one device:',
-          '¿Os atrevéis a jugar un duelo 2J en el mismo dispositivo?',
-          'Encaram um duelo local 2J no mesmo aparelho?'
-        ),
+        sP1 + sP2 + sDraws > 0 &&
+          `📊 ${c[8]}: ${p1Name} ${sP1}–${sP2} ${p2Name}${sDraws > 0 ? ` (${sDraws}${c[9]})` : ''}`,
+        c[10],
         `🔗 ${url}`,
       ]
         .filter(Boolean)
         .join('\n');
     }
 
-    let resolvedSharePath = '';
-    if (opts.url) {
+    let resolvedSharePath = _w()?.location?.pathname || '';
+    if (opts.url)
       try {
         resolvedSharePath = new URL(opts.url, _PLAYMAKER_ORIGIN).pathname;
       } catch (_) {
         resolvedSharePath = String(opts.url).split(/[?#]/)[0];
       }
-    } else if (typeof window < 'u') {
-      resolvedSharePath = window.location?.pathname || '';
-    }
     const activeLeagueName = _resolveImageLeagueName(gameId, '', resolvedSharePath);
     const leaguePrefix = activeLeagueName ? `${activeLeagueName} · ` : '';
 
-    const h2hText = _formatActiveH2HShareText(
-      opts,
-      meta,
-      gameId,
-      puzzleNum,
-      outcome,
-      lang,
-      resolvedSharePath,
-      url
-    );
-    if (h2hText) return h2hText;
+    if (!cpMeta) {
+      const h2hText = _formatActiveH2HShareText(
+        opts,
+        meta,
+        gameId,
+        puzzleNum,
+        outcome,
+        lang,
+        resolvedSharePath,
+        url
+      );
+      if (h2hText) return h2hText;
+    }
 
-    const titleLine = `⚽ Playmaker: ${leaguePrefix}${fallbackGameName} #${puzzleNum}`;
-    const livesTag = ` · ❤️ ${lives} ${t('left', 'vidas')}`;
+    const gCopy = pickLocale(
+      {
+        en: "Record Transfers|transfers found|Mystery Player Career Path|Transfers|CAREER PATH COMPLETED!|clubs guessed backwards|Mystery Club Connection|Gave up|Connection Missed|Out of lives|Teammate Chain|Steps|INSTANT WIN! · 🎯 1-step direct teammate connection!|PERFECT CHAIN!|steps solved|Golden Boot|top scorers guessed|Club Passport|PASSPORT COMPLETED!|LADDER SURVIVED!|stamps collected|Mystery Player|Missed|Footballer Intersection|players found|Inverse Football Trivia|TABLES SURVIVED!|solved|Historic Lineup|starters solved|teammates named|comparisons right|CHAIN CONQUERED!|correct|BOARD CLEARED!|Today's Star|Custom Puzzle|Created by|Can you solve this|left|Rarity Score",
+        es: 'Fichajes Récord|fichajes encontrados|Trayectoria del Jugador|Fichajes|¡TRAYECTORIA COMPLETADA!|clubes adivinados|Conexión de Club Misterioso|Rendición|Conexión Fallida|Sin vidas|Cadena de Compañeros|Pasos|¡VICTORIA DIRECTA! · 🎯 ¡Conexión en 1 solo paso!|¡CADENA PERFECTA!|pasos resueltos|Bota de Oro|goleadores adivinados|Pasaporte de Club|¡PASAPORTE COMPLETADO!|¡PASAPORTE SUPERADO!|sellos obtenidos|Jugador Misterioso|Fallado|Intersección de Futbolistas|jugadores encontrados|Trivia Inversa|¡TABLAS SUPERADAS!|resueltas|Alineación Histórica|titulares acertados|compañeros adivinados|comparaciones correctas|¡CADENA COMPLETADA!|correctos|¡TABLERO COMPLETADO!|Estrella del Día|Reto Personalizado|Creado por|¿Puedes resolver este|vidas|Rareza',
+        pt: 'Transferências Recorde|transferências encontradas|Carreira do Jogador Misterioso|Transferências|CARREIRA COMPLETA!|clubes acertados|Conexão de Clube Misterioso|Desistiu|Conexão Perdida|Sem vidas|Corrente de Companheiros|Passos|VITÓRIA DIRETA! · 🎯 Conexão em 1 único passo!|CORRENTE PERFEITA!|passos resolvidos|Chuteira de Ouro|artilheiros acertados|Passaporte do Clube|PASSAPORTE COMPLETO!|PASSAPORTE SUPERADO!|carimbos conquistados|Jogador Misterioso|Perdido|Interseção de Jogadores|jogadores encontrados|Trivia Inversa de Futebol|TABELAS SUPERADAS!|resolvidas|Escalação Histórica|titulares acertados|companheiros acertados|comparações certas|CORRENTE COMPLETA!|certos|TABULEIRO COMPLETO!|Craque do Dia|Desafio Personalizado|Criado por|Consegue resolver este|vidas|Raridade',
+      },
+      lang
+    ).split('|');
+
+    const titleLine = cpMeta
+      ? `🧩 Playmaker ${gCopy[36]}: ${fallbackGameName}`
+      : `⚽ Playmaker: ${leaguePrefix}${fallbackGameName} #${puzzleNum}`;
+    const livesTag = ` · ❤️ ${lives} ${gCopy[39]}`;
     const ratio = `${score}/${maxScore}`;
     const statusFor = (winText, partialText, lossText) =>
       `${won ? winText : isPartial ? partialText : lossText}${livesTag}`;
     const sbu = (w, p, u) => statusFor(w, `🎖️ ${p} · ${ratio} ${u}`, `🎯 ${ratio} ${u}`);
-    const boardCleared = () => t('BOARD CLEARED!', '¡TABLERO COMPLETADO!', 'TABULEIRO COMPLETO!');
     const surv = (en, es, pt = es) => t(`${en} SURVIVED!`, `¡${es} SUPERADA!`, `${pt} SUPERADA!`);
 
     let subLine = '';
     const emojiGrid = _emojiGrid(opts, outcome);
     let statusLine;
-    const challengeLine = _tKey('share_challenge', 'Can you beat my score?', {}, lang);
+    const challengeLine = cpMeta
+      ? `${gCopy[38]} ${gCopy[36].toLowerCase()}?`
+      : _tKey('share_challenge', 'Can you beat my score?', {}, lang);
 
     const allFound = (en, es, pt = es, ic = '🏆') =>
-      t(
-        `${ic} ALL ${maxScore} ${en} FOUND!`,
-        `${ic} ¡TODOS LOS ${maxScore} ${es} ENCONTRADOS!`,
-        `${ic} TODOS OS ${maxScore} ${pt} ENCONTRADOS!`
-      );
+      `${ic} ${t(`ALL ${maxScore} ${en} FOUND`, `¡TODOS LOS ${maxScore} ${es} ENCONTRADOS`, `TODOS OS ${maxScore} ${pt} ENCONTRADOS`)}!`;
 
     switch (gameId) {
       case 'top_transfers': {
-        const rt = t('Record Transfers', 'Fichajes Récord', 'Transferências Recorde');
         const target =
-          opts.targetName || (typeof DAILY_TRANSFER_GAME < 'u' ? DAILY_TRANSFER_GAME.name : rt);
-        subLine = `🏛️ ${target}: ${rt}`;
-        statusLine = sbu(
-          allFound('TRANSFERS', 'FICHAJES', 'CONTRATAÇÕES'),
-          boardCleared(),
-          t('transfers found', 'fichajes encontrados', 'transferências encontradas')
-        );
+          opts.targetName ||
+          (typeof DAILY_TRANSFER_GAME < 'u' ? DAILY_TRANSFER_GAME.name : gCopy[0]);
+        subLine = `🏛️ ${target}: ${gCopy[0]}`;
+        statusLine = sbu(allFound('TRANSFERS', 'FICHAJES', 'CONTRATAÇÕES'), gCopy[34], gCopy[1]);
         break;
       }
       case 'transfer_destination':
-        subLine = `🧭 ${t('Mystery Player Career Path', 'Trayectoria del Jugador', 'Carreira do Jogador Misterioso')} (${maxScore} ${t('Transfers', 'Fichajes', 'Transferências')})`;
-        statusLine = sbu(
-          `🌟 ${t('CAREER PATH COMPLETED!', '¡TRAYECTORIA COMPLETADA!', 'CARREIRA COMPLETA!')}`,
-          surv('CAREER', 'TRAYECTORIA', 'CARREIRA'),
-          t('clubs guessed backwards', 'clubes adivinados', 'clubes acertados')
-        );
+        subLine = `🧭 ${gCopy[2]} (${maxScore} ${gCopy[3]})`;
+        statusLine = sbu(`🌟 ${gCopy[4]}`, surv('CAREER', 'TRAYECTORIA', 'CARREIRA'), gCopy[5]);
         break;
       case 'club_connect': {
-        subLine = `🔍 ${t('Mystery Club Connection', 'Conexión de Club Misterioso', 'Conexão de Clube Misterioso')}`;
+        subLine = `🔍 ${gCopy[6]}`;
         const isSurrender = !won && (opts.outcomeReason === 'give_up' || lives > 0);
         statusLine = won
           ? `✨ ${t(`CONNECTED IN ${score} REVEAL`, `¡CONECTADO EN ${score} PISTA`, `CONECTADO EM ${score} DICA`)}${score > 1 ? 'S' : ''}!` +
             livesTag
           : isSurrender
-            ? `🏳️ ${t('Gave up', 'Rendición', 'Desistiu')}` + livesTag
-            : `❌ ${t('Connection Missed', 'Conexión Fallida', 'Conexão Perdida')} · 💔 ${t('Out of lives', 'Sin vidas', 'Sem vidas')}`;
+            ? `🏳️ ${gCopy[7]}` + livesTag
+            : `❌ ${gCopy[8]} · 💔 ${gCopy[9]}`;
         break;
       }
       case 'player_chain':
-        subLine = `🔗 ${t('Teammate Chain', 'Cadena de Compañeros', 'Corrente de Companheiros')} (${maxScore} ${t('Steps', 'Pasos', 'Passos')})`;
+        subLine = `🔗 ${gCopy[10]} (${maxScore} ${gCopy[11]})`;
         statusLine = opts.didInstantWin
-          ? `⭐️ ${t('INSTANT WIN! · 🎯 1-step direct teammate connection!', '¡VICTORIA DIRECTA! · 🎯 ¡Conexión en 1 solo paso!', 'VITÓRIA DIRETA! · 🎯 Conexão em 1 único passo!')}`
-          : sbu(
-              `✅ ${t('PERFECT CHAIN!', '¡CADENA PERFECTA!', 'CORRENTE PERFEITA!')}`,
-              surv('CHAIN', 'CADENA', 'CORRENTE'),
-              t('steps solved', 'pasos resueltos', 'passos resolvidos')
-            );
+          ? `⭐️ ${gCopy[12]}`
+          : sbu(`✅ ${gCopy[13]}`, surv('CHAIN', 'CADENA', 'CORRENTE'), gCopy[14]);
         break;
       case 'top_scorers': {
-        const gb = t('Golden Boot', 'Bota de Oro', 'Chuteira de Ouro');
         const target =
           opts.targetName ||
           (typeof DAILY_SCORERS_GAME < 'u'
             ? `${DAILY_SCORERS_GAME.league} ${DAILY_SCORERS_GAME.season}`
-            : gb);
-        subLine = `🏆 ${target} ${gb}`;
+            : gCopy[15]);
+        subLine = `🏆 ${target} ${gCopy[15]}`;
         statusLine = sbu(
           allFound('TOP SCORERS', 'GOLEADORES', 'ARTILHEIROS', '👑'),
-          boardCleared(),
-          t('top scorers guessed', 'goleadores adivinados', 'artilheiros acertados')
+          gCopy[34],
+          gCopy[16]
         );
         break;
       }
       case 'passport_fc': {
-        const cp = t('Club Passport', 'Pasaporte de Club', 'Passaporte do Clube');
         const club =
-          opts.targetName || (typeof DAILY_PASSPORT_GAME < 'u' ? DAILY_PASSPORT_GAME.club : cp);
-        subLine = `✈️ ${cp}: ${club}`;
-        statusLine = sbu(
-          `🌟 ${t('PASSPORT COMPLETED!', '¡PASAPORTE COMPLETADO!', 'PASSAPORTE COMPLETO!')}`,
-          t('LADDER SURVIVED!', '¡PASAPORTE SUPERADO!', 'PASSAPORTE SUPERADO!'),
-          t('stamps collected', 'sellos obtenidos', 'carimbos conquistados')
-        );
+          opts.targetName ||
+          (typeof DAILY_PASSPORT_GAME < 'u' ? DAILY_PASSPORT_GAME.club : gCopy[17]);
+        subLine = `✈️ ${gCopy[17]}: ${club}`;
+        statusLine = sbu(`🌟 ${gCopy[18]}`, gCopy[19], gCopy[20]);
         break;
       }
       case 'played_with': {
-        const mp = t('Mystery Player', 'Jugador Misterioso', 'Jogador Misterioso');
+        const mp = gCopy[21],
+          MP = mp.toUpperCase();
         subLine = `🤝 ${t(`${mp} Teammates`, `Compañeros del ${mp}`, `Companheiros do ${mp}`)}`;
         statusLine = statusFor(
-          `🏆 ${t(`${mp.toUpperCase()} SOLVED!`, `¡${mp.toUpperCase()} ADIVINADO!`, `${mp.toUpperCase()} ACERTADO!`)} (${ratio})`,
+          `🏆 ${t(`${MP} SOLVED!`, `¡${MP} ADIVINADO!`, `${MP} ACERTADO!`)} (${ratio})`,
           `🎖️ ${ratio}`,
-          `❌ ${mp} ${t('Missed', 'Fallado', 'Perdido')}`
+          `❌ ${mp} ${gCopy[22]}`
         );
         break;
       }
@@ -32457,16 +32979,12 @@
         const rawTarget = (opts.targetName || '').trim();
         subLine =
           !rawTarget || /^(this\s*&\s*that|esto\s+y\s+aquello|isso\s+e\s+aquilo)$/i.test(rawTarget)
-            ? t(
-                '🔀 Footballer Intersection',
-                '🔀 Intersección de Futbolistas',
-                '🔀 Interseção de Jogadores'
-              )
+            ? `🔀 ${gCopy[23]}`
             : `🔀 ${rawTarget}`;
         statusLine = sbu(
           allFound('PLAYERS', 'JUGADORES', 'JOGADORES'),
           surv('INTERSECTION', 'INTERSECCIÓN', 'INTERSEÇÃO'),
-          t('players found', 'jugadores encontrados', 'jogadores encontrados')
+          gCopy[24]
         );
         break;
       }
@@ -32474,13 +32992,11 @@
         const excluded =
           opts.targetName ||
           (typeof DAILY_ANYONEBUT_GAME < 'u' ? DAILY_ANYONEBUT_GAME.excluded_player : '');
-        subLine = excluded
-          ? `🚫 ${excluded}`
-          : t('🚫 Inverse Football Trivia', '🚫 Trivia Inversa', '🚫 Trivia Inversa de Futebol');
+        subLine = excluded ? `🚫 ${excluded}` : `🚫 ${gCopy[25]}`;
         statusLine = sbu(
           `🏆 ${t(`ALL ${maxScore} SLOTS CONQUERED!`, `¡TODAS LAS ${maxScore} CASILLAS CONQUISTADAS!`, `TODAS AS ${maxScore} CASAS CONQUISTADAS!`)}`,
-          t('TABLES SURVIVED!', '¡TABLAS SUPERADAS!', 'TABELAS SUPERADAS!'),
-          t('solved', 'resueltas', 'resolvidas')
+          gCopy[26],
+          gCopy[27]
         );
         break;
       }
@@ -32489,43 +33005,48 @@
           opts.targetName ||
           (typeof DAILY_LINEMUP_GAME < 'u'
             ? `${DAILY_LINEMUP_GAME.clash_name} (${DAILY_LINEMUP_GAME.season})`
-            : t('Historic Lineup', 'Alineación Histórica', 'Escalação Histórica'));
+            : gCopy[28]);
         subLine = `🏆 ${clash}`;
         statusLine = sbu(
           allFound('STARTERS', 'TITULARES'),
           surv('LINEUP', 'ALINEACIÓN', 'ESCALAÇÃO'),
-          t('starters solved', 'titulares acertados')
+          gCopy[29]
         );
         break;
       }
       case 'teammates': {
         const starName =
-          (opts.targetName || '').trim() ||
-          (typeof TEAMMATES_DATA < 'u' && TEAMMATES_DATA?.main_player?.name
-            ? String(TEAMMATES_DATA.main_player.name).trim()
-            : t("Today's Star", 'Estrella del Día', 'Craque do Dia'));
+          String(
+            opts.targetName ||
+              (typeof TEAMMATES_DATA < 'u' && TEAMMATES_DATA?.main_player?.name) ||
+              ''
+          ).trim() || gCopy[35];
         subLine = `📸 ${starName}`;
         const isFullWin = outcome === 'win' || (won && !isPartial);
         statusLine = isFullWin
           ? `🏆 ${t(`ALL ${maxScore} TEAMMATES NAMED!`, `¡TODOS LOS ${maxScore} COMPAÑEROS ADIVINADOS!`, `TODOS OS ${maxScore} COMPANHEIROS ACERTADOS!`)}`
-          : `${isPartial ? '🎖️' : '🎯'} ${ratio} ${t('teammates named', 'compañeros adivinados', 'companheiros acertados')}`;
+          : `${isPartial ? '🎖️' : '🎯'} ${ratio} ${gCopy[30]}`;
         break;
       }
       case 'more_or_less': {
-        const compUnit = t('comparisons right', 'comparaciones correctas', 'comparações certas');
         statusLine = statusFor(
-          `🏆 ${t('CHAIN CONQUERED!', '¡CADENA COMPLETADA!', 'CORRENTE COMPLETA!')} ${ratio}`,
-          `🎖️ ${surv('CHAIN', 'CADENA', 'CORRENTE')} · ${ratio} ${compUnit}`,
-          `📊 ${ratio} ${compUnit}`
+          `🏆 ${gCopy[32]} ${ratio}`,
+          `🎖️ ${surv('CHAIN', 'CADENA', 'CORRENTE')} · ${ratio} ${gCopy[31]}`,
+          `📊 ${ratio} ${gCopy[31]}`
         );
         break;
       }
       default: {
-        const unit = t('correct', 'correctos', 'certos');
-        statusLine = statusFor(`✅ ${ratio} ${unit}`, `🎖️ ${ratio} ${unit}`, `❌ ${ratio} ${unit}`);
+        statusLine = statusFor(
+          `✅ ${ratio} ${gCopy[33]}`,
+          `🎖️ ${ratio} ${gCopy[33]}`,
+          `❌ ${ratio} ${gCopy[33]}`
+        );
         break;
       }
     }
+
+    if (cpMeta) subLine = cpMeta.creatorName ? `👤 ${gCopy[37]} ${cpMeta.creatorName}` : '';
 
     const timeStr = formatSolveTime(opts.solveTimeSec);
     if (timeStr && statusLine) {
@@ -32534,7 +33055,7 @@
 
     let rarityLine = '';
     if (
-      ['passport_fc', 'this_and_that', 'anyone_but', 'player_chain'].includes(gameId) &&
+      /^(?:passport_fc|this_and_that|anyone_but|player_chain)$/.test(gameId) &&
       Number.isFinite(opts.rarityScore)
     ) {
       const roundedRarity = Math.round(opts.rarityScore);
@@ -32544,7 +33065,7 @@
             score: roundedRarity,
             tier: tierLabel,
           })
-        : `💎 ${t('Rarity Score', 'Rareza', 'Raridade')}: ${roundedRarity}`;
+        : `💎 ${gCopy[40]}: ${roundedRarity}`;
     }
 
     return [titleLine, subLine, emojiGrid, statusLine, rarityLine, challengeLine, `🔗 ${url}`]
@@ -32562,31 +33083,35 @@
     );
   }
 
-  function _triggerCopyBtnConfirmation() {
-    const b = $id('modal-copy-btn');
-    if (!b) return;
-    const lang = getLocale();
-    triggerCopyButtonConfirmation(b, {
-      label: _tKey('copied_btn', lang === 'en' ? 'COPIED ✓' : 'COPIADO ✓'),
-      lang,
-      resolveBtn: () => $id('modal-copy-btn'),
-    });
-  }
+  const _copyClip = (text, cb, nav = globalThis.navigator) =>
+    nav?.clipboard?.writeText
+      ? nav.clipboard.writeText(text).then(
+          () => cb(true),
+          () => cb(copyTextViaExecCommand(text))
+        )
+      : cb(copyTextViaExecCommand(text));
 
-  function _finishClipboardShare(copied, text, shareSource, shareUrl, resolvedGameId, opts) {
-    if (copied) {
-      _triggerCopyBtnConfirmation();
+  function _finishClipboardShare(ok, text, shareSource, shareUrl, resolvedGameId, opts) {
+    if (ok) {
+      const b = $id('modal-copy-btn');
+      if (b) {
+        const lang = getLocale();
+        triggerCopyButtonConfirmation(b, {
+          label: _tKey('copied_btn', lang === 'en' ? 'COPIED ✓' : 'COPIADO ✓'),
+          lang,
+          resolveBtn: () => $id('modal-copy-btn'),
+        });
+      }
       _w()?.FootyUI?.playSfx?.('shareCopy');
-      toast(_tKey('copied_toast', 'Copied result to clipboard!'), 'success');
-    } else {
-      toast(
-        _tKey('copy_failed_toast', 'Could not copy automatically. Copy your result below.'),
-        'error'
-      );
-      _showManualCopyBox(text);
-    }
+    } else _showManualCopyBox(text);
+    toast(
+      ok
+        ? _tKey('copied_toast', 'Copied result to clipboard!')
+        : _tKey('copy_failed_toast', 'Could not copy automatically. Copy your result below.'),
+      ok ? 'success' : 'error'
+    );
     _trackShareEvent(
-      copied ? 'clipboard' : 'manual_copy_fallback',
+      ok ? 'clipboard' : 'manual_copy_fallback',
       shareSource,
       shareUrl,
       resolvedGameId,
@@ -32602,20 +33127,20 @@
     if (_throttle('share')) return;
 
     const [opts, , resolvedGameId, resolvedPuzzleNum] = _shareCtx(rawOpts);
-    const fallbackSource = opts.source || opts.shareSource || 'share';
-    const webShareSource = opts.source || opts.shareSource || 'web_share';
+    const src0 = opts.source || opts.shareSource;
+    const fallbackSource = src0 || 'share';
+    const webShareSource = src0 || 'web_share';
     const shareText = buildShareText(opts, webShareSource);
     const shareUrl = _buildShareUrlForOpts(opts, webShareSource, resolvedGameId, resolvedPuzzleNum);
-    const clipText =
-      webShareSource === fallbackSource ? shareText : buildShareText(opts, fallbackSource);
-    const clipUrl =
-      webShareSource === fallbackSource
-        ? shareUrl
-        : _buildShareUrlForOpts(opts, fallbackSource, resolvedGameId, resolvedPuzzleNum);
+    const sameSrc = webShareSource === fallbackSource;
+    const clipText = sameSrc ? shareText : buildShareText(opts, fallbackSource);
+    const clipUrl = sameSrc
+      ? shareUrl
+      : _buildShareUrlForOpts(opts, fallbackSource, resolvedGameId, resolvedPuzzleNum);
 
     const finishClip = (ok) =>
       _finishClipboardShare(ok, clipText, fallbackSource, clipUrl, resolvedGameId, opts);
-    const nav = typeof navigator < 'u' ? navigator : null;
+    const nav = globalThis.navigator;
     if (!opts.forceClipboard && typeof nav?.share === 'function' && isMobileOrTouchDevice(nav)) {
       executeWebShareOrCopy({
         title: shareText.split('\n')[0] || 'Playmaker',
@@ -32635,14 +33160,7 @@
       });
       return;
     }
-    if (nav?.clipboard?.writeText) {
-      nav.clipboard.writeText(clipText).then(
-        () => finishClip(true),
-        () => finishClip(copyTextViaExecCommand(clipText))
-      );
-    } else {
-      finishClip(copyTextViaExecCommand(clipText));
-    }
+    _copyClip(clipText, finishClip, nav);
   }
 
   function _openSocialShare(rawOpts, source, urlBase, toastKey, enToast) {
@@ -32651,35 +33169,22 @@
     const [opts, , resolvedGameId, resolvedPuzzleNum] = _shareCtx(rawOpts);
     const text = buildShareText(opts, source);
     const shareUrl = _buildShareUrlForOpts(opts, source, resolvedGameId, resolvedPuzzleNum);
-    const url = urlBase + encodeURIComponent(text);
-    let popup = null;
-    try {
-      popup = window.open(url, '_blank');
-    } catch (_) {}
-    if (popup && !popup.closed) {
-      try {
-        popup.opener = null;
-      } catch (_) {}
+    if (openExternalPopup(urlBase + encodeURIComponent(text)).opened) {
       _trackShareEvent(source, source, shareUrl, resolvedGameId, opts);
       toast(_tKey(toastKey, enToast), 'success');
       return;
     }
-    const finishBlocked = (copied) => {
-      if (copied) {
-        _w()?.FootyUI?.playSfx?.('shareCopy');
-        toast(
-          _tKey('popup_blocked_copied_toast', 'Pop-up blocked — result copied to clipboard! 📋'),
-          'info'
-        );
-      } else {
-        toast(
-          _tKey('popup_blocked_manual_toast', 'Pop-up blocked — copy your result below.'),
-          'error'
-        );
-        _showManualCopyBox(text);
-      }
+    _copyClip(text, (ok) => {
+      if (ok) _w()?.FootyUI?.playSfx?.('shareCopy');
+      else _showManualCopyBox(text);
+      toast(
+        ok
+          ? _tKey('popup_blocked_copied_toast', 'Pop-up blocked — result copied to clipboard! 📋')
+          : _tKey('popup_blocked_manual_toast', 'Pop-up blocked — copy your result below.'),
+        ok ? 'info' : 'error'
+      );
       _trackShareEvent(
-        copied ? 'popup_blocked_clipboard' : 'popup_blocked_manual_copy',
+        `popup_blocked_${ok ? 'clipboard' : 'manual_copy'}`,
         source,
         shareUrl,
         resolvedGameId,
@@ -32687,16 +33192,7 @@
         { outcome_reason: 'popup_blocked' },
         'share_popup_blocked'
       );
-    };
-    const nav = typeof navigator < 'u' ? navigator : null;
-    if (nav?.clipboard?.writeText) {
-      nav.clipboard.writeText(text).then(
-        () => finishBlocked(true),
-        () => finishBlocked(copyTextViaExecCommand(text))
-      );
-    } else {
-      finishBlocked(copyTextViaExecCommand(text));
-    }
+    });
   }
 
   /**
@@ -32774,8 +33270,8 @@
 
   function _handleImageExportError(err, lang, trackFn) {
     const outcome_reason =
-      String(err?.name || 'unknown_error')
-        .replace(/[^a-zA-Z0-9_-]/g, '_')
+      String(err?.name || '')
+        .replace(/[^\w-]/g, '_')
         .slice(0, 48) || 'unknown_error';
     _toastImgErr(lang);
     trackFn('image_error', { outcome_reason });
@@ -32833,18 +33329,19 @@
    * Lazily loads the Canvas 2D PNG generator, renders a 1080x1080 scorecard PNG,
    * and shares it via navigator.share({ files }) or falls back to a PNG download.
    */
-  async function shareImage(rawOpts) {
-    const { opts, lang, ctx, track } = _initScorecardShare(rawOpts);
+  async function _runImageExport(opts, lang, track, fn) {
     try {
-      const renderer = await _resolveRenderer(opts);
-      return _finalizeImageExport(
-        await renderer.buildScorecardRenderSpec(ctx).renderAndShare(),
-        lang,
-        track
-      );
+      return _finalizeImageExport(await fn(await _resolveRenderer(opts)), lang, track);
     } catch (err) {
       return _handleImageExportError(err, lang, track);
     }
+  }
+
+  async function shareImage(rawOpts) {
+    const { opts, lang, ctx, track } = _initScorecardShare(rawOpts);
+    return _runImageExport(opts, lang, track, (r) =>
+      r.buildScorecardRenderSpec(ctx).renderAndShare()
+    );
   }
 
   /**
@@ -32852,26 +33349,26 @@
    * exports it via Web Share or PNG download, and tracks `open_challenge_shared`.
    */
   async function shareOpenChallengeImage(opts = {}) {
-    const challengeApi = _challengeApi();
-    const meta = getActiveGameMetadata();
-    const challenge = opts.challenge || runtimeState.activeOpenChallenge || {};
-    const resolvedGameId = opts.gameId || challenge.gameId || meta.gameId || 'playmaker';
-    const resolvedPuzzleNum = opts.puzzleNum ?? challenge.puzzleNum ?? meta.puzzleNum;
-    const shareSurface = opts.shareSurface || 'oc_dashboard';
-    const lang = opts.lang || getLocale();
-    const shareUrl =
-      opts.shareUrl ||
-      challengeApi?.buildOpenChallengeUrl?.(challenge.id, {
-        ...challenge,
-        lang,
-        utmSource: 'image',
-      }) ||
-      _buildShareUrlForOpts(
-        { gameId: resolvedGameId, puzzleNum: resolvedPuzzleNum },
-        'image',
-        resolvedGameId,
-        resolvedPuzzleNum
-      );
+    const challengeApi = _challengeApi(),
+      challenge = opts.challenge || runtimeState.activeOpenChallenge || {},
+      [, meta] = _shareCtx(opts),
+      resolvedGameId = opts.gameId || challenge.gameId || meta.gameId || 'playmaker',
+      resolvedPuzzleNum = opts.puzzleNum ?? challenge.puzzleNum ?? meta.puzzleNum,
+      shareSurface = opts.shareSurface || 'oc_dashboard',
+      lang = opts.lang || getLocale(),
+      shareUrl =
+        opts.shareUrl ||
+        challengeApi?.buildOpenChallengeUrl?.(challenge.id, {
+          ...challenge,
+          lang,
+          utmSource: 'image',
+        }) ||
+        _buildShareUrlForOpts(
+          { gameId: resolvedGameId, puzzleNum: resolvedPuzzleNum },
+          'image',
+          resolvedGameId,
+          resolvedPuzzleNum
+        );
     const trackOc = (method, extra = {}) => {
       const chId = challenge.id || '';
       trackEvent('open_challenge_shared', {
@@ -32886,10 +33383,8 @@
         ...extra,
       });
     };
-
-    try {
-      const renderer = await _resolveRenderer(opts);
-      const result = await renderer.executeOpenChallengeImageShare({
+    return _runImageExport(opts, lang, trackOc, (r) =>
+      r.executeOpenChallengeImageShare({
         opts,
         challenge,
         resolvedGameId,
@@ -32903,25 +33398,22 @@
         shareUrl,
         challengeApi,
         displayPrefs: opts.displayPrefs || getDisplayPrefs(),
-      });
-      return _finalizeImageExport(result, lang, trackOc);
-    } catch (err) {
-      return _handleImageExportError(err, lang, trackOc);
-    }
+      })
+    );
   }
 
   function _showManualCopyBox(text) {
     if (typeof document > 'u' || !document.createElement) return;
     const promptText = _tKey('manual_copy_prompt', 'Copy your result manually:');
-    const p = 'fa-manual-copy-';
-    const modal = $id('result-modal');
-    const card = modal?.querySelector?.('.fa-modal-card') || modal || document.body;
+    const p = 'fa-manual-copy-',
+      modal = $id('result-modal'),
+      card = modal?.querySelector?.('.fa-modal-card') || modal || document.body;
     let box = $id(`${p}box`),
       ta = $id(`${p}textarea`),
       lbl = $id(`${p}label`);
     if (!box) {
-      const mk = (tag, id, x) => Object.assign($el(tag), { id, className: id }, x);
-      const sa = (el, k, v) => el.setAttribute?.(k, v);
+      const mk = (tag, id, x) => Object.assign($el(tag), { id, className: id }, x),
+        sa = (el, k, v) => el.setAttribute?.(k, v);
       box = mk('div', `${p}box`);
       lbl = mk('label', `${p}label`);
       sa(lbl, 'for', `${p}textarea`);
@@ -35924,9 +36416,11 @@
         ) {
           streakLabelEl.textContent = uiT('win_streak', 'Win Streak');
         }
-        // Subtle +1 streak increment pill on fresh win
+        // Subtle +1 streak increment pill on fresh win (skip for custom puzzles)
         let deltaEl = $id('fa-modal-streak-delta');
-        const showDelta = isWin && !isRestore && hasNumericStreak && Number(opts.streak) > 0;
+        const isCustomModal = Boolean(opts.isCustomPuzzle || window.__FA_CUSTOM_PUZZLE__?.active);
+        const showDelta =
+          !isCustomModal && isWin && !isRestore && hasNumericStreak && Number(opts.streak) > 0;
         if (showDelta && streakEl.parentElement && typeof document.createElement === 'function') {
           if (!deltaEl) {
             deltaEl = $el('span');
@@ -36804,7 +37298,14 @@
       const isChallengeRenderCurrent = () =>
         myChallengeSeq === challengeRenderSeq && !modal?.classList?.contains('hidden');
 
-      if (window.FootyUI?._challengeApi) {
+      const isCustomPuzzleModal = Boolean(
+        opts.isCustomPuzzle || window.__FA_CUSTOM_PUZZLE__?.active
+      );
+
+      if (isCustomPuzzleModal) {
+        const h2hEl = $id('fa-modal-h2h');
+        if (h2hEl) h2hEl.classList?.add('hidden');
+      } else if (window.FootyUI?._challengeApi) {
         renderH2HComparison(window.FootyUI._challengeApi);
       } else if (runtimeState.activeChallenge) {
         window.FootyUI?._loadChallenge?.()
@@ -37384,30 +37885,58 @@
       currentRefreshCallback = syncChallengeCards;
       runtimeState.refreshModalChallengeCards = syncChallengeCards;
 
-      if (window.FootyUI?._challengeApi) {
-        renderOpenChallengeCard(window.FootyUI._challengeApi);
-      } else if (runtimeState.activeOpenChallenge) {
-        window.FootyUI?._loadChallenge?.()
-          .then((api) => {
-            if (api && isChallengeRenderCurrent()) renderOpenChallengeCard(api);
-          })
-          .catch(() => {});
+      if (isCustomPuzzleModal) {
+        const ocEl = $id('fa-modal-open-challenge');
+        if (ocEl) ocEl.classList?.add('hidden');
+        if (modalCard && typeof document.createElement === 'function') {
+          const customCtaWrap = ensureBox(
+            'fa-modal-create-custom-wrap',
+            'fa-modal-open-challenge is-cta'
+          );
+          customCtaWrap.classList?.remove('hidden');
+          const studioHref = lang === 'es' ? '/es/jugar/crear/' : '/play/create/';
+          const createOwnLabel = _mPick(
+            lang,
+            'Create Your Own Custom Puzzle',
+            'Crea Tu Propio Reto Personalizado',
+            'Crie Seu Próprio Desafio Personalizado'
+          );
+          customCtaWrap.innerHTML =
+            `<a id="fa-modal-create-custom-btn" href="${studioHref}" class="fa-modal-oc-create-btn" style="text-decoration:none;">` +
+            `${faIconSvg(ICON_EMOJI_EVENTS, 16)}<span>${escapeStatsHtml(createOwnLabel)}</span>` +
+            `</a>`;
+          placeInSecondaryDrawer(customCtaWrap);
+          setSecondaryDrawerOpen(true);
+        }
       } else {
-        renderOpenChallengeCard(null);
-      }
+        const customCtaWrap = $id('fa-modal-create-custom-wrap');
+        if (customCtaWrap) customCtaWrap.classList?.add('hidden');
+        if (window.FootyUI?._challengeApi) {
+          renderOpenChallengeCard(window.FootyUI._challengeApi);
+        } else if (runtimeState.activeOpenChallenge) {
+          window.FootyUI?._loadChallenge?.()
+            .then((api) => {
+              if (api && isChallengeRenderCurrent()) renderOpenChallengeCard(api);
+            })
+            .catch(() => {});
+        } else {
+          renderOpenChallengeCard(null);
+        }
 
-      if (runtimeState.challengeInitPromise) {
-        Promise.resolve(runtimeState.challengeInitPromise)
-          .then((api) => {
-            if (api) syncChallengeCards(api);
-          })
-          .catch(() => {});
+        if (runtimeState.challengeInitPromise) {
+          Promise.resolve(runtimeState.challengeInitPromise)
+            .then((api) => {
+              if (api) syncChallengeCards(api);
+            })
+            .catch(() => {});
+        }
       }
 
       // Global Daily Leaderboard post-game opt-in prompt / auto-sync (daily games only)
       try {
         const existingLbEl = modal?.querySelector?.('#fa-modal-daily-lb');
         const isEligibleDaily =
+          !isCustomPuzzleModal &&
           !opts.isBackInTime &&
           !meta.isBackInTime &&
           !meta.leagueSlug &&
