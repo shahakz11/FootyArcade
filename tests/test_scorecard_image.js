@@ -4244,6 +4244,75 @@ async function runTests() {
     }
   }
 
+  // Global & Private League All-Time leaderboard scorecard canvas (EN/ES/PT)
+  {
+    const allTimeEntries = [
+      { rank: 1, nickname: 'Gaffer', totalPoints: 12450, gamesCompleted: 142, isMe: true },
+      { rank: 2, nickname: 'Tactician', totalPoints: 11200, gamesCompleted: 128, isMe: false },
+    ];
+    const allTimeMe = {
+      rank: 1,
+      nickname: 'Gaffer',
+      totalPoints: 12450,
+      gamesCompleted: 142,
+      isMe: true,
+    };
+
+    for (const [lang, expectedTitle, expectedGames] of [
+      ['en', 'ALL-TIME LEADERBOARD', '142 games'],
+      ['es', 'CLASIFICACIÓN HISTÓRICA', '142 juegos'],
+      ['pt', 'CLASSIFICAÇÃO GERAL', '142 jogos'],
+    ]) {
+      const { factory } = createMockCanvasFactory();
+      const canvas = scorecardMod.renderGlobalLeaderboardScorecardCanvas(
+        {
+          period: 'all_time',
+          lang,
+          totalPlayers: 412,
+          maxGames: null,
+          entries: allTimeEntries,
+          me: allTimeMe,
+          displayPrefs: { theme: 'light', contrast: 'default' },
+        },
+        factory
+      );
+      assert.strictEqual(canvas.width, 1080);
+      assert.strictEqual(canvas.height, 1080);
+      assert.ok(
+        canvas._texts.includes(expectedTitle),
+        `Expected ${lang} All-Time title "${expectedTitle}", got: ${JSON.stringify(canvas._texts)}`
+      );
+      assert.ok(
+        canvas._texts.some((t) => t.includes(expectedGames)),
+        `Expected ${lang} uncapped games "${expectedGames}", got: ${JSON.stringify(canvas._texts)}`
+      );
+      assert.ok(
+        !canvas._texts.some((t) => t.includes('/12') || t.includes('/84')),
+        `All-Time scorecard (${lang}) must not include /12 or /84`
+      );
+    }
+
+    // Private league All-Time subtitle
+    const { factory: privFactory } = createMockCanvasFactory();
+    const privCanvas = scorecardMod.renderGlobalLeaderboardScorecardCanvas(
+      {
+        period: 'all_time',
+        leagueName: 'Sunday XI',
+        lang: 'en',
+        totalPlayers: 12,
+        maxGames: null,
+        entries: allTimeEntries,
+        me: allTimeMe,
+        displayPrefs: { theme: 'light', contrast: 'default' },
+      },
+      privFactory
+    );
+    assert.ok(
+      privCanvas._texts.some((t) => t.toUpperCase().includes('ALL-TIME')),
+      `Expected Private League All-Time label, got: ${JSON.stringify(privCanvas._texts)}`
+    );
+  }
+
   console.log('✓ All scorecard image generator tests passed!');
 }
 

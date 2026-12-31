@@ -1,0 +1,47 @@
+name: Data Freshness SLA Audit
+
+on:
+  schedule:
+    # Weekly Monday 04:00 UTC
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      fail_on_breach:
+        description: 'Fail workflow run if any dataset breaches its hard SLA'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: data-freshness-sla
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: Audit Football Dataset Freshness
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: '.python-version'
+
+      - name: Run dataset freshness SLA check
+        env:
+          FAIL_ON_BREACH: ${{ inputs.fail_on_breach || false }}
+        run: |
+          args=()
+          if [ "${FAIL_ON_BREACH}" = "true" ]; then
+            args+=(--fail-on-breach)
+          fi
+          python3 scripts/check_data_freshness.py "${args[@]}"
