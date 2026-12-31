@@ -2209,6 +2209,153 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
         finally:
             context.close()
 
+    def test_pass_and_play_mobile_sticky_turn_strip(self) -> None:
+        """Pinned mobile turn strip stays visible below header on scroll/keyboard focus and cleans up."""
+        vv_mock = """(() => {
+            const listeners = { resize: [], scroll: [] };
+            const mockVv = {
+                offsetTop: 0,
+                offsetLeft: 0,
+                pageTop: 0,
+                pageLeft: 0,
+                get width() { return window.innerWidth; },
+                height: 460,
+                scale: 1,
+                addEventListener(evt, fn) {
+                    if (!listeners[evt]) listeners[evt] = [];
+                    listeners[evt].push(fn);
+                },
+                removeEventListener(evt, fn) {
+                    if (!listeners[evt]) return;
+                    listeners[evt] = listeners[evt].filter((h) => h !== fn);
+                },
+            };
+            try {
+                Object.defineProperty(window, 'visualViewport', {
+                    configurable: true,
+                    get: () => mockVv,
+                });
+            } catch (_) {}
+        })();"""
+
+        # 1. 390x844 teammates with 15s shot clock and 460px visual viewport
+        context, page, guard = create_isolated_page(
+            self.browser,
+            viewport={"width": 390, "height": 844},
+            reduced_motion="reduce",
+        )
+        try:
+            context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
+            context.add_init_script(vv_mock)
+            page.goto(
+                self.url_for("games/teammates.html?mode=pass-and-play"),
+                wait_until="domcontentloaded",
+            )
+            _assert_setup_visible_and_onboarding_suppressed(page)
+            page.locator("#fa-pnp-p1-input").fill("Alex")
+            page.locator("#fa-pnp-p2-input").fill("Sam")
+            page.locator('#fa-pnp-timer-group [data-shot-clock="15"]').click()
+            page.clock.install()
+            page.clock.pause_at(page.evaluate("() => Date.now()"))
+            page.locator("#fa-pnp-start-btn").click()
+            expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+
+            inp = page.locator("#guess-input")
+            inp.focus()
+            inp.fill("me")
+
+            strip = page.locator("#fa-pnp-sticky-strip")
+            expect(strip).to_be_visible(timeout=5000)
+            strip_timer = page.locator("#fa-pnp-sticky-timer")
+            expect(strip_timer).to_be_visible(timeout=5000)
+
+            # Shot clock ticks synchronize to both HUD badge and sticky strip timer
+            _advance_virtual_clock_seconds(page, 10)
+            expect(strip_timer).to_have_attribute("data-seconds", "5", timeout=5000)
+            expect(strip_timer).to_have_class(re.compile(r"\bis-urgent\b"), timeout=5000)
+
+            metrics = page.evaluate(
+                """() => {
+                    const s = document.getElementById('fa-pnp-sticky-strip').getBoundingClientRect();
+                    const i = document.getElementById('guess-input').getBoundingClientRect();
+                    const a = document.getElementById('autocomplete-list').getBoundingClientRect();
+                    return {
+                        stripTop: s.top,
+                        stripBottom: s.bottom,
+                        stripHeight: s.height,
+                        inputTop: i.top,
+                        acTop: a.top,
+                        stickyOffset: document.documentElement.dataset.pnpStickyOffset || null,
+                    };
+                }"""
+            )
+            self.assertGreaterEqual(metrics["stripTop"], 55)
+            self.assertLessEqual(metrics["stripBottom"], 96)
+            self.assertLessEqual(metrics["stripHeight"], 38)
+            self.assertGreaterEqual(metrics["inputTop"], metrics["stripBottom"])
+            self.assertGreaterEqual(metrics["acTop"], metrics["stripBottom"])
+            self.assertIsNotNone(metrics["stickyOffset"])
+
+            # Tapping sticky strip scrolls back to #fa-pnp-hud and hides the strip
+            strip.click()
+            expect(strip).to_be_hidden(timeout=5000)
+
+            # Ending match removes sticky strip and clears pnpStickyOffset
+            _confirm_pnp_hud_action(page, "#fa-pnp-end-btn")
+            expect(page.locator("#fa-pnp-sticky-strip")).to_have_count(0, timeout=5000)
+            self.assertIsNone(
+                page.evaluate("() => document.documentElement.dataset.pnpStickyOffset || null")
+            )
+            guard.assert_no_errors(context="pass_and_play mobile sticky strip 390x844")
+        finally:
+            context.close()
+
+        # 2. 320x568 teammates: single row with zero horizontal overflow
+        context, page, guard = create_isolated_page(
+            self.browser,
+            viewport={"width": 320, "height": 568},
+            reduced_motion="reduce",
+        )
+        try:
+            context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
+            page.goto(
+                self.url_for("games/teammates.html?mode=pass-and-play"),
+                wait_until="domcontentloaded",
+            )
+            _assert_setup_visible_and_onboarding_suppressed(page)
+            page.locator("#fa-pnp-p1-input").fill("Alexandrovich123")
+            page.locator("#fa-pnp-p2-input").fill("Sam")
+            page.locator('#fa-pnp-timer-group [data-shot-clock="15"]').click()
+            page.locator("#fa-pnp-start-btn").click()
+            expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+            page.evaluate("() => window.scrollTo(0, 500)")
+
+            strip = page.locator("#fa-pnp-sticky-strip")
+            expect(strip).to_be_visible(timeout=5000)
+            narrow = page.evaluate(
+                """() => {
+                    const s = document.getElementById('fa-pnp-sticky-strip').getBoundingClientRect();
+                    return {
+                        height: s.height,
+                        scrollWidth: document.documentElement.scrollWidth,
+                    };
+                }"""
+            )
+            self.assertLessEqual(narrow["height"], 34)
+            self.assertLessEqual(narrow["scrollWidth"], 320)
+
+            # Exiting to solo removes sticky strip and clears pnpStickyOffset
+            strip.click()
+            expect(strip).to_be_hidden(timeout=5000)
+            _confirm_pnp_hud_action(page, "#fa-pnp-exit-btn")
+            expect(page.locator("#fa-pnp-sticky-strip")).to_have_count(0, timeout=5000)
+            self.assertIsNone(
+                page.evaluate("() => document.documentElement.dataset.pnpStickyOffset || null")
+            )
+            guard.assert_no_errors(context="pass_and_play mobile sticky strip 320x568")
+        finally:
+            context.close()
+
 
 if __name__ == "__main__":
     unittest.main()
