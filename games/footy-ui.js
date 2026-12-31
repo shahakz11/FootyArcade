@@ -27863,6 +27863,168 @@
     drawVsMedallion(ctx, palette, CARD_SIZE / 2, y + h / 2);
   }
 
+  function getLeaderboardMedalColors(isLight) {
+    return {
+      1: {
+        bg: isLight ? 'rgba(245, 158, 11, 0.18)' : 'rgba(245, 158, 11, 0.22)',
+        border: '#f59e0b',
+        text: isLight ? '#b45309' : '#fcd34d',
+      },
+      2: {
+        bg: isLight ? 'rgba(100, 116, 139, 0.16)' : 'rgba(148, 163, 184, 0.2)',
+        border: '#94a3b8',
+        text: isLight ? '#334155' : '#e2e8f0',
+      },
+      3: {
+        bg: isLight ? 'rgba(217, 119, 6, 0.16)' : 'rgba(217, 119, 6, 0.22)',
+        border: '#d97706',
+        text: isLight ? '#92400e' : '#fdba74',
+      },
+    };
+  }
+
+  function drawMetricStrip(ctx, palette, y, metrics, opts = {}) {
+    const stripX = 96;
+    const stripW = CARD_SIZE - 192;
+    const metricGap = 18;
+    const metricH = 82;
+    const metricW = Math.floor((stripW - metricGap * 2) / 3);
+    const { valueSize = 30, valuePad = 22 } = opts;
+
+    metrics.forEach((m, i) => {
+      const mx = stripX + i * (metricW + metricGap);
+      ctx.save();
+      drawBox(
+        ctx,
+        mx,
+        y,
+        metricW,
+        metricH,
+        18,
+        m.accent ? palette.accentBg : palette.panelBg,
+        m.accent ? palette.accent : palette.panelBorder,
+        m.accent ? 2.5 : 2
+      );
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `800 ${valueSize}px ${FONT_MONO}`;
+      ctx.fillStyle = m.accent ? palette.accent : palette.textPrimary;
+      ctx.fillText(fitText(ctx, m.val, metricW - valuePad), mx + metricW / 2, y + 32);
+
+      ctx.font = `700 15px ${FONT_MONO}`;
+      ctx.fillStyle = palette.textMuted;
+      ctx.fillText(fitText(ctx, m.lbl, metricW - 20), mx + metricW / 2, y + 62);
+      ctx.restore();
+    });
+
+    return y + metricH + 22;
+  }
+
+  function drawLeaderboardRow(ctx, palette, layout, rowSpec) {
+    const { x, w, y, lang, medalColors } = layout;
+    const { rank, name, isMe, isHost, renderRight } = rowSpec;
+    const rowH = 64;
+
+    ctx.save();
+    drawBox(
+      ctx,
+      x,
+      y,
+      w,
+      rowH,
+      18,
+      isMe ? palette.accentBg : palette.panelBg,
+      isMe ? palette.accent : palette.panelBorder,
+      isMe ? 3 : 2
+    );
+
+    const rankStr = `#${rank}`;
+    const medal = medalColors[rank] || {
+      bg: palette.cardBg,
+      border: palette.panelBorder,
+      text: palette.textSecondary,
+    };
+    const rankPillW = rankStr.length > 3 ? 90 : rankStr.length > 2 ? 78 : 66;
+    drawPill(ctx, {
+      text: rankStr,
+      font: `800 22px ${FONT_MONO}`,
+      x: x + 14,
+      y: y + 12,
+      w: rankPillW,
+      h: 40,
+      r: 12,
+      fill: medal.bg,
+      stroke: medal.border,
+      color: medal.text,
+    });
+
+    const rightBoundaryX = renderRight(ctx, x, y, w);
+
+    const nameX = x + 26 + rankPillW;
+    const badgeLabel = isMe
+      ? _scPick({ en: 'YOU', es: 'TÚ', pt: 'VOCÊ' }, lang)
+      : isHost
+        ? _scPick({ en: 'HOST', es: 'ANFITRIÓN', pt: 'ANFITRIÃO' }, lang)
+        : '';
+    const badgeReserve = badgeLabel ? (badgeLabel.length > 4 ? 124 : 78) : 0;
+    const maxNameW = Math.max(120, rightBoundaryX - nameX - badgeReserve);
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 28px ${FONT_DISPLAY}`;
+    ctx.fillStyle = palette.textPrimary;
+    const fittedName = fitText(ctx, name, maxNameW);
+    ctx.fillText(fittedName, nameX, y + 33);
+
+    if (badgeLabel) {
+      const measuredNameW =
+        typeof ctx.measureText === 'function'
+          ? Math.min(maxNameW, Math.ceil(ctx.measureText(fittedName).width))
+          : Math.min(maxNameW, fittedName.length * 14);
+      drawPill(ctx, {
+        text: badgeLabel,
+        font: `800 15px ${FONT_MONO}`,
+        minW: 54,
+        padX: 22,
+        fallbackW: 68,
+        x: nameX + measuredNameW + 12,
+        y: y + 18,
+        h: 28,
+        fill: isMe ? palette.accent : palette.cardBg,
+        stroke: isMe ? '' : palette.panelBorder,
+        lw: 1.5,
+        color: isMe ? palette.accentText : palette.textSecondary,
+      });
+    }
+
+    ctx.restore();
+  }
+
+  function drawLeaderboardSection(ctx, palette, y, topRows, pinnedRow, renderRow) {
+    const rowGap = 10;
+    const rowH = 64;
+    topRows.forEach((row, idx) => {
+      renderRow(row, y + idx * (rowH + rowGap));
+    });
+    let nextY = y + topRows.length * (rowH + rowGap);
+
+    if (pinnedRow) {
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `800 20px ${FONT_MONO}`;
+      ctx.fillStyle = palette.textMuted;
+      ctx.fillText('•  •  •', CARD_SIZE / 2, nextY + 8);
+      ctx.restore();
+      nextY += 22;
+      renderRow(pinnedRow, nextY);
+      nextY += rowH;
+    }
+
+    return nextY;
+  }
+
   function renderGameScorecardCanvas(data, canvasFactory) {
     const { opts, lang, palette, canvas, ctx } = initScorecardCanvas(data, canvasFactory);
 
@@ -29230,9 +29392,6 @@
     // Summary Metrics Strip (Players, Solved %, Best Time)
     const stripX = 96;
     const stripW = CARD_SIZE - 192;
-    const metricGap = 18;
-    const metricW = Math.floor((stripW - metricGap * 2) / 3);
-    const metricH = 82;
     const metrics = [
       {
         val: String(totalPlayers),
@@ -29247,24 +29406,7 @@
         lbl: _scPick({ en: 'BEST TIME', es: 'MEJOR TIEMPO', pt: 'MELHOR TEMPO' }, lang),
       },
     ];
-
-    metrics.forEach((m, i) => {
-      const mx = stripX + i * (metricW + metricGap);
-      ctx.save();
-      drawBox(ctx, mx, cursorY, metricW, metricH, 18, palette.panelBg, palette.panelBorder);
-
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = `800 32px ${FONT_MONO}`;
-      ctx.fillStyle = palette.textPrimary;
-      ctx.fillText(fitText(ctx, m.val, metricW - 24), mx + metricW / 2, cursorY + 32);
-
-      ctx.font = `700 15px ${FONT_MONO}`;
-      ctx.fillStyle = palette.textMuted;
-      ctx.fillText(fitText(ctx, m.lbl, metricW - 20), mx + metricW / 2, cursorY + 62);
-      ctx.restore();
-    });
-    cursorY += metricH + 22;
+    cursorY = drawMetricStrip(ctx, palette, cursorY, metrics, { valueSize: 32, valuePad: 24 });
 
     const challengeCode = cleanChallengeCode(opts.challengeId);
 
@@ -29350,158 +29492,59 @@
       }
       ctx.restore();
     } else {
-      const medalColors = {
-        1: {
-          bg: isLight ? 'rgba(245, 158, 11, 0.18)' : 'rgba(245, 158, 11, 0.22)',
-          border: '#f59e0b',
-          text: isLight ? '#b45309' : '#fcd34d',
-        },
-        2: {
-          bg: isLight ? 'rgba(100, 116, 139, 0.16)' : 'rgba(148, 163, 184, 0.2)',
-          border: '#94a3b8',
-          text: isLight ? '#334155' : '#e2e8f0',
-        },
-        3: {
-          bg: isLight ? 'rgba(217, 119, 6, 0.16)' : 'rgba(217, 119, 6, 0.22)',
-          border: '#d97706',
-          text: isLight ? '#92400e' : '#fdba74',
-        },
-      };
-
-      const drawLeaderboardRow = (row, y) => {
-        const rowH = 64;
-        const isMe = row.isCurrentPlayer;
-        ctx.save();
-        drawBox(
+      const medalColors = getLeaderboardMedalColors(isLight);
+      drawLeaderboardSection(ctx, palette, cursorY, topRows, pinnedRow, (row, y) => {
+        drawLeaderboardRow(
           ctx,
-          stripX,
-          y,
-          stripW,
-          rowH,
-          18,
-          isMe ? palette.accentBg : palette.panelBg,
-          isMe ? palette.accent : palette.panelBorder,
-          isMe ? 3 : 2
+          palette,
+          { x: stripX, w: stripW, y, lang, medalColors },
+          {
+            rank: row.rank,
+            name: row.playerName,
+            isMe: row.isCurrentPlayer,
+            isHost: row.isHost,
+            renderRight: (rowCtx, rx, ry, rw) => {
+              rowCtx.textAlign = 'right';
+              rowCtx.textBaseline = 'middle';
+              rowCtx.font = `700 21px ${FONT_MONO}`;
+              rowCtx.fillStyle = palette.textSecondary;
+              rowCtx.fillText(row.timeStr, rx + rw - 22, ry + 33);
+
+              const scoreBadgeW = 148;
+              const scoreBadgeX = rx + rw - 118 - scoreBadgeW;
+              const outcomeStyle =
+                row.outcome === 'win'
+                  ? {
+                      bg: isLight ? 'rgba(21, 128, 61, 0.14)' : 'rgba(34, 197, 94, 0.18)',
+                      border: palette.tileWinBorder,
+                    }
+                  : row.outcome === 'partial'
+                    ? {
+                        bg: isLight ? 'rgba(202, 138, 4, 0.14)' : 'rgba(250, 204, 21, 0.16)',
+                        border: palette.tilePartialBorder,
+                      }
+                    : {
+                        bg: isLight ? 'rgba(185, 28, 28, 0.12)' : 'rgba(239, 68, 68, 0.16)',
+                        border: palette.tileLossBorder,
+                      };
+              drawPill(rowCtx, {
+                text: row.scoreText,
+                maxTextW: scoreBadgeW - 18,
+                font: `800 21px ${FONT_MONO}`,
+                x: scoreBadgeX,
+                y: ry + 12,
+                w: scoreBadgeW,
+                h: 40,
+                r: 12,
+                fill: outcomeStyle.bg,
+                stroke: outcomeStyle.border,
+                color: outcomeStyle.border,
+              });
+              return scoreBadgeX - 20;
+            },
+          }
         );
-
-        // Rank Medal Pill (#1-#5 or #N)
-        const rankStr = `#${row.rank}`;
-        const medal = medalColors[row.rank] || {
-          bg: palette.cardBg,
-          border: palette.panelBorder,
-          text: palette.textSecondary,
-        };
-        const rankPillW = rankStr.length > 2 ? 78 : 66;
-        drawPill(ctx, {
-          text: rankStr,
-          font: `800 22px ${FONT_MONO}`,
-          x: stripX + 14,
-          y: y + 12,
-          w: rankPillW,
-          h: 40,
-          r: 12,
-          fill: medal.bg,
-          stroke: medal.border,
-          color: medal.text,
-        });
-
-        // Right Side: Time + Score Badge
-        const timeX = stripX + stripW - 22;
-        ctx.textAlign = 'right';
-        ctx.textBaseline = 'middle';
-        ctx.font = `700 21px ${FONT_MONO}`;
-        ctx.fillStyle = palette.textSecondary;
-        ctx.fillText(row.timeStr, timeX, y + 33);
-
-        const scoreBadgeW = 148;
-        const scoreBadgeX = stripX + stripW - 118 - scoreBadgeW;
-        const outcomeStyle =
-          row.outcome === 'win'
-            ? {
-                bg: isLight ? 'rgba(21, 128, 61, 0.14)' : 'rgba(34, 197, 94, 0.18)',
-                border: palette.tileWinBorder,
-              }
-            : row.outcome === 'partial'
-              ? {
-                  bg: isLight ? 'rgba(202, 138, 4, 0.14)' : 'rgba(250, 204, 21, 0.16)',
-                  border: palette.tilePartialBorder,
-                }
-              : {
-                  bg: isLight ? 'rgba(185, 28, 28, 0.12)' : 'rgba(239, 68, 68, 0.16)',
-                  border: palette.tileLossBorder,
-                };
-        drawPill(ctx, {
-          text: row.scoreText,
-          maxTextW: scoreBadgeW - 18,
-          font: `800 21px ${FONT_MONO}`,
-          x: scoreBadgeX,
-          y: y + 12,
-          w: scoreBadgeW,
-          h: 40,
-          r: 12,
-          fill: outcomeStyle.bg,
-          stroke: outcomeStyle.border,
-          color: outcomeStyle.border,
-        });
-
-        // Player Name + Optional YOU / HOST Pill
-        const nameX = stripX + 26 + rankPillW;
-        const badgeLabel = isMe
-          ? _scPick({ en: 'YOU', es: 'TÚ', pt: 'VOCÊ' }, lang)
-          : row.isHost
-            ? _scPick({ en: 'HOST', es: 'ANFITRIÓN', pt: 'ANFITRIÃO' }, lang)
-            : '';
-        const badgeReserve = badgeLabel ? (badgeLabel.length > 4 ? 124 : 78) : 0;
-        const maxNameW = Math.max(120, scoreBadgeX - nameX - 20 - badgeReserve);
-
-        ctx.textAlign = 'left';
-        ctx.font = `800 28px ${FONT_DISPLAY}`;
-        ctx.fillStyle = palette.textPrimary;
-        const fittedName = fitText(ctx, row.playerName, maxNameW);
-        ctx.fillText(fittedName, nameX, y + 33);
-
-        if (badgeLabel) {
-          const measuredNameW =
-            typeof ctx.measureText === 'function'
-              ? Math.min(maxNameW, Math.ceil(ctx.measureText(fittedName).width))
-              : Math.min(maxNameW, fittedName.length * 14);
-          drawPill(ctx, {
-            text: badgeLabel,
-            font: `800 15px ${FONT_MONO}`,
-            minW: 54,
-            padX: 22,
-            fallbackW: 68,
-            x: nameX + measuredNameW + 12,
-            y: y + 18,
-            h: 28,
-            fill: isMe ? palette.accent : palette.cardBg,
-            stroke: isMe ? '' : palette.panelBorder,
-            lw: 1.5,
-            color: isMe ? palette.accentText : palette.textSecondary,
-          });
-        }
-
-        ctx.restore();
-      };
-
-      const rowGap = 10;
-      const rowH = 64;
-      topRows.forEach((row, idx) => {
-        drawLeaderboardRow(row, cursorY + idx * (rowH + rowGap));
       });
-      cursorY += topRows.length * (rowH + rowGap);
-
-      if (pinnedRow) {
-        ctx.save();
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = `800 20px ${FONT_MONO}`;
-        ctx.fillStyle = palette.textMuted;
-        ctx.fillText('•  •  •', CARD_SIZE / 2, cursorY + 8);
-        ctx.restore();
-        cursorY += 22;
-        drawLeaderboardRow(pinnedRow, cursorY);
-      }
     }
 
     const footerPrompt = challengeCode
@@ -29698,9 +29741,6 @@
     // Personal Summary Strip (Rank, Total Points, Games Completed)
     const stripX = 96;
     const stripW = CARD_SIZE - 192;
-    const metricGap = 18;
-    const metricW = Math.floor((stripW - metricGap * 2) / 3);
-    const metricH = 82;
     const metrics = meRow
       ? [
           {
@@ -29733,148 +29773,7 @@
             lbl: _scPick({ en: 'MAX GAMES', es: 'JUEGOS MÁX.', pt: 'JOGOS MÁX.' }, lang),
           },
         ];
-
-    metrics.forEach((m, i) => {
-      const mx = stripX + i * (metricW + metricGap);
-      ctx.save();
-      drawBox(
-        ctx,
-        mx,
-        cursorY,
-        metricW,
-        metricH,
-        18,
-        m.accent ? palette.accentBg : palette.panelBg,
-        m.accent ? palette.accent : palette.panelBorder,
-        m.accent ? 2.5 : 2
-      );
-
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = `800 30px ${FONT_MONO}`;
-      ctx.fillStyle = m.accent ? palette.accent : palette.textPrimary;
-      ctx.fillText(fitText(ctx, m.val, metricW - 22), mx + metricW / 2, cursorY + 32);
-
-      ctx.font = `700 15px ${FONT_MONO}`;
-      ctx.fillStyle = palette.textMuted;
-      ctx.fillText(fitText(ctx, m.lbl, metricW - 20), mx + metricW / 2, cursorY + 62);
-      ctx.restore();
-    });
-    cursorY += metricH + 22;
-
-    const medalColors = {
-      1: {
-        bg: isLight ? 'rgba(245, 158, 11, 0.18)' : 'rgba(245, 158, 11, 0.22)',
-        border: '#f59e0b',
-        text: isLight ? '#b45309' : '#fcd34d',
-      },
-      2: {
-        bg: isLight ? 'rgba(100, 116, 139, 0.16)' : 'rgba(148, 163, 184, 0.2)',
-        border: '#94a3b8',
-        text: isLight ? '#334155' : '#e2e8f0',
-      },
-      3: {
-        bg: isLight ? 'rgba(217, 119, 6, 0.16)' : 'rgba(217, 119, 6, 0.22)',
-        border: '#d97706',
-        text: isLight ? '#92400e' : '#fdba74',
-      },
-    };
-
-    const drawRow = (row, y) => {
-      const rowH = 64;
-      const isMe = row.isMe;
-      ctx.save();
-      drawBox(
-        ctx,
-        stripX,
-        y,
-        stripW,
-        rowH,
-        18,
-        isMe ? palette.accentBg : palette.panelBg,
-        isMe ? palette.accent : palette.panelBorder,
-        isMe ? 3 : 2
-      );
-
-      const rankStr = `#${row.rank}`;
-      const medal = medalColors[row.rank] || {
-        bg: palette.cardBg,
-        border: palette.panelBorder,
-        text: palette.textSecondary,
-      };
-      const rankPillW = rankStr.length > 3 ? 90 : rankStr.length > 2 ? 78 : 66;
-      drawPill(ctx, {
-        text: rankStr,
-        font: `800 22px ${FONT_MONO}`,
-        x: stripX + 14,
-        y: y + 12,
-        w: rankPillW,
-        h: 40,
-        r: 12,
-        fill: medal.bg,
-        stroke: medal.border,
-        color: medal.text,
-      });
-
-      // Right side: Total Points pill + Games Completed
-      const ptsBadgeW = 166;
-      const ptsBadgeX = stripX + stripW - 14 - ptsBadgeW;
-      drawPill(ctx, {
-        text: `${fmtPts(row.totalPoints)} pts`,
-        maxTextW: ptsBadgeW - 16,
-        font: `800 21px ${FONT_MONO}`,
-        x: ptsBadgeX,
-        y: y + 12,
-        w: ptsBadgeW,
-        h: 40,
-        r: 12,
-        fill: isMe ? palette.accentBg : palette.cardBg,
-        stroke: isMe ? palette.accent : palette.panelBorder,
-        color: isMe ? palette.accent : palette.textPrimary,
-      });
-
-      const gamesX = ptsBadgeX - 18;
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'middle';
-      ctx.font = `700 20px ${FONT_MONO}`;
-      ctx.fillStyle = palette.textSecondary;
-      ctx.fillText(`${row.gamesCompleted}/${maxGames}`, gamesX, y + 33);
-
-      // Player nickname + YOU / TÚ / VOCÊ badge
-      const nameX = stripX + 26 + rankPillW;
-      const badgeLabel = isMe ? _scPick({ en: 'YOU', es: 'TÚ', pt: 'VOCÊ' }, lang) : '';
-      const badgeReserve = badgeLabel ? 78 : 0;
-      const maxNameW = Math.max(120, gamesX - 96 - nameX - badgeReserve);
-
-      ctx.textAlign = 'left';
-      ctx.font = `800 28px ${FONT_DISPLAY}`;
-      ctx.fillStyle = palette.textPrimary;
-      const fittedName = fitText(ctx, row.nickname, maxNameW);
-      ctx.fillText(fittedName, nameX, y + 33);
-
-      if (badgeLabel) {
-        const measuredNameW =
-          typeof ctx.measureText === 'function'
-            ? Math.min(maxNameW, Math.ceil(ctx.measureText(fittedName).width))
-            : Math.min(maxNameW, fittedName.length * 14);
-        drawPill(ctx, {
-          text: badgeLabel,
-          font: `800 15px ${FONT_MONO}`,
-          minW: 54,
-          padX: 22,
-          fallbackW: 68,
-          x: nameX + measuredNameW + 12,
-          y: y + 18,
-          h: 28,
-          fill: palette.accent,
-          stroke: '',
-          lw: 1.5,
-          color: palette.accentText,
-        });
-      }
-
-      ctx.restore();
-    };
+    cursorY = drawMetricStrip(ctx, palette, cursorY, metrics);
 
     if (topRows.length === 0) {
       const emptyH = 320;
@@ -29940,24 +29839,45 @@
       );
       ctx.restore();
     } else {
-      const rowGap = 10;
-      const rowH = 64;
-      topRows.forEach((row, idx) => {
-        drawRow(row, cursorY + idx * (rowH + rowGap));
-      });
-      cursorY += topRows.length * (rowH + rowGap);
+      const medalColors = getLeaderboardMedalColors(isLight);
+      drawLeaderboardSection(ctx, palette, cursorY, topRows, pinnedRow, (row, y) => {
+        drawLeaderboardRow(
+          ctx,
+          palette,
+          { x: stripX, w: stripW, y, lang, medalColors },
+          {
+            rank: row.rank,
+            name: row.nickname,
+            isMe: row.isMe,
+            renderRight: (rowCtx, rx, ry, rw) => {
+              const ptsBadgeW = 166;
+              const ptsBadgeX = rx + rw - 14 - ptsBadgeW;
+              drawPill(rowCtx, {
+                text: `${fmtPts(row.totalPoints)} pts`,
+                maxTextW: ptsBadgeW - 16,
+                font: `800 21px ${FONT_MONO}`,
+                x: ptsBadgeX,
+                y: ry + 12,
+                w: ptsBadgeW,
+                h: 40,
+                r: 12,
+                fill: row.isMe ? palette.accentBg : palette.cardBg,
+                stroke: row.isMe ? palette.accent : palette.panelBorder,
+                color: row.isMe ? palette.accent : palette.textPrimary,
+              });
 
-      if (pinnedRow) {
-        ctx.save();
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = `800 20px ${FONT_MONO}`;
-        ctx.fillStyle = palette.textMuted;
-        ctx.fillText('•  •  •', CARD_SIZE / 2, cursorY + 8);
-        ctx.restore();
-        cursorY += 22;
-        drawRow(pinnedRow, cursorY);
-      }
+              const gamesX = ptsBadgeX - 18;
+              rowCtx.textAlign = 'right';
+              rowCtx.textBaseline = 'middle';
+              rowCtx.font = `700 20px ${FONT_MONO}`;
+              rowCtx.fillStyle = palette.textSecondary;
+              rowCtx.fillText(`${row.gamesCompleted}/${maxGames}`, gamesX, ry + 33);
+
+              return gamesX - 96;
+            },
+          }
+        );
+      });
     }
 
     const footerPrompt = isPrivateLeague
