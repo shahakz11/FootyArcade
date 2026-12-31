@@ -1,4 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
+import { readResponseBytesWithLimit, safeFetch, validateOutboundUrl } from './safe_fetch.mjs';
 
 const DEFAULT_GEMINI_VIDEO_MODELS = [
   'gemini-2.5-flash-lite',
@@ -6,7 +7,9 @@ const DEFAULT_GEMINI_VIDEO_MODELS = [
   'gemini-3-flash-preview',
   'gemini-helium',
 ];
-const MAX_INLINE_VIDEO_BYTES = 18 * 1024 * 1024;
+export const MAX_INLINE_VIDEO_BYTES = 18 * 1024 * 1024;
+const INSTAGRAM_MEDIA_ALLOWED_HOSTS = ['*.cdninstagram.com', '*.fbcdn.net'];
+const VIDEO_DOWNLOAD_TIMEOUT_MS = 30_000;
 
 export function getGeminiVideoModels() {
   const listRaw = (process.env.GEMINI_VIDEO_MODELS || '').trim();
@@ -117,7 +120,14 @@ export async function analyzeDirectVideoUrl({
   focus = '',
   extraPrompt = '',
   fetchImpl = fetch,
+  lookupImpl = undefined,
+  timeoutMs = VIDEO_DOWNLOAD_TIMEOUT_MS,
 }) {
+  validateOutboundUrl(videoUrl, {
+    allowedHosts: INSTAGRAM_MEDIA_ALLOWED_HOSTS,
+    label: 'media_url',
+  });
+
   const apiKey = getGeminiApiKey();
   if (!apiKey) {
     throw new Error(
@@ -125,36 +135,30 @@ export async function analyzeDirectVideoUrl({
     );
   }
 
-  const response = await fetchImpl(videoUrl, {
-    redirect: 'follow',
+  const response = await safeFetch(videoUrl, {
+    allowedHosts: INSTAGRAM_MEDIA_ALLOWED_HOSTS,
+    label: 'media_url',
+    maxRedirects: 3,
+    timeoutMs,
+    fetchImpl,
+    ...(lookupImpl ? { lookupImpl } : {}),
     headers: { 'User-Agent': 'PlaymakerSocialMCP/1.0' },
   });
   if (!response.ok) {
+    await response.body?.cancel?.().catch(() => {});
     throw new Error(
-      `Failed to download video media (HTTP ${response.status}). Instagram media_url links expire quickly; re-fetch the reel metadata to get a fresh media_url.`
+      'Failed to download video media from Instagram CDN. Instagram media_url links expire quickly; re-fetch the reel metadata to get a fresh media_url.'
     );
   }
 
-  const contentLength = Number(response.headers.get('content-length') || 0);
-  if (contentLength > MAX_INLINE_VIDEO_BYTES) {
-    throw new Error(
-      `Video file is ${Math.round(contentLength / (1024 * 1024))} MB, which exceeds the ${MAX_INLINE_VIDEO_BYTES / (1024 * 1024)} MB inline analysis cap.`
-    );
-  }
-
-  const arrayBuffer = await response.arrayBuffer();
-  if (arrayBuffer.byteLength === 0) {
+  const videoBuffer = await readResponseBytesWithLimit(response, MAX_INLINE_VIDEO_BYTES);
+  if (videoBuffer.byteLength === 0) {
     throw new Error('Downloaded video file was empty.');
-  }
-  if (arrayBuffer.byteLength > MAX_INLINE_VIDEO_BYTES) {
-    throw new Error(
-      `Downloaded video is ${Math.round(arrayBuffer.byteLength / (1024 * 1024))} MB, exceeding the ${MAX_INLINE_VIDEO_BYTES / (1024 * 1024)} MB cap.`
-    );
   }
 
   const contentType = (response.headers.get('content-type') || 'video/mp4').split(';')[0].trim();
   const mimeType = contentType.startsWith('video/') ? contentType : 'video/mp4';
-  const base64Video = Buffer.from(arrayBuffer).toString('base64');
+  const base64Video = videoBuffer.toString('base64');
 
   const client = new GoogleGenAI({ apiKey });
   const prompt = buildVideoAnalysisPrompt({
@@ -170,7 +174,7 @@ export async function analyzeDirectVideoUrl({
 
   return {
     model,
-    bytes_analyzed: arrayBuffer.byteLength,
+    bytes_analyzed: videoBuffer.byteLength,
     mime_type: mimeType,
     analysis: interaction.output_text || '',
   };
