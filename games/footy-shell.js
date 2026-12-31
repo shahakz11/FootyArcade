@@ -1746,29 +1746,18 @@
     return Boolean(findGame(gameId)?.supportsVar);
   }
 
-  const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   const getWin = () => (typeof window < 'u' ? window : null);
-  const isIso = (s) => typeof s === 'string' && ISO_DATE_RE.test(s);
-  const todayIso = () => new Date().toISOString().slice(0, 10);
+  const isIso = (s) => parseUtcDate(s) !== null;
   const posInt = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
-  const parseIsoParts = (s) => {
-    const p = String(s).split('-').map(Number);
-    return p.length === 3 && !p.some(isNaN) ? p : null;
-  };
 
   function getLaunchDaysDiff(launchStr, targetDate) {
-    const parts = launchStr && parseIsoParts(launchStr);
-    if (!parts) return null;
-    const launchUtc = Date.UTC(parts[0], parts[1] - 1, parts[2]);
-    const d =
+    const launchUtc = parseUtcDate(launchStr);
+    if (launchUtc === null) return null;
+    const targetUtc =
       targetDate instanceof Date
-        ? targetDate
-        : isIso(targetDate)
-          ? new Date(`${targetDate}T00:00:00Z`)
-          : new Date();
-    return Math.floor(
-      (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - launchUtc) / 864e5
-    );
+        ? Date.UTC(targetDate.getUTCFullYear(), targetDate.getUTCMonth(), targetDate.getUTCDate())
+        : (parseUtcDate(targetDate) ?? parseUtcDate(todayStr()));
+    return Math.floor((targetUtc - launchUtc) / 864e5);
   }
 
   /**
@@ -1827,7 +1816,7 @@
     if (isIso(winDate)) {
       const winGameId = win?.GAME_ID || '';
       const winNum = posInt(Number(win?.PUZZLE_NUMBER));
-      const today = todayIso();
+      const today = todayStr();
       const liveNum = game && n ? getGamePuzzleNum(game, today) : 0;
       const staleToday = winDate === today && liveNum > 0 && n !== liveNum;
       if (
@@ -1840,10 +1829,7 @@
 
     if (!game || !n) return null;
     const entry = typeof game === 'string' ? findGame(game) : game;
-    const parts = entry && parseIsoParts(entry.launchDate || DEFAULT_LAUNCH_DATE);
-    return parts
-      ? new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + n - 1)).toISOString().slice(0, 10)
-      : null;
+    return entry ? shiftUtcDateStr(entry.launchDate || DEFAULT_LAUNCH_DATE, n - 1) : null;
   }
 
   /**
@@ -1888,7 +1874,7 @@
     const gid = gameId || pathGid;
     if (pathGid && gid && pathGid !== gid) return true;
     const pNum = +puzzleNum > 0 ? +puzzleNum : permNum;
-    const today = todayIso();
+    const today = todayStr();
     const liveNum = gid ? getGamePuzzleNum(gid, today) : 0;
     if (liveNum > 0 && pNum !== liveNum) return true;
     const winNum = posInt(Number(win?.PUZZLE_NUMBER));
@@ -1927,15 +1913,15 @@
     close: (el, o) => {
       if (el) _pendingOpens.delete(el);
       else _cancelBeforeSeq = _openSeq;
-      return _dlg() ? _dlg().close(el, o) : false;
+      return _dlg()?.close(el, o) ?? false;
     },
-    focusView: (el, t) => (_dlg() ? _dlg().focusView(el, t) : null),
+    focusView: (el, t) => _dlg()?.focusView(el, t) ?? null,
     setDismissible: (el, d) => _dlg()?.setDismissible(el, d),
-    isOpen: (el) => (_dlg() ? _dlg().isOpen(el) : false),
-    getStack: () => (_dlg() ? _dlg().getStack() : []),
-    getFocusableElements: (c) => (_dlg() ? _dlg().getFocusableElements(c) : []),
-    focusSafely: (el) => focusSafely(el),
-    isElementVisible: (el, b) => (_dlg() ? _dlg().isElementVisible(el, b) : false),
+    isOpen: (el) => _dlg()?.isOpen(el) ?? false,
+    getStack: () => _dlg()?.getStack() ?? [],
+    getFocusableElements: (c) => _dlg()?.getFocusableElements(c) ?? [],
+    focusSafely,
+    isElementVisible: (el, b) => _dlg()?.isElementVisible(el, b) ?? false,
   };
 
   // ────────────────────────────────────────────────────────
@@ -2082,18 +2068,16 @@
           );
 
     function clear() {
-      ['polite', 'assertive'].forEach((level) => {
-        if (pendingTimers[level]) {
-          clearTimeout(pendingTimers[level]);
-          pendingTimers[level] = null;
-        }
+      for (const level of ['polite', 'assertive']) {
+        if (pendingTimers[level]) clearTimeout(pendingTimers[level]);
+        pendingTimers[level] = null;
         pendingQueue[level] = [];
-      });
+      }
       if (!canAccessDom()) return;
-      const politeEl = $id(POLITE_ID);
-      const assertiveEl = $id(ASSERTIVE_ID);
-      if (politeEl) politeEl.textContent = '';
-      if (assertiveEl) assertiveEl.textContent = '';
+      for (const id of [POLITE_ID, ASSERTIVE_ID]) {
+        const el = $id(id);
+        if (el) el.textContent = '';
+      }
     }
 
     return {
@@ -2139,25 +2123,24 @@
     const doc = _doc();
     if (!doc?.body) return { skipLink: null, main: null, nav: null };
 
-    const skipLabel = uiT('skip_to_main', 'Skip to main content');
-    const navLabel = uiT('nav_primary_aria', 'Primary navigation');
-    const ensureTab = (el) => {
-      if (!el.hasAttribute?.('tabindex') && _attr(el, 'tabindex') == null)
-        _setAttr(el, 'tabindex', '-1');
-    };
+    const q = (p, s) => p?.querySelector?.(s) || null;
+    const ensureTab = (el) =>
+      !el.hasAttribute?.('tabindex') &&
+      _attr(el, 'tabindex') == null &&
+      _setAttr(el, 'tabindex', '-1');
 
-    const main = doc.querySelector?.('main') || null;
+    const main = q(doc, 'main');
     const targetId = main ? main.id || (main.id = 'main-content') : 'main-content';
     if (main) ensureTab(main);
 
-    let skipLink = doc.querySelector?.('.fa-skip-link') || null;
+    let skipLink = q(doc, '.fa-skip-link');
     if (main && !skipLink && typeof doc.createElement === 'function') {
       skipLink = $el('a');
       skipLink.className = 'fa-skip-link';
       _setAttr(skipLink, 'href', `#${targetId}`);
-      skipLink.textContent = skipLabel;
+      skipLink.textContent = uiT('skip_to_main', 'Skip to main content');
       skipLink.addEventListener?.('click', (e) => {
-        const target = $id(targetId) || doc.querySelector?.('main');
+        const target = $id(targetId) || q(doc, 'main');
         if (!target) return;
         e?.preventDefault?.();
         ensureTab(target);
@@ -2169,30 +2152,21 @@
     }
 
     let nav = null;
-    const header = doc.querySelector?.('header') || null;
+    const header = q(doc, 'header');
     if (header) {
-      nav =
-        _attr(header, 'role') === 'navigation'
-          ? header
-          : header.querySelector?.('nav, [role="navigation"]') || null;
+      nav = _attr(header, 'role') === 'navigation' ? header : q(header, 'nav, [role="navigation"]');
       if (!nav) {
-        const isNavCandidate = (el) =>
-          Boolean(
-            el?.querySelector?.('a[href], button') && !el.querySelector?.('h1, h2, h3, h4, h5, h6')
-          );
-        let navTarget =
-          header.querySelector?.('.fa-game-header-controls') ||
-          Array.from(header.children || [])
+        const isNav = (el) => !!(q(el, 'a[href], button') && !q(el, 'h1, h2, h3, h4, h5, h6'));
+        const navTarget =
+          q(header, '.fa-game-header-controls') ||
+          [...(header.children || [])]
             .reverse()
-            .find((c) => (c?.tagName || '').toUpperCase() === 'DIV' && isNavCandidate(c)) ||
+            .find((c) => /^DIV$/i.test(c?.tagName || '') && isNav(c)) ||
+          [q(header, '#lang-switcher')].find(isNav) ||
           null;
-        if (!navTarget) {
-          const langSwitcher = header.querySelector?.('#lang-switcher') || null;
-          if (isNavCandidate(langSwitcher)) navTarget = langSwitcher;
-        }
         if (navTarget?.setAttribute) {
           _setAttr(navTarget, 'role', 'navigation');
-          _setAttr(navTarget, 'aria-label', navLabel);
+          _setAttr(navTarget, 'aria-label', uiT('nav_primary_aria', 'Primary navigation'));
           nav = navTarget;
         }
       }
@@ -5673,7 +5647,7 @@
   };
   const PROTECTED_PRE_CONSENT_EVENTS = new Set(
     csv(
-      'page_view,game_start,game_end,daily_sweep_completed,streak_milestone_reached,streak_repaired,challenge_link_opened,challenge_completed,challenge_link_invalid,share,give_up,how_to_play_auto_open,milestone_unlocked,milestone_badge_share,daily_scorecard_share,reminder_cta_click,pwa_installed_success,offline_pack_ready'
+      'page_view,game_start,game_end,daily_sweep_completed,streak_milestone_reached,streak_repaired,challenge_link_opened,challenge_completed,challenge_link_invalid,share,give_up,how_to_play_auto_open,how_to_play_strip_shown,milestone_unlocked,milestone_badge_share,daily_scorecard_share,reminder_cta_click,pwa_installed_success,offline_pack_ready'
     )
   );
   const isProtectedPreConsent = (e) =>
@@ -6123,14 +6097,21 @@
           if (i < 0) return;
           preConsentQueue.splice(i, 1);
         }
+        const activeMeta = getActiveGameMetadata();
         const queuedUrl = sanitizeAnalyticsUrl(params.url || W()?.location?.href || '');
+        const queuedLeagueId = params.league_id ?? (params.leagueId || activeMeta.league_id);
         preConsentQueue.push([
           eventName,
           {
             ...params,
-            ...resolveEventMeta(getActiveGameMetadata()),
+            ...resolveEventMeta(activeMeta),
             ...(queuedUrl && { url: queuedUrl }),
             locale: getActiveLocale(params),
+            referrer: sanitizeAnalyticsUrl(params.referrer ?? D()?.referrer ?? ''),
+            ...(queuedLeagueId && { league_id: queuedLeagueId }),
+            ...((params.is_replay ?? params.isReplay ?? activeMeta.is_replay) && {
+              is_replay: true,
+            }),
           },
           ts,
         ]);
@@ -6169,8 +6150,8 @@
       trackEvent('game_start', startParams, queuedTimestamp);
     }
 
-    const meta = isOff
-      ? { gameId: 'offline', puzzleNum: 0, puzzleId: 0, isBackInTime: false }
+    const meta = skipStartGuard
+      ? { gameId: isOff ? 'offline' : '', puzzleNum: 0, puzzleId: 0, isBackInTime: false }
       : getActiveGameMetadata();
     const attrCtx = getAttributionContext();
     const { urlSource } = attrCtx;
@@ -6234,7 +6215,11 @@
       ...attrCtx,
       source: urlSource,
       trafficSource: urlSource,
-      referrer: D()?.referrer || '',
+      referrer: skipStartGuard
+        ? isAStr(params.referrer)
+          ? params.referrer
+          : ''
+        : D()?.referrer || '',
       method: params.method || '',
       shareUrl,
       timestamp: ts,
@@ -8231,7 +8216,12 @@
     pendingSettleTimer = setTimeout(() => {
       pendingSettleTimer = null;
       if (!pendingBannerDisplay) return;
-      if (isAppInstalled() || isPWADismissedRecently() || $id('fa-pwa-banner-wrap')) {
+      if (
+        isAppInstalled() ||
+        isPWADismissedRecently() ||
+        !_isAutoEligible() ||
+        $id('fa-pwa-banner-wrap')
+      ) {
         pendingBannerDisplay = false;
         return;
       }

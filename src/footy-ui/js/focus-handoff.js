@@ -67,63 +67,53 @@ export function preserveFocusOnRemoval(triggerEl, mutationFn, options) {
   if (typeof mutationFn !== 'function') return undefined;
   const opts = options || {};
   const doc = getDoc();
-  const resolvedTrigger = resolveFocusElement(triggerEl);
-  const resolvedContainer = resolveFocusElement(opts.container);
+  const trig = resolveFocusElement(triggerEl);
+  const cont = resolveFocusElement(opts.container);
   const activeBefore = doc?.activeElement || null;
   const tryFocus = (el) => el && moveFocusSafely(el, []);
   const isNonRoot = (el) => el && el !== doc.body && el !== doc.documentElement;
 
   if (
     !opts.force &&
-    !(
-      resolvedTrigger &&
-      activeBefore &&
-      (activeBefore === resolvedTrigger || resolvedTrigger.contains?.(activeBefore))
-    ) &&
-    !(resolvedContainer && isNonRoot(activeBefore) && resolvedContainer.contains?.(activeBefore))
+    !(trig && activeBefore && (activeBefore === trig || trig.contains?.(activeBefore))) &&
+    !(cont && isNonRoot(activeBefore) && cont.contains?.(activeBefore))
   )
     return mutationFn();
 
-  let prevIndex = -1;
-  let nextSiblingEl;
-  let prevSiblingEl;
+  let prevIndex = -1,
+    nextSib,
+    prevSib;
 
-  if (resolvedContainer) {
-    const preList = queryContainerFocusables(resolvedContainer, opts.itemSelector);
-    const needle = resolvedTrigger || activeBefore;
-    prevIndex = preList.indexOf(needle);
-    if (prevIndex < 0 && activeBefore) prevIndex = preList.indexOf(activeBefore);
-    if (prevIndex < 0 && needle) prevIndex = preList.findIndex((i) => i.contains?.(needle));
-    if (prevIndex >= 0) {
-      nextSiblingEl = preList[prevIndex + 1];
-      prevSiblingEl = preList[prevIndex - 1];
-    }
+  if (cont) {
+    const pre = queryContainerFocusables(cont, opts.itemSelector);
+    const needle = trig || activeBefore;
+    prevIndex = pre.indexOf(needle);
+    if (prevIndex < 0 && activeBefore) prevIndex = pre.indexOf(activeBefore);
+    if (prevIndex < 0 && needle) prevIndex = pre.findIndex((i) => i.contains?.(needle));
+    if (prevIndex >= 0) [prevSib, nextSib] = [pre[prevIndex - 1], pre[prevIndex + 1]];
   }
 
   const result = mutationFn();
-
-  if (runtimeState._footyDialog?.isOpen?.()) return result;
-
   const activeAfter = doc?.activeElement || null;
+  const pref = opts.preferredTarget;
+  const postCont = resolveFocusElement(opts.container) || cont;
+  const trySib = (el) => el !== trig && tryFocus(el);
   if (
-    isNonRoot(activeAfter) &&
-    activeAfter !== resolvedTrigger &&
-    activeAfter !== activeBefore &&
-    isElementFocusableTarget(activeAfter)
+    runtimeState._footyDialog?.isOpen?.() ||
+    (isNonRoot(activeAfter) &&
+      activeAfter !== trig &&
+      activeAfter !== activeBefore &&
+      isElementFocusableTarget(activeAfter)) ||
+    (pref && tryFocus(typeof pref === 'function' ? pref() : pref))
   )
     return result;
 
-  const pref = opts.preferredTarget;
-  if (pref && tryFocus(typeof pref === 'function' ? pref() : pref)) return result;
-
-  const postContainer = resolveFocusElement(opts.container) || resolvedContainer;
-  if (postContainer) {
-    const trySib = (el) => el !== resolvedTrigger && tryFocus(el);
-    if (trySib(nextSiblingEl)) return result;
-    const postList = queryContainerFocusables(postContainer, opts.itemSelector);
+  if (postCont) {
+    if (trySib(nextSib)) return result;
+    const post = queryContainerFocusables(postCont, opts.itemSelector);
     if (
-      tryFocus(postList[prevIndex >= 0 ? Math.min(prevIndex, postList.length - 1) : 0]) ||
-      trySib(prevSiblingEl)
+      tryFocus(post[prevIndex >= 0 ? Math.min(prevIndex, post.length - 1) : 0]) ||
+      trySib(prevSib)
     )
       return result;
   }

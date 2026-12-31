@@ -119,6 +119,13 @@
   const SHOT_CLOCK_ANNOUNCE_THRESHOLDS = [10, 5];
   const SESSION_STORAGE_KEY = 'fa_pnp_session_prefs_v1';
   const HINTS_PER_PLAYER_PER_ROUND = 1;
+  const LIVE_ROOM_PARTICIPANT_KEY = 'fa_oc_participant_id';
+  const LIVE_ROOM_DEFAULT_API_URL =
+    'https://script.google.com/macros/s/AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA/exec';
+  const LIVE_ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const LIVE_POLL_INTERVAL_MS = 2000;
+  const LIVE_POLL_MAX_BACKOFF_MS = 15000;
+  let _fallbackLiveParticipantId = '';
   const SUPPORTED_GAMES = [
     { id: 'this_and_that', en: 'This & That', es: 'Esto y Aquello', pt: 'Isso ou Aquilo' },
     { id: 'anyone_but', en: 'Anyone But', es: 'Cualquiera Menos', pt: 'Qualquer Um Menos' },
@@ -243,6 +250,48 @@
       hintLimitReached: '{name} already used their 1 hint this round.',
       winnerTag: 'WINNER',
       drawTag: 'DRAW',
+      tabLocal: 'Local Pass & Play',
+      tabLive: 'Live 1v1 Room',
+      liveBadge: 'LIVE',
+      liveTitle: 'LIVE 1V1 ROOM',
+      liveSubtitle: 'Invite a friend · Separate devices · Zero sign-up',
+      liveNote: 'Solo daily streaks & archive progress stay untouched.',
+      yourNameLabel: 'Your Name',
+      createRoomBtn: 'CREATE ROOM',
+      creatingRoomBtn: 'Creating room...',
+      joinRoomBtn: 'Join',
+      joiningRoomBtn: 'Joining...',
+      roomCodeLabel: 'ROOM CODE',
+      joinCodeLabel: 'Join Another Code',
+      joinCodeHeading: 'Join a Room by Code',
+      joinCodePlaceholder: 'e.g. K7M-4PX',
+      copyLinkBtn: 'Copy Link',
+      copiedBtn: 'Copied!',
+      liveStatusWaiting: 'Waiting for Player 2 to join...',
+      liveStatusActive: 'Syncing turns · Room Active',
+      liveStatusSyncing: 'Submitting turn...',
+      liveStatusReconnecting: 'Reconnecting · Retrying...',
+      liveStatusEnded: 'Match complete · Ready for rematch',
+      liveYourTurn: 'YOUR TURN',
+      liveWaitingFor: "WAITING FOR {name}'S TURN...",
+      liveWaitingOpponent: 'Waiting for opponent...',
+      liveRoomJoined: 'Joined room {code}!',
+      liveOpponentJoined: '{name} joined the room — match started!',
+      liveTurnConflict: 'Board synced with latest move.',
+      liveRoomNotFound: 'Room not found or expired (rooms expire after 2 hours idle).',
+      liveRoomFull: 'This room already has 2 players.',
+      liveInvalidCode: 'Enter a valid 6-character room code.',
+      liveNetworkErr: 'Connection issue — retrying automatically.',
+      liveWrongGame: 'Room {code} is for {game}.',
+      liveOpenGameBtn: 'Open {game}',
+      liveModeLabel: 'Mode',
+      liveLivesLabel: 'Lives',
+      liveShotClockLabel: 'Shot Clock',
+      liveLeaveRoom: 'Leave Room',
+      liveWrongGuessToast: '{name} missed ({guess})',
+      liveCorrectGuessToast: '{name} solved {guess}!',
+      liveRematchSynced: 'Rematch started — Round {r}!',
+      liveWhatsappShare: 'Play me live 1v1 on Playmaker ({game})! Room code: {code} — {url}',
     },
     es: {
       badge: 'Pasar y Jugar',
@@ -300,6 +349,48 @@
       hintLimitReached: '{name} ya usó su pista en esta ronda.',
       winnerTag: 'GANADOR',
       drawTag: 'EMPATE',
+      tabLocal: 'Local (1 Dispositivo)',
+      tabLive: 'Sala 1v1 En Vivo',
+      liveBadge: 'EN VIVO',
+      liveTitle: 'SALA 1V1 EN VIVO',
+      liveSubtitle: 'Invita a un amigo · Dispositivos separados · Sin registro',
+      liveNote: 'Tus rachas diarias y el archivo en solitario no cambian.',
+      yourNameLabel: 'Tu Nombre',
+      createRoomBtn: 'CREAR SALA',
+      creatingRoomBtn: 'Creando sala...',
+      joinRoomBtn: 'Unirse',
+      joiningRoomBtn: 'Uniéndose...',
+      roomCodeLabel: 'CÓDIGO DE SALA',
+      joinCodeLabel: 'Unirse a Otro Código',
+      joinCodeHeading: 'Unirse con Código',
+      joinCodePlaceholder: 'ej. K7M-4PX',
+      copyLinkBtn: 'Copiar Enlace',
+      copiedBtn: '¡Copiado!',
+      liveStatusWaiting: 'Esperando a que se una Jugador 2...',
+      liveStatusActive: 'Sincronizando turnos · Sala Activa',
+      liveStatusSyncing: 'Enviando turno...',
+      liveStatusReconnecting: 'Reconectando · Reintentando...',
+      liveStatusEnded: 'Duelo finalizado · Listo para revancha',
+      liveYourTurn: 'TU TURNO',
+      liveWaitingFor: 'ESPERANDO TURNO DE {name}...',
+      liveWaitingOpponent: 'Esperando rival...',
+      liveRoomJoined: '¡Te uniste a la sala {code}!',
+      liveOpponentJoined: '¡{name} se unió a la sala — comienza el duelo!',
+      liveTurnConflict: 'Tablero sincronizado con el último turno.',
+      liveRoomNotFound: 'Sala no encontrada o expirada (expiran tras 2 horas inactivas).',
+      liveRoomFull: 'Esta sala ya tiene 2 jugadores.',
+      liveInvalidCode: 'Introduce un código válido de 6 caracteres.',
+      liveNetworkErr: 'Problema de conexión — reintentando automáticamente.',
+      liveWrongGame: 'La sala {code} es de {game}.',
+      liveOpenGameBtn: 'Abrir {game}',
+      liveModeLabel: 'Modo',
+      liveLivesLabel: 'Vidas',
+      liveShotClockLabel: 'Reloj',
+      liveLeaveRoom: 'Salir de Sala',
+      liveWrongGuessToast: '{name} falló ({guess})',
+      liveCorrectGuessToast: '¡{name} acertó {guess}!',
+      liveRematchSynced: '¡Revancha iniciada — Ronda {r}!',
+      liveWhatsappShare: '¡Juega 1v1 en vivo conmigo en Playmaker ({game})! Código: {code} — {url}',
     },
     pt: {
       badge: 'Passar e Jogar',
@@ -357,6 +448,48 @@
       hintLimitReached: '{name} já usou sua dica nesta rodada.',
       winnerTag: 'VENCEDOR',
       drawTag: 'EMPATE',
+      tabLocal: 'Local (1 Aparelho)',
+      tabLive: 'Sala 1v1 Ao Vivo',
+      liveBadge: 'AO VIVO',
+      liveTitle: 'SALA 1V1 AO VIVO',
+      liveSubtitle: 'Convide um amigo · Aparelhos separados · Sem cadastro',
+      liveNote: 'Suas sequências diárias e o progresso solo permanecem intactos.',
+      yourNameLabel: 'Seu Nome',
+      createRoomBtn: 'CRIAR SALA',
+      creatingRoomBtn: 'Criando sala...',
+      joinRoomBtn: 'Entrar',
+      joiningRoomBtn: 'Entrando...',
+      roomCodeLabel: 'CÓDIGO DA SALA',
+      joinCodeLabel: 'Entrar em Outro Código',
+      joinCodeHeading: 'Entrar com Código',
+      joinCodePlaceholder: 'ex. K7M-4PX',
+      copyLinkBtn: 'Copiar Link',
+      copiedBtn: 'Copiado!',
+      liveStatusWaiting: 'Aguardando Jogador 2 entrar...',
+      liveStatusActive: 'Sincronizando turnos · Sala Ativa',
+      liveStatusSyncing: 'Enviando turno...',
+      liveStatusReconnecting: 'Reconectando · Tentando novamente...',
+      liveStatusEnded: 'Duelo encerrado · Pronto para revanche',
+      liveYourTurn: 'SUA VEZ',
+      liveWaitingFor: 'AGUARDANDO VEZ DE {name}...',
+      liveWaitingOpponent: 'Aguardando oponente...',
+      liveRoomJoined: 'Entrou na sala {code}!',
+      liveOpponentJoined: '{name} entrou na sala — partida iniciada!',
+      liveTurnConflict: 'Tabuleiro sincronizado com a última jogada.',
+      liveRoomNotFound: 'Sala não encontrada ou expirada (expira após 2h inativa).',
+      liveRoomFull: 'Esta sala já está cheia.',
+      liveInvalidCode: 'Digite um código válido de 6 caracteres.',
+      liveNetworkErr: 'Problema de conexão — tentando novamente.',
+      liveWrongGame: 'A sala {code} é de {game}.',
+      liveOpenGameBtn: 'Abrir {game}',
+      liveModeLabel: 'Modo',
+      liveLivesLabel: 'Vidas',
+      liveShotClockLabel: 'Relógio',
+      liveLeaveRoom: 'Sair da Sala',
+      liveWrongGuessToast: '{name} errou ({guess})',
+      liveCorrectGuessToast: '{name} acertou {guess}!',
+      liveRematchSynced: 'Revanche iniciada — Rodada {r}!',
+      liveWhatsappShare: 'Jogue 1v1 ao vivo comigo no Playmaker ({game})! Código: {code} — {url}',
     },
   };
 
@@ -1864,6 +1997,366 @@
           color: #cbd5e1;
         }
       }
+      /* ── Live 1v1 Room UI (Light & Dark themes) ────────────── */
+      .fa-pnp-mode-tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        padding: 4px;
+        border-radius: 12px;
+        background: #f1f5f9;
+        border: 1px solid #cbd5e1;
+        margin-bottom: 14px;
+      }
+      html[data-theme="dark"] .fa-pnp-mode-tabs {
+        background: rgba(15, 23, 42, 0.72);
+        border-color: rgba(255, 255, 255, 0.12);
+      }
+      .fa-pnp-mode-tab {
+        appearance: none;
+        border: 1px solid transparent;
+        background: transparent;
+        color: #475569;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        padding: 8px 10px;
+        border-radius: 9px;
+        cursor: pointer;
+        min-height: 44px;
+        transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+      }
+      html[data-theme="dark"] .fa-pnp-mode-tab {
+        color: #94a3b8;
+      }
+      .fa-pnp-mode-tab.is-active {
+        background: #ffffff;
+        color: #006948;
+        border-color: #bccac0;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+      }
+      html[data-theme="dark"] .fa-pnp-mode-tab.is-active {
+        background: rgba(16, 185, 129, 0.16);
+        color: #6ee7b7;
+        border-color: rgba(16, 185, 129, 0.45);
+      }
+      .fa-pnp-live-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: rgba(133, 248, 196, 0.5);
+        color: #005137;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      html[data-theme="dark"] .fa-pnp-live-badge {
+        background: rgba(16, 185, 129, 0.18);
+        color: #6ee7b7;
+      }
+      .fa-pnp-live-badge-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        background: #006948;
+      }
+      html[data-theme="dark"] .fa-pnp-live-badge-dot {
+        background: #34d399;
+      }
+      .fa-pnp-live-code-box {
+        background: #f2f3ff;
+        border: 1px solid #bccac0;
+        border-radius: 12px;
+        padding: 14px 16px;
+        text-align: center;
+        margin-bottom: 12px;
+      }
+      html[data-theme="dark"] .fa-pnp-live-code-box {
+        background: rgba(30, 41, 59, 0.72);
+        border-color: rgba(148, 163, 184, 0.25);
+      }
+      .fa-pnp-live-code-label {
+        display: block;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        color: #3d4a42;
+        margin-bottom: 4px;
+        text-transform: uppercase;
+      }
+      html[data-theme="dark"] .fa-pnp-live-code-label {
+        color: #94a3b8;
+      }
+      .fa-pnp-live-code-value {
+        font-family: 'Barlow Condensed', var(--fa-font-display, system-ui), sans-serif;
+        font-size: 38px;
+        line-height: 1.05;
+        font-weight: 800;
+        letter-spacing: 0.16em;
+        color: #131b2e;
+        user-select: all;
+      }
+      html[data-theme="dark"] .fa-pnp-live-code-value {
+        color: #f8fafc;
+      }
+      .fa-pnp-live-share-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+      .fa-pnp-live-copy-btn {
+        appearance: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        background: #ffffff;
+        color: #131b2e;
+        border: 1px solid #bccac0;
+        border-radius: 10px;
+        padding: 10px 12px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        min-height: 42px;
+      }
+      html[data-theme="dark"] .fa-pnp-live-copy-btn {
+        background: rgba(30, 41, 59, 0.9);
+        color: #f8fafc;
+        border-color: rgba(148, 163, 184, 0.35);
+      }
+      .fa-pnp-live-wa-btn {
+        appearance: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        background: #006948;
+        color: #ffffff;
+        border: 1px solid #005137;
+        border-radius: 10px;
+        padding: 10px 12px;
+        font-size: 13px;
+        font-weight: 600;
+        text-decoration: none;
+        cursor: pointer;
+        min-height: 42px;
+      }
+      .fa-pnp-live-wa-btn:hover {
+        background: #005137;
+      }
+      .fa-pnp-live-settings {
+        border-top: 1px solid #e2e8f0;
+        padding-top: 10px;
+        margin-bottom: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      html[data-theme="dark"] .fa-pnp-live-settings {
+        border-top-color: rgba(255, 255, 255, 0.1);
+      }
+      .fa-pnp-live-setting-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 13px;
+        color: #3d4a42;
+      }
+      html[data-theme="dark"] .fa-pnp-live-setting-row {
+        color: #cbd5e1;
+      }
+      .fa-pnp-live-setting-row strong {
+        color: #131b2e;
+        font-variant-numeric: tabular-nums;
+      }
+      html[data-theme="dark"] .fa-pnp-live-setting-row strong {
+        color: #f8fafc;
+      }
+      .fa-pnp-live-status-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        font-weight: 600;
+        color: #3d4a42;
+        background: #f2f3ff;
+        border: 1px solid #d5dce6;
+        border-radius: 10px;
+        padding: 8px 12px;
+        margin-bottom: 12px;
+      }
+      html[data-theme="dark"] .fa-pnp-live-status-bar {
+        color: #cbd5e1;
+        background: rgba(15, 23, 42, 0.7);
+        border-color: rgba(148, 163, 184, 0.2);
+      }
+      .fa-pnp-live-join-section {
+        border-top: 1px solid #e2e8f0;
+        padding-top: 12px;
+        margin-top: 12px;
+      }
+      html[data-theme="dark"] .fa-pnp-live-join-section {
+        border-top-color: rgba(255, 255, 255, 0.1);
+      }
+      .fa-pnp-live-join-row {
+        display: flex;
+        gap: 8px;
+      }
+      .fa-pnp-live-join-row .fa-pnp-input {
+        flex: 1;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        font-family: var(--fa-font-mono, monospace);
+      }
+      .fa-pnp-live-error {
+        margin-top: 8px;
+        font-size: 12px;
+        font-weight: 600;
+        color: #b91c1c;
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        border-radius: 8px;
+        padding: 8px 10px;
+      }
+      html[data-theme="dark"] .fa-pnp-live-error {
+        color: #fca5a5;
+        background: rgba(239, 68, 68, 0.14);
+        border-color: rgba(239, 68, 68, 0.35);
+      }
+      /* Compact active Live 1v1 Room bar inside HUD */
+      .fa-pnp-live-hud-strip {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 12px;
+        margin-bottom: 10px;
+        border-radius: 12px;
+        background: #f2f3ff;
+        border: 1px solid #bccac0;
+        color: #131b2e;
+      }
+      html[data-theme="dark"] .fa-pnp-live-hud-strip {
+        background: rgba(15, 23, 42, 0.72);
+        border-color: rgba(16, 185, 129, 0.32);
+        color: #f8fafc;
+      }
+      .fa-pnp-live-hud-left {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .fa-pnp-live-hud-code {
+        font-family: 'Barlow Condensed', var(--fa-font-display, system-ui), sans-serif;
+        font-size: 19px;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        color: #131b2e;
+        background: #ffffff;
+        border: 1px solid #bccac0;
+        border-radius: 8px;
+        padding: 2px 9px;
+        user-select: all;
+      }
+      html[data-theme="dark"] .fa-pnp-live-hud-code {
+        color: #f8fafc;
+        background: rgba(30, 41, 59, 0.9);
+        border-color: rgba(148, 163, 184, 0.35);
+      }
+      .fa-pnp-live-hud-sync {
+        font-size: 12px;
+        font-weight: 600;
+        color: #3d4a42;
+      }
+      html[data-theme="dark"] .fa-pnp-live-hud-sync {
+        color: #94a3b8;
+      }
+      .fa-pnp-live-hud-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .fa-pnp-live-mini-btn {
+        appearance: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 5px 10px;
+        border-radius: 8px;
+        border: 1px solid #bccac0;
+        background: #ffffff;
+        color: #131b2e;
+        text-decoration: none;
+        cursor: pointer;
+        min-height: 32px;
+      }
+      html[data-theme="dark"] .fa-pnp-live-mini-btn {
+        background: rgba(30, 41, 59, 0.9);
+        color: #f8fafc;
+        border-color: rgba(148, 163, 184, 0.3);
+      }
+      .fa-pnp-live-mini-btn.is-wa {
+        background: #006948;
+        color: #ffffff;
+        border-color: #005137;
+      }
+      .fa-pnp-remote-locked {
+        opacity: 0.72;
+      }
+      .fa-pnp-remote-locked input,
+      .fa-pnp-remote-locked button {
+        cursor: not-allowed !important;
+      }
+      .fa-pnp-live-turn-banner {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 7px 12px;
+        border-radius: 10px;
+        margin-bottom: 8px;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        background: #f1f5f9;
+        color: #334155;
+        border: 1px solid #cbd5e1;
+      }
+      html[data-theme="dark"] .fa-pnp-live-turn-banner {
+        background: rgba(30, 41, 59, 0.78);
+        color: #cbd5e1;
+        border-color: rgba(148, 163, 184, 0.25);
+      }
+      .fa-pnp-live-turn-banner.is-your-turn {
+        background: rgba(113, 46, 221, 0.1);
+        color: #5b00c5;
+        border-color: rgba(113, 46, 221, 0.35);
+      }
+      html[data-theme="dark"] .fa-pnp-live-turn-banner.is-your-turn {
+        background: rgba(183, 109, 255, 0.18);
+        color: #e9d5ff;
+        border-color: rgba(183, 109, 255, 0.45);
+      }
+      .fa-pnp-live-turn-banner.is-your-turn.is-seat-1 {
+        background: rgba(0, 105, 72, 0.12);
+        color: #005137;
+        border-color: rgba(0, 105, 72, 0.35);
+      }
+      html[data-theme="dark"] .fa-pnp-live-turn-banner.is-your-turn.is-seat-1 {
+        background: rgba(78, 222, 163, 0.16);
+        color: #a7f3d0;
+        border-color: rgba(78, 222, 163, 0.45);
+      }
     `;
     (document.head || document.documentElement).appendChild(style);
   }
@@ -1918,10 +2411,900 @@
   let shotClockInterval = null;
   let visibilityHandler = null;
   let dialogChangeHandler = null;
+  let liveRoomState = null;
+  let isReplayingRemoteMove = false;
+  let pendingReplayResolve = null;
+
+  function isLiveRoomActive() {
+    return Boolean(liveRoomState && liveRoomState.code);
+  }
+
+  function isLocalPlayersTurn() {
+    if (!isLiveRoomActive()) return true;
+    if (!matchState || matchState.ended) return false;
+    if (liveRoomState.status !== 'active') return false;
+    if (liveRoomState.submitInFlight) return false;
+    return Number(matchState.activeIndex) === Number(liveRoomState.seatIndex);
+  }
+
+  function getLiveParticipantId() {
+    if (typeof global.FootyUI?.getOpenChallengeParticipantId === 'function') {
+      try {
+        const uiPid = global.FootyUI.getOpenChallengeParticipantId();
+        if (typeof uiPid === 'string' && /^[a-zA-Z0-9_-]{6,64}$/.test(uiPid)) {
+          return uiPid;
+        }
+      } catch (_) {}
+    }
+    try {
+      const existing = global.localStorage?.getItem(LIVE_ROOM_PARTICIPANT_KEY);
+      if (existing && /^[a-zA-Z0-9_-]{6,64}$/.test(existing)) return existing;
+    } catch (_) {}
+    if (_fallbackLiveParticipantId) return _fallbackLiveParticipantId;
+    const generated =
+      'p_' +
+      (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID().replace(/-/g, '').slice(0, 16)
+        : Math.random().toString(36).slice(2, 10) + Date.now().toString(36));
+    try {
+      global.localStorage?.setItem(LIVE_ROOM_PARTICIPANT_KEY, generated);
+    } catch (_) {
+      _fallbackLiveParticipantId = generated;
+    }
+    return generated;
+  }
+
+  function normalizeRoomCode(raw) {
+    const cleaned = String(raw || '')
+      .toUpperCase()
+      .replace(/[\s-]+/g, '')
+      .trim();
+    if (cleaned.length !== 6) return '';
+    for (let i = 0; i < cleaned.length; i++) {
+      if (LIVE_ROOM_CODE_ALPHABET.indexOf(cleaned[i]) === -1) return '';
+    }
+    return cleaned;
+  }
+
+  function formatRoomCode(code) {
+    const norm = normalizeRoomCode(code);
+    if (!norm) return String(code || '').toUpperCase();
+    return `${norm.slice(0, 3)}-${norm.slice(3)}`;
+  }
+
+  function getLiveRoomApiUrl() {
+    if (typeof global.__FA_LIVE_ROOM_API_URL === 'string' && global.__FA_LIVE_ROOM_API_URL.trim()) {
+      return global.__FA_LIVE_ROOM_API_URL.trim();
+    }
+    if (
+      typeof global.__FA_OPEN_CHALLENGE_API_URL === 'string' &&
+      global.__FA_OPEN_CHALLENGE_API_URL.trim()
+    ) {
+      return global.__FA_OPEN_CHALLENGE_API_URL.trim();
+    }
+    if (
+      typeof global.FootyUI?.FEEDBACK_WEBHOOK_URL === 'string' &&
+      global.FootyUI.FEEDBACK_WEBHOOK_URL.trim()
+    ) {
+      return global.FootyUI.FEEDBACK_WEBHOOK_URL.trim();
+    }
+    return LIVE_ROOM_DEFAULT_API_URL;
+  }
+
+  function buildLiveRoomUrl(code, gameId) {
+    const norm = normalizeRoomCode(code);
+    const gid = gameId || matchState?.gameId || activeAdapter?.gameId || 'top_transfers';
+    const loc = global.location;
+    if (loc && loc.href) {
+      try {
+        const parsed = new URL(loc.href);
+        if (gameId && !parsed.pathname.includes(`${gid}.html`)) {
+          const lang = getLang();
+          const prefix = lang === 'es' ? '/es/games/' : lang === 'pt' ? '/pt/games/' : '/games/';
+          parsed.pathname = `${prefix}${gid}.html`;
+        }
+        parsed.searchParams.delete('mode');
+        parsed.searchParams.set('room', norm);
+        parsed.hash = '';
+        return parsed.toString();
+      } catch (_) {}
+    }
+    const lang = getLang();
+    const prefix = lang === 'es' ? '/es/games/' : lang === 'pt' ? '/pt/games/' : '/games/';
+    return `https://playmaker.best${prefix}${gid}.html?room=${encodeURIComponent(norm)}`;
+  }
+
+  function updateUrlWithRoomCode(code) {
+    if (typeof global.history?.replaceState !== 'function' || !global.location) return;
+    try {
+      const parsed = new URL(global.location.href);
+      if (code) {
+        parsed.searchParams.delete('mode');
+        parsed.searchParams.set('room', normalizeRoomCode(code));
+      } else {
+        parsed.searchParams.delete('room');
+      }
+      global.history.replaceState(null, '', parsed.toString());
+    } catch (_) {}
+  }
+
+  async function liveApiRequest(url, opts) {
+    if (typeof global.FootyUI?.fetchGasJson === 'function') {
+      return global.FootyUI.fetchGasJson(url, opts);
+    }
+    const fetchFn = global.fetch;
+    if (typeof fetchFn !== 'function') {
+      return { ok: false, status: 0, code: 'fetch_unavailable', message: 'Fetch unavailable' };
+    }
+    try {
+      const init = { method: opts?.method || 'GET' };
+      if (init.method === 'POST' && opts?.body !== undefined) {
+        init.headers = { 'Content-Type': 'text/plain;charset=utf-8' };
+        init.body = typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body);
+      }
+      const res = await fetchFn(url, init);
+      if (!res || !res.ok) {
+        return { ok: false, status: Number(res?.status) || 0, code: 'http_error' };
+      }
+      const text =
+        typeof res.text === 'function' ? await res.text() : JSON.stringify(await res.json());
+      const data = JSON.parse(text);
+      return { ok: true, status: Number(res.status) || 200, data };
+    } catch (err) {
+      return {
+        ok: false,
+        status: 0,
+        code: 'network_error',
+        message: err?.message || 'Network error',
+      };
+    }
+  }
+
+  async function liveApiPost(payload) {
+    return liveApiRequest(getLiveRoomApiUrl(), {
+      method: 'POST',
+      body: payload,
+      timeoutMs: 10000,
+      maxRetries: 1,
+    });
+  }
+
+  async function liveApiGet(params) {
+    const qs = Object.keys(params || {})
+      .filter((k) => params[k] !== undefined && params[k] !== null && params[k] !== '')
+      .map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(String(params[k]))}`)
+      .join('&');
+    return liveApiRequest(`${getLiveRoomApiUrl()}?${qs}`, {
+      method: 'GET',
+      timeoutMs: 8000,
+      maxRetries: 0,
+    });
+  }
+
+  function getGameDisplayName(gameId) {
+    const lang = getLang();
+    const found = SUPPORTED_GAMES.find((g) => g.id === gameId);
+    return found ? found[lang] || found.en : gameId;
+  }
+
+  function syncRemoteControlLocks() {
+    if (typeof document === 'undefined') return;
+    const isRemote = isLiveRoomActive();
+    const unlocked = !isRemote || isLocalPlayersTurn();
+    const activePlayer = getActivePlayer();
+    const waitingPlaceholder =
+      isRemote && !unlocked && activePlayer ? t('liveWaitingFor', { name: activePlayer.name }) : '';
+
+    const guessPanel = document.getElementById('fa-guess-panel');
+    if (guessPanel) {
+      guessPanel.classList?.toggle?.('fa-pnp-remote-locked', isRemote && !unlocked);
+    }
+    const input = document.getElementById('guess-input');
+    if (input) {
+      if (isRemote) {
+        if (input.dataset && input.dataset.faOrigPlaceholder === undefined) {
+          input.dataset.faOrigPlaceholder = input.placeholder || '';
+        }
+        input.disabled = !unlocked;
+        if (!unlocked && waitingPlaceholder) {
+          input.placeholder = waitingPlaceholder;
+        } else if (input.dataset && input.dataset.faOrigPlaceholder !== undefined) {
+          input.placeholder = input.dataset.faOrigPlaceholder;
+        }
+      } else {
+        input.disabled = false;
+        if (input.dataset && input.dataset.faOrigPlaceholder !== undefined) {
+          input.placeholder = input.dataset.faOrigPlaceholder;
+          delete input.dataset.faOrigPlaceholder;
+        }
+      }
+    }
+    const submitBtn = document.getElementById('submit-btn');
+    if (submitBtn) submitBtn.disabled = isRemote ? !unlocked : false;
+
+    const btnMore = document.getElementById('btn-more');
+    const btnLess = document.getElementById('btn-less');
+    if (btnMore) btnMore.disabled = isRemote ? !unlocked : false;
+    if (btnLess) btnLess.disabled = isRemote ? !unlocked : false;
+
+    if (typeof document.querySelectorAll === 'function') {
+      const hintAndRevealBtns = document.querySelectorAll(
+        '[id^="hint-btn-"], [id^="reveal-btn-"], #hint-btn, #reveal-btn, [data-hint-btn], .fa-hint-btn'
+      );
+      hintAndRevealBtns.forEach((btn) => {
+        if (!btn) return;
+        if (isRemote && !unlocked) {
+          if (btn.dataset && btn.dataset.faRemotePrevDisabled === undefined) {
+            btn.dataset.faRemotePrevDisabled = btn.disabled ? 'true' : 'false';
+          }
+          btn.disabled = true;
+        } else if (btn.dataset && btn.dataset.faRemotePrevDisabled !== undefined) {
+          btn.disabled = btn.dataset.faRemotePrevDisabled === 'true';
+          delete btn.dataset.faRemotePrevDisabled;
+        }
+      });
+    }
+  }
+
+  function stopLivePolling() {
+    if (!liveRoomState) return;
+    if (liveRoomState.pollTimer !== null && typeof clearTimeout === 'function') {
+      clearTimeout(liveRoomState.pollTimer);
+    }
+    liveRoomState.pollTimer = null;
+    if (liveRoomState.pollVisibilityHandler && typeof document !== 'undefined') {
+      document.removeEventListener?.('visibilitychange', liveRoomState.pollVisibilityHandler);
+      liveRoomState.pollVisibilityHandler = null;
+    }
+  }
+
+  function shouldPollLiveRoom() {
+    if (!isLiveRoomActive()) return false;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return false;
+    if (liveRoomState.status === 'waiting') return true;
+    if (liveRoomState.status === 'ended') return false;
+    if (!isLocalPlayersTurn()) return true;
+    return false;
+  }
+
+  function scheduleLivePoll(delayMs) {
+    if (!isLiveRoomActive()) return;
+    if (liveRoomState.pollTimer !== null && typeof clearTimeout === 'function') {
+      clearTimeout(liveRoomState.pollTimer);
+      liveRoomState.pollTimer = null;
+    }
+    if (!shouldPollLiveRoom()) return;
+    const wait = Number.isFinite(delayMs)
+      ? delayMs
+      : liveRoomState.pollBackoffMs || LIVE_POLL_INTERVAL_MS;
+    if (typeof setTimeout === 'function') {
+      liveRoomState.pollTimer = setTimeout(() => {
+        if (liveRoomState) liveRoomState.pollTimer = null;
+        pollLiveRoomOnce();
+      }, wait);
+    }
+  }
+
+  function startLivePolling() {
+    if (!isLiveRoomActive()) return;
+    if (!liveRoomState.pollVisibilityHandler && typeof document !== 'undefined') {
+      liveRoomState.pollVisibilityHandler = () => {
+        if (!isLiveRoomActive()) return;
+        if (document.visibilityState === 'hidden') {
+          if (liveRoomState.pollTimer !== null && typeof clearTimeout === 'function') {
+            clearTimeout(liveRoomState.pollTimer);
+            liveRoomState.pollTimer = null;
+          }
+        } else if (shouldPollLiveRoom()) {
+          pollLiveRoomOnce();
+        }
+      };
+      document.addEventListener?.('visibilitychange', liveRoomState.pollVisibilityHandler);
+    }
+    scheduleLivePoll(LIVE_POLL_INTERVAL_MS);
+  }
+
+  async function pollLiveRoomOnce() {
+    if (!isLiveRoomActive() || liveRoomState.pollInFlight) return null;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return null;
+    liveRoomState.pollInFlight = true;
+    try {
+      const res = await liveApiGet({
+        action: 'get_live_room',
+        code: liveRoomState.code,
+        participantId: getLiveParticipantId(),
+      });
+      if (!isLiveRoomActive()) return null;
+      if (!res.ok || !res.data || res.data.status === 'error' || res.data.code === 'rate_limited') {
+        const nextBackoff = Math.min(
+          LIVE_POLL_MAX_BACKOFF_MS,
+          Math.max(
+            LIVE_POLL_INTERVAL_MS * 2,
+            (liveRoomState.pollBackoffMs || LIVE_POLL_INTERVAL_MS) * 2
+          )
+        );
+        liveRoomState.pollBackoffMs = nextBackoff;
+        liveRoomState.connectionState = 'reconnecting';
+        updateLiveHudStatusText();
+        scheduleLivePoll(nextBackoff);
+        return null;
+      }
+      if (res.data.status === 'not_found') {
+        stopLivePolling();
+        toastInfo(t('liveRoomNotFound'));
+        return null;
+      }
+      liveRoomState.pollBackoffMs = LIVE_POLL_INTERVAL_MS;
+      liveRoomState.connectionState = 'connected';
+      const room = res.data.room;
+      if (room) {
+        await applyRemoteRoomSnapshot(room, { fromPoll: true });
+      }
+      scheduleLivePoll(LIVE_POLL_INTERVAL_MS);
+      return room || null;
+    } finally {
+      if (liveRoomState) liveRoomState.pollInFlight = false;
+    }
+  }
+
+  function updateLiveHudStatusText() {
+    if (typeof document === 'undefined' || !isLiveRoomActive()) return;
+    const el = document.getElementById('fa-pnp-live-hud-sync');
+    if (!el) return;
+    if (liveRoomState.connectionState === 'reconnecting') {
+      el.textContent = t('liveStatusReconnecting');
+    } else if (liveRoomState.submitInFlight) {
+      el.textContent = t('liveStatusSyncing');
+    } else if (liveRoomState.status === 'waiting') {
+      el.textContent = t('liveStatusWaiting');
+    } else if (liveRoomState.status === 'ended') {
+      el.textContent = t('liveStatusEnded');
+    } else {
+      el.textContent = t('liveStatusActive');
+    }
+  }
+
+  async function replaySingleRemoteMove(move) {
+    if (!move || typeof document === 'undefined') return;
+    if (move.kind !== 'guess' && move.kind !== 'reveal') return;
+    const guessText = String(move.guessText || '').trim();
+    if (!guessText) return;
+    if (
+      move.kind === 'guess' &&
+      !move.isCorrect &&
+      matchState?.gameId !== 'club_connect' &&
+      matchState?.gameId !== 'more_or_less'
+    ) {
+      return;
+    }
+
+    isReplayingRemoteMove = true;
+    if (matchState) matchState.activeIndex = Number(move.playerIndex) || 0;
+    try {
+      const donePromise = new Promise((resolve) => {
+        pendingReplayResolve = resolve;
+        if (typeof setTimeout === 'function') {
+          setTimeout(() => {
+            if (pendingReplayResolve === resolve) {
+              pendingReplayResolve = null;
+              resolve();
+            }
+          }, 450);
+        } else {
+          pendingReplayResolve = null;
+          resolve();
+        }
+      });
+
+      if (matchState?.gameId === 'more_or_less') {
+        const btnId = guessText.toLowerCase() === 'less' ? 'btn-less' : 'btn-more';
+        const btn = document.getElementById(btnId);
+        if (btn) {
+          const prevDis = btn.disabled;
+          btn.disabled = false;
+          btn.click();
+          btn.disabled = prevDis;
+        }
+      } else {
+        const input = document.getElementById('guess-input');
+        const submitBtn = document.getElementById('submit-btn');
+        if (input && submitBtn) {
+          const prevInDis = input.disabled;
+          const prevBtnDis = submitBtn.disabled;
+          input.disabled = false;
+          submitBtn.disabled = false;
+          input.value = guessText;
+          submitBtn.click();
+          input.disabled = prevInDis;
+          submitBtn.disabled = prevBtnDis;
+        }
+      }
+      await donePromise;
+    } finally {
+      isReplayingRemoteMove = false;
+      pendingReplayResolve = null;
+    }
+  }
+
+  async function ensurePuzzleLoadedForRoom(room) {
+    if (!room || !activeAdapter) return null;
+    const packSlug = String(room.packSlug || '').trim();
+    const packIndex = Number(room.packIndex) || 0;
+    if (packSlug) {
+      try {
+        return await loadLeaguePackPuzzle(packSlug, activeAdapter.gameId, packIndex);
+      } catch (_) {
+        toastInfo(t('packLoadErr'));
+        return null;
+      }
+    }
+    return null;
+  }
+
+  async function applyRemoteRoomSnapshot(room, opts) {
+    if (!room || !isLiveRoomActive()) return;
+    const prevStatus = liveRoomState.status;
+    const prevRound = matchState ? matchState.roundNumber : 0;
+    const prevVersion = Number(liveRoomState.turnVersion) || 0;
+    const incomingVersion = Number(room.turnVersion) || 0;
+
+    if (room.seatIndex >= 0) {
+      liveRoomState.seatIndex = room.seatIndex;
+    }
+    liveRoomState.status = room.status;
+    liveRoomState.roomSnapshot = room;
+
+    if (room.status === 'waiting') {
+      liveRoomState.turnVersion = incomingVersion;
+      updateLiveHudStatusText();
+      return;
+    }
+
+    // Waiting -> Active transition (Player 2 joined!)
+    if (prevStatus === 'waiting' && (room.status === 'active' || room.status === 'ended')) {
+      closeLiveWaitingLobby({ restoreFocus: false });
+      const p2Name = room.players?.[1]?.name || t('p2Default');
+      if (opts?.fromPoll) {
+        toastInfo(t('liveOpponentJoined', { name: p2Name }));
+      }
+      if (!matchState) {
+        const loaded = await ensurePuzzleLoadedForRoom(room);
+        startMatch({
+          p1Name: room.players?.[0]?.name || t('p1Default'),
+          p2Name,
+          livesPerPlayer: room.livesPerPlayer,
+          shotClockSeconds: room.shotClockSeconds,
+          packSlug: room.packSlug || '',
+          loadedPuzzle: loaded,
+          skipTrack: false,
+        });
+      }
+    }
+
+    // Rematch transition (roundNumber increased on remote)
+    if (matchState && Number(room.roundNumber) > prevRound) {
+      const loaded = await ensurePuzzleLoadedForRoom(room);
+      matchState.roundNumber = Number(room.roundNumber) || matchState.roundNumber + 1;
+      matchState.startingIndex = Number(room.startingIndex) || 0;
+      matchState.activeIndex = Number(room.activeIndex) || 0;
+      matchState.ended = false;
+      matchState.packSlug = room.packSlug || '';
+      matchState.packIndex = Number(room.packIndex) || 0;
+      matchState.packCount = Number(room.packCount) || 0;
+      matchState.puzzleNum = Number(room.puzzleNum) || matchState.puzzleNum;
+      matchState.puzzleLabel = room.puzzleLabel || matchState.puzzleLabel;
+      matchState.slotOwners = Object.create(null);
+      liveRoomState.lastAppliedVersion = 0;
+      closeResultModal({ restoreFocus: false });
+      restoreGuessPanelVisibility();
+      resetVarStateForMatch();
+      activeAdapter?.resetBoardForMatch?.(loaded ? loaded.puzzleData : null, {
+        puzzleNum: matchState.puzzleNum,
+        puzzleId: room.puzzleId || matchState.puzzleNum,
+        livesPerPlayer: room.livesPerPlayer,
+        isRematch: true,
+      });
+      if (opts?.fromPoll) {
+        toastInfo(t('liveRematchSynced', { r: matchState.roundNumber }));
+      }
+    }
+
+    if (!matchState) return;
+
+    // Replay any unseen moves onto this browser's board
+    const moves = Array.isArray(room.moves) ? room.moves : [];
+    const lastApplied = Number(liveRoomState.lastAppliedVersion) || 0;
+    const unseenMoves = moves.filter((m) => Number(m.version) > lastApplied);
+    for (const mv of unseenMoves) {
+      const isRemoteMove = Number(mv.playerIndex) !== Number(liveRoomState.seatIndex);
+      if (isRemoteMove || opts?.isRejoin) {
+        await replaySingleRemoteMove(mv);
+        if (opts?.fromPoll && isRemoteMove) {
+          if (mv.kind === 'timeout') {
+            toastInfo(t('timeoutToast', { name: mv.playerName || '' }));
+          } else if (mv.kind === 'guess' && mv.guessText) {
+            toastInfo(
+              t(mv.isCorrect ? 'liveCorrectGuessToast' : 'liveWrongGuessToast', {
+                name: mv.playerName || '',
+                guess: mv.guessText,
+              })
+            );
+          }
+        }
+      }
+      liveRoomState.lastAppliedVersion = Math.max(
+        Number(liveRoomState.lastAppliedVersion) || 0,
+        Number(mv.version) || 0
+      );
+    }
+
+    // Authoritative state reconciliation from server snapshot
+    liveRoomState.turnVersion = incomingVersion;
+    matchState.activeIndex = Number(room.activeIndex) || 0;
+    matchState.roundNumber = Number(room.roundNumber) || matchState.roundNumber;
+    matchState.startingIndex = Number(room.startingIndex) || 0;
+    if (room.series) {
+      matchState.series = {
+        p1Wins: Number(room.series.p1Wins) || 0,
+        p2Wins: Number(room.series.p2Wins) || 0,
+        draws: Number(room.series.draws) || 0,
+      };
+    }
+    if (Array.isArray(room.players)) {
+      for (let i = 0; i < 2; i++) {
+        const rp = room.players[i];
+        if (rp && matchState.players[i]) {
+          matchState.players[i].name = rp.name || matchState.players[i].name;
+          matchState.players[i].score = Number(rp.score) || 0;
+          matchState.players[i].lives = Number(rp.lives) || 0;
+          matchState.players[i].maxLives = Number(rp.maxLives) || matchState.livesPerPlayer;
+          matchState.players[i].hintsUsed = Number(rp.hintsUsed) || 0;
+          matchState.players[i].maxHints = Number(rp.maxHints) || HINTS_PER_PLAYER_PER_ROUND;
+        }
+      }
+    }
+    matchState.slotOwners = Object.create(null);
+    if (room.slotOwners && typeof room.slotOwners === 'object') {
+      Object.keys(room.slotOwners).forEach((sid) => {
+        const owner = room.slotOwners[sid];
+        if (owner) {
+          matchState.slotOwners[String(sid)] = owner;
+          activeAdapter?.tagSlot?.(isNaN(Number(sid)) ? sid : Number(sid), owner);
+        }
+      });
+    }
+
+    if (room.status === 'ended' && !matchState.ended) {
+      stopLivePolling();
+      onMatchEnd({ reason: room.endReason || 'completed', fromRemote: true });
+      return;
+    }
+
+    if (incomingVersion !== prevVersion || opts?.forceRender) {
+      matchState.turnTimeRemaining = matchState.shotClockSeconds || 0;
+      renderHud();
+      syncRemoteControlLocks();
+      if (isLocalPlayersTurn()) {
+        startTurnTimer();
+        focusMatchControl();
+      } else {
+        clearTurnTimer(false);
+        startLivePolling();
+      }
+    } else {
+      syncRemoteControlLocks();
+    }
+  }
+
+  async function submitLiveTurnToServer(turnPayload) {
+    if (!isLiveRoomActive() || !matchState) return null;
+    liveRoomState.submitInFlight = true;
+    clearTurnTimer(false);
+    updateLiveHudStatusText();
+    syncRemoteControlLocks();
+    try {
+      const res = await liveApiPost({
+        type: 'submit_live_turn',
+        code: liveRoomState.code,
+        participantId: getLiveParticipantId(),
+        expectedTurnVersion: Number(liveRoomState.turnVersion) || 0,
+        ...turnPayload,
+      });
+      if (!isLiveRoomActive()) return null;
+      if (!res.ok || !res.data) {
+        toastInfo(t('liveNetworkErr'));
+        liveRoomState.connectionState = 'reconnecting';
+        startLivePolling();
+        return null;
+      }
+      if (res.data.status === 'conflict' && res.data.room) {
+        toastInfo(t('liveTurnConflict'));
+        await applyRemoteRoomSnapshot(res.data.room, { forceRender: true });
+        return res.data;
+      }
+      if (res.data.status === 'success' && res.data.room) {
+        liveRoomState.lastAppliedVersion =
+          Number(res.data.room.turnVersion) || liveRoomState.lastAppliedVersion;
+        await applyRemoteRoomSnapshot(res.data.room, { forceRender: true });
+        return res.data;
+      }
+      return res.data;
+    } finally {
+      if (liveRoomState) {
+        liveRoomState.submitInFlight = false;
+        updateLiveHudStatusText();
+        syncRemoteControlLocks();
+      }
+    }
+  }
+
+  function closeLiveWaitingLobby(opts) {
+    closeModal('live-lobby', opts);
+  }
+
+  function openLiveWaitingLobby(room) {
+    if (typeof document === 'undefined' || !room) return;
+    injectStyles();
+    closeSetupModal({ restoreFocus: false });
+    closeLiveWaitingLobby({ restoreFocus: false });
+
+    const backdrop = createModalBackdrop('fa-pnp-live-lobby-modal', 'fa-pnp-live-lobby-title');
+    const formattedCode = formatRoomCode(room.code);
+    const shareUrl = buildLiveRoomUrl(room.code, room.gameId);
+    const gameName = getGameDisplayName(room.gameId);
+    const waText = t('liveWhatsappShare', { game: gameName, code: formattedCode, url: shareUrl });
+    const waUrl = `https://wa.me/?text=${encodeURIComponent(waText)}`;
+    const clockLabel =
+      room.shotClockSeconds > 0
+        ? t('shotClockSec', { n: room.shotClockSeconds })
+        : t('shotClockOff');
+
+    backdrop.innerHTML = `
+      <div class="fa-pnp-dialog">
+        <div class="fa-pnp-dialog-header" style="text-align:left;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <h2 id="fa-pnp-live-lobby-title" class="fa-pnp-dialog-title" style="margin:0;">${te('liveTitle')}</h2>
+            <span class="fa-pnp-live-badge"><span class="fa-pnp-live-badge-dot" aria-hidden="true"></span>${te('liveBadge')}</span>
+          </div>
+          <p class="fa-pnp-dialog-subtitle" style="margin-top:6px;">${te('liveSubtitle')}</p>
+        </div>
+        <div class="fa-pnp-live-code-box">
+          <span class="fa-pnp-live-code-label">${te('roomCodeLabel')}</span>
+          <div class="fa-pnp-live-code-value" id="fa-pnp-live-code-display">${escapeHtml(formattedCode)}</div>
+        </div>
+        <div class="fa-pnp-live-share-row">
+          <button type="button" id="fa-pnp-live-copy-btn" class="fa-pnp-live-copy-btn">📋 <span id="fa-pnp-live-copy-text">${te('copyLinkBtn')}</span></button>
+          <a id="fa-pnp-live-wa-btn" class="fa-pnp-live-wa-btn" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer">💬 ${te('whatsappBtn')}</a>
+        </div>
+        <div class="fa-pnp-live-settings">
+          <div class="fa-pnp-live-setting-row"><span>${te('liveModeLabel')}</span><strong>${escapeHtml(gameName)}</strong></div>
+          <div class="fa-pnp-live-setting-row"><span>${te('liveLivesLabel')}</span><strong>${room.livesPerPlayer}</strong></div>
+          <div class="fa-pnp-live-setting-row"><span>${te('liveShotClockLabel')}</span><strong>${escapeHtml(clockLabel)}</strong></div>
+        </div>
+        <div class="fa-pnp-live-status-bar" role="status" aria-live="polite">
+          <span class="fa-pnp-live-badge-dot" aria-hidden="true"></span>
+          <span id="fa-pnp-live-lobby-status">${te('liveStatusWaiting')}</span>
+        </div>
+        <div class="fa-pnp-live-join-section">
+          <label class="fa-pnp-label" for="fa-pnp-lobby-join-input">${te('joinCodeLabel')}</label>
+          <form id="fa-pnp-lobby-join-form" class="fa-pnp-live-join-row">
+            <input id="fa-pnp-lobby-join-input" class="fa-pnp-input" type="text" maxlength="7" placeholder="${te('joinCodePlaceholder')}" autocomplete="off" />
+            <button type="submit" id="fa-pnp-lobby-join-btn" class="fa-pnp-live-copy-btn" style="padding:8px 14px;">${te('joinRoomBtn')}</button>
+          </form>
+          <div id="fa-pnp-lobby-join-err" class="fa-pnp-live-error" style="display:none;" role="alert"></div>
+        </div>
+        <div class="fa-pnp-dialog-actions" style="margin-top:14px;">
+          <button type="button" id="fa-pnp-live-cancel-btn" class="fa-pnp-btn-secondary">${te('liveLeaveRoom')}</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(backdrop);
+
+    const copyBtn = document.getElementById('fa-pnp-live-copy-btn');
+    const copyText = document.getElementById('fa-pnp-live-copy-text');
+    copyBtn?.addEventListener('click', () => {
+      if (global.navigator?.clipboard?.writeText) {
+        global.navigator.clipboard.writeText(shareUrl).catch(() => {});
+      }
+      if (copyText) {
+        copyText.textContent = t('copiedBtn');
+        setTimeout(() => {
+          if (copyText) copyText.textContent = t('copyLinkBtn');
+        }, 1600);
+      }
+    });
+
+    document.getElementById('fa-pnp-lobby-join-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('fa-pnp-lobby-join-input');
+      const errEl = document.getElementById('fa-pnp-lobby-join-err');
+      const nextCode = normalizeRoomCode(inp?.value);
+      if (!nextCode) {
+        if (errEl) {
+          errEl.textContent = t('liveInvalidCode');
+          errEl.style.display = 'block';
+        }
+        return;
+      }
+      if (errEl) errEl.style.display = 'none';
+      const hostName = room.players?.[0]?.name || t('p1Default');
+      const joinRes = await joinLiveRoom(nextCode, { playerName: hostName });
+      if (joinRes?.error && errEl) {
+        errEl.textContent = joinRes.error;
+        errEl.style.display = 'block';
+      }
+    });
+
+    document.getElementById('fa-pnp-live-cancel-btn')?.addEventListener('click', () => {
+      exitToSolo();
+    });
+
+    openModalDialog('live-lobby', backdrop, copyBtn, null);
+  }
+
+  async function createLiveRoom(opts) {
+    if (!activeAdapter) return { error: 'No active game adapter' };
+    const cfg = opts || {};
+    const playerName = sanitizePlayerName(cfg.playerName, t('p1Default'));
+    const livesPerPlayer = Math.max(
+      1,
+      Number(cfg.livesPerPlayer) || activeAdapter.initialLives || 5
+    );
+    const shotClockSeconds = SHOT_CLOCK_OPTIONS.includes(Number(cfg.shotClockSeconds))
+      ? Number(cfg.shotClockSeconds)
+      : 0;
+    const packSlug = String(cfg.packSlug || '').trim();
+    const activeLeague = getActiveLeagueSession(activeAdapter.gameId);
+    let loaded = cfg.loadedPuzzle || null;
+    if (!loaded && packSlug) {
+      const startIdx =
+        activeLeague &&
+        packSlug === activeLeague.slug &&
+        Number.isFinite(Number(activeLeague.index))
+          ? Number(activeLeague.index)
+          : 0;
+      try {
+        loaded = await loadLeaguePackPuzzle(packSlug, activeAdapter.gameId, startIdx);
+      } catch (_) {
+        toastInfo(t('packLoadErr'));
+      }
+    }
+    const initialPuzzleNum = Number(activeAdapter.getPuzzleNum?.()) || 1;
+    const puzzleNum =
+      loaded?.meta?.puzzleNum || Number(activeLeague?.puzzleNum) || initialPuzzleNum;
+    const puzzleId = loaded?.meta?.puzzleId ?? activeLeague?.puzzleId ?? puzzleNum;
+    const packIndex = loaded ? Number(loaded.meta?.packIndex) || 0 : 0;
+    const packCount = loaded ? Number(loaded.meta?.packCount) || 0 : 0;
+    const puzzleLabel = loaded?.meta?.label || `${t('dailyPuzzle')} #${puzzleNum}`;
+
+    const res = await liveApiPost({
+      type: 'create_live_room',
+      participantId: getLiveParticipantId(),
+      playerName,
+      gameId: activeAdapter.gameId,
+      livesPerPlayer,
+      shotClockSeconds,
+      packSlug: loaded ? packSlug : '',
+      packIndex,
+      packCount,
+      puzzleNum,
+      puzzleId: String(puzzleId),
+      puzzleLabel,
+    });
+    if (!res.ok || !res.data || res.data.status !== 'success' || !res.data.room) {
+      return { error: res.data?.message || t('liveNetworkErr') };
+    }
+
+    const room = res.data.room;
+    stopLivePolling();
+    liveRoomState = {
+      code: room.code,
+      seatIndex: 0,
+      turnVersion: Number(room.turnVersion) || 0,
+      lastAppliedVersion: 0,
+      status: room.status,
+      submitInFlight: false,
+      pollInFlight: false,
+      pollTimer: null,
+      pollBackoffMs: LIVE_POLL_INTERVAL_MS,
+      pollVisibilityHandler: null,
+      connectionState: 'connected',
+      roomSnapshot: room,
+    };
+    updateUrlWithRoomCode(room.code);
+    openLiveWaitingLobby(room);
+    startLivePolling();
+    track('live_1v1_room_create', {
+      game_id: activeAdapter.gameId,
+      league_pack: room.packSlug || 'current',
+      lives_per_player: livesPerPlayer,
+      shot_clock_seconds: shotClockSeconds,
+    });
+    return { ok: true, room };
+  }
+
+  async function joinLiveRoom(rawCode, opts) {
+    const code = normalizeRoomCode(rawCode);
+    if (!code) return { error: t('liveInvalidCode') };
+    const cfg = opts || {};
+    const playerName = sanitizePlayerName(cfg.playerName, t('p2Default'));
+
+    const res = await liveApiPost({
+      type: 'join_live_room',
+      code,
+      participantId: getLiveParticipantId(),
+      playerName,
+    });
+    if (!res.ok || !res.data) {
+      return { error: t('liveNetworkErr') };
+    }
+    if (res.data.status === 'not_found' || res.data.code === 'room_not_found') {
+      return { error: t('liveRoomNotFound') };
+    }
+    if (res.data.code === 'room_full') {
+      return { error: t('liveRoomFull') };
+    }
+    if (res.data.status !== 'success' || !res.data.room) {
+      return { error: res.data.message || t('liveNetworkErr') };
+    }
+
+    const room = res.data.room;
+    if (activeAdapter && room.gameId && room.gameId !== activeAdapter.gameId) {
+      const targetUrl = buildLiveRoomUrl(room.code, room.gameId);
+      if (global.location) {
+        if (typeof global.location.assign === 'function') global.location.assign(targetUrl);
+        else global.location.href = targetUrl;
+      }
+      return { ok: true, redirected: true, room };
+    }
+
+    stopLivePolling();
+    liveRoomState = {
+      code: room.code,
+      seatIndex: Number.isInteger(res.data.seatIndex) ? res.data.seatIndex : room.seatIndex,
+      turnVersion: Number(room.turnVersion) || 0,
+      lastAppliedVersion: 0,
+      status: room.status,
+      submitInFlight: false,
+      pollInFlight: false,
+      pollTimer: null,
+      pollBackoffMs: LIVE_POLL_INTERVAL_MS,
+      pollVisibilityHandler: null,
+      connectionState: 'connected',
+      roomSnapshot: room,
+    };
+    updateUrlWithRoomCode(room.code);
+    closeSetupModal({ restoreFocus: false });
+    closeLiveWaitingLobby({ restoreFocus: false });
+
+    if (room.status === 'waiting') {
+      openLiveWaitingLobby(room);
+      startLivePolling();
+      return { ok: true, room };
+    }
+
+    const loaded = await ensurePuzzleLoadedForRoom(room);
+    startMatch({
+      p1Name: room.players?.[0]?.name || t('p1Default'),
+      p2Name: room.players?.[1]?.name || t('p2Default'),
+      livesPerPlayer: room.livesPerPlayer,
+      shotClockSeconds: room.shotClockSeconds,
+      packSlug: room.packSlug || '',
+      loadedPuzzle: loaded,
+    });
+    await applyRemoteRoomSnapshot(room, { isRejoin: true, forceRender: true });
+    toastInfo(t('liveRoomJoined', { code: formatRoomCode(room.code) }));
+    track('live_1v1_room_join', {
+      game_id: room.gameId,
+      extraDetails: `seat:${liveRoomState.seatIndex}`,
+    });
+    return { ok: true, room };
+  }
 
   const NON_MODAL_OVERLAY_IDS = new Set(['fa-toast-container', 'fa-cookie-consent-banner']);
   const LEGACY_MODAL_IDS = [
     'fa-pnp-setup-modal',
+    'fa-pnp-live-lobby-modal',
     'fa-pnp-result-modal',
     'how-to-play-modal',
     'result-modal',
@@ -1994,6 +3377,7 @@
 
   function isTimerPaused() {
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return true;
+    if (isLiveRoomActive() && (liveRoomState.submitInFlight || !isLocalPlayersTurn())) return true;
     return isAnyModalOpen();
   }
 
@@ -2041,6 +3425,14 @@
   function onTurnTimeout() {
     clearTurnTimer(false);
     if (!isActive() || matchState.ended) return;
+    if (isLiveRoomActive()) {
+      if (!isLocalPlayersTurn()) return;
+      const activePlayer = matchState.players[matchState.activeIndex];
+      global.FootyUI?.playSfx?.('wrong');
+      if (activePlayer) toastInfo(t('timeoutToast', { name: activePlayer.name }));
+      submitLiveTurnToServer({ kind: 'timeout' });
+      return;
+    }
     const activePlayer = matchState.players[matchState.activeIndex];
     if (!activePlayer) return;
     activePlayer.lives = Math.max(0, activePlayer.lives - 1);
@@ -2241,12 +3633,16 @@
   function canUseHint(playerIndex) {
     if (!isActive()) return true;
     if (matchState.ended) return false;
+    if (isLiveRoomActive() && !isLocalPlayersTurn()) return false;
     return getHintsRemaining(playerIndex) > 0;
   }
 
   function consumeHint(opts) {
     if (!isActive()) return { allowed: true, pnp: false };
     if (matchState.ended) return { allowed: false, remaining: 0, pnp: true };
+    if (isLiveRoomActive() && !isLocalPlayersTurn()) {
+      return { allowed: false, remaining: getHintsRemaining(), pnp: true };
+    }
     const activePlayer = matchState.players[matchState.activeIndex];
     if (!activePlayer) return { allowed: false, remaining: 0, pnp: true };
     const max = Number.isFinite(activePlayer.maxHints)
@@ -2259,6 +3655,9 @@
     } else {
       activePlayer.hintsUsed = used + 1;
       renderHud();
+      if (isLiveRoomActive() && !isReplayingRemoteMove) {
+        submitLiveTurnToServer({ kind: 'hint' });
+      }
     }
     const nextUsed = allowed ? activePlayer.hintsUsed : used;
     return {
@@ -2294,6 +3693,9 @@
   function getTurnPillText(player, isTurn) {
     if (player.lives <= 0) return t('out');
     if (!isTurn) return t('waiting');
+    if (isLiveRoomActive() && Number(player.index) === Number(liveRoomState.seatIndex)) {
+      return t('liveYourTurn');
+    }
     const lang = getLang();
     return lang === 'es' || lang === 'pt'
       ? `${t('turnPrefix')}${player.name.toUpperCase()}`
@@ -2405,7 +3807,47 @@
     const endBtnClass = isEnded ? 'fa-pnp-link-btn is-view-results' : 'fa-pnp-link-btn';
     const endBtnLabel = t(isEnded ? 'viewResults' : 'endMatch');
 
+    const buildLiveHudStripHtml = () => {
+      if (!isLiveRoomActive()) return '';
+      const formattedCode = formatRoomCode(liveRoomState.code);
+      const shareUrl = buildLiveRoomUrl(liveRoomState.code, matchState.gameId);
+      const gameName = getGameDisplayName(matchState.gameId);
+      const waText = t('liveWhatsappShare', { game: gameName, code: formattedCode, url: shareUrl });
+      const waUrl = `https://wa.me/?text=${encodeURIComponent(waText)}`;
+      const syncLabel =
+        liveRoomState.connectionState === 'reconnecting'
+          ? t('liveStatusReconnecting')
+          : liveRoomState.submitInFlight
+            ? t('liveStatusSyncing')
+            : matchState.ended
+              ? t('liveStatusEnded')
+              : t('liveStatusActive');
+      const myTurn = isLocalPlayersTurn();
+      const activePlayer = getActivePlayer();
+      const bannerText = matchState.ended
+        ? t('liveStatusEnded')
+        : myTurn
+          ? `${t('liveYourTurn')} · ${activePlayer?.name || ''}`
+          : t('liveWaitingFor', { name: activePlayer?.name || '' });
+      const bannerCls = `fa-pnp-live-turn-banner${myTurn && !matchState.ended ? ` is-your-turn is-seat-${liveRoomState.seatIndex}` : ''}`;
+      return `
+      <div class="fa-pnp-live-hud-strip" id="fa-pnp-live-hud-strip">
+        <div class="fa-pnp-live-hud-left">
+          <span class="fa-pnp-live-badge"><span class="fa-pnp-live-badge-dot" aria-hidden="true"></span>${te('liveBadge')}</span>
+          <span class="fa-pnp-live-hud-code" id="fa-pnp-live-hud-code">${escapeHtml(formattedCode)}</span>
+          <span class="fa-pnp-live-hud-sync" id="fa-pnp-live-hud-sync">${escapeHtml(syncLabel)}</span>
+        </div>
+        <div class="fa-pnp-live-hud-actions">
+          <button type="button" id="fa-pnp-live-hud-copy" class="fa-pnp-live-mini-btn">${te('copyLinkBtn')}</button>
+          <a id="fa-pnp-live-hud-wa" class="fa-pnp-live-mini-btn is-wa" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer">${te('whatsappBtn')}</a>
+        </div>
+      </div>
+      <div class="${bannerCls}" id="fa-pnp-live-turn-banner" role="status" aria-live="polite">${escapeHtml(bannerText)}</div>
+    `;
+    };
+
     const buildHudHtml = () => `
+      <div id="fa-pnp-live-hud-slot">${buildLiveHudStripHtml()}</div>
       <div class="fa-pnp-meta-bar">
         <div class="fa-pnp-meta-left">
           <span class="fa-pnp-pack-pill" id="fa-pnp-pack-badge">
@@ -2416,16 +3858,39 @@
         </div>
         <div class="fa-pnp-meta-actions">
           <button type="button" id="fa-pnp-end-btn" class="${endBtnClass}" data-pnp-action="${endBtnAction}">${escapeHtml(endBtnLabel)}</button>
-          <button type="button" id="fa-pnp-exit-btn" class="fa-pnp-link-btn">${te('soloExit')}</button>
+          <button type="button" id="fa-pnp-exit-btn" class="fa-pnp-link-btn">${te(isLiveRoomActive() ? 'liveLeaveRoom' : 'soloExit')}</button>
         </div>
       </div>
       <span id="fa-pnp-timer-sr" class="fa-pnp-sr-only" aria-live="polite" aria-atomic="true"></span>
       <div class="fa-pnp-board">${players.map(buildTileHtml).join('')}</div>
     `;
 
+    const bindLiveHudCopy = () => {
+      if (!isLiveRoomActive()) return;
+      const copyBtn = q('#fa-pnp-live-hud-copy');
+      if (copyBtn && !copyBtn._faBound) {
+        copyBtn._faBound = true;
+        copyBtn.addEventListener('click', () => {
+          const shareUrl = buildLiveRoomUrl(liveRoomState.code, matchState.gameId);
+          if (global.navigator?.clipboard?.writeText) {
+            global.navigator.clipboard.writeText(shareUrl).catch(() => {});
+          }
+          copyBtn.textContent = t('copiedBtn');
+          setTimeout(() => {
+            copyBtn.textContent = t('copyLinkBtn');
+          }, 1600);
+        });
+      }
+    };
+
     const q = (sel) => hud.querySelector?.(sel);
     const existingPackLabel = hud._faMounted ? q('#fa-pnp-pack-label') : null;
     if (existingPackLabel) {
+      const liveSlot = q('#fa-pnp-live-hud-slot');
+      if (liveSlot) {
+        liveSlot.innerHTML = buildLiveHudStripHtml();
+        bindLiveHudCopy();
+      }
       existingPackLabel.textContent = packLabel;
       const seriesSlot = q('#fa-pnp-series-slot');
       if (seriesSlot) seriesSlot.innerHTML = buildSeriesBadgeHtml();
@@ -2459,12 +3924,14 @@
     } else {
       hud.innerHTML = buildHudHtml();
       hud._faMounted = Boolean(q('#fa-pnp-pack-label'));
+      bindLiveHudCopy();
       const exitBtn = q('#fa-pnp-exit-btn') || document.getElementById('fa-pnp-exit-btn');
       const endBtn = q('#fa-pnp-end-btn') || document.getElementById('fa-pnp-end-btn');
       exitBtn?.addEventListener('click', () => exitToSolo());
       endBtn?.addEventListener('click', () => {
         if (!matchState) return;
         if (matchState.ended) reopenResultModal();
+        else if (isLiveRoomActive()) submitLiveTurnToServer({ kind: 'end_match' });
         else onMatchEnd({ reason: 'manual_end' });
       });
     }
@@ -3076,9 +4543,28 @@
     });
   }
 
-  function openSetup(adapter) {
+  function openSetup(adapter, openOpts) {
     if (adapter) activeAdapter = adapter;
     if (!activeAdapter || typeof document === 'undefined') return;
+    const setupOpts = openOpts || {};
+    const initialRoomCode = normalizeRoomCode(setupOpts.roomCode || '');
+    let activeTab = setupOpts.initialTab === 'live' || initialRoomCode ? 'live' : 'local';
+
+    // Fast-path refresh recovery: if URL has ?room=CODE and this browser is already seated, rejoin immediately
+    if (initialRoomCode && !setupOpts.skipAutoRejoin) {
+      liveApiGet({
+        action: 'get_live_room',
+        code: initialRoomCode,
+        participantId: getLiveParticipantId(),
+      }).then((res) => {
+        const room = res?.ok && res?.data?.status === 'success' ? res.data.room : null;
+        if (room && Number(room.seatIndex) >= 0) {
+          const myName = room.players?.[room.seatIndex]?.name || t('p1Default');
+          joinLiveRoom(initialRoomCode, { playerName: myName });
+        }
+      });
+    }
+
     const triggerEl =
       (document.activeElement && document.activeElement !== document.body
         ? document.activeElement
@@ -3088,6 +4574,7 @@
     injectStyles();
     closeSetupModal();
     closeResultModal();
+    closeLiveWaitingLobby({ restoreFocus: false });
 
     const savedPrefs = readSessionPrefs();
     const defaultLives =
@@ -3129,17 +4616,21 @@
 
     backdrop.innerHTML = `
       <div class="fa-pnp-dialog">
+        <div class="fa-pnp-mode-tabs" role="tablist" aria-label="2-Player Mode">
+          <button type="button" role="tab" id="fa-pnp-tab-local" class="fa-pnp-mode-tab${activeTab === 'local' ? ' is-active' : ''}" aria-selected="${activeTab === 'local' ? 'true' : 'false'}">${te('tabLocal')}</button>
+          <button type="button" role="tab" id="fa-pnp-tab-live" class="fa-pnp-mode-tab${activeTab === 'live' ? ' is-active' : ''}" aria-selected="${activeTab === 'live' ? 'true' : 'false'}">${te('tabLive')}</button>
+        </div>
         <div class="fa-pnp-dialog-header">
-          <h2 id="fa-pnp-setup-title" class="fa-pnp-dialog-title">${te('setupTitle')}</h2>
-          <p class="fa-pnp-dialog-subtitle">${te('setupSubtitle')}</p>
+          <h2 id="fa-pnp-setup-title" class="fa-pnp-dialog-title">${te(activeTab === 'live' ? 'liveTitle' : 'setupTitle')}</h2>
+          <p id="fa-pnp-setup-subtitle" class="fa-pnp-dialog-subtitle">${te(activeTab === 'live' ? 'liveSubtitle' : 'setupSubtitle')}</p>
           <p class="fa-pnp-dialog-note">${te('setupNote')}</p>
         </div>
         <form id="fa-pnp-setup-form" class="fa-pnp-setup-form">
           <div class="fa-pnp-field">
-            <label class="fa-pnp-label" for="fa-pnp-p1-input">${te('p1Label')}</label>
+            <label class="fa-pnp-label" id="fa-pnp-p1-label" for="fa-pnp-p1-input">${te(activeTab === 'live' ? 'yourNameLabel' : 'p1Label')}</label>
             <input id="fa-pnp-p1-input" class="fa-pnp-input" type="text" maxlength="${MAX_NAME_LEN}" value="${escapeHtml(defaultP1Name)}" autocomplete="off" />
           </div>
-          <div class="fa-pnp-field">
+          <div class="fa-pnp-field" id="fa-pnp-p2-field" style="${activeTab === 'live' ? 'display:none;' : ''}">
             <label class="fa-pnp-label" for="fa-pnp-p2-input">${te('p2Label')}</label>
             <input id="fa-pnp-p2-input" class="fa-pnp-input" type="text" maxlength="${MAX_NAME_LEN}" value="${escapeHtml(defaultP2Name)}" autocomplete="off" />
           </div>
@@ -3155,11 +4646,19 @@
             <label class="fa-pnp-label" for="fa-pnp-pack-select">${te('packLabel')}</label>
             <select id="fa-pnp-pack-select" class="fa-pnp-select">${packOptionsHtml}</select>
           </div>
+          <div id="fa-pnp-live-setup-err" class="fa-pnp-live-error" style="display:none;" role="alert"></div>
           <div class="fa-pnp-dialog-actions">
-            <button type="submit" id="fa-pnp-start-btn" class="fa-pnp-btn-primary">${te('startBtn')}</button>
+            <button type="submit" id="fa-pnp-start-btn" class="fa-pnp-btn-primary">${te(activeTab === 'live' ? 'createRoomBtn' : 'startBtn')}</button>
             <button type="button" id="fa-pnp-cancel-btn" class="fa-pnp-btn-secondary">${te('cancelBtn')}</button>
           </div>
         </form>
+        <div id="fa-pnp-live-join-panel" class="fa-pnp-live-join-section" style="${activeTab === 'live' ? '' : 'display:none;'}">
+          <label class="fa-pnp-label" for="fa-pnp-join-code-input">${te('joinCodeHeading')}</label>
+          <form id="fa-pnp-join-code-form" class="fa-pnp-live-join-row">
+            <input id="fa-pnp-join-code-input" class="fa-pnp-input" type="text" maxlength="7" value="${escapeHtml(initialRoomCode ? formatRoomCode(initialRoomCode) : '')}" placeholder="${te('joinCodePlaceholder')}" autocomplete="off" />
+            <button type="submit" id="fa-pnp-join-code-btn" class="fa-pnp-live-wa-btn" style="padding:8px 16px;">${te('joinRoomBtn')}</button>
+          </form>
+        </div>
       </div>
     `;
 
@@ -3172,9 +4671,36 @@
 
     const p1Input = document.getElementById('fa-pnp-p1-input');
     const p2Input = document.getElementById('fa-pnp-p2-input');
+    const p2Field = document.getElementById('fa-pnp-p2-field');
+    const p1Label = document.getElementById('fa-pnp-p1-label');
+    const titleEl = document.getElementById('fa-pnp-setup-title');
+    const subEl = document.getElementById('fa-pnp-setup-subtitle');
+    const joinPanel = document.getElementById('fa-pnp-live-join-panel');
+    const setupErrEl = document.getElementById('fa-pnp-live-setup-err');
     const packSelect = document.getElementById('fa-pnp-pack-select');
     if (packSelect && defaultPackSlug) packSelect.value = defaultPackSlug;
     const startBtn = document.getElementById('fa-pnp-start-btn');
+    const tabLocal = document.getElementById('fa-pnp-tab-local');
+    const tabLive = document.getElementById('fa-pnp-tab-live');
+
+    const switchTab = (nextTab) => {
+      activeTab = nextTab === 'live' ? 'live' : 'local';
+      const isLive = activeTab === 'live';
+      tabLocal?.classList.toggle('is-active', !isLive);
+      tabLocal?.setAttribute('aria-selected', !isLive ? 'true' : 'false');
+      tabLive?.classList.toggle('is-active', isLive);
+      tabLive?.setAttribute('aria-selected', isLive ? 'true' : 'false');
+      if (titleEl) titleEl.textContent = t(isLive ? 'liveTitle' : 'setupTitle');
+      if (subEl) subEl.textContent = t(isLive ? 'liveSubtitle' : 'setupSubtitle');
+      if (p1Label) p1Label.textContent = t(isLive ? 'yourNameLabel' : 'p1Label');
+      if (p2Field) p2Field.style.display = isLive ? 'none' : '';
+      if (joinPanel) joinPanel.style.display = isLive ? '' : 'none';
+      if (startBtn) startBtn.textContent = t(isLive ? 'createRoomBtn' : 'startBtn');
+      if (setupErrEl) setupErrEl.style.display = 'none';
+    };
+
+    tabLocal?.addEventListener('click', () => switchTab('local'));
+    tabLive?.addEventListener('click', () => switchTab('live'));
 
     const prefetchSetupPack = (slug) => {
       const cleanSlug = (slug || '').trim();
@@ -3226,11 +4752,68 @@
       if (e.target === backdrop) closeSetupModal();
     });
 
+    document.getElementById('fa-pnp-join-code-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const joinInput = document.getElementById('fa-pnp-join-code-input');
+      const joinBtn = document.getElementById('fa-pnp-join-code-btn');
+      const code = normalizeRoomCode(joinInput?.value);
+      if (!code) {
+        if (setupErrEl) {
+          setupErrEl.textContent = t('liveInvalidCode');
+          setupErrEl.style.display = 'block';
+        }
+        return;
+      }
+      if (setupErrEl) setupErrEl.style.display = 'none';
+      if (joinBtn) {
+        joinBtn.disabled = true;
+        joinBtn.textContent = t('joiningRoomBtn');
+      }
+      const playerName = sanitizePlayerName(p1Input?.value, t('p2Default'));
+      const res = await joinLiveRoom(code, { playerName });
+      if (res?.error) {
+        if (setupErrEl) {
+          setupErrEl.textContent = res.error;
+          setupErrEl.style.display = 'block';
+        }
+        if (joinBtn) {
+          joinBtn.disabled = false;
+          joinBtn.textContent = t('joinRoomBtn');
+        }
+      }
+    });
+
     document.getElementById('fa-pnp-setup-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const p1Name = sanitizePlayerName(p1Input?.value, t('p1Default'));
       const p2Name = sanitizePlayerName(p2Input?.value, t('p2Default'));
       const packSlug = (packSelect?.value || '').trim();
+      if (setupErrEl) setupErrEl.style.display = 'none';
+
+      if (activeTab === 'live') {
+        if (startBtn) {
+          startBtn.disabled = true;
+          startBtn.textContent = t('creatingRoomBtn');
+        }
+        const res = await createLiveRoom({
+          playerName: p1Name,
+          livesPerPlayer: selectedLives,
+          shotClockSeconds: selectedShotClock,
+          packSlug,
+        });
+        if (res?.error) {
+          if (setupErrEl) {
+            setupErrEl.textContent = res.error;
+            setupErrEl.style.display = 'block';
+          }
+          if (startBtn) {
+            startBtn.disabled = false;
+            startBtn.textContent = t('createRoomBtn');
+          }
+        }
+        return;
+      }
+
       if (startBtn) startBtn.disabled = true;
 
       saveSessionPrefs({
@@ -3267,7 +4850,7 @@
       });
     });
 
-    openModalDialog('setup', backdrop, p1Input, triggerEl);
+    openModalDialog('setup', backdrop, initialRoomCode ? p1Input : p1Input, triggerEl);
   }
 
   // ── Match Lifecycle ───────────────────────────────────────
@@ -3391,8 +4974,16 @@
       });
     }
     renderHud();
-    startTurnTimer();
-    focusMatchControl();
+    if (isLiveRoomActive()) {
+      syncRemoteControlLocks();
+      if (isLocalPlayersTurn()) {
+        startTurnTimer();
+        focusMatchControl();
+      }
+    } else {
+      startTurnTimer();
+      focusMatchControl();
+    }
 
     track('pass_and_play_start', {
       game_id: activeAdapter.gameId,
@@ -3423,26 +5014,55 @@
   function onGuessResult(payload) {
     if (!isActive() || matchState.ended) return null;
     const info = payload || {};
+    const activePlayer = matchState.players[matchState.activeIndex];
+    const owner = getPlayerOwner(activePlayer);
+    const slotIds = Array.isArray(info.slotIds)
+      ? info.slotIds
+      : info.slotId !== undefined && info.slotId !== null
+        ? [info.slotId]
+        : [];
+
+    if (isReplayingRemoteMove) {
+      if (info.isCorrect) {
+        slotIds.forEach((sid) => {
+          matchState.slotOwners[String(sid)] = owner;
+          activeAdapter?.tagSlot?.(sid, owner);
+        });
+      }
+      if (pendingReplayResolve) {
+        const r = pendingReplayResolve;
+        pendingReplayResolve = null;
+        r();
+      }
+      return { ended: false, owner, activePlayer };
+    }
+
     if (typeof info.isCorrect === 'boolean') {
       global.FootyUI?.playSfx?.(info.isCorrect ? 'correct' : 'wrong');
     }
-    const activePlayer = matchState.players[matchState.activeIndex];
-    const owner = getPlayerOwner(activePlayer);
 
     if (info.isCorrect) {
       const pts = Number.isFinite(info.points) ? info.points : 1;
       activePlayer.score += pts;
-      const slotIds = Array.isArray(info.slotIds)
-        ? info.slotIds
-        : info.slotId !== undefined && info.slotId !== null
-          ? [info.slotId]
-          : [];
       slotIds.forEach((sid) => {
         matchState.slotOwners[String(sid)] = owner;
         activeAdapter?.tagSlot?.(sid, owner);
       });
     } else {
       activePlayer.lives = Math.max(0, activePlayer.lives - 1);
+    }
+
+    if (isLiveRoomActive()) {
+      submitLiveTurnToServer({
+        kind: 'guess',
+        isCorrect: Boolean(info.isCorrect),
+        points: Number.isFinite(info.points) ? info.points : info.isCorrect ? 1 : 0,
+        slotIds: slotIds.map((s) => String(s)),
+        guessText: String(info.guess || info.guessName || '').slice(0, 80),
+        boardExhausted: Boolean(info.boardExhausted),
+      });
+      const bothOut = matchState.players.every((p) => p.lives <= 0);
+      return { ended: Boolean(info.boardExhausted || bothOut), owner, activePlayer };
     }
 
     return finishTurn(info.boardExhausted, owner, {
@@ -3456,8 +5076,34 @@
     const activePlayer = matchState.players[matchState.activeIndex];
     const owner = getPlayerOwner(activePlayer);
 
+    if (isReplayingRemoteMove) {
+      if (pendingReplayResolve) {
+        const r = pendingReplayResolve;
+        pendingReplayResolve = null;
+        r();
+      }
+      return { ended: false, owner, activePlayer };
+    }
+
     if (info.deductLife) {
       activePlayer.lives = Math.max(0, activePlayer.lives - 1);
+    }
+
+    if (isLiveRoomActive()) {
+      const slotIds = Array.isArray(info.slotIds)
+        ? info.slotIds
+        : info.slotId !== undefined && info.slotId !== null
+          ? [info.slotId]
+          : [];
+      submitLiveTurnToServer({
+        kind: 'reveal',
+        deductLife: Boolean(info.deductLife),
+        slotIds: slotIds.map((s) => String(s)),
+        guessText: String(info.guess || info.guessName || '').slice(0, 80),
+        boardExhausted: Boolean(info.boardExhausted),
+      });
+      const bothOut = matchState.players.every((p) => p.lives <= 0);
+      return { ended: Boolean(info.boardExhausted || bothOut), owner, activePlayer };
     }
 
     return finishTurn(info.boardExhausted, owner, {
@@ -3522,9 +5168,11 @@
     const winnerInfo = getWinnerInfo();
     const { winnerIndex, winner, isDraw, tiebreaker } = winnerInfo;
     if (!matchState.series) matchState.series = { p1Wins: 0, p2Wins: 0, draws: 0 };
-    if (isDraw) matchState.series.draws += 1;
-    else if (winnerIndex === 0) matchState.series.p1Wins += 1;
-    else if (winnerIndex === 1) matchState.series.p2Wins += 1;
+    if (!info?.fromRemote) {
+      if (isDraw) matchState.series.draws += 1;
+      else if (winnerIndex === 0) matchState.series.p1Wins += 1;
+      else if (winnerIndex === 1) matchState.series.p2Wins += 1;
+    }
 
     renderHud();
     const p1 = matchState.players[0];
@@ -3954,6 +5602,26 @@
         if (next.meta.packCount !== undefined) matchState.packCount = next.meta.packCount;
       }
 
+      if (isLiveRoomActive()) {
+        const remRes = await liveApiPost({
+          type: 'rematch_live_room',
+          code: liveRoomState.code,
+          participantId: getLiveParticipantId(),
+          expectedTurnVersion: Number(liveRoomState.turnVersion) || 0,
+          packSlug: matchState.packSlug || '',
+          packIndex: Number(matchState.packIndex) || 0,
+          packCount: Number(matchState.packCount) || 0,
+          puzzleNum: Number(matchState.puzzleNum) || 1,
+          puzzleId: String(next?.meta?.puzzleId ?? restoredPuzzleId ?? matchState.puzzleNum),
+          puzzleLabel: matchState.puzzleLabel || '',
+        });
+        if (remRes?.ok && remRes.data?.room) {
+          liveRoomState.lastAppliedVersion = 0;
+          await applyRemoteRoomSnapshot(remRes.data.room, { forceRender: true });
+        }
+        return;
+      }
+
       closeResultModal({ restoreFocus: false });
       restoreGuessPanelVisibility();
       resetVarStateForMatch();
@@ -3988,6 +5656,13 @@
 
   function exitToSolo() {
     clearTurnTimer(true);
+    if (isLiveRoomActive()) {
+      stopLivePolling();
+      liveRoomState = null;
+      updateUrlWithRoomCode('');
+      syncRemoteControlLocks();
+    }
+    closeLiveWaitingLobby({ restoreFocus: false });
     if (matchState) {
       const p1 = matchState.players?.[0];
       const p2 = matchState.players?.[1];
@@ -4061,6 +5736,16 @@
     applySlotOwnerClass,
     loadLeaguePackPuzzle,
     prefetchLeaguePackPuzzle,
+    createLiveRoom,
+    joinLiveRoom,
+    isLiveRoomActive,
+    isLocalPlayersTurn,
+    getLiveRoomState: () => (liveRoomState ? { ...liveRoomState } : null),
+    normalizeRoomCode,
+    formatRoomCode,
+    buildLiveRoomUrl,
+    pollLiveRoomOnce,
+    stopLivePolling,
     LEAGUE_PACKS,
     SUPPORTED_GAMES,
     SHOT_CLOCK_OPTIONS,

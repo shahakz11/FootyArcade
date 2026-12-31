@@ -196,6 +196,35 @@ const OPEN_CHALLENGE_RATE_LIMITS = {
   create_private_league: { participantMaxPerMin: 10, globalMaxPerMin: 120 },
   join_private_league: { participantMaxPerMin: 20, globalMaxPerMin: 240 },
   leave_private_league: { participantMaxPerMin: 20, globalMaxPerMin: 240 },
+  create_live_room: { participantMaxPerMin: 15, globalMaxPerMin: 180 },
+  join_live_room: { participantMaxPerMin: 20, globalMaxPerMin: 240 },
+  submit_live_turn: { participantMaxPerMin: 40, globalMaxPerMin: 480 },
+  rematch_live_room: { participantMaxPerMin: 15, globalMaxPerMin: 180 },
+  get_live_room: { participantMaxPerMin: 60, globalMaxPerMin: 1200 },
+};
+const LIVE_ROOM_CACHE_PREFIX = 'live_room_v1_';
+const LIVE_ROOM_TTL_SECONDS = 7200; // 2-hour idle expiry
+const LIVE_ROOM_LOCK_TIMEOUT_MS = 8000;
+const LIVE_ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const LIVE_ROOM_CODE_LENGTH = 6;
+const LIVE_ROOM_CODE_MAX_RETRIES = 10;
+const LIVE_ROOM_MAX_MOVES = 200;
+const LIVE_ROOM_HINTS_PER_ROUND = 1;
+const LIVE_ROOM_SHOT_CLOCK_OPTIONS = [0, 15, 30, 45];
+const LIVE_ROOM_PLAYER_ACCENTS = ['#b76dff', '#4edea3'];
+const LIVE_ROOM_SUPPORTED_GAMES = {
+  this_and_that: true,
+  anyone_but: true,
+  passport_fc: true,
+  top_transfers: true,
+  top_scorers: true,
+  more_or_less: true,
+  linem_up: true,
+  teammates: true,
+  player_chain: true,
+  transfer_destination: true,
+  club_connect: true,
+  played_with: true,
 };
 const DAILY_LEADERBOARD_SHEET_NAME = 'Daily_Leaderboard_Entries';
 const DAILY_LEADERBOARD_CACHE_PREFIX = 'daily_lb_v1_';
@@ -4183,6 +4212,20 @@ function doPost(e) {
       return handleLeavePrivateLeague_(payload);
     }
 
+    // ── 2a4. Invite-Code Live 1v1 Rooms ─────────────────────────
+    if (type === 'create_live_room') {
+      return handleCreateLiveRoom_(payload);
+    }
+    if (type === 'join_live_room') {
+      return handleJoinLiveRoom_(payload);
+    }
+    if (type === 'submit_live_turn') {
+      return handleSubmitLiveTurn_(payload);
+    }
+    if (type === 'rematch_live_room') {
+      return handleRematchLiveRoom_(payload);
+    }
+
     // ── 2b. Cookieless Outreach Referral Aggregate Counter ───────
     if (type === 'outreach_referral') {
       return handleOutreachReferral(payload);
@@ -7694,6 +7737,11 @@ function doGet(e) {
     // ── 0b. Open Challenge Fetch ────────────────────────────────────
     if (params && params.action === 'get_open_challenge') {
       return handleGetOpenChallenge_(params);
+    }
+
+    // ── 0b2. Live 1v1 Room State Fetch ──────────────────────────────
+    if (params && params.action === 'get_live_room') {
+      return handleGetLiveRoom_(params);
     }
 
     // ── 0c. Global Daily & Weekly Leaderboard Fetch ─────────────────
@@ -22198,4 +22246,834 @@ function pruneInactivePrivateLeaguesInDoc_(doc, nowMs, timer) {
     prunedLeagueMembers: prunedLeagueMembers,
     partial: partial,
   };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LIVE 1V1 ROOMS (Invite-Code Alternating-Turn Multiplayer over CacheService)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function normalizeLiveRoomCode_(raw) {
+  const cleaned = String(raw || '')
+    .toUpperCase()
+    .replace(/[\s-]+/g, '')
+    .trim();
+  if (cleaned.length !== LIVE_ROOM_CODE_LENGTH) return '';
+  for (let i = 0; i < cleaned.length; i++) {
+    if (LIVE_ROOM_CODE_ALPHABET.indexOf(cleaned[i]) === -1) return '';
+  }
+  return cleaned;
+}
+
+function getLiveRoomCacheKey_(code) {
+  return LIVE_ROOM_CACHE_PREFIX + code;
+}
+
+function generateLiveRoomCode_(cache) {
+  const len = LIVE_ROOM_CODE_ALPHABET.length;
+  for (let attempt = 0; attempt < LIVE_ROOM_CODE_MAX_RETRIES; attempt++) {
+    let code = '';
+    for (let i = 0; i < LIVE_ROOM_CODE_LENGTH; i++) {
+      code += LIVE_ROOM_CODE_ALPHABET[Math.floor(Math.random() * len)];
+    }
+    const existing = cache ? cache.get(getLiveRoomCacheKey_(code)) : null;
+    if (!existing) return code;
+  }
+  return '';
+}
+
+function sanitizeLiveRoomText_(raw, maxLen) {
+  return String(raw == null ? '' : raw)
+    .replace(/<[^>]*>/g, '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .trim()
+    .slice(0, maxLen || 80);
+}
+
+function sanitizeLiveRoomPackSlug_(raw) {
+  return String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, '')
+    .slice(0, 40);
+}
+
+function resolveLiveRoomSeatIndex_(room, participantId) {
+  if (!room || !Array.isArray(room.players) || !participantId) return -1;
+  for (let i = 0; i < room.players.length; i++) {
+    if (room.players[i] && room.players[i].participantId === participantId) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+function computeLiveRoomWinner_(players) {
+  const p1 = players[0];
+  const p2 = players[1];
+  if (!p1 || !p2) {
+    return { winnerIndex: -1, isDraw: true, tiebreaker: 'none' };
+  }
+  if (p1.score !== p2.score) {
+    return { winnerIndex: p1.score > p2.score ? 0 : 1, isDraw: false, tiebreaker: 'none' };
+  }
+  if (p1.lives !== p2.lives) {
+    return { winnerIndex: p1.lives > p2.lives ? 0 : 1, isDraw: false, tiebreaker: 'lives' };
+  }
+  const h1 = Number.isFinite(p1.hintsUsed) ? p1.hintsUsed : 0;
+  const h2 = Number.isFinite(p2.hintsUsed) ? p2.hintsUsed : 0;
+  if (h1 !== h2) {
+    return { winnerIndex: h1 < h2 ? 0 : 1, isDraw: false, tiebreaker: 'hints' };
+  }
+  return { winnerIndex: -1, isDraw: true, tiebreaker: 'none' };
+}
+
+function sanitizeLiveRoomForResponse_(room, callerParticipantId) {
+  if (!room || typeof room !== 'object') return null;
+  const safeCaller = sanitizeOpenChallengeParticipantId_(callerParticipantId);
+  const seatIndex = resolveLiveRoomSeatIndex_(room, safeCaller);
+  const publicPlayers = (Array.isArray(room.players) ? room.players : []).map((p, idx) =>
+    p
+      ? {
+          index: idx,
+          name: String(p.name || ''),
+          score: Number(p.score) || 0,
+          lives: Number(p.lives) || 0,
+          maxLives: Number(p.maxLives) || room.livesPerPlayer || 5,
+          hintsUsed: Number(p.hintsUsed) || 0,
+          maxHints: Number(p.maxHints) || LIVE_ROOM_HINTS_PER_ROUND,
+          connected: Boolean(p.participantId),
+        }
+      : null
+  );
+  return {
+    code: room.code,
+    status: room.status,
+    gameId: room.gameId,
+    packSlug: room.packSlug || '',
+    packIndex: Number(room.packIndex) || 0,
+    packCount: Number(room.packCount) || 0,
+    puzzleNum: Number(room.puzzleNum) || 1,
+    puzzleId: room.puzzleId != null ? String(room.puzzleId) : String(room.puzzleNum || 1),
+    puzzleLabel: String(room.puzzleLabel || ''),
+    livesPerPlayer: Number(room.livesPerPlayer) || 5,
+    shotClockSeconds: Number(room.shotClockSeconds) || 0,
+    roundNumber: Number(room.roundNumber) || 1,
+    startingIndex: Number(room.startingIndex) || 0,
+    activeIndex: Number(room.activeIndex) || 0,
+    turnVersion: Number(room.turnVersion) || 0,
+    series: room.series
+      ? {
+          p1Wins: Number(room.series.p1Wins) || 0,
+          p2Wins: Number(room.series.p2Wins) || 0,
+          draws: Number(room.series.draws) || 0,
+        }
+      : { p1Wins: 0, p2Wins: 0, draws: 0 },
+    players: publicPlayers,
+    slotOwners: room.slotOwners && typeof room.slotOwners === 'object' ? room.slotOwners : {},
+    moves: Array.isArray(room.moves) ? room.moves : [],
+    winnerInfo: room.winnerInfo || null,
+    endReason: room.endReason || '',
+    createdAt: room.createdAt || '',
+    updatedAt: room.updatedAt || '',
+    seatIndex: seatIndex,
+  };
+}
+
+function readLiveRoomFromCache_(cache, code) {
+  if (!cache || !code) return null;
+  try {
+    const raw = cache.get(getLiveRoomCacheKey_(code));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || parsed.code !== code) return null;
+    return parsed;
+  } catch (_) {
+    return null;
+  }
+}
+
+function writeLiveRoomToCache_(cache, room) {
+  if (!cache || !room || !room.code) return false;
+  try {
+    const serialized = JSON.stringify(room);
+    if (serialized.length > CACHE_MAX_BYTES) return false;
+    cache.put(getLiveRoomCacheKey_(room.code), serialized, LIVE_ROOM_TTL_SECONDS);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function withLiveRoomLock_(fn) {
+  if (
+    typeof CacheService === 'undefined' ||
+    !CacheService ||
+    typeof CacheService.getScriptCache !== 'function'
+  ) {
+    return jsonResponse_({
+      status: 'error',
+      code: 'cache_unavailable',
+      message: 'Live room storage unavailable',
+    });
+  }
+  if (
+    typeof LockService === 'undefined' ||
+    !LockService ||
+    typeof LockService.getScriptLock !== 'function'
+  ) {
+    return jsonResponse_({
+      status: 'error',
+      code: 'lock_unavailable',
+      message: 'Lock service unavailable',
+    });
+  }
+  const cache = CacheService.getScriptCache();
+  const lock = LockService.getScriptLock();
+  if (!lock || !lock.tryLock(LIVE_ROOM_LOCK_TIMEOUT_MS)) {
+    return jsonResponse_({
+      status: 'error',
+      code: 'lock_timeout',
+      retryable: true,
+      message: 'Server busy, please retry',
+    });
+  }
+  try {
+    return fn(cache);
+  } finally {
+    try {
+      lock.releaseLock();
+    } catch (_) {
+      // Ignore release errors
+    }
+  }
+}
+
+function handleCreateLiveRoom_(payload) {
+  const hostParticipantId = sanitizeOpenChallengeParticipantId_(payload && payload.participantId);
+  if (!hostParticipantId) {
+    return jsonResponse_({
+      status: 'error',
+      code: 'invalid_participant',
+      message: 'Invalid participantId',
+    });
+  }
+  const hostName = sanitizeOpenChallengeName_(
+    (payload && (payload.playerName || payload.hostName || payload.name)) || ''
+  );
+  if (!hostName) {
+    return jsonResponse_({
+      status: 'error',
+      code: 'invalid_name',
+      message: 'Player name is required',
+    });
+  }
+  const gameId = String((payload && payload.gameId) || '')
+    .trim()
+    .toLowerCase();
+  if (!Object.prototype.hasOwnProperty.call(LIVE_ROOM_SUPPORTED_GAMES, gameId)) {
+    return jsonResponse_({
+      status: 'error',
+      code: 'invalid_game',
+      message: 'Unsupported gameId for Live 1v1 Room',
+    });
+  }
+
+  const rl = checkOpenChallengeRateLimit_('create_live_room', hostParticipantId);
+  if (!rl.allowed) {
+    return buildOpenChallengeRateLimitResponse_(rl);
+  }
+
+  const rawLives = Number(payload && payload.livesPerPlayer);
+  const livesPerPlayer =
+    Number.isInteger(rawLives) && rawLives >= 1 && rawLives <= 10 ? rawLives : 5;
+  const rawClock = Number(payload && payload.shotClockSeconds);
+  const shotClockSeconds = LIVE_ROOM_SHOT_CLOCK_OPTIONS.indexOf(rawClock) !== -1 ? rawClock : 0;
+  const packSlug = sanitizeLiveRoomPackSlug_(payload && payload.packSlug);
+  const rawPackIndex = Number(payload && payload.packIndex);
+  const packIndex = Number.isInteger(rawPackIndex) && rawPackIndex >= 0 ? rawPackIndex : 0;
+  const rawPackCount = Number(payload && payload.packCount);
+  const packCount = Number.isInteger(rawPackCount) && rawPackCount >= 0 ? rawPackCount : 0;
+  const rawPuzzleNum = Number(payload && payload.puzzleNum);
+  const puzzleNum =
+    Number.isInteger(rawPuzzleNum) && rawPuzzleNum >= 0 && rawPuzzleNum <= 100000
+      ? rawPuzzleNum
+      : 1;
+  const puzzleId = sanitizeLiveRoomText_(
+    payload && payload.puzzleId != null ? payload.puzzleId : String(puzzleNum),
+    64
+  );
+  const puzzleLabel = sanitizeLiveRoomText_(payload && payload.puzzleLabel, 100);
+
+  return withLiveRoomLock_((cache) => {
+    const code = generateLiveRoomCode_(cache);
+    if (!code) {
+      return jsonResponse_({
+        status: 'error',
+        code: 'code_generation_failed',
+        retryable: true,
+        message: 'Could not allocate room code, please retry',
+      });
+    }
+    const nowIso = new Date().toISOString();
+    const room = {
+      code: code,
+      status: 'waiting',
+      gameId: gameId,
+      packSlug: packSlug,
+      packIndex: packIndex,
+      packCount: packCount,
+      puzzleNum: puzzleNum,
+      puzzleId: puzzleId || String(puzzleNum),
+      puzzleLabel: puzzleLabel,
+      livesPerPlayer: livesPerPlayer,
+      shotClockSeconds: shotClockSeconds,
+      roundNumber: 1,
+      startingIndex: 0,
+      activeIndex: 0,
+      turnVersion: 0,
+      series: { p1Wins: 0, p2Wins: 0, draws: 0 },
+      players: [
+        {
+          index: 0,
+          participantId: hostParticipantId,
+          name: hostName,
+          score: 0,
+          lives: livesPerPlayer,
+          maxLives: livesPerPlayer,
+          hintsUsed: 0,
+          maxHints: LIVE_ROOM_HINTS_PER_ROUND,
+        },
+        null,
+      ],
+      slotOwners: {},
+      moves: [],
+      winnerInfo: null,
+      endReason: '',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    if (!writeLiveRoomToCache_(cache, room)) {
+      return jsonResponse_({
+        status: 'error',
+        code: 'cache_write_failed',
+        retryable: true,
+        message: 'Could not persist room state',
+      });
+    }
+    return jsonResponse_({
+      status: 'success',
+      code: code,
+      seatIndex: 0,
+      room: sanitizeLiveRoomForResponse_(room, hostParticipantId),
+    });
+  });
+}
+
+function handleJoinLiveRoom_(payload) {
+  const code = normalizeLiveRoomCode_(payload && payload.code);
+  if (!code) {
+    return jsonResponse_({
+      status: 'error',
+      code: 'invalid_code',
+      message: 'Invalid room code',
+    });
+  }
+  const participantId = sanitizeOpenChallengeParticipantId_(payload && payload.participantId);
+  if (!participantId) {
+    return jsonResponse_({
+      status: 'error',
+      code: 'invalid_participant',
+      message: 'Invalid participantId',
+    });
+  }
+  const guestName = sanitizeOpenChallengeName_(
+    (payload && (payload.playerName || payload.guestName || payload.name)) || ''
+  );
+
+  const rl = checkOpenChallengeRateLimit_('join_live_room', participantId);
+  if (!rl.allowed) {
+    return buildOpenChallengeRateLimitResponse_(rl);
+  }
+
+  return withLiveRoomLock_((cache) => {
+    const room = readLiveRoomFromCache_(cache, code);
+    if (!room) {
+      return jsonResponse_({
+        status: 'not_found',
+        code: 'room_not_found',
+        message: 'Room not found or expired',
+      });
+    }
+
+    const existingSeat = resolveLiveRoomSeatIndex_(room, participantId);
+    if (existingSeat !== -1) {
+      if (guestName && room.players[existingSeat]) {
+        room.players[existingSeat].name = guestName;
+      }
+      room.updatedAt = new Date().toISOString();
+      writeLiveRoomToCache_(cache, room);
+      return jsonResponse_({
+        status: 'success',
+        code: code,
+        seatIndex: existingSeat,
+        room: sanitizeLiveRoomForResponse_(room, participantId),
+      });
+    }
+
+    if (room.players[1] && room.players[1].participantId) {
+      return jsonResponse_({
+        status: 'error',
+        code: 'room_full',
+        message: 'Room is already full',
+        room: sanitizeLiveRoomForResponse_(room, participantId),
+      });
+    }
+
+    if (!guestName) {
+      return jsonResponse_({
+        status: 'error',
+        code: 'invalid_name',
+        message: 'Player name is required to join',
+      });
+    }
+
+    room.players[1] = {
+      index: 1,
+      participantId: participantId,
+      name: guestName,
+      score: 0,
+      lives: room.livesPerPlayer,
+      maxLives: room.livesPerPlayer,
+      hintsUsed: 0,
+      maxHints: LIVE_ROOM_HINTS_PER_ROUND,
+    };
+    room.status = 'active';
+    room.turnVersion = (Number(room.turnVersion) || 0) + 1;
+    room.updatedAt = new Date().toISOString();
+
+    if (!writeLiveRoomToCache_(cache, room)) {
+      return jsonResponse_({
+        status: 'error',
+        code: 'cache_write_failed',
+        retryable: true,
+        message: 'Could not update room state',
+      });
+    }
+    return jsonResponse_({
+      status: 'success',
+      code: code,
+      seatIndex: 1,
+      room: sanitizeLiveRoomForResponse_(room, participantId),
+    });
+  });
+}
+
+function handleSubmitLiveTurn_(payload) {
+  const code = normalizeLiveRoomCode_(payload && payload.code);
+  if (!code) {
+    return jsonResponse_({
+      status: 'error',
+      code: 'invalid_code',
+      message: 'Invalid room code',
+    });
+  }
+  const participantId = sanitizeOpenChallengeParticipantId_(payload && payload.participantId);
+  if (!participantId) {
+    return jsonResponse_({
+      status: 'error',
+      code: 'invalid_participant',
+      message: 'Invalid participantId',
+    });
+  }
+  const expectedTurnVersion = Number(payload && payload.expectedTurnVersion);
+  if (!Number.isInteger(expectedTurnVersion) || expectedTurnVersion < 0) {
+    return jsonResponse_({
+      status: 'error',
+      code: 'invalid_turn_version',
+      message: 'Valid expectedTurnVersion is required',
+    });
+  }
+  const kind = String((payload && payload.kind) || 'guess')
+    .trim()
+    .toLowerCase();
+  if (
+    kind !== 'guess' &&
+    kind !== 'reveal' &&
+    kind !== 'timeout' &&
+    kind !== 'hint' &&
+    kind !== 'end_match'
+  ) {
+    return jsonResponse_({
+      status: 'error',
+      code: 'invalid_turn_kind',
+      message: 'Unsupported turn kind',
+    });
+  }
+
+  const rl = checkOpenChallengeRateLimit_('submit_live_turn', participantId);
+  if (!rl.allowed) {
+    return buildOpenChallengeRateLimitResponse_(rl);
+  }
+
+  return withLiveRoomLock_((cache) => {
+    const room = readLiveRoomFromCache_(cache, code);
+    if (!room) {
+      return jsonResponse_({
+        status: 'not_found',
+        code: 'room_not_found',
+        message: 'Room not found or expired',
+      });
+    }
+
+    const seatIndex = resolveLiveRoomSeatIndex_(room, participantId);
+    if (seatIndex === -1) {
+      return jsonResponse_({
+        status: 'error',
+        code: 'not_in_room',
+        message: 'Participant is not seated in this room',
+      });
+    }
+
+    const isTurnOwner = seatIndex === room.activeIndex;
+    const versionMatches = expectedTurnVersion === Number(room.turnVersion);
+    const roomActive = room.status === 'active';
+
+    if (!roomActive || !versionMatches || (kind !== 'end_match' && !isTurnOwner)) {
+      return jsonResponse_({
+        status: 'conflict',
+        code: 'turn_conflict',
+        message: !roomActive
+          ? 'Room is not active'
+          : !versionMatches
+            ? 'Stale turnVersion'
+            : 'Not your turn',
+        room: sanitizeLiveRoomForResponse_(room, participantId),
+      });
+    }
+
+    const activePlayer = room.players[room.activeIndex];
+    if (!activePlayer) {
+      return jsonResponse_({
+        status: 'conflict',
+        code: 'turn_conflict',
+        message: 'Active player not seated',
+        room: sanitizeLiveRoomForResponse_(room, participantId),
+      });
+    }
+
+    const nowIso = new Date().toISOString();
+
+    if (kind === 'hint') {
+      const maxHints = Number(activePlayer.maxHints) || LIVE_ROOM_HINTS_PER_ROUND;
+      const usedHints = Number(activePlayer.hintsUsed) || 0;
+      if (usedHints >= maxHints) {
+        return jsonResponse_({
+          status: 'conflict',
+          code: 'hint_limit_reached',
+          message: 'Hint limit reached for this round',
+          room: sanitizeLiveRoomForResponse_(room, participantId),
+        });
+      }
+      activePlayer.hintsUsed = usedHints + 1;
+      room.turnVersion = (Number(room.turnVersion) || 0) + 1;
+      room.updatedAt = nowIso;
+      writeLiveRoomToCache_(cache, room);
+      return jsonResponse_({
+        status: 'success',
+        room: sanitizeLiveRoomForResponse_(room, participantId),
+      });
+    }
+
+    let boardExhausted = Boolean(payload && payload.boardExhausted);
+    let endReason = '';
+    const slotIdsRaw = Array.isArray(payload && payload.slotIds)
+      ? payload.slotIds
+      : payload && payload.slotId !== undefined && payload.slotId !== null
+        ? [payload.slotId]
+        : [];
+    const slotIds = slotIdsRaw
+      .slice(0, 12)
+      .map((s) => sanitizeLiveRoomText_(s, 64))
+      .filter(Boolean);
+    const guessText = sanitizeLiveRoomText_(
+      payload && (payload.guessText || payload.guess || payload.guessName),
+      80
+    );
+
+    if (kind === 'end_match') {
+      boardExhausted = true;
+      endReason = 'manual_end';
+    } else if (kind === 'timeout') {
+      activePlayer.lives = Math.max(0, (Number(activePlayer.lives) || 0) - 1);
+      endReason = 'timeout';
+    } else if (kind === 'reveal') {
+      if (payload && payload.deductLife) {
+        activePlayer.lives = Math.max(0, (Number(activePlayer.lives) || 0) - 1);
+      }
+    } else if (kind === 'guess') {
+      const isCorrect = Boolean(payload && payload.isCorrect);
+      if (isCorrect) {
+        const rawPts = Number(payload && payload.points);
+        const pts = Number.isInteger(rawPts) && rawPts >= 0 && rawPts <= 25 ? rawPts : 1;
+        activePlayer.score = (Number(activePlayer.score) || 0) + pts;
+        const owner = {
+          index: activePlayer.index,
+          name: activePlayer.name,
+          accent: LIVE_ROOM_PLAYER_ACCENTS[activePlayer.index] || LIVE_ROOM_PLAYER_ACCENTS[0],
+        };
+        if (!room.slotOwners || typeof room.slotOwners !== 'object') {
+          room.slotOwners = {};
+        }
+        for (let i = 0; i < slotIds.length; i++) {
+          if (!Object.prototype.hasOwnProperty.call(room.slotOwners, slotIds[i])) {
+            room.slotOwners[slotIds[i]] = owner;
+          }
+        }
+      } else {
+        activePlayer.lives = Math.max(0, (Number(activePlayer.lives) || 0) - 1);
+      }
+    }
+
+    if (!Array.isArray(room.moves)) {
+      room.moves = [];
+    }
+    const nextVersion = (Number(room.turnVersion) || 0) + 1;
+    room.moves.push({
+      version: nextVersion,
+      kind: kind,
+      playerIndex: seatIndex,
+      playerName: room.players[seatIndex] ? room.players[seatIndex].name : '',
+      isCorrect: kind === 'guess' ? Boolean(payload && payload.isCorrect) : false,
+      points:
+        kind === 'guess' && payload && payload.isCorrect
+          ? Number.isInteger(Number(payload.points))
+            ? Number(payload.points)
+            : 1
+          : 0,
+      deductLife: kind === 'reveal' ? Boolean(payload && payload.deductLife) : kind === 'timeout',
+      slotIds: slotIds,
+      guessText: guessText,
+      boardExhausted: boardExhausted,
+      at: nowIso,
+    });
+    if (room.moves.length > LIVE_ROOM_MAX_MOVES) {
+      room.moves = room.moves.slice(room.moves.length - LIVE_ROOM_MAX_MOVES);
+    }
+
+    const bothOut =
+      room.players[0] &&
+      room.players[1] &&
+      Number(room.players[0].lives) <= 0 &&
+      Number(room.players[1].lives) <= 0;
+
+    if (boardExhausted || bothOut) {
+      room.status = 'ended';
+      room.endReason = endReason || (bothOut ? 'out_of_lives' : 'board_complete');
+      room.winnerInfo = computeLiveRoomWinner_(room.players);
+      if (!room.series) room.series = { p1Wins: 0, p2Wins: 0, draws: 0 };
+      if (room.winnerInfo.isDraw) room.series.draws += 1;
+      else if (room.winnerInfo.winnerIndex === 0) room.series.p1Wins += 1;
+      else if (room.winnerInfo.winnerIndex === 1) room.series.p2Wins += 1;
+    } else {
+      const otherIdx = room.activeIndex === 0 ? 1 : 0;
+      if (room.players[otherIdx] && Number(room.players[otherIdx].lives) > 0) {
+        room.activeIndex = otherIdx;
+      } else if (Number(activePlayer.lives) <= 0) {
+        room.status = 'ended';
+        room.endReason = endReason || 'out_of_lives';
+        room.winnerInfo = computeLiveRoomWinner_(room.players);
+        if (!room.series) room.series = { p1Wins: 0, p2Wins: 0, draws: 0 };
+        if (room.winnerInfo.isDraw) room.series.draws += 1;
+        else if (room.winnerInfo.winnerIndex === 0) room.series.p1Wins += 1;
+        else if (room.winnerInfo.winnerIndex === 1) room.series.p2Wins += 1;
+      }
+    }
+
+    room.turnVersion = nextVersion;
+    room.updatedAt = nowIso;
+
+    if (!writeLiveRoomToCache_(cache, room)) {
+      return jsonResponse_({
+        status: 'error',
+        code: 'cache_write_failed',
+        retryable: true,
+        message: 'Could not save turn',
+      });
+    }
+    return jsonResponse_({
+      status: 'success',
+      room: sanitizeLiveRoomForResponse_(room, participantId),
+    });
+  });
+}
+
+function handleRematchLiveRoom_(payload) {
+  const code = normalizeLiveRoomCode_(payload && payload.code);
+  if (!code) {
+    return jsonResponse_({
+      status: 'error',
+      code: 'invalid_code',
+      message: 'Invalid room code',
+    });
+  }
+  const participantId = sanitizeOpenChallengeParticipantId_(payload && payload.participantId);
+  if (!participantId) {
+    return jsonResponse_({
+      status: 'error',
+      code: 'invalid_participant',
+      message: 'Invalid participantId',
+    });
+  }
+  const expectedTurnVersion = Number(payload && payload.expectedTurnVersion);
+  if (!Number.isInteger(expectedTurnVersion) || expectedTurnVersion < 0) {
+    return jsonResponse_({
+      status: 'error',
+      code: 'invalid_turn_version',
+      message: 'Valid expectedTurnVersion is required',
+    });
+  }
+
+  const rl = checkOpenChallengeRateLimit_('rematch_live_room', participantId);
+  if (!rl.allowed) {
+    return buildOpenChallengeRateLimitResponse_(rl);
+  }
+
+  return withLiveRoomLock_((cache) => {
+    const room = readLiveRoomFromCache_(cache, code);
+    if (!room) {
+      return jsonResponse_({
+        status: 'not_found',
+        code: 'room_not_found',
+        message: 'Room not found or expired',
+      });
+    }
+
+    const seatIndex = resolveLiveRoomSeatIndex_(room, participantId);
+    if (seatIndex === -1) {
+      return jsonResponse_({
+        status: 'error',
+        code: 'not_in_room',
+        message: 'Participant is not seated in this room',
+      });
+    }
+    if (!room.players[0] || !room.players[1]) {
+      return jsonResponse_({
+        status: 'conflict',
+        code: 'room_waiting',
+        message: 'Cannot rematch before both players join',
+        room: sanitizeLiveRoomForResponse_(room, participantId),
+      });
+    }
+    if (expectedTurnVersion !== Number(room.turnVersion)) {
+      return jsonResponse_({
+        status: 'conflict',
+        code: 'turn_conflict',
+        message: 'Room state changed before rematch',
+        room: sanitizeLiveRoomForResponse_(room, participantId),
+      });
+    }
+
+    const nextPackSlug =
+      payload && typeof payload.packSlug === 'string'
+        ? sanitizeLiveRoomPackSlug_(payload.packSlug)
+        : room.packSlug;
+    const rawPackIndex = Number(payload && payload.packIndex);
+    const nextPackIndex =
+      Number.isInteger(rawPackIndex) && rawPackIndex >= 0 ? rawPackIndex : room.packIndex;
+    const rawPackCount = Number(payload && payload.packCount);
+    const nextPackCount =
+      Number.isInteger(rawPackCount) && rawPackCount >= 0 ? rawPackCount : room.packCount;
+    const rawPuzzleNum = Number(payload && payload.puzzleNum);
+    const nextPuzzleNum =
+      Number.isInteger(rawPuzzleNum) && rawPuzzleNum >= 0 && rawPuzzleNum <= 100000
+        ? rawPuzzleNum
+        : room.puzzleNum;
+    const nextPuzzleId = sanitizeLiveRoomText_(
+      payload && payload.puzzleId != null ? payload.puzzleId : String(nextPuzzleNum),
+      64
+    );
+    const nextPuzzleLabel = sanitizeLiveRoomText_(payload && payload.puzzleLabel, 100);
+
+    room.roundNumber = (Number(room.roundNumber) || 1) + 1;
+    room.startingIndex = (Number(room.startingIndex) || 0) ^ 1;
+    room.activeIndex = room.startingIndex;
+    room.status = 'active';
+    room.packSlug = nextPackSlug;
+    room.packIndex = nextPackIndex;
+    room.packCount = nextPackCount;
+    room.puzzleNum = nextPuzzleNum;
+    room.puzzleId = nextPuzzleId || String(nextPuzzleNum);
+    room.puzzleLabel = nextPuzzleLabel || room.puzzleLabel;
+    room.slotOwners = {};
+    room.moves = [];
+    room.winnerInfo = null;
+    room.endReason = '';
+    for (let i = 0; i < 2; i++) {
+      if (room.players[i]) {
+        room.players[i].score = 0;
+        room.players[i].lives = room.livesPerPlayer;
+        room.players[i].maxLives = room.livesPerPlayer;
+        room.players[i].hintsUsed = 0;
+        room.players[i].maxHints = LIVE_ROOM_HINTS_PER_ROUND;
+      }
+    }
+    room.turnVersion = (Number(room.turnVersion) || 0) + 1;
+    room.updatedAt = new Date().toISOString();
+
+    if (!writeLiveRoomToCache_(cache, room)) {
+      return jsonResponse_({
+        status: 'error',
+        code: 'cache_write_failed',
+        retryable: true,
+        message: 'Could not save rematch state',
+      });
+    }
+    return jsonResponse_({
+      status: 'success',
+      room: sanitizeLiveRoomForResponse_(room, participantId),
+    });
+  });
+}
+
+function handleGetLiveRoom_(params) {
+  const code = normalizeLiveRoomCode_(params && params.code);
+  if (!code) {
+    return jsonResponse_({
+      status: 'error',
+      code: 'invalid_code',
+      message: 'Invalid room code',
+    });
+  }
+  const callerParticipantId = sanitizeOpenChallengeParticipantId_(params && params.participantId);
+
+  const rl = checkOpenChallengeRateLimit_('get_live_room', callerParticipantId);
+  if (!rl.allowed) {
+    return buildOpenChallengeRateLimitResponse_(rl);
+  }
+
+  if (
+    typeof CacheService === 'undefined' ||
+    !CacheService ||
+    typeof CacheService.getScriptCache !== 'function'
+  ) {
+    return jsonResponse_({
+      status: 'error',
+      code: 'cache_unavailable',
+      message: 'Live room storage unavailable',
+    });
+  }
+  const cache = CacheService.getScriptCache();
+  const room = readLiveRoomFromCache_(cache, code);
+  if (!room) {
+    return jsonResponse_({
+      status: 'not_found',
+      code: 'room_not_found',
+      message: 'Room not found or expired',
+    });
+  }
+  return jsonResponse_({
+    status: 'success',
+    room: sanitizeLiveRoomForResponse_(room, callerParticipantId),
+  });
 }

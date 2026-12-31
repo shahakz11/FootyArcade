@@ -100,14 +100,14 @@ export function FootyLives(cfg, onDeadCb) {
     const prev = lives;
     lives = Math.max(0, lives - n);
     if (lives < prev) playSfx('wrong');
-    update(prev, { announce: true, deferDead: !!opts?.deferDead });
+    update(prev, { announce: 1, deferDead: opts?.deferDead });
   };
   this.loseLife = this.lose;
-  this.add = (n = 1, reason = 'bonus', opts = {}) => {
+  this.add = (n = 1, reason = 'bonus', opts) => {
     const before = lives;
     lives += n;
     // Skip duplicate FootyLives announcement when toast() announces the bonus life or VAR announces the overrule
-    update(before, { announce: false });
+    update(before);
     if (!opts?.silent && n > 0) playSfx('bonus');
     trackEvent('extra_life', {
       lives,
@@ -122,7 +122,7 @@ export function FootyLives(cfg, onDeadCb) {
   this.set = (n, opts) => {
     const prev = lives;
     lives = n;
-    update(prev, { announce: !opts?.silent, deferDead: !!opts?.deferDead });
+    update(prev, { announce: !opts?.silent, deferDead: opts?.deferDead });
   };
   this.isDead = isDead;
   this.hasPendingDead = () => pendingDead && isDead();
@@ -630,17 +630,15 @@ export function formatFee(val, transferType) {
 
 export function renderOutcomeBadge(status, opts = {}) {
   const key = typeof status === 'string' ? trimLow(status) : '';
-  const outcomeIcon = { solved: 'check_circle', missed: 'cancel', revealed: 'visibility' }[key];
-  if (!outcomeIcon) return '';
+  const cfg = {
+    solved: ['check_circle', 'Solved'],
+    missed: ['cancel', 'Missed'],
+    revealed: ['visibility', 'Revealed'],
+  }[key];
+  if (!cfg) return '';
   const p = 'fa-outcome-badge';
-  const label =
-    key === 'solved'
-      ? _tKey('outcome_solved', 'Solved')
-      : key === 'missed'
-        ? _tKey('outcome_missed', 'Missed')
-        : _tKey('outcome_revealed', 'Revealed');
   const extra = opts.className ? ` ${String(opts.className).trim()}` : '';
-  return `<span class="${p} ${p}--${key}${opts.compact ? ` ${p}--compact` : ''}${extra}" data-outcome="${key}"><span class="material-symbols-outlined ${p}__icon" aria-hidden="true">${outcomeIcon}</span><span class="${p}__label">${label}</span></span>`;
+  return `<span class="${p} ${p}--${key}${opts.compact ? ` ${p}--compact` : ''}${extra}" data-outcome="${key}"><span class="material-symbols-outlined ${p}__icon" aria-hidden="true">${cfg[0]}</span><span class="${p}__label">${_tKey(`outcome_${key}`, cfg[1])}</span></span>`;
 }
 
 const COMPETITION_LABELS = {

@@ -498,22 +498,31 @@ def _render_comparison_table(
     lang: str, pnp_count: int, total_modes: int, league_count: int, total_packs: int
 ) -> str:
     if lang == "pt":
-        headers = ("Recurso", "Passa e Joga", "Desafio Online", "Prática Ilimitada")
+        headers = (
+            "Recurso",
+            "Passa e Joga",
+            "Sala 1v1 ao Vivo",
+            "Desafio Online",
+            "Prática Ilimitada",
+        )
         rows = [
             (
                 "Jogadores",
                 "2 jogadores (1v1 local)",
+                "2 amigos (1v1 ao vivo)",
                 "2+ amigos (assíncrono)",
                 "1 jogador (treino)",
             ),
             (
                 "Dispositivo",
                 "Mesmo celular ou notebook",
+                "Cada um no seu (código)",
                 "Cada um no seu aparelho",
                 "Qualquer navegador",
             ),
             (
                 "Modos Disponíveis",
+                f"{pnp_count} modos por turnos",
                 f"{pnp_count} modos por turnos",
                 f"Todos os {total_modes} modos diários",
                 f"{total_packs} pacotes em {league_count} ligas",
@@ -521,28 +530,44 @@ def _render_comparison_table(
             (
                 "Mesmo Tabuleiro",
                 "Sim (tabuleiro compartilhado)",
+                "Sim (turnos sincronizados)",
                 "Sim (link com semente fixa)",
                 "Pacotes temáticos por liga",
             ),
-            ("Cadastro / Conta", "Não (100% grátis)", "Não (100% grátis)", "Não (100% grátis)"),
+            (
+                "Cadastro / Conta",
+                "Não (100% grátis)",
+                "Não (código de 6 dígitos)",
+                "Não (100% grátis)",
+                "Não (100% grátis)",
+            ),
         ]
     elif lang == "es":
-        headers = ("Característica", "Pasa y Juega", "Reto Online", "Práctica Ilimitada")
+        headers = (
+            "Característica",
+            "Pasa y Juega",
+            "Sala 1v1 en Vivo",
+            "Reto Online",
+            "Práctica Ilimitada",
+        )
         rows = [
             (
                 "Jugadores",
                 "2 jugadores (1v1 local)",
+                "2 amigos (1v1 en vivo)",
                 "2+ amigos (asíncrono)",
                 "1 jugador (entrenamiento)",
             ),
             (
                 "Dispositivo",
                 "Un mismo móvil o portátil",
+                "Cada uno en el suyo (código)",
                 "Cada uno en su dispositivo",
                 "Cualquier navegador",
             ),
             (
                 "Modos Disponibles",
+                f"{pnp_count} modos por turnos",
                 f"{pnp_count} modos por turnos",
                 f"Los {total_modes} modos diarios",
                 f"{total_packs} packs en {league_count} ligas",
@@ -550,18 +575,44 @@ def _render_comparison_table(
             (
                 "Mismo Tablero",
                 "Sí (tablero compartido)",
+                "Sí (turnos sincronizados)",
                 "Sí (enlace con semilla)",
                 "Packs temáticos por liga",
             ),
-            ("Registro / Cuenta", "No (0 registro)", "No (0 registro)", "No (0 registro)"),
+            (
+                "Registro / Cuenta",
+                "No (0 registro)",
+                "No (código de 6 caracteres)",
+                "No (0 registro)",
+                "No (0 registro)",
+            ),
         ]
     else:
-        headers = ("Feature", "Pass & Play", "Online Challenge", "Unlimited Practice")
+        headers = (
+            "Feature",
+            "Pass & Play",
+            "Live 1v1 Room",
+            "Online Challenge",
+            "Unlimited Practice",
+        )
         rows = [
-            ("Players", "2 players (local 1v1)", "2+ friends (async)", "Solo training"),
-            ("Device", "One shared phone/laptop", "Separate devices via link", "Any browser"),
+            (
+                "Players",
+                "2 players (local 1v1)",
+                "2 friends (live remote 1v1)",
+                "2+ friends (async)",
+                "Solo training",
+            ),
+            (
+                "Device",
+                "One shared phone/laptop",
+                "Separate devices via code",
+                "Separate devices via link",
+                "Any browser",
+            ),
             (
                 "Available Modes",
+                f"{pnp_count} turn-based modes",
                 f"{pnp_count} turn-based modes",
                 f"All {total_modes} daily modes",
                 f"{total_packs} packs across {league_count} leagues",
@@ -569,17 +620,25 @@ def _render_comparison_table(
             (
                 "Identical Board",
                 "Yes (shared live board)",
+                "Yes (synced live turns)",
                 "Yes (seeded challenge URL)",
                 "Competition-scoped packs",
             ),
-            ("Sign-Up Required", "None (100% free)", "None (100% free)", "None (100% free)"),
+            (
+                "Sign-Up Required",
+                "None (100% free)",
+                "None (6-char invite code)",
+                "None (100% free)",
+                "None (100% free)",
+            ),
         ]
     rows_html = "\n".join(
         f"""                        <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">{_esc(r[0])}</td>
                             <td class="py-3 px-4 text-on-surface-variant">{_esc(r[1])}</td>
                             <td class="py-3 px-4 text-on-surface-variant">{_esc(r[2])}</td>
-                            <td class="py-3 pl-4 text-on-surface-variant">{_esc(r[3])}</td>
+                            <td class="py-3 px-4 text-on-surface-variant">{_esc(r[3])}</td>
+                            <td class="py-3 pl-4 text-on-surface-variant">{_esc(r[4])}</td>
                         </tr>"""
         for r in rows
     )
@@ -588,14 +647,198 @@ def _render_comparison_table(
                         <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
                             <th scope="col" class="py-3 pr-4">{_esc(headers[0])}</th>
                             <th scope="col" class="py-3 px-4 fa-accent-lime">{_esc(headers[1])}</th>
-                            <th scope="col" class="py-3 px-4 fa-accent-cyan">{_esc(headers[2])}</th>
-                            <th scope="col" class="py-3 pl-4 fa-accent-amber">{_esc(headers[3])}</th>
+                            <th scope="col" class="py-3 px-4 fa-accent-violet">{_esc(headers[2])}</th>
+                            <th scope="col" class="py-3 px-4 fa-accent-cyan">{_esc(headers[3])}</th>
+                            <th scope="col" class="py-3 pl-4 fa-accent-amber">{_esc(headers[4])}</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-white/5 text-sm">
 {rows_html}
                     </tbody>
                 </table>"""
+
+
+LIVE_ROOM_GAS_URL = "https://script.google.com/macros/s/AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA/exec"
+
+
+def _render_live_1v1_entry_bar(cfg: dict, code: str, game_prefix: str) -> str:
+    if cfg["slug"] not in ("pass-and-play", "online-challenge"):
+        return ""
+    is_es = code == "es"
+    is_pt = code == "pt"
+    is_pnp = cfg["slug"] == "pass-and-play"
+    pnp_cfg = PLAY_MODIFIER_CONFIGS[0]
+    oc_cfg = PLAY_MODIFIER_CONFIGS[1]
+    pnp_href = pnp_cfg[f"{code}_path"]
+    oc_href = oc_cfg[f"{code}_path"]
+
+    if is_pt:
+        tab_local = "Passa e Joga Local"
+        tab_live = "Sala 1v1 ao Vivo"
+        tab_async = "Desafio Assíncrono"
+        live_pill = "AO VIVO"
+        join_title = "ENTRAR EM UMA SALA 1V1 COM CÓDIGO"
+        join_sub = "Tem um código de convite de 6 caracteres de um amigo? Digite abaixo para entrar na hora."
+        join_placeholder = "K7M-4PX"
+        join_btn = "Entrar na Sala"
+        joining_btn = "Buscando..."
+        invalid_msg = "Digite um código válido de 6 caracteres (ex: K7M-4PX)."
+        not_found_msg = "Sala não encontrada ou expirada. Confira o código."
+        net_err_msg = "Erro de rede ao buscar a sala. Tente novamente."
+        live_heading = "CRIE UMA SALA 1V1 AO VIVO EM QUALQUER MODO (12 MODOS)"
+        live_tag = "1V1 AO VIVO"
+    elif is_es:
+        tab_local = "Pasa y Juega Local"
+        tab_live = "Sala 1v1 en Vivo"
+        tab_async = "Reto Asíncrono"
+        live_pill = "EN VIVO"
+        join_title = "UNIRSE A UNA SALA 1V1 CON CÓDIGO"
+        join_sub = "¿Tienes un código de invitación de 6 caracteres? Introdúcelo aquí para unirte al instante."
+        join_placeholder = "K7M-4PX"
+        join_btn = "Unirse"
+        joining_btn = "Buscando..."
+        invalid_msg = "Introduce un código válido de 6 caracteres (ej. K7M-4PX)."
+        not_found_msg = "Sala no encontrada o expirada. Revisa el código."
+        net_err_msg = "Error de red al buscar la sala. Inténtalo de nuevo."
+        live_heading = "CREA UNA SALA 1V1 EN VIVO AL INSTANTE (12 MODOS)"
+        live_tag = "1V1 EN VIVO"
+    else:
+        tab_local = "Local Pass & Play"
+        tab_live = "Live 1v1 Room"
+        tab_async = "Async Challenge"
+        live_pill = "LIVE"
+        join_title = "JOIN A LIVE 1V1 ROOM BY CODE"
+        join_sub = "Got a 6-character invite code from a friend? Enter it below to jump straight into their room."
+        join_placeholder = "K7M-4PX"
+        join_btn = "Join Room"
+        joining_btn = "Finding..."
+        invalid_msg = "Enter a valid 6-character room code (e.g. K7M-4PX)."
+        not_found_msg = "Room not found or expired. Double-check the code."
+        net_err_msg = "Network error looking up room. Please try again."
+        live_heading = "CREATE A LIVE 1V1 ROOM INSTANTLY (12 MODES)"
+        live_tag = "LIVE 1V1"
+
+    active_cls = "bg-accent/20 text-accent border-accent/60 shadow-sm"
+    idle_cls = "bg-white/5 text-on-surface-variant border-white/10 hover:border-white/25 hover:text-on-background"
+
+    local_tab_html = (
+        f'<button type="button" id="fa-hub-tab-local" data-hub-tab="default" aria-pressed="true" class="min-h-[44px] px-4 py-2 rounded-xl border font-title text-xs sm:text-sm font-bold transition-all cursor-pointer {active_cls}">{_esc(tab_local)}</button>'
+        if is_pnp
+        else f'<a href="{pnp_href}" class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl border font-title text-xs sm:text-sm font-bold transition-all {idle_cls}">{_esc(tab_local)}</a>'
+    )
+    live_tab_html = (
+        f'<button type="button" id="fa-hub-tab-live" data-hub-tab="live" aria-pressed="false" class="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl border font-title text-xs sm:text-sm font-bold transition-all cursor-pointer {idle_cls}">'
+        f'<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true"></span>'
+        f"<span>{_esc(tab_live)}</span>"
+        f'<span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">{_esc(live_pill)}</span>'
+        f"</button>"
+    )
+    async_tab_html = (
+        f'<button type="button" id="fa-hub-tab-async" data-hub-tab="default" aria-pressed="true" class="min-h-[44px] px-4 py-2 rounded-xl border font-title text-xs sm:text-sm font-bold transition-all cursor-pointer {active_cls}">{_esc(tab_async)}</button>'
+        if not is_pnp
+        else f'<a href="{oc_href}" class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl border font-title text-xs sm:text-sm font-bold transition-all {idle_cls}">{_esc(tab_async)}</a>'
+    )
+
+    return f"""        <section class="max-w-4xl mx-auto space-y-4" aria-label="{_esc(tab_live)}">
+            <div class="flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Play mode switcher">
+                {local_tab_html}
+                {live_tab_html}
+                {async_tab_html}
+            </div>
+            <div id="fa-hub-live-join-card" class="glass-card rounded-2xl p-4 sm:p-5 border border-emerald-500/30 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div class="space-y-1">
+                    <div class="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-widest text-emerald-400">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400" aria-hidden="true"></span>
+                        <span>{_esc(join_title)}</span>
+                    </div>
+                    <p class="text-xs sm:text-sm text-on-surface-variant">{_esc(join_sub)}</p>
+                </div>
+                <form id="fa-hub-live-join-form" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+                    <input id="fa-hub-live-code-input" type="text" maxlength="7" autocomplete="off" spellcheck="false" inputmode="text" placeholder="{_esc(join_placeholder)}" aria-label="{_esc(join_title)}" class="min-h-[44px] w-full sm:w-40 px-3.5 py-2 rounded-xl bg-surface-container-highest/80 border border-white/15 text-on-background font-mono text-sm uppercase tracking-widest text-center focus:outline-none focus:border-emerald-400" />
+                    <button type="submit" id="fa-hub-live-join-btn" class="min-h-[44px] px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-title text-xs sm:text-sm font-extrabold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap">{_esc(join_btn)}</button>
+                </form>
+            </div>
+            <p id="fa-hub-live-join-err" class="hidden text-center text-xs font-semibold text-rose-400" role="alert"></p>
+        </section>
+        <script>
+        (function () {{
+            var GAS_URL = "{LIVE_ROOM_GAS_URL}";
+            var GAME_PREFIX = "{_esc(game_prefix)}";
+            var LIVE_HEADING = "{_esc(live_heading)}";
+            var LIVE_TAG = "{_esc(live_tag)}";
+            var JOIN_LABEL = "{_esc(join_btn)}";
+            var JOINING_LABEL = "{_esc(joining_btn)}";
+            var INVALID_MSG = "{_esc(invalid_msg)}";
+            var NOT_FOUND_MSG = "{_esc(not_found_msg)}";
+            var NET_ERR_MSG = "{_esc(net_err_msg)}";
+            var ACTIVE_CLS = "{active_cls}".split(" ");
+            var IDLE_CLS = "{idle_cls}".split(" ");
+
+            var defaultBtn = document.querySelector('[data-hub-tab="default"]');
+            var liveBtn = document.getElementById("fa-hub-tab-live");
+            var headingEl = document.getElementById("play-launcher-heading");
+            var defaultHeading = headingEl ? headingEl.textContent : "";
+
+            function setBtnStyle(btn, active) {{
+                if (!btn) return;
+                btn.setAttribute("aria-pressed", active ? "true" : "false");
+                (active ? IDLE_CLS : ACTIVE_CLS).forEach(function (c) {{ if (c) btn.classList.remove(c); }});
+                (active ? ACTIVE_CLS : IDLE_CLS).forEach(function (c) {{ if (c) btn.classList.add(c); }});
+            }}
+
+            function setTab(mode) {{
+                var isLive = mode === "live";
+                setBtnStyle(defaultBtn, !isLive);
+                setBtnStyle(liveBtn, isLive);
+                if (headingEl) headingEl.textContent = isLive ? LIVE_HEADING : defaultHeading;
+                document.querySelectorAll('a[data-play-card="1"]').forEach(function (card) {{
+                    var targetHref = isLive ? card.getAttribute("data-live-href") : card.getAttribute("data-default-href");
+                    if (targetHref) card.setAttribute("href", targetHref);
+                    var tagEl = card.querySelector("[data-play-card-tag]");
+                    if (tagEl) tagEl.textContent = isLive ? LIVE_TAG : (card.getAttribute("data-default-tag") || tagEl.textContent);
+                }});
+            }}
+
+            if (defaultBtn) defaultBtn.addEventListener("click", function () {{ setTab("default"); }});
+            if (liveBtn) liveBtn.addEventListener("click", function () {{ setTab("live"); }});
+            try {{
+                var params = new URLSearchParams(window.location.search || "");
+                if (params.get("tab") === "live") setTab("live");
+            }} catch (_) {{}}
+
+            var form = document.getElementById("fa-hub-live-join-form");
+            var input = document.getElementById("fa-hub-live-code-input");
+            var submitBtn = document.getElementById("fa-hub-live-join-btn");
+            var errEl = document.getElementById("fa-hub-live-join-err");
+            if (form && input) {{
+                form.addEventListener("submit", function (e) {{
+                    e.preventDefault();
+                    var raw = String(input.value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+                    if (errEl) {{ errEl.classList.add("hidden"); errEl.textContent = ""; }}
+                    if (!/^[A-Z0-9]{{6}}$/.test(raw)) {{
+                        if (errEl) {{ errEl.textContent = INVALID_MSG; errEl.classList.remove("hidden"); }}
+                        return;
+                    }}
+                    if (submitBtn) {{ submitBtn.disabled = true; submitBtn.textContent = JOINING_LABEL; }}
+                    fetch(GAS_URL + "?action=get_live_room&code=" + encodeURIComponent(raw), {{ method: "GET", mode: "cors", credentials: "omit" }})
+                        .then(function (res) {{ return res.json(); }})
+                        .then(function (data) {{
+                            if (data && data.status === "success" && data.room && data.room.gameId) {{
+                                window.location.assign(GAME_PREFIX + encodeURIComponent(data.room.gameId) + ".html?room=" + encodeURIComponent(raw));
+                                return;
+                            }}
+                            if (errEl) {{ errEl.textContent = NOT_FOUND_MSG; errEl.classList.remove("hidden"); }}
+                        }})
+                        .catch(function () {{
+                            if (errEl) {{ errEl.textContent = NET_ERR_MSG; errEl.classList.remove("hidden"); }}
+                        }})
+                        .finally(function () {{
+                            if (submitBtn) {{ submitBtn.disabled = false; submitBtn.textContent = JOIN_LABEL; }}
+                        }});
+                }});
+            }}
+        }})();
+        </script>"""
 
 
 def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
@@ -888,11 +1131,22 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
         )
 
     play_now_label = "JOGAR AGORA" if is_pt else ("JUGAR AHORA" if is_es else "PLAY NOW")
+    supports_live_toggle = cfg["slug"] in ("pass-and-play", "online-challenge")
+
+    def _card_live_attrs(href_val: str, tag_val: str) -> str:
+        if not supports_live_toggle:
+            return ""
+        live_href = href_val.split("?")[0] + "?mode=live-1v1"
+        return (
+            f' data-play-card="1" data-default-href="{_esc(href_val)}"'
+            f' data-live-href="{_esc(live_href)}" data-default-tag="{_esc(tag_val)}"'
+        )
+
     cards_html = "\n".join(
-        f"""                <a href="{href}"{' rel="nofollow"' if "?" in href else ""} class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
+        f"""                <a href="{href}"{' rel="nofollow"' if "?" in href else ""}{_card_live_attrs(href, tag)} class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
                     <div class="space-y-1.5">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-{accent_hue_from_hex(col)}">{_esc(tag)}</span>
+                            <span data-play-card-tag="1" class="font-mono text-[10px] uppercase tracking-widest fa-accent-{accent_hue_from_hex(col)}">{_esc(tag)}</span>
                             <span class="material-symbols-outlined text-[18px] fa-accent-{accent_hue_from_hex(col)} group-hover:translate-x-0.5 transition-transform" aria-hidden="true">{_esc(icon_name)}</span>
                         </div>
                         <h3 class="font-headline text-xl sm:text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">{_esc(gname)}</h3>
@@ -1050,6 +1304,7 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
         breadcrumb_first=True,
     )
 
+    live_entry_html = _render_live_1v1_entry_bar(cfg, code, game_prefix)
     main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-3">
             <nav aria-label="{nav_aria}" data-breadcrumb="true" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{home_crumb}</a>
@@ -1063,7 +1318,7 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
             <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">{h1_html}</h1>
             <p class="font-title text-sm sm:text-base text-on-surface-variant max-w-2xl mx-auto">{_esc(subtitle)}</p>
         </section>
-
+{live_entry_html}
         <section class="space-y-4" aria-labelledby="play-launcher-heading">
             <h2 id="play-launcher-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_esc(launcher_heading)}</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

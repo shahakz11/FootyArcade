@@ -659,6 +659,17 @@ export function FootyDropdown(cfg) {
       return pre ? 2 : norm.includes(normQ) ? 3 : 99;
     };
 
+    const mkCand = (item, obj, nc, rank, ma, ed) => ({
+      item,
+      ...(ed != null && { ed }),
+      v: obj ? item._v : 0,
+      n: nc.length,
+      r: obj && typeof item._r === 'number' ? item._r : rank,
+      nl: nc,
+      l: obj ? item._rl : getItemLabel(item),
+      ma,
+    });
+
     function evaluateItem(item, rank) {
       const obj = isObj(item);
       if (obj && !item._fi) item = indexItem(item, rank);
@@ -691,15 +702,9 @@ export function FootyDropdown(cfg) {
 
       const words = obj ? item._w : nc ? nc.split(' ') : [];
       const tier = Math.min(matchTier(nc, words), bestAliasTier);
-      (tier === 1 ? tier1 : tier === 2 ? tier2 : tier3).push({
-        item,
-        v: obj ? item._v : 0,
-        n: nc.length,
-        r: obj && typeof item._r === 'number' ? item._r : rank,
-        nl: nc,
-        l: obj ? item._rl : getItemLabel(item),
-        ma: matchedAlias,
-      });
+      (tier === 1 ? tier1 : tier === 2 ? tier2 : tier3).push(
+        mkCand(item, obj, nc, rank, matchedAlias)
+      );
     }
 
     const useBucketIndex = normQ.length >= 2 && !cfg.filterFn;
@@ -849,16 +854,7 @@ export function FootyDropdown(cfg) {
 
         if (bestDist <= maxDist) {
           matchedItemsSet.add(item);
-          tier4.push({
-            item,
-            ed: bestDist,
-            v: obj ? item._v : 0,
-            n: nc.length,
-            r: obj && typeof item._r === 'number' ? item._r : rank,
-            nl: nc,
-            l: obj ? item._rl : getItemLabel(item),
-            ma: matchedAlias,
-          });
+          tier4.push(mkCand(item, obj, nc, rank, matchedAlias, bestDist));
         }
       };
 
@@ -905,25 +901,25 @@ export function FootyDropdown(cfg) {
     // falling back to normalized name + canonical nationality + role bucket for legacy entries without IDs.
     const uniqueResults = [];
     const seenKeys = new Map();
+    // eslint-disable-next-line no-control-regex
+    const nonAscii = (s) => /[^\x00-\x7F]/.test(s);
     for (let i = 0; i < candidateLimit; i++) {
       const r = rawCandidates[i];
       const norm = r.nl || normalizeStr(r.l);
-      let dedupeKey = norm;
       const it = r.item;
+      let dedupeKey = norm;
       if (isObj(it)) {
-        const pid = it.player_id;
-        const cid = it.club_id;
-        if (pid != null && pid !== '') {
-          dedupeKey = `pid:${pid}`;
-        } else if (cid != null && cid !== '') {
-          dedupeKey = `cid:${cid}`;
-        } else {
+        const pid = it.player_id,
+          cid = it.club_id;
+        if (pid != null && pid !== '') dedupeKey = `pid:${pid}`;
+        else if (cid != null && cid !== '') dedupeKey = `cid:${cid}`;
+        else {
           const natKey = it._ck ?? normalizeStr(canonicalizeCountry(getNat(it)));
-          if (natKey) {
-            dedupeKey = `${norm}|${natKey}|${String(getPos(it)).trim().toLowerCase() === 'goalkeeper' ? 'gk' : 'outfield'}`;
-          } else if (it.id) {
-            dedupeKey = `${norm}|${it.id}`;
-          }
+          dedupeKey = natKey
+            ? `${norm}|${natKey}|${String(getPos(it)).trim().toLowerCase() === 'goalkeeper' ? 'gk' : 'outfield'}`
+            : it.id
+              ? `${norm}|${it.id}`
+              : norm;
         }
       }
       const prevIdx = seenKeys.get(dedupeKey);
@@ -933,20 +929,13 @@ export function FootyDropdown(cfg) {
         if (uniqueResults.length >= maxResults) break;
       } else {
         const existing = uniqueResults[prevIdx];
-        // eslint-disable-next-line no-control-regex
-        const nonAscii = (s) => /[^\x00-\x7F]/.test(s);
         if (r.v > existing.v || (r.v === existing.v && nonAscii(r.l) && !nonAscii(existing.l))) {
           uniqueResults[prevIdx] = r;
         }
       }
     }
 
-    return uniqueResults.map((r) => {
-      if (r.item && typeof r.item === 'object') {
-        r.item._matchedAlias = r.ma;
-      }
-      return r.item;
-    });
+    return uniqueResults.map((r) => (isObj(r.item) && (r.item._matchedAlias = r.ma), r.item));
   }
 
   function appendHighlightedLabel(labelEl, text, query) {

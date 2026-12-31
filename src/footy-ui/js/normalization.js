@@ -628,28 +628,30 @@ const _hasAlias = (arr, norm, canon) =>
     return n && (n === norm || (canon && canonicalClub(a) === canon));
   });
 
-export function isClubMatch(guess, target) {
-  if (!guess || !target) return false;
-  const idG = _extractId(guess, 'club_id');
-  const idT = _extractId(target, 'club_id');
+function _matchEntity(g, t, isP) {
+  if (!g || !t) return false;
+  const idG = _extractId(g, isP ? 'player_id' : 'club_id');
+  const idT = _extractId(t, isP ? 'player_id' : 'club_id');
   if (idG !== null && idT !== null) {
     if (idG === idT) return true;
-    if (/^\d+$/.test(idG) && /^\d+$/.test(idT)) return false;
+    if (isP || (/^\d+$/.test(idG) && /^\d+$/.test(idT))) return false;
   }
-  const strG = _strOf(guess);
-  const strT = _strOf(target);
+  const strG = _strOf(g, isP);
+  const strT = _strOf(t, isP);
   if (!strG || !strT) return false;
   const normG = normalizeStr(strG);
   const normT = normalizeStr(strT);
-  if (normG && normT && normG === normT) return true;
-  const canonG = canonicalClub(strG);
-  const canonT = canonicalClub(strT);
+  if (normG && normG === normT) return true;
+  const canonG = isP ? '' : canonicalClub(strG);
+  const canonT = isP ? '' : canonicalClub(strT);
   return (
-    Boolean(canonG && canonT && canonG === canonT) ||
-    _hasAlias(_aliasesOf(guess), normT, canonT) ||
-    _hasAlias(_aliasesOf(target), normG, canonG)
+    Boolean(canonG && canonG === canonT) ||
+    _hasAlias(_aliasesOf(g), normT, canonT) ||
+    _hasAlias(_aliasesOf(t), normG, canonG)
   );
 }
+
+export const isClubMatch = (g, t) => _matchEntity(g, t);
 
 export function isNationalityMatch(returnedNat, requiredNat) {
   const a = _normNat(returnedNat).replace(/\s+u\d{2}$/, '');
@@ -661,22 +663,7 @@ export function isNationalityMatch(returnedNat, requiredNat) {
   return Boolean(setA && setB && setA.some((c) => setB.includes(c)));
 }
 
-export function isPlayerMatch(guess, target) {
-  if (!guess || !target) return false;
-  const idG = _extractId(guess, 'player_id');
-  const idT = _extractId(target, 'player_id');
-  if (idG !== null && idT !== null) return idG === idT;
-  const strG = _strOf(guess, 1);
-  const strT = _strOf(target, 1);
-  if (!strG || !strT) return false;
-  const normG = normalizeStr(strG);
-  const normT = normalizeStr(strT);
-  return (
-    Boolean(normG && normT && normG === normT) ||
-    _hasAlias(_aliasesOf(guess), normT) ||
-    _hasAlias(_aliasesOf(target), normG)
-  );
-}
+export const isPlayerMatch = (g, t) => _matchEntity(g, t, 1);
 
 export async function resolveBoardAwarePlayer({
   rawGuess,
@@ -698,23 +685,24 @@ export async function resolveBoardAwarePlayer({
     ...(Array.isArray(cat) && cat.length ? [cat] : []),
   ].filter(Boolean);
 
-  const findInPools = (fn) => {
+  const findByPids = (pids, check) => {
     for (const pool of poolList) {
       if (pool instanceof Map) {
-        const hit = fn(pool, true);
-        if (hit) return hit;
+        for (const pid of pids) {
+          const rec = pool.get(pid);
+          if (rec && (!check || check(rec))) return rec;
+        }
       } else if (Array.isArray(pool)) {
         for (const p of pool) {
-          if (p) {
-            const hit = fn(p, false);
-            if (hit) return hit;
-          }
+          const pid = p && _extractId(p, 'player_id');
+          if (pid !== null && pids.has(pid) && (!check || check(p))) return p;
         }
       }
     }
     return null;
   };
-  const withName = (rec, fbName) => (rec.Name ? rec : { ...rec, Name: _strOf(rec, 1) || fbName });
+  const withName = (rec, fbName = '') =>
+    rec.Name ? rec : { ...rec, Name: _strOf(rec, 1) || fbName };
 
   const matchList = (list) => {
     if (!Array.isArray(list) || !list.length) return null;
@@ -725,9 +713,7 @@ export async function resolveBoardAwarePlayer({
       if (pid !== null) pids.add(pid);
       const tName = _strOf(t, 1);
       if ((tName && normalizeStr(tName) === normRaw) || isPlayerMatch(raw, t)) {
-        const hyd =
-          pid !== null &&
-          findInPools((p, isMap) => (isMap ? p.get(pid) : _extractId(p, 'player_id') === pid && p));
+        const hyd = pid !== null && findByPids(new Set([pid]));
         if (hyd) return withName(hyd, tName);
         if (typeof t === 'object') {
           return {
@@ -739,18 +725,8 @@ export async function resolveBoardAwarePlayer({
         return tName ? { Name: tName } : null;
       }
     }
-    if (!pids.size) return null;
-    return findInPools((p, isMap) => {
-      if (isMap) {
-        for (const pid of pids) {
-          const rec = p.get(pid);
-          if (rec && isPlayerMatch(raw, rec)) return withName(rec, '');
-        }
-        return null;
-      }
-      const pid = _extractId(p, 'player_id');
-      return pid !== null && pids.has(pid) && isPlayerMatch(raw, p) ? withName(p, '') : null;
-    });
+    const hit = pids.size && findByPids(pids, (rec) => isPlayerMatch(raw, rec));
+    return hit ? withName(hit) : null;
   };
 
   return matchList(targets) || matchList(secondaryTargets) || runFb();

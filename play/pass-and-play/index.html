@@ -44,17 +44,17 @@
     <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(()=>{const o=window,n=o.document,r=(e,t,a)=>e?.setAttribute?.(t,a);let s="light",h,c;try{const e=a=>localStorage.getItem(a);try{const a=JSON.parse(e("footy_v2_display_prefs")||"0");a?.theme==="dark"&&(s="dark"),h=a?.contrast==="high"}catch{}const t=e("playmaker_cookie_consent");c=t?t==="granted":e("footy_consent")==="accepted"}catch{}const i=n?.documentElement;if(i&&(r(i,"data-theme",s),r(i,"data-contrast",h?"high":"default"),i.classList?.[s==="dark"?"add":"remove"]("dark")),n?.querySelector){let e=n.querySelector('meta[name="theme-color"]');!e&&n.head&&n.createElement&&(e=n.createElement("meta"),r(e,"name","theme-color"),n.head.appendChild(e)),r(e,"content",s==="dark"?"#0f172a":"#f8fafc")}const l=c?"granted":"denied",u={ad_storage:l,ad_user_data:l,ad_personalization:l,analytics_storage:"denied",...!c&&{wait_for_update:500}};c&&(u.analytics_storage=l),gtag("consent","default",u),gtag("js",new Date);let p="";try{const e=new URL(o.location.href);e.pathname=e.pathname.replace(/\/index\.html$/i,"/");const t=/^(?:(?:premier|champions|europa)-league|la-liga|serie-a|bundesliga|ligue-1|world-cup|mundial|copa-do-mundo|copa-libertadores|brasileirao)$/i,a=(m,w)=>{if(!m.includes("="))return m;const d=new URLSearchParams(m);if(w&&d.has("c"))return"";for(const[f,g]of[...d])(/^(?:c|(?:fb|g|tt|tw)clid|msclkid)$/i.test(f)||f==="league"&&!t.test(g.trim()))&&d.delete(f,g);return""+d};e.search&&(e.search=a(e.search.slice(1))),e.hash&&(e.hash=a(e.hash.slice(1),1)),p=""+e}catch{}if(gtag("config","G-8BC1041NX3",...p?[{page_location:p}]:[]),o.addEventListener){const e=o.__faPwaBuffer={prompt:null,installed:!1,onPrompt:t=>{t.preventDefault(),e.prompt=t},onInstalled:()=>{e.installed=!0,e.prompt=null}};o.addEventListener("beforeinstallprompt",e.onPrompt),o.addEventListener("appinstalled",e.onInstalled)}})();</script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../games/fonts/barlow-condensed-700-italic.woff2?v=212"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../games/fonts/barlow-condensed-700.woff2?v=212"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../games/fonts/plus-jakarta-sans-400.woff2?v=212"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../games/fonts/plus-jakarta-sans-700.woff2?v=212"/>
-    <link rel="stylesheet" href="../../games/tailwind.min.css?v=212"/>
-    <link rel="stylesheet" href="../../games/footy-ui.min.css?v=212"/>
-    <link rel="modulepreload" href="../../games/chunks/chunk-WXCWVCOY.js"/>
-    <link rel="modulepreload" href="../../games/chunks/chunk-YNCEX2R7.js"/>
-    <link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=212" media="print" onload="this.media='all'"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../games/fonts/barlow-condensed-700-italic.woff2?v=215"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../games/fonts/barlow-condensed-700.woff2?v=215"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../games/fonts/plus-jakarta-sans-400.woff2?v=215"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../games/fonts/plus-jakarta-sans-700.woff2?v=215"/>
+    <link rel="stylesheet" href="../../games/tailwind.min.css?v=215"/>
+    <link rel="stylesheet" href="../../games/footy-ui.min.css?v=215"/>
+    <link rel="modulepreload" href="../../games/chunks/chunk-EVNMW53L.js"/>
+    <link rel="modulepreload" href="../../games/chunks/chunk-JGG3M6AW.js"/>
+    <link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=215" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=212"/>
+        <link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=215"/>
     </noscript>
     <style>
         :root {
@@ -322,14 +322,113 @@
             <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">PASS &amp; PLAY <span class="text-primary-container neon-text-glow">2-PLAYER TRIVIA</span></h1>
             <p class="font-title text-sm sm:text-base text-on-surface-variant max-w-2xl mx-auto">Pick any of the 12 Pass &amp; Play turn-based football trivia boards below to launch a local 1v1 match immediately—complete with shared board ownership, lives, and series tracking.</p>
         </section>
+        <section class="max-w-4xl mx-auto space-y-4" aria-label="Live 1v1 Room">
+            <div class="flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Play mode switcher">
+                <button type="button" id="fa-hub-tab-local" data-hub-tab="default" aria-pressed="true" class="min-h-[44px] px-4 py-2 rounded-xl border font-title text-xs sm:text-sm font-bold transition-all cursor-pointer bg-accent/20 text-accent border-accent/60 shadow-sm">Local Pass &amp; Play</button>
+                <button type="button" id="fa-hub-tab-live" data-hub-tab="live" aria-pressed="false" class="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl border font-title text-xs sm:text-sm font-bold transition-all cursor-pointer bg-white/5 text-on-surface-variant border-white/10 hover:border-white/25 hover:text-on-background"><span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true"></span><span>Live 1v1 Room</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">LIVE</span></button>
+                <a href="/play/online-challenge/" class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl border font-title text-xs sm:text-sm font-bold transition-all bg-white/5 text-on-surface-variant border-white/10 hover:border-white/25 hover:text-on-background">Async Challenge</a>
+            </div>
+            <div id="fa-hub-live-join-card" class="glass-card rounded-2xl p-4 sm:p-5 border border-emerald-500/30 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div class="space-y-1">
+                    <div class="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-widest text-emerald-400">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400" aria-hidden="true"></span>
+                        <span>JOIN A LIVE 1V1 ROOM BY CODE</span>
+                    </div>
+                    <p class="text-xs sm:text-sm text-on-surface-variant">Got a 6-character invite code from a friend? Enter it below to jump straight into their room.</p>
+                </div>
+                <form id="fa-hub-live-join-form" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+                    <input id="fa-hub-live-code-input" type="text" maxlength="7" autocomplete="off" spellcheck="false" inputmode="text" placeholder="K7M-4PX" aria-label="JOIN A LIVE 1V1 ROOM BY CODE" class="min-h-[44px] w-full sm:w-40 px-3.5 py-2 rounded-xl bg-surface-container-highest/80 border border-white/15 text-on-background font-mono text-sm uppercase tracking-widest text-center focus:outline-none focus:border-emerald-400" />
+                    <button type="submit" id="fa-hub-live-join-btn" class="min-h-[44px] px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-title text-xs sm:text-sm font-extrabold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap">Join Room</button>
+                </form>
+            </div>
+            <p id="fa-hub-live-join-err" class="hidden text-center text-xs font-semibold text-rose-400" role="alert"></p>
+        </section>
+        <script>
+        (function () {
+            var GAS_URL = "https://script.google.com/macros/s/AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA/exec";
+            var GAME_PREFIX = "/games/";
+            var LIVE_HEADING = "CREATE A LIVE 1V1 ROOM INSTANTLY (12 MODES)";
+            var LIVE_TAG = "LIVE 1V1";
+            var JOIN_LABEL = "Join Room";
+            var JOINING_LABEL = "Finding...";
+            var INVALID_MSG = "Enter a valid 6-character room code (e.g. K7M-4PX).";
+            var NOT_FOUND_MSG = "Room not found or expired. Double-check the code.";
+            var NET_ERR_MSG = "Network error looking up room. Please try again.";
+            var ACTIVE_CLS = "bg-accent/20 text-accent border-accent/60 shadow-sm".split(" ");
+            var IDLE_CLS = "bg-white/5 text-on-surface-variant border-white/10 hover:border-white/25 hover:text-on-background".split(" ");
 
+            var defaultBtn = document.querySelector('[data-hub-tab="default"]');
+            var liveBtn = document.getElementById("fa-hub-tab-live");
+            var headingEl = document.getElementById("play-launcher-heading");
+            var defaultHeading = headingEl ? headingEl.textContent : "";
+
+            function setBtnStyle(btn, active) {
+                if (!btn) return;
+                btn.setAttribute("aria-pressed", active ? "true" : "false");
+                (active ? IDLE_CLS : ACTIVE_CLS).forEach(function (c) { if (c) btn.classList.remove(c); });
+                (active ? ACTIVE_CLS : IDLE_CLS).forEach(function (c) { if (c) btn.classList.add(c); });
+            }
+
+            function setTab(mode) {
+                var isLive = mode === "live";
+                setBtnStyle(defaultBtn, !isLive);
+                setBtnStyle(liveBtn, isLive);
+                if (headingEl) headingEl.textContent = isLive ? LIVE_HEADING : defaultHeading;
+                document.querySelectorAll('a[data-play-card="1"]').forEach(function (card) {
+                    var targetHref = isLive ? card.getAttribute("data-live-href") : card.getAttribute("data-default-href");
+                    if (targetHref) card.setAttribute("href", targetHref);
+                    var tagEl = card.querySelector("[data-play-card-tag]");
+                    if (tagEl) tagEl.textContent = isLive ? LIVE_TAG : (card.getAttribute("data-default-tag") || tagEl.textContent);
+                });
+            }
+
+            if (defaultBtn) defaultBtn.addEventListener("click", function () { setTab("default"); });
+            if (liveBtn) liveBtn.addEventListener("click", function () { setTab("live"); });
+            try {
+                var params = new URLSearchParams(window.location.search || "");
+                if (params.get("tab") === "live") setTab("live");
+            } catch (_) {}
+
+            var form = document.getElementById("fa-hub-live-join-form");
+            var input = document.getElementById("fa-hub-live-code-input");
+            var submitBtn = document.getElementById("fa-hub-live-join-btn");
+            var errEl = document.getElementById("fa-hub-live-join-err");
+            if (form && input) {
+                form.addEventListener("submit", function (e) {
+                    e.preventDefault();
+                    var raw = String(input.value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+                    if (errEl) { errEl.classList.add("hidden"); errEl.textContent = ""; }
+                    if (!/^[A-Z0-9]{6}$/.test(raw)) {
+                        if (errEl) { errEl.textContent = INVALID_MSG; errEl.classList.remove("hidden"); }
+                        return;
+                    }
+                    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = JOINING_LABEL; }
+                    fetch(GAS_URL + "?action=get_live_room&code=" + encodeURIComponent(raw), { method: "GET", mode: "cors", credentials: "omit" })
+                        .then(function (res) { return res.json(); })
+                        .then(function (data) {
+                            if (data && data.status === "success" && data.room && data.room.gameId) {
+                                window.location.assign(GAME_PREFIX + encodeURIComponent(data.room.gameId) + ".html?room=" + encodeURIComponent(raw));
+                                return;
+                            }
+                            if (errEl) { errEl.textContent = NOT_FOUND_MSG; errEl.classList.remove("hidden"); }
+                        })
+                        .catch(function () {
+                            if (errEl) { errEl.textContent = NET_ERR_MSG; errEl.classList.remove("hidden"); }
+                        })
+                        .finally(function () {
+                            if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = JOIN_LABEL; }
+                        });
+                });
+            }
+        })();
+        </script>
         <section class="space-y-4" aria-labelledby="play-launcher-heading">
             <h2 id="play-launcher-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">LAUNCH A PASS &amp; PLAY 2-PLAYER MATCH INSTANTLY (12 MODES)</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                <a href="/games/top_transfers.html?mode=pass-and-play" rel="nofollow" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
+                <a href="/games/top_transfers.html?mode=pass-and-play" rel="nofollow" data-play-card="1" data-default-href="/games/top_transfers.html?mode=pass-and-play" data-live-href="/games/top_transfers.html?mode=live-1v1" data-default-tag="2P LOCAL" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
                     <div class="space-y-1.5">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-cyan">2P LOCAL</span>
+                            <span data-play-card-tag="1" class="font-mono text-[10px] uppercase tracking-widest fa-accent-cyan">2P LOCAL</span>
                             <span class="material-symbols-outlined text-[18px] fa-accent-cyan group-hover:translate-x-0.5 transition-transform" aria-hidden="true">payments</span>
                         </div>
                         <h3 class="font-headline text-xl sm:text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">Top Transfers</h3>
@@ -340,10 +439,10 @@
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/games/transfer_destination.html?mode=pass-and-play" rel="nofollow" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
+                <a href="/games/transfer_destination.html?mode=pass-and-play" rel="nofollow" data-play-card="1" data-default-href="/games/transfer_destination.html?mode=pass-and-play" data-live-href="/games/transfer_destination.html?mode=live-1v1" data-default-tag="2P LOCAL" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
                     <div class="space-y-1.5">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-green">2P LOCAL</span>
+                            <span data-play-card-tag="1" class="font-mono text-[10px] uppercase tracking-widest fa-accent-green">2P LOCAL</span>
                             <span class="material-symbols-outlined text-[18px] fa-accent-green group-hover:translate-x-0.5 transition-transform" aria-hidden="true">alt_route</span>
                         </div>
                         <h3 class="font-headline text-xl sm:text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">Transfer Destination</h3>
@@ -354,10 +453,10 @@
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/games/top_scorers.html?mode=pass-and-play" rel="nofollow" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
+                <a href="/games/top_scorers.html?mode=pass-and-play" rel="nofollow" data-play-card="1" data-default-href="/games/top_scorers.html?mode=pass-and-play" data-live-href="/games/top_scorers.html?mode=live-1v1" data-default-tag="2P LOCAL" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
                     <div class="space-y-1.5">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-amber">2P LOCAL</span>
+                            <span data-play-card-tag="1" class="font-mono text-[10px] uppercase tracking-widest fa-accent-amber">2P LOCAL</span>
                             <span class="material-symbols-outlined text-[18px] fa-accent-amber group-hover:translate-x-0.5 transition-transform" aria-hidden="true">sports_soccer</span>
                         </div>
                         <h3 class="font-headline text-xl sm:text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">Top Scorers</h3>
@@ -368,10 +467,10 @@
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/games/club_connect.html?mode=pass-and-play" rel="nofollow" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
+                <a href="/games/club_connect.html?mode=pass-and-play" rel="nofollow" data-play-card="1" data-default-href="/games/club_connect.html?mode=pass-and-play" data-live-href="/games/club_connect.html?mode=live-1v1" data-default-tag="2P LOCAL" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
                     <div class="space-y-1.5">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-fuchsia">2P LOCAL</span>
+                            <span data-play-card-tag="1" class="font-mono text-[10px] uppercase tracking-widest fa-accent-fuchsia">2P LOCAL</span>
                             <span class="material-symbols-outlined text-[18px] fa-accent-fuchsia group-hover:translate-x-0.5 transition-transform" aria-hidden="true">hub</span>
                         </div>
                         <h3 class="font-headline text-xl sm:text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">Club Connect</h3>
@@ -382,10 +481,10 @@
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/games/player_chain.html?mode=pass-and-play" rel="nofollow" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
+                <a href="/games/player_chain.html?mode=pass-and-play" rel="nofollow" data-play-card="1" data-default-href="/games/player_chain.html?mode=pass-and-play" data-live-href="/games/player_chain.html?mode=live-1v1" data-default-tag="2P LOCAL" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
                     <div class="space-y-1.5">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-sky">2P LOCAL</span>
+                            <span data-play-card-tag="1" class="font-mono text-[10px] uppercase tracking-widest fa-accent-sky">2P LOCAL</span>
                             <span class="material-symbols-outlined text-[18px] fa-accent-sky group-hover:translate-x-0.5 transition-transform" aria-hidden="true">link</span>
                         </div>
                         <h3 class="font-headline text-xl sm:text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">Player Chain</h3>
@@ -396,10 +495,10 @@
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/games/played_with.html?mode=pass-and-play" rel="nofollow" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
+                <a href="/games/played_with.html?mode=pass-and-play" rel="nofollow" data-play-card="1" data-default-href="/games/played_with.html?mode=pass-and-play" data-live-href="/games/played_with.html?mode=live-1v1" data-default-tag="2P LOCAL" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
                     <div class="space-y-1.5">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-orange">2P LOCAL</span>
+                            <span data-play-card-tag="1" class="font-mono text-[10px] uppercase tracking-widest fa-accent-orange">2P LOCAL</span>
                             <span class="material-symbols-outlined text-[18px] fa-accent-orange group-hover:translate-x-0.5 transition-transform" aria-hidden="true">group</span>
                         </div>
                         <h3 class="font-headline text-xl sm:text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">Played With</h3>
@@ -410,10 +509,10 @@
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/games/passport_fc.html?mode=pass-and-play" rel="nofollow" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
+                <a href="/games/passport_fc.html?mode=pass-and-play" rel="nofollow" data-play-card="1" data-default-href="/games/passport_fc.html?mode=pass-and-play" data-live-href="/games/passport_fc.html?mode=live-1v1" data-default-tag="2P LOCAL" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
                     <div class="space-y-1.5">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-emerald">2P LOCAL</span>
+                            <span data-play-card-tag="1" class="font-mono text-[10px] uppercase tracking-widest fa-accent-emerald">2P LOCAL</span>
                             <span class="material-symbols-outlined text-[18px] fa-accent-emerald group-hover:translate-x-0.5 transition-transform" aria-hidden="true">public</span>
                         </div>
                         <h3 class="font-headline text-xl sm:text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">Passport FC</h3>
@@ -424,10 +523,10 @@
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/games/this_and_that.html?mode=pass-and-play" rel="nofollow" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
+                <a href="/games/this_and_that.html?mode=pass-and-play" rel="nofollow" data-play-card="1" data-default-href="/games/this_and_that.html?mode=pass-and-play" data-live-href="/games/this_and_that.html?mode=live-1v1" data-default-tag="2P LOCAL" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
                     <div class="space-y-1.5">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-purple">2P LOCAL</span>
+                            <span data-play-card-tag="1" class="font-mono text-[10px] uppercase tracking-widest fa-accent-purple">2P LOCAL</span>
                             <span class="material-symbols-outlined text-[18px] fa-accent-purple group-hover:translate-x-0.5 transition-transform" aria-hidden="true">join_inner</span>
                         </div>
                         <h3 class="font-headline text-xl sm:text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">This &amp; That</h3>
@@ -438,10 +537,10 @@
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/games/anyone_but.html?mode=pass-and-play" rel="nofollow" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
+                <a href="/games/anyone_but.html?mode=pass-and-play" rel="nofollow" data-play-card="1" data-default-href="/games/anyone_but.html?mode=pass-and-play" data-live-href="/games/anyone_but.html?mode=live-1v1" data-default-tag="2P LOCAL" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
                     <div class="space-y-1.5">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-pink">2P LOCAL</span>
+                            <span data-play-card-tag="1" class="font-mono text-[10px] uppercase tracking-widest fa-accent-pink">2P LOCAL</span>
                             <span class="material-symbols-outlined text-[18px] fa-accent-pink group-hover:translate-x-0.5 transition-transform" aria-hidden="true">person_off</span>
                         </div>
                         <h3 class="font-headline text-xl sm:text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">Anyone But</h3>
@@ -452,10 +551,10 @@
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/games/linem_up.html?mode=pass-and-play" rel="nofollow" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
+                <a href="/games/linem_up.html?mode=pass-and-play" rel="nofollow" data-play-card="1" data-default-href="/games/linem_up.html?mode=pass-and-play" data-live-href="/games/linem_up.html?mode=live-1v1" data-default-tag="2P LOCAL" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
                     <div class="space-y-1.5">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-lime">2P LOCAL</span>
+                            <span data-play-card-tag="1" class="font-mono text-[10px] uppercase tracking-widest fa-accent-lime">2P LOCAL</span>
                             <span class="material-symbols-outlined text-[18px] fa-accent-lime group-hover:translate-x-0.5 transition-transform" aria-hidden="true">scoreboard</span>
                         </div>
                         <h3 class="font-headline text-xl sm:text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">Lin&#x27;em Up</h3>
@@ -466,10 +565,10 @@
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/games/teammates.html?mode=pass-and-play" rel="nofollow" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
+                <a href="/games/teammates.html?mode=pass-and-play" rel="nofollow" data-play-card="1" data-default-href="/games/teammates.html?mode=pass-and-play" data-live-href="/games/teammates.html?mode=live-1v1" data-default-tag="2P LOCAL" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
                     <div class="space-y-1.5">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-teal">2P LOCAL</span>
+                            <span data-play-card-tag="1" class="font-mono text-[10px] uppercase tracking-widest fa-accent-teal">2P LOCAL</span>
                             <span class="material-symbols-outlined text-[18px] fa-accent-teal group-hover:translate-x-0.5 transition-transform" aria-hidden="true">diversity_3</span>
                         </div>
                         <h3 class="font-headline text-xl sm:text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">Teammates</h3>
@@ -480,10 +579,10 @@
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/games/more_or_less.html?mode=pass-and-play" rel="nofollow" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
+                <a href="/games/more_or_less.html?mode=pass-and-play" rel="nofollow" data-play-card="1" data-default-href="/games/more_or_less.html?mode=pass-and-play" data-live-href="/games/more_or_less.html?mode=live-1v1" data-default-tag="2P LOCAL" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
                     <div class="space-y-1.5">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-rose">2P LOCAL</span>
+                            <span data-play-card-tag="1" class="font-mono text-[10px] uppercase tracking-widest fa-accent-rose">2P LOCAL</span>
                             <span class="material-symbols-outlined text-[18px] fa-accent-rose group-hover:translate-x-0.5 transition-transform" aria-hidden="true">leaderboard</span>
                         </div>
                         <h3 class="font-headline text-xl sm:text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">More or Less</h3>
@@ -526,6 +625,7 @@
                         <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
                             <th scope="col" class="py-3 pr-4">Feature</th>
                             <th scope="col" class="py-3 px-4 fa-accent-lime">Pass &amp; Play</th>
+                            <th scope="col" class="py-3 px-4 fa-accent-violet">Live 1v1 Room</th>
                             <th scope="col" class="py-3 px-4 fa-accent-cyan">Online Challenge</th>
                             <th scope="col" class="py-3 pl-4 fa-accent-amber">Unlimited Practice</th>
                         </tr>
@@ -534,17 +634,20 @@
                         <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Players</td>
                             <td class="py-3 px-4 text-on-surface-variant">2 players (local 1v1)</td>
+                            <td class="py-3 px-4 text-on-surface-variant">2 friends (live remote 1v1)</td>
                             <td class="py-3 px-4 text-on-surface-variant">2+ friends (async)</td>
                             <td class="py-3 pl-4 text-on-surface-variant">Solo training</td>
                         </tr>
                         <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Device</td>
                             <td class="py-3 px-4 text-on-surface-variant">One shared phone/laptop</td>
+                            <td class="py-3 px-4 text-on-surface-variant">Separate devices via code</td>
                             <td class="py-3 px-4 text-on-surface-variant">Separate devices via link</td>
                             <td class="py-3 pl-4 text-on-surface-variant">Any browser</td>
                         </tr>
                         <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Available Modes</td>
+                            <td class="py-3 px-4 text-on-surface-variant">12 turn-based modes</td>
                             <td class="py-3 px-4 text-on-surface-variant">12 turn-based modes</td>
                             <td class="py-3 px-4 text-on-surface-variant">All 12 daily modes</td>
                             <td class="py-3 pl-4 text-on-surface-variant">95 packs across 8 leagues</td>
@@ -552,12 +655,14 @@
                         <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Identical Board</td>
                             <td class="py-3 px-4 text-on-surface-variant">Yes (shared live board)</td>
+                            <td class="py-3 px-4 text-on-surface-variant">Yes (synced live turns)</td>
                             <td class="py-3 px-4 text-on-surface-variant">Yes (seeded challenge URL)</td>
                             <td class="py-3 pl-4 text-on-surface-variant">Competition-scoped packs</td>
                         </tr>
                         <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Sign-Up Required</td>
                             <td class="py-3 px-4 text-on-surface-variant">None (100% free)</td>
+                            <td class="py-3 px-4 text-on-surface-variant">None (6-char invite code)</td>
                             <td class="py-3 px-4 text-on-surface-variant">None (100% free)</td>
                             <td class="py-3 pl-4 text-on-surface-variant">None (100% free)</td>
                         </tr>
@@ -624,7 +729,7 @@
         <div class="fa-footer-links"><a href="/leagues/">All Leagues</a> <span aria-hidden="true">·</span> <a href="/leagues/premier-league/">Premier League Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/la-liga/">La Liga Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/champions-league/">Champions League Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/europa-league/">Europa League Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/serie-a/">Serie A Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/bundesliga/">Bundesliga Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/ligue-1/">Ligue 1 Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/world-cup/">World Cup Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/brasileirao/">Brasileirão Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/copa-libertadores/">Copa Libertadores Trivia</a> <span aria-hidden="true">·</span> <a href="/trivia/">Football Trivia Bank</a> <span aria-hidden="true">·</span> <a href="/answers/">Yesterday's Answers</a> <span aria-hidden="true">·</span> <a href="/games/more_or_less.html">More or Less (Higher or Lower)</a></div>
         <div class="fa-footer-links"><a href="/guides/">All Guides</a> <span aria-hidden="true">·</span> <a href="/guides/football-wordle-games/">Football Wordle Guide</a> <span aria-hidden="true">·</span> <a href="/guides/how-to-play/">How to Play</a> <span aria-hidden="true">·</span> <a href="/guides/transfer-trivia-fact-check/">Transfer Fact-Check</a> <span aria-hidden="true">·</span> <a href="/guides/football-trivia-mistakes/">Trivia Mistakes &amp; VAR Traps</a> <span aria-hidden="true">·</span> <a href="/guides/more-or-less-strategy/">More or Less Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/transfer-destination-strategy/">Transfer Destination Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/linem-up-strategy/">Lin'em Up Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/top-transfers-strategy/">Top Transfers Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/club-connect-strategy/">Club Connect Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/player-chain-strategy/">Player Chain Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/teammates-strategy/">Teammates Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/top-scorers-strategy/">Top Scorers Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/this-and-that-strategy/">This &amp; That Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/played-with-strategy/">Played With Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/passport-fc-strategy/">Passport FC Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/anyone-but-strategy/">Anyone But Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/daily-football-trivia-alternatives/">Daily Trivia Alternatives</a> <span aria-hidden="true">·</span> <a href="/guides/2-player-football-trivia/">2-Player Football Trivia</a></div>
     </footer>
-    <script defer src="../../games/footy-i18n-shell.en.min.js?v=212"></script>
-    <script type="module" src="../../games/footy-shell.min.js?v=212"></script>
+    <script defer src="../../games/footy-i18n-shell.en.min.js?v=215"></script>
+    <script type="module" src="../../games/footy-shell.min.js?v=215"></script>
 </body>
 </html>

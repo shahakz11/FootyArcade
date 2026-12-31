@@ -358,7 +358,7 @@ const readOfflineQ = () => {
 };
 const PROTECTED_PRE_CONSENT_EVENTS = new Set(
   csv(
-    'page_view,game_start,game_end,daily_sweep_completed,streak_milestone_reached,streak_repaired,challenge_link_opened,challenge_completed,challenge_link_invalid,share,give_up,how_to_play_auto_open,milestone_unlocked,milestone_badge_share,daily_scorecard_share,reminder_cta_click,pwa_installed_success,offline_pack_ready'
+    'page_view,game_start,game_end,daily_sweep_completed,streak_milestone_reached,streak_repaired,challenge_link_opened,challenge_completed,challenge_link_invalid,share,give_up,how_to_play_auto_open,how_to_play_strip_shown,milestone_unlocked,milestone_badge_share,daily_scorecard_share,reminder_cta_click,pwa_installed_success,offline_pack_ready'
   )
 );
 const isProtectedPreConsent = (e) =>
@@ -807,14 +807,19 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
         if (i < 0) return;
         preConsentQueue.splice(i, 1);
       }
+      const activeMeta = getActiveGameMetadata();
       const queuedUrl = sanitizeAnalyticsUrl(params.url || W()?.location?.href || '');
+      const queuedLeagueId = params.league_id ?? (params.leagueId || activeMeta.league_id);
       preConsentQueue.push([
         eventName,
         {
           ...params,
-          ...resolveEventMeta(getActiveGameMetadata()),
+          ...resolveEventMeta(activeMeta),
           ...(queuedUrl && { url: queuedUrl }),
           locale: getActiveLocale(params),
+          referrer: sanitizeAnalyticsUrl(params.referrer ?? D()?.referrer ?? ''),
+          ...(queuedLeagueId && { league_id: queuedLeagueId }),
+          ...((params.is_replay ?? params.isReplay ?? activeMeta.is_replay) && { is_replay: true }),
         },
         ts,
       ]);
@@ -853,8 +858,8 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     trackEvent('game_start', startParams, queuedTimestamp);
   }
 
-  const meta = isOff
-    ? { gameId: 'offline', puzzleNum: 0, puzzleId: 0, isBackInTime: false }
+  const meta = skipStartGuard
+    ? { gameId: isOff ? 'offline' : '', puzzleNum: 0, puzzleId: 0, isBackInTime: false }
     : getActiveGameMetadata();
   const attrCtx = getAttributionContext();
   const { urlSource } = attrCtx;
@@ -918,7 +923,11 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     ...attrCtx,
     source: urlSource,
     trafficSource: urlSource,
-    referrer: D()?.referrer || '',
+    referrer: skipStartGuard
+      ? isAStr(params.referrer)
+        ? params.referrer
+        : ''
+      : D()?.referrer || '',
     method: params.method || '',
     shareUrl,
     timestamp: ts,

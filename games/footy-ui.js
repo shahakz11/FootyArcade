@@ -2645,28 +2645,30 @@
       return n && (n === norm || (canon && canonicalClub(a) === canon));
     });
 
-  function isClubMatch(guess, target) {
-    if (!guess || !target) return false;
-    const idG = _extractId(guess, 'club_id');
-    const idT = _extractId(target, 'club_id');
+  function _matchEntity(g, t, isP) {
+    if (!g || !t) return false;
+    const idG = _extractId(g, isP ? 'player_id' : 'club_id');
+    const idT = _extractId(t, isP ? 'player_id' : 'club_id');
     if (idG !== null && idT !== null) {
       if (idG === idT) return true;
-      if (/^\d+$/.test(idG) && /^\d+$/.test(idT)) return false;
+      if (isP || (/^\d+$/.test(idG) && /^\d+$/.test(idT))) return false;
     }
-    const strG = _strOf(guess);
-    const strT = _strOf(target);
+    const strG = _strOf(g, isP);
+    const strT = _strOf(t, isP);
     if (!strG || !strT) return false;
     const normG = normalizeStr(strG);
     const normT = normalizeStr(strT);
-    if (normG && normT && normG === normT) return true;
-    const canonG = canonicalClub(strG);
-    const canonT = canonicalClub(strT);
+    if (normG && normG === normT) return true;
+    const canonG = isP ? '' : canonicalClub(strG);
+    const canonT = isP ? '' : canonicalClub(strT);
     return (
-      Boolean(canonG && canonT && canonG === canonT) ||
-      _hasAlias(_aliasesOf(guess), normT, canonT) ||
-      _hasAlias(_aliasesOf(target), normG, canonG)
+      Boolean(canonG && canonG === canonT) ||
+      _hasAlias(_aliasesOf(g), normT, canonT) ||
+      _hasAlias(_aliasesOf(t), normG, canonG)
     );
   }
+
+  const isClubMatch = (g, t) => _matchEntity(g, t);
 
   function isNationalityMatch(returnedNat, requiredNat) {
     const a = _normNat(returnedNat).replace(/\s+u\d{2}$/, '');
@@ -2678,22 +2680,7 @@
     return Boolean(setA && setB && setA.some((c) => setB.includes(c)));
   }
 
-  function isPlayerMatch(guess, target) {
-    if (!guess || !target) return false;
-    const idG = _extractId(guess, 'player_id');
-    const idT = _extractId(target, 'player_id');
-    if (idG !== null && idT !== null) return idG === idT;
-    const strG = _strOf(guess, 1);
-    const strT = _strOf(target, 1);
-    if (!strG || !strT) return false;
-    const normG = normalizeStr(strG);
-    const normT = normalizeStr(strT);
-    return (
-      Boolean(normG && normT && normG === normT) ||
-      _hasAlias(_aliasesOf(guess), normT) ||
-      _hasAlias(_aliasesOf(target), normG)
-    );
-  }
+  const isPlayerMatch = (g, t) => _matchEntity(g, t, 1);
 
   async function resolveBoardAwarePlayer({
     rawGuess,
@@ -2715,23 +2702,24 @@
       ...(Array.isArray(cat) && cat.length ? [cat] : []),
     ].filter(Boolean);
 
-    const findInPools = (fn) => {
+    const findByPids = (pids, check) => {
       for (const pool of poolList) {
         if (pool instanceof Map) {
-          const hit = fn(pool, true);
-          if (hit) return hit;
+          for (const pid of pids) {
+            const rec = pool.get(pid);
+            if (rec && (!check || check(rec))) return rec;
+          }
         } else if (Array.isArray(pool)) {
           for (const p of pool) {
-            if (p) {
-              const hit = fn(p, false);
-              if (hit) return hit;
-            }
+            const pid = p && _extractId(p, 'player_id');
+            if (pid !== null && pids.has(pid) && (!check || check(p))) return p;
           }
         }
       }
       return null;
     };
-    const withName = (rec, fbName) => (rec.Name ? rec : { ...rec, Name: _strOf(rec, 1) || fbName });
+    const withName = (rec, fbName = '') =>
+      rec.Name ? rec : { ...rec, Name: _strOf(rec, 1) || fbName };
 
     const matchList = (list) => {
       if (!Array.isArray(list) || !list.length) return null;
@@ -2742,11 +2730,7 @@
         if (pid !== null) pids.add(pid);
         const tName = _strOf(t, 1);
         if ((tName && normalizeStr(tName) === normRaw) || isPlayerMatch(raw, t)) {
-          const hyd =
-            pid !== null &&
-            findInPools((p, isMap) =>
-              isMap ? p.get(pid) : _extractId(p, 'player_id') === pid && p
-            );
+          const hyd = pid !== null && findByPids(new Set([pid]));
           if (hyd) return withName(hyd, tName);
           if (typeof t === 'object') {
             return {
@@ -2758,18 +2742,8 @@
           return tName ? { Name: tName } : null;
         }
       }
-      if (!pids.size) return null;
-      return findInPools((p, isMap) => {
-        if (isMap) {
-          for (const pid of pids) {
-            const rec = p.get(pid);
-            if (rec && isPlayerMatch(raw, rec)) return withName(rec, '');
-          }
-          return null;
-        }
-        const pid = _extractId(p, 'player_id');
-        return pid !== null && pids.has(pid) && isPlayerMatch(raw, p) ? withName(p, '') : null;
-      });
+      const hit = pids.size && findByPids(pids, (rec) => isPlayerMatch(raw, rec));
+      return hit ? withName(hit) : null;
     };
 
     return matchList(targets) || matchList(secondaryTargets) || runFb();
@@ -2997,29 +2971,18 @@
     return Boolean(findGame(gameId)?.supportsVar);
   }
 
-  const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   const getWin = () => (typeof window < 'u' ? window : null);
-  const isIso = (s) => typeof s === 'string' && ISO_DATE_RE.test(s);
-  const todayIso = () => new Date().toISOString().slice(0, 10);
+  const isIso = (s) => parseUtcDate(s) !== null;
   const posInt = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
-  const parseIsoParts = (s) => {
-    const p = String(s).split('-').map(Number);
-    return p.length === 3 && !p.some(isNaN) ? p : null;
-  };
 
   function getLaunchDaysDiff(launchStr, targetDate) {
-    const parts = launchStr && parseIsoParts(launchStr);
-    if (!parts) return null;
-    const launchUtc = Date.UTC(parts[0], parts[1] - 1, parts[2]);
-    const d =
+    const launchUtc = parseUtcDate(launchStr);
+    if (launchUtc === null) return null;
+    const targetUtc =
       targetDate instanceof Date
-        ? targetDate
-        : isIso(targetDate)
-          ? new Date(`${targetDate}T00:00:00Z`)
-          : new Date();
-    return Math.floor(
-      (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - launchUtc) / 864e5
-    );
+        ? Date.UTC(targetDate.getUTCFullYear(), targetDate.getUTCMonth(), targetDate.getUTCDate())
+        : (parseUtcDate(targetDate) ?? parseUtcDate(todayStr()));
+    return Math.floor((targetUtc - launchUtc) / 864e5);
   }
 
   /**
@@ -3078,7 +3041,7 @@
     if (isIso(winDate)) {
       const winGameId = win?.GAME_ID || '';
       const winNum = posInt(Number(win?.PUZZLE_NUMBER));
-      const today = todayIso();
+      const today = todayStr();
       const liveNum = game && n ? getGamePuzzleNum(game, today) : 0;
       const staleToday = winDate === today && liveNum > 0 && n !== liveNum;
       if (
@@ -3091,10 +3054,7 @@
 
     if (!game || !n) return null;
     const entry = typeof game === 'string' ? findGame(game) : game;
-    const parts = entry && parseIsoParts(entry.launchDate || DEFAULT_LAUNCH_DATE);
-    return parts
-      ? new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + n - 1)).toISOString().slice(0, 10)
-      : null;
+    return entry ? shiftUtcDateStr(entry.launchDate || DEFAULT_LAUNCH_DATE, n - 1) : null;
   }
 
   /**
@@ -3139,7 +3099,7 @@
     const gid = gameId || pathGid;
     if (pathGid && gid && pathGid !== gid) return true;
     const pNum = +puzzleNum > 0 ? +puzzleNum : permNum;
-    const today = todayIso();
+    const today = todayStr();
     const liveNum = gid ? getGamePuzzleNum(gid, today) : 0;
     if (liveNum > 0 && pNum !== liveNum) return true;
     const winNum = posInt(Number(win?.PUZZLE_NUMBER));
@@ -3679,15 +3639,15 @@
     close: (el, o) => {
       if (el) _pendingOpens.delete(el);
       else _cancelBeforeSeq = _openSeq;
-      return _dlg() ? _dlg().close(el, o) : false;
+      return _dlg()?.close(el, o) ?? false;
     },
-    focusView: (el, t) => (_dlg() ? _dlg().focusView(el, t) : null),
+    focusView: (el, t) => _dlg()?.focusView(el, t) ?? null,
     setDismissible: (el, d) => _dlg()?.setDismissible(el, d),
-    isOpen: (el) => (_dlg() ? _dlg().isOpen(el) : false),
-    getStack: () => (_dlg() ? _dlg().getStack() : []),
-    getFocusableElements: (c) => (_dlg() ? _dlg().getFocusableElements(c) : []),
-    focusSafely: (el) => focusSafely(el),
-    isElementVisible: (el, b) => (_dlg() ? _dlg().isElementVisible(el, b) : false),
+    isOpen: (el) => _dlg()?.isOpen(el) ?? false,
+    getStack: () => _dlg()?.getStack() ?? [],
+    getFocusableElements: (c) => _dlg()?.getFocusableElements(c) ?? [],
+    focusSafely,
+    isElementVisible: (el, b) => _dlg()?.isElementVisible(el, b) ?? false,
   };
 
   // ────────────────────────────────────────────────────────
@@ -3834,18 +3794,16 @@
           );
 
     function clear() {
-      ['polite', 'assertive'].forEach((level) => {
-        if (pendingTimers[level]) {
-          clearTimeout(pendingTimers[level]);
-          pendingTimers[level] = null;
-        }
+      for (const level of ['polite', 'assertive']) {
+        if (pendingTimers[level]) clearTimeout(pendingTimers[level]);
+        pendingTimers[level] = null;
         pendingQueue[level] = [];
-      });
+      }
       if (!canAccessDom()) return;
-      const politeEl = $id(POLITE_ID);
-      const assertiveEl = $id(ASSERTIVE_ID);
-      if (politeEl) politeEl.textContent = '';
-      if (assertiveEl) assertiveEl.textContent = '';
+      for (const id of [POLITE_ID, ASSERTIVE_ID]) {
+        const el = $id(id);
+        if (el) el.textContent = '';
+      }
     }
 
     return {
@@ -3891,25 +3849,24 @@
     const doc = _doc();
     if (!doc?.body) return { skipLink: null, main: null, nav: null };
 
-    const skipLabel = uiT('skip_to_main', 'Skip to main content');
-    const navLabel = uiT('nav_primary_aria', 'Primary navigation');
-    const ensureTab = (el) => {
-      if (!el.hasAttribute?.('tabindex') && _attr(el, 'tabindex') == null)
-        _setAttr(el, 'tabindex', '-1');
-    };
+    const q = (p, s) => p?.querySelector?.(s) || null;
+    const ensureTab = (el) =>
+      !el.hasAttribute?.('tabindex') &&
+      _attr(el, 'tabindex') == null &&
+      _setAttr(el, 'tabindex', '-1');
 
-    const main = doc.querySelector?.('main') || null;
+    const main = q(doc, 'main');
     const targetId = main ? main.id || (main.id = 'main-content') : 'main-content';
     if (main) ensureTab(main);
 
-    let skipLink = doc.querySelector?.('.fa-skip-link') || null;
+    let skipLink = q(doc, '.fa-skip-link');
     if (main && !skipLink && typeof doc.createElement === 'function') {
       skipLink = $el('a');
       skipLink.className = 'fa-skip-link';
       _setAttr(skipLink, 'href', `#${targetId}`);
-      skipLink.textContent = skipLabel;
+      skipLink.textContent = uiT('skip_to_main', 'Skip to main content');
       skipLink.addEventListener?.('click', (e) => {
-        const target = $id(targetId) || doc.querySelector?.('main');
+        const target = $id(targetId) || q(doc, 'main');
         if (!target) return;
         e?.preventDefault?.();
         ensureTab(target);
@@ -3921,30 +3878,21 @@
     }
 
     let nav = null;
-    const header = doc.querySelector?.('header') || null;
+    const header = q(doc, 'header');
     if (header) {
-      nav =
-        _attr(header, 'role') === 'navigation'
-          ? header
-          : header.querySelector?.('nav, [role="navigation"]') || null;
+      nav = _attr(header, 'role') === 'navigation' ? header : q(header, 'nav, [role="navigation"]');
       if (!nav) {
-        const isNavCandidate = (el) =>
-          Boolean(
-            el?.querySelector?.('a[href], button') && !el.querySelector?.('h1, h2, h3, h4, h5, h6')
-          );
-        let navTarget =
-          header.querySelector?.('.fa-game-header-controls') ||
-          Array.from(header.children || [])
+        const isNav = (el) => !!(q(el, 'a[href], button') && !q(el, 'h1, h2, h3, h4, h5, h6'));
+        const navTarget =
+          q(header, '.fa-game-header-controls') ||
+          [...(header.children || [])]
             .reverse()
-            .find((c) => (c?.tagName || '').toUpperCase() === 'DIV' && isNavCandidate(c)) ||
+            .find((c) => /^DIV$/i.test(c?.tagName || '') && isNav(c)) ||
+          [q(header, '#lang-switcher')].find(isNav) ||
           null;
-        if (!navTarget) {
-          const langSwitcher = header.querySelector?.('#lang-switcher') || null;
-          if (isNavCandidate(langSwitcher)) navTarget = langSwitcher;
-        }
         if (navTarget?.setAttribute) {
           _setAttr(navTarget, 'role', 'navigation');
-          _setAttr(navTarget, 'aria-label', navLabel);
+          _setAttr(navTarget, 'aria-label', uiT('nav_primary_aria', 'Primary navigation'));
           nav = navTarget;
         }
       }
@@ -5134,6 +5082,17 @@
         return pre ? 2 : norm.includes(normQ) ? 3 : 99;
       };
 
+      const mkCand = (item, obj, nc, rank, ma, ed) => ({
+        item,
+        ...(ed != null && { ed }),
+        v: obj ? item._v : 0,
+        n: nc.length,
+        r: obj && typeof item._r === 'number' ? item._r : rank,
+        nl: nc,
+        l: obj ? item._rl : getItemLabel(item),
+        ma,
+      });
+
       function evaluateItem(item, rank) {
         const obj = isObj(item);
         if (obj && !item._fi) item = indexItem(item, rank);
@@ -5166,15 +5125,9 @@
 
         const words = obj ? item._w : nc ? nc.split(' ') : [];
         const tier = Math.min(matchTier(nc, words), bestAliasTier);
-        (tier === 1 ? tier1 : tier === 2 ? tier2 : tier3).push({
-          item,
-          v: obj ? item._v : 0,
-          n: nc.length,
-          r: obj && typeof item._r === 'number' ? item._r : rank,
-          nl: nc,
-          l: obj ? item._rl : getItemLabel(item),
-          ma: matchedAlias,
-        });
+        (tier === 1 ? tier1 : tier === 2 ? tier2 : tier3).push(
+          mkCand(item, obj, nc, rank, matchedAlias)
+        );
       }
 
       const useBucketIndex = normQ.length >= 2 && !cfg.filterFn;
@@ -5327,16 +5280,7 @@
 
           if (bestDist <= maxDist) {
             matchedItemsSet.add(item);
-            tier4.push({
-              item,
-              ed: bestDist,
-              v: obj ? item._v : 0,
-              n: nc.length,
-              r: obj && typeof item._r === 'number' ? item._r : rank,
-              nl: nc,
-              l: obj ? item._rl : getItemLabel(item),
-              ma: matchedAlias,
-            });
+            tier4.push(mkCand(item, obj, nc, rank, matchedAlias, bestDist));
           }
         };
 
@@ -5383,25 +5327,25 @@
       // falling back to normalized name + canonical nationality + role bucket for legacy entries without IDs.
       const uniqueResults = [];
       const seenKeys = new Map();
+      // eslint-disable-next-line no-control-regex
+      const nonAscii = (s) => /[^\x00-\x7F]/.test(s);
       for (let i = 0; i < candidateLimit; i++) {
         const r = rawCandidates[i];
         const norm = r.nl || normalizeStr(r.l);
-        let dedupeKey = norm;
         const it = r.item;
+        let dedupeKey = norm;
         if (isObj(it)) {
-          const pid = it.player_id;
-          const cid = it.club_id;
-          if (pid != null && pid !== '') {
-            dedupeKey = `pid:${pid}`;
-          } else if (cid != null && cid !== '') {
-            dedupeKey = `cid:${cid}`;
-          } else {
+          const pid = it.player_id,
+            cid = it.club_id;
+          if (pid != null && pid !== '') dedupeKey = `pid:${pid}`;
+          else if (cid != null && cid !== '') dedupeKey = `cid:${cid}`;
+          else {
             const natKey = it._ck ?? normalizeStr(canonicalizeCountry(getNat(it)));
-            if (natKey) {
-              dedupeKey = `${norm}|${natKey}|${String(getPos(it)).trim().toLowerCase() === 'goalkeeper' ? 'gk' : 'outfield'}`;
-            } else if (it.id) {
-              dedupeKey = `${norm}|${it.id}`;
-            }
+            dedupeKey = natKey
+              ? `${norm}|${natKey}|${String(getPos(it)).trim().toLowerCase() === 'goalkeeper' ? 'gk' : 'outfield'}`
+              : it.id
+                ? `${norm}|${it.id}`
+                : norm;
           }
         }
         const prevIdx = seenKeys.get(dedupeKey);
@@ -5411,20 +5355,13 @@
           if (uniqueResults.length >= maxResults) break;
         } else {
           const existing = uniqueResults[prevIdx];
-          // eslint-disable-next-line no-control-regex
-          const nonAscii = (s) => /[^\x00-\x7F]/.test(s);
           if (r.v > existing.v || (r.v === existing.v && nonAscii(r.l) && !nonAscii(existing.l))) {
             uniqueResults[prevIdx] = r;
           }
         }
       }
 
-      return uniqueResults.map((r) => {
-        if (r.item && typeof r.item === 'object') {
-          r.item._matchedAlias = r.ma;
-        }
-        return r.item;
-      });
+      return uniqueResults.map((r) => (isObj(r.item) && (r.item._matchedAlias = r.ma), r.item));
     }
 
     function appendHighlightedLabel(labelEl, text, query) {
@@ -6036,14 +5973,14 @@
       const prev = lives;
       lives = Math.max(0, lives - n);
       if (lives < prev) playSfx('wrong');
-      update(prev, { announce: true, deferDead: !!opts?.deferDead });
+      update(prev, { announce: 1, deferDead: opts?.deferDead });
     };
     this.loseLife = this.lose;
-    this.add = (n = 1, reason = 'bonus', opts = {}) => {
+    this.add = (n = 1, reason = 'bonus', opts) => {
       const before = lives;
       lives += n;
       // Skip duplicate FootyLives announcement when toast() announces the bonus life or VAR announces the overrule
-      update(before, { announce: false });
+      update(before);
       if (!opts?.silent && n > 0) playSfx('bonus');
       trackEvent('extra_life', {
         lives,
@@ -6058,7 +5995,7 @@
     this.set = (n, opts) => {
       const prev = lives;
       lives = n;
-      update(prev, { announce: !opts?.silent, deferDead: !!opts?.deferDead });
+      update(prev, { announce: !opts?.silent, deferDead: opts?.deferDead });
     };
     this.isDead = isDead;
     this.hasPendingDead = () => pendingDead && isDead();
@@ -6571,17 +6508,15 @@
 
   function renderOutcomeBadge(status, opts = {}) {
     const key = typeof status === 'string' ? trimLow(status) : '';
-    const outcomeIcon = { solved: 'check_circle', missed: 'cancel', revealed: 'visibility' }[key];
-    if (!outcomeIcon) return '';
+    const cfg = {
+      solved: ['check_circle', 'Solved'],
+      missed: ['cancel', 'Missed'],
+      revealed: ['visibility', 'Revealed'],
+    }[key];
+    if (!cfg) return '';
     const p = 'fa-outcome-badge';
-    const label =
-      key === 'solved'
-        ? _tKey('outcome_solved', 'Solved')
-        : key === 'missed'
-          ? _tKey('outcome_missed', 'Missed')
-          : _tKey('outcome_revealed', 'Revealed');
     const extra = opts.className ? ` ${String(opts.className).trim()}` : '';
-    return `<span class="${p} ${p}--${key}${opts.compact ? ` ${p}--compact` : ''}${extra}" data-outcome="${key}"><span class="material-symbols-outlined ${p}__icon" aria-hidden="true">${outcomeIcon}</span><span class="${p}__label">${label}</span></span>`;
+    return `<span class="${p} ${p}--${key}${opts.compact ? ` ${p}--compact` : ''}${extra}" data-outcome="${key}"><span class="material-symbols-outlined ${p}__icon" aria-hidden="true">${cfg[0]}</span><span class="${p}__label">${_tKey(`outcome_${key}`, cfg[1])}</span></span>`;
   }
 
   const COMPETITION_LABELS = {
@@ -9710,7 +9645,7 @@
   };
   const PROTECTED_PRE_CONSENT_EVENTS = new Set(
     csv(
-      'page_view,game_start,game_end,daily_sweep_completed,streak_milestone_reached,streak_repaired,challenge_link_opened,challenge_completed,challenge_link_invalid,share,give_up,how_to_play_auto_open,milestone_unlocked,milestone_badge_share,daily_scorecard_share,reminder_cta_click,pwa_installed_success,offline_pack_ready'
+      'page_view,game_start,game_end,daily_sweep_completed,streak_milestone_reached,streak_repaired,challenge_link_opened,challenge_completed,challenge_link_invalid,share,give_up,how_to_play_auto_open,how_to_play_strip_shown,milestone_unlocked,milestone_badge_share,daily_scorecard_share,reminder_cta_click,pwa_installed_success,offline_pack_ready'
     )
   );
   const isProtectedPreConsent = (e) =>
@@ -10160,14 +10095,21 @@
           if (i < 0) return;
           preConsentQueue.splice(i, 1);
         }
+        const activeMeta = getActiveGameMetadata();
         const queuedUrl = sanitizeAnalyticsUrl(params.url || W()?.location?.href || '');
+        const queuedLeagueId = params.league_id ?? (params.leagueId || activeMeta.league_id);
         preConsentQueue.push([
           eventName,
           {
             ...params,
-            ...resolveEventMeta(getActiveGameMetadata()),
+            ...resolveEventMeta(activeMeta),
             ...(queuedUrl && { url: queuedUrl }),
             locale: getActiveLocale(params),
+            referrer: sanitizeAnalyticsUrl(params.referrer ?? D()?.referrer ?? ''),
+            ...(queuedLeagueId && { league_id: queuedLeagueId }),
+            ...((params.is_replay ?? params.isReplay ?? activeMeta.is_replay) && {
+              is_replay: true,
+            }),
           },
           ts,
         ]);
@@ -10206,8 +10148,8 @@
       trackEvent('game_start', startParams, queuedTimestamp);
     }
 
-    const meta = isOff
-      ? { gameId: 'offline', puzzleNum: 0, puzzleId: 0, isBackInTime: false }
+    const meta = skipStartGuard
+      ? { gameId: isOff ? 'offline' : '', puzzleNum: 0, puzzleId: 0, isBackInTime: false }
       : getActiveGameMetadata();
     const attrCtx = getAttributionContext();
     const { urlSource } = attrCtx;
@@ -10271,7 +10213,11 @@
       ...attrCtx,
       source: urlSource,
       trafficSource: urlSource,
-      referrer: D()?.referrer || '',
+      referrer: skipStartGuard
+        ? isAStr(params.referrer)
+          ? params.referrer
+          : ''
+        : D()?.referrer || '',
       method: params.method || '',
       shareUrl,
       timestamp: ts,
@@ -12268,7 +12214,12 @@
     pendingSettleTimer = setTimeout(() => {
       pendingSettleTimer = null;
       if (!pendingBannerDisplay) return;
-      if (isAppInstalled() || isPWADismissedRecently() || $id('fa-pwa-banner-wrap')) {
+      if (
+        isAppInstalled() ||
+        isPWADismissedRecently() ||
+        !_isAutoEligible() ||
+        $id('fa-pwa-banner-wrap')
+      ) {
         pendingBannerDisplay = false;
         return;
       }
@@ -13162,15 +13113,37 @@
     return true;
   }
 
+  const STRIP_ID = 'fa-inline-rule-strip';
+  const STRIP_INFO_SVG =
+    '<svg class="htp-strip-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const STRIP_CLOSE_SVG =
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M6 18L18 6M6 6l12 12" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  function buildInlineRuleCopy(cfg, lang) {
+    const list = cfg?.rules?.[lang] || cfg?.rules?.en || [];
+    return list
+      .map((r) =>
+        escapeStatsHtml(
+          String(r || '')
+            .replace(/\.(\*\*)\s+/g, '$1 · ')
+            .replace(/\.\s+/g, ' · ')
+            .replace(/\.(\*\*)?$/g, '$1')
+        ).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      )
+      .filter(Boolean)
+      .join(' · ');
+  }
+
   function _initHowToPlay(opts) {
     const shouldOpen = Boolean(opts?.open);
     const triggerElArg = opts?.triggerEl;
+    const sourceArg = opts?.source || 'header_btn';
     const htpBtn = $id('how-to-play-btn');
     const htpModal = $id('how-to-play-modal');
     if (!htpModal) return;
     if (htpModal.dataset?.htp) {
       if (shouldOpen) {
-        htpModal._faOpen?.(false, triggerElArg);
+        htpModal._faOpen?.(false, triggerElArg, sourceArg);
       } else {
         htpModal._faScheduleAutoOpen?.();
       }
@@ -13184,18 +13157,49 @@
     let openedAt = 0;
     let openedAuto = false;
     let interacted = false;
-    let scheduled = false;
+    let stripShown = false;
+
+    const markSeen = () => {
+      if (!gameId) return;
+      try {
+        localStorage.setItem(`footy_v2_${gameId}_htp_seen`, '1');
+      } catch (_) {}
+    };
+
+    const dismissInlineStrip = (method = 'dismiss_btn', { restoreFocus = false } = {}) => {
+      const strip = $id(STRIP_ID);
+      if (!strip) return false;
+      interacted = true;
+      markSeen();
+      if (runtimeState._dismissInlineRuleStrip === dismissFromGameStart) {
+        runtimeState._dismissInlineRuleStrip = null;
+      }
+      const removeStrip = () => {
+        strip.remove ? strip.remove() : strip.parentNode?.removeChild?.(strip);
+      };
+      if (restoreFocus && typeof preserveFocusOnRemoval === 'function') {
+        preserveFocusOnRemoval(strip, removeStrip, {
+          container: strip,
+          fallbackSelectors: ['#guess-input', '#btn-more', '#how-to-play-btn'],
+        });
+      } else {
+        removeStrip();
+      }
+      const dismissParams = { method };
+      if (gameId) dismissParams.gameId = gameId;
+      trackEvent('how_to_play_strip_dismiss', dismissParams);
+      return true;
+    };
+
+    const dismissFromGameStart = (method = 'game_start') =>
+      dismissInlineStrip(method, { restoreFocus: false });
 
     const closeModal = (method = 'close_button') => {
       interacted = true;
       const wasVisible = !htpModal.classList.contains('hidden');
       htpModal.classList.add('hidden');
       FootyDialog.close(htpModal);
-      if (gameId) {
-        try {
-          localStorage.setItem(`footy_v2_${gameId}_htp_seen`, '1');
-        } catch (_) {}
-      }
+      markSeen();
       if (wasVisible) {
         const durationMs = openedAt > 0 ? Math.max(0, Date.now() - openedAt) : 0;
         const closeParams = {
@@ -13209,8 +13213,13 @@
         trackEvent('how_to_play_close', closeParams);
       }
     };
-    const openModal = (isAuto, triggerEl) => {
+    const openModal = (isAuto, triggerEl, source = 'header_btn') => {
       interacted = true;
+      if ($id(STRIP_ID)) {
+        dismissInlineStrip(source === 'strip' ? 'full_rules' : 'header_btn', {
+          restoreFocus: false,
+        });
+      }
       openedAt = Date.now();
       openedAuto = Boolean(isAuto);
       htpModal.classList.remove('hidden');
@@ -13218,15 +13227,14 @@
         triggerEl: isAuto ? null : triggerEl || $id('how-to-play-btn'),
         onRequestClose: () => closeModal('escape'),
       });
-      trackEvent(
-        `how_to_play_${isAuto ? 'auto_' : ''}open`,
-        isAuto && gameId ? { gameId } : undefined
-      );
+      const openParams = { entry_source: source };
+      if (gameId) openParams.gameId = gameId;
+      trackEvent('how_to_play_open', openParams);
     };
 
     htpModal._faOpen = openModal;
     if (!runtimeState.delegatedTriggers) {
-      htpBtn?.addEventListener('click', () => openModal(false));
+      htpBtn?.addEventListener('click', () => openModal(false, htpBtn, 'header_btn'));
     }
     $id('close-how-to-play-btn')?.addEventListener('click', () => closeModal('close_button'));
     $id('close-how-to-play-btn2')?.addEventListener('click', () => closeModal('cta_button'));
@@ -13243,21 +13251,71 @@
     };
     const canAuto = () =>
       !interacted &&
+      !stripShown &&
       !isPendingLeagueLoad(gameId) &&
       !isPassAndPlayLaunch() &&
       !FootyDialog.isOpen() &&
       htpModal.classList.contains('hidden') &&
       shouldAutoOpenHowToPlay(gameId);
-    const scheduleAutoOpen = () => {
-      if (scheduled || !canAuto() || !window.requestAnimationFrame) return;
-      scheduled = true;
-      window.requestAnimationFrame(() => canAuto() && openModal(true));
+
+    const mountInlineStrip = () => {
+      if (!canAuto() || typeof document === 'undefined') return false;
+      if ($id(STRIP_ID)) return false;
+      const guessPanel = $id('fa-guess-panel');
+      const cfg = gameId && ONBOARDING_REGISTRY[gameId];
+      if (!guessPanel?.parentNode || !cfg) return false;
+
+      const lang = getLocale();
+      const copyHtml = buildInlineRuleCopy(cfg, lang);
+      if (!copyHtml) return false;
+
+      const fullRulesLbl = biPick('Full rules|Ver reglas|Ver regras', lang);
+      const dismissAria = biPick('Dismiss rules|Cerrar reglas|Fechar regras', lang);
+      const regionAria = biPick('Quick rules|Reglas rápidas|Regras rápidas', lang);
+
+      const strip = $el('div');
+      strip.id = STRIP_ID;
+      strip.className = 'htp-strip';
+      strip.setAttribute('role', 'region');
+      strip.setAttribute('aria-label', regionAria);
+      strip.innerHTML =
+        `<div class="htp-strip-main">${STRIP_INFO_SVG}<span class="htp-strip-text">${copyHtml}</span></div>` +
+        `<div class="htp-strip-actions">` +
+        `<button id="fa-inline-rules-open" type="button" class="htp-strip-link">${escapeStatsHtml(fullRulesLbl)}</button>` +
+        `<button id="fa-inline-rules-dismiss" type="button" class="htp-strip-dismiss" aria-label="${escapeStatsHtml(dismissAria)}">${STRIP_CLOSE_SVG}</button>` +
+        `</div>`;
+
+      guessPanel.parentNode.insertBefore(strip, guessPanel);
+      stripShown = true;
+      runtimeState._dismissInlineRuleStrip = dismissFromGameStart;
+
+      const openBtn = strip.querySelector?.('#fa-inline-rules-open') || $id('fa-inline-rules-open');
+      const closeBtn =
+        strip.querySelector?.('#fa-inline-rules-dismiss') || $id('fa-inline-rules-dismiss');
+      openBtn?.addEventListener('click', () =>
+        openModal(false, $id('how-to-play-btn') || openBtn, 'strip')
+      );
+      closeBtn?.addEventListener('click', () =>
+        dismissInlineStrip('dismiss_btn', { restoreFocus: true })
+      );
+
+      trackEvent('how_to_play_strip_shown', gameId ? { gameId } : undefined);
+      return true;
     };
-    htpModal._faScheduleAutoOpen = scheduleAutoOpen;
+
+    const scheduleInlineStrip = () => {
+      if (!canAuto()) return;
+      if (typeof window !== 'undefined' && window.requestAnimationFrame) {
+        window.requestAnimationFrame(() => canAuto() && mountInlineStrip());
+      } else {
+        mountInlineStrip();
+      }
+    };
+    htpModal._faScheduleAutoOpen = scheduleInlineStrip;
     if (shouldOpen) {
-      openModal(false, triggerElArg);
+      openModal(false, triggerElArg, sourceArg);
     } else {
-      scheduleAutoOpen();
+      scheduleInlineStrip();
     }
   }
 
@@ -13266,8 +13324,8 @@
     _initHowToPlay();
   }
 
-  function openHowToPlay(triggerEl) {
-    _initHowToPlay({ open: true, triggerEl });
+  function openHowToPlay(triggerEl, source = 'header_btn') {
+    _initHowToPlay({ open: true, triggerEl, source });
   }
 
   // ── Module: src/footy-ui/js/daily-progress.js ──
@@ -38411,9 +38469,10 @@
 
   function detectGameStart(e) {
     if (isPassAndPlayActive() || runtimeState.hasRestoredCompletedPuzzle) return;
-    if (runtimeState.hasTrackedGameStart) return detachGameStartListeners();
     const sel = { keydown: '#guess-input', click: '#btn-more, #btn-less' }[e?.type];
     if (!sel || isInteractiveControlDisabled(e.target?.closest?.(sel))) return;
+    runtimeState._dismissInlineRuleStrip?.('game_start');
+    if (runtimeState.hasTrackedGameStart) return detachGameStartListeners();
     const c = FootyConsent.getConsent();
     if (c === 'denied' || (c === null && runtimeState._qgs)) return;
     trackEvent('game_start');
@@ -38454,7 +38513,7 @@
       if (
         m &&
         !hasSignal(
-          /[?&](?:oc(?:_rematch=1\b|=)|mode=(?:open-challenge|pass-and-play\b))/,
+          /[?&](?:oc(?:_rematch=1\b|=)|room=[A-Za-z0-9-]{4,12}\b|mode=(?:open-challenge|pass-and-play|live-1v1)\b)/,
           /[#&]oc=/,
           /^fa_oc_scope_/,
           globalObj,
@@ -38664,6 +38723,7 @@
         triggerManualPWAInstall,
         getPWAInstallState,
         initHowToPlay,
+        openHowToPlay,
         ONBOARDING_REGISTRY,
         resolveOnboardingGameId,
         shouldAutoOpenHowToPlay,

@@ -899,13 +899,21 @@
 
   function bindPassAndPlay(adapterOrGetter, options) {
     const opts = options || {};
-    const open = () =>
+    const open = (openOpts) =>
       loadPassAndPlay()
-        .then((ctrl) => ctrl.openSetup(isFn(adapterOrGetter) ? adapterOrGetter() : adapterOrGetter))
+        .then((ctrl) =>
+          ctrl.openSetup(isFn(adapterOrGetter) ? adapterOrGetter() : adapterOrGetter, openOpts)
+        )
         .catch(() => window.FootyUI?.notifyLoadError?.());
-    $(opts.buttonId || 'pnp-trigger-btn')?.addEventListener('click', open);
-    if (/[?&]mode=pass-and-play(&|$)/.test(window.location?.search || '')) {
-      setTimeout(open, 0);
+    $(opts.buttonId || 'pnp-trigger-btn')?.addEventListener('click', () => open());
+    const search = window.location?.search || '';
+    const roomMatch = search.match(/[?&]room=([A-Za-z0-9-]{4,12})(?:&|$)/i);
+    if (roomMatch) {
+      setTimeout(() => open({ initialTab: 'live', roomCode: roomMatch[1] }), 0);
+    } else if (/[?&]mode=live-1v1(&|$)/.test(search)) {
+      setTimeout(() => open({ initialTab: 'live' }), 0);
+    } else if (/[?&]mode=pass-and-play(&|$)/.test(search)) {
+      setTimeout(() => open(), 0);
     }
     return open;
   }

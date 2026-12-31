@@ -1,4 +1,6 @@
 // Live daily games registry and puzzle cycle date math
+import { todayStr } from './core.js';
+import { parseUtcDate, shiftUtcDateStr } from './date-utils.js';
 
 // ────────────────────────────────────────────────────────
 // More Daily Challenges Suggestions Component
@@ -151,29 +153,18 @@ export function isVarSupportedGame(gameId) {
   return Boolean(findGame(gameId)?.supportsVar);
 }
 
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const getWin = () => (typeof window < 'u' ? window : null);
-const isIso = (s) => typeof s === 'string' && ISO_DATE_RE.test(s);
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const isIso = (s) => parseUtcDate(s) !== null;
 const posInt = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
-const parseIsoParts = (s) => {
-  const p = String(s).split('-').map(Number);
-  return p.length === 3 && !p.some(isNaN) ? p : null;
-};
 
 export function getLaunchDaysDiff(launchStr, targetDate) {
-  const parts = launchStr && parseIsoParts(launchStr);
-  if (!parts) return null;
-  const launchUtc = Date.UTC(parts[0], parts[1] - 1, parts[2]);
-  const d =
+  const launchUtc = parseUtcDate(launchStr);
+  if (launchUtc === null) return null;
+  const targetUtc =
     targetDate instanceof Date
-      ? targetDate
-      : isIso(targetDate)
-        ? new Date(`${targetDate}T00:00:00Z`)
-        : new Date();
-  return Math.floor(
-    (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - launchUtc) / 864e5
-  );
+      ? Date.UTC(targetDate.getUTCFullYear(), targetDate.getUTCMonth(), targetDate.getUTCDate())
+      : (parseUtcDate(targetDate) ?? parseUtcDate(todayStr()));
+  return Math.floor((targetUtc - launchUtc) / 864e5);
 }
 
 /**
@@ -232,7 +223,7 @@ export function getGamePuzzleDate(game, puzzleNum, puzzleDate) {
   if (isIso(winDate)) {
     const winGameId = win?.GAME_ID || '';
     const winNum = posInt(Number(win?.PUZZLE_NUMBER));
-    const today = todayIso();
+    const today = todayStr();
     const liveNum = game && n ? getGamePuzzleNum(game, today) : 0;
     const staleToday = winDate === today && liveNum > 0 && n !== liveNum;
     if (
@@ -245,10 +236,7 @@ export function getGamePuzzleDate(game, puzzleNum, puzzleDate) {
 
   if (!game || !n) return null;
   const entry = typeof game === 'string' ? findGame(game) : game;
-  const parts = entry && parseIsoParts(entry.launchDate || DEFAULT_LAUNCH_DATE);
-  return parts
-    ? new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + n - 1)).toISOString().slice(0, 10)
-    : null;
+  return entry ? shiftUtcDateStr(entry.launchDate || DEFAULT_LAUNCH_DATE, n - 1) : null;
 }
 
 /**
@@ -293,7 +281,7 @@ export function resolveIsBackInTime(path, gameId, puzzleNum) {
   const gid = gameId || pathGid;
   if (pathGid && gid && pathGid !== gid) return true;
   const pNum = +puzzleNum > 0 ? +puzzleNum : permNum;
-  const today = todayIso();
+  const today = todayStr();
   const liveNum = gid ? getGamePuzzleNum(gid, today) : 0;
   if (liveNum > 0 && pNum !== liveNum) return true;
   const winNum = posInt(Number(win?.PUZZLE_NUMBER));

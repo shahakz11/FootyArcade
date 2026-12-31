@@ -69,6 +69,7 @@ import {
   resolveOnboardingGameId,
   shouldAutoOpenHowToPlay,
   initHowToPlay,
+  openHowToPlay,
 } from './onboarding.js';
 import {
   initGameSuggestions,
@@ -306,6 +307,7 @@ function initFootyUIRuntime(global) {
       triggerManualPWAInstall,
       getPWAInstallState,
       initHowToPlay,
+      openHowToPlay,
       ONBOARDING_REGISTRY,
       resolveOnboardingGameId,
       shouldAutoOpenHowToPlay,
