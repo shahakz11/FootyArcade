@@ -975,7 +975,7 @@
     },
     "es/trivia/index.html": {
       "sha256": "ff5dfcb9afacc78c695d8610b4b251247f36c81ba313ff881b1bdb8047369f9e",
-      "lastmod": "2026-12-31"
+      "lastmod": "2026-12-30"
     },
     "guides/2-player-football-trivia/index.html": {
       "sha256": "a6865c01be93316843b682923546beba3f9022d782ea5483bd4f727d7ac56b45",
@@ -2095,7 +2095,7 @@
     },
     "trivia/index.html": {
       "sha256": "421d8cb96b6cc7790e3d2b6d74f471c8ef0c1a671c28a086f887e766044d902c",
-      "lastmod": "2026-12-31"
+      "lastmod": "2026-12-30"
     }
   }
 }
