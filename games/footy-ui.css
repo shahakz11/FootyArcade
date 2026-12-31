@@ -1149,7 +1149,7 @@ html[data-contrast=high] .fa-oc-lobby-btn {
   background: rgb(var(--fa-accent-rgb));
   box-shadow: 0 0 0 2px rgb(var(--fa-bg-rgb));
   pointer-events: none;
-  animation: fa-htp-cue-pulse 2.2s ease-in-out infinite;
+  animation: fa-htp-cue-pulse 2s ease-in-out 2;
 }
 @media (max-width: 639px) {
   .fa-htp-cue-dot {

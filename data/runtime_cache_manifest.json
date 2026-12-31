@@ -44,7 +44,7 @@
   "bundles": {
     "games/footy-ui.min.js": "b9f86fc8132b463c",
     "games/footy-shell.min.js": "edd742181da36422",
-    "games/footy-ui.min.css": "336ef3102430b71c",
+    "games/footy-ui.min.css": "1d5fc8394ceed09c",
     "games/footy-lobby-critical.min.css": "21ea28bfd31202fe",
     "games/footy-ui-deferred.min.css": "ab865d79df90db06",
     "games/footy-lobby-deferred.min.css": "06e4cc26396e8a05",
@@ -80,5 +80,5 @@
     "games/engines/top_transfers.min.js": "4686d5e21c11f5aa",
     "games/engines/transfer_destination.min.js": "a5fbad36ff96a6ae"
   },
-  "runtimeFingerprint": "3dd7ee739885590a"
+  "runtimeFingerprint": "7501caa98e5f9296"
 }
