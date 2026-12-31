@@ -151,6 +151,16 @@ MONITORED_WORKFLOWS: tuple[dict[str, Any], ...] = (
             "Check `ADMIN_API_TOKEN` and Apps Script `get_overrides` / `get_approved_reviews` responses."
         ),
     },
+    {
+        "slug": "live-prod-canary",
+        "name": "Live Production Canary",
+        "domain": "domain:hosting-edge",
+        "severity": "sev:p1-degraded",
+        "remediation": (
+            "Inspect the `Live Production Canary` step summary for HTTP, security-header, "
+            "Service Worker version skew, or GAS `?action=health` regressions on `https://playmaker.best`."
+        ),
+    },
 )
 
 FAILURE_CONCLUSIONS = frozenset({"failure", "timed_out", "startup_failure", "action_required"})

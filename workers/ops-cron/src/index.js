@@ -429,6 +429,106 @@ export async function runScheduledTick(scheduledDate, env, fetchImpl = fetch) {
   return summary;
 }
 
+const MAX_CSP_REPORT_BYTES = 8192;
+const MAX_RUM_REPORT_BYTES = 4096;
+const DEFAULT_ALLOWED_OBS_ORIGINS = ['https://playmaker.best', 'https://www.playmaker.best'];
+
+function getAllowedObsOrigins(env) {
+  const raw = String(env?.ALLOWED_ORIGINS || '').trim();
+  if (!raw) return DEFAULT_ALLOWED_OBS_ORIGINS;
+  const parsed = raw
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+  return parsed.length > 0 ? parsed : DEFAULT_ALLOWED_OBS_ORIGINS;
+}
+
+function stripUrlQueryAndHash(rawUrl) {
+  const s = String(rawUrl || '').trim();
+  if (!s) return '';
+  try {
+    const parsed = new URL(s);
+    return `${parsed.origin}${parsed.pathname}`.slice(0, 240);
+  } catch {
+    return s.split(/[?#]/)[0].slice(0, 240);
+  }
+}
+
+function sanitizeObsText(val, maxLen = 200) {
+  return String(val || '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+async function readBoundedRequestBody(request, maxBytes) {
+  const contentLength = Number(request.headers.get('content-length') || 0);
+  if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+    return { tooLarge: true, text: '' };
+  }
+  const text = await readBoundedText(request, maxBytes + 1);
+  if (text.length > maxBytes) {
+    return { tooLarge: true, text: '' };
+  }
+  return { tooLarge: false, text };
+}
+
+export function normalizeCspReportPayload(rawJson) {
+  if (!rawJson || typeof rawJson !== 'object') return [];
+  if (Array.isArray(rawJson)) {
+    return rawJson.slice(0, 10).map((entry) => {
+      const body = entry && typeof entry.body === 'object' ? entry.body : entry || {};
+      return {
+        documentUri: stripUrlQueryAndHash(body.documentURL || body['document-uri'] || entry?.url),
+        blockedUri: stripUrlQueryAndHash(body.blockedURL || body['blocked-uri']),
+        violatedDirective: sanitizeObsText(
+          body.effectiveDirective || body['violated-directive'] || body['effective-directive'],
+          120
+        ),
+        disposition: sanitizeObsText(body.disposition, 32),
+      };
+    });
+  }
+  const report =
+    rawJson['csp-report'] && typeof rawJson['csp-report'] === 'object'
+      ? rawJson['csp-report']
+      : rawJson;
+  return [
+    {
+      documentUri: stripUrlQueryAndHash(report['document-uri'] || report.documentURL),
+      blockedUri: stripUrlQueryAndHash(report['blocked-uri'] || report.blockedURL),
+      violatedDirective: sanitizeObsText(
+        report['effective-directive'] || report['violated-directive'] || report.effectiveDirective,
+        120
+      ),
+      disposition: sanitizeObsText(report.disposition, 32),
+    },
+  ];
+}
+
+export function normalizeRumPayload(rawJson) {
+  if (!rawJson || typeof rawJson !== 'object' || Array.isArray(rawJson)) return null;
+  return {
+    kind: sanitizeObsText(rawJson.kind || 'error', 40),
+    message: sanitizeObsText(rawJson.message, 240),
+    source: stripUrlQueryAndHash(rawJson.source),
+    line: Number.isFinite(Number(rawJson.line)) ? Number(rawJson.line) : null,
+    col: Number.isFinite(Number(rawJson.col)) ? Number(rawJson.col) : null,
+    path: stripUrlQueryAndHash(rawJson.path),
+    version: sanitizeObsText(rawJson.version, 32),
+  };
+}
+
+function buildCorsHeaders(origin) {
+  return {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Max-Age': '86400',
+    Vary: 'Origin',
+  };
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -452,6 +552,104 @@ export default {
       }
       const probeReport = await runSyntheticProbes(env);
       return jsonResponse(probeReport, probeReport.criticalOk ? 200 : 503);
+    }
+
+    if (url.pathname === '/api/obs/csp') {
+      if (request.method === 'OPTIONS') {
+        const origin = String(request.headers.get('Origin') || '').trim();
+        const allowed = getAllowedObsOrigins(env);
+        if (origin && allowed.includes(origin)) {
+          return new Response(null, { status: 204, headers: buildCorsHeaders(origin) });
+        }
+        return new Response(null, { status: 403 });
+      }
+      if (request.method !== 'POST') {
+        return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405);
+      }
+      const { tooLarge, text } = await readBoundedRequestBody(request, MAX_CSP_REPORT_BYTES);
+      if (tooLarge) {
+        return jsonResponse({ ok: false, error: 'payload_too_large' }, 413);
+      }
+      let parsed;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        return jsonResponse({ ok: false, error: 'invalid_json' }, 400);
+      }
+      const violations = normalizeCspReportPayload(parsed);
+      if (violations.length > 0) {
+        console.warn(
+          JSON.stringify({
+            event: 'csp_violation',
+            count: violations.length,
+            violations,
+            receivedAt: new Date().toISOString(),
+          })
+        );
+      }
+      return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
+    }
+
+    if (url.pathname === '/api/obs/rum') {
+      const origin = String(request.headers.get('Origin') || '').trim();
+      const allowed = getAllowedObsOrigins(env);
+      const originAllowed = Boolean(origin && allowed.includes(origin));
+      if (request.method === 'OPTIONS') {
+        return originAllowed
+          ? new Response(null, { status: 204, headers: buildCorsHeaders(origin) })
+          : new Response(null, { status: 403 });
+      }
+      if (request.method !== 'POST') {
+        return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405);
+      }
+      if (!originAllowed) {
+        return jsonResponse({ ok: false, error: 'forbidden_origin' }, 403);
+      }
+      const { tooLarge, text } = await readBoundedRequestBody(request, MAX_RUM_REPORT_BYTES);
+      if (tooLarge) {
+        return jsonResponse({ ok: false, error: 'payload_too_large' }, 413);
+      }
+      let parsed;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        return jsonResponse({ ok: false, error: 'invalid_json' }, 400);
+      }
+      const normalized = normalizeRumPayload(parsed);
+      if (!normalized || !normalized.message) {
+        return jsonResponse({ ok: false, error: 'invalid_rum_payload' }, 400);
+      }
+      console.error(
+        JSON.stringify({
+          event: 'client_rum_error',
+          ...normalized,
+          receivedAt: new Date().toISOString(),
+        })
+      );
+      return new Response(null, {
+        status: 204,
+        headers: { ...buildCorsHeaders(origin), 'Cache-Control': 'no-store' },
+      });
+    }
+
+    if (request.method === 'GET' && url.pathname === '/api/obs/summary') {
+      const authorized = await constantTimeBearerMatch(
+        request.headers.get('Authorization'),
+        env?.OPS_CRON_ADMIN_TOKEN
+      );
+      if (!authorized) {
+        return jsonResponse({ ok: false, error: 'unauthorized' }, 401);
+      }
+      const probeReport = await runSyntheticProbes(env);
+      return jsonResponse(
+        {
+          service: 'playmaker-ops-cron',
+          dispatchConfigured: Boolean(String(env?.GITHUB_DISPATCH_TOKEN || '').trim()),
+          jobsCount: CRON_DISPATCH_JOBS.length,
+          ...probeReport,
+        },
+        probeReport.criticalOk ? 200 : 503
+      );
     }
 
     return jsonResponse({ ok: false, error: 'not_found' }, 404);
