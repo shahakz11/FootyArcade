@@ -10201,7 +10201,9 @@ function clearBounceCircuitBreakerCooldown(options) {
  * Persists single-run burst trips in Script Properties with a configurable cooldown window
  * and pauses sending across all entry points while tripped or in cooldown.
  */
-function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot) {
+function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot, options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const readOnly = Boolean(opts.readOnly);
   const spreadsheet = ss || (pipelineSnapshot && pipelineSnapshot.ss) || getTargetSpreadsheet();
   const maxBounceRatePct = getConfiguredIntProperty(
     BOUNCE_RATE_MAX_PCT_PROPERTY,
@@ -10254,7 +10256,7 @@ function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot) {
       if (Number.isFinite(parsedCooldownMs) && parsedCooldownMs > nowMs) {
         persistedCooldownUntilMs = parsedCooldownMs;
         persistedBurstCooldownActive = true;
-      } else if (props && typeof props.deleteProperty === 'function') {
+      } else if (!readOnly && props && typeof props.deleteProperty === 'function') {
         props.deleteProperty(BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY);
       }
     }
@@ -10354,13 +10356,15 @@ function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot) {
   if (runBurstTripped) {
     const newCooldownUntilMs = nowMs + cooldownHours * 60 * 60 * 1000;
     cooldownUntilIso = new Date(newCooldownUntilMs).toISOString();
-    try {
-      const props = PropertiesService.getScriptProperties();
-      if (props && typeof props.setProperty === 'function') {
-        props.setProperty(BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY, cooldownUntilIso);
+    if (!readOnly) {
+      try {
+        const props = PropertiesService.getScriptProperties();
+        if (props && typeof props.setProperty === 'function') {
+          props.setProperty(BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY, cooldownUntilIso);
+        }
+      } catch (err) {
+        Logger.log('Warning: could not persist bounce breaker cooldown: ' + err);
       }
-    } catch (err) {
-      Logger.log('Warning: could not persist bounce breaker cooldown: ' + err);
     }
   }
 
@@ -13345,10 +13349,13 @@ function reconcileLiveOutreachSheets(options) {
       fallbackQueueRefresh: summarizeFallbackQueueResult_(fallbackRaw, !dryRun),
     };
 
+    const circuitBreaker = evaluateBounceCircuitBreaker(ss, 0, null, { readOnly: true });
+
     return {
       dryRun: dryRun,
       stepOrder: stepOrder,
       steps: steps,
+      circuitBreaker: circuitBreaker,
     };
   };
 
@@ -13525,6 +13532,7 @@ function doPost(e) {
           dryRun: res.dryRun,
           stepOrder: res.stepOrder,
           steps: res.steps,
+          circuitBreaker: res.circuitBreaker,
           result: res.steps,
         })
       ).setMimeType(ContentService.MimeType.JSON);
@@ -13541,6 +13549,20 @@ function doPost(e) {
           action: 'refresh_fallback_queue',
           dryRun: dryRun,
           result: summary,
+        })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (action === 'bounce_circuit_breaker_status') {
+      const circuitBreaker = evaluateBounceCircuitBreaker(getTargetSpreadsheet(), 0, null, {
+        readOnly: true,
+      });
+      return ContentService.createTextOutput(
+        JSON.stringify({
+          status: 'ok',
+          action: 'bounce_circuit_breaker_status',
+          circuitBreaker: circuitBreaker,
+          result: circuitBreaker,
         })
       ).setMimeType(ContentService.MimeType.JSON);
     }

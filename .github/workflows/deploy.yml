@@ -34,6 +34,11 @@ on:
         type: boolean
         required: false
         default: false
+      reset_bounce_circuit_breaker:
+        description: 'Reset outreach bounce circuit breaker after live reconciliation succeeds (requires dry_run=false)'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -251,9 +256,12 @@ jobs:
           OUTREACH_WEBAPP_URL: ${{ secrets.OUTREACH_WEBAPP_URL }}
           OUTREACH_API_TOKEN: ${{ secrets.OUTREACH_API_TOKEN }}
           RECONCILE_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.reconcile_outreach_dry_run == true }}
+          RESET_BOUNCE_BREAKER: ${{ github.event_name == 'workflow_dispatch' && inputs.reset_bounce_circuit_breaker == true && inputs.reconcile_outreach_dry_run != true }}
         run: |
           if [ "$RECONCILE_DRY_RUN" = "true" ]; then
             python3 scripts/reconcile_outreach_sheets.py --dry-run
+          elif [ "$RESET_BOUNCE_BREAKER" = "true" ]; then
+            python3 scripts/reconcile_outreach_sheets.py --defer-on-busy --reset-bounce-breaker
           else
             python3 scripts/reconcile_outreach_sheets.py --defer-on-busy
           fi
@@ -266,7 +274,7 @@ jobs:
       !cancelled() &&
       github.event_name != 'pull_request' &&
       github.event_name == 'workflow_dispatch' &&
-      inputs.reconcile_outreach_sheets == true &&
+      (inputs.reconcile_outreach_sheets == true || inputs.reset_bounce_circuit_breaker == true) &&
       needs.detect_changes.result == 'success' &&
       needs.detect_changes.outputs.deploy_gas_outreach != 'true'
     runs-on: ubuntu-latest
@@ -288,9 +296,12 @@ jobs:
           OUTREACH_WEBAPP_URL: ${{ secrets.OUTREACH_WEBAPP_URL }}
           OUTREACH_API_TOKEN: ${{ secrets.OUTREACH_API_TOKEN }}
           RECONCILE_DRY_RUN: ${{ inputs.reconcile_outreach_dry_run == true }}
+          RESET_BOUNCE_BREAKER: ${{ github.event_name == 'workflow_dispatch' && inputs.reset_bounce_circuit_breaker == true && inputs.reconcile_outreach_dry_run != true }}
         run: |
           if [ "$RECONCILE_DRY_RUN" = "true" ]; then
             python3 scripts/reconcile_outreach_sheets.py --dry-run
+          elif [ "$RESET_BOUNCE_BREAKER" = "true" ]; then
+            python3 scripts/reconcile_outreach_sheets.py --reset-bounce-breaker
           else
             python3 scripts/reconcile_outreach_sheets.py
           fi
