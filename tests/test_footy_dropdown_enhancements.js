@@ -1727,6 +1727,66 @@ async function runTests() {
     '✓ Test 12 passed: Inline clear button, two-step Escape reset, disabled/readOnly, EN/ES aria-label, re-init, and detached input safety'
   );
 
+  // =========================================================================
+  // Test 13: Pass & Play sticky turn strip offset reservation in ensureInputVisible
+  // =========================================================================
+  {
+    const pnpInput = createMockElement('pnp-sticky-input', 'input');
+    const pnpList = createMockElement('pnp-sticky-list', 'div');
+    pnpList.classList.add('hidden');
+    body.appendChild(pnpInput);
+    body.appendChild(pnpList);
+
+    const prevInnerWidth = global.window.innerWidth;
+    const prevDataset = global.document.documentElement.dataset;
+    global.window.innerWidth = 390;
+    global.document.documentElement.dataset = { pnpStickyOffset: '36' };
+    mockVisualViewport.height = 460;
+    mockVisualViewport.offsetTop = 0;
+
+    // Input sits at top=130, bottom=178. Without sticky offset, maxByTop = 130 - 56 = 74.
+    // With stickyOffset=36, maxByTop = 130 - (56 + 36) = 38.
+    pnpInput._setRect({ top: 130, bottom: 178, left: 16, right: 374, width: 358, height: 48 });
+    scrollByCalls.length = 0;
+
+    const pnpDropdown = new FootyUI.FootyDropdown({
+      inputId: 'pnp-sticky-input',
+      listId: 'pnp-sticky-list',
+      data: players,
+      labelFn: (p) => p.Name,
+      onSelect: () => {},
+    });
+
+    // Place input lower so needed > 38 (e.g., bottom=360 -> spaceBelow=84, needed=136)
+    pnpInput._setRect({ top: 130, bottom: 360, left: 16, right: 374, width: 358, height: 48 });
+    pnpInput._dispatch('focus');
+    assert.strictEqual(scrollByCalls.length, 1, 'ensureInputVisible should scroll once on focus');
+    assert.strictEqual(
+      scrollByCalls[0].top,
+      38,
+      'ensureInputVisible must cap scroll by 56 + pnpStickyOffset (130 - 92 = 38)'
+    );
+
+    // Clearing pnpStickyOffset restores baseline 56px reservation
+    delete global.document.documentElement.dataset.pnpStickyOffset;
+    pnpInput._dispatch('blur');
+    scrollByCalls.length = 0;
+    pnpInput._dispatch('focus');
+    assert.strictEqual(scrollByCalls.length, 1);
+    assert.strictEqual(
+      scrollByCalls[0].top,
+      74,
+      'Without pnpStickyOffset, ensureInputVisible must use baseline 56px reservation (130 - 56 = 74)'
+    );
+
+    pnpDropdown.destroy();
+    global.window.innerWidth = prevInnerWidth;
+    global.document.documentElement.dataset = prevDataset;
+    mockVisualViewport.height = 844;
+  }
+
+  console.log('✓ Test 13 passed: ensureInputVisible adds pnpStickyOffset to 56px top reservation');
+
   console.log('\n🎉 ALL FOOTYDROPDOWN ENHANCEMENT TESTS PASSED!');
 }
 
