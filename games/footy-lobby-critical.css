@@ -28,44 +28,6 @@
   text-decoration: none;
   color: inherit;
 }
-.fa-card-archive-row {
-  border-top: 1px solid var(--fa-border-subtle);
-  padding: 4px 16px;
-}
-.fa-card-archive-link {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 44px;
-  padding: 8px;
-  border-radius: 10px;
-  color: var(--fa-text-muted);
-  text-decoration: none;
-  font-family: var(--fa-font-mono);
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  transition: color 0.2s, background-color 0.2s;
-}
-.fa-card-archive-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.fa-card-archive-icon {
-  font-size: 14px;
-  line-height: 1;
-}
-.fa-card-archive-progress {
-  padding: 2px 7px;
-  border: 1px solid var(--fa-border-default);
-  border-radius: 9999px;
-  background: var(--fa-surface-subtle-bg);
-  color: var(--fa-text-secondary);
-  font-size: 0.65rem;
-}
 .fa-lobby-filters {
   display: flex;
   flex-direction: column;
@@ -156,11 +118,6 @@
     min-width: 44px;
     min-height: 44px;
   }
-}
-.fa-filter-chip:hover,
-.fa-filter-toggle:hover {
-  color: var(--fa-text-strong);
-  border-color: var(--fa-border-strong);
 }
 .fa-filter-chip.is-active,
 .fa-filter-toggle.is-active {
@@ -321,12 +278,6 @@ html[data-theme=dark] .fa-2p-badge {
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
-.fa-filter-chip:focus-visible,
-.fa-filter-toggle:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb));
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
-}
 #fa-daily-progress-strip {
   min-height: 99px;
 }
@@ -407,8 +358,7 @@ html[data-theme=dark] .fa-2p-badge {
   border-radius: 9999px;
   background: var(--fa-border-subtle);
 }
-.fa-daily-strip-utils,
-.fa-daily-strip-share-row {
+.fa-daily-strip-utils {
   display: contents;
 }
 .fa-daily-strip-action {
@@ -418,38 +368,10 @@ html[data-theme=dark] .fa-2p-badge {
   align-items: center;
   gap: 0.55rem;
 }
-.fa-daily-strip-share-btn,
 .fa-daily-strip-cta {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-}
-.fa-daily-strip-share-btn {
-  justify-content: center;
-  padding: 0.55rem 0.85rem;
-  gap: 0.4rem;
-  border: 1px solid var(--fa-border-default);
-  border-radius: 0.75rem;
-  background: var(--fa-surface-subtle-bg);
-  color: var(--fa-text-primary);
-  font-family: var(--fa-font-mono);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background-color 0.15s,
-    border-color 0.15s,
-    color 0.15s,
-    filter 0.15s;
-}
-.fa-daily-strip-share-btn .material-symbols-outlined {
-  font-size: 16px !important;
-  line-height: 1 !important;
-}
-.fa-daily-strip-cta {
   justify-content: space-between;
   gap: 0.65rem;
   padding: 0.45rem 0.85rem;
@@ -658,65 +580,12 @@ html[lang^=pt] .fa-offline-pill {
   .fa-daily-strip-done-badge {
     width: 100%;
   }
-  .fa-daily-strip-share-row {
-    display: flex;
-    flex-wrap: nowrap;
-    align-items: stretch;
-    gap: 0.45rem;
-    width: 100%;
-  }
-  .fa-daily-strip-share-row #fa-hub-share-scorecard-btn {
-    flex: 1 1 auto;
-    min-width: 0;
-    width: auto;
-    padding: 0.45rem 0.65rem;
-    font-size: 0.6875rem;
-  }
-  .fa-daily-strip-share-row #fa-hub-share-image-btn {
-    flex: 0 0 auto;
-    width: auto;
-    min-width: 44px;
-    min-height: 44px;
-    padding: 0.45rem 0.7rem;
-    font-size: 0.6875rem;
-  }
-  html[lang=es] #fa-daily-progress-strip {
-    min-height: 158px;
-  }
   #fa-lobby-filters {
     min-height: 102px;
   }
-  html[lang=es] #fa-lobby-filters {
-    min-height: 102px;
-  }
-}
-@media (max-width: 479px) {
-  #fa-streak-risk-banner + #fa-daily-progress-strip {
-    margin-top: 6px;
-    min-height: 0;
-    padding: 0.375rem 0.65rem;
-    gap: 0.35rem;
-  }
-  #fa-streak-risk-banner + #fa-daily-progress-strip .fa-daily-strip-main {
-    gap: 0.25rem;
-  }
-  #fa-streak-risk-banner + #fa-daily-progress-strip .fa-daily-strip-meta {
-    flex-wrap: nowrap;
-  }
-  #fa-streak-risk-banner + #fa-daily-progress-strip .fa-daily-strip-utils {
-    width: auto;
-    order: 0;
-    flex: 0 1 auto;
-  }
-  #fa-streak-risk-banner + #fa-daily-progress-strip .fa-daily-strip-streak,
-  #fa-streak-risk-banner + #fa-daily-progress-strip .fa-daily-strip-reminder-chip,
-  #fa-streak-risk-banner + #fa-daily-progress-strip .fa-offline-pill {
-    display: none;
-  }
 }
 @media (max-width: 360px) {
-  #fa-daily-progress-strip,
-  html[lang=es] #fa-daily-progress-strip {
+  #fa-daily-progress-strip {
     min-height: 90px;
   }
   .fa-daily-strip {
@@ -766,46 +635,7 @@ html[lang^=pt] .fa-offline-pill {
     font-size: 0.62rem;
     padding: 0.15rem 0.45rem;
   }
-  .fa-daily-strip-share-row {
-    gap: 0.35rem;
-  }
-  .fa-daily-strip-share-row #fa-hub-share-scorecard-btn {
-    padding: 0.4rem 0.5rem;
-    font-size: 0.625rem;
-    gap: 0.25rem;
-  }
-  .fa-daily-strip-share-row #fa-hub-share-image-btn {
-    padding: 0.4rem 0.55rem;
-    min-width: 44px;
-  }
-  .fa-daily-strip-share-image-label {
-    display: none;
-  }
-  #fa-lobby-filters,
-  html[lang=es] #fa-lobby-filters {
+  #fa-lobby-filters {
     min-height: 98px;
   }
-}
-.fa-status-badge-won {
-  background-color: rgba(var(--fa-correct-rgb), 0.15) !important;
-  border-color: rgba(var(--fa-correct-rgb), 0.38) !important;
-  color: var(--fa-correct-hex) !important;
-}
-.fa-status-badge-partial {
-  background-color: rgba(var(--fa-partial-rgb), 0.16) !important;
-  border-color: rgba(var(--fa-partial-rgb), 0.38) !important;
-  color: var(--fa-partial-text) !important;
-}
-.fa-status-badge-loss {
-  background-color: rgba(var(--fa-error-rgb), 0.15) !important;
-  border-color: rgba(var(--fa-error-rgb), 0.38) !important;
-  color: var(--fa-error-hex) !important;
-}
-.fa-status-badge-in-progress {
-  background-color: rgba(var(--fa-in-progress-rgb), 0.16) !important;
-  border-color: rgba(var(--fa-in-progress-rgb), 0.4) !important;
-  color: var(--fa-in-progress-text) !important;
-}
-:is(.fa-status-badge-won, .fa-status-badge-partial, .fa-status-badge-loss, .fa-status-badge-in-progress) .material-symbols-outlined {
-  color: inherit !important;
 }

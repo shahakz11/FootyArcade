@@ -19382,6 +19382,7 @@
         computeGameStatsData,
         computeLobbyStatsData,
         ensureMilestonesBackfilled,
+        ensureStreakRiskBannerCss: () => null,
         getTrophyShelfData,
         shareMilestoneCard,
         initDisplaySettings,
