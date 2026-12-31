@@ -10,7 +10,7 @@
  *  - Exact query-keyed Cache-First with network fallback for static assets and /games/catalog/ shards
  */
 
-const CACHE_NAME = 'playmaker-v212';
+const CACHE_NAME = 'playmaker-v213';
 const PRECACHE_ASSETS = [
   './offline.html',
   './es/offline.html',
@@ -20,21 +20,21 @@ const PRECACHE_ASSETS = [
   './pt/manifest.json',
   './favicon.ico',
   './assets/favicon-192.png',
-  './games/tailwind.min.css?v=212',
-  './games/footy-ui.min.css?v=212',
-  './games/fonts/material-symbols-outlined.woff2?v=212',
-  './games/footy-i18n-shell.en.min.js?v=212',
-  './games/footy-i18n-shell.es.min.js?v=212',
-  './games/footy-i18n-shell.pt.min.js?v=212',
-  './games/footy-shell.min.js?v=212',
-  './games/footy-ui.min.js?v=212',
-  './games/chunks/chunk-4IEB6LG2.js',
-  './games/chunks/chunk-LJZ2BA6V.js',
+  './games/tailwind.min.css?v=213',
+  './games/footy-ui.min.css?v=213',
+  './games/fonts/material-symbols-outlined.woff2?v=213',
+  './games/footy-i18n-shell.en.min.js?v=213',
+  './games/footy-i18n-shell.es.min.js?v=213',
+  './games/footy-i18n-shell.pt.min.js?v=213',
+  './games/footy-shell.min.js?v=213',
+  './games/footy-ui.min.js?v=213',
+  './games/chunks/chunk-6K6JMKPU.js',
+  './games/chunks/chunk-SNICPKZS.js',
   './games/chunks/chunk-W6CXWXHT.js',
-  './games/chunks/delegated-analytics-D4IXFDZV.js',
-  './games/chunks/header-overflow-AWYS7YXA.js',
-  './games/footy-lobby.min.js?v=212',
-  './games/footy-sfx.min.js?v=212',
+  './games/chunks/delegated-analytics-POJ2FYAM.js',
+  './games/chunks/header-overflow-ECIHWQIM.js',
+  './games/footy-lobby.min.js?v=213',
+  './games/footy-sfx.min.js?v=213',
 ];
 const CRITICAL_PRECACHE_ASSETS = new Set([
   './offline.html',

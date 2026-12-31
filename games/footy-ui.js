@@ -10224,14 +10224,21 @@
           if (i < 0) return;
           preConsentQueue.splice(i, 1);
         }
+        const activeMeta = getActiveGameMetadata();
         const queuedUrl = sanitizeAnalyticsUrl(params.url || W()?.location?.href || '');
+        const queuedReferrer = sanitizeAnalyticsUrl(params.referrer ?? D()?.referrer ?? '');
+        const queuedLeagueId = params.league_id ?? (params.leagueId || activeMeta.league_id);
+        const queuedIsReplay = params.is_replay ?? params.isReplay ?? activeMeta.is_replay;
         preConsentQueue.push([
           eventName,
           {
             ...params,
-            ...resolveEventMeta(getActiveGameMetadata()),
+            ...resolveEventMeta(activeMeta),
             ...(queuedUrl && { url: queuedUrl }),
             locale: getActiveLocale(params),
+            referrer: queuedReferrer,
+            ...(queuedLeagueId && { league_id: queuedLeagueId }),
+            ...(queuedIsReplay && { is_replay: true }),
           },
           ts,
         ]);
@@ -10270,8 +10277,15 @@
       trackEvent('game_start', startParams, queuedTimestamp);
     }
 
-    const meta = isOff
-      ? { gameId: 'offline', puzzleNum: 0, puzzleId: 0, isBackInTime: false }
+    const meta = skipStartGuard
+      ? {
+          gameId: isOff ? 'offline' : '',
+          puzzleNum: 0,
+          puzzleId: 0,
+          isBackInTime: false,
+          league_id: '',
+          is_replay: false,
+        }
       : getActiveGameMetadata();
     const attrCtx = getAttributionContext();
     const { urlSource } = attrCtx;
@@ -10335,7 +10349,11 @@
       ...attrCtx,
       source: urlSource,
       trafficSource: urlSource,
-      referrer: D()?.referrer || '',
+      referrer: skipStartGuard
+        ? isAStr(params.referrer)
+          ? params.referrer
+          : ''
+        : D()?.referrer || '',
       method: params.method || '',
       shareUrl,
       timestamp: ts,
