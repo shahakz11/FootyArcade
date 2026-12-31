@@ -12,12 +12,14 @@ const ANALYTICS_CODE = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.
 function createMockSheet(name, initialRows = [], sheetOpts = {}) {
   const rows = initialRows.map((r) => r.slice());
   const writeLog = [];
+  const formatLog = [];
   const rangeListCalls = [];
   const sheet = {
     _name: name,
     _rows: rows,
     _appendCalls: [],
     _writeLog: writeLog,
+    _formatLog: formatLog,
     _rangeListCalls: rangeListCalls,
     getName: () => name,
     getLastRow: () => rows.length,
@@ -73,13 +75,35 @@ function createMockSheet(name, initialRows = [], sheetOpts = {}) {
           }
           return rangeApi;
         },
-        setBackground: () => rangeApi,
-        setFontColor: () => rangeApi,
-        setFontWeight: () => rangeApi,
-        setHorizontalAlignment: () => rangeApi,
+        setBackground: (val) => {
+          formatLog.push({ op: 'setBackground', startRow, startCol, numRows, numCols, val });
+          return rangeApi;
+        },
+        setFontColor: (val) => {
+          formatLog.push({ op: 'setFontColor', startRow, startCol, numRows, numCols, val });
+          return rangeApi;
+        },
+        setFontWeight: (val) => {
+          formatLog.push({ op: 'setFontWeight', startRow, startCol, numRows, numCols, val });
+          return rangeApi;
+        },
+        setHorizontalAlignment: (val) => {
+          formatLog.push({
+            op: 'setHorizontalAlignment',
+            startRow,
+            startCol,
+            numRows,
+            numCols,
+            val,
+          });
+          return rangeApi;
+        },
         setVerticalAlignment: () => rangeApi,
         setWrap: () => rangeApi,
-        setDataValidation: () => rangeApi,
+        setDataValidation: () => {
+          formatLog.push({ op: 'setDataValidation', startRow, startCol, numRows, numCols });
+          return rangeApi;
+        },
         clearDataValidations: () => rangeApi,
       };
       return rangeApi;
@@ -95,9 +119,21 @@ function createMockSheet(name, initialRows = [], sheetOpts = {}) {
         rows.splice(rowIndex - 1, 1);
       }
     },
-    setFrozenRows: () => {},
-    setColumnWidth: () => {},
+    setFrozenRows: (count) => {
+      formatLog.push({ op: 'setFrozenRows', count });
+    },
+    setColumnWidth: (col, width) => {
+      formatLog.push({ op: 'setColumnWidth', col, width });
+    },
   };
+  if (sheetOpts.supportDeleteRows !== false) {
+    sheet.deleteRows = (startRow, count) => {
+      writeLog.push({ op: 'deleteRows', startRow, count });
+      if (startRow >= 1 && count > 0 && startRow <= rows.length) {
+        rows.splice(startRow - 1, count);
+      }
+    };
+  }
   if (sheetOpts.supportRangeList !== false) {
     sheet.getRangeList = (a1Notations) => ({
       setValue: (val) => {
@@ -4572,6 +4608,606 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
 
   console.log(
     '  ✓ Post-deploy reconcile_live_outreach_sheets (dryRun, single-lock ordering, idempotency, lock/lease contention, SENDING protection) and refresh_fallback_queue verified'
+  );
+}
+
+// ============================================================================
+// TEST 18: Batched dirty-row writes, coalesced deleteRows, and conditional tab formatting
+// ============================================================================
+{
+  const CANONICAL_HEADER = [
+    'Status',
+    'Company / Entity',
+    'Category',
+    'Recipient Email',
+    'Fallback Channel',
+    'Fallback URL / Handle',
+    'Subject',
+    'Email Body',
+    'Sent Timestamp',
+    'Notes / Log',
+    'Thread ID',
+    'Follow-Up Stage',
+    'Next Action Date',
+  ];
+
+  // 1. Steady-state reconcileLiveOutreachSheets emits 0 formatting and 0 data-write RPCs on EN/ES/PT
+  {
+    const env = loadOutreachSandbox({ apiToken: 'rpc-test-token' });
+    const first = env.sandbox.reconcileLiveOutreachSheets({ dryRun: false });
+    assert.strictEqual(first.steps.englishSetup.tabCreated, true);
+    assert.strictEqual(first.steps.spanishSetup.tabCreated, true);
+    assert.strictEqual(first.steps.portugueseSetup.tabCreated, true);
+
+    for (const tabName of ['Outreach - English', 'Outreach - Spanish', 'Outreach - Portuguese']) {
+      const sheet = env.sheets[tabName];
+      assert.ok(sheet, `Expected ${tabName} to be created`);
+      // First-time creation must apply full formatting (4 header format + 1 validation + 1 frozen + 13 widths = 19)
+      assert.strictEqual(
+        sheet._formatLog.filter((e) => e.op === 'setColumnWidth').length,
+        13,
+        `${tabName} should set all 13 column widths on creation`
+      );
+      assert.strictEqual(
+        sheet._formatLog.filter((e) => e.op === 'setFrozenRows').length,
+        1,
+        `${tabName} should freeze header row on creation`
+      );
+      assert.strictEqual(
+        sheet._formatLog.filter((e) => e.op === 'setDataValidation').length,
+        1,
+        `${tabName} should apply status dropdown validation on creation`
+      );
+      assert.strictEqual(
+        sheet._formatLog.filter((e) =>
+          ['setBackground', 'setFontColor', 'setFontWeight', 'setHorizontalAlignment'].includes(
+            e.op
+          )
+        ).length,
+        4,
+        `${tabName} should apply all 4 header styles on creation`
+      );
+
+      // Reset logs before steady-state pass
+      sheet._writeLog.length = 0;
+      sheet._formatLog.length = 0;
+    }
+
+    const steady = env.sandbox.reconcileLiveOutreachSheets({ dryRun: false });
+    assert.strictEqual(steady.steps.englishSetup.updated, 0);
+    assert.strictEqual(steady.steps.englishSetup.added, 0);
+    assert.strictEqual(steady.steps.spanishSetup.updated, 0);
+    assert.strictEqual(steady.steps.spanishSetup.added, 0);
+    assert.strictEqual(steady.steps.portugueseSetup.updated, 0);
+    assert.strictEqual(steady.steps.portugueseSetup.added, 0);
+
+    for (const tabName of ['Outreach - English', 'Outreach - Spanish', 'Outreach - Portuguese']) {
+      const sheet = env.sheets[tabName];
+      assert.strictEqual(
+        sheet._formatLog.length,
+        0,
+        `Steady-state ${tabName} must emit 0 formatting RPCs, got ${JSON.stringify(sheet._formatLog)}`
+      );
+      assert.strictEqual(
+        sheet._writeLog.length,
+        0,
+        `Steady-state ${tabName} must emit 0 data-write RPCs, got ${JSON.stringify(sheet._writeLog)}`
+      );
+    }
+  }
+
+  // 2. setupSheetTab forceFormat, header migration, and append-only scoped setDataValidation
+  {
+    const sampleLeads = [
+      {
+        company: 'Alpha FC Blog',
+        category: 'Blog',
+        email: 'editor@alphafc.example',
+        fallbackChannel: 'Web Form',
+        fallbackUrl: 'https://alphafc.example/contact',
+        subject: 'Alpha Subject',
+        body: 'Alpha Body',
+      },
+      {
+        company: 'Beta FC Pod',
+        category: 'Podcast',
+        email: 'host@betafc.example',
+        fallbackChannel: 'Twitter DM',
+        fallbackUrl: 'https://x.com/betafc',
+        subject: 'Beta Subject',
+        body: 'Beta Body',
+      },
+    ];
+
+    const enSheet = createMockSheet('Outreach - English', [
+      CANONICAL_HEADER,
+      [
+        'READY',
+        'Alpha FC Blog',
+        'Blog',
+        'editor@alphafc.example',
+        'Web Form',
+        'https://alphafc.example/contact',
+        'Alpha Subject',
+        'Alpha Body',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+    ]);
+    const env = loadOutreachSandbox({ sheets: { 'Outreach - English': enSheet } });
+
+    // 2a. Appending 1 new lead to an existing formatted tab applies setDataValidation ONLY to the appended row
+    const appendRes = env.sandbox.setupSheetTab('Outreach - English', sampleLeads, {
+      suppressAlert: true,
+      skipFlush: true,
+    });
+    assert.strictEqual(appendRes.added, 1);
+    assert.strictEqual(appendRes.updated, 0);
+    assert.strictEqual(enSheet._formatLog.filter((e) => e.op === 'setColumnWidth').length, 0);
+    assert.strictEqual(enSheet._formatLog.filter((e) => e.op === 'setFrozenRows').length, 0);
+    assert.strictEqual(enSheet._formatLog.filter((e) => e.op === 'setBackground').length, 0);
+    const valLogs = enSheet._formatLog.filter((e) => e.op === 'setDataValidation');
+    assert.strictEqual(valLogs.length, 1, 'Expected 1 setDataValidation for appended row');
+    assert.deepStrictEqual(
+      {
+        startRow: valLogs[0].startRow,
+        startCol: valLogs[0].startCol,
+        numRows: valLogs[0].numRows,
+        numCols: valLogs[0].numCols,
+      },
+      { startRow: 3, startCol: 1, numRows: 1, numCols: 1 }
+    );
+
+    // 2b. forceFormat: true on an existing clean tab re-applies full formatting
+    enSheet._formatLog.length = 0;
+    enSheet._writeLog.length = 0;
+    env.sandbox.setupSheetTab('Outreach - English', sampleLeads, {
+      suppressAlert: true,
+      skipFlush: true,
+      forceFormat: true,
+    });
+    assert.strictEqual(enSheet._formatLog.filter((e) => e.op === 'setColumnWidth').length, 13);
+    assert.strictEqual(enSheet._formatLog.filter((e) => e.op === 'setFrozenRows').length, 1);
+    assert.strictEqual(enSheet._formatLog.filter((e) => e.op === 'setBackground').length, 1);
+    const forceValLogs = enSheet._formatLog.filter((e) => e.op === 'setDataValidation');
+    assert.strictEqual(forceValLogs.length, 1);
+    assert.strictEqual(forceValLogs[0].startRow, 2);
+    assert.strictEqual(forceValLogs[0].numRows, 2);
+
+    // 2c. Existing tab missing follow-up headers triggers migration + full formatting
+    const legacySheet = createMockSheet('Outreach - English', [
+      CANONICAL_HEADER.slice(0, 10),
+      [
+        'READY',
+        'Alpha FC Blog',
+        'Blog',
+        'editor@alphafc.example',
+        'Web Form',
+        'https://alphafc.example/contact',
+        'Alpha Subject',
+        'Alpha Body',
+        '',
+        '',
+      ],
+    ]);
+    const legacyEnv = loadOutreachSandbox({ sheets: { 'Outreach - English': legacySheet } });
+    legacyEnv.sandbox.setupSheetTab('Outreach - English', [sampleLeads[0]], {
+      suppressAlert: true,
+      skipFlush: true,
+    });
+    assert.strictEqual(legacySheet._formatLog.filter((e) => e.op === 'setColumnWidth').length, 13);
+    assert.strictEqual(legacySheet._formatLog.filter((e) => e.op === 'setFrozenRows').length, 1);
+    assert.strictEqual(
+      legacySheet._formatLog.filter((e) => e.op === 'setDataValidation').length,
+      1
+    );
+  }
+
+  // 3. setupSheetTab batches curated row updates with 0 setValue calls and preserves untouched rows/cols
+  {
+    const leads = [
+      {
+        company: 'Club One',
+        category: 'Media',
+        email: 'one@clubone.example',
+        fallbackChannel: 'Web Form',
+        fallbackUrl: 'https://clubone.example/contact',
+        subject: 'New Subject 1',
+        body: 'New Body 1',
+      },
+      {
+        company: 'Club Two',
+        category: 'Podcast',
+        email: 'two@clubtwo.example',
+        fallbackChannel: 'Twitter DM',
+        fallbackUrl: 'https://x.com/clubtwo',
+        subject: 'New Subject 2',
+        body: 'New Body 2',
+        status: 'NEEDS_FALLBACK',
+      },
+      {
+        company: 'Club Three',
+        category: 'Blog',
+        email: 'three@clubthree.example',
+        fallbackChannel: 'Web Form',
+        fallbackUrl: 'https://clubthree.example/contact',
+        subject: 'New Subject 3',
+        body: 'New Body 3',
+      },
+      {
+        company: 'Club Four Sent',
+        category: 'Media',
+        email: 'four@clubfour.example',
+        fallbackChannel: 'Web Form',
+        fallbackUrl: 'https://clubfour.example/contact',
+        subject: 'Should Not Overwrite Sent',
+        body: 'Should Not Overwrite Sent Body',
+      },
+    ];
+
+    const headerWithAttr = CANONICAL_HEADER.concat(['Cookieless Landings']);
+    const enSheet = createMockSheet('Outreach - English', [
+      headerWithAttr,
+      [
+        'READY',
+        'Club One',
+        'Old Cat 1',
+        'one@clubone.example',
+        'Old Chan 1',
+        'https://clubone.example/old',
+        'Old Subj 1',
+        'Old Body 1',
+        'TS-KEEP-1',
+        'NOTE-KEEP-1',
+        'THR-KEEP-1',
+        '1',
+        '2026-12-31',
+        42,
+      ],
+      [
+        'READY',
+        'Gmail',
+        'Old Cat 2',
+        'two@clubtwo.example',
+        'Old Chan 2',
+        'https://x.com/clubtwo_old',
+        'Old Subj 2',
+        'Old Body 2',
+        'TS-KEEP-2',
+        'NOTE-KEEP-2',
+        'THR-KEEP-2',
+        '2',
+        '2026-12-31',
+        77,
+      ],
+      [
+        'READY',
+        'Club Three',
+        'Old Cat 3',
+        'three@clubthree.example',
+        'Old Chan 3',
+        'https://clubthree.example/old',
+        'Old Subj 3',
+        'Old Body 3',
+        'TS-KEEP-3',
+        'NOTE-KEEP-3',
+        'THR-KEEP-3',
+        '',
+        '',
+        99,
+      ],
+      [
+        'SENT',
+        'Club Four Sent',
+        'Media',
+        'four@clubfour.example',
+        'Web Form',
+        'https://clubfour.example/contact',
+        'Original Sent Subject',
+        'Original Sent Body',
+        '2026-12-01T10:00:00Z',
+        'Sent ok',
+        'thr-sent-4',
+        '1',
+        '',
+        123,
+      ],
+    ]);
+    const env = loadOutreachSandbox({ sheets: { 'Outreach - English': enSheet } });
+    const res = env.sandbox.setupSheetTab('Outreach - English', leads, {
+      suppressAlert: true,
+      skipFlush: true,
+    });
+    assert.strictEqual(res.updated, 3);
+    assert.strictEqual(res.preserved, 1);
+    assert.strictEqual(res.added, 0);
+
+    // Zero setValue RPCs, zero formatting RPCs, batched setValues only
+    assert.strictEqual(
+      enSheet._writeLog.filter((w) => w.op === 'setValue').length,
+      0,
+      'setupSheetTab must emit 0 per-cell setValue calls'
+    );
+    const setValuesOps = enSheet._writeLog.filter((w) => w.op === 'setValues');
+    assert.ok(
+      setValuesOps.length >= 1 && setValuesOps.length <= 4,
+      `Expected <=4 batched setValues RPCs for 3 dirty rows, got ${setValuesOps.length}`
+    );
+    assert.strictEqual(
+      enSheet._formatLog.length,
+      0,
+      'Existing tab updates must emit 0 format RPCs'
+    );
+
+    // Never touch Recipient Email (col 4), Sent Timestamp (col 9), Notes (col 10), Thread ID (col 11), Attribution (col 14), or SENT row 5
+    for (const op of setValuesOps) {
+      const endCol = op.startCol + op.numCols - 1;
+      const endRow = op.startRow + op.numRows - 1;
+      assert.ok(
+        !(op.startCol <= 4 && endCol >= 4),
+        `Must never overwrite Recipient Email col 4: ${JSON.stringify(op)}`
+      );
+      assert.ok(endCol <= 8, `Must never overwrite cols > 8: ${JSON.stringify(op)}`);
+      assert.ok(endRow <= 4, `Must never overwrite SENT row 5: ${JSON.stringify(op)}`);
+    }
+
+    // Verify exact cell updates & preserved fields
+    assert.strictEqual(enSheet._rows[1][2], 'Media');
+    assert.strictEqual(enSheet._rows[1][6], 'New Subject 1');
+    assert.strictEqual(enSheet._rows[1][8], 'TS-KEEP-1');
+    assert.strictEqual(enSheet._rows[1][13], 42);
+
+    assert.strictEqual(enSheet._rows[2][0], 'NEEDS_FALLBACK');
+    assert.strictEqual(enSheet._rows[2][1], 'Club Two');
+    assert.strictEqual(enSheet._rows[2][7], 'New Body 2');
+    assert.strictEqual(enSheet._rows[2][9], 'NOTE-KEEP-2');
+    assert.strictEqual(enSheet._rows[2][13], 77);
+
+    assert.strictEqual(enSheet._rows[3][6], 'New Subject 3');
+    assert.strictEqual(enSheet._rows[3][13], 99);
+
+    assert.strictEqual(enSheet._rows[4][6], 'Original Sent Subject');
+    assert.strictEqual(enSheet._rows[4][7], 'Original Sent Body');
+  }
+
+  // 4. cleanupDirtyProspectRows batches cell writes, coalesces descending deleteRows, and matches deleteRow fallback
+  {
+    const buildCleanupRows = () => [
+      CANONICAL_HEADER,
+      // Row 2: blocked domain (delete run A: 2..3)
+      [
+        'READY',
+        'FIFA Org',
+        'Media',
+        'press@fifa.com',
+        '',
+        'https://fifa.com',
+        'Subj',
+        'Body',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+      // Row 3: blocked domain (delete run A: 2..3)
+      [
+        'READY',
+        'UEFA Org',
+        'Media',
+        'media@uefa.com',
+        '',
+        'https://uefa.com',
+        'Subj',
+        'Body',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+      // Row 4: reclassified NEEDS_FALLBACK with contact URL
+      [
+        'NEEDS_FALLBACK',
+        'Tactics Blog',
+        'Blog',
+        '',
+        'Web Form',
+        'https://tacticsblog.example/contact',
+        'Old subj',
+        'Old body',
+        '',
+        'Initial note',
+        '',
+        '',
+        '',
+      ],
+      // Row 5: repaired dirty brand name
+      [
+        'READY',
+        'PitchSide — Latest Premier League News, Transfer Rumours & Scores | Live',
+        'Media',
+        'tips@pitchside.example',
+        'Web Form',
+        'https://pitchside.example/contact',
+        'Old subj',
+        'Old body',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+      // Row 6: stale hub copy on READY row
+      [
+        'READY',
+        'CleanHubBlog',
+        'Blog',
+        'hello@cleanhubblog.example',
+        'Web Form',
+        'https://cleanhubblog.example/contact',
+        'Old subj',
+        'Check out our 8 League Hubs today',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+      // Row 7: protected SENT row with blocked domain & dirty brand (must remain untouched)
+      [
+        'SENT',
+        'FIFA — Breaking News | Live',
+        'Media',
+        'sent@fifa.com',
+        '',
+        'https://fifa.com',
+        'Sent Subj',
+        'Sent Body',
+        '2026-12-01T10:00:00Z',
+        'Sent ok',
+        'thr-sent',
+        '1',
+        '',
+      ],
+      // Row 8: bare no-email NEEDS_FALLBACK (delete run B: 8)
+      [
+        'NEEDS_FALLBACK',
+        'Bare Homepage Blog',
+        'Blog',
+        '',
+        '',
+        'https://barehomepage.example',
+        'Old subj',
+        'Old body',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+      // Row 9: untouched clean READY row
+      [
+        'READY',
+        'Clean Partner',
+        'Blog',
+        'hello@cleanpartner.example',
+        'Web Form',
+        'https://cleanpartner.example/contact',
+        'Clean Subject',
+        'Clean Body',
+        '',
+        'Keep note',
+        '',
+        '',
+        '',
+      ],
+      // Row 10: blocked domain (delete run C: 10..11)
+      [
+        'READY',
+        'Blocked One',
+        'Media',
+        'one@fifa.com',
+        '',
+        'https://fifa.com',
+        'Subj',
+        'Body',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+      // Row 11: blocked domain (delete run C: 10..11)
+      [
+        'READY',
+        'Blocked Two',
+        'Media',
+        'two@uefa.com',
+        '',
+        'https://uefa.com',
+        'Subj',
+        'Body',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+    ];
+
+    const batchedSheet = createMockSheet('Outreach - English', buildCleanupRows(), {
+      supportDeleteRows: true,
+    });
+    const batchedEnv = loadOutreachSandbox({ sheets: { 'Outreach - English': batchedSheet } });
+    const batchedReport = batchedEnv.sandbox.cleanupDirtyProspectRows({
+      dryRun: false,
+      tabNames: ['Outreach - English'],
+    });
+
+    assert.strictEqual(batchedReport.reclassified.length, 1);
+    assert.strictEqual(batchedReport.repaired.length, 2);
+    assert.strictEqual(batchedReport.removed.length, 5);
+    assert.strictEqual(batchedReport.protectedSkipped, 1);
+    assert.strictEqual(batchedReport.unchanged, 1);
+
+    // Zero individual setValue and zero single-row deleteRow calls
+    assert.strictEqual(
+      batchedSheet._writeLog.filter((w) => w.op === 'setValue').length,
+      0,
+      'cleanupDirtyProspectRows must emit 0 individual setValue calls'
+    );
+    assert.strictEqual(
+      batchedSheet._writeLog.filter((w) => w.op === 'deleteRow').length,
+      0,
+      'cleanupDirtyProspectRows must use deleteRows when available'
+    );
+
+    // All setValues writes must execute BEFORE any deleteRows calls
+    const firstDeleteIdx = batchedSheet._writeLog.findIndex((w) => w.op === 'deleteRows');
+    const lastSetValuesIdx = batchedSheet._writeLog.reduce(
+      (acc, w, idx) => (w.op === 'setValues' ? idx : acc),
+      -1
+    );
+    assert.ok(lastSetValuesIdx >= 0 && firstDeleteIdx > lastSetValuesIdx);
+
+    // Coalesced descending deleteRows ranges: (10, 2), (8, 1), (2, 2)
+    const deleteRuns = batchedSheet._writeLog
+      .filter((w) => w.op === 'deleteRows')
+      .map((w) => ({ startRow: w.startRow, count: w.count }));
+    assert.deepStrictEqual(deleteRuns, [
+      { startRow: 10, count: 2 },
+      { startRow: 8, count: 1 },
+      { startRow: 2, count: 2 },
+    ]);
+
+    // Fallback when sheet mock lacks deleteRows produces exact cell-for-cell identical output
+    const fallbackSheet = createMockSheet('Outreach - English', buildCleanupRows(), {
+      supportDeleteRows: false,
+    });
+    const fallbackEnv = loadOutreachSandbox({ sheets: { 'Outreach - English': fallbackSheet } });
+    const fallbackReport = fallbackEnv.sandbox.cleanupDirtyProspectRows({
+      dryRun: false,
+      tabNames: ['Outreach - English'],
+    });
+
+    assert.strictEqual(
+      fallbackSheet._writeLog.filter((w) => w.op === 'deleteRow').length,
+      5,
+      'Fallback mock without deleteRows must call descending deleteRow for each removed row'
+    );
+    assert.deepStrictEqual(fallbackSheet._rows, batchedSheet._rows);
+    assert.deepStrictEqual(
+      JSON.parse(JSON.stringify(fallbackReport)),
+      JSON.parse(JSON.stringify(batchedReport))
+    );
+  }
+
+  console.log(
+    '  ✓ Batched dirty-row writes, coalesced descending deleteRows, and conditional tab formatting verified'
   );
 }
 

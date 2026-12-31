@@ -3450,6 +3450,68 @@ vm.createContext(sandbox);
             + "\n".join(offenders),
         )
 
+    def test_game_templates_use_empty_consent_and_route_prefetch_markers(self):
+        """All 12 game templates must keep empty consent-init and route-prefetch marker tags filled at compile time."""
+        templates = sorted(glob.glob(os.path.join(ROOT_DIR, "templates", "*_template.html")))
+        self.assertEqual(len(templates), 12, f"Expected 12 game templates, found {len(templates)}")
+
+        consent_re = re.compile(
+            r"<script\b[^>]*\bdata-footy-consent-init\b[^>]*>(.*?)</script>",
+            flags=re.IGNORECASE | re.DOTALL,
+        )
+        prefetch_re = re.compile(
+            r"<script\b[^>]*\bdata-footy-route-prefetch\b[^>]*>(.*?)</script>",
+            flags=re.IGNORECASE | re.DOTALL,
+        )
+        expected_consent_tag = fetch_daily.render_inline_consent_init_tag(ROOT_DIR)
+        expected_prefetch_tag = fetch_daily.render_inline_route_prefetch_tag(ROOT_DIR)
+
+        for path in templates:
+            rel = os.path.relpath(path, ROOT_DIR)
+            with open(path, encoding="utf-8") as f:
+                html = f.read()
+
+            consent_matches = list(consent_re.finditer(html))
+            self.assertEqual(
+                len(consent_matches),
+                1,
+                f"{rel} must contain exactly one <script data-footy-consent-init> marker tag",
+            )
+            self.assertEqual(
+                consent_matches[0].group(0),
+                "<script data-footy-consent-init></script>",
+                f"{rel} must keep an empty <script data-footy-consent-init></script> marker tag "
+                f"(found {len(consent_matches[0].group(1))} bytes inside tag)",
+            )
+
+            prefetch_matches = list(prefetch_re.finditer(html))
+            self.assertEqual(
+                len(prefetch_matches),
+                1,
+                f"{rel} must contain exactly one <script data-footy-route-prefetch> marker tag",
+            )
+            self.assertEqual(
+                prefetch_matches[0].group(0),
+                "<script data-footy-route-prefetch></script>",
+                f"{rel} must keep an empty <script data-footy-route-prefetch></script> marker tag "
+                f"(found {len(prefetch_matches[0].group(1))} bytes inside tag)",
+            )
+
+            injected = fetch_daily.inject_inline_route_prefetch(
+                fetch_daily.inject_inline_consent_init(html, ROOT_DIR),
+                ROOT_DIR,
+            )
+            self.assertIn(
+                expected_consent_tag,
+                injected,
+                f"inject_inline_consent_init did not produce canonical tag for {rel}",
+            )
+            self.assertIn(
+                expected_prefetch_tag,
+                injected,
+                f"inject_inline_route_prefetch did not produce canonical tag for {rel}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
