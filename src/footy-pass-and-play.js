@@ -5133,7 +5133,7 @@ function buildShareOptions(winnerInfo) {
         .toLowerCase();
       if (activePackSlug && activePackSlug !== pageLeagueSlug) {
         parsed.searchParams.set('league', matchState.packSlug);
-      } else if (pageLeagueSlug && activePackSlug === pageLeagueSlug) {
+      } else {
         parsed.searchParams.delete('league');
       }
       rawUrl = parsed.toString();
