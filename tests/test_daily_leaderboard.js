@@ -9152,6 +9152,113 @@ async function run() {
     assert.strictEqual(leftRow[2], 'NickV1', 'Inactive left member row must not be modified');
   });
 
+  await test('Private League Head-to-Head: server computes caller-scoped W-D-L, netPoints, per-game breakdown, and hides participantId', () => {
+    const { get, post } = createGasSandbox();
+    const todayUtc = new Date().toISOString().slice(0, 10);
+
+    // Create private league with Alice, Bob, and Carol
+    const created = post({
+      type: 'create_private_league',
+      participantId: 'p_h2h_alice',
+      nickname: 'Alice',
+      leagueName: 'H2H Rivals',
+      utcDate: todayUtc,
+      entries: [
+        { gameId: 'top_transfers', score: 10, maxScore: 10 },
+        { gameId: 'club_connect', score: 8, maxScore: 10 },
+        { gameId: 'passport_fc', score: 6, maxScore: 10 },
+      ],
+    });
+    assert.strictEqual(created.status, 'success');
+    const code = created.league.code;
+
+    post({
+      type: 'join_private_league',
+      participantId: 'p_h2h_bob',
+      nickname: 'Bob',
+      leagueCode: code,
+      utcDate: todayUtc,
+      entries: [
+        { gameId: 'top_transfers', score: 8, maxScore: 10 }, // Alice wins (100 vs 80)
+        { gameId: 'club_connect', score: 8, maxScore: 10 }, // Draw (80 vs 80)
+        { gameId: 'passport_fc', score: 9, maxScore: 10 }, // Bob wins (60 vs 90)
+      ],
+    });
+
+    post({
+      type: 'join_private_league',
+      participantId: 'p_h2h_carol',
+      nickname: 'Carol',
+      leagueCode: code,
+      utcDate: todayUtc,
+      entries: [
+        { gameId: 'top_transfers', score: 7, maxScore: 10 }, // Alice wins (100 vs 70)
+      ],
+    });
+
+    // Global leaderboard must NOT include headToHead
+    const globalSnap = get({
+      action: 'get_daily_leaderboard',
+      period: 'weekly',
+      participantId: 'p_h2h_alice',
+    });
+    assert.strictEqual(globalSnap.status, 'success');
+    assert.strictEqual(globalSnap.headToHead, undefined);
+
+    // Private league weekly snapshot for Alice includes caller-scoped headToHead
+    const aliceWeekly = get({
+      action: 'get_daily_leaderboard',
+      period: 'weekly',
+      leagueCode: code,
+      participantId: 'p_h2h_alice',
+    });
+    assert.strictEqual(aliceWeekly.status, 'success');
+    assert.ok(
+      Array.isArray(aliceWeekly.headToHead),
+      'Private league response must include headToHead array'
+    );
+    assert.strictEqual(aliceWeekly.headToHead.length, 2, 'Alice has 2 rivals (Bob and Carol)');
+
+    const vsBob = aliceWeekly.headToHead.find((r) => r.nickname === 'Bob');
+    assert.ok(vsBob, 'Must include Bob rival record');
+    assert.strictEqual(vsBob.wins, 1);
+    assert.strictEqual(vsBob.draws, 1);
+    assert.strictEqual(vsBob.losses, 1);
+    assert.strictEqual(vsBob.sharedGames, 3);
+    assert.strictEqual(vsBob.netPoints, -10);
+    assert.strictEqual(vsBob.games.length, 3);
+
+    const vsCarol = aliceWeekly.headToHead.find((r) => r.nickname === 'Carol');
+    assert.ok(vsCarol, 'Must include Carol rival record');
+    assert.strictEqual(vsCarol.wins, 1);
+    assert.strictEqual(vsCarol.draws, 0);
+    assert.strictEqual(vsCarol.losses, 0);
+    assert.strictEqual(vsCarol.sharedGames, 1);
+    assert.strictEqual(vsCarol.netPoints, 30);
+
+    // Privacy: no raw participantId anywhere in headToHead
+    const serialized = JSON.stringify(aliceWeekly.headToHead);
+    assert.strictEqual(
+      serialized.includes('p_h2h_'),
+      false,
+      'headToHead must never expose raw participantId'
+    );
+
+    // Bob's perspective mirrors Alice's record (+10 netPoints vs Alice)
+    const bobDaily = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: code,
+      participantId: 'p_h2h_bob',
+    });
+    assert.strictEqual(bobDaily.status, 'success');
+    const bobVsAlice = bobDaily.headToHead.find((r) => r.nickname === 'Alice');
+    assert.strictEqual(bobVsAlice.wins, 1);
+    assert.strictEqual(bobVsAlice.draws, 1);
+    assert.strictEqual(bobVsAlice.losses, 1);
+    assert.strictEqual(bobVsAlice.netPoints, 10);
+  });
+
   console.log(`\nAll ${passed} Daily & Weekly Leaderboard tests passed!`);
 }
 
