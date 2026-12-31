@@ -818,65 +818,113 @@
 
     const gameId = opts?.gameId || '';
     const ui = typeof window !== 'undefined' ? window.FootyUI : null;
-    const decoded =
-      typeof ui?.decodeCustomPuzzlePayload === 'function'
-        ? ui.decodeCustomPuzzlePayload(rawCp)
-        : null;
-    const hydrated =
-      decoded && decoded.gameId === gameId && typeof ui?.hydrateCustomPuzzleData === 'function'
-        ? ui.hydrateCustomPuzzleData(decoded)
-        : null;
 
-    if (!decoded || !hydrated) {
-      setCustomPuzzleHead('');
-      renderCustomPuzzleRecovery({ gameId });
-      return { handled: true, result: null };
-    }
+    const finish = (codec) => {
+      const decoded =
+        typeof codec?.decodeCustomPuzzlePayload === 'function'
+          ? codec.decodeCustomPuzzlePayload(rawCp)
+          : null;
+      const hydrated =
+        decoded && decoded.gameId === gameId && typeof codec?.hydrateCustomPuzzleData === 'function'
+          ? codec.hydrateCustomPuzzleData(decoded)
+          : null;
 
-    const customPuzzleMeta = {
-      active: true,
-      gameId,
-      creatorName: decoded.creatorName || '',
-      note: decoded.note || '',
-      encoded: rawCp,
+      if (!decoded || !hydrated) {
+        setCustomPuzzleHead('');
+        renderCustomPuzzleRecovery({ gameId });
+        return null;
+      }
+
+      const customPuzzleMeta = {
+        active: true,
+        gameId,
+        creatorName: decoded.creatorName || '',
+        note: decoded.note || '',
+        encoded: rawCp,
+      };
+
+      if (typeof window !== 'undefined') {
+        window.__FA_CUSTOM_PUZZLE__ = customPuzzleMeta;
+        window.IS_BACK_IN_TIME = false;
+        window.DAY_OFFSET = 0;
+        ui?.setBootIsBackInTime?.(false);
+      }
+
+      syncWindowPuzzleMaxScore(gameId, hydrated);
+      setCustomPuzzleHead(customPuzzleMeta.creatorName);
+      renderCustomPuzzleBanner(customPuzzleMeta);
+
+      ui?.trackEvent?.('custom_puzzle_opened', {
+        gameId,
+        custom_mode: gameId,
+        has_creator_name: Boolean(customPuzzleMeta.creatorName),
+        payload_len: rawCp.length,
+      });
+
+      const maxBackDays =
+        typeof opts?.maxBackDays === 'number'
+          ? opts.maxBackDays
+          : typeof MAX_BACK_DAYS !== 'undefined'
+            ? MAX_BACK_DAYS
+            : 7;
+
+      return startFn({
+        gameData: hydrated,
+        puzzleNum: 0,
+        puzzleId: 'custom',
+        puzzleDate: null,
+        isBackInTime: false,
+        dayOffset: 0,
+        maxBackDays,
+        isCustomPuzzle: true,
+        customPuzzleMeta,
+      });
     };
 
-    if (typeof window !== 'undefined') {
-      window.__FA_CUSTOM_PUZZLE__ = customPuzzleMeta;
-      window.IS_BACK_IN_TIME = false;
-      window.DAY_OFFSET = 0;
-      ui?.setBootIsBackInTime?.(false);
+    if (
+      typeof ui?.decodeCustomPuzzlePayload === 'function' &&
+      typeof ui?.hydrateCustomPuzzleData === 'function'
+    ) {
+      return { handled: true, result: finish(ui) };
     }
 
-    syncWindowPuzzleMaxScore(gameId, hydrated);
-    setCustomPuzzleHead(customPuzzleMeta.creatorName);
-    renderCustomPuzzleBanner(customPuzzleMeta);
+    const codecLoader =
+      typeof ui?._loadCustomPuzzleCodec === 'function'
+        ? () => ui._loadCustomPuzzleCodec()
+        : () => {
+            let gamesBase = '../games';
+            try {
+              const cat =
+                typeof window !== 'undefined' && window.FootyUI && window.FootyUI.FootyCatalog;
+              const catBase =
+                cat && typeof cat.getConfig === 'function' ? cat.getConfig().baseUrl : '';
+              if (typeof catBase === 'string' && /\/catalog\/?$/.test(catBase)) {
+                gamesBase = catBase.replace(/\/catalog\/?$/, '');
+              } else if (
+                typeof window !== 'undefined' &&
+                window.location &&
+                window.location.pathname
+              ) {
+                gamesBase = /\/[a-z]{2}\/games\//i.test(window.location.pathname)
+                  ? '../../games'
+                  : '../games';
+              }
+            } catch (_) {}
+            const version = resolveAssetVersion();
+            const vQuery = version ? `?v=${version}` : '';
+            const codecRel = `${gamesBase}/footy-custom-codec.min.js${vQuery}`;
+            const codecUrl = new URL(codecRel, getLoc()?.href || 'https://playmaker.best/').href;
+            return import(codecUrl);
+          };
 
-    ui?.trackEvent?.('custom_puzzle_opened', {
-      gameId,
-      custom_mode: gameId,
-      has_creator_name: Boolean(customPuzzleMeta.creatorName),
-      payload_len: rawCp.length,
-    });
-
-    const maxBackDays =
-      typeof opts?.maxBackDays === 'number'
-        ? opts.maxBackDays
-        : typeof MAX_BACK_DAYS !== 'undefined'
-          ? MAX_BACK_DAYS
-          : 7;
-
-    const result = startFn({
-      gameData: hydrated,
-      puzzleNum: 0,
-      puzzleId: 'custom',
-      puzzleDate: null,
-      isBackInTime: false,
-      dayOffset: 0,
-      maxBackDays,
-      isCustomPuzzle: true,
-      customPuzzleMeta,
-    });
+    const result = Promise.resolve()
+      .then(codecLoader)
+      .then((codec) => finish(codec))
+      .catch(() => {
+        setCustomPuzzleHead('');
+        renderCustomPuzzleRecovery({ gameId });
+        return null;
+      });
     return { handled: true, result };
   }
 

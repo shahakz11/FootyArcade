@@ -3,6 +3,8 @@
  * Supports: club_connect, played_with, transfer_destination
  * Bound to FootyCatalog & FootyDropdown for verified players and clubs.
  */
+import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js';
+
 (function () {
   'use strict';
 
@@ -432,8 +434,9 @@
 
     let encoded = '';
     let shareUrl = '';
-    if (payload && ui?.encodeCustomPuzzlePayload) {
-      encoded = ui.encodeCustomPuzzlePayload(payload);
+    const encodeFn = encodeCustomPuzzlePayload || ui?.encodeCustomPuzzlePayload;
+    if (payload && encodeFn) {
+      encoded = encodeFn(payload);
       if (encoded) {
         const origin =
           typeof location !== 'undefined' && location.origin && location.origin !== 'null'

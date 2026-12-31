@@ -584,7 +584,7 @@
     'onboarding-KQA4PCWW.js',
     'pwa-7QC3HVL6.js',
     'settings-MDVLPUEX.js',
-    'share-GE3OEO2A.js',
+    'share-TJX5BW25.js',
     'shell-i18n-CZGH6C4T.js',
     'stats-TQYBGDDB.js',
     'var-FX46SRHM.js',

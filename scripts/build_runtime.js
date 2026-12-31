@@ -228,6 +228,14 @@ const STANDALONE_TARGETS = [
     charset: 'utf8',
   },
   {
+    src: 'src/footy-ui/js/custom-puzzle-codec.js',
+    out: 'games/footy-custom-codec.min.js',
+    js: true,
+    bundle: true,
+    format: 'esm',
+    charset: 'utf8',
+  },
+  {
     src: 'src/footy-custom-studio.js',
     out: 'games/footy-custom-studio.min.js',
     js: true,
