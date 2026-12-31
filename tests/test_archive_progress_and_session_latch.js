@@ -336,19 +336,20 @@ function run() {
       })
     );
 
+    const expectedTotal = todayNum - FootyUI.getMinArchivePuzzleNum(todayNum);
     FootyLobby.loadGames({ lang: 'en' });
     const ttCard = grid.children.find((c) => c.getAttribute('data-game-id') === 'top_transfers');
     assert.ok(ttCard, 'top_transfers lobby card must render');
     assert.ok(
-      ttCard.innerHTML.includes('>3/7<'),
-      `Expected 3/7 archive pill for 3 valid live completions (and 2 rejected stale/legacy), got: ${ttCard.innerHTML}`
+      ttCard.innerHTML.includes(`>3/${expectedTotal}<`),
+      `Expected 3/${expectedTotal} archive pill for 3 valid live completions (and 2 rejected stale/legacy), got: ${ttCard.innerHTML}`
     );
     assert.ok(
       ttCard.innerHTML.includes('href="games/top_transfers_d3.html"'),
       'Archive pill must link to first unplayed day offset (d3)'
     );
 
-    // Adding a bit_ record on d=1 (already completed live) must NOT double count (still 3/7)
+    // Adding a bit_ record on d=1 (already completed live) must NOT double count (still 3/expectedTotal)
     const cur = JSON.parse(env.sandbox.localStorage.getItem('footy_v2_top_transfers'));
     cur.history[`bit_${todayNum - 1}`] = {
       won: true,
@@ -364,7 +365,7 @@ function run() {
       (c) => c.getAttribute('data-game-id') === 'top_transfers'
     );
     assert.ok(
-      ttCardDeduped.innerHTML.includes('>3/7<'),
+      ttCardDeduped.innerHTML.includes(`>3/${expectedTotal}<`),
       'Live + bit_ completion for the same puzzle must not double-count'
     );
 
@@ -385,7 +386,7 @@ function run() {
       (c) => c.getAttribute('data-game-id') === 'top_transfers'
     );
     assert.ok(
-      ttCardFallback.innerHTML.includes('>3/7<') &&
+      ttCardFallback.innerHTML.includes(`>3/${expectedTotal}<`) &&
         ttCardFallback.innerHTML.includes('href="games/top_transfers_d3.html"'),
       'Storage fallback path (without getLobbyState) must also count valid live completions (including d=5) and link to d3'
     );
@@ -813,12 +814,13 @@ function run() {
     FootyLobby.loadGames({ lang: 'en' });
     FootyUI.getGamePuzzleNum = origGetNum;
 
+    const ttTotal = ttNum - FootyUI.getMinArchivePuzzleNum(ttNum);
     const ttCard = grid.children.find((c) => c.getAttribute('data-game-id') === 'top_transfers');
     assert.ok(
       ttCard &&
-        ttCard.innerHTML.includes('>7/7<') &&
+        ttCard.innerHTML.includes(`>7/${ttTotal}<`) &&
         ttCard.innerHTML.includes(`href="games/top_transfers_p${ttNum - 8}.html"`),
-      `Solved 7/7 archive card with puzzleNum=${ttNum} must route to _p${ttNum - 8}.html`
+      `Solved 7/${ttTotal} archive card with puzzleNum=${ttNum} must route to _p${ttNum - 8}.html`
     );
 
     const molCard = grid.children.find((c) => c.getAttribute('data-game-id') === 'more_or_less');

@@ -4998,7 +4998,27 @@ export function FootyModal(cfg, facade) {
           });
           container.appendChild(a);
         });
-        container.parentElement?.classList.remove('hidden');
+        const w = container.parentElement;
+        if (w) {
+          w.classList.remove('hidden');
+          $id('fa-browse-archive-btn')?.remove?.();
+          const ab = $el('button');
+          ab.type = 'button';
+          ab.id = 'fa-browse-archive-btn';
+          ab.className = 'fa-bit-link';
+          ab.textContent = _mPick(
+            lang,
+            'Browse 90-Day Archive',
+            'Explorar archivo 90 días',
+            'Explorar arquivo 90 dias'
+          );
+          ab.onclick = () =>
+            globalThis.FootyUI?.openArchiveBrowser?.(activeGameId, {
+              source: 'end_modal',
+              triggerEl: ab,
+            });
+          w.appendChild?.(ab);
+        }
       }
     }
 
