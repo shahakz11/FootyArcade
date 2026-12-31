@@ -458,7 +458,91 @@ export function initDelegatedAnalyticsTracking() {
     }
     replayLb();
     replayPushPlayed();
+    installClientRumErrorBeacon();
   }
+}
+
+const RUM_ENDPOINT = 'https://ops.playmaker.best/api/obs/rum';
+const RUM_PROD_HOSTS = new Set(['playmaker.best', 'www.playmaker.best']);
+const RUM_MAX_REPORTS_PER_PAGE = 5;
+
+function stripRumUrl(raw) {
+  const s = typeof raw === 'string' ? raw.trim() : '';
+  if (!s) return '';
+  return s.split(/[?#]/)[0].slice(0, 240);
+}
+
+export function installClientRumErrorBeacon(opts = {}) {
+  const win = opts.windowObj || (typeof window !== 'undefined' ? window : null);
+  if (!win || typeof win.addEventListener !== 'function') return false;
+  if (!opts.force && win.__faRumInstalled) return false;
+  const host = String(win.location?.hostname || '').toLowerCase();
+  if (!opts.allowAnyHost && !RUM_PROD_HOSTS.has(host)) return false;
+
+  const fetchFn = opts.fetchImpl || (typeof fetch === 'function' ? fetch : null);
+  if (!fetchFn) return false;
+
+  win.__faRumInstalled = true;
+  const seen = new Set();
+  let sentCount = 0;
+
+  const report = (kind, rawMsg, rawSource, line, col) => {
+    if (sentCount >= RUM_MAX_REPORTS_PER_PAGE) return false;
+    const message = String(rawMsg || '')
+      .replace(/[\r\n\t]+/g, ' ')
+      .trim()
+      .slice(0, 240);
+    const source = stripRumUrl(rawSource);
+    if (!message || (message === 'Script error.' && !source)) return false;
+    const dedupeKey = `${kind}|${message}|${source}|${line ?? ''}`;
+    if (seen.has(dedupeKey)) return false;
+    seen.add(dedupeKey);
+    sentCount += 1;
+
+    const payload = {
+      kind,
+      message,
+      source,
+      line: Number.isFinite(Number(line)) ? Number(line) : null,
+      col: Number.isFinite(Number(col)) ? Number(col) : null,
+      path: stripRumUrl(win.location?.pathname || '/'),
+      version: String(opts.version || runtimeState.assetVersion || '').slice(0, 32),
+    };
+    try {
+      Promise.resolve(
+        fetchFn(RUM_ENDPOINT, {
+          method: 'POST',
+          mode: 'cors',
+          keepalive: true,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        })
+      ).catch(() => {});
+      return true;
+    } catch (_) {
+      return false;
+    }
+  };
+
+  win.addEventListener('error', (ev) => {
+    if (!ev) return;
+    const msg = ev.message || ev.error?.message || '';
+    report('error', msg, ev.filename || '', ev.lineno, ev.colno);
+  });
+
+  win.addEventListener('unhandledrejection', (ev) => {
+    if (!ev) return;
+    const reason = ev.reason;
+    const msg =
+      typeof reason === 'string'
+        ? reason
+        : reason && typeof reason.message === 'string'
+          ? reason.message
+          : '';
+    report('unhandledrejection', msg, '', null, null);
+  });
+
+  return true;
 }
 
 runtimeState._initDelegatedAnalytics = initDelegatedAnalyticsTracking;
