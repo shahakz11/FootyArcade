@@ -631,6 +631,7 @@ function createClientEnv({
   const parsedUrl = new URL(url);
   const clipboardWrites = [];
   const openedUrls = [];
+  const openedPopups = [];
   const localStorageStore = Object.assign({ footy_lang: lang }, localStore);
   const sessionStorageStore = Object.assign({}, sessionStore);
   const docListeners = {};
@@ -792,7 +793,15 @@ function createClientEnv({
     fetch:
       fetchImpl ||
       (() => Promise.resolve({ ok: true, json: () => Promise.resolve({ status: 'not_found' }) })),
-    open: (u) => openedUrls.push(u),
+    open(u, target, features) {
+      assert.strictEqual(this, vmWindow, 'window.open must be called with window as receiver');
+      assert.strictEqual(target, '_blank');
+      assert.strictEqual(features, undefined, 'window.open must omit noopener,noreferrer');
+      openedUrls.push(u);
+      const popup = { closed: false, opener: vmWindow };
+      openedPopups.push(popup);
+      return popup;
+    },
     location: {
       href: parsedUrl.href,
       origin: parsedUrl.origin,
@@ -814,15 +823,18 @@ function createClientEnv({
   sandbox.globalThis = sandbox;
 
   vm.createContext(sandbox);
+  const vmWindow = vm.runInContext('window', sandbox);
   vm.runInContext(FOOTY_I18N_CODE, sandbox, { filename: 'footy-i18n.js' });
   vm.runInContext(FOOTY_UI_CODE, sandbox, { filename: 'footy-ui.js' });
 
   return {
     window: sandbox,
+    vmWindow,
     document: mockDoc,
     FootyUI: sandbox.FootyUI,
     clipboardWrites,
     openedUrls,
+    openedPopups,
     localStorageStore,
     sessionStorageStore,
     headerControls,
@@ -5265,8 +5277,19 @@ function createClientEnv({
             : 'https://playmaker.best/games/linem_up.html',
         localStore: { fa_oc_participant_id: 'p_host' },
       });
-      env.window.open = (u) => {
+      const openedPopups = [];
+      env.window.open = function (u, target, features) {
+        assert.strictEqual(
+          this,
+          env.vmWindow,
+          'window.open must be called with window as receiver'
+        );
+        assert.strictEqual(target, '_blank');
+        assert.strictEqual(features, undefined, 'window.open must omit noopener,noreferrer');
         openedUrls.push(String(u));
+        const popup = { closed: false, opener: env.vmWindow };
+        openedPopups.push(popup);
+        return popup;
       };
 
       // puzzleNum === 0 -> must NOT contain #0
@@ -7218,7 +7241,20 @@ function createClientEnv({
           json: async () => ({ status: 'success', challenge }),
         }),
       });
-      env.window.open = (u) => openedUrls.push(u);
+      const openedPopups = [];
+      env.window.open = function (u, target, features) {
+        assert.strictEqual(
+          this,
+          env.vmWindow,
+          'window.open must be called with window as receiver'
+        );
+        assert.strictEqual(target, '_blank');
+        assert.strictEqual(features, undefined, 'window.open must omit noopener,noreferrer');
+        openedUrls.push(u);
+        const popup = { closed: false, opener: env.vmWindow };
+        openedPopups.push(popup);
+        return popup;
+      };
       env.FootyUI.shareOpenChallengeImage = async (opts) => {
         imageShareOpts = opts;
         return { method: 'image_download', downloaded: true };
@@ -7273,6 +7309,11 @@ function createClientEnv({
 
       env.document.getElementById('fa-oc-wa-btn').onclick();
       const waRaw = decodeURIComponent(openedUrls[openedUrls.length - 1].split('text=')[1] || '');
+      assert.strictEqual(
+        openedPopups[openedPopups.length - 1].opener,
+        null,
+        `${cfg.lang}: Open Challenge WhatsApp popup must clear popup.opener = null`
+      );
       assert.ok(
         waRaw.includes('utm_source=whatsapp&utm_medium=social_share&utm_campaign=open_challenge'),
         `${cfg.lang}: WhatsApp message must contain whatsapp UTM params, got: ${waRaw}`
@@ -9752,6 +9793,146 @@ function createClientEnv({
     assert.deepStrictEqual(
       { w: sSamira.wins, d: sSamira.draws, l: sSamira.losses, isMe: sSamira.isMe },
       { w: 0, d: 0, l: 1, isMe: true }
+    );
+  });
+
+  await test('Client UI: #fa-oc-wa-btn enforces window receiver, clears popup.opener, and falls back to clipboard/manual toast with outcome_reason when blocked', async () => {
+    const webhookEvents = [];
+    const env = createClientEnv({
+      url: 'https://playmaker.best/games/top_transfers.html',
+      localStore: {
+        fa_oc_participant_id: 'p_host_wa',
+        playmaker_cookie_consent: 'granted',
+        fa_cookie_consent_v1: JSON.stringify({
+          essential: true,
+          analytics: true,
+          timestamp: Date.now(),
+        }),
+      },
+      fetchImpl: async (url, opts) => {
+        if (opts?.method === 'POST' && opts?.body) {
+          try {
+            const parsed = JSON.parse(opts.body);
+            if (parsed?.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+              webhookEvents.push(...parsed.events);
+            } else if (parsed?.eventName) {
+              webhookEvents.push(parsed);
+            }
+          } catch (_) {}
+        }
+        return { ok: true, json: async () => ({ status: 'ok' }) };
+      },
+    });
+
+    const toasts = [];
+    const toastContainer = env.document.createElement('div');
+    toastContainer.id = 'fa-toast-container';
+    const origAppendToast = toastContainer.appendChild.bind(toastContainer);
+    toastContainer.appendChild = (item) => {
+      toasts.push({ msg: item.textContent, className: item.className });
+      return origAppendToast(item);
+    };
+    env.document.body.appendChild(toastContainer);
+
+    let failClipboard = false;
+    env.window.navigator.clipboard = {
+      writeText: (txt) => {
+        if (failClipboard) return Promise.reject(new Error('NotAllowedError'));
+        env.clipboardWrites.push(String(txt));
+        return Promise.resolve();
+      },
+    };
+    env.document.execCommand = () => false;
+
+    const challenge = {
+      id: 'oc_wa_fallback',
+      gameId: 'top_transfers',
+      puzzleNum: 99,
+      creatorName: 'Host',
+      creatorParticipantId: 'p_host_wa',
+      entries: [],
+    };
+    env.FootyUI.openOpenChallengeModal({
+      mode: 'dashboard',
+      skipAutoRetry: true,
+      challenge,
+    });
+
+    // 1. Happy path: strict window receiver, no features, opener cleared, whatsapp tracked
+    env.document.getElementById('fa-oc-wa-btn').onclick();
+    assert.strictEqual(env.openedPopups.length, 1);
+    assert.strictEqual(env.openedPopups[0].opener, null);
+    assert.ok(
+      webhookEvents.some(
+        (e) =>
+          e.eventName === 'open_challenge_shared' &&
+          e.challenge_id === 'oc_wa_fallback' &&
+          e.method === 'whatsapp' &&
+          e.shareChannel === 'whatsapp'
+      ),
+      'Happy path must track open_challenge_shared with method=whatsapp'
+    );
+
+    // 2. Blocked popup (returns null) -> clipboard copy succeeds, info toast, popup_blocked_clipboard
+    webhookEvents.length = 0;
+    toasts.length = 0;
+    env.clipboardWrites.length = 0;
+    env.window.open = function () {
+      assert.strictEqual(this, env.vmWindow, 'window.open must be called on window receiver');
+      return null;
+    };
+    env.document.getElementById('fa-oc-wa-btn').onclick();
+    assert.strictEqual(
+      webhookEvents.length,
+      0,
+      'Must not track method=whatsapp synchronously when popup is blocked'
+    );
+    await new Promise((r) => setImmediate(r));
+
+    assert.strictEqual(env.clipboardWrites.length, 1);
+    assert.ok(
+      env.clipboardWrites[0].includes('oc=oc_wa_fallback') &&
+        env.clipboardWrites[0].includes('utm_source=whatsapp'),
+      `Blocked fallback must copy full WhatsApp message, got: ${env.clipboardWrites[0]}`
+    );
+    assert.strictEqual(toasts.length, 1);
+    assert.ok(toasts[0].className.includes('fa-toast-info'));
+    assert.ok(toasts[0].msg.includes('Pop-up blocked'));
+    assert.ok(
+      webhookEvents.some(
+        (e) =>
+          e.eventName === 'open_challenge_shared' &&
+          e.challenge_id === 'oc_wa_fallback' &&
+          e.method === 'popup_blocked_clipboard' &&
+          e.shareChannel === 'whatsapp' &&
+          e.outcome_reason === 'popup_blocked'
+      ),
+      'Blocked clipboard fallback must track popup_blocked_clipboard with outcome_reason=popup_blocked'
+    );
+
+    // 3. Throwing window.open + clipboard failure -> error toast, popup_blocked_manual_copy
+    webhookEvents.length = 0;
+    toasts.length = 0;
+    failClipboard = true;
+    env.window.open = function () {
+      throw new Error('Blocked');
+    };
+    env.document.getElementById('fa-oc-wa-btn').onclick();
+    await new Promise((r) => setImmediate(r));
+
+    assert.strictEqual(toasts.length, 1);
+    assert.ok(toasts[0].className.includes('fa-toast-error'));
+    assert.ok(toasts[0].msg.includes('Pop-up blocked'));
+    assert.ok(
+      webhookEvents.some(
+        (e) =>
+          e.eventName === 'open_challenge_shared' &&
+          e.challenge_id === 'oc_wa_fallback' &&
+          e.method === 'popup_blocked_manual_copy' &&
+          e.shareChannel === 'whatsapp' &&
+          e.outcome_reason === 'popup_blocked'
+      ),
+      'Blocked manual copy fallback must track popup_blocked_manual_copy with outcome_reason=popup_blocked'
     );
   });
 

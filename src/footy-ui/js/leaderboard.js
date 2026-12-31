@@ -28,7 +28,12 @@ import { GAMES_REGISTRY } from './registry.js';
 import { trackEvent } from './analytics.js';
 import { fetchGasJson } from './gas-client.js';
 import { loadScorecardImageModule } from './daily-scorecard-share.js';
-import { appendSocialUtm, copyTextWithFallback, executeWebShareOrCopy } from './share-transport.js';
+import {
+  appendSocialUtm,
+  copyTextWithFallback,
+  executeWebShareOrCopy,
+  openExternalPopup,
+} from './share-transport.js';
 import {
   DAILY_LEADERBOARD_NICKNAME_KEY,
   sanitizeLeaderboardNickname,
@@ -598,6 +603,67 @@ export async function shareGlobalLeaderboardRankText(opts = {}) {
   return { method, text, url };
 }
 
+function _dispatchLeaderboardWhatsAppShare({
+  eventName,
+  lang,
+  period,
+  isPrivate,
+  shareSurface,
+  url,
+  text,
+  waUrl,
+  analyticsMeta,
+  opts,
+}) {
+  const { opened } = openExternalPopup(waUrl, {
+    openImpl: opts.openImpl,
+    windowObj: opts.windowObj,
+  });
+  const baseEvent = {
+    locale: lang,
+    value: period,
+    share_channel: 'whatsapp',
+    share_surface: shareSurface,
+    ...(isPrivate ? {} : { shareUrl: url }),
+    ...analyticsMeta,
+  };
+  if (opened) {
+    trackEvent(eventName, { ...baseEvent, method: 'whatsapp' });
+    return { method: 'whatsapp', opened: true, text, url, waUrl };
+  }
+  copyTextWithFallback(text, opts.navigatorObj).then((copied) => {
+    if (copied) {
+      toast(
+        _t(
+          'popup_blocked_copied_toast',
+          'Pop-up blocked — result copied to clipboard! 📋',
+          'Ventana bloqueada — ¡resultado copiado al portapapeles! 📋',
+          null,
+          lang
+        ),
+        'info'
+      );
+    } else {
+      toast(
+        _t(
+          'popup_blocked_manual_toast',
+          'Pop-up blocked — copy your result below.',
+          'Ventana bloqueada — copia tu resultado abajo.',
+          null,
+          lang
+        ),
+        'error'
+      );
+    }
+    trackEvent(eventName, {
+      ...baseEvent,
+      method: copied ? 'popup_blocked_clipboard' : 'popup_blocked_manual_copy',
+      outcome_reason: 'popup_blocked',
+    });
+  });
+  return { method: 'popup_blocked', opened: false, text, url, waUrl };
+}
+
 export function shareGlobalLeaderboardRankWhatsApp(opts = {}) {
   const lang = _getLang(opts.lang);
   const ctx = _resolveShareContext(opts);
@@ -619,19 +685,18 @@ export function shareGlobalLeaderboardRankWhatsApp(opts = {}) {
   const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
   const analyticsMeta = _buildShareAnalyticsMeta(ctx, 'whatsapp', shareSurface);
 
-  trackEvent('daily_leaderboard_shared', {
-    locale: lang,
-    value: period,
-    share_channel: 'whatsapp',
-    share_surface: shareSurface,
-    method: 'whatsapp',
-    ...(isPrivate ? {} : { shareUrl: url }),
-    ...analyticsMeta,
+  return _dispatchLeaderboardWhatsAppShare({
+    eventName: 'daily_leaderboard_shared',
+    lang,
+    period,
+    isPrivate,
+    shareSurface,
+    url,
+    text,
+    waUrl,
+    analyticsMeta,
+    opts,
   });
-
-  const openFn = opts.openImpl || (typeof window !== 'undefined' ? window.open : null);
-  openFn?.(waUrl, '_blank', 'noopener,noreferrer');
-  return { method: 'whatsapp', text, url, waUrl };
 }
 
 export function sharePrivateLeagueInviteWhatsApp(opts = {}) {
@@ -650,19 +715,18 @@ export function sharePrivateLeagueInviteWhatsApp(opts = {}) {
   const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
   const analyticsMeta = _buildShareAnalyticsMeta(ctx, 'whatsapp', shareSurface);
 
-  trackEvent('daily_leaderboard_invite_clicked', {
-    locale: lang,
-    value: period,
-    share_channel: 'whatsapp',
-    share_surface: shareSurface,
-    method: 'whatsapp',
-    ...(isPrivate ? {} : { shareUrl: url }),
-    ...analyticsMeta,
+  return _dispatchLeaderboardWhatsAppShare({
+    eventName: 'daily_leaderboard_invite_clicked',
+    lang,
+    period,
+    isPrivate,
+    shareSurface,
+    url,
+    text,
+    waUrl,
+    analyticsMeta,
+    opts,
   });
-
-  const openFn = opts.openImpl || (typeof window !== 'undefined' ? window.open : null);
-  openFn?.(waUrl, '_blank', 'noopener,noreferrer');
-  return { method: 'whatsapp', text, url, waUrl };
 }
 
 export async function shareGlobalLeaderboardRankImage(opts = {}) {
