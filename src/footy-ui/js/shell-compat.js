@@ -84,6 +84,7 @@ import {
   closeDailyLeaderboardModal,
   initLobbyLeaderboard,
   renderPostGameLeaderboardCard,
+  _formatErrorMessage,
   _resetDailyLeaderboardStateForTest,
 } from './leaderboard.js';
 import { bootstrapFootyRuntime } from './runtime-bootstrap.js';
@@ -161,6 +162,7 @@ function initFootyShellRuntime(global) {
       closeDailyLeaderboardModal,
       initLobbyLeaderboard,
       renderPostGameLeaderboardCard,
+      _formatErrorMessage,
       _resetDailyLeaderboardStateForTest,
     },
     null,
