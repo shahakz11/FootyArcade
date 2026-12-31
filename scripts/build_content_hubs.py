@@ -4643,6 +4643,7 @@ def render_wordle_guide(games, lang, date_modified=None, transfers_by_club=None)
                 description=description,
                 lang=lang,
                 date_modified=resolved_date_modified,
+                image=_resolve_hub_og_image_url(canonical_path, lang),
             ),
             build_breadcrumb_node(
                 [
@@ -5026,6 +5027,7 @@ def render_how_to_play_guide(games, lang, date_modified=None):
                 description=description,
                 lang=lang,
                 date_modified=resolved_date_modified,
+                image=_resolve_hub_og_image_url(canonical_path, lang),
             ),
             build_breadcrumb_node(
                 [
@@ -5836,6 +5838,7 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
                 description=description,
                 lang=lang,
                 date_modified=resolved_date_modified,
+                image=_resolve_hub_og_image_url(canonical_path, lang),
             ),
             build_breadcrumb_node(
                 [
@@ -7537,6 +7540,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                 description=description,
                 lang=lang,
                 date_modified=resolved_date_modified,
+                image=_resolve_hub_og_image_url(canonical_path, lang),
             ),
             build_breadcrumb_node(
                 [
@@ -7728,6 +7732,7 @@ def _render_structured_guide_page(
             description=spec["description"],
             lang=lang,
             date_modified=resolved_date_modified,
+            image=_resolve_hub_og_image_url(canonical_path, lang),
         ),
         build_breadcrumb_node(
             [
