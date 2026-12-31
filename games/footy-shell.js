@@ -408,50 +408,43 @@
 
   function getDisplayPrefs() {
     try {
-      if (typeof localStorage !== 'undefined' && typeof localStorage?.getItem === 'function') {
+      if (localStorage?.getItem) {
         const raw = localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY);
-        if (raw) return { ...(_memoryDisplayPrefs = _normalizePrefs(JSON.parse(raw))) };
-        return { ...(_memoryDisplayPrefs = _normalizePrefs()) };
+        _memoryDisplayPrefs = _normalizePrefs(raw && JSON.parse(raw));
       }
     } catch {}
     return { ...(_memoryDisplayPrefs || _normalizePrefs()) };
   }
 
-  function applyDisplayPrefs(prefs) {
+  function applyDisplayPrefs(prefs, notify) {
     const n = (_memoryDisplayPrefs = _normalizePrefs(prefs));
-    const root = typeof document < 'u' && document.documentElement;
-    if (root) {
-      root.setAttribute?.('data-theme', n.theme);
-      root.setAttribute?.('data-contrast', n.contrast);
-      root.classList?.[n.theme === 'dark' ? 'add' : 'remove']('dark');
-      let meta = document.querySelector?.('meta[name="theme-color"]');
-      if (!meta && document.head && document.createElement) {
-        meta = $el('meta');
-        meta.name = 'theme-color';
-        document.head.appendChild(meta);
-      }
-      meta?.setAttribute?.('content', n.theme === 'dark' ? '#0f172a' : '#f8fafc');
-    }
     if (typeof document < 'u') {
+      const root = document.documentElement;
+      if (root) {
+        root.setAttribute?.('data-theme', n.theme);
+        root.setAttribute?.('data-contrast', n.contrast);
+        root.classList?.[n.theme === 'dark' ? 'add' : 'remove']('dark');
+        let meta = document.querySelector?.('meta[name="theme-color"]');
+        if (!meta && document.head && document.createElement)
+          document.head.appendChild((meta = $el('meta'))).name = 'theme-color';
+        meta?.setAttribute?.('content', n.theme === 'dark' ? '#0f172a' : '#f8fafc');
+      }
       [
         ['dark-theme', n.theme === 'dark'],
         ['high-contrast', n.contrast === 'high'],
         ['sound-effects', n.sound !== 'off'],
       ].forEach(([k, v]) => $id(`fa-toggle-${k}`)?.setAttribute?.('aria-checked', `${v}`));
     }
+    if (notify) {
+      try {
+        const type = 'footy:display-prefs-changed';
+        const detail = { ...n };
+        window?.dispatchEvent?.(
+          typeof CustomEvent < 'u' ? new CustomEvent(type, { detail }) : { type, detail }
+        );
+      } catch {}
+    }
     return n;
-  }
-
-  function dispatchDisplayPrefsChanged(prefs) {
-    const next = _normalizePrefs(prefs);
-    try {
-      const type = 'footy:display-prefs-changed';
-      const detail = { ...next };
-      window?.dispatchEvent?.(
-        typeof CustomEvent === 'function' ? new CustomEvent(type, { detail }) : { type, detail }
-      );
-    } catch {}
-    return next;
   }
 
   function setDisplayPrefs(partial) {
@@ -459,9 +452,7 @@
     try {
       localStorage?.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify(next));
     } catch {}
-    applyDisplayPrefs(next);
-    dispatchDisplayPrefsChanged(next);
-    return next;
+    return applyDisplayPrefs(next, 1);
   }
 
   const isPendingLeagueLoad = (gameId) => {
@@ -19508,8 +19499,7 @@
         return;
       }
       if (backupInput) backupInput.value = '';
-      const restoredDisplayPrefs = applyDisplayPrefs(getDisplayPrefs());
-      dispatchDisplayPrefsChanged(restoredDisplayPrefs);
+      applyDisplayPrefs(getDisplayPrefs(), 1);
       const restoredReminderPrefs = getReminderPrefs();
       const restoredTime = normalizeReminderTime(restoredReminderPrefs?.time);
       lastCommittedTime = restoredTime;

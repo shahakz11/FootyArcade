@@ -15,7 +15,6 @@ import {
   getDisplayPrefs,
   setDisplayPrefs,
   applyDisplayPrefs,
-  dispatchDisplayPrefsChanged,
 } from './core.js';
 import { FootyAnnouncer } from './accessibility.js';
 import { FootyDialog } from './dialog.js';
@@ -1168,8 +1167,7 @@ export function openSettingsModal(triggerEl, opts = {}) {
       return;
     }
     if (backupInput) backupInput.value = '';
-    const restoredDisplayPrefs = applyDisplayPrefs(getDisplayPrefs());
-    dispatchDisplayPrefsChanged(restoredDisplayPrefs);
+    applyDisplayPrefs(getDisplayPrefs(), 1);
     const restoredReminderPrefs = getReminderPrefs();
     const restoredTime = normalizeReminderTime(restoredReminderPrefs?.time);
     lastCommittedTime = restoredTime;
