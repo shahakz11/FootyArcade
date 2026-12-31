@@ -8,11 +8,26 @@ import { runtimeState } from './state.js';
 import { FootyConsent } from './consent.js';
 import { D, isInteractiveControlDisabled, isPassAndPlayActive, trackEvent } from './analytics.js';
 
+const _rm = (n) => (n?.remove ? n.remove() : n?.parentNode?.removeChild?.(n));
+
+export function clearHowToPlayCue(id, g, fromGameplay) {
+  if (!fromGameplay || FootyConsent.getConsent() !== null) {
+    try {
+      const ls = g?.localStorage || localStorage;
+      for (const k of id ? ['arcade', id] : ['arcade'])
+        ls?.setItem?.(`footy_v2_${k}_htp_seen`, '1');
+    } catch (_) {}
+  }
+  const b = $id('how-to-play-btn');
+  b?.classList?.remove?.('fa-htp-cue-active');
+  _rm(b?.querySelector?.('.fa-htp-cue-dot'));
+}
+
 function detectGameStart(e) {
   if (isPassAndPlayActive() || runtimeState.hasRestoredCompletedPuzzle) return;
   const sel = { keydown: '#guess-input', click: '#btn-more, #btn-less' }[e?.type];
   if (!sel || isInteractiveControlDisabled(e.target?.closest?.(sel))) return;
-  runtimeState._dismissInlineRuleStrip?.('game_start');
+  clearHowToPlayCue('', 0, 1);
   if (runtimeState.hasTrackedGameStart) return detachGameStartListeners();
   const c = FootyConsent.getConsent();
   if (c === 'denied' || (c === null && runtimeState._qgs)) return;
@@ -42,29 +57,9 @@ export function hasSignal(searchRe, hashRe, prefixRe, globalObj = window, fallba
   return false;
 }
 
-export function createAutoInitHowToPlay(
-  resolveGameId,
-  shouldAutoOpen,
-  onAutoOpen,
-  globalObj,
-  fallbackSignal
-) {
-  return () => {
-    const m = $id('how-to-play-modal');
-    if (
-      m &&
-      !hasSignal(
-        /[?&](?:oc(?:_rematch=1\b|=)|room=[A-Za-z0-9-]{4,12}\b|mode=(?:open-challenge|pass-and-play|live-1v1)\b)/,
-        /[#&]oc=/,
-        /^fa_oc_scope_/,
-        globalObj,
-        fallbackSignal
-      ) &&
-      shouldAutoOpen(resolveGameId())
-    ) {
-      onAutoOpen(m);
-    }
-  };
+export function createAutoInitHowToPlay(onSync) {
+  runtimeState._clearHtpCue = clearHowToPlayCue;
+  return () => onSync?.();
 }
 
 export function createAutoInitChallenge(onInit, globalObj, fallbackSignal) {
@@ -82,10 +77,7 @@ export function createAutoInitChallenge(onInit, globalObj, fallbackSignal) {
 
 export function mountOpenChallengeTrigger(showLobbyBtn, gameId, onOpen) {
   if (typeof document > 'u' || !gameId || gameId === 'lobby') return;
-  if (!showLobbyBtn) {
-    const stale = $id('fa-oc-lobby-btn');
-    stale?.remove ? stale.remove() : stale?.parentNode?.removeChild?.(stale);
-  }
+  if (!showLobbyBtn) _rm($id('fa-oc-lobby-btn'));
   const label = _tKey('oc_title', 'Open Challenge') || 'Open Challenge';
   for (const [anchor, id, cls, aria] of [
     [

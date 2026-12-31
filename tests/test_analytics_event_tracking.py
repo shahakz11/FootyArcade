@@ -2283,14 +2283,21 @@ for (const [routePath, expectedLocale] of [
     true,
     `Blocking HTP modal must stay hidden on first visit for ${routePath}`
   );
-  assert.ok(
+  assert.strictEqual(
     env.document.getElementById('fa-inline-rule-strip'),
-    `Inline rule strip must mount on first visit for ${routePath}`
+    null,
+    `Inline rule strip must not mount on first visit for ${routePath}`
   );
-  const autoHtp = env.fetchCalls.find((c) => c.body.eventName === 'how_to_play_strip_shown');
-  assert.ok(autoHtp, `how_to_play_strip_shown must fire on ${routePath}`);
-  assert.strictEqual(autoHtp.body.gameId, 'top_scorers');
-  assert.strictEqual(autoHtp.body.league_id, 'premier-league');
+  assert.strictEqual(
+    env.fetchCalls.filter((c) => c.body.eventName === 'how_to_play_auto_open').length,
+    0,
+    `how_to_play_auto_open must not fire on ${routePath}`
+  );
+  env.sandbox.FootyUI.openHowToPlay(null, 'header_btn');
+  const manualHtp = env.fetchCalls.find((c) => c.body.eventName === 'how_to_play_open');
+  assert.ok(manualHtp, `Manual how_to_play_open must fire on ${routePath}`);
+  assert.strictEqual(manualHtp.body.gameId, 'top_scorers');
+  assert.strictEqual(manualHtp.body.league_id, 'premier-league');
 }
 
 // 3. Canonical flagship hub CTA clicks (single-league hubs & index hubs, EN & ES)

@@ -395,22 +395,34 @@ function createDomHarness({
   console.log('✓ Test 1 passed: ONBOARDING_REGISTRY covers all 11 modes with accurate metadata');
 }
 
-// ── Test 2: First-visit inline rule strip above #fa-guess-panel, non-blocking modal, analytics, and dismissal ──
+// ── Test 2: First-visit subtle header cue on #how-to-play-btn, non-blocking modal, and manual open/close ──
 {
   const h = createDomHarness({ pathname: '/games/anyone_but.html', lang: 'en' });
+  assert.strictEqual(
+    h.FootyUI.shouldAutoOpenHowToPlay('anyone_but'),
+    false,
+    'shouldAutoOpenHowToPlay must always return false'
+  );
   assert(
     h.htpModal.classList.contains('hidden'),
     'First visit must NOT auto-open blocking #how-to-play-modal'
   );
-  const strip = h.doc.getElementById('fa-inline-rule-strip');
-  assert(strip, 'First visit must mount #fa-inline-rule-strip');
   assert.strictEqual(
-    h.main.children.indexOf(strip) + 1,
-    h.main.children.indexOf(h.guessPanel),
-    '#fa-inline-rule-strip must mount immediately before #fa-guess-panel'
+    h.doc.getElementById('fa-inline-rule-strip'),
+    null,
+    'First visit must NOT mount #fa-inline-rule-strip'
   );
-  assert(strip.innerHTML.includes('Fill 3 tables'), 'Strip must include localized rule summary');
-  assert(strip.innerHTML.includes('Full rules'), 'Strip must include Full rules button');
+  assert(
+    h.htpBtn.classList.contains('fa-htp-cue-active'),
+    'First visit must highlight #how-to-play-btn with .fa-htp-cue-active'
+  );
+  const cueDot = h.htpBtn.querySelector('.fa-htp-cue-dot');
+  assert(cueDot, 'First visit must mount decorative .fa-htp-cue-dot inside #how-to-play-btn');
+  assert.strictEqual(
+    cueDot.getAttribute('aria-hidden'),
+    'true',
+    'Header cue dot must be decorative (aria-hidden="true")'
+  );
 
   assert(h.legacyText.classList.contains('hidden'), 'Legacy text body should be hidden');
   const bodyHost = h.htpCard.querySelector('[data-htp-body="true"]');
@@ -424,164 +436,120 @@ function createDomHarness({
   assert(bodyHost.innerHTML.includes('Multi-Hit'), 'Must render multi-hit crossover caption');
 
   h.FootyUI.flushAnalyticsBatch();
-  const stripShownEvents = h.fetchCalls.filter(
-    (c) => c.payload && c.payload.eventName === 'how_to_play_strip_shown'
-  );
-  assert.strictEqual(
-    stripShownEvents.length,
-    1,
-    'Must emit how_to_play_strip_shown on first-visit inline strip mount'
-  );
   assert.strictEqual(
     h.fetchCalls.filter((c) => c.payload && c.payload.eventName === 'how_to_play_auto_open').length,
     0,
     'Must NOT emit how_to_play_auto_open'
   );
-
-  // Clicking Full rules dismisses strip, persists seen flag, and opens #how-to-play-modal with source: strip
-  const fullRulesBtn = h.doc.getElementById('fa-inline-rules-open');
-  assert(fullRulesBtn, 'Full rules button must exist inside strip');
-  fullRulesBtn._dispatch('click');
-  h.FootyUI.flushAnalyticsBatch();
   assert.strictEqual(
-    h.doc.getElementById('fa-inline-rule-strip'),
-    null,
-    'Clicking Full rules must dismiss #fa-inline-rule-strip'
+    h.fetchCalls.filter((c) => c.payload && c.payload.eventName === 'how_to_play_strip_shown')
+      .length,
+    0,
+    'Must NOT emit how_to_play_strip_shown'
   );
+
+  // Clicking #how-to-play-btn clears header cue, persists shared + per-game seen flags, and opens modal
+  h.htpBtn._dispatch('click');
+  h.FootyUI.flushAnalyticsBatch();
   assert(
-    !h.htpModal.classList.contains('hidden'),
-    'Full rules button must open #how-to-play-modal'
+    !h.htpBtn.classList.contains('fa-htp-cue-active'),
+    'Clicking #how-to-play-btn must remove .fa-htp-cue-active'
+  );
+  assert.strictEqual(
+    h.htpBtn.querySelector('.fa-htp-cue-dot'),
+    null,
+    'Clicking #how-to-play-btn must remove .fa-htp-cue-dot'
+  );
+  assert(!h.htpModal.classList.contains('hidden'), 'Header ? button must open #how-to-play-modal');
+  assert.strictEqual(
+    h.store.get('footy_v2_arcade_htp_seen'),
+    '1',
+    'Opening rules must persist shared footy_v2_arcade_htp_seen flag'
   );
   assert.strictEqual(
     h.store.get('footy_v2_anyone_but_htp_seen'),
     '1',
-    'Opening Full rules must persist footy_v2_anyone_but_htp_seen'
+    'Opening rules must preserve per-game footy_v2_anyone_but_htp_seen compatibility'
   );
-  const stripOpenEvent = h.fetchCalls.find(
+  const openEvents = h.fetchCalls.filter(
     (c) => c.payload && c.payload.eventName === 'how_to_play_open'
   );
-  assert(stripOpenEvent, 'Full rules click must emit how_to_play_open');
+  assert.strictEqual(openEvents.length, 1, 'Manual click must emit how_to_play_open');
   assert.strictEqual(
-    stripOpenEvent.payload.entry_source,
-    'strip',
-    'Full rules open must tag entry_source=strip'
+    openEvents[0].payload.entry_source,
+    'header_btn',
+    'Header ? button must tag entry_source=header_btn'
   );
-  const stripDismissEvent = h.fetchCalls.find(
-    (c) => c.payload && c.payload.eventName === 'how_to_play_strip_dismiss'
-  );
-  assert(stripDismissEvent, 'Full rules click must emit how_to_play_strip_dismiss');
-  assert.strictEqual(stripDismissEvent.payload.method, 'full_rules');
 
   // Dismiss modal via GOT IT button
   h.htpClose2._dispatch('click');
   assert(h.htpModal.classList.contains('hidden'), 'GOT IT button must close modal');
 
-  // Manual re-open via #how-to-play-btn emits how_to_play_open with entry_source=header_btn
+  // Re-open via #how-to-play-btn and close via Escape
   h.fetchCalls.length = 0;
   h.htpBtn._dispatch('click');
-  h.FootyUI.flushAnalyticsBatch();
   assert(!h.htpModal.classList.contains('hidden'), 'Manual button must re-open modal');
-  const manualEvents = h.fetchCalls.filter(
-    (c) => c.payload && c.payload.eventName === 'how_to_play_open'
-  );
-  assert.strictEqual(manualEvents.length, 1, 'Manual click must emit how_to_play_open');
-  assert.strictEqual(
-    manualEvents[0].payload.entry_source,
-    'header_btn',
-    'Header ? button must tag entry_source=header_btn'
-  );
-
-  // Escape closes modal
   h.doc._dispatch('keydown', { key: 'Escape', preventDefault: () => {} });
   assert(h.htpModal.classList.contains('hidden'), 'Escape must close modal');
   console.log(
-    '✓ Test 2 passed: First-visit inline strip, Full rules modal open, header ? open, and dismissal'
+    '✓ Test 2 passed: First-visit header cue, zero auto-open, header ? modal open, shared seen persistence, and dismissal'
   );
 }
 
-// ── Test 3: Strip dismiss button, auto-dismiss on first guess/control, and reload suppression ──
+// ── Test 3: Cue auto-clears on first guess/#btn-more and stays cleared across all modes ──
 {
-  const hDismiss = createDomHarness({ pathname: '/games/club_connect.html', lang: 'en' });
-  assert(hDismiss.htpModal.classList.contains('hidden'), 'Club Connect keeps modal hidden');
-  assert(
-    hDismiss.doc.getElementById('fa-inline-rule-strip'),
-    'Club Connect mounts inline rule strip on first visit'
-  );
-  const bodyHost = hDismiss.htpCard.querySelector('[data-htp-body="true"]');
-  assert(bodyHost.innerHTML.includes('3 LIVES'), 'Club Connect must show 3 LIVES badge');
-  assert(bodyHost.innerHTML.includes('VAR APPEALS ON'), 'Club Connect must show VAR badge');
-
-  const dismissBtn = hDismiss.doc.getElementById('fa-inline-rules-dismiss');
-  dismissBtn._dispatch('click');
-  hDismiss.FootyUI.flushAnalyticsBatch();
-  assert.strictEqual(
-    hDismiss.doc.getElementById('fa-inline-rule-strip'),
-    null,
-    'Dismiss button must remove #fa-inline-rule-strip'
-  );
-  assert.strictEqual(
-    hDismiss.store.get('footy_v2_club_connect_htp_seen'),
-    '1',
-    'Dismiss button must persist seen flag'
-  );
-  const dismissEv = hDismiss.fetchCalls.find(
-    (c) => c.payload && c.payload.eventName === 'how_to_play_strip_dismiss'
-  );
-  assert(dismissEv && dismissEv.payload.method === 'dismiss_btn');
-
-  // Auto-dismiss on first #guess-input keydown (triggers game_start + strip dismiss)
+  // Auto-clear on first #guess-input keydown
   const hGuess = createDomHarness({ pathname: '/games/top_transfers.html', lang: 'en' });
-  assert(hGuess.doc.getElementById('fa-inline-rule-strip'), 'Top Transfers mounts inline strip');
+  assert(hGuess.htpBtn.querySelector('.fa-htp-cue-dot'), 'Top Transfers mounts header cue dot');
   hGuess.doc._dispatch('keydown', { key: 'a', target: hGuess.guessInput });
-  hGuess.FootyUI.flushAnalyticsBatch();
   assert.strictEqual(
-    hGuess.doc.getElementById('fa-inline-rule-strip'),
+    hGuess.htpBtn.querySelector('.fa-htp-cue-dot'),
     null,
-    'Typing in #guess-input must auto-dismiss #fa-inline-rule-strip'
+    'Typing in #guess-input must clear header cue dot'
   );
   assert.strictEqual(
-    hGuess.store.get('footy_v2_top_transfers_htp_seen'),
+    hGuess.store.get('footy_v2_arcade_htp_seen'),
     '1',
-    'Auto-dismiss on first guess must persist footy_v2_top_transfers_htp_seen'
-  );
-  const gameStartDismiss = hGuess.fetchCalls.find(
-    (c) => c.payload && c.payload.eventName === 'how_to_play_strip_dismiss'
-  );
-  assert(
-    gameStartDismiss && gameStartDismiss.payload.method === 'game_start',
-    'Auto-dismiss on first guess must emit how_to_play_strip_dismiss (method=game_start)'
+    'First guess interaction must persist shared footy_v2_arcade_htp_seen'
   );
 
-  // Auto-dismiss on #btn-more click (More or Less)
+  // Auto-clear on #btn-more click (More or Less)
   const hMol = createDomHarness({ pathname: '/games/more_or_less.html', lang: 'pt' });
-  const molStrip = hMol.doc.getElementById('fa-inline-rule-strip');
-  assert(molStrip, 'More or Less PT mounts inline strip');
-  assert(molStrip.innerHTML.includes('Ver regras'), 'PT strip must localize Full rules label');
+  assert(hMol.htpBtn.querySelector('.fa-htp-cue-dot'), 'More or Less PT mounts header cue dot');
   hMol.doc._dispatch('click', { target: hMol.btnMore });
   assert.strictEqual(
-    hMol.doc.getElementById('fa-inline-rule-strip'),
+    hMol.htpBtn.querySelector('.fa-htp-cue-dot'),
     null,
-    'Clicking #btn-more must auto-dismiss #fa-inline-rule-strip'
+    'Clicking #btn-more must clear header cue dot'
   );
-  assert.strictEqual(hMol.store.get('footy_v2_more_or_less_htp_seen'), '1');
+  assert.strictEqual(hMol.store.get('footy_v2_arcade_htp_seen'), '1');
 
-  // Simulate page reload with seen flag set
-  const hReload = createDomHarness({
+  // Shared arcade flag suppresses cue on a different mode (club_connect -> more_or_less)
+  const hCrossMode = createDomHarness({
     pathname: '/games/club_connect.html',
+    lang: 'en',
+    initialStorage: { footy_v2_arcade_htp_seen: '1' },
+  });
+  assert(hCrossMode.htpModal.classList.contains('hidden'), 'Shared seen flag keeps modal hidden');
+  assert.strictEqual(
+    hCrossMode.htpBtn.querySelector('.fa-htp-cue-dot'),
+    null,
+    'Shared footy_v2_arcade_htp_seen flag must suppress header cue across all modes'
+  );
+
+  // Legacy per-game seen flag also suppresses cue for returning players
+  const hLegacySeen = createDomHarness({
+    pathname: '/games/more_or_less.html',
     lang: 'en',
     initialStorage: { footy_v2_club_connect_htp_seen: '1' },
   });
-  assert(
-    hReload.htpModal.classList.contains('hidden'),
-    'Reload after dismissal must keep modal hidden'
-  );
   assert.strictEqual(
-    hReload.doc.getElementById('fa-inline-rule-strip'),
+    hLegacySeen.htpBtn.querySelector('.fa-htp-cue-dot'),
     null,
-    'Reload after dismissal must NOT re-mount #fa-inline-rule-strip'
+    'Existing per-game footy_v2_*_htp_seen flag must suppress header cue'
   );
   console.log(
-    '✓ Test 3 passed: Strip dismiss button, auto-dismiss on first guess/#btn-more, PT copy, and reload suppression'
+    '✓ Test 3 passed: Header cue clears on first guess/#btn-more and stays cleared across modes'
   );
 }
 
@@ -598,9 +566,9 @@ function createDomHarness({
     'Returning player with played > 0 must NOT see modal'
   );
   assert.strictEqual(
-    hPlayed.doc.getElementById('fa-inline-rule-strip'),
+    hPlayed.htpBtn.querySelector('.fa-htp-cue-dot'),
     null,
-    'Returning player with played > 0 must NOT see inline rule strip'
+    'Returning player with played > 0 must NOT see header cue'
   );
 
   const today = new Date().toISOString().slice(0, 10);
@@ -619,9 +587,9 @@ function createDomHarness({
     'Player with active in-progress puzzle must NOT see modal'
   );
   assert.strictEqual(
-    hInProg.doc.getElementById('fa-inline-rule-strip'),
+    hInProg.htpBtn.querySelector('.fa-htp-cue-dot'),
     null,
-    'Player with active in-progress puzzle must NOT see inline rule strip'
+    'Player with active in-progress puzzle must NOT see header cue'
   );
   console.log('✓ Test 4 passed: Returning-player suppression (played > 0 and in-progress)');
 }
@@ -660,7 +628,7 @@ function createDomHarness({
   console.log('✓ Test 5 passed: Game ID resolution & Spanish localization verified');
 }
 
-// ── Test 6: Pre-consent (consent = null) inline strip & dismiss stay silent until grant, then replay in order; non-stacking cookie banner ──
+// ── Test 6: Pre-consent (consent = null) header cue & manual modal stay silent until grant, then replay in order; non-stacking cookie banner ──
 {
   const h = createDomHarness({
     pathname: '/games/anyone_but.html',
@@ -669,8 +637,8 @@ function createDomHarness({
   });
   assert(h.htpModal.classList.contains('hidden'), 'Pre-consent: modal must stay hidden');
   assert(
-    h.doc.getElementById('fa-inline-rule-strip'),
-    'Pre-consent: #fa-inline-rule-strip must mount'
+    h.htpBtn.querySelector('.fa-htp-cue-dot'),
+    'Pre-consent: #how-to-play-btn must show subtle header cue dot'
   );
   const consentBanner = h.doc.getElementById('fa-cookie-consent-banner');
   assert(
@@ -682,18 +650,18 @@ function createDomHarness({
     null,
     'Clean first visit must NOT mount PWA install banner'
   );
-  assert.strictEqual(h.fetchCalls.length, 0, 'Pre-consent: strip mount triggers zero fetch calls');
+  assert.strictEqual(h.fetchCalls.length, 0, 'Pre-consent: cue mount triggers zero fetch calls');
   assert.strictEqual(
     h.gtagCalls.filter((c) => c[0] === 'event').length,
     0,
-    'Pre-consent: strip mount triggers zero gtag events'
+    'Pre-consent: cue mount triggers zero gtag events'
   );
   assert.strictEqual(h.store.get('footy_visitor_id'), undefined);
   assert.strictEqual(h.sessionStore.get('footy_session_id'), undefined);
 
-  // Opening Full rules hides cookie consent banner so banners never stack with open dialogs
-  h.doc.getElementById('fa-inline-rules-open')._dispatch('click');
-  assert(!h.htpModal.classList.contains('hidden'), 'Full rules opens #how-to-play-modal');
+  // Opening #how-to-play-btn hides cookie consent banner so banners never stack with open dialogs
+  h.htpBtn._dispatch('click');
+  assert(!h.htpModal.classList.contains('hidden'), 'Header ? button opens #how-to-play-modal');
   assert(
     consentBanner.classList.contains('hidden'),
     'Cookie consent banner must hide while #how-to-play-modal is open'
@@ -712,18 +680,11 @@ function createDomHarness({
   const webhookNames = h.fetchCalls.map((c) => c.payload && c.payload.eventName);
   assert.deepStrictEqual(
     webhookNames,
-    [
-      'page_view',
-      'how_to_play_strip_shown',
-      'how_to_play_strip_dismiss',
-      'how_to_play_open',
-      'how_to_play_close',
-      'cookie_consent_decision',
-    ],
-    'Grant after pre-consent must replay strip & modal events in chronological order'
+    ['page_view', 'how_to_play_open', 'how_to_play_close', 'cookie_consent_decision'],
+    'Grant after pre-consent must replay modal events in chronological order'
   );
   console.log(
-    '✓ Test 6 passed: Pre-consent inline strip, non-stacking cookie banner, PWA suppression, and chronological grant replay'
+    '✓ Test 6 passed: Pre-consent header cue, non-stacking cookie banner, PWA suppression, and chronological grant replay'
   );
 }
 
@@ -734,8 +695,9 @@ function createDomHarness({
     lang: 'en',
     consent: null,
   });
-  assert(h.doc.getElementById('fa-inline-rule-strip'), 'Inline strip mounts before consent');
-  h.doc.getElementById('fa-inline-rules-dismiss')._dispatch('click');
+  assert(h.htpBtn.querySelector('.fa-htp-cue-dot'), 'Header cue mounts before consent');
+  h.htpBtn._dispatch('click');
+  h.htpClose1._dispatch('click');
   assert.strictEqual(h.fetchCalls.length, 0);
 
   h.FootyUI.FootyConsent.setConsent('denied');
@@ -842,7 +804,7 @@ function createDomHarness({
   console.log('✓ Test 9 passed: Permalink _p42 URL resolves gameId and hydrates rules modal');
 }
 
-// ── Test 10: Deferred onboarding in League Mode, manual-interaction dedup, and daily fallback ──
+// ── Test 10: Deferred header cue in League Mode, manual-interaction suppression, and daily fallback ──
 {
   const makeMockLeagueMode = () => ({
     active: null,
@@ -852,7 +814,7 @@ function createDomHarness({
     },
   });
 
-  // 10a. Pending ?league= defers inline rule strip until league hydration finishes
+  // 10a. Pending ?league= defers header cue until league hydration finishes
   const hLeague = createDomHarness({
     pathname: '/games/anyone_but.html',
     search: '?league=premier-league&p=7',
@@ -865,50 +827,27 @@ function createDomHarness({
     'Modal must remain hidden while ?league= pack is pending hydration'
   );
   assert.strictEqual(
-    hLeague.doc.getElementById('fa-inline-rule-strip'),
+    hLeague.htpBtn.querySelector('.fa-htp-cue-dot'),
     null,
-    'Inline rule strip must wait until ?league= pack finishes hydration'
-  );
-  assert.strictEqual(
-    hLeague.fetchCalls.filter((c) => c.payload && c.payload.eventName === 'how_to_play_strip_shown')
-      .length,
-    0,
-    'how_to_play_strip_shown must not fire before league pack hydration'
+    'Header cue must wait until ?league= pack finishes hydration'
   );
 
-  // Hydrate League Mode metadata and trigger deferred initHowToPlay
+  // Hydrate League Mode metadata and trigger autoInitHowToPlay
   hLeague.win.FootyLeagueMode.active = { slug: 'premier-league', gameId: 'anyone_but' };
   hLeague.win.PUZZLE_NUMBER = 7;
   hLeague.win.PUZZLE_ID = 'pl-7';
-  hLeague.FootyUI.initHowToPlay();
+  hLeague.FootyUI.autoInitHowToPlay();
 
   assert(
     hLeague.htpModal.classList.contains('hidden'),
-    'Modal must remain hidden after league hydration (inline strip shown instead)'
+    'Modal must remain hidden after league hydration'
   );
   assert(
-    hLeague.doc.getElementById('fa-inline-rule-strip'),
-    'Inline rule strip must mount after league hydration calls initHowToPlay()'
-  );
-  hLeague.FootyUI.flushAnalyticsBatch();
-  const stripShows = hLeague.fetchCalls.filter(
-    (c) => c.payload && c.payload.eventName === 'how_to_play_strip_shown'
-  );
-  assert.strictEqual(stripShows.length, 1, 'Exactly one how_to_play_strip_shown must be emitted');
-  assert.strictEqual(stripShows[0].payload.puzzleNum, 7);
-  assert.strictEqual(stripShows[0].payload.puzzleId, 'pl-7');
-  assert.strictEqual(stripShows[0].payload.league_id, 'premier-league');
-
-  // Calling initHowToPlay() again must not emit duplicate strip event
-  hLeague.FootyUI.initHowToPlay();
-  assert.strictEqual(
-    hLeague.fetchCalls.filter((c) => c.payload && c.payload.eventName === 'how_to_play_strip_shown')
-      .length,
-    1,
-    'Repeated initHowToPlay() calls must not duplicate how_to_play_strip_shown'
+    hLeague.htpBtn.querySelector('.fa-htp-cue-dot'),
+    'Header cue must mount after league hydration calls autoInitHowToPlay()'
   );
 
-  // 10b. Manual open/close before league hydration suppresses deferred inline strip
+  // 10b. Manual open/close before league hydration suppresses deferred header cue
   const hManual = createDomHarness({
     pathname: '/games/anyone_but.html',
     search: '?league=premier-league&p=2',
@@ -921,24 +860,18 @@ function createDomHarness({
   hManual.win.FootyLeagueMode.active = { slug: 'premier-league', gameId: 'anyone_but' };
   hManual.win.PUZZLE_NUMBER = 2;
   hManual.win.PUZZLE_ID = 'pl-2';
-  hManual.FootyUI.initHowToPlay();
+  hManual.FootyUI.autoInitHowToPlay();
   assert(
     hManual.htpModal.classList.contains('hidden'),
     'Manual rules interaction before hydration must keep modal hidden'
   );
   assert.strictEqual(
-    hManual.doc.getElementById('fa-inline-rule-strip'),
+    hManual.htpBtn.querySelector('.fa-htp-cue-dot'),
     null,
-    'Manual rules interaction before hydration must suppress deferred inline strip'
-  );
-  assert.strictEqual(
-    hManual.fetchCalls.filter((c) => c.payload && c.payload.eventName === 'how_to_play_strip_shown')
-      .length,
-    0,
-    'Manual open/close before hydration must not emit how_to_play_strip_shown'
+    'Manual rules interaction before hydration must suppress deferred header cue'
   );
 
-  // 10c. Daily fallback (search stripped of ?league=) triggers deferred inline strip with empty league_id
+  // 10c. Daily fallback (search stripped of ?league=) mounts subtle header cue
   const hFallback = createDomHarness({
     pathname: '/games/anyone_but.html',
     search: '?league=premier-league&p=2',
@@ -946,25 +879,16 @@ function createDomHarness({
     consent: 'granted',
     footyLeagueMode: makeMockLeagueMode(),
   });
-  assert.strictEqual(hFallback.doc.getElementById('fa-inline-rule-strip'), null);
+  assert.strictEqual(hFallback.htpBtn.querySelector('.fa-htp-cue-dot'), null);
   hFallback.win.location.search = '';
   hFallback.win.PUZZLE_NUMBER = 42;
   hFallback.win.PUZZLE_ID = 42;
-  hFallback.FootyUI.initHowToPlay();
-  assert(
-    hFallback.doc.getElementById('fa-inline-rule-strip'),
-    'Daily fallback must mount inline rule strip'
-  );
-  hFallback.FootyUI.flushAnalyticsBatch();
-  const fbStrip = hFallback.fetchCalls.find(
-    (c) => c.payload && c.payload.eventName === 'how_to_play_strip_shown'
-  );
-  assert(fbStrip, 'Daily fallback must emit how_to_play_strip_shown');
-  assert.strictEqual(fbStrip.payload.puzzleNum, 42);
-  assert.strictEqual(fbStrip.payload.league_id || '', '');
+  hFallback.FootyUI.autoInitHowToPlay();
+  assert(hFallback.htpBtn.querySelector('.fa-htp-cue-dot'), 'Daily fallback must mount header cue');
+  assert(hFallback.htpModal.classList.contains('hidden'), 'Daily fallback must keep modal hidden');
 
   console.log(
-    '✓ Test 10 passed: League Mode defers inline rule strip, avoids duplicates after manual open, and triggers on daily fallback'
+    '✓ Test 10 passed: League Mode defers header cue, suppresses after manual open, and triggers on daily fallback'
   );
 }
 
@@ -974,8 +898,8 @@ function createDomHarness({
   const hEn = createDomHarness({ pathname: '/games/teammates.html', lang: 'en' });
   assert(hEn.htpModal.classList.contains('hidden'), 'Teammates EN keeps modal hidden on load');
   assert(
-    hEn.doc.getElementById('fa-inline-rule-strip'),
-    'Teammates EN mounts inline strip on first visit'
+    hEn.htpBtn.querySelector('.fa-htp-cue-dot'),
+    'Teammates EN mounts header cue on first visit'
   );
   const bodyEn = hEn.htpCard.querySelector('[data-htp-body="true"]');
   assert(bodyEn, 'Teammates EN hydrated body must exist');
@@ -1005,10 +929,9 @@ function createDomHarness({
   // 11b. Spanish Teammates modal
   const hEs = createDomHarness({ pathname: '/es/games/teammates.html', lang: 'es' });
   assert(hEs.htpModal.classList.contains('hidden'), 'Teammates ES keeps modal hidden on load');
-  const esStrip = hEs.doc.getElementById('fa-inline-rule-strip');
   assert(
-    esStrip && esStrip.innerHTML.includes('Ver reglas'),
-    'Teammates ES mounts localized strip'
+    hEs.htpBtn.querySelector('.fa-htp-cue-dot'),
+    'Teammates ES mounts header cue on first visit'
   );
   const bodyEs = hEs.htpCard.querySelector('[data-htp-body="true"]');
   assert(bodyEs, 'Teammates ES hydrated body must exist');
