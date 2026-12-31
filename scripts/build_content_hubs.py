@@ -4120,7 +4120,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
         )
 
     if is_pt:
-        breadcrumb_nav_html = f"""            <nav aria-label="Navegação estrutural" class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 font-mono text-xs text-on-surface-variant/80">
+        breadcrumb_nav_html = f"""            <nav aria-label="Navegação estrutural" data-breadcrumb="true" class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">Início</a>
                 <span aria-hidden="true" class="text-on-surface-variant">/</span>
                 <a href="{leagues_anchor}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">Ligas</a>
@@ -4128,7 +4128,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
                 <span class="text-accent font-semibold">{esc(league_name)}</span>
             </nav>"""
     else:
-        breadcrumb_nav_html = f"""            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 font-mono text-xs text-on-surface-variant/80">
+        breadcrumb_nav_html = f"""            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" data-breadcrumb="true" class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-on-surface-variant">/</span>
                 <a href="{leagues_anchor}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{"Ligas" if is_es else "Leagues"}</a>
@@ -4794,7 +4794,7 @@ def render_wordle_guide(games, lang, date_modified=None, transfers_by_club=None)
 
     main_html = f"""        <div class="space-y-5">
         <section class="text-center max-w-3xl mx-auto space-y-2">
-            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" data-breadcrumb="true" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <a href="{guides_anchor}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{"Guías" if is_es else "Guides"}</a>
@@ -5096,7 +5096,7 @@ def render_how_to_play_guide(games, lang, date_modified=None):
     companion_lbl = "Juegos Wordle de Fútbol" if is_es else "Football Wordle Guide"
 
     main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-4">
-            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" data-breadcrumb="true" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <a href="{guides_anchor}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{"Guías" if is_es else "Guides"}</a>
@@ -6003,7 +6003,7 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
     )
 
     main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-4">
-            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" data-breadcrumb="true" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <a href="{guides_anchor}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{"Guías" if is_es else "Guides"}</a>
@@ -7619,7 +7619,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
     )
 
     main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-4">
-            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" data-breadcrumb="true" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <a href="{guides_anchor}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{"Guías" if is_es else "Guides"}</a>
@@ -7966,7 +7966,7 @@ def _render_structured_guide_page(
     )
 
     main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-5">
-            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" data-breadcrumb="true" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <a href="{guides_anchor}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{"Guías" if is_es else "Guides"}</a>
@@ -8734,7 +8734,7 @@ def render_guides_index(games, lang, date_modified=None):
     )
 
     main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-4">
-            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" data-breadcrumb="true" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <span class="text-accent font-semibold">{esc(crumb_label)}</span>
@@ -9013,7 +9013,7 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
     var_pillar_lbl = "Errores y Trampas VAR" if is_es else "Trivia Mistakes & VAR Traps"
 
     main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-4">
-            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" data-breadcrumb="true" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-on-surface-variant">/</span>
                 <span class="text-accent font-semibold">{esc(crumb_label)}</span>
@@ -10203,7 +10203,7 @@ def render_latam_competition_hub(
 {header_html}
     <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-16 sm:pt-24 pb-12 space-y-4 sm:space-y-10" data-league-hub="true" data-league-slug="{esc(cfg["slug"])}" data-league-name="{esc(name)}">
         <section class="space-y-1.5 sm:space-y-4">
-            <nav aria-label="{nav_aria}" class="flex flex-wrap items-center gap-1.5 sm:gap-2 font-mono text-xs text-on-surface-variant/80">
+            <nav aria-label="{nav_aria}" data-breadcrumb="true" class="flex flex-wrap items-center gap-1.5 sm:gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{esc(home_crumb)}</a>
                 <span aria-hidden="true" class="text-on-surface-variant">/</span>
                 <a href="{leagues_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{esc(leagues_crumb)}</a>

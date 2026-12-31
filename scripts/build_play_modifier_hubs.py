@@ -1306,7 +1306,7 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
 
     live_entry_html = _render_live_1v1_entry_bar(cfg, code, game_prefix)
     main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-3">
-            <nav aria-label="{nav_aria}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+            <nav aria-label="{nav_aria}" data-breadcrumb="true" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{home_crumb}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <span class="text-accent font-semibold">{_esc(name)}</span>
