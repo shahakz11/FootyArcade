@@ -1271,7 +1271,11 @@ async function run() {
     assert.strictEqual(btn.disabled, false);
     assert.ok(fb.classList.contains('is-error'));
     assert.ok(!fb.classList.contains('hidden'));
-    assert.ok(fb.textContent.includes('Could not load global standings right now.'));
+    assert.ok(
+      fb.textContent.includes(
+        'Could not save your score right now. Check your connection and try again.'
+      )
+    );
   });
 
   await test('Client: post-game opt-in success persists nickname, marks synced, and emits daily_leaderboard_sync', async () => {
@@ -10328,6 +10332,104 @@ async function run() {
       !JSON.stringify(trackedEvents[0].params).includes('K7P9M2'),
       'Blocked private league invite analytics must never leak invite code'
     );
+  });
+
+  await test('Client: _formatErrorMessage returns action-specific EN/ES/PT copy and preserves rate_limited + validation codes', async () => {
+    const expectedByContext = {
+      default: {
+        en: 'Could not load global standings right now.',
+        es: 'No se pudo cargar la clasificación global ahora mismo.',
+        pt: 'Não foi possível carregar a classificação global agora.',
+      },
+      load_global_standings: {
+        en: 'Could not load global standings right now.',
+        es: 'No se pudo cargar la clasificación global ahora mismo.',
+        pt: 'Não foi possível carregar a classificação global agora.',
+      },
+      load_private_standings: {
+        en: 'Could not load league standings right now.',
+        es: 'No se pudo cargar la clasificación de esta liga ahora mismo.',
+        pt: 'Não foi possível carregar a classificação desta liga agora.',
+      },
+      create_league: {
+        en: 'Could not create your private league right now. Check your connection and try again.',
+        es: 'No se pudo crear tu liga privada ahora mismo. Comprueba tu conexión e inténtalo de nuevo.',
+        pt: 'Não foi possível criar sua liga privada agora. Verifique sua conexão e tente novamente.',
+      },
+      join_league: {
+        en: 'Could not join this league right now. Check your connection and try again.',
+        es: 'No se pudo unir a esta liga ahora mismo. Comprueba tu conexión e inténtalo de nuevo.',
+        pt: 'Não foi possível entrar nesta liga agora. Verifique sua conexão e tente novamente.',
+      },
+      leave_league: {
+        en: 'Could not leave this league right now. Please try again.',
+        es: 'No se pudo salir de esta liga ahora mismo. Inténtalo de nuevo.',
+        pt: 'Não foi possível sair desta liga agora. Tente novamente.',
+      },
+      preview_league: {
+        en: 'Could not load this league invite right now. Check your connection and try again.',
+        es: 'No se pudo cargar esta invitación de liga ahora mismo. Comprueba tu conexión e inténtalo de nuevo.',
+        pt: 'Não foi possível carregar este convite de liga agora. Verifique sua conexão e tente novamente.',
+      },
+      submit_score: {
+        en: 'Could not save your score right now. Check your connection and try again.',
+        es: 'No se pudo guardar tu puntuación ahora mismo. Comprueba tu conexión e inténtalo de nuevo.',
+        pt: 'Não foi possível salvar sua pontuação agora. Verifique sua conexão e tente novamente.',
+      },
+    };
+
+    const failurePayloads = [
+      { status: 'error', code: 'network_error' },
+      { status: 'error', httpStatus: 500, message: 'Internal Server Error' },
+    ];
+
+    for (const lang of ['en', 'es', 'pt']) {
+      const { ctx } = createMiniDom(lang);
+      const ui = ctx.FootyUI;
+      assert.strictEqual(typeof ui._formatErrorMessage, 'function');
+
+      for (const [ctxName, expectedMap] of Object.entries(expectedByContext)) {
+        const actionContext = ctxName === 'default' ? undefined : ctxName;
+        for (const errPayload of failurePayloads) {
+          assert.strictEqual(
+            ui._formatErrorMessage(errPayload, lang, actionContext),
+            expectedMap[lang],
+            `Mismatch for lang=${lang}, context=${ctxName}, err=${JSON.stringify(errPayload)}`
+          );
+        }
+      }
+
+      // Rate-limit and all six validation error codes must take precedence over actionContext
+      const rateMsg = ui._formatErrorMessage(
+        { status: 'rate_limited', retryAfterSec: 45 },
+        lang,
+        'create_league'
+      );
+      assert.ok(rateMsg.includes('45'), `Expected retry seconds in rate_limited msg: ${rateMsg}`);
+
+      const validationCodes = [
+        'league_not_found',
+        'league_full',
+        'max_leagues_reached',
+        'invalid_league_code',
+        'invalid_league_name',
+        'invalid_nickname',
+      ];
+      for (const code of validationCodes) {
+        const msg = ui._formatErrorMessage({ status: 'error', code }, lang, 'join_league');
+        assert.notStrictEqual(
+          msg,
+          expectedByContext.join_league[lang],
+          `Validation code ${code} must not fall back to join_league generic error`
+        );
+        assert.notStrictEqual(
+          msg,
+          expectedByContext.load_global_standings[lang],
+          `Validation code ${code} must not fall back to global standings error`
+        );
+        assert.ok(msg.length > 0, `Validation code ${code} must return non-empty copy`);
+      }
+    }
   });
 
   console.log(`\nAll ${passed} Daily & Weekly Leaderboard tests passed!`);

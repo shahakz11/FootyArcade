@@ -1852,7 +1852,7 @@ function _handleTablistKeydown(e, tabIds, onSelectPeriod) {
   nextTab?.focus?.();
 }
 
-function _formatErrorMessage(errObj, lang) {
+export function _formatErrorMessage(errObj, lang, actionContext) {
   if (!errObj) return '';
   if (errObj.status === 'rate_limited') {
     return _t(
@@ -1917,12 +1917,73 @@ function _formatErrorMessage(errObj, lang) {
       lang
     );
   }
+  if (actionContext === 'load_private_standings') {
+    return _t(
+      'lb_private_standings_error',
+      'Could not load league standings right now.',
+      'No se pudo cargar la clasificación de esta liga ahora mismo.',
+      null,
+      lang,
+      'Não foi possível carregar a classificação desta liga agora.'
+    );
+  }
+  if (actionContext === 'create_league') {
+    return _t(
+      'lb_create_league_error',
+      'Could not create your private league right now. Check your connection and try again.',
+      'No se pudo crear tu liga privada ahora mismo. Comprueba tu conexión e inténtalo de nuevo.',
+      null,
+      lang,
+      'Não foi possível criar sua liga privada agora. Verifique sua conexão e tente novamente.'
+    );
+  }
+  if (actionContext === 'join_league') {
+    return _t(
+      'lb_join_league_error',
+      'Could not join this league right now. Check your connection and try again.',
+      'No se pudo unir a esta liga ahora mismo. Comprueba tu conexión e inténtalo de nuevo.',
+      null,
+      lang,
+      'Não foi possível entrar nesta liga agora. Verifique sua conexão e tente novamente.'
+    );
+  }
+  if (actionContext === 'leave_league') {
+    return _t(
+      'lb_leave_league_error',
+      'Could not leave this league right now. Please try again.',
+      'No se pudo salir de esta liga ahora mismo. Inténtalo de nuevo.',
+      null,
+      lang,
+      'Não foi possível sair desta liga agora. Tente novamente.'
+    );
+  }
+  if (actionContext === 'preview_league') {
+    return _t(
+      'lb_preview_league_error',
+      'Could not load this league invite right now. Check your connection and try again.',
+      'No se pudo cargar esta invitación de liga ahora mismo. Comprueba tu conexión e inténtalo de nuevo.',
+      null,
+      lang,
+      'Não foi possível carregar este convite de liga agora. Verifique sua conexão e tente novamente.'
+    );
+  }
+  if (actionContext === 'submit_score') {
+    return _t(
+      'lb_submit_score_error',
+      'Could not save your score right now. Check your connection and try again.',
+      'No se pudo guardar tu puntuación ahora mismo. Comprueba tu conexión e inténtalo de nuevo.',
+      null,
+      lang,
+      'Não foi possível salvar sua pontuação agora. Verifique sua conexão e tente novamente.'
+    );
+  }
   return _t(
     'lb_offline_error',
     'Could not load global standings right now.',
     'No se pudo cargar la clasificación global ahora mismo.',
     null,
-    lang
+    lang,
+    'Não foi possível carregar a classificação global agora.'
   );
 }
 
@@ -2344,7 +2405,7 @@ function _renderLobbyCard(lang) {
         isPrivate && errObj.code === 'league_not_found'
           ? `<button type="button" class="fa-lb-retry-btn" data-lb-action="remove-stale-league" data-lb-code="${escapeStatsHtml(scope)}">${escapeStatsHtml(_t('lb_remove_league_btn', 'Remove League', 'Quitar Liga', null, lang))}</button>`
           : `<button type="button" class="fa-lb-retry-btn" data-lb-action="retry">${escapeStatsHtml(_t('lb_retry_btn', 'Retry', 'Reintentar', null, lang))}</button>`;
-      statusEl.innerHTML = `<p class="fa-lb-status-text fa-lb-status-text--error">${escapeStatsHtml(_formatErrorMessage(errObj, lang))}</p>${extraBtn}`;
+      statusEl.innerHTML = `<p class="fa-lb-status-text fa-lb-status-text--error">${escapeStatsHtml(_formatErrorMessage(errObj, lang, isPrivate ? 'load_private_standings' : 'load_global_standings'))}</p>${extraBtn}`;
     }
   } else if (isH2H) {
     const rivals = Array.isArray(snapshot?.headToHead) ? snapshot.headToHead : [];
@@ -2977,7 +3038,7 @@ function _ensureFullModalEl(lang) {
           reason: _classifyLeaderboardError(res),
           locale: curLang,
         });
-        _setInviteFeedback(_formatErrorMessage(res, curLang), true, curLang);
+        _setInviteFeedback(_formatErrorMessage(res, curLang, 'leave_league'), true, curLang);
       }
       return;
     }
@@ -3162,7 +3223,7 @@ function _ensureFullModalEl(lang) {
         locale: curLang,
       });
       if (fb) {
-        fb.textContent = _formatErrorMessage(res, curLang);
+        fb.textContent = _formatErrorMessage(res, curLang, 'submit_score');
         fb.classList.remove('hidden', 'is-ok');
         fb.classList.add('is-error');
         setFieldInvalid(input, 'fa-lb-nickname-feedback', true);
@@ -3330,7 +3391,7 @@ async function _handleCreateLeagueSubmit(form) {
       locale: curLang,
     });
     if (fb) {
-      fb.textContent = _formatErrorMessage(res, curLang);
+      fb.textContent = _formatErrorMessage(res, curLang, 'create_league');
       fb.classList.remove('hidden', 'is-ok');
       fb.classList.add('is-error');
     }
@@ -3501,7 +3562,7 @@ async function _handleJoinLeagueSubmit(form, isDeepLink) {
       locale: curLang,
     });
     if (fb) {
-      fb.textContent = _formatErrorMessage(res, curLang);
+      fb.textContent = _formatErrorMessage(res, curLang, 'join_league');
       fb.classList.remove('hidden', 'is-ok');
       fb.classList.add('is-error');
     }
@@ -3644,7 +3705,7 @@ function _renderDeepLinkPreviewErrorHtml(err, lang) {
   const retryLabel = _t('lb_retry_btn', 'Retry', 'Reintentar', null, lang);
   const disabledAttr = _state.pendingInviteLoading ? ' aria-disabled="true" aria-busy="true"' : '';
   return (
-    `<p class="fa-lb-status-text fa-lb-status-text--error" role="alert">${escapeStatsHtml(_formatErrorMessage(err, lang))}</p>` +
+    `<p class="fa-lb-status-text fa-lb-status-text--error" role="alert">${escapeStatsHtml(_formatErrorMessage(err, lang, 'preview_league'))}</p>` +
     `<button type="button" class="fa-lb-retry-btn" data-lb-action="retry-deeplink-preview"${disabledAttr}>${escapeStatsHtml(retryLabel)}</button>`
   );
 }
@@ -3659,7 +3720,7 @@ function _renderDeepLinkJoinHtml(lang) {
     return (
       `<div class="fa-lb-deeplink-card">` +
       `<div class="fa-lb-deeplink-badge">${escapeStatsHtml(code)}</div>` +
-      `<p class="fa-lb-status-text fa-lb-status-text--error">${escapeStatsHtml(_formatErrorMessage(err, lang))}</p>` +
+      `<p class="fa-lb-status-text fa-lb-status-text--error">${escapeStatsHtml(_formatErrorMessage(err, lang, 'preview_league'))}</p>` +
       `<button type="button" class="fa-lb-retry-btn" data-lb-action="back-to-standings">${escapeStatsHtml(cancelLabel)}</button>` +
       `</div>`
     );
@@ -4064,7 +4125,11 @@ function _renderFullModalContent(lang) {
             );
             const existingErrText = errSlotEl.querySelector?.('.fa-lb-status-text--error');
             if (existingRetryBtn && existingErrText) {
-              existingErrText.textContent = _formatErrorMessage(_state.pendingInviteError, lang);
+              existingErrText.textContent = _formatErrorMessage(
+                _state.pendingInviteError,
+                lang,
+                'preview_league'
+              );
               existingRetryBtn.textContent = _t('lb_retry_btn', 'Retry', 'Reintentar', null, lang);
               if (_state.pendingInviteLoading) {
                 existingRetryBtn.setAttribute('aria-disabled', 'true');
@@ -4109,7 +4174,7 @@ function _renderFullModalContent(lang) {
         isPrivate && errObj.code === 'league_not_found'
           ? `<button type="button" class="fa-lb-retry-btn" data-lb-action="remove-stale-league" data-lb-code="${escapeStatsHtml(scope)}">${escapeStatsHtml(_t('lb_remove_league_btn', 'Remove League', 'Quitar Liga', null, lang))}</button>`
           : `<button type="button" class="fa-lb-retry-btn" data-lb-action="retry">${escapeStatsHtml(_t('lb_retry_btn', 'Retry', 'Reintentar', null, lang))}</button>`;
-      bodyEl.innerHTML = `<div class="fa-lb-modal-empty"><p class="fa-lb-status-text fa-lb-status-text--error">${escapeStatsHtml(_formatErrorMessage(errObj, lang))}</p>${actionBtn}</div>`;
+      bodyEl.innerHTML = `<div class="fa-lb-modal-empty"><p class="fa-lb-status-text fa-lb-status-text--error">${escapeStatsHtml(_formatErrorMessage(errObj, lang, isPrivate ? 'load_private_standings' : 'load_global_standings'))}</p>${actionBtn}</div>`;
     } else if (isH2H) {
       const allRivals = Array.isArray(snapshot?.headToHead) ? snapshot.headToHead : [];
       const query = _state.modalSearch.toLowerCase();
@@ -4659,7 +4724,7 @@ async function _submitPostGameLeaderboardOptIn(container, clean, opts, lang, ui)
       btn.textContent = origBtnText;
     }
     if (fb) {
-      fb.textContent = _formatErrorMessage(res, lang);
+      fb.textContent = _formatErrorMessage(res, lang, 'submit_score');
       fb.classList.remove('hidden', 'is-ok');
       fb.classList.add('is-error');
     }
