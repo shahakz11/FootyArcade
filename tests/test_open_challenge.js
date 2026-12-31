@@ -2729,7 +2729,7 @@ function createClientEnv({
       'Open_Challenge_Entries!A2:A',
     ]);
     assert.deepStrictEqual(gas.metrics.sheetsBatchGetRanges[1], [
-      'Open_Challenges!A2:L2',
+      'Open_Challenges!A2:N2',
       'Open_Challenge_Entries!A2:K2',
       'Open_Challenge_Entries!A4:K5',
     ]);
@@ -2943,6 +2943,8 @@ function createClientEnv({
           'Match ID',
           'Next Challenge ID',
           'Max Score',
+          'Series ID',
+          'Parent Challenge ID',
         ])
       );
       gas.cacheStore.set(
@@ -8912,6 +8914,8 @@ function createClientEnv({
       'Match ID',
       'Next Challenge ID',
       'Max Score',
+      'Series ID',
+      'Parent Challenge ID',
     ];
     const entryHeaders = [
       'Challenge ID',
@@ -9027,8 +9031,8 @@ function createClientEnv({
     assert.strictEqual(fetched.challenge.maxScore, 8, 'Dynamic v4 range must read col M Max Score');
     const fetchedDataRanges = gas.metrics.sheetsBatchGetRanges[1] || [];
     assert.ok(
-      fetchedDataRanges.some((r) => r === 'Open_Challenges!A3:M3'),
-      `Expected dynamic v4 range Open_Challenges!A3:M3, got ${JSON.stringify(fetchedDataRanges)}`
+      fetchedDataRanges.some((r) => r === 'Open_Challenges!A3:O3'),
+      `Expected dynamic v4 range Open_Challenges!A3:O3, got ${JSON.stringify(fetchedDataRanges)}`
     );
     assert.strictEqual(
       gas.cacheTtls.get('sheet_headers_v1_open_challenges'),
@@ -9552,6 +9556,202 @@ function createClientEnv({
     assert.strictEqual(
       restricted.webhookEvents.filter((e) => e.eventName === 'open_challenge_completed').length,
       1
+    );
+  });
+
+  await test('Open Challenge Series: rematch chain inherits seriesId, computes cumulative W-D-L, caches/invalidates, hides participantId, and supports legacy rows', () => {
+    const gas = createGasSandbox();
+
+    // 1. Legacy 12-column row (no Series ID / Parent Challenge ID) loads cleanly without seriesSummary
+    const r1 = gas.post({
+      type: 'create_open_challenge',
+      participantId: 'p_series_a',
+      creatorName: 'Alex',
+      gameId: 'top_transfers',
+      puzzleNum: 10,
+      puzzleUrl: 'https://playmaker.best/games/top_transfers.html',
+      initialEntry: {
+        score: 9,
+        maxScore: 10,
+        lives: 4,
+        outcome: 'partial',
+        solveTimeSec: 50,
+      },
+    });
+    assert.strictEqual(r1.status, 'success', JSON.stringify(r1));
+    assert.strictEqual(r1.challenge.seriesId, undefined, 'Standalone Round 1 has no seriesId yet');
+    assert.strictEqual(r1.challenge.parentChallengeId, undefined);
+    assert.strictEqual(
+      r1.challenge.seriesSummary,
+      undefined,
+      'Single-round challenge has no seriesSummary'
+    );
+
+    // Simulate legacy 12-column row (no Series ID / Parent Challenge ID columns in sheet)
+    const ocSheet = gas.sheets.get('Open_Challenges');
+    const r1Row = ocSheet._rows.find((row) => row[0] === r1.challenge.id);
+    assert.ok(r1Row, 'Round 1 row must exist in Open_Challenges');
+    assert.strictEqual(ocSheet._rows[0][12], 'Series ID');
+    assert.strictEqual(ocSheet._rows[0][13], 'Parent Challenge ID');
+    r1Row.length = 12; // Truncate to legacy 12 columns
+    gas.cacheStore.delete('open_challenge_v1_' + r1.challenge.id);
+    const legacyGet = gas.get({
+      action: 'get_open_challenge',
+      id: r1.challenge.id,
+      participantId: 'p_series_a',
+    });
+    assert.strictEqual(legacyGet.status, 'success');
+    assert.strictEqual(legacyGet.challenge.seriesId, undefined);
+    assert.strictEqual(legacyGet.challenge.seriesSummary, undefined);
+
+    // Opponent submits to Round 1 (Alex 9 vs Mateo 8 -> Alex wins Round 1)
+    const r1Sub = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: r1.challenge.id,
+      participantId: 'p_series_b',
+      playerName: 'Mateo',
+      score: 8,
+      maxScore: 10,
+      lives: 3,
+      outcome: 'partial',
+      solveTimeSec: 60,
+    });
+    assert.strictEqual(r1Sub.status, 'success');
+
+    // 2. Rematch (Round 2) linked to legacy Round 1 -> backfills Series ID onto Round 1 and sets Parent Challenge ID on Round 2
+    const r2 = gas.post({
+      type: 'create_open_challenge',
+      participantId: 'p_series_b',
+      creatorName: 'Mateo',
+      gameId: 'top_scorers',
+      puzzleNum: 11,
+      puzzleUrl: 'https://playmaker.best/games/top_scorers.html',
+      parentChallengeId: r1.challenge.id,
+      initialEntry: {
+        score: 10,
+        maxScore: 10,
+        lives: 5,
+        outcome: 'win',
+        solveTimeSec: 35,
+      },
+    });
+    assert.strictEqual(r2.status, 'success', JSON.stringify(r2));
+    const sharedSeriesId = r2.challenge.seriesId;
+    assert.ok(sharedSeriesId && sharedSeriesId.startsWith('ocs_'));
+    assert.strictEqual(r2.challenge.parentChallengeId, r1.challenge.id);
+    const updatedR1Row = ocSheet._rows.find((row) => row[0] === r1.challenge.id);
+    assert.strictEqual(
+      updatedR1Row[12],
+      sharedSeriesId,
+      'Legacy parent row must receive backfilled Series ID'
+    );
+
+    // Alex submits to Round 2 with lower score (Mateo 10 vs Alex 7 -> Mateo wins Round 2)
+    const r2Sub = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: r2.challenge.id,
+      participantId: 'p_series_a',
+      playerName: 'Alex',
+      score: 7,
+      maxScore: 10,
+      lives: 2,
+      outcome: 'partial',
+      solveTimeSec: 70,
+    });
+    assert.strictEqual(r2Sub.status, 'success');
+    assert.ok(r2Sub.challenge.seriesSummary, 'Round 2 must include seriesSummary');
+    assert.strictEqual(r2Sub.challenge.seriesSummary.seriesId, sharedSeriesId);
+    assert.strictEqual(r2Sub.challenge.seriesSummary.roundNumber, 2);
+    assert.strictEqual(r2Sub.challenge.seriesSummary.totalRounds, 2);
+    assert.strictEqual(r2Sub.challenge.seriesSummary.completedRounds, 2);
+    const pAlex2 = r2Sub.challenge.seriesSummary.participants.find((p) => p.playerName === 'Alex');
+    const pMateo2 = r2Sub.challenge.seriesSummary.participants.find(
+      (p) => p.playerName === 'Mateo'
+    );
+    assert.deepStrictEqual(
+      { w: pAlex2.wins, d: pAlex2.draws, l: pAlex2.losses, isMe: pAlex2.isMe },
+      { w: 1, d: 0, l: 1, isMe: true }
+    );
+    assert.deepStrictEqual(
+      { w: pMateo2.wins, d: pMateo2.draws, l: pMateo2.losses, isMe: pMateo2.isMe },
+      { w: 1, d: 0, l: 1, isMe: false }
+    );
+    // Privacy: no raw participantId anywhere in seriesSummary
+    assert.strictEqual(
+      JSON.stringify(r2Sub.challenge.seriesSummary).includes('p_series_'),
+      false,
+      'seriesSummary must never expose raw participantId'
+    );
+
+    // Cache check: series cache key is populated after GET
+    const seriesCacheKey = 'open_challenge_series_v1_' + sharedSeriesId;
+    assert.ok(
+      gas.cacheStore.has(seriesCacheKey),
+      'seriesSummary raw data must be cached in CacheService'
+    );
+
+    // 3. Round 3 tie + 3rd player (Samira) -> cache invalidated on create and on submit
+    const r3 = gas.post({
+      type: 'create_open_challenge',
+      participantId: 'p_series_a',
+      creatorName: 'Alex',
+      gameId: 'transfer_destination',
+      puzzleNum: 12,
+      puzzleUrl: 'https://playmaker.best/games/transfer_destination.html',
+      parentChallengeId: r2.challenge.id,
+      initialEntry: {
+        score: 8,
+        maxScore: 10,
+        lives: 3,
+        outcome: 'partial',
+        solveTimeSec: 55,
+      },
+    });
+    assert.strictEqual(r3.status, 'success');
+    assert.strictEqual(r3.challenge.seriesId, sharedSeriesId);
+    assert.strictEqual(r3.challenge.seriesSummary.roundNumber, 3);
+    assert.strictEqual(r3.challenge.seriesSummary.totalRounds, 3);
+
+    // Mateo ties Alex exactly on Round 3; Samira finishes 3rd
+    gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: r3.challenge.id,
+      participantId: 'p_series_b',
+      playerName: 'Mateo',
+      score: 8,
+      maxScore: 10,
+      lives: 3,
+      outcome: 'partial',
+      solveTimeSec: 55,
+    });
+    const r3Sub3 = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: r3.challenge.id,
+      participantId: 'p_series_c',
+      playerName: 'Samira',
+      score: 6,
+      maxScore: 10,
+      lives: 1,
+      outcome: 'partial',
+      solveTimeSec: 90,
+    });
+    assert.strictEqual(r3Sub3.status, 'success');
+    const sum3 = r3Sub3.challenge.seriesSummary;
+    assert.strictEqual(sum3.completedRounds, 3);
+    const sAlex = sum3.participants.find((p) => p.playerName === 'Alex');
+    const sMateo = sum3.participants.find((p) => p.playerName === 'Mateo');
+    const sSamira = sum3.participants.find((p) => p.playerName === 'Samira');
+    assert.deepStrictEqual(
+      { w: sAlex.wins, d: sAlex.draws, l: sAlex.losses },
+      { w: 1, d: 1, l: 1 }
+    );
+    assert.deepStrictEqual(
+      { w: sMateo.wins, d: sMateo.draws, l: sMateo.losses },
+      { w: 1, d: 1, l: 1 }
+    );
+    assert.deepStrictEqual(
+      { w: sSamira.wins, d: sSamira.draws, l: sSamira.losses, isMe: sSamira.isMe },
+      { w: 0, d: 0, l: 1, isMe: true }
     );
   });
 
