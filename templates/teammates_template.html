@@ -49,24 +49,24 @@
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
     <!-- Tailwind & Google Fonts -->
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700-italic.woff2?v=204"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700.woff2?v=204"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-400.woff2?v=204"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-700.woff2?v=204"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700-italic.woff2?v=205"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700.woff2?v=205"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-400.woff2?v=205"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-700.woff2?v=205"/>
 
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../games/tailwind.min.css?v=204" />
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=204" />
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=205" />
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=205" />
     <link rel="modulepreload" href="../games/chunks/chunk-WWTVVERQ.js"/>
     <link rel="modulepreload" href="../games/chunks/chunk-ZEW2FXWD.js"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=204"/>
-    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=204" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=205"/>
+    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=205" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=204"/>
+        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=205"/>
     </noscript>
-    <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=204" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=205" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=204"/>
+        <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=205"/>
     </noscript>
     <script data-footy-route-prefetch></script>
 
@@ -94,7 +94,7 @@
     <!-- PARTIAL:game_header -->
 
     <!-- Main Content -->
-    <main class="pt-24 px-4 max-w-2xl mx-auto space-y-2.5 sm:space-y-5">
+    <main class="pt-24 px-4 max-w-2xl mx-auto space-y-1.5 sm:space-y-5">
 
         <!-- Game Intro Header -->
         <section class="text-center space-y-1 sm:space-y-2.5">
@@ -138,7 +138,7 @@
 
         <!-- Today's Main Player Header Card + 10-Round Progress Bar -->
         <section id="main-player-header"
-            class="bg-surface/80 border border-accent/25 rounded-2xl p-2 sm:p-5 shadow-2xl space-y-1.5 sm:space-y-4">
+            class="bg-surface/80 border border-accent/25 rounded-2xl p-1.5 sm:p-5 shadow-2xl space-y-1 sm:space-y-4">
             <div class="flex items-center gap-2.5 sm:gap-4">
                 <div class="relative shrink-0 w-10 h-10 sm:w-20 sm:h-20 rounded-xl sm:rounded-2xl overflow-hidden border border-accent/40 bg-background flex items-center justify-center">
                     <img loading="eager" id="main-player-img" src="" {{t.tpl_alt_featured_player_portrait}} width="80" height="80"
@@ -149,7 +149,7 @@
                     </div>
                 </div>
                 <div class="flex-1 min-w-0">
-                    <div class="text-[10px] font-mono uppercase tracking-widest text-accent font-bold">
+                    <div class="hidden sm:block text-[10px] font-mono uppercase tracking-widest text-accent font-bold">
                         {{t.tpl_todays_star}}
                     </div>
                     <h3 id="main-player-name"
@@ -188,7 +188,7 @@
 
         <!-- Active Round Card (Teammate Portrait + Hint + Name/Skip) -->
         <section id="active-round-card"
-            class="bg-surface-container border border-white/10 rounded-2xl p-2.5 sm:p-6 shadow-2xl space-y-2 sm:space-y-5 relative z-30 min-h-[460px] sm:min-h-[550px]">
+            class="bg-surface-container border border-white/10 rounded-2xl p-2 sm:p-6 shadow-2xl space-y-1.5 sm:space-y-5 relative z-30 sm:min-h-[550px]">
 
             <div class="flex items-center justify-between gap-2">
                 <span id="round-tier-badge"
@@ -202,9 +202,9 @@
             </div>
 
             <!-- Teammate Portrait -->
-            <div class="flex flex-row sm:flex-col items-center justify-center text-left sm:text-center gap-3 sm:gap-0 sm:space-y-3">
+            <div class="flex flex-row sm:flex-col items-center justify-center text-left sm:text-center gap-2.5 sm:gap-0 sm:space-y-3">
                 <div
-                    class="portrait-frame w-16 h-20 sm:w-44 sm:h-52 rounded-xl sm:rounded-2xl overflow-hidden border-2 border-accent/30 shadow-2xl flex items-center justify-center relative shrink-0">
+                    class="portrait-frame w-12 h-14 sm:w-44 sm:h-52 rounded-xl sm:rounded-2xl overflow-hidden border-2 border-accent/30 shadow-2xl flex items-center justify-center relative shrink-0">
                     <img loading="eager" id="teammate-img" src="" {{t.tpl_alt_mystery_teammate_portrait}} width="176" height="208"
                         class="w-full h-full object-cover object-top" />
                     <div id="teammate-img-fallback"
@@ -219,7 +219,7 @@
             </div>
 
             <!-- Hint & {{t.tpl_give_up}} Controls + Shared Clubs Panel -->
-            <div class="flex flex-col items-center space-y-2 sm:space-y-3">
+            <div class="flex flex-col items-center space-y-1.5 sm:space-y-3">
                 <div class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
                     <button id="hint-btn" type="button"
                         class="px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-xl border border-white/15 bg-white/5 hover:bg-accent/15 hover:border-accent/40 text-on-surface-variant hover:text-accent font-mono text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 sm:gap-2 cursor-pointer active:scale-95">
@@ -262,8 +262,8 @@
 
             <!-- Name (Autocomplete) Controls + Demoted Skip Action -->
             <div id="fa-guess-panel">
-            <div id="guess-controls" class="space-y-3 pt-1">
-                <div class="flex flex-col sm:flex-row gap-2">
+            <div id="guess-controls" class="space-y-2 sm:space-y-3 pt-0.5 sm:pt-1">
+                <div class="flex flex-row gap-2">
                     <div class="flex-grow relative">
                         <input id="guess-input"
                             class="w-full bg-background border border-white/10 rounded-xl h-12 px-4 text-base font-bold text-on-background focus:border-accent transition-all"
@@ -274,7 +274,7 @@
                         </div>
                     </div>
                     <button id="submit-btn" type="button"
-                        class="w-full sm:w-auto shrink-0 h-12 px-5 sm:px-6 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all cursor-pointer">
+                        class="w-auto shrink-0 h-12 px-4 sm:px-6 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all cursor-pointer">
                         {{t.tpl_submit}}
                     </button>
                 </div>
@@ -502,9 +502,9 @@
     <!-- PARTIAL:game_footer -->
 
     <!-- Shared component libraries -->
-    <script defer src="../games/footy-i18n.en.min.js?v=204"></script>
-    <script type="module" src="../games/footy-ui.min.js?v=204"></script>
-    <script defer src="../games/footy-permalink.min.js?v=204"></script>
+    <script defer src="../games/footy-i18n.en.min.js?v=205"></script>
+    <script type="module" src="../games/footy-ui.min.js?v=205"></script>
+    <script defer src="../games/footy-permalink.min.js?v=205"></script>
 
     <!-- Micro-interaction Script -->
     <script id="daily-game-data">
@@ -538,8 +538,8 @@
     </script>
 
     <!-- Game Engine Logic -->
-    <script defer src="../games/footy-engine-kit.min.js?v=204"></script>
-    <script defer src="../games/engines/teammates.min.js?v=204"></script>
+    <script defer src="../games/footy-engine-kit.min.js?v=205"></script>
+    <script defer src="../games/engines/teammates.min.js?v=205"></script>
 </body>
 
 </html>
