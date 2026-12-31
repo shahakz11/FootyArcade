@@ -128,6 +128,7 @@ const KNOWN_PARKED_DOMAINS = [
   'marcadorint.com',
   'cartolafcdicas.com',
 ];
+const RETIRED_CURATED_DOMAINS = ['breakingthelines.com', 'thesetpieces.com'];
 const KNOWN_HARD_BOUNCED_EMAILS = [
   'show@stak.london',
   'arseblog@arseblog.com',
@@ -288,6 +289,31 @@ const COMPANY_TAGLINE_BUZZWORD_REGEX =
   /\b(?:news|scores|results|fixtures|transfers|live|breaking|official|opinion|betting|odds|watch|stream|streaming|noticias|resultados|directo|fichajes|en\s+vivo|apuestas)\b/gi;
 
 /**
+ * Returns true if domain matches a known parked domain or retired dead curated domain.
+ */
+function isKnownParkedOrRetiredDomain_(domain) {
+  const normalized = String(domain || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^www\./i, '')
+    .replace(/\.+$/, '');
+  if (!normalized) return false;
+  for (let i = 0; i < KNOWN_PARKED_DOMAINS.length; i++) {
+    const parked = KNOWN_PARKED_DOMAINS[i];
+    if (normalized === parked || normalized.endsWith('.' + parked)) {
+      return true;
+    }
+  }
+  for (let i = 0; i < RETIRED_CURATED_DOMAINS.length; i++) {
+    const retired = RETIRED_CURATED_DOMAINS[i];
+    if (normalized === retired || normalized.endsWith('.' + retired)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Returns true if domain matches a blocked direct football trivia competitor or governing union.
  */
 function isBlockedProspectDomain(domain) {
@@ -356,6 +382,30 @@ function hasStaleOutreachHubCopy_(subject, body) {
     STALE_OUTREACH_HUB_COPY_REGEX.test(String(subject || '')) ||
     STALE_OUTREACH_HUB_COPY_REGEX.test(String(body || ''))
   );
+}
+
+const PLAYMAKER_URL_IN_TEXT_REGEX = /https?:\/\/(?:www\.)?playmaker\.best[^\s"'<>)]*/gi;
+const LEGACY_UTM_MEDIUM_PARAM_REGEX = /([?&])utm_medium=outreach_email(?=[&#.,;)]|$)/gi;
+
+function hasLegacyOutreachUtmMedium_(body) {
+  const text = String(body || '');
+  const urls = text.match(PLAYMAKER_URL_IN_TEXT_REGEX);
+  if (!urls) return false;
+  for (let i = 0; i < urls.length; i++) {
+    LEGACY_UTM_MEDIUM_PARAM_REGEX.lastIndex = 0;
+    if (LEGACY_UTM_MEDIUM_PARAM_REGEX.test(urls[i])) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function rewriteLegacyOutreachUtmMedium_(body) {
+  const text = String(body || '');
+  return text.replace(PLAYMAKER_URL_IN_TEXT_REGEX, (url) => {
+    LEGACY_UTM_MEDIUM_PARAM_REGEX.lastIndex = 0;
+    return url.replace(LEGACY_UTM_MEDIUM_PARAM_REGEX, '$1utm_medium=' + OUTREACH_UTM_MEDIUM);
+  });
 }
 
 /**
@@ -4790,7 +4840,7 @@ function prospectAndAddDomain(rawDomain, langOrIsSpanish, startTimeMs) {
   const lang = resolveOutreachLanguage_(langOrIsSpanish);
   const domain = validateAndNormalizeDomain(rawDomain);
 
-  if (KNOWN_PARKED_DOMAINS.indexOf(domain) !== -1) {
+  if (isKnownParkedOrRetiredDomain_(domain)) {
     return { success: false, parked: true, domain: domain };
   }
   if (isBlockedProspectDomain(domain)) {
@@ -7758,6 +7808,34 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
           };
         }
 
+        const preSendBlockReason = getPreSendBlockReason_(
+          normalizedRecipient,
+          rowItem.company,
+          rowItem.website || rowItem.url || ''
+        );
+        if (preSendBlockReason) {
+          const sanitizedBlockNote = sanitizeCellValue(
+            `Skipped blocked recipient (${preSendBlockReason})`
+          );
+          try {
+            writeRowCellsBatched_(sheet, rowItem.rowIndex, [
+              { col: 1, value: 'SKIP' },
+              { col: 10, value: sanitizedBlockNote },
+            ]);
+          } catch (writeErr) {
+            invalidateOutreachTabSnapshot_(snapshot, snapshotTabName);
+            throw writeErr;
+          }
+          Logger.log(
+            `Blocked pre-send [${snapshotTabName || sheet.getName()}] row ${rowItem.rowIndex} (${rowItem.recipient}): ${preSendBlockReason}`
+          );
+          return {
+            proceed: false,
+            snapshotPatch: { status: 'SKIP', notes: sanitizedBlockNote },
+            result: { status: 'skipped', reason: 'blocked_pre_send', remainingQuota },
+          };
+        }
+
         if (context.hydrateBeforeSend && !rowItem.hydrated) {
           hydrateOutreachRowContent_(sheet, rowItem);
         }
@@ -9669,7 +9747,7 @@ function isBlockedPrimaryEmail(email) {
   const localPart = clean.slice(0, atIdx);
   const domain = clean.slice(atIdx + 1);
   if (BLOCKED_PRIMARY_EMAIL_PREFIXES.indexOf(localPart) !== -1) return true;
-  if (KNOWN_PARKED_DOMAINS.indexOf(domain) !== -1) return true;
+  if (isKnownParkedOrRetiredDomain_(domain)) return true;
   return !isValidProspectEmail(clean);
 }
 
@@ -9842,7 +9920,7 @@ function ingestVerifiedProspects(prospects, defaultIsSpanish) {
         continue;
       }
 
-      if (item.parked === true || KNOWN_PARKED_DOMAINS.indexOf(domain) !== -1) {
+      if (item.parked === true || isKnownParkedOrRetiredDomain_(domain)) {
         summary.rejectedInvalid++;
         summary.details.push({ domain: domain, status: 'rejected_parked' });
         continue;
@@ -10201,7 +10279,9 @@ function clearBounceCircuitBreakerCooldown(options) {
  * Persists single-run burst trips in Script Properties with a configurable cooldown window
  * and pauses sending across all entry points while tripped or in cooldown.
  */
-function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot) {
+function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot, options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const readOnly = Boolean(opts.readOnly);
   const spreadsheet = ss || (pipelineSnapshot && pipelineSnapshot.ss) || getTargetSpreadsheet();
   const maxBounceRatePct = getConfiguredIntProperty(
     BOUNCE_RATE_MAX_PCT_PROPERTY,
@@ -10254,7 +10334,7 @@ function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot) {
       if (Number.isFinite(parsedCooldownMs) && parsedCooldownMs > nowMs) {
         persistedCooldownUntilMs = parsedCooldownMs;
         persistedBurstCooldownActive = true;
-      } else if (props && typeof props.deleteProperty === 'function') {
+      } else if (!readOnly && props && typeof props.deleteProperty === 'function') {
         props.deleteProperty(BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY);
       }
     }
@@ -10354,13 +10434,15 @@ function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot) {
   if (runBurstTripped) {
     const newCooldownUntilMs = nowMs + cooldownHours * 60 * 60 * 1000;
     cooldownUntilIso = new Date(newCooldownUntilMs).toISOString();
-    try {
-      const props = PropertiesService.getScriptProperties();
-      if (props && typeof props.setProperty === 'function') {
-        props.setProperty(BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY, cooldownUntilIso);
+    if (!readOnly) {
+      try {
+        const props = PropertiesService.getScriptProperties();
+        if (props && typeof props.setProperty === 'function') {
+          props.setProperty(BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY, cooldownUntilIso);
+        }
+      } catch (err) {
+        Logger.log('Warning: could not persist bounce breaker cooldown: ' + err);
       }
-    } catch (err) {
-      Logger.log('Warning: could not persist bounce breaker cooldown: ' + err);
     }
   }
 
@@ -13345,10 +13427,13 @@ function reconcileLiveOutreachSheets(options) {
       fallbackQueueRefresh: summarizeFallbackQueueResult_(fallbackRaw, !dryRun),
     };
 
+    const circuitBreaker = evaluateBounceCircuitBreaker(ss, 0, null, { readOnly: true });
+
     return {
       dryRun: dryRun,
       stepOrder: stepOrder,
       steps: steps,
+      circuitBreaker: circuitBreaker,
     };
   };
 
@@ -13525,6 +13610,7 @@ function doPost(e) {
           dryRun: res.dryRun,
           stepOrder: res.stepOrder,
           steps: res.steps,
+          circuitBreaker: res.circuitBreaker,
           result: res.steps,
         })
       ).setMimeType(ContentService.MimeType.JSON);
@@ -13545,6 +13631,20 @@ function doPost(e) {
       ).setMimeType(ContentService.MimeType.JSON);
     }
 
+    if (action === 'bounce_circuit_breaker_status') {
+      const circuitBreaker = evaluateBounceCircuitBreaker(getTargetSpreadsheet(), 0, null, {
+        readOnly: true,
+      });
+      return ContentService.createTextOutput(
+        JSON.stringify({
+          status: 'ok',
+          action: 'bounce_circuit_breaker_status',
+          circuitBreaker: circuitBreaker,
+          result: circuitBreaker,
+        })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
     if (action === 'clear_bounce_circuit_breaker') {
       const res = clearBounceCircuitBreakerCooldown({ showAlert: false });
       return ContentService.createTextOutput(
@@ -13554,6 +13654,13 @@ function doPost(e) {
           result: res,
         })
       ).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (action === 'get_outreach_health') {
+      const health = getOutreachHealthSnapshot_();
+      return ContentService.createTextOutput(JSON.stringify(health)).setMimeType(
+        ContentService.MimeType.JSON
+      );
     }
 
     return dispatchGetAction(action);
@@ -13572,6 +13679,173 @@ function doPost(e) {
       JSON.stringify({ status: 'error', message: err.message })
     ).setMimeType(ContentService.MimeType.JSON);
   }
+}
+
+/**
+ * Multi-layer pre-send blocklist gate: checks primary email hygiene, recipient domain,
+ * website/company domain, and consumer-freemail brand-domain bypasses (e.g. footygrid@outlook.com).
+ * Returns a non-empty reason string if sending must be blocked, or '' if allowed.
+ */
+function getPreSendBlockReason_(recipientEmail, company, website) {
+  const email = String(recipientEmail || '')
+    .trim()
+    .toLowerCase();
+  if (!email) return 'empty_email';
+
+  if (typeof STRICT_EMAIL_SYNTAX_REGEX !== 'undefined' && !STRICT_EMAIL_SYNTAX_REGEX.test(email)) {
+    return 'invalid_email_syntax';
+  }
+  if (
+    typeof KNOWN_HARD_BOUNCED_EMAILS !== 'undefined' &&
+    KNOWN_HARD_BOUNCED_EMAILS.indexOf(email) !== -1
+  ) {
+    return 'blocked_hard_bounced_email';
+  }
+
+  const atIdx = email.lastIndexOf('@');
+  const localPart = atIdx > 0 ? email.slice(0, atIdx) : '';
+  const emailDomain = atIdx > 0 ? email.slice(atIdx + 1) : '';
+  if (!emailDomain) return 'invalid_email_domain';
+
+  if (
+    typeof BLOCKED_PRIMARY_EMAIL_PREFIXES !== 'undefined' &&
+    BLOCKED_PRIMARY_EMAIL_PREFIXES.indexOf(localPart) !== -1
+  ) {
+    return 'blocked_primary_email';
+  }
+  if (
+    typeof KNOWN_PARKED_DOMAINS !== 'undefined' &&
+    KNOWN_PARKED_DOMAINS.indexOf(emailDomain) !== -1
+  ) {
+    return 'blocked_parked_domain:' + emailDomain;
+  }
+
+  if (typeof isBlockedProspectDomain === 'function' && isBlockedProspectDomain(emailDomain)) {
+    return 'blocked_recipient_domain:' + emailDomain;
+  }
+
+  const websiteHost = extractDomainForAttributionSlug_('', website);
+  if (
+    websiteHost &&
+    typeof isBlockedProspectDomain === 'function' &&
+    isBlockedProspectDomain(websiteHost)
+  ) {
+    return 'blocked_website_domain:' + websiteHost;
+  }
+
+  const isFreemail =
+    typeof FREEMAIL_DOMAINS !== 'undefined' && FREEMAIL_DOMAINS.indexOf(emailDomain) !== -1;
+  if (
+    isFreemail &&
+    typeof BLOCKED_COMPETITOR_AND_INSTITUTIONAL_DOMAINS !== 'undefined' &&
+    typeof stripDomainTld_ === 'function'
+  ) {
+    const cleanLocal = localPart.replace(/[^a-z0-9]/g, '');
+    const cleanCompany = String(company || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
+    for (let i = 0; i < BLOCKED_COMPETITOR_AND_INSTITUTIONAL_DOMAINS.length; i++) {
+      const blockedBase = stripDomainTld_(BLOCKED_COMPETITOR_AND_INSTITUTIONAL_DOMAINS[i]).replace(
+        /[^a-z0-9]/g,
+        ''
+      );
+      if (blockedBase.length < 4) continue;
+      if (
+        (cleanLocal && cleanLocal === blockedBase) ||
+        (cleanCompany && cleanCompany === blockedBase)
+      ) {
+        return 'blocked_freemail_competitor_brand:' + blockedBase;
+      }
+    }
+  }
+
+  return '';
+}
+
+/**
+ * Returns an operational health snapshot for the Outreach Apps Script:
+ * bounce circuit breaker state, MailApp remaining quota, per-tab status counts, and triggers.
+ */
+function getOutreachHealthSnapshot_() {
+  const ss = getTargetSpreadsheet();
+  const props = PropertiesService.getScriptProperties();
+  const circuitBreaker = evaluateBounceCircuitBreaker(ss, 0);
+  const remainingDailyQuota =
+    typeof MailApp !== 'undefined' &&
+    MailApp &&
+    typeof MailApp.getRemainingDailyQuota === 'function'
+      ? MailApp.getRemainingDailyQuota()
+      : null;
+
+  const tabCounts = {};
+  for (let i = 0; i < ALL_OUTREACH_TABS.length; i++) {
+    const tabName = ALL_OUTREACH_TABS[i];
+    const sh = ss ? ss.getSheetByName(tabName) : null;
+    if (!sh) {
+      tabCounts[tabName] = { exists: false };
+      continue;
+    }
+    const lastRow = sh.getLastRow();
+    const counts = {
+      totalRows: Math.max(0, lastRow - 1),
+      READY: 0,
+      SENT: 0,
+      BOUNCED: 0,
+      SKIP: 0,
+      REPLIED: 0,
+      OTHER: 0,
+    };
+    if (lastRow > 1) {
+      const statuses = sh.getRange(2, 1, lastRow - 1, 1).getValues();
+      for (let r = 0; r < statuses.length; r++) {
+        const st = String(statuses[r][0] || '')
+          .trim()
+          .toUpperCase();
+        if (!st) continue;
+        if (Object.prototype.hasOwnProperty.call(counts, st)) {
+          counts[st]++;
+        } else {
+          counts.OTHER++;
+        }
+      }
+    }
+    tabCounts[tabName] = counts;
+  }
+
+  const triggerHandlers = [];
+  if (
+    typeof ScriptApp !== 'undefined' &&
+    ScriptApp &&
+    typeof ScriptApp.getProjectTriggers === 'function'
+  ) {
+    const triggers = ScriptApp.getProjectTriggers();
+    for (let i = 0; i < triggers.length; i++) {
+      if (triggers[i] && typeof triggers[i].getHandlerFunction === 'function') {
+        triggerHandlers.push(triggers[i].getHandlerFunction());
+      }
+    }
+  }
+
+  return {
+    status: 'ok',
+    ok: true,
+    action: 'get_outreach_health',
+    timestamp: new Date().toISOString(),
+    remainingDailyQuota: remainingDailyQuota,
+    autoSendEnabled:
+      String((props && props.getProperty(AUTO_SEND_ENABLED_PROPERTY)) || '').toLowerCase() ===
+      'true',
+    followupEnabled:
+      String((props && props.getProperty(FOLLOWUP_ENABLED_PROPERTY)) || '').toLowerCase() ===
+      'true',
+    circuitBreaker: circuitBreaker,
+    tabCounts: tabCounts,
+    triggers: {
+      count: triggerHandlers.length,
+      handlers: triggerHandlers,
+    },
+  };
 }
 
 /**
@@ -13830,6 +14104,22 @@ function isCleanupOffTopicDomain_(domain) {
   return false;
 }
 
+function findBlockedCleanupDomainMatch_(domain, brandDomain) {
+  const candidates = [];
+  if (domain) candidates.push(domain);
+  if (brandDomain && brandDomain !== domain) candidates.push(brandDomain);
+  for (let i = 0; i < candidates.length; i++) {
+    const candidate = candidates[i];
+    if (isCleanupOffTopicDomain_(candidate)) {
+      return { domain: candidate, reason: 'off_topic_domain' };
+    }
+    if (isBlockedProspectDomain(candidate) || isKnownParkedOrRetiredDomain_(candidate)) {
+      return { domain: candidate, reason: 'blocked_competitor_or_institution' };
+    }
+  }
+  return null;
+}
+
 function fallbackUrlHasDedicatedContactOrSocial_(fallbackUrl, fallbackChannel) {
   const rawUrl = String(fallbackUrl || '').trim();
   const rawChannel = String(fallbackChannel || '').trim();
@@ -13965,22 +14255,15 @@ function cleanupDirtyProspectRows(options) {
 
         const domain = extractDomainForAttributionSlug_(email, fallbackUrl);
         const brandDomain = extractNonFreemailBrandDomain_(email, fallbackUrl);
-        if (
-          domain &&
-          (isBlockedProspectDomain(domain) ||
-            KNOWN_PARKED_DOMAINS.indexOf(domain) !== -1 ||
-            isCleanupOffTopicDomain_(domain))
-        ) {
-          const reason = isCleanupOffTopicDomain_(domain)
-            ? 'off_topic_domain'
-            : 'blocked_competitor_or_institution';
+        const blockedMatch = findBlockedCleanupDomainMatch_(domain, brandDomain);
+        if (blockedMatch) {
           report.removed.push({
             tab: tabName,
             rowIndex: rowIndex,
             status: status,
-            domain: domain,
+            domain: blockedMatch.domain,
             company: company.replace(/\s+/g, ' ').trim(),
-            reason: reason,
+            reason: blockedMatch.reason,
           });
           rowsToDelete.push(rowIndex);
           continue;
@@ -14115,7 +14398,13 @@ function cleanupDirtyProspectRows(options) {
           continue;
         }
 
-        if (status === 'READY' && hasStaleOutreachHubCopy_(subject, body)) {
+        const hasStaleHubCopy = hasStaleOutreachHubCopy_(subject, body);
+        const hasLegacyUtm = hasLegacyOutreachUtmMedium_(body);
+
+        if (
+          (status === 'READY' && hasStaleHubCopy) ||
+          (status === 'PENDING_REVIEW' && hasStaleHubCopy && hasLegacyUtm)
+        ) {
           const cleanCompany = company.trim();
           const category = resolveCategoryFromKey(
             '',
@@ -14129,9 +14418,12 @@ function cleanupDirtyProspectRows(options) {
             categoryKey: category.key,
             language: tabLang,
           });
-          const updatedNotes = notes
-            ? notes + ' | Refreshed stale hub copy (hygiene cleanup)'
+          const noteSuffix = hasLegacyUtm
+            ? 'Refreshed stale hub copy & standardized utm_medium to ' +
+              OUTREACH_UTM_MEDIUM +
+              ' (hygiene cleanup)'
             : 'Refreshed stale hub copy (hygiene cleanup)';
+          const updatedNotes = notes ? notes + ' | ' + noteSuffix : noteSuffix;
 
           report.repaired.push({
             tab: tabName,
@@ -14152,6 +14444,34 @@ function cleanupDirtyProspectRows(options) {
             );
           }
           continue;
+        }
+
+        if ((status === 'READY' || status === 'PENDING_REVIEW') && hasLegacyUtm) {
+          const updatedBody = rewriteLegacyOutreachUtmMedium_(body);
+          if (updatedBody !== body) {
+            const noteSuffix =
+              'Standardized utm_medium to ' + OUTREACH_UTM_MEDIUM + ' (hygiene cleanup)';
+            const updatedNotes = notes ? notes + ' | ' + noteSuffix : noteSuffix;
+
+            report.repaired.push({
+              tab: tabName,
+              rowIndex: rowIndex,
+              status: status,
+              domain: brandDomain || domain,
+              oldCompany: company,
+              newCompany: company.trim(),
+              newSubject: subject,
+              reason: 'legacy_utm_medium',
+            });
+
+            if (!dryRun) {
+              pendingCellUpdates.push(
+                { rowIndex: rowIndex, col: colBody, value: sanitizeCellValue(updatedBody) },
+                { rowIndex: rowIndex, col: colNotes, value: sanitizeCellValue(updatedNotes) }
+              );
+            }
+            continue;
+          }
         }
 
         report.unchanged++;

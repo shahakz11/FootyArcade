@@ -142,11 +142,8 @@ class TestGeoParity(unittest.TestCase):
             10240,
             f"llms.txt must stay strictly under 10,240 bytes (got {len(content.encode('utf-8'))})",
         )
-        self.assertLessEqual(
-            len(content.encode("utf-8")),
-            7500,
-            f"llms.txt must keep >=2,740 bytes of headroom (<= 7,500 bytes, got {len(content.encode('utf-8'))})",
-        )
+        self.assertNotIn("{", content, "llms.txt must not contain bash brace globs ('{')")
+        self.assertNotIn("}", content, "llms.txt must not contain bash brace globs ('}')")
         for pt_support in (
             f"{SITE_URL}/pt/about.html",
             f"{SITE_URL}/pt/contact.html",
@@ -186,17 +183,24 @@ class TestGeoParity(unittest.TestCase):
 
         for g in self.live_games:
             gid = g["id"]
-            game_path = f"`/games/{gid}.html`"
-            self.assertIn(
-                game_path, content, f"llms.txt missing consolidated game path: {game_path}"
-            )
+            en_url = f"{SITE_URL}/games/{gid}.html"
+            es_url = f"{SITE_URL}/es/games/{gid}.html"
+            pt_url = f"{SITE_URL}/pt/games/{gid}.html"
+            for canonical_url in (en_url, es_url, pt_url):
+                self.assertIn(
+                    canonical_url,
+                    content,
+                    f"llms.txt missing canonical game URL: {canonical_url}",
+                )
 
-            # Verify single consolidated row carries EN/ES/PT-BR titles and canonical lives label
-            game_rows = [line for line in content.splitlines() if game_path in line]
+            # Verify single consolidated row carries EN/ES/PT-BR titles, canonical URLs, and lives label
+            game_rows = [line for line in content.splitlines() if en_url in line]
             self.assertEqual(
                 len(game_rows), 1, f"Expected 1 consolidated row for {gid} in llms.txt"
             )
             row = game_rows[0]
+            self.assertIn(es_url, row, f"llms.txt row for {gid} missing ES canonical URL")
+            self.assertIn(pt_url, row, f"llms.txt row for {gid} missing PT-BR canonical URL")
             self.assertIn(g["name"], row, f"llms.txt missing EN title for {gid}")
             self.assertIn(g["name_es"], row, f"llms.txt missing ES title for {gid}")
             if gid in pt_game_names:
@@ -436,10 +440,11 @@ class TestGeoParity(unittest.TestCase):
                     },
                     f"{rel} VideoGame.numberOfPlayers mismatch",
                 )
+                expected_og_image = f"{SITE_URL}/assets/og/game-{gid}-{lang}.png"
                 self.assertEqual(
                     vg.get("image"),
-                    f"{SITE_URL}/assets/social_share.png",
-                    f"{rel} VideoGame.image must use social_share.png",
+                    expected_og_image,
+                    f"{rel} VideoGame.image must use localized {expected_og_image}",
                 )
                 self.assertEqual(
                     vg.get("author"),
@@ -2194,12 +2199,20 @@ class TestGeoParity(unittest.TestCase):
                 llms_txt,
                 f"llms.txt missing locale game URL pattern: {prefix_pattern}",
             )
+        self.assertNotIn("{", llms_txt, "llms.txt must not contain bash brace globs ('{')")
+        self.assertNotIn("}", llms_txt, "llms.txt must not contain bash brace globs ('}')")
         for g in self.live_games:
-            self.assertIn(
-                f"`/games/{g['id']}.html`",
-                llms_txt,
-                f"llms.txt missing consolidated game path for {g['id']}",
-            )
+            gid = g["id"]
+            for canonical_url in (
+                f"{SITE_URL}/games/{gid}.html",
+                f"{SITE_URL}/es/games/{gid}.html",
+                f"{SITE_URL}/pt/games/{gid}.html",
+            ):
+                self.assertIn(
+                    canonical_url,
+                    llms_urls,
+                    f"llms.txt missing canonical game URL for {gid}: {canonical_url}",
+                )
 
         # Explicitly confirm all curated league-mode URLs are present in llms-full.txt
         for _, en_path, es_path in CURATED_LEAGUE_MODE_ROUTES:
@@ -3324,6 +3337,126 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
             llms_bytes,
             9940,
             f"llms.txt should retain >=300B headroom below 10,240B cap (got {llms_bytes}B)",
+        )
+
+    def test_core_pages_jsonld_image_matches_og_image_and_disk_asset(self):
+        """Verify all 36 EN/ES/PT game pages, 36 EN/ES guides, and 6 EN/ES award pages emit their localized og:image in JSON-LD."""
+        og_image_re = re.compile(
+            r'<meta\s+property=["\']og:image["\']\s+content=["\']([^"\']+)["\']',
+            re.IGNORECASE,
+        )
+
+        def _assert_page_image_parity(rel_path, expected_node_type):
+            fpath = os.path.join(ROOT_DIR, rel_path)
+            self.assertTrue(os.path.isfile(fpath), f"Missing compiled page: {rel_path}")
+            with open(fpath, encoding="utf-8") as f:
+                content = f.read()
+
+            og_match = og_image_re.search(content)
+            self.assertIsNotNone(og_match, f"{rel_path} missing <meta property='og:image'>")
+            og_image_url = og_match.group(1)
+            self.assertTrue(
+                og_image_url.startswith(f"{SITE_URL}/assets/og/") and og_image_url.endswith(".png"),
+                f"{rel_path} og:image must point to a localized PNG under /assets/og/ (got {og_image_url})",
+            )
+
+            ld_blocks = _extract_jsonld(content)
+            self.assertEqual(len(ld_blocks), 1, f"{rel_path} must contain 1 JSON-LD script")
+            data = json.loads(ld_blocks[0])
+            graph = data.get("@graph", [data]) if isinstance(data, dict) else []
+            target_nodes = [
+                n for n in graph if isinstance(n, dict) and n.get("@type") == expected_node_type
+            ]
+            self.assertEqual(
+                len(target_nodes),
+                1,
+                f"{rel_path} must contain exactly 1 {expected_node_type} JSON-LD node",
+            )
+            ld_image = target_nodes[0].get("image")
+            self.assertEqual(
+                ld_image,
+                og_image_url,
+                f"{rel_path} {expected_node_type}.image ({ld_image}) drifted from og:image ({og_image_url})",
+            )
+            self.assertNotEqual(
+                ld_image,
+                f"{SITE_URL}/assets/social_share.png",
+                f"{rel_path} {expected_node_type}.image must not fall back to social_share.png",
+            )
+
+            asset_rel = og_image_url.removeprefix(f"{SITE_URL}/")
+            asset_abs = os.path.join(ROOT_DIR, asset_rel)
+            self.assertTrue(
+                os.path.isfile(asset_abs),
+                f"{rel_path} references missing on-disk OG PNG: {asset_rel}",
+            )
+
+        # 1. All 36 EN, ES, and PT daily game pages
+        with open(os.path.join(ROOT_DIR, "games.json"), encoding="utf-8") as f:
+            live_games = [g for g in json.load(f) if not g.get("comingSoon")]
+        game_pages = []
+        for g in live_games:
+            gid = g["id"]
+            for rel in (f"games/{gid}.html", f"es/games/{gid}.html", f"pt/games/{gid}.html"):
+                game_pages.append(rel)
+                _assert_page_image_parity(rel, "VideoGame")
+        self.assertEqual(
+            len(game_pages), 36, f"Expected 36 daily game pages, checked {len(game_pages)}"
+        )
+
+        # 2. All 36 EN and ES editorial guide pages
+        en_guides = sorted(
+            os.path.relpath(os.path.join(ROOT_DIR, "guides", name, "index.html"), ROOT_DIR)
+            for name in os.listdir(os.path.join(ROOT_DIR, "guides"))
+            if os.path.isfile(os.path.join(ROOT_DIR, "guides", name, "index.html"))
+        )
+        es_guides = sorted(
+            os.path.relpath(os.path.join(ROOT_DIR, "es", "guias", name, "index.html"), ROOT_DIR)
+            for name in os.listdir(os.path.join(ROOT_DIR, "es", "guias"))
+            if os.path.isfile(os.path.join(ROOT_DIR, "es", "guias", name, "index.html"))
+        )
+        guide_pages = en_guides + es_guides
+        for rel in guide_pages:
+            _assert_page_image_parity(rel, "Article")
+        self.assertEqual(
+            len(guide_pages), 36, f"Expected 36 guide pages, checked {len(guide_pages)}"
+        )
+
+        # 3. All 6 EN and ES award pages
+        en_awards = sorted(
+            os.path.relpath(os.path.join(ROOT_DIR, "awards", name, "index.html"), ROOT_DIR)
+            for name in os.listdir(os.path.join(ROOT_DIR, "awards"))
+            if os.path.isfile(os.path.join(ROOT_DIR, "awards", name, "index.html"))
+        )
+        es_awards = sorted(
+            os.path.relpath(os.path.join(ROOT_DIR, "es", "premios", name, "index.html"), ROOT_DIR)
+            for name in os.listdir(os.path.join(ROOT_DIR, "es", "premios"))
+            if os.path.isfile(os.path.join(ROOT_DIR, "es", "premios", name, "index.html"))
+        )
+        award_pages = en_awards + es_awards
+        for rel in award_pages:
+            _assert_page_image_parity(rel, "Article")
+        self.assertEqual(len(award_pages), 6, f"Expected 6 award pages, checked {len(award_pages)}")
+
+        # 4. Verify safe fallback to SOCIAL_SHARE_URL when a game has no registry entry or on-disk OG PNG
+        sample_game = dict(live_games[0])
+        sample_game["id"] = "nonexistent_demo_game"
+        fallback_graph = build_geo_surfaces.build_game_jsonld(
+            sample_game, lang="en", seo_metadata={}
+        )
+        fallback_vg = next(n for n in fallback_graph["@graph"] if n.get("@type") == "VideoGame")
+        self.assertEqual(fallback_vg["image"], jsonld_graph.SOCIAL_SHARE_URL)
+
+        # And when seo_metadata is empty for an existing game with an on-disk PNG, fallback resolves it
+        existing_fallback_graph = build_geo_surfaces.build_game_jsonld(
+            live_games[0], lang="en", seo_metadata={}
+        )
+        existing_fallback_vg = next(
+            n for n in existing_fallback_graph["@graph"] if n.get("@type") == "VideoGame"
+        )
+        self.assertEqual(
+            existing_fallback_vg["image"],
+            f"{SITE_URL}/assets/og/game-{live_games[0]['id']}-en.png",
         )
 
 

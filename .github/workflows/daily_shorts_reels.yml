@@ -54,13 +54,14 @@ on:
         default: false
         type: boolean
       trigger_source:
-        description: 'Trigger source (manual or cronjob_org)'
+        description: 'Trigger source (manual, cronjob_org, or cloudflare_ops_cron)'
         required: false
         default: 'manual'
         type: choice
         options:
           - manual
           - cronjob_org
+          - cloudflare_ops_cron
 
 permissions:
   contents: read
