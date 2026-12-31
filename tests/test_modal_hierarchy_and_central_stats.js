@@ -349,16 +349,34 @@ function createModalEnv({
     isRestore: true,
   });
 
+  const emojiPreview = env.doc.getElementById('modal-emoji-preview');
   const actionZone = env.doc.getElementById('fa-modal-action-zone');
   const progressEl = env.doc.getElementById('fa-modal-daily-progress');
   const ctaWrap = env.doc.getElementById('fa-modal-next-game-wrap');
   const shareRow = env.doc.getElementById('modal-action-buttons');
   const benchEl = env.doc.getElementById('modal-community-benchmark');
   const gifEl = env.doc.getElementById('modal-gif-container');
+  const secondaryDrawer = env.doc.getElementById('fa-modal-secondary-drawer');
+  const secondaryBody = env.doc.getElementById('fa-modal-secondary-body');
+  const nameWrap = env.doc.getElementById('fa-challenge-name-wrap');
+  const bitWrapper = env.doc.getElementById('bit-wrapper');
+  const ocEl = env.doc.getElementById('fa-modal-open-challenge');
   const lbEl = env.doc.getElementById('fa-modal-daily-lb');
   const closeRow = env.doc.getElementById('fa-modal-close-row');
 
+  assert.ok(emojiPreview, 'Expected #modal-emoji-preview to be created');
   assert.ok(actionZone, 'Expected #fa-modal-action-zone to be created');
+  assert.ok(secondaryDrawer, 'Expected #fa-modal-secondary-drawer to be created');
+  assert.strictEqual(
+    secondaryDrawer.tagName,
+    'DETAILS',
+    '#fa-modal-secondary-drawer must be a native <details> element'
+  );
+  assert.strictEqual(
+    Boolean(secondaryDrawer.open),
+    false,
+    '#fa-modal-secondary-drawer must default to collapsed when no active open challenge exists'
+  );
   assert.strictEqual(
     actionZone.getAttribute('aria-label'),
     'Daily progress and next puzzle',
@@ -381,34 +399,69 @@ function createModalEnv({
   );
   assert.strictEqual(
     actionZone.children[0].id,
-    ctaWrap.id,
-    'CTA wrap must be first inside #fa-modal-action-zone'
+    shareRow.id,
+    'Share action row must be first inside #fa-modal-action-zone'
   );
   assert.strictEqual(
     actionZone.children[1].id,
-    shareRow.id,
-    'Share action row must follow CTA inside #fa-modal-action-zone'
+    ctaWrap.id,
+    'CTA wrap must follow share actions inside #fa-modal-action-zone'
   );
   assert.strictEqual(
     actionZone.children[2].id,
     progressEl.id,
-    'Progress bar must follow share actions inside #fa-modal-action-zone'
+    'Progress bar must follow CTA wrap inside #fa-modal-action-zone'
   );
 
   const ids = env.modalCard.children.map((c) => c.id);
   const idxStats = ids.indexOf('modal-stats-box');
+  const idxEmoji = ids.indexOf('modal-emoji-preview');
   const idxAction = ids.indexOf('fa-modal-action-zone');
   const idxBench = ids.indexOf('modal-community-benchmark');
   const idxGif = ids.indexOf('modal-gif-container');
-  const idxLb = ids.indexOf('fa-modal-daily-lb');
+  const idxDrawer = ids.indexOf('fa-modal-secondary-drawer');
   const idxClose = ids.indexOf('fa-modal-close-row');
 
-  assert.strictEqual(idxAction, idxStats + 1, 'Action zone must sit directly after statsBox');
+  assert.strictEqual(
+    idxEmoji,
+    idxStats + 1,
+    '#modal-emoji-preview must sit directly after statsBox'
+  );
+  assert.strictEqual(
+    idxAction,
+    idxEmoji + 1,
+    'Action zone must sit directly after #modal-emoji-preview'
+  );
   assert.ok(benchEl && idxBench > idxAction, 'Benchmark must sit below action zone');
   assert.ok(gifEl && idxGif > idxAction, 'Static GIF container must relocate below action zone');
-  assert.ok(lbEl && idxLb > idxAction, 'Daily leaderboard must sit below action zone');
-  assert.ok(closeRow && idxClose > idxBench && idxClose > idxLb, 'Close row stays at bottom');
-  console.log('✓ 1. Action zone pairs progress + CTA directly after stats, above async sections');
+  assert.ok(idxDrawer > idxAction, 'Secondary drawer must sit below action zone');
+  assert.strictEqual(
+    nameWrap.parentElement,
+    secondaryBody,
+    '#fa-challenge-name-wrap must live inside #fa-modal-secondary-drawer'
+  );
+  assert.strictEqual(
+    bitWrapper.parentElement,
+    secondaryBody,
+    '#bit-wrapper must live inside #fa-modal-secondary-drawer'
+  );
+  assert.strictEqual(
+    ocEl.parentElement,
+    secondaryBody,
+    '#fa-modal-open-challenge must live inside #fa-modal-secondary-drawer'
+  );
+  assert.strictEqual(
+    lbEl.parentElement,
+    secondaryBody,
+    '#fa-modal-daily-lb must live inside #fa-modal-secondary-drawer'
+  );
+  assert.ok(
+    closeRow && closeRow.parentElement === env.modalCard && idxClose > idxDrawer,
+    'Close row stays at bottom outside #fa-modal-secondary-drawer'
+  );
+  console.log(
+    '✓ 1. Share card precedes action zone directly after stats, with secondary widgets inside drawer'
+  );
 }
 
 // ── 2. Action zone sits directly after statsBox, above #modal-rarity-row & ES aria-label ──
@@ -438,23 +491,32 @@ function createModalEnv({
 
   const ids = env.modalCard.children.map((c) => c.id);
   const idxStats = ids.indexOf('modal-stats-box');
+  const idxEmoji = ids.indexOf('modal-emoji-preview');
   const idxAction = ids.indexOf('fa-modal-action-zone');
-  const idxArcade = ids.indexOf('modal-arcade-streak-row');
   const idxRarity = ids.indexOf('modal-rarity-row');
   const idxBench = ids.indexOf('modal-community-benchmark');
   const idxGif = ids.indexOf('modal-gif-container');
+  const idxDrawer = ids.indexOf('fa-modal-secondary-drawer');
+  const arcadeRow = env.doc.getElementById('modal-arcade-streak-row');
+  const secondaryBody = env.doc.getElementById('fa-modal-secondary-body');
+  assert.strictEqual(
+    idxEmoji,
+    idxStats + 1,
+    '#modal-emoji-preview must sit directly after statsBox even when #modal-rarity-row is visible'
+  );
   assert.strictEqual(
     idxAction,
-    idxStats + 1,
-    '#fa-modal-action-zone must sit directly after statsBox even when #modal-rarity-row is visible'
+    idxEmoji + 1,
+    '#fa-modal-action-zone must sit directly after #modal-emoji-preview'
+  );
+  assert.strictEqual(
+    arcadeRow.parentElement,
+    secondaryBody,
+    '#modal-arcade-streak-row must live inside #fa-modal-secondary-drawer'
   );
   assert.ok(
-    idxArcade > idxAction && idxArcade < idxRarity,
-    '#modal-arcade-streak-row must sit below #fa-modal-action-zone and above #modal-rarity-row'
-  );
-  assert.ok(
-    idxRarity > idxAction && idxRarity < idxBench && idxBench < idxGif,
-    '#modal-rarity-row must sit below #fa-modal-action-zone and strictly above benchmark and GIF'
+    idxRarity > idxAction && idxRarity < idxBench && idxBench < idxGif && idxGif < idxDrawer,
+    '#modal-rarity-row must sit below #fa-modal-action-zone and above benchmark, GIF, and secondary drawer'
   );
   assert.strictEqual(
     env.doc.getElementById('fa-modal-action-zone').getAttribute('aria-label'),
@@ -627,10 +689,14 @@ function createModalEnv({
 
     const ids = env.modalCard.children.map((c) => c.id);
     const idxStats = ids.indexOf('modal-stats-box');
+    const idxEmoji = ids.indexOf('modal-emoji-preview');
     const idxAction = ids.indexOf('fa-modal-action-zone');
     const idxBench = ids.indexOf('modal-community-benchmark');
     const idxClose = ids.indexOf('fa-modal-close-row');
-    assert.ok(idxAction === idxStats + 1, 'Action zone sits directly after stats in club_connect');
+    assert.ok(
+      idxEmoji === idxStats + 1 && idxAction === idxEmoji + 1,
+      'Share card and action zone sit directly after stats in club_connect'
+    );
     assert.ok(
       idxBench > idxAction && idxBench < idxClose,
       'Benchmark must render below stats/action-zone and above #fa-modal-close-row'
@@ -767,18 +833,32 @@ function createModalEnv({
 
       const ids = env.modalCard.children.map((c) => c.id);
       const idxStats = ids.indexOf('modal-stats-box');
+      const idxEmoji = ids.indexOf('modal-emoji-preview');
       const idxAction = ids.indexOf('fa-modal-action-zone');
-      const idxArcade = ids.indexOf('modal-arcade-streak-row');
       const idxRarity = ids.indexOf('modal-rarity-row');
       const idxBench = ids.indexOf('modal-community-benchmark');
       const idxGif = ids.indexOf('modal-gif-container');
-      assert.strictEqual(idxAction, idxStats + 1, `${gameId} (${lang}) action zone after statsBox`);
+      const idxDrawer = ids.indexOf('fa-modal-secondary-drawer');
+      const arcadeRow = env.doc.getElementById('modal-arcade-streak-row');
+      const secondaryBody = env.doc.getElementById('fa-modal-secondary-body');
+      assert.strictEqual(idxEmoji, idxStats + 1, `${gameId} (${lang}) share card after statsBox`);
+      assert.strictEqual(
+        idxAction,
+        idxEmoji + 1,
+        `${gameId} (${lang}) action zone after #modal-emoji-preview`
+      );
+      assert.strictEqual(
+        arcadeRow.parentElement,
+        secondaryBody,
+        `${gameId} (${lang}) #modal-arcade-streak-row inside #fa-modal-secondary-drawer`
+      );
       assert.ok(
-        idxStats < idxAction &&
-          idxAction < idxArcade &&
-          idxArcade < idxRarity &&
+        idxStats < idxEmoji &&
+          idxEmoji < idxAction &&
+          idxAction < idxRarity &&
           idxRarity < idxBench &&
-          idxBench < idxGif,
+          idxBench < idxGif &&
+          idxGif < idxDrawer,
         `${gameId} (${lang}) strict order violated: ${ids.join(' -> ')}`
       );
 
@@ -916,15 +996,21 @@ function createModalEnv({
 
   const ids = env.modalCard.children.map((c) => c.id);
   const idxAction = ids.indexOf('fa-modal-action-zone');
-  const idxArcade = ids.indexOf('modal-arcade-streak-row');
-  assert.ok(idxAction !== -1 && idxArcade !== -1 && idxAction < idxArcade);
+  const idxDrawer = ids.indexOf('fa-modal-secondary-drawer');
+  assert.ok(idxAction !== -1 && idxDrawer !== -1 && idxAction < idxDrawer);
   const arcadeRow = env.doc.getElementById('modal-arcade-streak-row');
+  const secondaryBody = env.doc.getElementById('fa-modal-secondary-body');
+  assert.strictEqual(
+    arcadeRow.parentElement,
+    secondaryBody,
+    '#modal-arcade-streak-row must live inside #fa-modal-secondary-drawer'
+  );
   assert.ok(
     arcadeRow.innerHTML.includes('id="modal-arcade-repair-strip"'),
     '#modal-arcade-repair-strip must render inside #modal-arcade-streak-row'
   );
   console.log(
-    '✓ 8. Compact repair strip anchors inside #modal-arcade-streak-row below #fa-modal-action-zone'
+    '✓ 8. Compact repair strip anchors inside #modal-arcade-streak-row in #fa-modal-secondary-drawer'
   );
 }
 
