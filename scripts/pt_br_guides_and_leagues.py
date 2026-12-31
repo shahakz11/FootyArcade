@@ -553,21 +553,23 @@ def render_pt_leagues_index(hubs_mod, games, records_by_league, date_modified=No
         for name, desc, href, col, tag in latam_cards
     )
 
-    # Group all 95 PT-BR flagship league-mode pages by competition
+    # Group all PT-BR flagship league-mode pages by competition
     league_sections = []
     itemlist_items = [(n, f"{SITE_URL}{h}") for n, _, h, _, _ in latam_cards]
+    seen_itemlist_urls = {url for _, url in itemlist_items}
     for league_slug in build_league_mode_pages.FLAGSHIP_LEAGUES:
         lmeta = build_league_mode_pages.LEAGUE_META[league_slug]
         lname = lmeta["name_pt"]
+        hub_href = lmeta["hub_pt"]
+        hub_url = f"{SITE_URL}{hub_href}"
+        if hub_url not in seen_itemlist_urls:
+            itemlist_items.append((lname, hub_url))
+            seen_itemlist_urls.add(hub_url)
         entries = [
             e
             for e in build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS
             if e["league_slug"] == league_slug
         ]
-        if entries:
-            itemlist_items.append(
-                (f"{lname} · Top Transferências", f"{SITE_URL}{entries[0]['pt_path']}")
-            )
         pills = "\n".join(
             f'                        <a href="{e["pt_path"]}" class="inline-flex items-center min-h-[40px] px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 hover:border-accent/50 hover:text-accent text-xs font-mono transition-colors">{_esc(build_league_mode_pages.PROMOTED_MODES_BY_ID[e["game_id"]]["name_pt"])}</a>'
             for e in entries
@@ -576,7 +578,7 @@ def render_pt_leagues_index(hubs_mod, games, records_by_league, date_modified=No
         league_sections.append(
             f"""                <div class="glass-card rounded-2xl p-5 border border-white/10 space-y-3">
                     <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
-                        <h3 class="font-headline text-2xl italic uppercase text-on-background">{_esc(lname)}</h3>
+                        <h3 class="font-headline text-2xl italic uppercase"><a href="{hub_href}" class="inline-flex items-center min-h-[44px] text-accent hover:underline transition-colors">{_esc(lname)}</a></h3>
                         <span class="font-mono text-[11px] uppercase tracking-wider text-accent">{pack_cnt} PACOTES</span>
                     </div>
                     <div class="flex flex-wrap gap-2">

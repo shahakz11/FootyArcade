@@ -2589,7 +2589,7 @@ def render_game_quick_facts_table(game_cfg, lang="en", indent="            "):
             '    <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">',
             f"        {_escape_text(heading)}",
             "    </h2>",
-            '    <div class="overflow-x-auto">',
+            '    <div class="overflow-x-auto fa-scroll-region" tabindex="0" role="region" aria-labelledby="quick-facts-heading">',
             '        <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">',
             '            <tbody class="divide-y divide-white/5">',
             *row_lines,
