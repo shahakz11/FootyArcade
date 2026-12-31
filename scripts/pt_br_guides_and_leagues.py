@@ -374,7 +374,7 @@ PT_GUIDE_SPECS: dict[str, dict] = {
         "faqs": [
             (
                 "Quais modos aceitam Passa e Joga para 2 jogadores?",
-                "Todos os modos de tabuleiro por turnos do Playmaker aceitam Passa e Joga no mesmo celular ou computador, com acesso direto em /pt/jogar/pasa-e-joga/.",
+                "Todos os modos de tabuleiro por turnos do Playmaker aceitam Passa e Joga no mesmo celular ou computador, com acesso direto em /pt/jogar/passa-e-joga/.",
             ),
             (
                 "Como funciona o desempate no Passa e Joga?",
@@ -709,7 +709,7 @@ def render_pt_leagues_index(hubs_mod, games, records_by_league, date_modified=No
         <section class="space-y-4">
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">MAIS MODOS E GUIAS PT-BR</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <a href="/pt/jogar/pasa-e-joga/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                <a href="/pt/jogar/passa-e-joga/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
                     <span class="font-headline text-lg italic uppercase fa-accent-emerald">Passa e Joga (2J)</span>
                     <span class="material-symbols-outlined fa-accent-emerald text-[18px]" aria-hidden="true">arrow_forward</span>
                 </a>
@@ -816,7 +816,7 @@ def render_pt_guides_index(hubs_mod, games, date_modified=None) -> str:
                     <span class="font-headline text-lg italic uppercase fa-accent-emerald">Todas as Ligas</span>
                     <span class="material-symbols-outlined fa-accent-emerald text-[18px]" aria-hidden="true">arrow_forward</span>
                 </a>
-                <a href="/pt/jogar/pasa-e-joga/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                <a href="/pt/jogar/passa-e-joga/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
                     <span class="font-headline text-lg italic uppercase fa-accent-cyan">Passa e Joga</span>
                     <span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span>
                 </a>
