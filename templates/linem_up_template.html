@@ -144,10 +144,10 @@
     <!-- PARTIAL:game_header -->
 
     <!-- Main Game Container -->
-    <main class="pt-20 px-3 sm:px-6 max-w-5xl mx-auto space-y-4">
+    <main class="pt-20 px-3 sm:px-6 max-w-5xl mx-auto space-y-2 sm:space-y-4">
         <!-- Puzzle Title & Day Navigation -->
-        <section class="text-center space-y-1.5">
-            <div class="fa-game-header-title flex flex-wrap items-center justify-center gap-1.5 sm:gap-3 min-h-[76px] sm:min-h-[44px]">
+        <section class="text-center space-y-1">
+            <div class="fa-game-header-title fa-title-stepper-row flex flex-wrap items-center justify-center gap-1.5 sm:gap-3 sm:min-h-[44px]">
                 <h1 class="font-headline text-xl sm:text-3xl text-accent uppercase tracking-wider italic">
                     <span>{{t.tpl_lin_em_up}}</span> <span class="fa-h1-mod">{{t.tpl_missing_xi_football_quiz}}</span>
                 </h1>
@@ -200,14 +200,14 @@
         </section>
 
         <!-- Historic Match Header Card -->
-        <section id="match-header-card" class="bg-surface-container border border-white/10 rounded-2xl sm:rounded-3xl p-3 sm:p-5 shadow-xl relative overflow-hidden">
+        <section id="match-header-card" class="bg-surface-container border border-white/10 rounded-2xl sm:rounded-3xl p-2 sm:p-5 shadow-xl relative overflow-hidden">
             <!-- Background Competition Watermark -->
             <div class="absolute -right-6 -bottom-6 opacity-5 pointer-events-none">
                 <span class="material-symbols-outlined text-[120px] sm:text-[160px]" aria-hidden="true">scoreboard</span>
             </div>
 
             <!-- Match Context Header -->
-            <div class="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 border-b border-white/10 pb-2 mb-2 sm:mb-3">
+            <div class="flex flex-wrap items-center justify-between gap-1 sm:gap-2 border-b border-white/10 pb-1 mb-1.5 sm:pb-2 sm:mb-3">
                 <div class="flex items-center gap-1.5 sm:gap-2">
                     <svg class="w-4 h-4 sm:w-5 sm:h-5 text-accent shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
                     <span id="competition-label" class="font-headline text-xs sm:text-base uppercase tracking-wider text-white">
@@ -273,8 +273,8 @@
         </section>
 
         <!-- Guess Input Panel (Common to BOTH teams) -->
-        <section id="fa-guess-panel" class="bg-surface border border-white/10 rounded-3xl p-4 sm:p-5 shadow-xl relative z-30">
-            <div class="flex items-center justify-between mb-2">
+        <section id="fa-guess-panel" class="bg-surface border border-white/10 rounded-3xl p-2.5 sm:p-5 shadow-xl relative z-30">
+            <div class="flex items-center justify-between mb-1.5 sm:mb-2">
                 <label for="guess-input" class="text-xs font-mono uppercase tracking-widest text-on-surface-variant flex items-center gap-1.5">
                     <svg class="w-4 h-4 text-accent shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10" cy="8" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h4"/><circle cx="17" cy="17" r="3"/><path d="m21 21-1.9-1.9"/></svg>
                     <span>{{t.tpl_guess_any_missing_starter_from_either_team}}</span>
