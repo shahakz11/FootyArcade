@@ -15208,6 +15208,179 @@ function auditWorkbookCellBudget_(doc) {
 }
 
 /**
+ * Builds the standardized result envelope returned by retention pruner helpers.
+ */
+function buildRetentionPruneResult_(tabName, ttlFields, overrides) {
+  return Object.assign(
+    { tab: tabName },
+    ttlFields || {},
+    {
+      prunedRows: 0,
+      remainingRows: 0,
+      skipped: false,
+      partial: false,
+    },
+    overrides || {}
+  );
+}
+
+/**
+ * Compacts a sheet in place by rewriting kept rows starting at row 2 (sanitized)
+ * and deleting the trailing pruned row count.
+ */
+function compactKeptRows_(sheet, keptRows, prunedRows, numCols) {
+  if (keptRows.length > 0) {
+    sheet.getRange(2, 1, keptRows.length, numCols).setValues(keptRows.map(sanitizeRow));
+  }
+  sheet.deleteRows(2 + keptRows.length, prunedRows);
+}
+
+/**
+ * Runs a retention prune callback under the standard empty-sheet check, pre-lock timer guard,
+ * write lock acquisition/release lifecycle, optional maintenance write-freeze, and post-lock
+ * onPruned hook (fired only after lock release on non-skipped prunes with prunedRows > 0).
+ */
+function runLockedRetentionPrune_(options, workFn) {
+  const doc = options.doc;
+  const tabName = options.tabName;
+  const ttlFields = options.ttlFields;
+  const timer = options.timer;
+  const makeResult = (overrides) => buildRetentionPruneResult_(tabName, ttlFields, overrides);
+
+  const sheet = doc ? doc.getSheetByName(tabName) : null;
+  if (!sheet || sheet.getLastRow() < 2) {
+    return makeResult();
+  }
+  if (timer && timer.isExpired()) {
+    return makeResult({
+      remainingRows: Math.max(0, sheet.getLastRow() - 1),
+      skipped: true,
+      partial: true,
+      reason: 'time_budget_exceeded',
+    });
+  }
+
+  const lockHandle = acquireSheetWriteLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
+  if (!lockHandle.acquired) {
+    return makeResult({
+      remainingRows: Math.max(0, sheet.getLastRow() - 1),
+      skipped: true,
+      partial: false,
+      reason: 'lock_timeout',
+    });
+  }
+
+  const contextLabel = tabName + ' retention prune';
+  let result;
+  try {
+    const runBody = () => {
+      const lastRow = sheet.getLastRow();
+      if (lastRow < 2) {
+        return makeResult();
+      }
+      return workFn({
+        sheet: sheet,
+        lastRow: lastRow,
+        makeResult: makeResult,
+      });
+    };
+
+    if (typeof options.beforeFreeze === 'function') {
+      const preResult = options.beforeFreeze({ sheet: sheet, makeResult: makeResult });
+      if (preResult) {
+        return preResult;
+      }
+    }
+
+    if (options.writeFreezeReason) {
+      result = withSheetMaintenanceWriteFreeze_(tabName, runBody, {
+        reason: options.writeFreezeReason,
+        timer: timer,
+        flushLabel: contextLabel,
+      });
+    } else {
+      result = runBody();
+    }
+  } finally {
+    releaseSheetWriteLock_(lockHandle, contextLabel);
+  }
+
+  if (
+    result &&
+    !result.skipped &&
+    result.prunedRows > 0 &&
+    typeof options.onPruned === 'function'
+  ) {
+    options.onPruned();
+  }
+
+  return result;
+}
+
+/**
+ * Shared full-sheet retention pruner for tabs compacted in place via
+ * getDataRange -> predicate filter -> setValues + deleteRows.
+ */
+function pruneFullSheetRetentionTab_(options) {
+  return runLockedRetentionPrune_(
+    {
+      doc: options.doc,
+      tabName: options.tabName,
+      ttlFields: options.ttlFields,
+      timer: options.timer,
+      writeFreezeReason: options.writeFreezeReason,
+      onPruned: options.onPruned,
+    },
+    ({ sheet, makeResult }) => {
+      const data = sheet.getDataRange().getValues();
+      if (!Array.isArray(data) || data.length <= 1) {
+        return makeResult();
+      }
+      const headerRow = data[0] || [];
+      const numCols = headerRow.length || options.fallbackNumCols || 1;
+      const headerMap = buildHeaderIndexMap_(headerRow);
+      const shouldPruneRow = options.createRowPredicate(headerMap);
+
+      const keptRows = [];
+      let prunedRows = 0;
+      for (let i = 1; i < data.length; i++) {
+        if (options.timer && options.timer.isExpired()) {
+          return makeResult({
+            remainingRows: data.length - 1,
+            skipped: true,
+            partial: true,
+            reason: 'time_budget_exceeded',
+          });
+        }
+        const row = data[i];
+        if (shouldPruneRow(row)) {
+          prunedRows += 1;
+        } else {
+          keptRows.push(row);
+        }
+      }
+
+      if (prunedRows > 0) {
+        if (options.timer && options.timer.isExpired()) {
+          return makeResult({
+            remainingRows: data.length - 1,
+            skipped: true,
+            partial: true,
+            reason: 'time_budget_exceeded',
+          });
+        }
+        compactKeptRows_(sheet, keptRows, prunedRows, numCols);
+      }
+
+      return makeResult({
+        prunedRows: prunedRows,
+        remainingRows: keptRows.length,
+      });
+    }
+  );
+}
+
+/**
  * Prunes expired rows from the Events tab strictly within rows already consumed by BOTH
  * Daily Benchmark and Outreach Attribution rollups, then shifts both watermarks atomically
  * inside the same write lock.
@@ -15215,201 +15388,135 @@ function auditWorkbookCellBudget_(doc) {
 function pruneEventsRetentionTab_(doc, nowMs, timer) {
   const ttlDays = getRetentionTtlDays_(RETENTION_TTL_PROP_KEYS.events, EVENTS_RETENTION_TTL_DAYS);
   const cutoffMs = nowMs - ttlDays * 86400 * 1000;
-  const sheet = doc ? doc.getSheetByName('Events') : null;
-  if (!sheet || sheet.getLastRow() < 2) {
-    return {
-      tab: 'Events',
-      ttlDays: ttlDays,
-      prunedRows: 0,
-      remainingRows: 0,
-      skipped: false,
-      partial: false,
-    };
-  }
-  if (timer && timer.isExpired()) {
-    return {
-      tab: 'Events',
-      ttlDays: ttlDays,
-      prunedRows: 0,
-      remainingRows: Math.max(0, sheet.getLastRow() - 1),
-      skipped: true,
-      partial: true,
-      reason: 'time_budget_exceeded',
-    };
-  }
+  let benchmarkWatermark = null;
+  let outreachWatermark = null;
 
-  const lockHandle = acquireSheetWriteLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
-  if (!lockHandle.acquired) {
-    return {
-      tab: 'Events',
-      ttlDays: ttlDays,
-      prunedRows: 0,
-      remainingRows: Math.max(0, sheet.getLastRow() - 1),
-      skipped: true,
-      partial: false,
-      reason: 'lock_timeout',
-    };
-  }
-  try {
-    const benchmarkWatermark = readEventsWatermark_(BENCHMARK_ROLLUP_EVENTS_WATERMARK_PROP_KEY);
-    const outreachWatermark = readEventsWatermark_(OUTREACH_ROLLUP_EVENTS_WATERMARK_PROP_KEY);
-    if (benchmarkWatermark === null || outreachWatermark === null) {
-      return {
-        tab: 'Events',
-        ttlDays: ttlDays,
-        prunedRows: 0,
-        remainingRows: Math.max(0, sheet.getLastRow() - 1),
-        skipped: true,
-        partial: false,
-        reason: 'missing_rollup_watermark',
+  return runLockedRetentionPrune_(
+    {
+      doc: doc,
+      tabName: 'Events',
+      ttlFields: { ttlDays: ttlDays },
+      timer: timer,
+      writeFreezeReason: 'pruneEventsRetentionTab_',
+      beforeFreeze: ({ sheet, makeResult }) => {
+        benchmarkWatermark = readEventsWatermark_(BENCHMARK_ROLLUP_EVENTS_WATERMARK_PROP_KEY);
+        outreachWatermark = readEventsWatermark_(OUTREACH_ROLLUP_EVENTS_WATERMARK_PROP_KEY);
+        if (benchmarkWatermark === null || outreachWatermark === null) {
+          return makeResult({
+            remainingRows: Math.max(0, sheet.getLastRow() - 1),
+            skipped: true,
+            partial: false,
+            reason: 'missing_rollup_watermark',
+          });
+        }
+        return null;
+      },
+    },
+    ({ sheet, lastRow, makeResult }) => {
+      const watermarkFields = {
+        benchmarkWatermark: benchmarkWatermark,
+        outreachWatermark: outreachWatermark,
       };
-    }
+      const safeMaxPrunableRow = Math.min(benchmarkWatermark, outreachWatermark, lastRow);
+      if (safeMaxPrunableRow < 2) {
+        return makeResult(Object.assign({ remainingRows: lastRow - 1 }, watermarkFields));
+      }
 
-    return withSheetMaintenanceWriteFreeze_(
-      'Events',
-      () => {
-        const lastRow = sheet.getLastRow();
-        if (lastRow < 2) {
-          return {
-            tab: 'Events',
-            ttlDays: ttlDays,
-            prunedRows: 0,
-            remainingRows: 0,
-            skipped: false,
-            partial: false,
-          };
+      const lastCol = typeof sheet.getLastColumn === 'function' ? sheet.getLastColumn() : 1;
+      const headerRow = lastCol > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0] || [] : [];
+      const headerMap = buildHeaderIndexMap_(headerRow);
+      const tsColIdx = headerMap['timestamp'] !== undefined ? headerMap['timestamp'] : 0;
+
+      const candidateCount = safeMaxPrunableRow - 1;
+      const tsValues = sheet.getRange(2, tsColIdx + 1, candidateCount, 1).getValues();
+      const expiredFlags = new Array(candidateCount);
+      let expiredCount = 0;
+      let sawKept = false;
+      let isContiguousPrefix = true;
+
+      for (let i = 0; i < candidateCount; i++) {
+        if (timer && timer.isExpired()) {
+          return makeResult(
+            Object.assign(
+              {
+                remainingRows: lastRow - 1,
+                skipped: true,
+                partial: true,
+                reason: 'time_budget_exceeded',
+              },
+              watermarkFields
+            )
+          );
         }
-
-        const safeMaxPrunableRow = Math.min(benchmarkWatermark, outreachWatermark, lastRow);
-        if (safeMaxPrunableRow < 2) {
-          return {
-            tab: 'Events',
-            ttlDays: ttlDays,
-            prunedRows: 0,
-            remainingRows: lastRow - 1,
-            skipped: false,
-            partial: false,
-            benchmarkWatermark: benchmarkWatermark,
-            outreachWatermark: outreachWatermark,
-          };
+        const rawTs = tsValues[i] ? tsValues[i][0] : '';
+        const tsMs = parseSheetTimestampMs_(rawTs);
+        const isExpired = Number.isFinite(tsMs) && tsMs < cutoffMs;
+        expiredFlags[i] = isExpired;
+        if (isExpired) {
+          expiredCount += 1;
+          if (sawKept) {
+            isContiguousPrefix = false;
+          }
+        } else {
+          sawKept = true;
         }
+      }
 
-        const lastCol = typeof sheet.getLastColumn === 'function' ? sheet.getLastColumn() : 1;
-        const headerRow = lastCol > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0] || [] : [];
-        const headerMap = buildHeaderIndexMap_(headerRow);
-        const tsColIdx = headerMap['timestamp'] !== undefined ? headerMap['timestamp'] : 0;
+      if (expiredCount === 0) {
+        return makeResult(Object.assign({ remainingRows: lastRow - 1 }, watermarkFields));
+      }
 
-        const candidateCount = safeMaxPrunableRow - 1;
-        const tsValues = sheet.getRange(2, tsColIdx + 1, candidateCount, 1).getValues();
-        const expiredFlags = new Array(candidateCount);
-        let expiredCount = 0;
-        let sawKept = false;
-        let isContiguousPrefix = true;
-
-        for (let i = 0; i < candidateCount; i++) {
-          if (timer && timer.isExpired()) {
-            return {
-              tab: 'Events',
-              ttlDays: ttlDays,
-              prunedRows: 0,
+      if (timer && timer.isExpired()) {
+        return makeResult(
+          Object.assign(
+            {
               remainingRows: lastRow - 1,
               skipped: true,
               partial: true,
               reason: 'time_budget_exceeded',
-              benchmarkWatermark: benchmarkWatermark,
-              outreachWatermark: outreachWatermark,
-            };
-          }
-          const rawTs = tsValues[i] ? tsValues[i][0] : '';
-          const tsMs = parseSheetTimestampMs_(rawTs);
-          const isExpired = Number.isFinite(tsMs) && tsMs < cutoffMs;
-          expiredFlags[i] = isExpired;
-          if (isExpired) {
-            expiredCount += 1;
-            if (sawKept) {
-              isContiguousPrefix = false;
-            }
-          } else {
-            sawKept = true;
-          }
-        }
-
-        if (expiredCount === 0) {
-          return {
-            tab: 'Events',
-            ttlDays: ttlDays,
-            prunedRows: 0,
-            remainingRows: lastRow - 1,
-            skipped: false,
-            partial: false,
-            benchmarkWatermark: benchmarkWatermark,
-            outreachWatermark: outreachWatermark,
-          };
-        }
-
-        if (timer && timer.isExpired()) {
-          return {
-            tab: 'Events',
-            ttlDays: ttlDays,
-            prunedRows: 0,
-            remainingRows: lastRow - 1,
-            skipped: true,
-            partial: true,
-            reason: 'time_budget_exceeded',
-            benchmarkWatermark: benchmarkWatermark,
-            outreachWatermark: outreachWatermark,
-          };
-        }
-
-        const deletedRowNumbers = [];
-        for (let i = 0; i < candidateCount; i++) {
-          if (expiredFlags[i]) {
-            deletedRowNumbers.push(i + 2);
-          }
-        }
-
-        let keptRows = null;
-        if (!isContiguousPrefix) {
-          const candidateRows = sheet.getRange(2, 1, candidateCount, lastCol).getValues();
-          keptRows = [];
-          for (let i = 0; i < candidateCount; i++) {
-            if (!expiredFlags[i]) {
-              keptRows.push(candidateRows[i]);
-            }
-          }
-        }
-
-        const deletionResult = compactAndDeleteEventsRowsWithWatermarkShift_(doc, sheet, {
-          headerMap: headerMap,
-          numCols: lastCol,
-          deletedRowNumbers: deletedRowNumbers,
-          keptRows: keptRows,
-          isContiguousPrefix: isContiguousPrefix,
-          flushLabel: 'Events retention prune',
-          benchmarkWatermark: benchmarkWatermark,
-          outreachWatermark: outreachWatermark,
-        });
-
-        return {
-          tab: 'Events',
-          ttlDays: ttlDays,
-          prunedRows: deletionResult.deletedCount,
-          remainingRows: Math.max(0, lastRow - 1 - deletionResult.deletedCount),
-          skipped: false,
-          partial: false,
-          benchmarkWatermark: deletionResult.benchmarkWatermark,
-          outreachWatermark: deletionResult.outreachWatermark,
-        };
-      },
-      {
-        reason: 'pruneEventsRetentionTab_',
-        timer: timer,
-        flushLabel: 'Events retention prune',
+            },
+            watermarkFields
+          )
+        );
       }
-    );
-  } finally {
-    releaseSheetWriteLock_(lockHandle, 'Events retention prune');
-  }
+
+      const deletedRowNumbers = [];
+      for (let i = 0; i < candidateCount; i++) {
+        if (expiredFlags[i]) {
+          deletedRowNumbers.push(i + 2);
+        }
+      }
+
+      let keptRows = null;
+      if (!isContiguousPrefix) {
+        const candidateRows = sheet.getRange(2, 1, candidateCount, lastCol).getValues();
+        keptRows = [];
+        for (let i = 0; i < candidateCount; i++) {
+          if (!expiredFlags[i]) {
+            keptRows.push(candidateRows[i]);
+          }
+        }
+      }
+
+      const deletionResult = compactAndDeleteEventsRowsWithWatermarkShift_(doc, sheet, {
+        headerMap: headerMap,
+        numCols: lastCol,
+        deletedRowNumbers: deletedRowNumbers,
+        keptRows: keptRows,
+        isContiguousPrefix: isContiguousPrefix,
+        flushLabel: 'Events retention prune',
+        benchmarkWatermark: benchmarkWatermark,
+        outreachWatermark: outreachWatermark,
+      });
+
+      return makeResult({
+        prunedRows: deletionResult.deletedCount,
+        remainingRows: Math.max(0, lastRow - 1 - deletionResult.deletedCount),
+        benchmarkWatermark: deletionResult.benchmarkWatermark,
+        outreachWatermark: deletionResult.outreachWatermark,
+      });
+    }
+  );
 }
 
 /**
@@ -15419,130 +15526,20 @@ function pruneEventsRetentionTab_(doc, nowMs, timer) {
 function pruneSimpleTimestampRetentionTab_(doc, tabName, propKey, defaultTtlDays, nowMs, timer) {
   const ttlDays = getRetentionTtlDays_(propKey, defaultTtlDays);
   const cutoffMs = nowMs - ttlDays * 86400 * 1000;
-  const sheet = doc ? doc.getSheetByName(tabName) : null;
-  if (!sheet || sheet.getLastRow() < 2) {
-    return {
-      tab: tabName,
-      ttlDays: ttlDays,
-      prunedRows: 0,
-      remainingRows: 0,
-      skipped: false,
-      partial: false,
-    };
-  }
-  if (timer && timer.isExpired()) {
-    return {
-      tab: tabName,
-      ttlDays: ttlDays,
-      prunedRows: 0,
-      remainingRows: Math.max(0, sheet.getLastRow() - 1),
-      skipped: true,
-      partial: true,
-      reason: 'time_budget_exceeded',
-    };
-  }
-
-  const lockHandle = acquireSheetWriteLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
-  if (!lockHandle.acquired) {
-    return {
-      tab: tabName,
-      ttlDays: ttlDays,
-      prunedRows: 0,
-      remainingRows: Math.max(0, sheet.getLastRow() - 1),
-      skipped: true,
-      partial: false,
-      reason: 'lock_timeout',
-    };
-  }
-  try {
-    return withSheetMaintenanceWriteFreeze_(
-      tabName,
-      () => {
-        if (sheet.getLastRow() < 2) {
-          return {
-            tab: tabName,
-            ttlDays: ttlDays,
-            prunedRows: 0,
-            remainingRows: 0,
-            skipped: false,
-            partial: false,
-          };
-        }
-        const data = sheet.getDataRange().getValues();
-        if (!Array.isArray(data) || data.length <= 1) {
-          return {
-            tab: tabName,
-            ttlDays: ttlDays,
-            prunedRows: 0,
-            remainingRows: 0,
-            skipped: false,
-            partial: false,
-          };
-        }
-        const headerRow = data[0] || [];
-        const numCols = headerRow.length || 1;
-        const headerMap = buildHeaderIndexMap_(headerRow);
-        const tsColIdx = headerMap['timestamp'] !== undefined ? headerMap['timestamp'] : 0;
-
-        const keptRows = [];
-        let prunedRows = 0;
-        for (let i = 1; i < data.length; i++) {
-          if (timer && timer.isExpired()) {
-            return {
-              tab: tabName,
-              ttlDays: ttlDays,
-              prunedRows: 0,
-              remainingRows: data.length - 1,
-              skipped: true,
-              partial: true,
-              reason: 'time_budget_exceeded',
-            };
-          }
-          const row = data[i];
-          const tsMs = parseSheetTimestampMs_(row[tsColIdx]);
-          if (Number.isFinite(tsMs) && tsMs < cutoffMs) {
-            prunedRows += 1;
-          } else {
-            keptRows.push(row);
-          }
-        }
-
-        if (prunedRows > 0) {
-          if (timer && timer.isExpired()) {
-            return {
-              tab: tabName,
-              ttlDays: ttlDays,
-              prunedRows: 0,
-              remainingRows: data.length - 1,
-              skipped: true,
-              partial: true,
-              reason: 'time_budget_exceeded',
-            };
-          }
-          if (keptRows.length > 0) {
-            sheet.getRange(2, 1, keptRows.length, numCols).setValues(keptRows.map(sanitizeRow));
-          }
-          sheet.deleteRows(2 + keptRows.length, prunedRows);
-        }
-
-        return {
-          tab: tabName,
-          ttlDays: ttlDays,
-          prunedRows: prunedRows,
-          remainingRows: keptRows.length,
-          skipped: false,
-          partial: false,
-        };
-      },
-      {
-        reason: 'pruneSimpleTimestampRetentionTab_',
-        timer: timer,
-        flushLabel: tabName + ' retention prune',
-      }
-    );
-  } finally {
-    releaseSheetWriteLock_(lockHandle, tabName + ' retention prune');
-  }
+  return pruneFullSheetRetentionTab_({
+    doc: doc,
+    tabName: tabName,
+    ttlFields: { ttlDays: ttlDays },
+    timer: timer,
+    writeFreezeReason: 'pruneSimpleTimestampRetentionTab_',
+    createRowPredicate: (headerMap) => {
+      const tsColIdx = headerMap['timestamp'] !== undefined ? headerMap['timestamp'] : 0;
+      return (row) => {
+        const tsMs = parseSheetTimestampMs_(row[tsColIdx]);
+        return Number.isFinite(tsMs) && tsMs < cutoffMs;
+      };
+    },
+  });
 }
 
 /**
@@ -15563,163 +15560,48 @@ function pruneStatusAwareRetentionTab_(doc, config, nowMs, timer) {
   const rejectedCutoffMs = nowMs - rejectedTtlDays * 86400 * 1000;
   const approvedCutoffMs = nowMs - ((config.approvedGraceMs || 0) + approvedTtlDays * 86400 * 1000);
 
-  const sheet = doc ? doc.getSheetByName(config.tabName) : null;
-  if (!sheet || sheet.getLastRow() < 2) {
-    return {
-      tab: config.tabName,
+  return pruneFullSheetRetentionTab_({
+    doc: doc,
+    tabName: config.tabName,
+    ttlFields: {
       rejectedTtlDays: rejectedTtlDays,
       approvedTtlDays: approvedTtlDays,
-      prunedRows: 0,
-      remainingRows: 0,
-      skipped: false,
-      partial: false,
-    };
-  }
-  if (timer && timer.isExpired()) {
-    return {
-      tab: config.tabName,
-      rejectedTtlDays: rejectedTtlDays,
-      approvedTtlDays: approvedTtlDays,
-      prunedRows: 0,
-      remainingRows: Math.max(0, sheet.getLastRow() - 1),
-      skipped: true,
-      partial: true,
-      reason: 'time_budget_exceeded',
-    };
-  }
-
-  const lockHandle = acquireSheetWriteLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
-  if (!lockHandle.acquired) {
-    return {
-      tab: config.tabName,
-      rejectedTtlDays: rejectedTtlDays,
-      approvedTtlDays: approvedTtlDays,
-      prunedRows: 0,
-      remainingRows: Math.max(0, sheet.getLastRow() - 1),
-      skipped: true,
-      partial: false,
-      reason: 'lock_timeout',
-    };
-  }
-  let prunedRows = 0;
-  let remainingRows;
-  try {
-    if (sheet.getLastRow() < 2) {
-      return {
-        tab: config.tabName,
-        rejectedTtlDays: rejectedTtlDays,
-        approvedTtlDays: approvedTtlDays,
-        prunedRows: 0,
-        remainingRows: 0,
-        skipped: false,
-        partial: false,
-      };
-    }
-    const data = sheet.getDataRange().getValues();
-    if (!Array.isArray(data) || data.length <= 1) {
-      return {
-        tab: config.tabName,
-        rejectedTtlDays: rejectedTtlDays,
-        approvedTtlDays: approvedTtlDays,
-        prunedRows: 0,
-        remainingRows: 0,
-        skipped: false,
-        partial: false,
-      };
-    }
-    const headerRow = data[0] || [];
-    const numCols = headerRow.length || config.fallbackNumCols || 1;
-    const headerMap = buildHeaderIndexMap_(headerRow);
-    const tsColIdx = headerMap['timestamp'] !== undefined ? headerMap['timestamp'] : 0;
-    let statusColIdx = config.fallbackStatusCol;
-    for (let s = 0; s < config.statusHeaderNames.length; s++) {
-      if (headerMap[config.statusHeaderNames[s]] !== undefined) {
-        statusColIdx = headerMap[config.statusHeaderNames[s]];
-        break;
-      }
-    }
-    const appliedColIdx =
-      headerMap['applied date'] !== undefined
-        ? headerMap['applied date']
-        : config.fallbackAppliedCol;
-
-    const keptRows = [];
-    for (let i = 1; i < data.length; i++) {
-      if (timer && timer.isExpired()) {
-        return {
-          tab: config.tabName,
-          rejectedTtlDays: rejectedTtlDays,
-          approvedTtlDays: approvedTtlDays,
-          prunedRows: 0,
-          remainingRows: data.length - 1,
-          skipped: true,
-          partial: true,
-          reason: 'time_budget_exceeded',
-        };
-      }
-      const row = data[i];
-      const status = String(unquoteSheetCell_(row[statusColIdx]) || '')
-        .trim()
-        .toLowerCase();
-
-      let shouldPrune = false;
-      if (status === 'rejected') {
-        const tsMs = parseSheetTimestampMs_(row[tsColIdx]);
-        if (Number.isFinite(tsMs) && tsMs < rejectedCutoffMs) {
-          shouldPrune = true;
-        }
-      } else if (status === 'approved') {
-        const rawAppliedDate =
-          appliedColIdx >= 0 && appliedColIdx < row.length ? row[appliedColIdx] : '';
-        if (isOverrideAppliedExpired_(rawAppliedDate, approvedCutoffMs)) {
-          shouldPrune = true;
+    },
+    timer: timer,
+    fallbackNumCols: config.fallbackNumCols,
+    onPruned: config.onPruned,
+    createRowPredicate: (headerMap) => {
+      const tsColIdx = headerMap['timestamp'] !== undefined ? headerMap['timestamp'] : 0;
+      let statusColIdx = config.fallbackStatusCol;
+      for (let s = 0; s < config.statusHeaderNames.length; s++) {
+        if (headerMap[config.statusHeaderNames[s]] !== undefined) {
+          statusColIdx = headerMap[config.statusHeaderNames[s]];
+          break;
         }
       }
-      // Pending and any unrecognized/empty status rows are always preserved
+      const appliedColIdx =
+        headerMap['applied date'] !== undefined
+          ? headerMap['applied date']
+          : config.fallbackAppliedCol;
 
-      if (shouldPrune) {
-        prunedRows += 1;
-      } else {
-        keptRows.push(row);
-      }
-    }
-
-    remainingRows = keptRows.length;
-    if (prunedRows > 0) {
-      if (timer && timer.isExpired()) {
-        return {
-          tab: config.tabName,
-          rejectedTtlDays: rejectedTtlDays,
-          approvedTtlDays: approvedTtlDays,
-          prunedRows: 0,
-          remainingRows: data.length - 1,
-          skipped: true,
-          partial: true,
-          reason: 'time_budget_exceeded',
-        };
-      }
-      if (keptRows.length > 0) {
-        sheet.getRange(2, 1, keptRows.length, numCols).setValues(keptRows.map(sanitizeRow));
-      }
-      sheet.deleteRows(2 + keptRows.length, prunedRows);
-    }
-  } finally {
-    releaseSheetWriteLock_(lockHandle, config.tabName + ' retention prune');
-  }
-
-  if (prunedRows > 0 && typeof config.onPruned === 'function') {
-    config.onPruned();
-  }
-
-  return {
-    tab: config.tabName,
-    rejectedTtlDays: rejectedTtlDays,
-    approvedTtlDays: approvedTtlDays,
-    prunedRows: prunedRows,
-    remainingRows: remainingRows,
-    skipped: false,
-    partial: false,
-  };
+      return (row) => {
+        const status = String(unquoteSheetCell_(row[statusColIdx]) || '')
+          .trim()
+          .toLowerCase();
+        if (status === 'rejected') {
+          const tsMs = parseSheetTimestampMs_(row[tsColIdx]);
+          return Number.isFinite(tsMs) && tsMs < rejectedCutoffMs;
+        }
+        if (status === 'approved') {
+          const rawAppliedDate =
+            appliedColIdx >= 0 && appliedColIdx < row.length ? row[appliedColIdx] : '';
+          return isOverrideAppliedExpired_(rawAppliedDate, approvedCutoffMs);
+        }
+        // Pending and any unrecognized/empty status rows are always preserved
+        return false;
+      };
+    },
+  });
 }
 
 /**

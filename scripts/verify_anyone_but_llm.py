@@ -15,7 +15,6 @@ Usage:
 import os
 import re
 import sys
-import argparse
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
@@ -25,61 +24,33 @@ os.chdir(PROJECT_ROOT)
 
 from fetch_daily import load_anyone_but
 from scripts.llm_verify_utils import (
+    _DEFAULT_VERIFIER_MODEL_HEALTH as _DEFAULT_MODEL_HEALTH,
+    _DEFAULT_VERIFIER_RATE_LIMITER as _DEFAULT_RATE_LIMITER,
     DEFAULT_REVIEW_QUEUE_PATH,
-    NON_RETRYABLE_HTTP_CODES,
-    ModelHealthTracker,
-    ProviderRateLimiter,
     _normalize_pool_key,
     _resolve_catalog_entry,
-    apply_csv_update_with_tier1_rollback,
-    build_player_catalog_lookup,
+    apply_verified_csv_fix,
+    build_catalog_lookup,
     call_gemini as _call_gemini,
+    call_gemini_with_defaults,
+    cross_examine_pool_with_ai,
     emit_review_candidates,
     evaluate_anyone_but_numeric_cutoffs,
     expand_player_aliases,
     get_gemini_api_key,
     load_all_players_catalog as _load_all_players_catalog,
     parse_json_response as _parse_json_response,
+    run_verifier_cli,
     update_anyone_but_csv_pool,
 )
-
-_DEFAULT_RATE_LIMITER = ProviderRateLimiter()
-_DEFAULT_MODEL_HEALTH = ModelHealthTracker()
-
-
-def cross_examine_pool_with_ai(*args, **kwargs):
-    from scripts.verify_daily_puzzles import cross_examine_pool_with_ai as _cross_examine
-
-    return _cross_examine(*args, **kwargs)
 
 
 def parse_json_response(text):
     return _parse_json_response(text, allow_list=False)
 
 
-def call_gemini(
-    system_prompt,
-    user_prompt,
-    use_search=True,
-    api_key=None,
-    rate_limiter=None,
-    health_tracker=None,
-    non_retryable_codes=None,
-    models=None,
-):
-    limiter = rate_limiter if rate_limiter is not None else _DEFAULT_RATE_LIMITER
-    tracker = health_tracker if health_tracker is not None else _DEFAULT_MODEL_HEALTH
-    codes = NON_RETRYABLE_HTTP_CODES if non_retryable_codes is None else non_retryable_codes
-    return _call_gemini(
-        system_prompt,
-        user_prompt,
-        use_search=use_search,
-        api_key=api_key,
-        models=models,
-        rate_limiter=limiter,
-        health_tracker=tracker,
-        non_retryable_codes=codes,
-    )
+def call_gemini(*args, **kwargs):
+    return call_gemini_with_defaults(*args, call_fn=_call_gemini, **kwargs)
 
 
 def load_all_players_catalog(catalog_path=None):
@@ -92,9 +63,7 @@ def load_all_players_catalog(catalog_path=None):
 
 def _build_catalog_lookup(catalog):
     """Normalizes a catalog dict/list into a ranked lookup mapping normalized names and aliases -> player entry."""
-    if catalog is None:
-        return load_all_players_catalog()
-    return build_player_catalog_lookup(catalog)
+    return build_catalog_lookup(catalog, load_catalog_fn=load_all_players_catalog)
 
 
 def _expand_player_norms(name, catalog_lookup):
@@ -437,40 +406,18 @@ def verify_puzzle(
             )
             all_ok = False
             if fix:
-                if dry_run:
-                    updated = update_puzzle_in_csv(
-                        puzzle_num,
-                        t_num,
-                        missing,
-                        csv_path=csv_path,
-                        dry_run=True,
-                        catalog=catalog_lookup,
-                    )
-                    if updated:
-                        print(f"  [DRY-RUN] Would add {missing} to Table {t_num} in {csv_path}")
-                else:
-                    committed, _res, rollback_errors = apply_csv_update_with_tier1_rollback(
-                        csv_path,
-                        "anyone_but",
-                        puzzle_num,
-                        lambda _p=puzzle_num, _t=t_num, _m=missing: update_puzzle_in_csv(
-                            _p,
-                            _t,
-                            _m,
-                            csv_path=csv_path,
-                            dry_run=False,
-                            catalog=catalog_lookup,
-                        ),
-                        dry_run=False,
-                        audit_fn=audit_fn,
-                    )
-                    if rollback_errors:
-                        print(
-                            f"  ↩️  Rolled back CSV update for Table {t_num} due to Tier 1 validation error(s): "
-                            f"{rollback_errors}"
-                        )
-                    elif committed:
-                        print(f"  🔧 Auto-fixed! Added {missing} to Table {t_num} in {csv_path}")
+                apply_verified_csv_fix(
+                    csv_path,
+                    "anyone_but",
+                    puzzle_num,
+                    lambda is_dry_run, _p=puzzle_num, _t=t_num, _m=missing: update_puzzle_in_csv(
+                        _p, _t, _m, csv_path=csv_path, dry_run=is_dry_run, catalog=catalog_lookup
+                    ),
+                    dry_run=dry_run,
+                    audit_fn=audit_fn,
+                    target_label=f"Table {t_num}",
+                    items=missing,
+                )
 
     if all_review_records:
         emit_review_candidates(
@@ -485,68 +432,17 @@ def verify_puzzle(
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Verify Anyone But puzzles with Gemini API")
-    parser.add_argument(
-        "--puzzle", type=int, default=None, help="Specific puzzle day to verify (e.g. 1)"
+    run_verifier_cli(
+        description="Verify Anyone But puzzles with Gemini API",
+        default_csv="daily_anyone_but_games.csv",
+        csv_help="Path to Anyone But games CSV",
+        fix_help=(
+            "Auto-populate 2-model-confirmed missing players into CSV with Tier 1 rollback guard"
+        ),
+        verify_fn=verify_puzzle,
+        get_api_key_fn=get_gemini_api_key,
+        exit_on_false=True,
     )
-    parser.add_argument("--limit", type=int, default=None, help="Limit number of puzzles to verify")
-    parser.add_argument(
-        "--fix",
-        action="store_true",
-        help="Auto-populate 2-model-confirmed missing players into CSV with Tier 1 rollback guard",
-    )
-    parser.add_argument(
-        "--dry-run", action="store_true", help="Simulate fixes without modifying CSV or reports"
-    )
-    parser.add_argument(
-        "--csv", default="daily_anyone_but_games.csv", help="Path to Anyone But games CSV"
-    )
-    parser.add_argument(
-        "--report-sheet",
-        action="store_true",
-        default=False,
-        help="Also post queued review candidates to Google Sheets webhook",
-    )
-    args = parser.parse_args()
-
-    api_key = get_gemini_api_key()
-    if not api_key:
-        print("❌ Error: GEMINI_API_KEY is not configured in environment or config.json.")
-        sys.exit(1)
-
-    print("🔑 GEMINI_API_KEY successfully authenticated.")
-
-    if args.puzzle:
-        puzzles = [args.puzzle]
-    else:
-        limit = args.limit or 3
-        puzzles = list(range(1, limit + 1))
-
-    health_tracker = ModelHealthTracker()
-    rate_limiter = ProviderRateLimiter()
-    failed_puzzles = []
-    for p in puzzles:
-        ok = verify_puzzle(
-            p,
-            fix=args.fix,
-            dry_run=args.dry_run,
-            api_key=api_key,
-            csv_path=args.csv,
-            report_sheet=args.report_sheet,
-            health_tracker=health_tracker,
-            rate_limiter=rate_limiter,
-        )
-        if not ok:
-            failed_puzzles.append(p)
-
-    if failed_puzzles:
-        print(
-            f"\n❌ Verification failed for {len(failed_puzzles)}/{len(puzzles)} puzzle(s): "
-            f"{failed_puzzles}"
-        )
-        sys.exit(1)
-
-    print("\n✅ Verification run complete.")
 
 
 if __name__ == "__main__":
