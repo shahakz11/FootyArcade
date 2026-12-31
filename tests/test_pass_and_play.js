@@ -7982,6 +7982,225 @@ async function runTests() {
     }
   }
 
+  // 32. Centralized turn input reset (onTurnTimeout, onReveal, onTurnAdvance, onMatchEnd)
+  {
+    // 32a. Bound FootyDropdown + optional activeAdapter.resetTurnInput() + #error-message cleanup
+    {
+      const { pnp, document, tickSeconds } = createTestEnv({ lang: 'en' });
+      const guessInput = createFakeElement('input');
+      guessInput.id = 'guess-input';
+      const list = createFakeElement('div');
+      list.id = 'autocomplete-list';
+      const errEl = createFakeElement('div');
+      errEl.id = 'error-message';
+      document.body.appendChild(guessInput);
+      document.body.appendChild(list);
+      document.body.appendChild(errEl);
+
+      const callLog = [];
+      guessInput._faDropdown = {
+        reset() {
+          callLog.push('dropdown.reset');
+          guessInput.value = '';
+          list.classList.add('hidden');
+        },
+      };
+
+      const adapter = {
+        gameId: 'top_transfers',
+        initialLives: 3,
+        getPuzzleNum: () => 42,
+        resetBoardForMatch() {},
+        revealAllRemaining() {},
+        exitToSolo() {},
+        resetTurnInput() {
+          callLog.push('adapter.resetTurnInput');
+        },
+      };
+
+      pnp.startMatch(adapter, {
+        p1Name: 'Alex',
+        p2Name: 'Sam',
+        livesPerPlayer: 3,
+        shotClockSeconds: 15,
+      });
+
+      // Timeout path: onTurnTimeout -> onTurnAdvance -> resetTurnInputState
+      guessInput.value = 'Lionel Messi';
+      list.classList.remove('hidden');
+      errEl.classList.remove('hidden');
+      callLog.length = 0;
+      tickSeconds(15);
+      assert.deepStrictEqual(
+        callLog,
+        ['adapter.resetTurnInput', 'dropdown.reset'],
+        'onTurnTimeout must invoke adapter.resetTurnInput() before dropdown.reset()'
+      );
+      assert.strictEqual(guessInput.value, '', 'onTurnTimeout must clear #guess-input');
+      assert.strictEqual(
+        list.classList.contains('hidden'),
+        true,
+        'onTurnTimeout must close #autocomplete-list'
+      );
+      assert.strictEqual(
+        errEl.classList.contains('hidden'),
+        true,
+        'onTurnTimeout must hide #error-message'
+      );
+      assert.strictEqual(pnp.getState().activeIndex, 1, 'onTurnTimeout must advance turn to P2');
+
+      // Reveal path: onReveal -> finishTurn -> onTurnAdvance -> resetTurnInputState
+      guessInput.value = 'Kylian';
+      list.classList.remove('hidden');
+      errEl.classList.remove('hidden');
+      callLog.length = 0;
+      pnp.onReveal({ slotId: 0, deductLife: false, boardExhausted: false });
+      assert.deepStrictEqual(
+        callLog,
+        ['adapter.resetTurnInput', 'dropdown.reset'],
+        'onReveal must invoke adapter.resetTurnInput() before dropdown.reset()'
+      );
+      assert.strictEqual(guessInput.value, '', 'onReveal must clear #guess-input');
+      assert.strictEqual(list.classList.contains('hidden'), true);
+      assert.strictEqual(errEl.classList.contains('hidden'), true);
+      assert.strictEqual(pnp.getState().activeIndex, 0);
+
+      // Direct onTurnAdvance path
+      guessInput.value = 'Neymar';
+      list.classList.remove('hidden');
+      errEl.classList.remove('hidden');
+      callLog.length = 0;
+      pnp.onTurnAdvance();
+      assert.deepStrictEqual(callLog, ['adapter.resetTurnInput', 'dropdown.reset']);
+      assert.strictEqual(guessInput.value, '');
+      assert.strictEqual(list.classList.contains('hidden'), true);
+      assert.strictEqual(errEl.classList.contains('hidden'), true);
+
+      // Match end path: onMatchEnd -> resetTurnInputState
+      guessInput.value = 'Mbappe';
+      list.classList.remove('hidden');
+      errEl.classList.remove('hidden');
+      callLog.length = 0;
+      pnp.onMatchEnd({ reason: 'manual_end' });
+      assert.deepStrictEqual(
+        callLog,
+        ['adapter.resetTurnInput', 'dropdown.reset'],
+        'onMatchEnd must invoke adapter.resetTurnInput() and dropdown.reset()'
+      );
+      assert.strictEqual(guessInput.value, '');
+      assert.strictEqual(list.classList.contains('hidden'), true);
+      assert.strictEqual(errEl.classList.contains('hidden'), true);
+
+      // Inactive guard: onTurnAdvance when inactive must not touch solo input or error state
+      pnp.exitToSolo();
+      guessInput.value = 'Solo Guess';
+      errEl.classList.remove('hidden');
+      callLog.length = 0;
+      pnp.onTurnAdvance();
+      assert.deepStrictEqual(callLog, []);
+      assert.strictEqual(guessInput.value, 'Solo Guess');
+      assert.strictEqual(errEl.classList.contains('hidden'), false);
+    }
+
+    // 32b. Fallback DOM cleanup when #guess-input has no bound _faDropdown instance
+    {
+      const { pnp, document } = createTestEnv({ lang: 'en' });
+      const guessInput = createFakeElement('input');
+      guessInput.id = 'guess-input';
+      guessInput.value = 'Partial Name';
+      guessInput.setAttribute('aria-expanded', 'true');
+      guessInput.setAttribute('aria-activedescendant', 'autocomplete-opt-0');
+      const list = createFakeElement('div');
+      list.id = 'autocomplete-list';
+      const errEl = createFakeElement('div');
+      errEl.id = 'error-message';
+      document.body.appendChild(guessInput);
+      document.body.appendChild(list);
+      document.body.appendChild(errEl);
+
+      const adapter = {
+        gameId: 'played_with',
+        initialLives: 3,
+        getPuzzleNum: () => 42,
+        resetBoardForMatch() {},
+        revealAllRemaining() {},
+        exitToSolo() {},
+      };
+
+      pnp.startMatch(adapter, {
+        p1Name: 'Alex',
+        p2Name: 'Sam',
+        livesPerPlayer: 3,
+        shotClockSeconds: 0,
+      });
+
+      pnp.onTurnAdvance();
+      assert.strictEqual(
+        guessInput.value,
+        '',
+        'Fallback cleanup must clear #guess-input value when _faDropdown is absent'
+      );
+      assert.strictEqual(
+        list.classList.contains('hidden'),
+        true,
+        'Fallback cleanup must hide #autocomplete-list'
+      );
+      assert.strictEqual(
+        guessInput.getAttribute('aria-expanded'),
+        'false',
+        'Fallback cleanup must reset aria-expanded to false'
+      );
+      assert.strictEqual(
+        guessInput.getAttribute('aria-activedescendant'),
+        null,
+        'Fallback cleanup must remove aria-activedescendant'
+      );
+      assert.strictEqual(
+        errEl.classList.contains('hidden'),
+        true,
+        'Fallback cleanup must hide #error-message'
+      );
+    }
+
+    // 32c. Non-input mode safety (e.g., more_or_less without #guess-input / #autocomplete-list)
+    {
+      const { pnp, document, tickSeconds } = createTestEnv({ lang: 'en' });
+      assert.strictEqual(document.getElementById('guess-input'), null);
+      assert.strictEqual(document.getElementById('autocomplete-list'), null);
+
+      const adapter = {
+        gameId: 'more_or_less',
+        initialLives: 3,
+        getPuzzleNum: () => 42,
+        resetBoardForMatch() {},
+        revealAllRemaining() {},
+        exitToSolo() {},
+      };
+
+      pnp.startMatch(adapter, {
+        p1Name: 'Alex',
+        p2Name: 'Sam',
+        livesPerPlayer: 3,
+        shotClockSeconds: 15,
+      });
+
+      assert.doesNotThrow(
+        () => tickSeconds(15),
+        'onTurnTimeout must not throw without #guess-input'
+      );
+      assert.strictEqual(pnp.getState().activeIndex, 1);
+      assert.doesNotThrow(
+        () => pnp.onReveal({ deductLife: false, boardExhausted: false }),
+        'onReveal must not throw without #guess-input'
+      );
+      assert.strictEqual(pnp.getState().activeIndex, 0);
+      assert.doesNotThrow(
+        () => pnp.onMatchEnd({ reason: 'manual_end' }),
+        'onMatchEnd must not throw without #guess-input'
+      );
+    }
+  }
+
   console.log('test_pass_and_play.js: all checks passed');
 }
 

@@ -4474,6 +4474,7 @@
     const input = $id(cfg.inputId);
     const list = $id(cfg.listId);
     if (!input || !list) return;
+    input._faDropdown = this;
 
     function getItemLabel(item) {
       if (cfg.labelFn) {
@@ -5868,6 +5869,7 @@
       localPoolIndex?.cancel();
       localPoolIndex = null;
       toggleViewportListeners(false);
+      if (input._faDropdown === this) delete input._faDropdown;
     };
   }
 

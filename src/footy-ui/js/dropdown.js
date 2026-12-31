@@ -56,6 +56,7 @@ export function FootyDropdown(cfg) {
   const input = $id(cfg.inputId);
   const list = $id(cfg.listId);
   if (!input || !list) return;
+  input._faDropdown = this;
 
   function getItemLabel(item) {
     if (cfg.labelFn) {
@@ -1437,6 +1438,7 @@ export function FootyDropdown(cfg) {
     localPoolIndex?.cancel();
     localPoolIndex = null;
     toggleViewportListeners(false);
+    if (input._faDropdown === this) delete input._faDropdown;
   };
 }
 

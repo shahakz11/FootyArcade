@@ -1727,6 +1727,62 @@ async function runTests() {
     '✓ Test 12 passed: Inline clear button, two-step Escape reset, disabled/readOnly, EN/ES aria-label, re-init, and detached input safety'
   );
 
+  // ── Test 13: input._faDropdown instance binding and destroy() teardown ──
+  const bindInput = createMockElement('bind-test-input', 'input');
+  const bindList = createMockElement('bind-test-list', 'div');
+  bindList.classList.add('hidden');
+  assert.strictEqual(bindInput._faDropdown, undefined, 'Unbound input must not have _faDropdown');
+  const bindDropdown1 = new FootyUI.FootyDropdown({
+    inputId: 'bind-test-input',
+    listId: 'bind-test-list',
+    data: players,
+    labelFn: (p) => p.Name,
+    onSelect: () => {},
+  });
+  assert.strictEqual(
+    bindInput._faDropdown,
+    bindDropdown1,
+    'FootyDropdown constructor must bind instance to input._faDropdown'
+  );
+  bindDropdown1.destroy();
+  assert.strictEqual(
+    bindInput._faDropdown,
+    undefined,
+    'FootyDropdown.destroy() must remove input._faDropdown reference'
+  );
+  assert.strictEqual(
+    Object.prototype.hasOwnProperty.call(bindInput, '_faDropdown'),
+    false,
+    'FootyDropdown.destroy() must delete _faDropdown property from input'
+  );
+
+  // Re-init safety: destroying an older instance must not wipe out a newer instance
+  const bindDropdownOld = new FootyUI.FootyDropdown({
+    inputId: 'bind-test-input',
+    listId: 'bind-test-list',
+    data: players,
+    labelFn: (p) => p.Name,
+    onSelect: () => {},
+  });
+  const bindDropdownNew = new FootyUI.FootyDropdown({
+    inputId: 'bind-test-input',
+    listId: 'bind-test-list',
+    data: players,
+    labelFn: (p) => p.Name,
+    onSelect: () => {},
+  });
+  assert.strictEqual(bindInput._faDropdown, bindDropdownNew);
+  bindDropdownOld.destroy();
+  assert.strictEqual(
+    bindInput._faDropdown,
+    bindDropdownNew,
+    'Destroying superseded dropdown must not clear newer input._faDropdown reference'
+  );
+  bindDropdownNew.destroy();
+  assert.strictEqual(bindInput._faDropdown, undefined);
+
+  console.log('✓ Test 13 passed: input._faDropdown binding, destroy() cleanup, and re-init safety');
+
   console.log('\n🎉 ALL FOOTYDROPDOWN ENHANCEMENT TESTS PASSED!');
 }
 
