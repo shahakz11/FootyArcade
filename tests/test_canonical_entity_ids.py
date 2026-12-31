@@ -1662,6 +1662,63 @@ assert.strictEqual(FootyUI.isNationalityMatch('Brazil U21', 'Brazil'), true);
         )
         self.assertEqual(proc.returncode, 0, f"Node parity check failed:\n{proc.stderr}")
 
+    def test_resolve_single_catalog_player_id_and_club_connect_payload_ids(self):
+        # Single unambiguous catalog match returns positive int
+        resolved_haaland = fetch_daily._resolve_single_catalog_player_id("Erling Haaland", "Norway")
+        self.assertEqual(resolved_haaland, 418560)
+        # Unknown name returns None
+        self.assertIsNone(fetch_daily._resolve_single_catalog_player_id("Nonexistent Player Xyz"))
+        # Ambiguous homonym without nationality returns None
+        fake_index = (
+            {},
+            {"john smith": [{"player_id": 101}, {"player_id": 202}]},
+            {},
+        )
+        self.assertIsNone(
+            fetch_daily._resolve_single_catalog_player_id("John Smith", player_index=fake_index)
+        )
+        # Synthetic custom:player: ID returns None
+        custom_index = (
+            {},
+            {"legend player": [{"player_id": "custom:player:legend-player"}]},
+            {},
+        )
+        self.assertIsNone(
+            fetch_daily._resolve_single_catalog_player_id(
+                "Legend Player", player_index=custom_index
+            )
+        )
+
+        # load_club_connect exposes player_id on all 5 players while keeping existing keys
+        cc_data, _ = fetch_daily.load_club_connect(1)
+        self.assertIsNotNone(cc_data)
+        self.assertEqual(len(cc_data["players"]), 5)
+        for p in cc_data["players"]:
+            self.assertIn("player_id", p)
+            self.assertIn("player_name", p)
+            self.assertIn("from_club_name", p)
+            self.assertIn("transfer_fee", p)
+            self.assertIn("transfer_date", p)
+            if p["player_id"] is not None:
+                self.assertIsInstance(p["player_id"], int)
+                self.assertGreater(p["player_id"], 0)
+
+        # load_top_transfers, load_player_chain, load_this_and_that expose numeric player IDs
+        tt_data, _ = fetch_daily.load_top_transfers(1)
+        self.assertIsNotNone(tt_data)
+        self.assertTrue(any(isinstance(t.get("player_id"), int) for t in tt_data["transfers"]))
+
+        pc_data, _ = fetch_daily.load_player_chain(1)
+        self.assertIsNotNone(pc_data)
+        self.assertIsInstance(pc_data.get("target_player_id"), int)
+        self.assertGreater(pc_data["target_player_id"], 0)
+
+        tat_data, _ = fetch_daily.load_this_and_that(1)
+        self.assertIsNotNone(tat_data)
+        self.assertTrue(
+            any(isinstance(pid, int) and pid > 0 for pid in tat_data.get("valid_player_ids", []))
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -494,7 +494,17 @@ FootyUI.bootGamePermalink(
             leftGroup.className = 'flex items-center gap-1.5 min-w-0';
             const nameSpan = document.createElement('span');
             nameSpan.className = 'truncate';
-            nameSpan.textContent = ans;
+            const ansPid = Array.isArray(tbl.answer_player_ids)
+              ? tbl.answer_player_ids[sIdx]
+              : null;
+            if (
+              typeof FootyUI !== 'undefined' &&
+              typeof FootyUI.renderPlayerProfileLink === 'function'
+            ) {
+              nameSpan.innerHTML = FootyUI.renderPlayerProfileLink(ans, ansPid);
+            } else {
+              nameSpan.textContent = ans;
+            }
             leftGroup.appendChild(nameSpan);
             if (slotWeight !== null && typeof FootyEngineKit.createRarityBadge === 'function') {
               const badge = FootyEngineKit.createRarityBadge(slotWeight, {
@@ -522,7 +532,17 @@ FootyUI.bootGamePermalink(
             leftGroup.className = 'flex items-center gap-1.5 min-w-0';
             const nameSpan = document.createElement('span');
             nameSpan.className = 'truncate';
-            nameSpan.textContent = ans;
+            const missedPid = Array.isArray(tbl.answer_player_ids)
+              ? tbl.answer_player_ids[sIdx]
+              : null;
+            if (
+              typeof FootyUI !== 'undefined' &&
+              typeof FootyUI.renderPlayerProfileLink === 'function'
+            ) {
+              nameSpan.innerHTML = FootyUI.renderPlayerProfileLink(ans, missedPid);
+            } else {
+              nameSpan.textContent = ans;
+            }
             leftGroup.appendChild(nameSpan);
             if (slotWeight !== null && typeof FootyEngineKit.createRarityBadge === 'function') {
               const badge = FootyEngineKit.createRarityBadge(slotWeight, {
