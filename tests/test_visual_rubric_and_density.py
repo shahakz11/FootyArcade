@@ -59,6 +59,7 @@ GAME_MODES: tuple[str, ...] = (
     "anyone_but",
     "more_or_less",
 )
+INPUT_GAME_MODES: tuple[str, ...] = tuple(m for m in GAME_MODES if m != "more_or_less")
 
 
 def resolve_latest_dated_answers_route(rel_dir: str, url_prefix: str) -> str:
@@ -434,9 +435,21 @@ _MEASURE_MOBILE_JS = """(params) => {
                 break;
             }
         }
+        const livesBarEl = document.getElementById('fa-lives-bar');
+        const livesBarRect = livesBarEl ? livesBarEl.getBoundingClientRect() : null;
+        const matchdayPillEl = document.querySelector('.fa-game-matchday-pill');
+        const matchdayPillRect = matchdayPillEl ? matchdayPillEl.getBoundingClientRect() : null;
         fold = {
             kind: 'game',
             primaryControl,
+            livesBarHeight:
+                livesBarRect && livesBarRect.height > 0
+                    ? Math.round(livesBarRect.height * 10) / 10
+                    : null,
+            matchdayPillHeight:
+                matchdayPillRect && matchdayPillRect.height > 0
+                    ? Math.round(matchdayPillRect.height * 10) / 10
+                    : null,
         };
     }
 
@@ -1612,6 +1625,61 @@ def evaluate_above_the_fold(
             f"Below-the-fold route count regressed: {len(below_fold_routes)} > "
             f"baseline cap {max_below_routes} ({below_fold_routes})"
         )
+    return failures
+
+
+def evaluate_compact_mobile_input_fold(
+    routes_data: dict[str, dict[str, Any]],
+    baseline: dict[str, Any],
+) -> list[str]:
+    """Enforce #guess-input fold bounds (320x568 & 390x500) and HUD heights on all 11 input daily games."""
+    cfg = baseline["above_the_fold"]
+    narrow_cap = float(cfg.get("narrow_input_fold_height_px", 568))
+    keyboard_cap = float(cfg.get("keyboard_input_fold_height_px", 500))
+    lives_cap = float(cfg.get("max_lives_bar_height_px", 48))
+    pill_cap = float(cfg.get("max_matchday_pill_height_px", 32))
+
+    input_routes = {f"/games/{mode}.html" for mode in INPUT_GAME_MODES}
+    failures: list[str] = []
+
+    for route in sorted(input_routes):
+        metrics = routes_data.get(route)
+        if not metrics:
+            failures.append(f"{route}: missing audit metrics for compact mobile fold check")
+            continue
+        fold_390 = metrics.get("fold") or {}
+        fold_320 = metrics.get("narrow_fold") or {}
+        primary_390 = fold_390.get("primaryControl")
+        primary_320 = fold_320.get("primaryControl")
+
+        if not primary_390 or primary_390.get("selector") != "#guess-input":
+            failures.append(f"{route}: missing visible #guess-input at 390x844")
+        elif float(primary_390["bottom"]) > keyboard_cap:
+            failures.append(
+                f"{route}: #guess-input bottom={primary_390['bottom']}px exceeds "
+                f"{keyboard_cap}px keyboard-open (390x500) cap"
+            )
+
+        if not primary_320 or primary_320.get("selector") != "#guess-input":
+            failures.append(f"{route}: missing visible #guess-input at 320x568")
+        elif float(primary_320["bottom"]) > narrow_cap:
+            failures.append(
+                f"{route}: #guess-input bottom={primary_320['bottom']}px exceeds "
+                f"{narrow_cap}px narrow (320x568) fold cap"
+            )
+
+        for label, fdata in (("390x844", fold_390), ("320x568", fold_320)):
+            lb_h = fdata.get("livesBarHeight")
+            if lb_h is not None and float(lb_h) > lives_cap:
+                failures.append(
+                    f"{route} ({label}): #fa-lives-bar height={lb_h}px exceeds {lives_cap}px single-row cap"
+                )
+        pill_h = fold_320.get("matchdayPillHeight")
+        if pill_h is not None and float(pill_h) > pill_cap:
+            failures.append(
+                f"{route} (320x568): .fa-game-matchday-pill height={pill_h}px exceeds {pill_cap}px single-line cap"
+            )
+
     return failures
 
 
@@ -2970,6 +3038,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                             narrow_guard.assert_no_errors(f"narrow:{route}")
                             local_narrow[route] = {
                                 "overflow_320_px": narrow_metrics["overflowPx"],
+                                "narrow_fold": narrow_metrics["fold"],
                                 "hitbox_overlaps_320": narrow_metrics["hitboxOverlaps"],
                                 "clipped_320_controls": narrow_metrics["clippedControls"],
                                 "below_fold_clipped_320_controls": narrow_metrics[
@@ -3233,6 +3302,10 @@ class TestVisualRubricAndDensity(unittest.TestCase):
 
     def test_above_the_fold_readiness_all_routes(self) -> None:
         failures = evaluate_above_the_fold(self.audit_report["routes"], self.baseline)
+        self.assertEqual(failures, [], "\n".join(failures))
+
+    def test_compact_mobile_input_fold_and_hud_heights(self) -> None:
+        failures = evaluate_compact_mobile_input_fold(self.audit_report["routes"], self.baseline)
         self.assertEqual(failures, [], "\n".join(failures))
 
     def test_touch_targets_above_the_fold(self) -> None:
