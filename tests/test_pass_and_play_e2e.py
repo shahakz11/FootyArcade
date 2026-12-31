@@ -16,6 +16,7 @@ and dialog accessibility (``role="dialog"``, ``aria-modal="true"``, and
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import re
 import unittest
@@ -2353,6 +2354,272 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                 page.evaluate("() => document.documentElement.dataset.pnpStickyOffset || null")
             )
             guard.assert_no_errors(context="pass_and_play mobile sticky strip 320x568")
+        finally:
+            context.close()
+
+    def test_live_1v1_hud_in_place_patching_lobby_status_and_setup_tablist_a11y(self) -> None:
+        """Live 1v1 HUD preserves focus/DOM across polls, syncs lobby status, and setup tablist is localized and keyboard navigable."""
+        context, page, guard = create_isolated_page(
+            self.browser,
+            viewport={"width": 1280, "height": 800},
+            reduced_motion="reduce",
+        )
+        try:
+            context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
+
+            # 1. Setup modal tablist localization + tabpanel + ArrowLeft/ArrowRight/Home/End across EN, ES, PT
+            for route_path, expected_aria in (
+                ("games/top_transfers.html?mode=live-1v1", "2-Player Mode"),
+                ("es/games/top_transfers.html?mode=live-1v1", "Modo 2 Jugadores"),
+                ("pt/games/top_transfers.html?mode=live-1v1", "Modo 2 Jogadores"),
+            ):
+                page.goto(self.url_for(route_path), wait_until="domcontentloaded")
+                _assert_setup_visible_and_onboarding_suppressed(page)
+
+                tablist = page.locator('#fa-pnp-setup-modal [role="tablist"]')
+                tab_local = page.locator("#fa-pnp-tab-local")
+                tab_live = page.locator("#fa-pnp-tab-live")
+                tabpanel = page.locator("#fa-pnp-setup-tabpanel")
+
+                expect(tablist).to_have_attribute("aria-label", expected_aria, timeout=5000)
+                expect(tab_live).to_have_attribute("aria-selected", "true", timeout=5000)
+                expect(tab_live).to_have_attribute("tabindex", "0", timeout=5000)
+                expect(tab_live).to_have_attribute(
+                    "aria-controls", "fa-pnp-setup-tabpanel", timeout=5000
+                )
+                expect(tab_local).to_have_attribute("aria-selected", "false", timeout=5000)
+                expect(tab_local).to_have_attribute("tabindex", "-1", timeout=5000)
+                expect(tab_local).to_have_attribute(
+                    "aria-controls", "fa-pnp-setup-tabpanel", timeout=5000
+                )
+                expect(tabpanel).to_have_attribute("role", "tabpanel", timeout=5000)
+                expect(tabpanel).to_have_attribute(
+                    "aria-labelledby", "fa-pnp-tab-live", timeout=5000
+                )
+
+                tab_live.focus()
+                page.keyboard.press("ArrowLeft")
+                self.assertEqual(
+                    page.evaluate("() => document.activeElement?.id"), "fa-pnp-tab-local"
+                )
+                expect(tab_local).to_have_attribute("aria-selected", "true", timeout=5000)
+                expect(tab_local).to_have_attribute("tabindex", "0", timeout=5000)
+                expect(tab_live).to_have_attribute("tabindex", "-1", timeout=5000)
+                expect(tabpanel).to_have_attribute(
+                    "aria-labelledby", "fa-pnp-tab-local", timeout=5000
+                )
+
+                page.keyboard.press("End")
+                self.assertEqual(
+                    page.evaluate("() => document.activeElement?.id"), "fa-pnp-tab-live"
+                )
+                expect(tab_live).to_have_attribute("aria-selected", "true", timeout=5000)
+                expect(tabpanel).to_have_attribute(
+                    "aria-labelledby", "fa-pnp-tab-live", timeout=5000
+                )
+
+                page.keyboard.press("Home")
+                self.assertEqual(
+                    page.evaluate("() => document.activeElement?.id"), "fa-pnp-tab-local"
+                )
+                expect(tab_local).to_have_attribute("aria-selected", "true", timeout=5000)
+
+                page.keyboard.press("ArrowRight")
+                self.assertEqual(
+                    page.evaluate("() => document.activeElement?.id"), "fa-pnp-tab-live"
+                )
+                expect(tab_live).to_have_attribute("aria-selected", "true", timeout=5000)
+
+            # 2. Live 1v1 lobby status sync on HTTP 429 + HUD in-place patching & focus retention
+            poll_step = {"count": 0}
+
+            def handle_live_gas(route: Route) -> None:
+                req = route.request
+                if req.method == "POST":
+                    body = req.post_data or ""
+                    if "create_live_room" not in body:
+                        route.fulfill(
+                            status=200,
+                            content_type="application/json",
+                            body=json.dumps({"status": "success"}),
+                        )
+                        return
+                    route.fulfill(
+                        status=200,
+                        content_type="application/json",
+                        body=json.dumps(
+                            {
+                                "status": "success",
+                                "room": {
+                                    "code": "K7M4PX",
+                                    "gameId": "top_transfers",
+                                    "status": "waiting",
+                                    "livesPerPlayer": 5,
+                                    "shotClockSeconds": 0,
+                                    "turnVersion": 0,
+                                    "activeIndex": 0,
+                                    "startingIndex": 0,
+                                    "roundNumber": 1,
+                                    "seatIndex": 0,
+                                    "puzzleNum": 1,
+                                    "puzzleLabel": "Daily Puzzle #1",
+                                    "players": [
+                                        {
+                                            "index": 0,
+                                            "name": "Alex",
+                                            "score": 0,
+                                            "lives": 5,
+                                            "maxLives": 5,
+                                            "hintsUsed": 0,
+                                            "maxHints": 1,
+                                        }
+                                    ],
+                                    "slotOwners": {},
+                                    "moves": [],
+                                    "series": {"p1Wins": 0, "p2Wins": 0, "draws": 0},
+                                },
+                            }
+                        ),
+                    )
+                    return
+
+                if "get_live_room" not in req.url:
+                    route.fulfill(
+                        status=200,
+                        content_type="application/json",
+                        body=json.dumps({"status": "success"}),
+                    )
+                    return
+
+                poll_step["count"] += 1
+                if poll_step["count"] == 1:
+                    route.fulfill(
+                        status=200,
+                        content_type="application/json",
+                        body=json.dumps({"status": "error", "code": "rate_limited"}),
+                    )
+                    return
+                is_turn_2 = poll_step["count"] >= 3
+                route.fulfill(
+                    status=200,
+                    content_type="application/json",
+                    body=json.dumps(
+                        {
+                            "status": "success",
+                            "room": {
+                                "code": "K7M4PX",
+                                "gameId": "top_transfers",
+                                "status": "active",
+                                "livesPerPlayer": 5,
+                                "shotClockSeconds": 0,
+                                "turnVersion": 2 if is_turn_2 else 1,
+                                "activeIndex": 1 if is_turn_2 else 0,
+                                "startingIndex": 0,
+                                "roundNumber": 1,
+                                "seatIndex": 0,
+                                "puzzleNum": 1,
+                                "puzzleLabel": "Daily Puzzle #1",
+                                "players": [
+                                    {
+                                        "index": 0,
+                                        "name": "Alex",
+                                        "score": 1 if is_turn_2 else 0,
+                                        "lives": 5,
+                                        "maxLives": 5,
+                                        "hintsUsed": 0,
+                                        "maxHints": 1,
+                                    },
+                                    {
+                                        "index": 1,
+                                        "name": "Sam",
+                                        "score": 0,
+                                        "lives": 5,
+                                        "maxLives": 5,
+                                        "hintsUsed": 0,
+                                        "maxHints": 1,
+                                    },
+                                ],
+                                "slotOwners": {},
+                                "moves": [],
+                                "series": {"p1Wins": 0, "p2Wins": 0, "draws": 0},
+                            },
+                        }
+                    ),
+                )
+
+            page.route("**/macros/s/**", handle_live_gas)
+            page.goto(
+                self.url_for("games/top_transfers.html?mode=live-1v1"),
+                wait_until="domcontentloaded",
+            )
+            _assert_setup_visible_and_onboarding_suppressed(page)
+            page.locator("#fa-pnp-p1-input").fill("Alex")
+            page.locator("#fa-pnp-start-btn").click()
+            expect(page.locator("#fa-pnp-live-lobby-modal")).to_be_visible(timeout=5000)
+            page.evaluate("() => window.FootyPassAndPlay.stopLivePolling()")
+
+            # Poll 1: HTTP 429 while lobby is open -> #fa-pnp-live-lobby-status updates
+            page.evaluate("() => window.FootyPassAndPlay.pollLiveRoomOnce()")
+            expect(page.locator("#fa-pnp-live-lobby-status")).to_have_text(
+                "Reconnecting · Retrying...", timeout=5000
+            )
+            page.evaluate("() => window.FootyPassAndPlay.stopLivePolling()")
+
+            # Poll 2: Opponent joins -> Live HUD mounts with live-region semantics
+            page.evaluate("() => window.FootyPassAndPlay.pollLiveRoomOnce()")
+            expect(page.locator("#fa-pnp-live-hud-copy")).to_be_visible(timeout=5000)
+            page.evaluate("() => window.FootyPassAndPlay.stopLivePolling()")
+
+            sync_el = page.locator("#fa-pnp-live-hud-sync")
+            expect(sync_el).to_have_attribute("role", "status", timeout=5000)
+            expect(sync_el).to_have_attribute("aria-live", "polite", timeout=5000)
+
+            # Focus #fa-pnp-live-hud-copy, trigger Copied! label, then poll turnVersion 2
+            page.evaluate(
+                """() => {
+                    const copyBtn = document.getElementById('fa-pnp-live-hud-copy');
+                    window.__liveCopyNode = copyBtn;
+                    window.__liveBannerNode = document.getElementById('fa-pnp-live-turn-banner');
+                    copyBtn.focus();
+                    copyBtn.click();
+                }"""
+            )
+            expect(page.locator("#fa-pnp-live-hud-copy")).to_have_text("Copied!", timeout=5000)
+
+            page.evaluate("() => window.FootyPassAndPlay.pollLiveRoomOnce()")
+            expect(page.locator("#fa-pnp-live-turn-banner")).to_have_text(
+                "WAITING FOR Sam'S TURN...", timeout=5000
+            )
+            page.evaluate("() => window.FootyPassAndPlay.stopLivePolling()")
+
+            preserved = page.evaluate(
+                """() => ({
+                    activeId: document.activeElement?.id || document.activeElement?.tagName,
+                    copySameNode: window.__liveCopyNode === document.getElementById('fa-pnp-live-hud-copy'),
+                    bannerSameNode: window.__liveBannerNode === document.getElementById('fa-pnp-live-turn-banner'),
+                    copyText: document.getElementById('fa-pnp-live-hud-copy')?.textContent,
+                })"""
+            )
+            self.assertEqual(preserved["activeId"], "fa-pnp-live-hud-copy")
+            self.assertTrue(preserved["copySameNode"])
+            self.assertTrue(preserved["bannerSameNode"])
+            self.assertEqual(preserved["copyText"], "Copied!")
+
+            # Leaving Live 1v1 and entering Local Pass & Play must clear #fa-pnp-live-hud-slot
+            _confirm_pnp_hud_action(page, "#fa-pnp-exit-btn")
+            expect(page.locator("#fa-pnp-hud")).to_have_count(0, timeout=5000)
+            page.evaluate("() => window.FootyPassAndPlay.openSetup(null, { initialTab: 'local' })")
+            _assert_setup_visible_and_onboarding_suppressed(page)
+            page.locator("#fa-pnp-start-btn").click()
+            expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+            expect(page.locator("#fa-pnp-live-hud-strip")).to_have_count(0, timeout=5000)
+            self.assertEqual(
+                page.evaluate(
+                    "() => document.getElementById('fa-pnp-live-hud-slot')?.innerHTML || ''"
+                ),
+                "",
+            )
+            guard.assert_no_errors(context="live_1v1 hud patching & setup tablist a11y")
         finally:
             context.close()
 
