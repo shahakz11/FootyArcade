@@ -243,9 +243,11 @@ function createDomHarness({ lang = 'en' } = {}) {
   const noteText = createEl('div', 'game-note-text');
   noteBar.appendChild(noteText);
 
+  const body = createEl('body');
   const outsideControl = createEl('button', 'nav-back-btn');
 
   const doc = {
+    body,
     documentElement: { lang },
     get activeElement() {
       return activeElement;
@@ -469,6 +471,21 @@ async function runRuntimeTests() {
     'mountHeaderOverflowMenu must mount #fa-lives-actions-btn inside #fa-lives-bar'
   );
   assert(actionsMenu, 'mountHeaderOverflowMenu must pre-mount #fa-lives-actions-menu');
+  assert.strictEqual(
+    actionsMenu.parentNode,
+    livesBar,
+    '#fa-lives-actions-menu must mount inside #fa-lives-bar rather than document.body'
+  );
+  assert.strictEqual(
+    livesBar.children.indexOf(actionsMenu),
+    livesBar.children.indexOf(actionsBtn) + 1,
+    '#fa-lives-actions-menu must appear immediately after #fa-lives-actions-btn in DOM order'
+  );
+  assert.strictEqual(
+    h3.doc.body.contains(actionsMenu),
+    false,
+    '#fa-lives-actions-menu must not be appended to document.body'
+  );
   assert.strictEqual(actionsBtn.getAttribute('aria-haspopup'), 'menu');
   assert.strictEqual(actionsBtn.getAttribute('aria-expanded'), 'false');
   assert.strictEqual(actionsBtn.getAttribute('aria-controls'), 'fa-lives-actions-menu');
@@ -488,8 +505,30 @@ async function runRuntimeTests() {
     'Opening lives actions menu must focus first menuitem'
   );
 
+  // Shift+Tab on first item closes menu and restores focus to #fa-lives-actions-btn
+  const shiftTabEv = actionsMenu.dispatch('keydown', { key: 'Tab', shiftKey: true });
+  assert.strictEqual(
+    shiftTabEv.defaultPrevented,
+    true,
+    'Shift+Tab on first menuitem must preventDefault to restore focus cleanly'
+  );
+  assert.strictEqual(
+    actionsMenu.classList.contains('hidden'),
+    true,
+    'Shift+Tab on first menuitem must close lives actions menu'
+  );
+  assert.strictEqual(actionsBtn.getAttribute('aria-expanded'), 'false');
+  assert.strictEqual(
+    h3.doc.activeElement,
+    actionsBtn,
+    'Shift+Tab on first menuitem must restore focus to #fa-lives-actions-btn'
+  );
+
+  // Reopen, test ArrowDown + Escape
+  actionsBtn.click();
+  const actionItems2 = actionsMenu.querySelectorAll('[role="menuitem"]');
   actionsMenu.dispatch('keydown', { key: 'ArrowDown' });
-  assert.strictEqual(h3.doc.activeElement, actionItems[1], 'ArrowDown must advance focus');
+  assert.strictEqual(h3.doc.activeElement, actionItems2[1], 'ArrowDown must advance focus');
   actionsMenu.dispatch('keydown', { key: 'Escape' });
   assert.strictEqual(
     actionsMenu.classList.contains('hidden'),
@@ -501,6 +540,30 @@ async function runRuntimeTests() {
     h3.doc.activeElement,
     actionsBtn,
     'Escape must restore focus to #fa-lives-actions-btn'
+  );
+
+  // Forward Tab past last menuitem lets browser move focus naturally and focusout closes menu
+  actionsBtn.click();
+  const actionItems3 = actionsMenu.querySelectorAll('[role="menuitem"]');
+  actionItems3[actionItems3.length - 1].focus();
+  const forwardTabEv = actionsMenu.dispatch('keydown', { key: 'Tab', shiftKey: false });
+  assert.strictEqual(
+    forwardTabEv.defaultPrevented,
+    false,
+    'Forward Tab on last menuitem must not call preventDefault so sequential focus advances'
+  );
+  h3.outsideControl.focus();
+  actionsMenu.dispatch('focusout', { relatedTarget: h3.outsideControl });
+  assert.strictEqual(
+    actionsMenu.classList.contains('hidden'),
+    true,
+    'Moving focus out of lives actions menu via Tab must close it'
+  );
+  assert.strictEqual(actionsBtn.getAttribute('aria-expanded'), 'false');
+  assert.strictEqual(
+    h3.doc.activeElement,
+    h3.outsideControl,
+    'Closing on forward Tab must not steal focus back to #fa-lives-actions-btn'
   );
 
   actionsBtn.click();
