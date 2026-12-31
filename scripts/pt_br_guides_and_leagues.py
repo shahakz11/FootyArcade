@@ -943,7 +943,7 @@ def render_pt_guide_page(route_key: str, hubs_mod, games, date_modified=None) ->
         <section class="space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
                 <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant">JOGUE OS 12 MODOS DIÁRIOS EM PORTUGUÊS</h2>
-                <a href="/pt/" class="font-mono text-xs text-accent hover:underline">Abrir Arcade PT-BR →</a>
+                <a href="/pt/" class="inline-flex items-center min-h-[44px] font-mono text-xs text-accent hover:underline">Abrir Arcade PT-BR →</a>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
 {play_cards_html}
