@@ -1523,6 +1523,180 @@ class TestLlmVerifyUtils(unittest.TestCase):
             captured_bodies[0]["systemInstruction"]["parts"][0]["text"],
         )
 
+    def test_shared_verifier_scaffolding_helpers(self):
+        from scripts.llm_verify_utils import (
+            NON_RETRYABLE_HTTP_CODES,
+            ModelHealthTracker,
+            ProviderRateLimiter,
+            apply_verified_csv_fix,
+            build_catalog_lookup,
+            build_verifier_arg_parser,
+            call_gemini_with_defaults,
+            run_verifier_cli,
+        )
+
+        # 1. call_gemini_with_defaults wires defaults and optional wrap_list_key
+        captured = []
+
+        def _fake_call(sys_p, usr_p, **kwargs):
+            captured.append((sys_p, usr_p, kwargs))
+            return {"ok": True}
+
+        call_gemini_with_defaults("sys", "usr", api_key="KEY", call_fn=_fake_call)
+        call_gemini_with_defaults(
+            "sys", "usr", api_key="KEY", call_fn=_fake_call, wrap_list_key="qualifying_players"
+        )
+        self.assertNotIn("wrap_list_key", captured[0][2])
+        self.assertIsInstance(captured[0][2]["rate_limiter"], ProviderRateLimiter)
+        self.assertIsInstance(captured[0][2]["health_tracker"], ModelHealthTracker)
+        self.assertEqual(captured[0][2]["non_retryable_codes"], NON_RETRYABLE_HTTP_CODES)
+        self.assertEqual(captured[1][2]["wrap_list_key"], "qualifying_players")
+
+        # 2. build_catalog_lookup uses caller load_catalog_fn only when catalog is None
+        loader_calls = []
+        sentinel = {"ederson": {"Name": "Ederson"}}
+        res_none = build_catalog_lookup(
+            None, load_catalog_fn=lambda: loader_calls.append(1) or sentinel
+        )
+        self.assertIs(res_none, sentinel)
+        self.assertEqual(len(loader_calls), 1)
+        res_list = build_catalog_lookup(
+            [{"Name": "Bukayo Saka", "Aliases": []}],
+            load_catalog_fn=lambda: loader_calls.append(2) or sentinel,
+        )
+        self.assertIn("bukayo saka", res_list)
+        self.assertEqual(len(loader_calls), 1)
+
+        # 3. build_verifier_arg_parser defines all six standard flags
+        parser = build_verifier_arg_parser(
+            "Test Verifier",
+            "default.csv",
+            csv_help="CSV path",
+            fix_help="Fix mode",
+        )
+        parsed = parser.parse_args(
+            [
+                "--puzzle",
+                "7",
+                "--limit",
+                "2",
+                "--fix",
+                "--dry-run",
+                "--csv",
+                "x.csv",
+                "--report-sheet",
+            ]
+        )
+        self.assertEqual(
+            (
+                parsed.puzzle,
+                parsed.limit,
+                parsed.fix,
+                parsed.dry_run,
+                parsed.csv,
+                parsed.report_sheet,
+            ),
+            (7, 2, True, True, "x.csv", True),
+        )
+
+        # 4. run_verifier_cli: missing key exits 1
+        with self.assertRaises(SystemExit) as missing_key_ctx:
+            run_verifier_cli(
+                description="Test",
+                default_csv="default.csv",
+                verify_fn=lambda *_a, **_kw: True,
+                get_api_key_fn=lambda: "",
+                argv=["--puzzle", "1"],
+            )
+        self.assertEqual(missing_key_ctx.exception.code, 1)
+
+        # 5. run_verifier_cli: exit_on_false=True exits 1 on False, 0 on True, shares trackers
+        seen = []
+
+        def _ab_verify(pnum, **kw):
+            seen.append((pnum, kw["health_tracker"], kw["rate_limiter"]))
+            return pnum == 1
+
+        with self.assertRaises(SystemExit) as ab_ctx:
+            run_verifier_cli(
+                description="Test AB",
+                default_csv="ab.csv",
+                verify_fn=_ab_verify,
+                get_api_key_fn=lambda: "KEY",
+                exit_on_false=True,
+                argv=["--limit", "2"],
+            )
+        self.assertEqual(ab_ctx.exception.code, 1)
+        self.assertIs(seen[0][1], seen[1][1])
+        self.assertIs(seen[0][2], seen[1][2])
+
+        # 6. run_verifier_cli: exit_on_false=False preloads catalog and exits 0 on unconfirmed
+        tat_catalogs = []
+        run_verifier_cli(
+            description="Test TAT",
+            default_csv="tat.csv",
+            verify_fn=lambda _d, **kw: (
+                tat_catalogs.append(kw.get("catalog")) or ("unconfirmed", [], "gemini")
+            ),
+            get_api_key_fn=lambda: "KEY",
+            preload_catalog_fn=lambda: sentinel,
+            exit_on_false=False,
+            argv=["--puzzle", "3"],
+        )
+        self.assertEqual(tat_catalogs, [sentinel])
+
+        # 7. apply_verified_csv_fix handles dry-run, rollback, and commit
+        csv_path = os.path.join(self.tmpdir, "shared_fix_test.csv")
+        orig_bytes = b"game_day,val\r\n1,orig\r\n"
+        with open(csv_path, "wb") as f:
+            f.write(orig_bytes)
+
+        committed_dry, res_dry, errs_dry = apply_verified_csv_fix(
+            csv_path,
+            "this_and_that",
+            1,
+            lambda is_dry: (True, ["Bukayo Saka"]),
+            dry_run=True,
+        )
+        self.assertFalse(committed_dry)
+        self.assertEqual(res_dry, (True, ["Bukayo Saka"]))
+        self.assertEqual(errs_dry, [])
+
+        audit_calls = []
+
+        def _fail_post_audit(_gid, _pnum, _cp):
+            audit_calls.append(1)
+            return [] if len(audit_calls) == 1 else ["Tier 1 error"]
+
+        def _write_csv(content):
+            with open(csv_path, "wb") as f:
+                f.write(content)
+            return True, ["Bukayo Saka"]
+
+        committed_rb, _res_rb, errs_rb = apply_verified_csv_fix(
+            csv_path,
+            "this_and_that",
+            1,
+            lambda _dry: _write_csv(b"game_day,val\r\n1,bad\r\n"),
+            dry_run=False,
+            audit_fn=_fail_post_audit,
+        )
+        self.assertFalse(committed_rb)
+        self.assertEqual(errs_rb, ["Tier 1 error"])
+        with open(csv_path, "rb") as f:
+            self.assertEqual(f.read(), orig_bytes)
+
+        committed_ok, _res_ok, errs_ok = apply_verified_csv_fix(
+            csv_path,
+            "this_and_that",
+            1,
+            lambda _dry: _write_csv(b"game_day,val\r\n1,good\r\n"),
+            dry_run=False,
+            audit_fn=lambda *_a: [],
+        )
+        self.assertTrue(committed_ok)
+        self.assertEqual(errs_ok, [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2800,4 +2800,229 @@ console.log('▶ Running GAS Retention Compaction, Time Guards & Incremental Rol
   );
 }
 
+// ── Test 19: Retention pruners handle lock_timeout and gate onPruned strictly post-lock on completed non-zero prunes ──
+{
+  const nowMs = Date.parse('2026-06-15T12:00:00.000Z');
+  const oldTs = new Date(nowMs - 200 * DAY_MS).toISOString();
+  const freshTs = new Date(nowMs - 2 * DAY_MS).toISOString();
+
+  // 19a. lock_timeout across Events, simple timestamp, and status-aware pruners
+  const lockTimeoutEnv = createGasEnv({
+    initialSheets: {
+      Events: [
+        makeEventsHeader(),
+        makeEventRow({ ts: oldTs, gameId: 'passport_fc', puzzleNum: 1 }),
+      ],
+      Feedback: [
+        ['Timestamp', 'Category', 'Message'],
+        [oldTs, 'bug', 'expired feedback'],
+      ],
+      'Puzzle Review': [
+        ['Timestamp', 'Status', 'Applied Date'],
+        [oldTs, 'Rejected', ''],
+      ],
+    },
+    initialProperties: {
+      BENCHMARK_ROLLUP_EVENTS_WATERMARK: '2',
+      OUTREACH_ROLLUP_EVENTS_WATERMARK: '2',
+    },
+  });
+  lockTimeoutEnv.sandbox.LockService.getDocumentLock = () => ({
+    tryLock: () => false,
+    releaseLock: () => {},
+  });
+
+  const eventsLockRes = lockTimeoutEnv.sandbox.pruneEventsRetentionTab_(
+    lockTimeoutEnv.doc,
+    nowMs,
+    null
+  );
+  assert.strictEqual(eventsLockRes.tab, 'Events');
+  assert.strictEqual(eventsLockRes.skipped, true);
+  assert.strictEqual(eventsLockRes.partial, false);
+  assert.strictEqual(eventsLockRes.reason, 'lock_timeout');
+  assert.strictEqual(eventsLockRes.prunedRows, 0);
+  assert.strictEqual(eventsLockRes.remainingRows, 1);
+  assert.strictEqual(lockTimeoutEnv.sheetsMap.get('Events').getRows().length, 2);
+
+  const feedbackLockRes = lockTimeoutEnv.sandbox.pruneSimpleTimestampRetentionTab_(
+    lockTimeoutEnv.doc,
+    'Feedback',
+    'FEEDBACK_RETENTION_TTL_DAYS',
+    180,
+    nowMs,
+    null
+  );
+  assert.strictEqual(feedbackLockRes.tab, 'Feedback');
+  assert.strictEqual(feedbackLockRes.skipped, true);
+  assert.strictEqual(feedbackLockRes.partial, false);
+  assert.strictEqual(feedbackLockRes.reason, 'lock_timeout');
+  assert.strictEqual(feedbackLockRes.prunedRows, 0);
+  assert.strictEqual(feedbackLockRes.remainingRows, 1);
+  assert.strictEqual(lockTimeoutEnv.sheetsMap.get('Feedback').getRows().length, 2);
+
+  let onPrunedCallsOnLockTimeout = 0;
+  const reviewLockRes = lockTimeoutEnv.sandbox.pruneStatusAwareRetentionTab_(
+    lockTimeoutEnv.doc,
+    {
+      tabName: 'Puzzle Review',
+      rejectedPropKey: 'PUZZLE_REVIEW_REJECTED_TTL_DAYS',
+      defaultRejectedTtlDays: 90,
+      approvedPropKey: 'PUZZLE_REVIEW_APPROVED_TTL_DAYS',
+      defaultApprovedTtlDays: 90,
+      approvedGraceMs: 0,
+      statusHeaderNames: ['status (action)', 'status'],
+      fallbackStatusCol: 1,
+      fallbackAppliedCol: 2,
+      fallbackNumCols: 3,
+      onPruned: () => {
+        onPrunedCallsOnLockTimeout += 1;
+      },
+    },
+    nowMs,
+    null
+  );
+  assert.strictEqual(reviewLockRes.tab, 'Puzzle Review');
+  assert.strictEqual(reviewLockRes.skipped, true);
+  assert.strictEqual(reviewLockRes.partial, false);
+  assert.strictEqual(reviewLockRes.reason, 'lock_timeout');
+  assert.strictEqual(reviewLockRes.prunedRows, 0);
+  assert.strictEqual(reviewLockRes.remainingRows, 1);
+  assert.strictEqual(onPrunedCallsOnLockTimeout, 0, 'onPruned must not fire on lock_timeout');
+  assert.strictEqual(lockTimeoutEnv.sheetsMap.get('Puzzle Review').getRows().length, 2);
+
+  // 19b. onPruned does not fire on zero pruned rows, mid-loop timeout, or pre-write timeout,
+  // and fires strictly after lock release on a completed non-zero prune
+  const makeStatusConfig = (onPruned) => ({
+    tabName: 'Puzzle Review',
+    rejectedPropKey: 'PUZZLE_REVIEW_REJECTED_TTL_DAYS',
+    defaultRejectedTtlDays: 90,
+    approvedPropKey: 'PUZZLE_REVIEW_APPROVED_TTL_DAYS',
+    defaultApprovedTtlDays: 90,
+    approvedGraceMs: 0,
+    statusHeaderNames: ['status (action)', 'status'],
+    fallbackStatusCol: 1,
+    fallbackAppliedCol: 2,
+    fallbackNumCols: 3,
+    onPruned,
+  });
+
+  // Zero pruned rows -> onPruned not called
+  const zeroEnv = createGasEnv({
+    initialSheets: {
+      'Puzzle Review': [
+        ['Timestamp', 'Status', 'Applied Date'],
+        [freshTs, 'Rejected', ''],
+        [oldTs, 'Pending', ''],
+      ],
+    },
+  });
+  let zeroOnPrunedCalls = 0;
+  const zeroRes = zeroEnv.sandbox.pruneStatusAwareRetentionTab_(
+    zeroEnv.doc,
+    makeStatusConfig(() => {
+      zeroOnPrunedCalls += 1;
+    }),
+    nowMs,
+    null
+  );
+  assert.strictEqual(zeroRes.prunedRows, 0);
+  assert.strictEqual(zeroRes.remainingRows, 2);
+  assert.strictEqual(zeroRes.skipped, false);
+  assert.strictEqual(zeroOnPrunedCalls, 0, 'onPruned must not fire when prunedRows === 0');
+
+  // Mid-loop timeout (after counting first expired row, expire before second row) -> onPruned not called
+  const midLoopEnv = createGasEnv({
+    initialSheets: {
+      'Puzzle Review': [
+        ['Timestamp', 'Status', 'Applied Date'],
+        [oldTs, 'Rejected', ''],
+        [freshTs, 'Pending', ''],
+      ],
+    },
+  });
+  let midLoopChecks = 0;
+  let midLoopOnPrunedCalls = 0;
+  const midLoopTimer = {
+    isExpired: () => {
+      midLoopChecks += 1;
+      // 1: pre-lock, 2: row 1 (expired), 3: row 2 -> expire mid-loop
+      return midLoopChecks >= 3;
+    },
+  };
+  const midLoopRes = midLoopEnv.sandbox.pruneStatusAwareRetentionTab_(
+    midLoopEnv.doc,
+    makeStatusConfig(() => {
+      midLoopOnPrunedCalls += 1;
+    }),
+    nowMs,
+    midLoopTimer
+  );
+  assert.strictEqual(midLoopRes.skipped, true);
+  assert.strictEqual(midLoopRes.partial, true);
+  assert.strictEqual(midLoopRes.reason, 'time_budget_exceeded');
+  assert.strictEqual(midLoopRes.prunedRows, 0);
+  assert.strictEqual(midLoopRes.remainingRows, 2);
+  assert.strictEqual(midLoopOnPrunedCalls, 0, 'onPruned must not fire on mid-loop timeout');
+  assert.strictEqual(midLoopEnv.sheetsMap.get('Puzzle Review').getRows().length, 3);
+
+  // Pre-write timeout (all rows scanned, expire right before compaction) -> onPruned not called
+  let preWriteChecks = 0;
+  let preWriteOnPrunedCalls = 0;
+  const preWriteTimer = {
+    isExpired: () => {
+      preWriteChecks += 1;
+      // 1: pre-lock, 2: row 1, 3: row 2, 4: pre-write -> expire before write
+      return preWriteChecks >= 4;
+    },
+  };
+  const preWriteRes = midLoopEnv.sandbox.pruneStatusAwareRetentionTab_(
+    midLoopEnv.doc,
+    makeStatusConfig(() => {
+      preWriteOnPrunedCalls += 1;
+    }),
+    nowMs,
+    preWriteTimer
+  );
+  assert.strictEqual(preWriteRes.skipped, true);
+  assert.strictEqual(preWriteRes.partial, true);
+  assert.strictEqual(preWriteRes.reason, 'time_budget_exceeded');
+  assert.strictEqual(preWriteRes.prunedRows, 0);
+  assert.strictEqual(preWriteOnPrunedCalls, 0, 'onPruned must not fire on pre-write timeout');
+  assert.strictEqual(midLoopEnv.sheetsMap.get('Puzzle Review').getRows().length, 3);
+
+  // Completed non-zero prune -> onPruned fires strictly after releaseLock
+  const order = [];
+  midLoopEnv.sandbox.LockService.getDocumentLock = () => ({
+    tryLock: () => {
+      order.push('tryLock');
+      return true;
+    },
+    releaseLock: () => {
+      order.push('releaseLock');
+    },
+  });
+  const okRes = midLoopEnv.sandbox.pruneStatusAwareRetentionTab_(
+    midLoopEnv.doc,
+    makeStatusConfig(() => {
+      order.push('onPruned');
+    }),
+    nowMs,
+    null
+  );
+  assert.strictEqual(okRes.skipped, false);
+  assert.strictEqual(okRes.partial, false);
+  assert.strictEqual(okRes.prunedRows, 1);
+  assert.strictEqual(okRes.remainingRows, 1);
+  assert.deepStrictEqual(
+    order,
+    ['tryLock', 'releaseLock', 'onPruned'],
+    'onPruned must execute strictly after lock release'
+  );
+
+  console.log(
+    '  ✓ Retention pruners handle lock_timeout and gate onPruned strictly post-lock on completed non-zero prunes'
+  );
+}
+
 console.log('✅ All GAS Retention Compaction, Time Guards & Incremental Rollup Tests passed!');
