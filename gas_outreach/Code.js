@@ -12338,18 +12338,29 @@ function collectFallbackLeads(ss, options) {
       spanIdx++;
     }
 
+    const minRow = matchedRows[0].rowIndex;
+    const maxRow = matchedRows[matchedRows.length - 1].rowIndex;
+    const spanRowCount = maxRow - minRow + 1;
+    const spanValuesBySpan = [];
+    for (let s = 0; s < colSpans.length; s++) {
+      const span = colSpans[s];
+      spanValuesBySpan.push(
+        sheet.getRange(minRow, span.startCol, spanRowCount, span.width).getValues() || []
+      );
+    }
+
     for (let m = 0; m < matchedRows.length; m++) {
       const matched = matchedRows[m];
       const status = matched.status;
       if (status === 'BOUNCED') bouncedCount++;
       else needsFallbackCount++;
 
+      const relativeRowIdx = matched.rowIndex - minRow;
       const cellByCol = Object.create(null);
       for (let s = 0; s < colSpans.length; s++) {
         const span = colSpans[s];
-        const spanRow =
-          (sheet.getRange(matched.rowIndex, span.startCol, 1, span.width).getValues() || [])[0] ||
-          [];
+        const spanMatrix = spanValuesBySpan[s];
+        const spanRow = (spanMatrix && spanMatrix[relativeRowIdx]) || [];
         for (let offset = 0; offset < span.width; offset++) {
           cellByCol[span.startCol + offset] = spanRow[offset];
         }
@@ -12424,12 +12435,12 @@ function refreshFallbackQueueTab_(ss, options) {
       : INGEST_LOCK_WAIT_MS;
   const contextLabel = opts.contextLabel || 'refresh fallback queue';
 
-  const writeQueue = () => {
-    const collectedLeads =
-      opts.collected && Array.isArray(opts.collected.items)
-        ? opts.collected
-        : collectFallbackLeads(targetSs);
+  const collectedLeads =
+    opts.collected && Array.isArray(opts.collected.items)
+      ? opts.collected
+      : collectFallbackLeads(targetSs);
 
+  const writeQueue = () => {
     let queueSheet = targetSs.getSheetByName(FALLBACK_QUEUE_TAB);
     if (!queueSheet) {
       queueSheet = targetSs.insertSheet(FALLBACK_QUEUE_TAB);

@@ -1339,6 +1339,257 @@ def _parse_yaml_inline_list(value: str) -> list[str]:
     return [_unquote_yaml_scalar(part) for part in inner.split(",") if part.strip()]
 
 
+def _normalize_sync_pathspec(pathspec: str) -> str:
+    """Normalize GitHub Actions trigger globs (`dir/**`) and git pathspecs (`dir/`) for parity comparison."""
+    normalized = pathspec.strip()
+    if normalized.endswith("/**"):
+        return normalized[:-2]
+    return normalized
+
+
+def _parse_pull_request_paths(workflow_text: str) -> list[str]:
+    """Parse `on.pull_request.paths` entries from a GitHub Actions workflow using stdlib only."""
+    lines = workflow_text.splitlines()
+    in_on = False
+    on_indent: int | None = None
+    in_pr = False
+    pr_indent: int | None = None
+    in_paths = False
+    paths_indent: int | None = None
+    paths: list[str] = []
+
+    for raw_line in lines:
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(raw_line) - len(raw_line.lstrip(" "))
+
+        if not in_on:
+            if indent == 0 and re.match(r"^on:\s*(?:#.*)?$", stripped):
+                in_on = True
+                on_indent = indent
+            continue
+
+        if indent <= (on_indent or 0):
+            break
+
+        if not in_pr:
+            if re.match(r"^pull_request:\s*(?:#.*)?$", stripped):
+                in_pr = True
+                pr_indent = indent
+            continue
+
+        if indent <= (pr_indent or 0):
+            break
+
+        if not in_paths:
+            inline_match = re.match(r"^paths:\s*(\[.*\])$", _strip_yaml_comment(stripped))
+            if inline_match:
+                return _parse_yaml_inline_list(inline_match.group(1))
+            if re.match(r"^paths:\s*(?:#.*)?$", stripped):
+                in_paths = True
+                paths_indent = indent
+            continue
+
+        if indent <= (paths_indent or 0):
+            break
+
+        item_match = re.match(r"^-\s+(.+)$", stripped)
+        if item_match:
+            paths.append(_unquote_yaml_scalar(item_match.group(1)))
+
+    return paths
+
+
+def _parse_env_var_from_block(block_text: str, var_name: str, env_indent: int) -> str | None:
+    """Parse an `env:` key value at the given indentation level (supports scalar and block scalar)."""
+    lines = block_text.splitlines()
+    in_env = False
+    key_re = re.compile(rf"^{re.escape(var_name)}:\s*(.*)$")
+
+    for idx, raw_line in enumerate(lines):
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(raw_line) - len(raw_line.lstrip(" "))
+
+        if not in_env:
+            if indent == env_indent and re.match(r"^env:\s*(?:#.*)?$", stripped):
+                in_env = True
+            continue
+
+        if indent <= env_indent:
+            in_env = False
+            if indent == env_indent and re.match(r"^env:\s*(?:#.*)?$", stripped):
+                in_env = True
+            continue
+
+        match = key_re.match(stripped)
+        if not match:
+            continue
+        raw_val = _strip_yaml_comment(match.group(1))
+        if raw_val in {"|", "|-", "|+", ">", ">-", ">+"}:
+            collected: list[str] = []
+            for next_line in lines[idx + 1 :]:
+                next_stripped = next_line.strip()
+                next_indent = len(next_line) - len(next_line.lstrip(" "))
+                if next_stripped and next_indent <= indent:
+                    break
+                if next_stripped:
+                    collected.append(next_stripped)
+            return " ".join(collected)
+        return _unquote_yaml_scalar(raw_val)
+
+    return None
+
+
+def _parse_sync_approved_overrides_pathspecs(workflow_text: str) -> dict[str, object]:
+    """Parse pathspec configuration from `.github/workflows/sync_approved_overrides.yml` using stdlib only."""
+    jobs = _parse_workflow_job_blocks(workflow_text)
+    sync_job_block = jobs.get("sync-approved-overrides", "")
+    jobs_idx = workflow_text.find("\njobs:\n")
+    top_level_block = workflow_text[:jobs_idx] if jobs_idx != -1 else workflow_text
+
+    pr_paths = _parse_pull_request_paths(top_level_block)
+
+    # Prefer job-level env.SYNC_TRACKED_PATHS if present, otherwise workflow-level env.SYNC_TRACKED_PATHS
+    env_raw = _parse_env_var_from_block(sync_job_block, "SYNC_TRACKED_PATHS", env_indent=4)
+    if env_raw is None:
+        env_raw = _parse_env_var_from_block(top_level_block, "SYNC_TRACKED_PATHS", env_indent=0)
+    env_paths = env_raw.split() if env_raw else []
+
+    steps = _parse_yaml_steps(sync_job_block)
+    changes_step = ""
+    fallback_step = ""
+    prep_step = ""
+    pr_step = ""
+    for step in steps:
+        if re.search(r"(?m)^\s+id:\s*changes\s*$", step):
+            changes_step = step
+        elif "if: steps.changes.outputs.has_changes == 'false'" in step:
+            fallback_step = step
+        elif "Prepare override PR body and clean non-override files" in step:
+            prep_step = step
+        elif "uses: ./.github/actions/sync-automation-pr" in step:
+            pr_step = step
+
+    changes_uses_env = bool(
+        changes_step
+        and re.search(r"git status --porcelain --", changes_step)
+        and re.search(r"\$\{?SYNC_TRACKED_PATHS\}?", changes_step)
+    )
+
+    add_paths_raw: str | None = None
+    add_paths_match = re.search(r"(?m)^\s+add-paths:\s*(.+)$", pr_step)
+    if add_paths_match:
+        add_paths_raw = _unquote_yaml_scalar(add_paths_match.group(1))
+    add_paths_uses_env = bool(
+        add_paths_raw and re.fullmatch(r"\$\{\{\s*env\.SYNC_TRACKED_PATHS\s*\}\}", add_paths_raw)
+    )
+    if add_paths_uses_env:
+        add_paths_resolved = list(env_paths)
+    elif add_paths_raw:
+        add_paths_resolved = add_paths_raw.split()
+    else:
+        add_paths_resolved = []
+
+    prep_has_adhoc_git_add = bool(re.search(r"(?m)^\s*git add\b", prep_step))
+
+    dirty_ledger_match = re.search(
+        r"git status --porcelain -- ['\"]?data/approved_\*_ledger\.json['\"]?",
+        fallback_step,
+    )
+    mark_applied_match = re.search(
+        r"--mark-(?:reviews-)?applied-from-manifest",
+        fallback_step,
+    )
+    fallback_has_dirty_ledger_guard = bool(
+        dirty_ledger_match
+        and mark_applied_match
+        and dirty_ledger_match.start() < mark_applied_match.start()
+        and re.search(
+            r"DIRTY_LEDGERS=[\s\S]*?if \[ -n \"\$DIRTY_LEDGERS\" \]; then[\s\S]*?exit 1[\s\S]*?fi",
+            fallback_step,
+        )
+    )
+
+    return {
+        "pull_request_paths": pr_paths,
+        "env_sync_tracked_paths": env_paths,
+        "changes_step": changes_step,
+        "changes_uses_env": changes_uses_env,
+        "add_paths_raw": add_paths_raw,
+        "add_paths_uses_env": add_paths_uses_env,
+        "add_paths_resolved": add_paths_resolved,
+        "prep_step": prep_step,
+        "prep_has_adhoc_git_add": prep_has_adhoc_git_add,
+        "fallback_step": fallback_step,
+        "fallback_has_dirty_ledger_guard": fallback_has_dirty_ledger_guard,
+    }
+
+
+def _validate_sync_approved_overrides_pathspecs(
+    workflow_text: str,
+    required_ledger_paths: tuple[str, ...],
+) -> dict[str, object]:
+    """Validate cross-list pathspec parity and fail-closed ledger guards for sync_approved_overrides.yml."""
+    parsed = _parse_sync_approved_overrides_pathspecs(workflow_text)
+    pr_paths = parsed["pull_request_paths"]
+    env_paths = parsed["env_sync_tracked_paths"]
+    add_paths_resolved = parsed["add_paths_resolved"]
+
+    if not pr_paths:
+        raise AssertionError("sync_approved_overrides.yml on.pull_request.paths must be non-empty")
+    if not env_paths:
+        raise AssertionError(
+            "sync_approved_overrides.yml must define a non-empty env.SYNC_TRACKED_PATHS"
+        )
+    if not parsed["changes_uses_env"]:
+        raise AssertionError(
+            "sync_approved_overrides.yml changes step must run git status --porcelain using SYNC_TRACKED_PATHS"
+        )
+    if not parsed["add_paths_uses_env"]:
+        raise AssertionError(
+            "sync_approved_overrides.yml sync-automation-pr step must pass add-paths: ${{ env.SYNC_TRACKED_PATHS }}"
+        )
+    if parsed["prep_has_adhoc_git_add"]:
+        raise AssertionError(
+            "sync_approved_overrides.yml PR preparation step must not contain ad-hoc git add commands"
+        )
+    if not parsed["fallback_has_dirty_ledger_guard"]:
+        raise AssertionError(
+            "sync_approved_overrides.yml has_changes == 'false' fallback step must fail closed on dirty data/approved_*_ledger.json before stamping Applied Date"
+        )
+
+    norm_pr = [_normalize_sync_pathspec(p) for p in pr_paths]
+    norm_env = [_normalize_sync_pathspec(p) for p in env_paths]
+    norm_add = [_normalize_sync_pathspec(p) for p in add_paths_resolved]
+    if set(norm_pr) != set(norm_env):
+        raise AssertionError(
+            f"on.pull_request.paths ({norm_pr}) and env.SYNC_TRACKED_PATHS ({norm_env}) diverged"
+        )
+    if set(norm_add) != set(norm_env):
+        raise AssertionError(
+            f"sync-automation-pr add-paths ({norm_add}) and env.SYNC_TRACKED_PATHS ({norm_env}) diverged"
+        )
+
+    for ledger_rel_path in required_ledger_paths:
+        if ledger_rel_path not in pr_paths:
+            raise AssertionError(
+                f"Required ledger path {ledger_rel_path!r} is missing from on.pull_request.paths: {pr_paths}"
+            )
+        if ledger_rel_path not in env_paths:
+            raise AssertionError(
+                f"Required ledger path {ledger_rel_path!r} is missing from env.SYNC_TRACKED_PATHS: {env_paths}"
+            )
+        if ledger_rel_path not in add_paths_resolved:
+            raise AssertionError(
+                f"Required ledger path {ledger_rel_path!r} is missing from sync-automation-pr add-paths: {add_paths_resolved}"
+            )
+
+    return parsed
+
+
 def _parse_dependabot_config(config_text: str) -> dict:
     """Parse `.github/dependabot.yml` version and update entries using stdlib only."""
     version: int | None = None
@@ -4846,16 +5097,42 @@ updates:
         self.assertNotIn("contents: write", top_level_block)
         self.assertNotIn("pull-requests: write", top_level_block)
 
-        # pull_request trigger must filter on daily_*_games.csv, ledger, and more_or_less JSON paths
-        self.assertRegex(
-            top_level_block,
-            r"pull_request:\s*\n(?:[ \t]+[^\n]*\n)*?[ \t]+paths:\s*\n[ \t]+-\s*['\"]?daily_\*_games\.csv['\"]?",
-            "sync_approved_overrides.yml pull_request trigger must filter on paths: ['daily_*_games.csv']",
+        # pull_request trigger, env.SYNC_TRACKED_PATHS, git status --porcelain, and add-paths
+        # must stay aligned with both ledger constants in scripts/verify_daily_puzzles.py
+        from scripts.verify_daily_puzzles import (
+            DEFAULT_APPROVED_LEAGUE_REVIEW_LEDGER_PATH,
+            DEFAULT_APPROVED_OVERRIDE_LEDGER_PATH,
         )
-        self.assertIn("'data/approved_override_ledger.json'", top_level_block)
-        self.assertIn("'data/player_career_stats_summary.json'", top_level_block)
-        self.assertIn("'games/league-packs/**'", top_level_block)
-        self.assertIn("'games/pools/**'", top_level_block)
+
+        required_ledgers = (
+            os.path.relpath(DEFAULT_APPROVED_OVERRIDE_LEDGER_PATH, REPO_ROOT).replace(os.sep, "/"),
+            os.path.relpath(DEFAULT_APPROVED_LEAGUE_REVIEW_LEDGER_PATH, REPO_ROOT).replace(
+                os.sep, "/"
+            ),
+        )
+        parsed_paths = _validate_sync_approved_overrides_pathspecs(workflow_text, required_ledgers)
+        self.assertEqual(
+            parsed_paths["pull_request_paths"],
+            [
+                "daily_*_games.csv",
+                "data/approved_override_ledger.json",
+                "data/approved_league_review_ledger.json",
+                "data/player_career_stats_summary.json",
+                "games/league-packs/**",
+                "games/pools/**",
+            ],
+        )
+        self.assertEqual(
+            parsed_paths["env_sync_tracked_paths"],
+            [
+                "daily_*_games.csv",
+                "data/approved_override_ledger.json",
+                "data/approved_league_review_ledger.json",
+                "data/player_career_stats_summary.json",
+                "games/league-packs/",
+                "games/pools/",
+            ],
+        )
 
         parsed_perms = _parse_workflow_write_permissions_and_checkouts(workflow_text)
         self.assertFalse(parsed_perms["top_level_contents_write"])
@@ -4912,15 +5189,10 @@ updates:
             "git checkout -- 'games/' ':!games/league-packs/' ':!games/pools/' es/games/ sitemap.xml 2>/dev/null || true",
             prep_block,
         )
+        self.assertNotIn("git add", prep_block)
         self.assertIn("OVERRIDE_SYNC_MANIFEST_START", prep_block)
         self.assertIn("REVIEW_SYNC_MANIFEST_START", prep_block)
         self.assertIn("/tmp/override_pr_body.md", prep_block)
-
-        self.assertIn(
-            "git status --porcelain -- daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json games/league-packs/ games/pools/",
-            sync_job_block,
-            "sync-approved-overrides must track data/player_career_stats_summary.json, games/league-packs/, and games/pools/ in git status",
-        )
 
         # Commit and PR step must delegate to ./.github/actions/sync-automation-pr with expected inputs
         self.assertIn("if: steps.changes.outputs.has_changes == 'true'", step_block)
@@ -4928,7 +5200,7 @@ updates:
         self.assertNotIn("GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}", step_block)
         for expected_input in (
             "branch: chore/sync-approved-overrides",
-            "add-paths: 'daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json games/league-packs/ games/pools/'",
+            "add-paths: ${{ env.SYNC_TRACKED_PATHS }}",
             "commit-message: 'chore(overrides): sync human-approved AI VAR overrides & puzzle reviews into daily CSVs'",
             "pr-title: 'chore(overrides): sync human-approved AI VAR overrides & puzzle reviews'",
             "pr-body-file: /tmp/override_pr_body.md",
@@ -4959,6 +5231,147 @@ updates:
             mark_job_block,
             "mark-overrides-applied must verify head.ref == 'chore/sync-approved-overrides'",
         )
+
+    def test_sync_approved_overrides_pathspec_parity_detects_ledger_omission_and_drift(self):
+        """Parity validator fails immediately if a ledger path is omitted or any pathspec list diverges."""
+        from scripts.verify_daily_puzzles import (
+            DEFAULT_APPROVED_LEAGUE_REVIEW_LEDGER_PATH,
+            DEFAULT_APPROVED_OVERRIDE_LEDGER_PATH,
+        )
+
+        workflow_text = SYNC_APPROVED_OVERRIDES_WORKFLOW_PATH.read_text(encoding="utf-8")
+        required_ledgers = (
+            os.path.relpath(DEFAULT_APPROVED_OVERRIDE_LEDGER_PATH, REPO_ROOT).replace(os.sep, "/"),
+            os.path.relpath(DEFAULT_APPROVED_LEAGUE_REVIEW_LEDGER_PATH, REPO_ROOT).replace(
+                os.sep, "/"
+            ),
+        )
+
+        # 1. Missing league review ledger from on.pull_request.paths
+        missing_from_pr = workflow_text.replace(
+            "      - 'data/approved_league_review_ledger.json'\n", ""
+        )
+        with self.assertRaises(AssertionError):
+            _validate_sync_approved_overrides_pathspecs(missing_from_pr, required_ledgers)
+
+        # 2. Missing league review ledger from env.SYNC_TRACKED_PATHS
+        missing_from_env = workflow_text.replace(" data/approved_league_review_ledger.json", "")
+        with self.assertRaises(AssertionError):
+            _validate_sync_approved_overrides_pathspecs(missing_from_env, required_ledgers)
+
+        # 3. Hardcoded add-paths bypassing env.SYNC_TRACKED_PATHS
+        hardcoded_add_paths = workflow_text.replace(
+            "add-paths: ${{ env.SYNC_TRACKED_PATHS }}",
+            "add-paths: 'daily_*_games.csv data/approved_override_ledger.json'",
+        )
+        with self.assertRaises(AssertionError):
+            _validate_sync_approved_overrides_pathspecs(hardcoded_add_paths, required_ledgers)
+
+        # 4. Hardcoded git status bypassing SYNC_TRACKED_PATHS
+        hardcoded_git_status = workflow_text.replace(
+            "done < <(printf '%s\\n' \"$SYNC_TRACKED_PATHS\" | tr ' \\t' '\\n')",
+            "done < <(printf '%s\\n' 'daily_*_games.csv')",
+        )
+        with self.assertRaises(AssertionError):
+            _validate_sync_approved_overrides_pathspecs(hardcoded_git_status, required_ledgers)
+
+        # 5. Reintroduced ad-hoc git add in PR preparation step
+        reintroduced_git_add = workflow_text.replace(
+            "git checkout -- 'games/' ':!games/league-packs/' ':!games/pools/' es/games/ sitemap.xml 2>/dev/null || true",
+            "git checkout -- 'games/' ':!games/league-packs/' ':!games/pools/' es/games/ sitemap.xml 2>/dev/null || true\n          git add -- data/approved_league_review_ledger.json 2>/dev/null || true",
+        )
+        with self.assertRaises(AssertionError):
+            _validate_sync_approved_overrides_pathspecs(reintroduced_git_add, required_ledgers)
+
+        # 6. Missing dirty-ledger fail-closed guard in fallback step
+        missing_guard = workflow_text.replace(
+            "DIRTY_LEDGERS=\"$(git status --porcelain -- 'data/approved_*_ledger.json')\"",
+            "DIRTY_LEDGERS=''",
+        )
+        with self.assertRaises(AssertionError):
+            _validate_sync_approved_overrides_pathspecs(missing_guard, required_ledgers)
+
+    def test_sync_approved_overrides_shell_guards_detect_ledger_only_change_and_fail_closed(self):
+        """Ledger-only changes to data/approved_league_review_ledger.json trigger has_changes=true and fail closed on fallback."""
+        workflow_text = SYNC_APPROVED_OVERRIDES_WORKFLOW_PATH.read_text(encoding="utf-8")
+        parsed = _parse_sync_approved_overrides_pathspecs(workflow_text)
+        env_paths_str = " ".join(parsed["env_sync_tracked_paths"])
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo = Path(tmpdir)
+            subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+            subprocess.run(["git", "config", "user.name", "Test"], cwd=repo, check=True)
+            subprocess.run(
+                ["git", "config", "user.email", "test@example.com"], cwd=repo, check=True
+            )
+            (repo / "data").mkdir()
+            (repo / "data" / "approved_override_ledger.json").write_text(
+                '{"entries": []}\n', encoding="utf-8"
+            )
+            (repo / "data" / "approved_league_review_ledger.json").write_text(
+                '{"entries": []}\n', encoding="utf-8"
+            )
+            subprocess.run(["git", "add", "."], cwd=repo, check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=repo, check=True)
+
+            # Modify only data/approved_league_review_ledger.json
+            (repo / "data" / "approved_league_review_ledger.json").write_text(
+                '{"entries": [{"id": 1}]}\n', encoding="utf-8"
+            )
+
+            # 1. Verify SYNC_TRACKED_PATHS git status detects the ledger-only change
+            detect_script = textwrap.dedent("""\
+                set -euo pipefail
+                PATHSPECS=()
+                while IFS= read -r token; do
+                  [ -n "$token" ] && PATHSPECS+=("$token")
+                done < <(printf '%s\\n' "$SYNC_TRACKED_PATHS" | tr ' \\t' '\\n')
+                git status --porcelain -- "${PATHSPECS[@]}"
+            """)
+            res = subprocess.run(
+                ["bash", "-c", detect_script],
+                cwd=repo,
+                env={**os.environ, "SYNC_TRACKED_PATHS": env_paths_str},
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertIn("data/approved_league_review_ledger.json", res.stdout)
+
+            # 2. Verify fallback dirty-ledger guard fails closed when either ledger is dirty
+            guard_script = textwrap.dedent("""\
+                set -euo pipefail
+                DIRTY_LEDGERS="$(git status --porcelain -- 'data/approved_*_ledger.json')"
+                if [ -n "$DIRTY_LEDGERS" ]; then
+                  echo "::error::Refusing to stamp Applied Date while ledger files have uncommitted changes:" >&2
+                  echo "$DIRTY_LEDGERS" >&2
+                  exit 1
+                fi
+            """)
+            guard_dirty = subprocess.run(
+                ["bash", "-c", guard_script],
+                cwd=repo,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(guard_dirty.returncode, 0)
+            self.assertIn("data/approved_league_review_ledger.json", guard_dirty.stderr)
+
+            # 3. Clean ledger -> guard exits 0
+            subprocess.run(
+                ["git", "checkout", "--", "data/approved_league_review_ledger.json"],
+                cwd=repo,
+                check=True,
+            )
+            guard_clean = subprocess.run(
+                ["bash", "-c", guard_script],
+                cwd=repo,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(guard_clean.returncode, 0)
 
     def test_fetch_footballer_broll_caches_pip_pins_ytdlp_and_uses_sync_automation_pr(self):
         self.assertTrue(
