@@ -1105,7 +1105,765 @@
       isToday: Boolean(frontTarget?.isToday),
       lang,
     });
+
+    const puzzleBadge = byId('puzzle-badge');
+    if (puzzleBadge && gameId) {
+      const badgeTitle =
+        lang === 'es'
+          ? 'Abrir archivo de 90 días'
+          : lang === 'pt'
+            ? 'Abrir arquivo de 90 dias'
+            : 'Open 90-day archive browser';
+      const visibleText = (puzzleBadge.textContent || '').trim();
+      puzzleBadge.setAttribute?.('aria-haspopup', 'dialog');
+      puzzleBadge.setAttribute?.('title', badgeTitle);
+      puzzleBadge.setAttribute?.(
+        'aria-label',
+        visibleText ? `${visibleText} — ${badgeTitle}` : badgeTitle
+      );
+      if (!puzzleBadge._faArchiveBound && typeof puzzleBadge.addEventListener === 'function') {
+        puzzleBadge._faArchiveBound = true;
+        puzzleBadge.addEventListener('click', (ev) => {
+          ev?.preventDefault?.();
+          openArchiveBrowser(gameId, { source: 'header_badge', triggerEl: puzzleBadge });
+        });
+      }
+    }
+
     return { backHref, frontHref, mode, backStatus, frontStatus };
+  }
+
+  // ──────────────────────────────────────────────────────────────────────────
+  // 90-Day Archive Browser Modal (trilingual EN / ES / PT, WCAG 2.2 dialog)
+  // ──────────────────────────────────────────────────────────────────────────
+  const ARCHIVE_COPY = {
+    en: {
+      title: (name) => `${name} Archive`,
+      played: (c, t) => `${c} / ${t} PLAYED`,
+      modeLabel: 'Game mode',
+      all: 'All',
+      unplayed: 'Unplayed',
+      solved: 'Solved',
+      calendar: 'Calendar',
+      list: 'List',
+      prevMonth: 'Previous month',
+      nextMonth: 'Next month',
+      close: 'Close archive browser',
+      retentionNote: (minN, maxN) =>
+        `90-day archive window: #${minN}–#${maxN}. Older puzzles are pruned.`,
+      jumpLabel: 'Jump to #',
+      jumpBtn: 'Go',
+      jumpError: (minN, maxN) => `Enter a puzzle number between #${minN} and #${maxN}.`,
+      today: 'Today',
+      empty: 'No puzzles match this filter.',
+      weekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+      months: [
+        'January',
+        'February',
+        'March',
+        'April',
+        'May',
+        'June',
+        'July',
+        'August',
+        'September',
+        'October',
+        'November',
+        'December',
+      ],
+      shortMonths: [
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec',
+      ],
+    },
+    es: {
+      title: (name) => `Archivo de ${name}`,
+      played: (c, t) => `${c} / ${t} JUGADOS`,
+      modeLabel: 'Modo de juego',
+      all: 'Todos',
+      unplayed: 'Sin jugar',
+      solved: 'Resueltos',
+      calendar: 'Calendario',
+      list: 'Lista',
+      prevMonth: 'Mes anterior',
+      nextMonth: 'Mes siguiente',
+      close: 'Cerrar archivo',
+      retentionNote: (minN, maxN) =>
+        `Archivo de 90 días: #${minN}–#${maxN}. Los puzzles anteriores ya no están disponibles.`,
+      jumpLabel: 'Ir al #',
+      jumpBtn: 'Ir',
+      jumpError: (minN, maxN) => `Introduce un número entre #${minN} y #${maxN}.`,
+      today: 'Hoy',
+      empty: 'No hay puzzles para este filtro.',
+      weekdays: ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'],
+      months: [
+        'Enero',
+        'Febrero',
+        'Marzo',
+        'Abril',
+        'Mayo',
+        'Junio',
+        'Julio',
+        'Agosto',
+        'Septiembre',
+        'Octubre',
+        'Noviembre',
+        'Diciembre',
+      ],
+      shortMonths: [
+        'Ene',
+        'Feb',
+        'Mar',
+        'Abr',
+        'May',
+        'Jun',
+        'Jul',
+        'Ago',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dic',
+      ],
+    },
+    pt: {
+      title: (name) => `Arquivo de ${name}`,
+      played: (c, t) => `${c} / ${t} JOGADOS`,
+      modeLabel: 'Modo de jogo',
+      all: 'Todos',
+      unplayed: 'Não jogados',
+      solved: 'Resolvidos',
+      calendar: 'Calendário',
+      list: 'Lista',
+      prevMonth: 'Mês anterior',
+      nextMonth: 'Próximo mês',
+      close: 'Fechar arquivo',
+      retentionNote: (minN, maxN) =>
+        `Arquivo de 90 dias: #${minN}–#${maxN}. Desafios mais antigos foram arquivados.`,
+      jumpLabel: 'Ir para #',
+      jumpBtn: 'Ir',
+      jumpError: (minN, maxN) => `Digite um número entre #${minN} e #${maxN}.`,
+      today: 'Hoje',
+      empty: 'Nenhum desafio corresponde a este filtro.',
+      weekdays: ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'],
+      months: [
+        'Janeiro',
+        'Fevereiro',
+        'Março',
+        'Abril',
+        'Maio',
+        'Junho',
+        'Julho',
+        'Agosto',
+        'Setembro',
+        'Outubro',
+        'Novembro',
+        'Dezembro',
+      ],
+      shortMonths: [
+        'Jan',
+        'Fev',
+        'Mar',
+        'Abr',
+        'Mai',
+        'Jun',
+        'Jul',
+        'Ago',
+        'Set',
+        'Out',
+        'Nov',
+        'Dez',
+      ],
+    },
+  };
+
+  const ARCHIVE_MODE_NAMES = {
+    top_transfers: { en: 'Top Transfers', es: 'Top Fichajes', pt: 'Top Transferências' },
+    transfer_destination: {
+      en: 'Transfer Destination',
+      es: 'Destino de Fichaje',
+      pt: 'Destino da Transferência',
+    },
+    top_scorers: { en: 'Top Scorers', es: 'Máximos Goleadores', pt: 'Artilheiros' },
+    club_connect: { en: 'Club Connect', es: 'Conexión de Clubes', pt: 'Conexão de Clubes' },
+    player_chain: { en: 'Player Chain', es: 'Cadena de Jugadores', pt: 'Corrente de Jogadores' },
+    played_with: { en: 'Played With', es: 'Jugó Con', pt: 'Jogou Com' },
+    passport_fc: { en: 'Passport FC', es: 'Pasaporte FC', pt: 'Passaporte FC' },
+    this_and_that: { en: 'This & That', es: 'Esto y Aquello', pt: 'Isto e Aquilo' },
+    anyone_but: { en: 'Anyone But', es: 'Cualquiera Menos', pt: 'Qualquer Um Menos' },
+    linem_up: { en: "Lin'em Up", es: 'Alineación', pt: 'Escalação' },
+    teammates: { en: 'Teammates', es: 'Compañeros', pt: 'Companheiros' },
+    more_or_less: { en: 'More or Less', es: 'Más o Menos', pt: 'Mais ou Menos' },
+  };
+
+  const ARCHIVE_STYLES = `
+#fa-archive-backdrop{position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.62);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif}
+#fa-archive-backdrop.hidden{display:none}
+.fa-ab-dialog{background:#FFFFFF;color:#0F172A;border:1px solid #E2E8F0;border-radius:16px;width:100%;max-width:560px;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(15,23,42,.28);overflow:hidden}
+html[data-theme="dark"] .fa-ab-dialog{background:#111827;color:#F8FAFC;border-color:rgba(255,255,255,.12)}
+.fa-ab-hdr{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 18px 12px;border-bottom:1px solid #E2E8F0}
+html[data-theme="dark"] .fa-ab-hdr{border-color:rgba(255,255,255,.1)}
+.fa-ab-title{margin:0;font-family:'Barlow Condensed',system-ui,sans-serif;font-size:26px;font-weight:800;line-height:1.1;text-transform:uppercase;letter-spacing:.02em;color:inherit}
+.fa-ab-sub{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;color:#059669;letter-spacing:.04em}
+.fa-ab-close{display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:40px;border-radius:10px;border:1px solid #E2E8F0;background:#F8FAFC;color:#0F172A;cursor:pointer;flex-shrink:0}
+.fa-ab-close:hover{background:#F1F5F9}
+.fa-ab-close:focus-visible,.fa-ab-select:focus-visible,.fa-ab-pill:focus-visible,.fa-ab-mbtn:focus-visible,.fa-ab-cell:focus-visible,.fa-ab-row:focus-visible,.fa-ab-jinput:focus-visible,.fa-ab-jbtn:focus-visible{outline:2px solid #059669;outline-offset:2px}
+html[data-theme="dark"] .fa-ab-close{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.12);color:#F8FAFC}
+.fa-ab-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 18px;background:#F8FAFC;border-bottom:1px solid #E2E8F0}
+html[data-theme="dark"] .fa-ab-controls{background:#0F172A;border-color:rgba(255,255,255,.1)}
+.fa-ab-select{flex:1 1 160px;min-height:38px;padding:6px 10px;border-radius:10px;border:1px solid #CBD5E1;background:#FFFFFF;color:#0F172A;font-size:13px;font-weight:600;cursor:pointer}
+html[data-theme="dark"] .fa-ab-select{background:#1E293B;color:#F8FAFC;border-color:rgba(255,255,255,.18)}
+.fa-ab-pills,.fa-ab-views{display:inline-flex;gap:4px;background:#E2E8F0;padding:3px;border-radius:10px}
+html[data-theme="dark"] .fa-ab-pills,html[data-theme="dark"] .fa-ab-views{background:rgba(255,255,255,.08)}
+.fa-ab-pill{min-height:32px;padding:4px 10px;border:0;border-radius:8px;background:transparent;color:#475569;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+.fa-ab-pill[aria-pressed="true"]{background:#FFFFFF;color:#0F172A;box-shadow:0 1px 2px rgba(15,23,42,.1)}
+html[data-theme="dark"] .fa-ab-pill{color:#CBD5E1}
+html[data-theme="dark"] .fa-ab-pill[aria-pressed="true"]{background:#059669;color:#FFFFFF}
+.fa-ab-body{padding:14px 18px;overflow-y:auto;flex:1 1 auto;min-height:240px}
+.fa-ab-mnav{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.fa-ab-mlabel{font-size:15px;font-weight:700;color:inherit}
+.fa-ab-mbtn{display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:36px;border-radius:8px;border:1px solid #E2E8F0;background:#FFFFFF;color:#0F172A;cursor:pointer}
+.fa-ab-mbtn:disabled{opacity:.35;cursor:not-allowed}
+html[data-theme="dark"] .fa-ab-mbtn{background:#1E293B;border-color:rgba(255,255,255,.15);color:#F8FAFC}
+.fa-ab-wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:4px;text-align:center;font-size:11px;font-weight:700;color:#475569;text-transform:uppercase}
+html[data-theme="dark"] .fa-ab-wk{color:#94A3B8}
+.fa-ab-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.fa-ab-cell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:48px;padding:4px 2px;border-radius:10px;border:1px solid #E2E8F0;background:#FFFFFF;color:#0F172A;text-decoration:none;cursor:pointer;position:relative;font-variant-numeric:tabular-nums}
+.fa-ab-cell:hover{border-color:#059669;background:#ECFDF5}
+.fa-ab-cell--dim{opacity:.32;pointer-events:none}
+.fa-ab-cell--disabled{border-style:dashed;border-color:#E2E8F0;background:#F8FAFC;color:#94A3B8;cursor:not-allowed}
+.fa-ab-cell--empty{border:0;background:transparent;pointer-events:none}
+.fa-ab-cell--today{border-color:#059669;box-shadow:inset 0 0 0 1px #059669}
+.fa-ab-cell--won{background:#ECFDF5;border-color:#10B981;color:#064E3B}
+.fa-ab-cell--partial{background:#FFFBEB;border-color:#F59E0B;color:#78350F}
+.fa-ab-cell--loss{background:#FEF2F2;border-color:#EF4444;color:#7F1D1D}
+.fa-ab-cell--in_progress{background:#FFF7ED;border-color:#F97316;color:#7C2D12}
+html[data-theme="dark"] .fa-ab-cell{background:#1E293B;border-color:rgba(255,255,255,.1);color:#F8FAFC}
+html[data-theme="dark"] .fa-ab-cell--disabled{background:#0F172A;color:#475569;border-color:rgba(255,255,255,.06)}
+html[data-theme="dark"] .fa-ab-cell--won{background:rgba(16,185,129,.18);border-color:#10B981;color:#A7F3D0}
+html[data-theme="dark"] .fa-ab-cell--partial{background:rgba(245,158,11,.18);border-color:#F59E0B;color:#FDE68A}
+html[data-theme="dark"] .fa-ab-cell--loss{background:rgba(239,68,68,.18);border-color:#EF4444;color:#FECACA}
+html[data-theme="dark"] .fa-ab-cell--in_progress{background:rgba(249,115,22,.18);border-color:#F97316;color:#FED7AA}
+.fa-ab-day{font-size:13px;font-weight:700;line-height:1}
+.fa-ab-pnum{font-size:10px;font-weight:600;opacity:.8;line-height:1}
+.fa-ab-dot{width:6px;height:6px;border-radius:9999px;display:inline-block}
+.fa-ab-dot--won{background:#059669}
+.fa-ab-dot--partial{background:#D97706}
+.fa-ab-dot--loss{background:#DC2626}
+.fa-ab-dot--in_progress{background:#EA580C}
+.fa-ab-dot--unplayed{background:#CBD5E1}
+.fa-ab-list{display:flex;flex-direction:column;gap:6px}
+.fa-ab-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid #E2E8F0;background:#FFFFFF;color:#0F172A;text-decoration:none;font-variant-numeric:tabular-nums}
+.fa-ab-row:hover{border-color:#059669;background:#ECFDF5}
+html[data-theme="dark"] .fa-ab-row{background:#1E293B;border-color:rgba(255,255,255,.1);color:#F8FAFC}
+.fa-ab-row-left{display:flex;align-items:center;gap:10px;min-width:0}
+.fa-ab-row-num{font-weight:800;font-size:13px}
+.fa-ab-row-date{font-size:12px;color:#475569}
+html[data-theme="dark"] .fa-ab-row-date{color:#94A3B8}
+.fa-ab-badge{font-size:11px;font-weight:700;padding:3px 8px;border-radius:9999px;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}
+.fa-ab-badge--won{background:#ECFDF5;color:#065F46;border:1px solid #A7F3D0}
+.fa-ab-badge--partial{background:#FFFBEB;color:#92400E;border:1px solid #FDE68A}
+.fa-ab-badge--loss{background:#FEF2F2;color:#991B1B;border:1px solid #FECACA}
+.fa-ab-badge--in_progress{background:#FFF7ED;color:#9A3412;border:1px solid #FED7AA}
+.fa-ab-badge--unplayed{background:#F1F5F9;color:#475569;border:1px solid #CBD5E1}
+.fa-ab-note{margin:10px 0 0;font-size:11px;color:#475569;text-align:center}
+html[data-theme="dark"] .fa-ab-note{color:#94A3B8}
+.fa-ab-empty{padding:28px 12px;text-align:center;font-size:13px;color:#475569}
+.fa-ab-ftr{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:12px 18px;background:#F8FAFC;border-top:1px solid #E2E8F0}
+html[data-theme="dark"] .fa-ab-ftr{background:#0F172A;border-color:rgba(255,255,255,.1)}
+.fa-ab-jump{display:flex;align-items:center;gap:8px;flex:1 1 auto}
+.fa-ab-jlabel{font-size:12px;font-weight:700;color:#475569;white-space:nowrap}
+html[data-theme="dark"] .fa-ab-jlabel{color:#CBD5E1}
+.fa-ab-jinput{width:88px;min-height:38px;padding:4px 10px;border-radius:8px;border:1px solid #CBD5E1;background:#FFFFFF;color:#0F172A;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,255,255,.18);color:#F8FAFC}
+.fa-ab-jbtn{min-height:38px;padding:0 14px;border:0;border-radius:8px;background:#059669;color:#FFFFFF;font-size:13px;font-weight:700;cursor:pointer}
+.fa-ab-jbtn:hover{background:#047857}
+.fa-ab-jerr{width:100%;font-size:11px;font-weight:600;color:#DC2626;margin:0}
+@media (max-width:480px){.fa-ab-hdr,.fa-ab-controls,.fa-ab-body,.fa-ab-ftr{padding-left:12px;padding-right:12px}.fa-ab-cell{min-height:44px}.fa-ab-title{font-size:22px}}
+`;
+
+  let archiveState = null;
+
+  function _ensureArchiveStyles() {
+    if (typeof document === 'undefined' || !document.head) return;
+    if (document.getElementById('fa-archive-browser-styles')) return;
+    const st = document.createElement('style');
+    st.id = 'fa-archive-browser-styles';
+    st.textContent = ARCHIVE_STYLES;
+    document.head.appendChild(st);
+  }
+
+  function _shiftUtcIso(isoDate, days) {
+    if (!ISO_DATE_RE.test(String(isoDate || ''))) return null;
+    const [y, m, d] = isoDate.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d + days));
+    return dt.toISOString().slice(0, 10);
+  }
+
+  function _getArchiveModes() {
+    const ui = typeof window !== 'undefined' ? window.FootyUI : null;
+    const reg = Array.isArray(ui?.GAMES_REGISTRY) ? ui.GAMES_REGISTRY : [];
+    const playable = reg.filter((g) => g && g.id && g.status !== 'coming_soon');
+    if (playable.length) return playable;
+    return Object.keys(ARCHIVE_MODE_NAMES).map((id) => ({ id, launchDate: '2026-07-27' }));
+  }
+
+  function _getModeDisplayName(modeId, lang) {
+    const entry = ARCHIVE_MODE_NAMES[modeId];
+    if (entry) return entry[lang] || entry.en;
+    const reg = _getArchiveModes().find((g) => g.id === modeId);
+    return reg?.name || modeId;
+  }
+
+  function _getModeBounds(modeObj) {
+    const ui = typeof window !== 'undefined' ? window.FootyUI : null;
+    let todayNum = 0;
+    if (typeof ui?.getGamePuzzleNum === 'function') {
+      todayNum = ui.getGamePuzzleNum(modeObj) || ui.getGamePuzzleNum(modeObj.id) || 0;
+    }
+    if (!(todayNum > 0) && modeObj?.launchDate && ISO_DATE_RE.test(modeObj.launchDate)) {
+      const [y, m, d] = modeObj.launchDate.split('-').map(Number);
+      const now = new Date();
+      const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+      const diff = Math.floor((todayUtc - Date.UTC(y, m - 1, d)) / 864e5);
+      todayNum = diff >= 0 ? diff + 1 : 1;
+    }
+    if (!(todayNum > 0)) todayNum = 1;
+    const minArchiveNum = _getMinArchivePuzzleNum(todayNum);
+    return { todayNum, minArchiveNum };
+  }
+
+  function _getPuzzleReleaseIso(modeObj, puzzleNum) {
+    const ui = typeof window !== 'undefined' ? window.FootyUI : null;
+    if (typeof ui?.getGamePuzzleDate === 'function') {
+      const prevWinDate = typeof window !== 'undefined' ? window.PUZZLE_DATE : undefined;
+      try {
+        if (typeof window !== 'undefined') window.PUZZLE_DATE = '';
+        const d = ui.getGamePuzzleDate(modeObj, puzzleNum);
+        if (ISO_DATE_RE.test(String(d || ''))) return d;
+      } catch (_) {
+      } finally {
+        if (typeof window !== 'undefined' && prevWinDate !== undefined) {
+          window.PUZZLE_DATE = prevWinDate;
+        }
+      }
+    }
+    return _shiftUtcIso(modeObj?.launchDate || '2026-07-27', puzzleNum - 1);
+  }
+
+  function _readArchiveStatuses(modeId, minArchiveNum, todayNum) {
+    const map = {};
+    let completed = 0;
+    let storage = null;
+    try {
+      const StorageCtor = typeof window !== 'undefined' && window.FootyUI?.FootyStorage;
+      if (typeof StorageCtor === 'function') {
+        storage = new StorageCtor(modeId, { dailyOnly: true });
+      }
+    } catch (_) {}
+
+    for (let n = minArchiveNum; n <= todayNum; n++) {
+      const isToday = n === todayNum;
+      const status =
+        _readNavTargetStatus(modeId, { puzzleNum: n, isArchive: !isToday, isToday }, storage) ||
+        'unplayed';
+      map[n] = status;
+      if (status === 'won' || status === 'partial' || status === 'loss') completed += 1;
+    }
+    return { statuses: map, completed, retainedTotal: Math.max(1, todayNum - minArchiveNum + 1) };
+  }
+
+  function _buildArchivePuzzleUrl(modeId, puzzleNum, todayNum, lang) {
+    const file = puzzleNum === todayNum ? `${modeId}.html` : `${modeId}_p${puzzleNum}.html`;
+    const path = getLoc()?.pathname || '';
+    if (/\/(?:es|pt\/)?games\//i.test(path) || /\/games\//i.test(path)) {
+      return file;
+    }
+    if (/^\/(?:(?:es|pt)\/)?(?:index\.html)?$/i.test(path) || !path) {
+      return `games/${file}`;
+    }
+    const prefix = lang === 'es' ? '/es' : lang === 'pt' ? '/pt' : '';
+    return `${prefix}/games/${file}`;
+  }
+
+  function _formatShortDate(iso, copy) {
+    if (!iso || !ISO_DATE_RE.test(iso)) return '';
+    const [y, m, d] = iso.split('-').map(Number);
+    return `${copy.shortMonths[m - 1] || m} ${d}, ${y}`;
+  }
+
+  function _matchesFilter(status, filter) {
+    if (filter === 'unplayed') return status === 'unplayed' || status === 'in_progress';
+    if (filter === 'solved') return status === 'won';
+    return true;
+  }
+
+  function _getFocusable(root) {
+    if (!root || typeof root.querySelectorAll !== 'function') return [];
+    const sel =
+      'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
+    return Array.from(root.querySelectorAll(sel)).filter((el) => !el.disabled && !el.hidden);
+  }
+
+  function closeArchiveBrowser() {
+    if (!archiveState) return;
+    const { backdrop, onKeydown, triggerEl } = archiveState;
+    if (typeof document !== 'undefined' && onKeydown) {
+      document.removeEventListener?.('keydown', onKeydown, true);
+    }
+    if (backdrop) {
+      backdrop.classList?.add?.('hidden');
+      backdrop.remove?.();
+    }
+    archiveState = null;
+    try {
+      if (triggerEl && typeof triggerEl.focus === 'function') triggerEl.focus();
+    } catch (_) {}
+  }
+
+  function _navigateToArchivePuzzle(modeId, puzzleNum, todayNum, lang) {
+    const href = _buildArchivePuzzleUrl(modeId, puzzleNum, todayNum, lang);
+    const ui = typeof window !== 'undefined' ? window.FootyUI : null;
+    if (puzzleNum === todayNum) {
+      ui?.trackEvent?.('daily_return_click', {
+        game_id: modeId,
+        locale: lang,
+        extraDetails: 'surface: archive_browser',
+      });
+    } else {
+      ui?.trackEvent?.('archive_replay_click', {
+        game_id: modeId,
+        days_ago: Math.max(1, todayNum - puzzleNum),
+        puzzle_num: puzzleNum,
+        locale: lang,
+        extraDetails: 'surface: archive_browser',
+      });
+    }
+    closeArchiveBrowser();
+    if (typeof window !== 'undefined' && window.location) {
+      window.location.href = href;
+    }
+    return href;
+  }
+
+  function openArchiveBrowser(gameId, opts = {}) {
+    if (typeof document === 'undefined' || !document.body) return null;
+    _ensureArchiveStyles();
+    closeArchiveBrowser();
+
+    const modes = _getArchiveModes();
+    const initialId =
+      (gameId && modes.some((m) => m.id === gameId) && gameId) ||
+      (typeof window !== 'undefined' &&
+        window.GAME_ID &&
+        modes.some((m) => m.id === window.GAME_ID) &&
+        window.GAME_ID) ||
+      modes[0]?.id ||
+      'club_connect';
+    const lang = opts.lang && ARCHIVE_COPY[opts.lang] ? opts.lang : _getNavLocale();
+    const copy = ARCHIVE_COPY[lang] || ARCHIVE_COPY.en;
+    const statusLabels = NAV_STATUS_LABELS[lang] || NAV_STATUS_LABELS.en;
+    const triggerEl = opts.triggerEl || document.activeElement || null;
+
+    const backdrop = document.createElement('div');
+    backdrop.id = 'fa-archive-backdrop';
+    backdrop.setAttribute('role', 'presentation');
+
+    const dialog = document.createElement('div');
+    dialog.id = 'fa-archive-dialog';
+    dialog.className = 'fa-ab-dialog';
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    dialog.setAttribute('aria-labelledby', 'fa-ab-title');
+    dialog.setAttribute('aria-describedby', 'fa-ab-retention-note');
+    backdrop.appendChild(dialog);
+
+    const state = {
+      backdrop,
+      dialog,
+      triggerEl,
+      lang,
+      modeId: initialId,
+      filter: opts.filter || 'all',
+      view: opts.view === 'list' ? 'list' : 'calendar',
+      monthYear: null,
+      jumpError: '',
+      onKeydown: null,
+    };
+
+    const getModeData = () => {
+      const modeObj = modes.find((m) => m.id === state.modeId) || modes[0];
+      const { todayNum, minArchiveNum } = _getModeBounds(modeObj);
+      const { statuses, completed, retainedTotal } = _readArchiveStatuses(
+        modeObj.id,
+        minArchiveNum,
+        todayNum
+      );
+      const todayIso =
+        _getPuzzleReleaseIso(modeObj, todayNum) || new Date().toISOString().slice(0, 10);
+      const minIso = _getPuzzleReleaseIso(modeObj, minArchiveNum) || todayIso;
+      const byIso = {};
+      for (let n = minArchiveNum; n <= todayNum; n++) {
+        const iso = _getPuzzleReleaseIso(modeObj, n);
+        if (iso) byIso[iso] = n;
+      }
+      const [minY, minM] = minIso.split('-').map(Number);
+      const [maxY, maxM] = todayIso.split('-').map(Number);
+      return {
+        modeObj,
+        todayNum,
+        minArchiveNum,
+        statuses,
+        completed,
+        retainedTotal,
+        todayIso,
+        minIso,
+        byIso,
+        minMonthIdx: minY * 12 + (minM - 1),
+        maxMonthIdx: maxY * 12 + (maxM - 1),
+      };
+    };
+
+    const render = () => {
+      const data = getModeData();
+      if (
+        state.monthYear === null ||
+        state.monthYear < data.minMonthIdx ||
+        state.monthYear > data.maxMonthIdx
+      ) {
+        state.monthYear = data.maxMonthIdx;
+      }
+      const curY = Math.floor(state.monthYear / 12);
+      const curM = state.monthYear % 12;
+      const modeName = _getModeDisplayName(data.modeObj.id, lang);
+
+      const modeOptionsHtml = modes
+        .map(
+          (m) =>
+            `<option value="${m.id}"${m.id === data.modeObj.id ? ' selected' : ''}>${_getModeDisplayName(m.id, lang)}</option>`
+        )
+        .join('');
+
+      let bodyHtml;
+      if (state.view === 'calendar') {
+        const firstDow = new Date(Date.UTC(curY, curM, 1)).getUTCDay();
+        const daysInMonth = new Date(Date.UTC(curY, curM + 1, 0)).getUTCDate();
+        const cells = [];
+        for (let i = 0; i < firstDow; i++) {
+          cells.push('<span class="fa-ab-cell fa-ab-cell--empty" aria-hidden="true"></span>');
+        }
+        for (let day = 1; day <= daysInMonth; day++) {
+          const iso = `${curY}-${String(curM + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+          const pNum = data.byIso[iso];
+          if (pNum) {
+            const st = data.statuses[pNum] || 'unplayed';
+            const matches = _matchesFilter(st, state.filter);
+            const href = _buildArchivePuzzleUrl(data.modeObj.id, pNum, data.todayNum, lang);
+            const isToday = pNum === data.todayNum;
+            const aria = `#${pNum} (${_formatShortDate(iso, copy)}) — ${statusLabels[st] || st}`;
+            cells.push(
+              `<a href="${href}" class="fa-ab-cell fa-ab-cell--${st}${isToday ? ' fa-ab-cell--today' : ''}${matches ? '' : ' fa-ab-cell--dim'}" data-ab-pnum="${pNum}" data-ab-status="${st}" aria-label="${aria}"><span class="fa-ab-day">${day}</span><span class="fa-ab-pnum">#${pNum}</span><span class="fa-ab-dot fa-ab-dot--${st}" aria-hidden="true"></span></a>`
+            );
+          } else {
+            cells.push(
+              `<span class="fa-ab-cell fa-ab-cell--disabled" aria-disabled="true" title="${copy.retentionNote(data.minArchiveNum, data.todayNum)}"><span class="fa-ab-day">${day}</span></span>`
+            );
+          }
+        }
+        bodyHtml = `
+          <div class="fa-ab-mnav">
+            <button type="button" class="fa-ab-mbtn" data-ab-month="-1" aria-label="${copy.prevMonth}"${state.monthYear <= data.minMonthIdx ? ' disabled' : ''}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <span class="fa-ab-mlabel">${copy.months[curM]} ${curY}</span>
+            <button type="button" class="fa-ab-mbtn" data-ab-month="1" aria-label="${copy.nextMonth}"${state.monthYear >= data.maxMonthIdx ? ' disabled' : ''}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
+          <div class="fa-ab-wk">${copy.weekdays.map((w) => `<span>${w}</span>`).join('')}</div>
+          <div class="fa-ab-grid">${cells.join('')}</div>
+        `;
+      } else {
+        const rows = [];
+        for (let n = data.todayNum; n >= data.minArchiveNum; n--) {
+          const st = data.statuses[n] || 'unplayed';
+          if (!_matchesFilter(st, state.filter)) continue;
+          const iso = _getPuzzleReleaseIso(modeObjOrFallback(data.modeObj), n);
+          const href = _buildArchivePuzzleUrl(data.modeObj.id, n, data.todayNum, lang);
+          const dateLabel =
+            n === data.todayNum
+              ? `${_formatShortDate(iso, copy)} · ${copy.today}`
+              : _formatShortDate(iso, copy);
+          rows.push(
+            `<a href="${href}" class="fa-ab-row" data-ab-pnum="${n}" data-ab-status="${st}"><span class="fa-ab-row-left"><span class="fa-ab-row-num">#${n}</span><span class="fa-ab-row-date">${dateLabel}</span></span><span class="fa-ab-badge fa-ab-badge--${st}">${statusLabels[st] || st}</span></a>`
+          );
+        }
+        bodyHtml = rows.length
+          ? `<div class="fa-ab-list">${rows.join('')}</div>`
+          : `<div class="fa-ab-empty">${copy.empty}</div>`;
+      }
+
+      dialog.innerHTML = `
+        <div class="fa-ab-hdr">
+          <div>
+            <h2 id="fa-ab-title" class="fa-ab-title">${copy.title(modeName)}</h2>
+            <div class="fa-ab-sub" data-ab-counter="true">${copy.played(data.completed, data.retainedTotal)}</div>
+          </div>
+          <button type="button" class="fa-ab-close" data-ab-close="true" aria-label="${copy.close}">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <div class="fa-ab-controls">
+          <select class="fa-ab-select" data-ab-mode="true" aria-label="${copy.modeLabel}">${modeOptionsHtml}</select>
+          <div class="fa-ab-pills" role="group" aria-label="Filter">
+            <button type="button" class="fa-ab-pill" data-ab-filter="all" aria-pressed="${state.filter === 'all'}">${copy.all}</button>
+            <button type="button" class="fa-ab-pill" data-ab-filter="unplayed" aria-pressed="${state.filter === 'unplayed'}">${copy.unplayed}</button>
+            <button type="button" class="fa-ab-pill" data-ab-filter="solved" aria-pressed="${state.filter === 'solved'}">${copy.solved}</button>
+          </div>
+          <div class="fa-ab-views" role="group" aria-label="View">
+            <button type="button" class="fa-ab-pill" data-ab-view="calendar" aria-pressed="${state.view === 'calendar'}">${copy.calendar}</button>
+            <button type="button" class="fa-ab-pill" data-ab-view="list" aria-pressed="${state.view === 'list'}">${copy.list}</button>
+          </div>
+        </div>
+        <div class="fa-ab-body">
+          ${bodyHtml}
+          <p id="fa-ab-retention-note" class="fa-ab-note">${copy.retentionNote(data.minArchiveNum, data.todayNum)}</p>
+        </div>
+        <form class="fa-ab-ftr" data-ab-jump-form="true" novalidate>
+          <div class="fa-ab-jump">
+            <label for="fa-ab-jump-input" class="fa-ab-jlabel">${copy.jumpLabel}</label>
+            <input id="fa-ab-jump-input" class="fa-ab-jinput" type="number" inputmode="numeric" min="${data.minArchiveNum}" max="${data.todayNum}" placeholder="${data.minArchiveNum}–${data.todayNum}" />
+            <button type="submit" class="fa-ab-jbtn">${copy.jumpBtn}</button>
+          </div>
+          ${state.jumpError ? `<p class="fa-ab-jerr" role="alert">${state.jumpError}</p>` : ''}
+        </form>
+      `;
+
+      const modeSel = dialog.querySelector?.('[data-ab-mode]');
+      if (modeSel) {
+        modeSel.addEventListener?.('change', () => {
+          state.modeId = modeSel.value;
+          state.monthYear = null;
+          state.jumpError = '';
+          render();
+        });
+      }
+      const jumpForm = dialog.querySelector?.('[data-ab-jump-form]');
+      if (jumpForm) {
+        jumpForm.addEventListener?.('submit', (ev) => {
+          ev?.preventDefault?.();
+          const input = dialog.querySelector?.('#fa-ab-jump-input');
+          const val = parseInt(String(input?.value || '').trim(), 10);
+          if (!Number.isFinite(val) || val < data.minArchiveNum || val > data.todayNum) {
+            state.jumpError = copy.jumpError(data.minArchiveNum, data.todayNum);
+            render();
+            dialog.querySelector?.('#fa-ab-jump-input')?.focus?.();
+            return;
+          }
+          _navigateToArchivePuzzle(data.modeObj.id, val, data.todayNum, lang);
+        });
+      }
+    };
+
+    const modeObjOrFallback = (m) => m || { id: state.modeId, launchDate: '2026-07-27' };
+
+    dialog.addEventListener?.('click', (ev) => {
+      const target = ev?.target;
+      const closeBtn = target?.closest?.('[data-ab-close]');
+      if (closeBtn) {
+        closeArchiveBrowser();
+        return;
+      }
+      const filterBtn = target?.closest?.('[data-ab-filter]');
+      if (filterBtn) {
+        state.filter = filterBtn.getAttribute('data-ab-filter') || 'all';
+        render();
+        return;
+      }
+      const viewBtn = target?.closest?.('[data-ab-view]');
+      if (viewBtn) {
+        state.view = viewBtn.getAttribute('data-ab-view') || 'calendar';
+        render();
+        return;
+      }
+      const monthBtn = target?.closest?.('[data-ab-month]');
+      if (monthBtn && !monthBtn.disabled) {
+        const delta = parseInt(monthBtn.getAttribute('data-ab-month'), 10) || 0;
+        state.monthYear = (state.monthYear ?? 0) + delta;
+        render();
+        return;
+      }
+      const puzzleLink = target?.closest?.('a[data-ab-pnum]');
+      if (puzzleLink && !ev.metaKey && !ev.ctrlKey && !ev.shiftKey && !ev.altKey) {
+        const pNum = parseInt(puzzleLink.getAttribute('data-ab-pnum'), 10);
+        const data = getModeData();
+        if (Number.isFinite(pNum) && pNum >= data.minArchiveNum && pNum <= data.todayNum) {
+          ev?.preventDefault?.();
+          _navigateToArchivePuzzle(data.modeObj.id, pNum, data.todayNum, lang);
+        }
+      }
+    });
+
+    backdrop.addEventListener?.('click', (ev) => {
+      if (ev?.target === backdrop) closeArchiveBrowser();
+    });
+
+    state.onKeydown = (ev) => {
+      if (!archiveState) return;
+      if (ev?.key === 'Escape') {
+        ev.preventDefault?.();
+        ev.stopPropagation?.();
+        closeArchiveBrowser();
+        return;
+      }
+      if (ev?.key === 'Tab') {
+        const focusable = _getFocusable(dialog);
+        if (!focusable.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        const active = document.activeElement;
+        if (ev.shiftKey && (active === first || !dialog.contains?.(active))) {
+          ev.preventDefault?.();
+          last.focus?.();
+        } else if (!ev.shiftKey && active === last) {
+          ev.preventDefault?.();
+          first.focus?.();
+        }
+      }
+    };
+    document.addEventListener?.('keydown', state.onKeydown, true);
+
+    archiveState = state;
+    render();
+    document.body.appendChild(backdrop);
+
+    const closeFocusTarget = dialog.querySelector?.('[data-ab-close]') || dialog;
+    try {
+      closeFocusTarget.focus?.();
+    } catch (_) {}
+
+    if (typeof window !== 'undefined') {
+      window.FootyUI?.trackEvent?.('archive_browser_open', {
+        game_id: state.modeId,
+        source: opts.source || 'direct',
+        locale: lang,
+      });
+    }
+
+    return {
+      close: closeArchiveBrowser,
+      element: dialog,
+      backdrop,
+    };
   }
 
   if (typeof window !== 'undefined') {
@@ -1116,6 +1874,8 @@
     window.FootyUI.renderPermalinkRecovery = renderPermalinkRecovery;
     window.FootyUI.bootGamePermalink = bootGamePermalink;
     window.FootyUI.hasPendingLeagueParam = hasPendingLeagueParam;
+    window.FootyUI.openArchiveBrowser = openArchiveBrowser;
+    window.FootyUI.closeArchiveBrowser = closeArchiveBrowser;
     if (!window.FootyLeagueMode && hasPendingLeagueParam()) {
       loadLeagueModeScript().catch(() => {});
     }
