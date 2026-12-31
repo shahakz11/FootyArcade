@@ -264,9 +264,145 @@ class TestResponsiveReflow(unittest.TestCase):
             server.server_close()
 
     def test_lobby_standings_stats_classes(self):
-        for rel in ("index.html", "es/index.html"):
+        lobby_deferred_css = read_file("games/footy-lobby-deferred.css")
+        self.assertIn("overflow-wrap: break-word", lobby_deferred_css)
+
+        for rel in ("index.html", "es/index.html", "pt/index.html", "fetch_daily.py"):
             html = read_file(rel)
-            self.assertIn("fa-standings-stats", html, f"{rel} missing .fa-standings-stats")
+            match = re.search(
+                r'class="([^"]*\bfa-standings-stats\b[^"]*\bfa-standings-stats-5\b[^"]*)"',
+                html,
+            )
+            self.assertIsNotNone(match, f"{rel} missing .fa-standings-stats.fa-standings-stats-5")
+            grid_classes = match.group(1).split()
+            self.assertIn("w-full", grid_classes, f"{rel} standings grid missing w-full")
+            self.assertNotIn(
+                "shrink-0",
+                grid_classes,
+                f"{rel} standings grid must not use shrink-0",
+            )
+            self.assertNotIn(
+                "md:w-auto",
+                grid_classes,
+                f"{rel} standings grid must not use md:w-auto",
+            )
+            section_match = re.search(
+                r'<!-- Arcade Standings -->\s*<section class="([^"]+)">([\s\S]*?)</section>',
+                html,
+            )
+            self.assertIsNotNone(section_match, f"{rel} missing Arcade Standings section")
+            section_classes = section_match.group(1).split()
+            self.assertIn("flex-col", section_classes, f"{rel} standings card missing flex-col")
+            self.assertNotIn(
+                "md:flex-row",
+                section_classes,
+                f"{rel} standings card must not use md:flex-row on outer section",
+            )
+            self.assertNotIn(
+                "min-w-[100px]",
+                section_match.group(2),
+                f"{rel} standings tiles must use min-w-0 instead of min-w-[100px]",
+            )
+
+    @unittest.skipUnless(HAS_PLAYWRIGHT, "playwright is not installed")
+    def test_lobby_standings_zero_overflow_across_locales_and_viewports(self):
+        server = _ThreadedHTTPServer(("127.0.0.1", 0), _QuietHandler)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-gpu"])
+                try:
+                    from tests._playwright_e2e_helpers import (
+                        install_external_route_blocker,
+                        open_guarded_page,
+                    )
+
+                    routes = ("/", "/es/", "/pt/")
+                    viewports = (
+                        (1280, 800),
+                        (1024, 768),
+                        (768, 1024),
+                        (390, 844),
+                    )
+                    for route in routes:
+                        for width, height in viewports:
+                            ctx = browser.new_context(
+                                viewport={"width": width, "height": height},
+                                service_workers="block",
+                            )
+                            try:
+                                install_external_route_blocker(ctx)
+                                ctx.add_init_script(
+                                    "localStorage.setItem('playmaker_cookie_consent', 'accepted');"
+                                )
+                                page, guard = open_guarded_page(ctx)
+                                page.goto(
+                                    f"http://127.0.0.1:{port}{route}", wait_until="networkidle"
+                                )
+                                page.wait_for_selector("div.fa-standings-stats")
+
+                                metrics = page.evaluate("""() => {
+                                    const stats = document.querySelector('div.fa-standings-stats');
+                                    const card = stats.closest('section.glass-card');
+                                    const cardRect = card.getBoundingClientRect();
+                                    const statsRect = stats.getBoundingClientRect();
+                                    const tiles = Array.from(stats.children).map((el) => {
+                                        const r = el.getBoundingClientRect();
+                                        return { left: r.left, right: r.right, width: r.width };
+                                    });
+                                    return {
+                                        innerWidth: window.innerWidth,
+                                        scrollWidth: document.documentElement.scrollWidth,
+                                        cardLeft: cardRect.left,
+                                        cardRight: cardRect.right,
+                                        statsLeft: statsRect.left,
+                                        statsRight: statsRect.right,
+                                        tiles,
+                                    };
+                                }""")
+                                guard.assert_no_errors(f"{route}@{width}x{height}")
+                            finally:
+                                ctx.close()
+
+                            label = f"{route}@{width}x{height}"
+                            self.assertLessEqual(
+                                metrics["scrollWidth"],
+                                metrics["innerWidth"],
+                                f"{label} document horizontal overflow: scrollWidth={metrics['scrollWidth']} > innerWidth={metrics['innerWidth']}",
+                            )
+                            self.assertGreaterEqual(
+                                metrics["statsLeft"],
+                                metrics["cardLeft"] - 0.5,
+                                f"{label} .fa-standings-stats overflows card left edge",
+                            )
+                            self.assertLessEqual(
+                                metrics["statsRight"],
+                                metrics["cardRight"] + 0.5,
+                                f"{label} .fa-standings-stats overflows card right edge",
+                            )
+                            self.assertEqual(
+                                len(metrics["tiles"]),
+                                5,
+                                f"{label} expected 5 standings stat tiles",
+                            )
+                            for idx, tile in enumerate(metrics["tiles"]):
+                                self.assertGreaterEqual(
+                                    tile["left"],
+                                    metrics["cardLeft"] - 0.5,
+                                    f"{label} tile[{idx}] overflows card left edge",
+                                )
+                                self.assertLessEqual(
+                                    tile["right"],
+                                    metrics["cardRight"] + 0.5,
+                                    f"{label} tile[{idx}] overflows card right edge",
+                                )
+                finally:
+                    browser.close()
+        finally:
+            server.shutdown()
+            server.server_close()
 
     def test_shared_action_bar_and_intro_header_reflow_wiring(self):
         css = read_file("games/footy-ui.css")
