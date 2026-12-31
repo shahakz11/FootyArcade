@@ -20,7 +20,8 @@ export const STREAK_MILESTONES = Object.freeze([3, 7, 14, 30, 50, 100]);
 
 const _st = () => runtimeState._st || {};
 const _GAME_IDS = new Set(GAMES_REGISTRY.map((g) => g.id));
-const _isObj = (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v));
+const _isObj = (v) => !!(v && typeof v === 'object' && !Array.isArray(v));
+const _milestone = (n) => (STREAK_MILESTONES.includes(n) ? n : null);
 const _trackStreakEvent = (name, saved, date_key, trigger_source) => {
   try {
     trackEvent(name, {
@@ -99,10 +100,8 @@ export function readAllDailyGameRecords(withKeys) {
   const out = [];
   let storage;
   try {
-    storage = typeof localStorage !== 'undefined' ? localStorage : null;
-  } catch (_) {
-    return out;
-  }
+    storage = typeof localStorage < 'u' ? localStorage : null;
+  } catch (_) {}
   if (!storage || !rc) return out;
   const seen = new Set([
     _ARCADE_KEY,
@@ -207,8 +206,8 @@ export function computeArcadeStreakMetrics(records, referenceDate, arcadeStateOv
   const yesterday = shiftUtcDateStr(today, -1);
   const twoDaysAgo = shiftUtcDateStr(today, -2);
   const playedToday = playedSet.has(today);
-  const playedYesterday = Boolean(yesterday && playedSet.has(yesterday));
-  const frozenYesterday = Boolean(yesterday && !playedYesterday && frozenSet.has(yesterday));
+  const playedYesterday = !!(yesterday && playedSet.has(yesterday));
+  const frozenYesterday = !!(yesterday && !playedYesterday && frozenSet.has(yesterday));
 
   let currentArcadeStreak =
     playedToday || playedYesterday
@@ -230,18 +229,16 @@ export function computeArcadeStreakMetrics(records, referenceDate, arcadeStateOv
       const diff = utcDayDiff(state.lastPlayedDate, today);
       if (diff === 2) gapStreak = state.current;
     }
-    if (gapStreak > 0 && (!playedToday || (!frozenYesterday && state.freezes === 0))) {
+    if (gapStreak > 0 && (!playedToday || (!frozenYesterday && !state.freezes))) {
       missedDate = yesterday;
       recoverableStreak = gapStreak;
       isRecoverable = true;
-      if (!playedToday && frozenYesterday) {
-        currentArcadeStreak = gapStreak;
-        comebackStatus = 'frozen_grace';
-      } else if (!playedToday && state.freezes > 0) {
-        comebackStatus = 'freeze_ready';
-      } else {
-        comebackStatus = 'repair_available';
-      }
+      comebackStatus =
+        !playedToday && frozenYesterday
+          ? ((currentArcadeStreak = gapStreak), 'frozen_grace')
+          : !playedToday && state.freezes > 0
+            ? 'freeze_ready'
+            : 'repair_available';
     }
   }
 
@@ -292,7 +289,7 @@ function _awardFreeze(state, useStep) {
 export function recordArcadeDailyPlay(referenceDate) {
   const today = _refDate(referenceDate);
   const yesterday = shiftUtcDateStr(today, -1);
-  const hasStored = Boolean(_st().readCached?.(_ARCADE_KEY, normalizeArcadeStreakState));
+  const hasStored = !!_st().readCached?.(_ARCADE_KEY, normalizeArcadeStreakState);
   const state = getArcadeStreakState();
 
   if (!hasStored) {
@@ -306,10 +303,7 @@ export function recordArcadeDailyPlay(referenceDate) {
 
   const diff = state.lastPlayedDate ? utcDayDiff(state.lastPlayedDate, today) : null;
   if (state.lastPlayedDate === today) {
-    return _emit(state, {
-      alreadyCounted: true,
-      milestone: STREAK_MILESTONES.includes(state.current) ? state.current : null,
-    });
+    return _emit(state, { alreadyCounted: true, milestone: _milestone(state.current) });
   }
   if (diff !== null && diff < 0) {
     const prevCurrent = state.current;
@@ -326,19 +320,14 @@ export function recordArcadeDailyPlay(referenceDate) {
     const freezeEarned = state.current > prevCurrent && _awardFreeze(state, true);
     const changed =
       state.current > prevCurrent || state.best > prevBest || freezeEarned || freezeRefunded;
-    if (!changed) {
-      return _emit(state, {
-        alreadyCounted: true,
-        milestone: null,
-      });
-    }
+    if (!changed) return _emit(state, { alreadyCounted: true });
     const saved = saveArcadeStreakState(state);
     if (freezeEarned) _trackStreakEvent('streak_freeze_earned', saved, today, 'daily_play');
     const milestone =
       saved.current > prevCurrent
-        ? STREAK_MILESTONES.includes(saved.current)
-          ? saved.current
-          : [...STREAK_MILESTONES].reverse().find((m) => m > prevBest && m <= saved.current) || null
+        ? _milestone(saved.current) ||
+          [...STREAK_MILESTONES].reverse().find((m) => m > prevBest && m <= saved.current) ||
+          null
         : null;
     return _emit(saved, {
       alreadyCounted: saved.current === prevCurrent && !freezeEarned && !freezeRefunded,
@@ -365,9 +354,9 @@ export function recordArcadeDailyPlay(referenceDate) {
       today,
       state
     );
-    state.freezes = Math.max(0, state.freezes - 1);
+    state.freezes--;
     state.frozenDates = _dates([...state.frozenDates, yesterday]);
-    state.current = Math.max(1, Math.max(state.current, recoverableStreak) + 1);
+    state.current = Math.max(0, state.current, recoverableStreak) + 1;
     freezeUsed = true;
   } else {
     state.current = 1;
@@ -378,13 +367,12 @@ export function recordArcadeDailyPlay(referenceDate) {
   state.lastPlayedDate = today;
   state.best = Math.max(state.best, state.current);
   const saved = saveArcadeStreakState(state);
-  if (freezeUsed) _trackStreakEvent('streak_freeze_used', saved, yesterday, 'daily_play');
+  if (freezeUsed) {
+    _reconcileDailyGameStreaks(readAllDailyGameRecords(1), today);
+    _trackStreakEvent('streak_freeze_used', saved, yesterday, 'daily_play');
+  }
   if (freezeEarned) _trackStreakEvent('streak_freeze_earned', saved, today, 'daily_play');
-  return _emit(saved, {
-    freezeUsed,
-    freezeEarned,
-    milestone: STREAK_MILESTONES.includes(saved.current) ? saved.current : null,
-  });
+  return _emit(saved, { freezeUsed, freezeEarned, milestone: _milestone(saved.current) });
 }
 
 export function isYesterdayArchivePlay(gameId, puzzleNum, referenceDate, extra) {
@@ -393,8 +381,7 @@ export function isYesterdayArchivePlay(gameId, puzzleNum, referenceDate, extra) 
   if (_isUtc(extra?.puzzleDate)) return utcDayDiff(extra.puzzleDate, today) === 1;
   if (_isUtc(w?.PUZZLE_DATE)) {
     const diff = utcDayDiff(w.PUZZLE_DATE, today);
-    if (diff === 1) return true;
-    if (diff > 1) return false;
+    if (diff >= 1) return diff === 1;
   }
   const m = (w?.location?.pathname || '').match(/_d([1-9]\d*)\.html$/);
   if (m) return m[1] === '1';

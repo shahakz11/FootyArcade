@@ -861,7 +861,7 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
         mate = r.get("teammate_name", "").strip()
         apps = int(r.get("appearances_together", 0) or 0)
         clubs = json.loads(r.get("shared_clubs", "[]"))
-        if not mystery or not mate or apps < 30 or _has_overlap([mystery, mate], excl_ents):
+        if not mystery or not mate or apps < 30 or _has_overlap([mystery, mate, *clubs], excl_ents):
             continue
         pw_used_days.add(gday)
         pw_hard_added += 1

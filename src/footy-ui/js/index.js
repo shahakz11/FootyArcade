@@ -60,6 +60,7 @@ import {
   buildEmojiGrid,
 } from './lives.js';
 import { FootyStorage } from './storage.js';
+import './streak-core.js';
 import {
   bootstrapFootyRuntime,
   getActiveGameMetadata,

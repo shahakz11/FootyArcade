@@ -8,6 +8,7 @@
  */
 
 const assert = require('assert');
+const { execFileSync } = require('child_process');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
@@ -1217,6 +1218,253 @@ async function run() {
       if (prevNum === undefined) delete globalThis.PUZZLE_NUMBER;
       else globalThis.PUZZLE_NUMBER = prevNum;
     }
+  });
+
+  test('recordArcadeDailyPlay reconciles per-game streak drift when freezeUsed is true', () => {
+    const d4 = shiftUtc(today, -4);
+    const d5 = shiftUtc(today, -5);
+    const d6 = shiftUtc(today, -6);
+    resetEnv('/games/top_transfers.html', {
+      footy_v2_top_transfers: {
+        played: 6,
+        won: 6,
+        streak: 1,
+        bestStreak: 5,
+        lastPlayedDate: today,
+        lastPuzzleNum: 10,
+        history: {
+          4: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d6 },
+          5: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d5 },
+          6: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d4 },
+          7: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d3 },
+          8: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d2 },
+          10: { won: true, outcome: 'win', score: 5, maxScore: 5, date: today },
+        },
+      },
+      footy_v2_arcade_streak: {
+        version: 1,
+        current: 5,
+        best: 5,
+        freezes: 1,
+        lastPlayedDate: d2,
+        lastEarnedAtStreak: 5,
+        frozenDates: [],
+        repairedDates: [],
+      },
+    });
+
+    const update = recordArcadeDailyPlay(today);
+    assert.strictEqual(update.freezeUsed, true);
+    assert.strictEqual(update.current, 6);
+    assert.strictEqual(update.freezes, 0);
+    const reconciled = JSON.parse(ls.getItem('footy_v2_top_transfers'));
+    assert.strictEqual(
+      reconciled.streak,
+      6,
+      'recordArcadeDailyPlay must reconcile per-game streak drift when freezeUsed is true'
+    );
+    assert.strictEqual(reconciled.bestStreak, 6);
+  });
+
+  // Standalone loadStreakCore() fallback invokes runMilestoneHook on yesterday repair when current >= 3
+  {
+    const d4 = shiftUtc(today, -4);
+    const d5 = shiftUtc(today, -5);
+    const d6 = shiftUtc(today, -6);
+    resetEnv('/games/top_transfers_d1.html', {
+      footy_v2_top_transfers: {
+        played: 6,
+        won: 6,
+        streak: 1,
+        bestStreak: 5,
+        lastPlayedDate: today,
+        lastPuzzleNum: 10,
+        history: {
+          4: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d6 },
+          5: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d5 },
+          6: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d4 },
+          7: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d3 },
+          8: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d2 },
+          10: { won: true, outcome: 'win', score: 5, maxScore: 5, date: today },
+        },
+      },
+      footy_v2_arcade_streak: {
+        version: 1,
+        current: 1,
+        best: 5,
+        freezes: 0,
+        lastPlayedDate: today,
+        lastEarnedAtStreak: 5,
+        frozenDates: [],
+        repairedDates: [],
+      },
+    });
+    const savedHooks = runtimeState._st.h;
+    const savedM = runtimeState._st.m;
+    const milestoneCalls = [];
+    try {
+      runtimeState._st.h = undefined;
+      runtimeState._st._ls = null;
+      runtimeState._st.m = {
+        e: (dateArg, optsArg) => {
+          milestoneCalls.push({ dateArg, optsArg });
+          return ['streak_7'];
+        },
+      };
+      new FootyStorage('top_transfers').recordResult(9, true, 5, 5, true, 'win', {
+        puzzleDate: d1,
+      });
+      await runtimeState._st._ls;
+      await new Promise((r) => setImmediate(r));
+      assert.strictEqual(
+        milestoneCalls.length,
+        1,
+        'Standalone loadStreakCore() fallback must invoke runMilestoneHook after yesterday repair'
+      );
+      assert.strictEqual(milestoneCalls[0].optsArg?.repairedYesterday, true);
+      assert.strictEqual(milestoneCalls[0].optsArg?.preSaveRecord?.gameId, 'top_transfers');
+      assert.strictEqual(milestoneCalls[0].optsArg?.preSaveRecord?.arcadeStreak?.current, 1);
+      assert.strictEqual(getArcadeStreakState().current, 7);
+    } finally {
+      runtimeState._st.h = savedHooks;
+      runtimeState._st.m = savedM;
+    }
+    passed++;
+    console.log(
+      '  PASS: Standalone loadStreakCore() fallback invokes runMilestoneHook on yesterday repair'
+    );
+  }
+
+  // Cold-boot regression tests on built games/footy-ui.min.js without scheduleModalPrefetch or loadModal
+  test('Cold-boot games/footy-ui.min.js preserves Streak Freeze offline and unlocks streak_7 on Yesterday Repair', () => {
+    const uiMinUrl = pathToFileURL(path.join(ROOT, 'games', 'footy-ui.min.js')).href;
+    const coldBootScript = `
+      const assert = require('assert');
+      const shiftUtc = (iso, delta) => {
+        const [y, m, d] = iso.split('-').map(Number);
+        return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
+      };
+      const makeStorage = () => {
+        const map = new Map();
+        return {
+          getItem: (k) => (map.has(k) ? map.get(k) : null),
+          setItem: (k, v) => map.set(k, String(v)),
+          removeItem: (k) => map.delete(k),
+          clear: () => map.clear(),
+          get length() { return map.size; },
+          key: (i) => Array.from(map.keys())[i] ?? null,
+        };
+      };
+      const ls = makeStorage();
+      const ss = makeStorage();
+      let fetchCount = 0;
+      globalThis.localStorage = ls;
+      globalThis.sessionStorage = ss;
+      globalThis.window = globalThis;
+      globalThis.location = { pathname: '/games/top_transfers.html', search: '', href: 'https://playmaker.local/games/top_transfers.html' };
+      Object.defineProperty(globalThis, 'navigator', {
+        value: { onLine: false, language: 'en-US', userAgent: 'node-test' },
+        configurable: true,
+      });
+      globalThis.document = {
+        readyState: 'loading',
+        documentElement: { lang: 'en', getAttribute: () => null, dataset: {} },
+        head: { appendChild: () => {} },
+        body: { appendChild: () => {} },
+        getElementById: () => null,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        createElement: () => ({ style: {}, setAttribute: () => {}, classList: { add: () => {}, remove: () => {} } }),
+      };
+      globalThis.fetch = () => { fetchCount++; return Promise.reject(new Error('offline')); };
+
+      (async () => {
+        await import(${JSON.stringify(uiMinUrl)});
+        const { FootyStorage } = globalThis.FootyUI;
+        assert.ok(typeof FootyStorage === 'function', 'FootyStorage must be exposed by footy-ui.min.js');
+
+        const today = new Date().toISOString().slice(0, 10);
+        const d1 = shiftUtc(today, -1);
+        const d2 = shiftUtc(today, -2);
+        const d3 = shiftUtc(today, -3);
+        const d4 = shiftUtc(today, -4);
+        const d5 = shiftUtc(today, -5);
+        const d6 = shiftUtc(today, -6);
+
+        // 1) Cold-boot offline daily play with 5-day streak + 1 freeze
+        ls.clear();
+        ls.setItem('footy_v2_top_transfers', JSON.stringify({
+          played: 5, won: 5, streak: 5, bestStreak: 5, lastPlayedDate: d2, lastPuzzleNum: 8,
+          history: {
+            4: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d6 },
+            5: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d5 },
+            6: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d4 },
+            7: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d3 },
+            8: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d2 },
+          },
+        }));
+        ls.setItem('footy_v2_arcade_streak', JSON.stringify({
+          version: 1, current: 5, best: 5, freezes: 1, lastPlayedDate: d2, lastEarnedAtStreak: 5,
+          frozenDates: [], repairedDates: [],
+        }));
+
+        const freezeRes = new FootyStorage('top_transfers').recordResult(10, true, 5, 5, false, 'win', { puzzleDate: today });
+        assert.strictEqual(freezeRes.streak, 6, 'Cold-boot freeze must preserve per-game streak to 6');
+        assert.strictEqual(freezeRes.bestStreak, 6);
+        assert.ok(freezeRes.arcadeStreakUpdate, 'Cold-boot freeze must return arcadeStreakUpdate synchronously');
+        assert.strictEqual(freezeRes.arcadeStreakUpdate.freezeUsed, true);
+        assert.strictEqual(freezeRes.arcadeStreakUpdate.current, 6);
+        assert.strictEqual(freezeRes.arcadeStreakUpdate.freezes, 0);
+        assert.strictEqual(JSON.parse(ls.getItem('footy_v2_top_transfers')).streak, 6);
+        assert.strictEqual(JSON.parse(ls.getItem('footy_v2_arcade_streak')).current, 6);
+        assert.strictEqual(fetchCount, 0, 'Offline cold-boot streak freeze must make zero network requests');
+
+        // 2) Cold-boot yesterday archive repair reaching 7-day streak unlocks streak_7 in footy_v2_milestones
+        ls.clear();
+        globalThis.location.pathname = '/games/top_transfers_d1.html';
+        ls.setItem('footy_v2_top_transfers', JSON.stringify({
+          played: 6, won: 6, streak: 1, bestStreak: 5, lastPlayedDate: today, lastPuzzleNum: 10,
+          history: {
+            4: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d6 },
+            5: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d5 },
+            6: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d4 },
+            7: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d3 },
+            8: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d2 },
+            10: { won: true, outcome: 'win', score: 5, maxScore: 5, date: today },
+          },
+        }));
+        ls.setItem('footy_v2_arcade_streak', JSON.stringify({
+          version: 1, current: 1, best: 5, freezes: 0, lastPlayedDate: today, lastEarnedAtStreak: 5,
+          frozenDates: [], repairedDates: [],
+        }));
+        ls.setItem('footy_v2_milestones', JSON.stringify({
+          version: 1, backfilled: true, unlocked: { first_win: { unlockedAt: d6 }, streak_3: { unlockedAt: d4 } },
+        }));
+
+        const repairRes = new FootyStorage('top_transfers').recordResult(9, true, 5, 5, true, 'win', { puzzleDate: d1 });
+        assert.ok(repairRes.arcadeStreakUpdate, 'Cold-boot repair must return arcadeStreakUpdate synchronously');
+        assert.strictEqual(repairRes.arcadeStreakUpdate.repaired, true);
+        assert.strictEqual(repairRes.arcadeStreakUpdate.current, 7);
+        assert.strictEqual(repairRes.streak, 6, 'Cold-boot repair must reconcile per-game streak to 6');
+
+        // Wait for lazy milestone hook (queued on loadModal by runMilestoneHook) to settle
+        await new Promise((r) => setTimeout(r, 150));
+        const milestones = JSON.parse(ls.getItem('footy_v2_milestones') || '{}');
+        assert.ok(
+          milestones.unlocked && milestones.unlocked.streak_7,
+          'Cold-boot 7-day yesterday repair must unlock streak_7 in footy_v2_milestones'
+        );
+      })().catch((err) => {
+        console.error(err);
+        process.exit(1);
+      });
+    `;
+    execFileSync(process.execPath, ['-e', coldBootScript], {
+      cwd: ROOT,
+      stdio: 'pipe',
+    });
   });
 
   assert.ok(lazyLoadCount >= 1, 'Lazy milestone hook should still attempt modal load on live play');

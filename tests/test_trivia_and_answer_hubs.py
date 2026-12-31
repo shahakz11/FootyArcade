@@ -1740,6 +1740,28 @@ class TestFetchDailyHubBuildGuard(unittest.TestCase):
                 f"{page_path.relative_to(REPO_ROOT)} missing /pt/respostas/ footer link",
             )
 
+    def test_curated_teammates_skip_excluded_shared_clubs_and_keep_quota(self):
+        """Regression guard: shared_clubs overlapping today's excluded entities must be skipped
+        before stopping at 3 Easy teammates / 4 Hard played_with cards."""
+        from collections import defaultdict
+
+        exclusion_ctx = {
+            "excluded_days_by_mode": defaultdict(set),
+            "excluded_entities": {"atletico madrid", "barcelona", "chelsea"},
+            "today_targets_by_mode": {},
+        }
+        qs = build_trivia_and_answers.build_curated_trivia_questions(str(REPO_ROOT), exclusion_ctx)
+        easy_tm = [q for q in qs["easy"] if q.get("mode_id") == "teammates"]
+        hard_pw = [q for q in qs["hard"] if q.get("mode_id") == "played_with"]
+        self.assertEqual(len(easy_tm), 3)
+        self.assertEqual(len(hard_pw), 4)
+        for card in easy_tm + hard_pw:
+            for field in ("q_en", "a_en", "q_es", "a_es"):
+                low = card[field].lower()
+                self.assertNotIn("atletico madrid", low)
+                self.assertNotIn("barcelona", low)
+                self.assertNotIn("chelsea", low)
+
 
 if __name__ == "__main__":
     unittest.main()
