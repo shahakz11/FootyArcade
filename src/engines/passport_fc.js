@@ -709,6 +709,24 @@ FootyUI.bootGamePermalink(
             ? FootyEngineKit.renderCandidateBenchmarksHtml(stepBenchmarks)
             : '';
 
+        const resolveStepPlayerId = (playerName) => {
+          const validPlayers = Array.isArray(st.valid_players) ? st.valid_players : [];
+          const validIds = Array.isArray(st.valid_player_ids) ? st.valid_player_ids : [];
+          if (!validIds.length || !playerName) return null;
+          const normTarget = FootyUI.normalizeStr(playerName);
+          for (let i = 0; i < validPlayers.length && i < validIds.length; i++) {
+            if (FootyUI.normalizeStr(validPlayers[i]) === normTarget) return validIds[i];
+          }
+          return null;
+        };
+        const formatProfileName = (playerName, explicitId) => {
+          const pid = explicitId ?? resolveStepPlayerId(playerName);
+          return typeof FootyUI !== 'undefined' &&
+            typeof FootyUI.renderPlayerProfileLink === 'function'
+            ? FootyUI.renderPlayerProfileLink(playerName, pid)
+            : playerName;
+        };
+
         if (isPassed && rec && !isSkipped) {
           const pickWeight =
             hasKit && typeof FootyEngineKit.lookupPlayerRarityWeight === 'function'
@@ -726,18 +744,20 @@ FootyUI.bootGamePermalink(
           const poolBadge = gameOver
             ? `<span class="text-[11px] font-mono text-accent/80">${FootyI18n.t('pf_total_qualifying', { count: poolCount })}</span>`
             : '';
+          const guessedHtml = formatProfileName(rec.guessed, rec.player_id);
           answerDetail = `
                 <div class="mt-2 pt-2 border-t border-white/5 flex items-center justify-between gap-2 flex-wrap">
-                    <span class="text-xs font-mono text-on-surface-variant inline-flex items-center gap-1.5 flex-wrap">${FootyI18n.t('pf_your_answer', 'Your answer:')} <strong class="text-white font-bold">${rec.guessed}</strong>${pickRarityBadge}</span>
+                    <span class="text-xs font-mono text-on-surface-variant inline-flex items-center gap-1.5 flex-wrap">${FootyI18n.t('pf_your_answer', 'Your answer:')} <strong class="text-white font-bold">${guessedHtml}</strong>${pickRarityBadge}</span>
                     ${poolBadge}
                 </div>
                 ${benchmarksHtml}
             `;
         } else if (gameOver) {
           const sampleNames = dedupeCanonicalNames(st.sample_players || canonicalPool).slice(0, 3);
+          const sampleHtml = sampleNames.map((n) => formatProfileName(n, null)).join(', ');
           answerDetail = `
                 <div class="mt-2 pt-2 border-t border-white/5 text-xs font-mono text-on-surface-variant/80">
-                    ${FootyI18n.t('pf_valid_label', 'Valid:')} <strong class="text-white">${sampleNames.join(', ')}</strong>
+                    ${FootyI18n.t('pf_valid_label', 'Valid:')} <strong class="text-white">${sampleHtml}</strong>
                 </div>
                 ${benchmarksHtml}
             `;

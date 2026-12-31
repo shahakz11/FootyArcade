@@ -1037,7 +1037,14 @@ FootyUI.bootGamePermalink(
 
     function revealMysteryPlayerCard({ isNew = false, won = false } = {}) {
       const nameEl = document.getElementById('player-name-display');
-      nameEl.textContent = activeGameData.target_player;
+      if (typeof FootyUI !== 'undefined' && typeof FootyUI.renderPlayerProfileLink === 'function') {
+        nameEl.innerHTML = FootyUI.renderPlayerProfileLink(
+          activeGameData.target_player,
+          activeGameData.target_player_id
+        );
+      } else {
+        nameEl.textContent = activeGameData.target_player;
+      }
       nameEl.className = `font-headline text-3xl sm:text-4xl text-accent uppercase italic tracking-wide py-1 neon-text-glow${
         isNew && won ? ' fa-reveal-hero' : ''
       }`;
@@ -2077,6 +2084,8 @@ FootyUI.bootGamePermalink(
         targetName: activeGameData.target_player,
         targetType: 'player',
         extraText: activeGameData.target_player,
+        extraPlayerId: activeGameData.target_player_id ?? null,
+        extraPlayerName: activeGameData.target_player,
         backInTimeLinks: bitLinks,
         ...computePlayerChainRarity(instantWin),
       };
@@ -2086,7 +2095,20 @@ FootyUI.bootGamePermalink(
       const summarySec = document.getElementById('endgame-summary-section');
       summarySec.classList.remove('hidden');
 
-      document.getElementById('revealed-target-name').textContent = activeGameData.target_player;
+      const revealedTargetEl = document.getElementById('revealed-target-name');
+      if (revealedTargetEl) {
+        if (
+          typeof FootyUI !== 'undefined' &&
+          typeof FootyUI.renderPlayerProfileLink === 'function'
+        ) {
+          revealedTargetEl.innerHTML = FootyUI.renderPlayerProfileLink(
+            activeGameData.target_player,
+            activeGameData.target_player_id
+          );
+        } else {
+          revealedTargetEl.textContent = activeGameData.target_player;
+        }
+      }
       document.getElementById('revealed-target-nat').textContent =
         typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality
           ? FootyI18n.translateNationality(activeGameData.target_nationality)

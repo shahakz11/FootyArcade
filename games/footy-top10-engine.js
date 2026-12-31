@@ -66,13 +66,56 @@
     };
     const buildPool = () =>
       (config.buildPoolFallback || defaultBuildPoolFallback)(activeGameData, activeAllPlayers);
-    const setRowPlayerName = (el, name, isVar) => {
+    const makePlayerNameLinkNode = (name, playerId) => {
+      const url =
+        typeof FootyUI !== 'undefined' && typeof FootyUI.buildPlayerProfileUrl === 'function'
+          ? FootyUI.buildPlayerProfileUrl(playerId)
+          : null;
+      if (!url) return null;
+      const a = document.createElement('a');
+      a.href = url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.className = 'fa-player-profile-link';
+      const aria =
+        typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function'
+          ? FootyI18n.tr('player_profile_link_aria', 'View {name} on Transfermarkt', { name })
+          : `View ${name} on Transfermarkt`;
+      a.setAttribute('aria-label', aria);
+      a.appendChild(mk('span', 'fa-player-profile-link__name', name));
+      if (typeof document.createElementNS === 'function') {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 -960 960 960');
+        svg.setAttribute('width', '13');
+        svg.setAttribute('height', '13');
+        svg.setAttribute('fill', 'currentColor');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.setAttribute('focusable', 'false');
+        svg.setAttribute('class', 'fa-icon fa-player-profile-link__icon');
+        const pathEl = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        pathEl.setAttribute(
+          'd',
+          'M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h280v80H200v560h560v-280h80v280q0 33-23.5 56.5T760-120H200Zm188-212-56-56 372-372H560v-80h280v280h-80v-144L388-332Z'
+        );
+        svg.appendChild(pathEl);
+        a.appendChild(svg);
+      }
+      return a;
+    };
+    const setRowPlayerName = (el, name, isVar, playerId) => {
+      const linkNode = makePlayerNameLinkNode(name, playerId);
       if (isVar) {
         el.textContent = '';
         const wrap = mk('span', 'inline-flex items-center gap-2');
-        wrap.appendChild(mk('span', '', name));
+        const nameSpan = mk('span', '');
+        if (linkNode) nameSpan.appendChild(linkNode);
+        else nameSpan.textContent = name;
+        wrap.appendChild(nameSpan);
         wrap.appendChild(mk('span', 'var-approved-badge', 'VAR'));
         el.appendChild(wrap);
+      } else if (linkNode) {
+        el.textContent = '';
+        el.appendChild(linkNode);
       } else {
         el.textContent = name;
       }
@@ -124,7 +167,7 @@
       const textEl = row?.querySelector('.player-name');
       const rEl = row?.querySelector('.redacted-box');
       if (textEl) {
-        setRowPlayerName(textEl, item.player_name, withVar && item.is_var);
+        setRowPlayerName(textEl, item.player_name, withVar && item.is_var, item.player_id);
         textEl.classList.remove('hidden');
         if (markError) textEl.classList.add('text-error/80');
       }
@@ -1048,7 +1091,7 @@
       const redactEl = row.querySelector('.redacted-box');
       const item = getItems()[index];
 
-      setRowPlayerName(textEl, name, item && item.is_var);
+      setRowPlayerName(textEl, name, item && item.is_var, item && item.player_id);
       textEl.classList.remove('hidden');
       if (redactEl) redactEl.classList.add('hidden');
 

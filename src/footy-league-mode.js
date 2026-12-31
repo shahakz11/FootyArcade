@@ -250,21 +250,6 @@ function autoInitLeagueUi() {
 
   if (typeof ui.autoInitHowToPlay === 'function') {
     ui.autoInitHowToPlay();
-  } else if (typeof document !== 'undefined') {
-    const htpModal = document.getElementById?.('how-to-play-modal');
-    const gameId = ui.resolveOnboardingGameId?.() || '';
-    if (
-      htpModal &&
-      !htpModal.dataset?.htp &&
-      !hasBootSignal(
-        /[?&](?:oc(?:_rematch=1\b|=)|mode=(?:open-challenge|pass-and-play(?:&|$)))/,
-        /[#&]oc=/,
-        /^fa_oc_scope_/
-      ) &&
-      ui.shouldAutoOpenHowToPlay?.(gameId)
-    ) {
-      ui.initHowToPlay?.();
-    }
   }
 }
 

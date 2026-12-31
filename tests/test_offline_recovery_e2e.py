@@ -213,14 +213,9 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
         )
 
     def _wait_for_game_boot_chunks_cached(self, page, timeout: int = 10000) -> None:
-        """Wait for boot-time lazy chunks (header overflow, onboarding) to finish mounting and caching."""
+        """Wait for boot-time lazy chunks (header overflow) to finish mounting and caching."""
         page.wait_for_function(
-            """() => {
-                const moreBtn = document.getElementById('fa-header-more-btn');
-                const htpModal = document.getElementById('how-to-play-modal');
-                const htpReady = !htpModal || htpModal.dataset?.htp === '1';
-                return Boolean(moreBtn && htpReady);
-            }""",
+            "() => Boolean(document.getElementById('fa-header-more-btn'))",
             timeout=timeout,
         )
         chunks_cached = page.evaluate(
