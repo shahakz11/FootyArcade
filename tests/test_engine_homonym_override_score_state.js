@@ -317,10 +317,11 @@ const realFootyUI = loadRealFootyUI();
         bootGamePermalink: (opts, cb) => {
           cb({
             gameData: opts.embeddedData,
-            puzzleNum: opts.embeddedPuzzleNum,
-            puzzleId: opts.embeddedPuzzleId,
+            puzzleNum: opts.embeddedPuzzleNum ?? 1,
+            puzzleId: opts.embeddedPuzzleId ?? opts.embeddedPuzzleNum ?? 1,
             isBackInTime: false,
             dayOffset: 0,
+            maxBackDays: 7,
           });
         },
         syncPuzzleOverrides: (_gid, _pid, cb) => {
@@ -415,16 +416,22 @@ const realFootyUI = loadRealFootyUI();
           localStore[k] = JSON.stringify(v);
         },
         readJsonStorage: (k) => (localStore[k] ? JSON.parse(localStore[k]) : null),
-        createPersistenceLifecycle: (cfg) => ({
-          save: () => {
+        createPersistenceLifecycle: (cfg) => {
+          const save = () => {
             if (!cfg.isGameOver()) cfg.storage().saveProgress(cfg.puzzleNum(), cfg.buildState());
-          },
-          restore: () => {
+          };
+          const restore = () => {
             const saved = cfg.storage().loadProgress();
             if (saved) cfg.onRestoreInProgress(saved);
-          },
-          checkPlayed: () => {},
-        }),
+          };
+          const checkPlayed = () => false;
+          const hydrate = () => {
+            const played = checkPlayed();
+            if (!played && !cfg.isGameOver?.()) restore();
+            return played;
+          };
+          return { save, restore, checkPlayed, hydrate };
+        },
         createStandardUI: (opts) => ({
           storage: new sandbox.FootyUI.FootyStorage(opts.gameId),
           wrongGuesses: new sandbox.FootyUI.FootyWrongGuesses(),
@@ -775,7 +782,8 @@ const realFootyUI = loadRealFootyUI();
       createPersistenceLifecycle: () => ({
         save: () => {},
         restore: () => {},
-        checkPlayed: () => {},
+        checkPlayed: () => false,
+        hydrate: () => false,
       }),
       createStandardUI: (opts) => ({
         storage: new sandbox.FootyUI.FootyStorage(opts.gameId),

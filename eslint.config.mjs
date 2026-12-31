@@ -138,6 +138,7 @@ export default [
         FootyI18n: 'writable',
         FootyUI: 'writable',
         FootyEngineKit: 'writable',
+        MAX_BACK_DAYS: 'readonly',
       },
     },
     rules: {
@@ -165,6 +166,9 @@ export default [
         PUZZLE_NUMBER: 'readonly',
         PUZZLE_ID: 'readonly',
         PUZZLE_DATE: 'readonly',
+        IS_BACK_IN_TIME: 'readonly',
+        DAY_OFFSET: 'readonly',
+        MAX_BACK_DAYS: 'readonly',
       },
     },
     rules: {

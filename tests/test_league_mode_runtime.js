@@ -4017,6 +4017,7 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       puzzleId: 52,
       isBackInTime: false,
       dayOffset: 0,
+      maxBackDays: 7,
     });
     assert.strictEqual(appendedScripts.length, 0);
 
@@ -4201,6 +4202,7 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       puzzleId: 52,
       isBackInTime: false,
       dayOffset: 0,
+      maxBackDays: 7,
     });
     assert.strictEqual(sandbox.FootyUI.hasPendingLeagueParam(), false);
     assert.strictEqual(sandbox.location.search, '');

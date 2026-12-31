@@ -31,13 +31,15 @@ FootyUI.bootGamePermalink(
       typeof DAILY_TRANSFER_GAME !== 'undefined'
         ? DAILY_TRANSFER_GAME
         : { mode: 'club', name: 'Juventus', transfers: [] },
-    embeddedPuzzleNum: typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : 0,
-    embeddedPuzzleId: typeof PUZZLE_ID !== 'undefined' ? PUZZLE_ID : undefined,
-    embeddedIsBackInTime: typeof IS_BACK_IN_TIME !== 'undefined' ? IS_BACK_IN_TIME : false,
-    embeddedDayOffset: typeof DAY_OFFSET !== 'undefined' ? DAY_OFFSET : 0,
-    maxBackDays: typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7,
   },
-  ({ gameData: activeTransferGame, puzzleNum, puzzleId, isBackInTime, dayOffset }) => {
+  ({
+    gameData: activeTransferGame,
+    puzzleNum,
+    puzzleId,
+    isBackInTime,
+    dayOffset,
+    maxBackDays = 7,
+  }) => {
     const resolvedPuzzleId =
       puzzleId !== undefined
         ? puzzleId
@@ -57,7 +59,7 @@ FootyUI.bootGamePermalink(
       puzzleId: resolvedPuzzleId,
       isBackInTime,
       dayOffset,
-      maxBackDays: typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7,
+      maxBackDays,
       gameNote: typeof GAME_NOTE !== 'undefined' ? GAME_NOTE : '',
       allPlayers: typeof ALL_PLAYERS !== 'undefined' ? ALL_PLAYERS : [],
 
