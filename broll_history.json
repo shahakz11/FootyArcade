@@ -94,24 +94,13 @@
       "clip_hd_warmup_drill.mp4",
       "clip_hd_match_view.mp4",
       "clip_hd_ball_skills.mp4",
-      "clip_wikimedia_fc_salzburg_vs_borussia_dortmund_el_achtelfinale.mp4",
-      "clip_wikimedia_uefa_euro_qualifiers_sweden_vs_spain_20191015_al.mp4",
-      "clip_wikimedia_alexander_isak_france_v_sweden_6_30_26_043.mp4",
       "clip_hd_fans_cheering.mp4",
       "clip_hd_goal_scored.mp4",
       "clip_hd_passing_drill.mp4",
-      "clip_wikimedia_norway_italy_june_2025_a_15_cropped.mp4",
-      "clip_wikimedia_fc_salzburg_gegen_liverpool_fc_uefa_champions_le.mp4",
-      "clip_wikimedia_fifa_world_cup_trophy_ank_kumar_infosys_limited.mp4",
-      "clip_wikimedia_jorgen_strand_larsen_france_v_norway_26_june_26.mp4",
-      "clip_wikimedia_jorgen_strand_larsen_morocco_v_norway_7_june_202.mp4",
-      "clip_wikimedia_jorn_strand_larsen_morocco_v_norway_7_june_2026.mp4",
-      "clip_wikimedia_2019_05_18_fussball_frauen_uefa_women_s_champion.mp4",
-      "clip_wikimedia_goncalo_inacio_usmnt_v_portugal_mar_31_2026_195.mp4",
-      "clip_wikimedia_goncalo_inacio_usmnt_v_portugal_mar_31_2026_51.mp4"
+      "clip_hd_pitch_aerial.mp4"
     ],
-    "last_selected": "clip_wikimedia_goncalo_inacio_usmnt_v_portugal_mar_31_2026_51.mp4",
-    "last_selected_at": "2026-12-30T17:02:52.983717+00:00",
+    "last_selected": "clip_hd_pitch_aerial.mp4",
+    "last_selected_at": "2026-12-31T14:02:39.246855+00:00",
     "procedural_cycle_number": 1,
     "procedural_used": [
       "clip_procedural_tunnel_glow_rise.mp4",
@@ -358,6 +347,17 @@
       {
         "date": "2026-12-30T17:02:52.983717+00:00",
         "game": "passport_fc"
+      }
+    ]
+  },
+  "clip_hd_pitch_aerial.mp4": {
+    "use_count": 1,
+    "last_used": "2026-12-31T14:02:39.246855+00:00",
+    "last_game": "played_with",
+    "history": [
+      {
+        "date": "2026-12-31T14:02:39.246855+00:00",
+        "game": "played_with"
       }
     ]
   }
