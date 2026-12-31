@@ -496,6 +496,17 @@ def write_platform_outcome_json(
     return summary
 
 
+N_MINUS_2_GAMES = frozenset({"played_with", "teammates", "career_flight"})
+
+
+def resolve_effective_puzzle_date(game_id, op_date):
+    """Returns the effective schedule date for a game (N-2 for delayed modes, op_date otherwise)."""
+    base_date = get_operational_date(op_date)
+    if game_id in N_MINUS_2_GAMES:
+        return get_n_minus_2_date(base_date)
+    return base_date
+
+
 def decorate_matchday_metadata(
     game_id,
     target_name="",
@@ -506,9 +517,19 @@ def decorate_matchday_metadata(
     ig_caption=None,
     tt_caption=None,
     lang="en",
+    puzzle_date=None,
+    context_date=None,
+    explicit_day=None,
 ):
     """Applies matchday hooks, descriptions, and deduplicated tags when context matches."""
-    matched = is_puzzle_context_matched(game_id, target_name, matchday_context)
+    matched = is_puzzle_context_matched(
+        game_id,
+        target_name,
+        matchday_context,
+        puzzle_date=puzzle_date,
+        context_date=context_date,
+        explicit_day=explicit_day,
+    )
     return apply_matchday_metadata(
         yt_title=yt_title,
         yt_desc=yt_desc,
@@ -1695,8 +1716,19 @@ async def process_all_games(
                 )
                 continue
 
+            # Resolve per-game effective puzzle date (N-2 for delayed modes, op_date for same-day modes)
+            effective_puzzle_date = resolve_effective_puzzle_date(game_id, op_date)
+            puzzle_date_str = effective_puzzle_date.strftime("%Y-%m-%d")
+
             # Log metadata relevance status
-            matched = is_puzzle_context_matched(game_id, target_name, matchday_context)
+            matched = is_puzzle_context_matched(
+                game_id,
+                target_name,
+                matchday_context,
+                puzzle_date=puzzle_date_str,
+                context_date=today_str,
+                explicit_day=day,
+            )
             if matchday_context:
                 if matched:
                     clash = matchday_context.get("clash_name", "Matchday Special")
@@ -1705,7 +1737,7 @@ async def process_all_games(
                     )
                 else:
                     print(
-                        f"ℹ️ [Metadata] Context Unmatched: Target '{target_name}' not in matchday clash. Using standard evergreen caption."
+                        f"ℹ️ [Metadata] Context Unmatched: Target '{target_name}' (puzzle date {puzzle_date_str}) not matched to {today_str} matchday clash. Using standard evergreen caption."
                     )
 
             # ── A. Upload to YouTube Shorts ───────────────────────────────────
@@ -1754,6 +1786,9 @@ async def process_all_games(
                         yt_desc=desc,
                         yt_tags=tags,
                         lang=norm_lang,
+                        puzzle_date=puzzle_date_str,
+                        context_date=today_str,
+                        explicit_day=day,
                     )
                     title = decorated_yt["yt_title"]
                     desc = decorated_yt["yt_desc"]
@@ -1765,6 +1800,9 @@ async def process_all_games(
                         matchday_context=matchday_context,
                         date_str=today_str,
                         lang=norm_lang,
+                        puzzle_date=puzzle_date_str,
+                        context_date=today_str,
+                        explicit_day=day,
                     )
 
                 try:
@@ -1807,6 +1845,9 @@ async def process_all_games(
                         matchday_context=matchday_context,
                         ig_caption=custom_ig_caption,
                         lang=norm_lang,
+                        puzzle_date=puzzle_date_str,
+                        context_date=today_str,
+                        explicit_day=day,
                     )["ig_caption"]
                 else:
                     ig_caption = build_instagram_caption(
@@ -1815,6 +1856,9 @@ async def process_all_games(
                         matchday_context=matchday_context,
                         date_str=today_str,
                         lang=norm_lang,
+                        puzzle_date=puzzle_date_str,
+                        context_date=today_str,
+                        explicit_day=day,
                     )
 
                 if publish_at is None or instant_reels:
@@ -1880,6 +1924,9 @@ async def process_all_games(
                         matchday_context=matchday_context,
                         tt_caption=clean_tiktok_caption(custom_ig_caption, lang=norm_lang),
                         lang=norm_lang,
+                        puzzle_date=puzzle_date_str,
+                        context_date=today_str,
+                        explicit_day=day,
                     )["tt_caption"]
                 elif build_tiktok_caption:
                     tt_caption = build_tiktok_caption(
@@ -1888,6 +1935,9 @@ async def process_all_games(
                         matchday_context=matchday_context,
                         date_str=today_str,
                         lang=norm_lang,
+                        puzzle_date=puzzle_date_str,
+                        context_date=today_str,
+                        explicit_day=day,
                     )
                 else:
                     fallback_tt_url = format_platform_cta_url(
@@ -1906,6 +1956,9 @@ async def process_all_games(
                         matchday_context=matchday_context,
                         tt_caption=tt_caption,
                         lang=norm_lang,
+                        puzzle_date=puzzle_date_str,
+                        context_date=today_str,
+                        explicit_day=day,
                     )["tt_caption"]
                 try:
                     print("🎵 Uploading video to TikTok (Privacy: PUBLIC_TO_EVERYONE)...")
