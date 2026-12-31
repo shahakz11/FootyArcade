@@ -565,29 +565,30 @@
 
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
-    'chunk-52O3SM56.js',
-    'chunk-D4D7X27K.js',
+    'chunk-AATBH63H.js',
     'chunk-D5AEM6ST.js',
+    'chunk-DYZRV23O.js',
     'chunk-FYQNKMTW.js',
-    'chunk-ICBIKCAH.js',
+    'chunk-GH3QO5O3.js',
+    'chunk-IG5XYKHQ.js',
     'chunk-IRD4DWI6.js',
-    'chunk-IWTYLEHM.js',
     'chunk-J344KZ37.js',
-    'chunk-LYMQWCRP.js',
+    'chunk-K6F73B44.js',
+    'chunk-LMZSLGF3.js',
     'chunk-NLHJEVGG.js',
     'chunk-NWOGPJ3Z.js',
-    'chunk-OMB4I5JD.js',
     'chunk-OS7GAGEE.js',
+    'chunk-WJUBEP3Y.js',
     'chunk-X5PMZB7M.js',
-    'daily-scorecard-share-GXH5PD3K.js',
-    'modal-Z6HLJS4K.js',
-    'onboarding-NZ22CROM.js',
-    'pwa-SKJAGZMA.js',
-    'settings-NOERL7GO.js',
-    'share-FJMNHHFZ.js',
-    'shell-i18n-5GGGY4K3.js',
-    'stats-K7FOWCQD.js',
-    'var-ANDFW5BO.js',
+    'daily-scorecard-share-2IUYVNVJ.js',
+    'modal-VZLBKAM6.js',
+    'onboarding-CMFCGMSJ.js',
+    'pwa-KDDDOU7Z.js',
+    'settings-MJS2M7U6.js',
+    'share-J7A2L2OY.js',
+    'shell-i18n-3OG3CC3Q.js',
+    'stats-667NC42O.js',
+    'var-B75VISDB.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
@@ -1323,8 +1324,12 @@
     });
   }
 
+  let streakRiskBannerCssLoaded = false;
+  let streakRiskBannerRenderSeq = 0;
+
   function renderLobbyStreakRiskBanner(strip, opts) {
     if (!strip || typeof document === 'undefined') return;
+    const seq = ++streakRiskBannerRenderSeq;
     const existing = document.getElementById('fa-streak-risk-banner');
     const {
       arcadeStreak,
@@ -1363,6 +1368,21 @@
     ) {
       existing?.remove?.();
       return;
+    }
+    const ensureCss = ui()?.ensureStreakRiskBannerCss;
+    if (!streakRiskBannerCssLoaded && typeof ensureCss === 'function') {
+      const pendingCss = ensureCss();
+      if (pendingCss && typeof pendingCss.then === 'function') {
+        const finishRender = () => {
+          streakRiskBannerCssLoaded = true;
+          if (seq === streakRiskBannerRenderSeq) {
+            renderLobbyStreakRiskBanner(strip, opts);
+          }
+        };
+        pendingCss.then(finishRender, finishRender);
+        return;
+      }
+      streakRiskBannerCssLoaded = true;
     }
     const banner = existing || document.createElement('div');
     banner.id = 'fa-streak-risk-banner';

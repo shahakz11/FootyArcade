@@ -124,18 +124,14 @@ export function FootyDropdown(cfg) {
   setAttr(input, 'aria-controls', listboxId);
 
   // ARIA14 fallback: only set aria-label from placeholder when no programmatic label exists
-  let hasProgrammaticLabel = !!(
-    input.getAttribute?.('aria-label') || input.getAttribute?.('aria-labelledby')
-  );
-  if (!hasProgrammaticLabel && document.querySelector) {
+  let hasLabel = !!(input.getAttribute?.('aria-label') || input.getAttribute?.('aria-labelledby'));
+  if (!hasLabel) {
     try {
-      const assocLabel = document.querySelector(`label[for="${cfg.inputId}"]`);
-      if (assocLabel && String(assocLabel.tagName || '').toLowerCase() === 'label') {
-        hasProgrammaticLabel = true;
-      }
-    } catch (e) {}
+      hasLabel =
+        document.querySelector?.(`label[for="${cfg.inputId}"]`)?.tagName?.toLowerCase() === 'label';
+    } catch {}
   }
-  if (!hasProgrammaticLabel) {
+  if (!hasLabel) {
     const fallbackName =
       placeholderText.replace(/\.+$/, '').trim() ||
       _tKey(
@@ -414,9 +410,7 @@ export function FootyDropdown(cfg) {
   function closeList(clearItems) {
     cancelScheduledPosition();
     clearTimeout(loadingTimer);
-    setHidden(list, true);
-    setHidden(listboxEl, true);
-    setHidden(feedbackEl, true);
+    for (const el of [list, listboxEl, feedbackEl]) setHidden(el, true);
     setAttr(input, 'aria-expanded', 'false');
     removeAttr(input, 'aria-activedescendant');
     activeIndex = -1;
@@ -462,17 +456,17 @@ export function FootyDropdown(cfg) {
     const normLabel = cleanLabel === rawLabel ? normCleanLabel : normalizeStr(rawLabel);
     const words = normCleanLabel ? normCleanLabel.split(' ') : [];
 
-    let aliasObjs = null;
     const aliases =
       (obj && (item.Aliases || item.aliases || item.AltNames || item.alt_names)) || [];
-    if (Array.isArray(aliases) && aliases.length > 0) {
-      aliasObjs = [];
-      for (let j = 0; j < aliases.length; j++) {
-        const a = aliases[j];
-        const normA = normalizeStr(stripAll(a));
-        if (normA) aliasObjs.push({ raw: a, norm: normA, words: normA.split(' ') });
-      }
-    }
+    const aliasObjs =
+      Array.isArray(aliases) && aliases.length
+        ? aliases
+            .map((raw) => {
+              const norm = normalizeStr(stripAll(raw));
+              return norm && { raw, norm, words: norm.split(' ') };
+            })
+            .filter(Boolean)
+        : null;
 
     const value =
       typeof cfg.valueFn === 'function'
@@ -485,15 +479,17 @@ export function FootyDropdown(cfg) {
 
     if (obj) {
       const rawNat = getNat(item);
-      item._fi = true;
-      item._rl = rawLabel;
-      item._nc = normCleanLabel;
-      item._nl = normLabel;
-      item._w = words;
-      item._a = aliasObjs;
-      item._v = value;
-      item._ck = rawNat ? normalizeStr(canonicalizeCountry(rawNat)) : '';
-      item._r = typeof rank === 'number' ? rank : 0;
+      Object.assign(item, {
+        _fi: true,
+        _rl: rawLabel,
+        _nc: normCleanLabel,
+        _nl: normLabel,
+        _w: words,
+        _a: aliasObjs,
+        _v: value,
+        _ck: rawNat ? normalizeStr(canonicalizeCountry(rawNat)) : '',
+        _r: typeof rank === 'number' ? rank : 0,
+      });
     }
     return item;
   }
@@ -521,21 +517,12 @@ export function FootyDropdown(cfg) {
       add(item) {
         if (!isObj(item)) return;
         const prefixes = new Set();
-        const addPrefix = (s) => {
-          if (s && s.length >= 2) prefixes.add(s.slice(0, 2));
+        const addStrs = (s, ws) => {
+          if (s?.length >= 2) prefixes.add(s.slice(0, 2));
+          if (ws) for (const w of ws) if (w.length >= 2) prefixes.add(w.slice(0, 2));
         };
-        const addWords = (ws) => {
-          if (!ws) return;
-          for (let w = 0; w < ws.length; w++) addPrefix(ws[w]);
-        };
-        addPrefix(item._nc);
-        addWords(item._w);
-        if (item._a) {
-          for (let a = 0; a < item._a.length; a++) {
-            addPrefix(item._a[a].norm);
-            addWords(item._a[a].words);
-          }
-        }
+        addStrs(item._nc, item._w);
+        if (item._a) for (const a of item._a) addStrs(a.norm, a.words);
         for (const key of prefixes) {
           let bucket = pool.b.get(key);
           if (!bucket) pool.b.set(key, (bucket = []));
@@ -939,20 +926,17 @@ export function FootyDropdown(cfg) {
           }
         }
       }
-      if (!seenKeys.has(dedupeKey)) {
-        seenKeys.set(dedupeKey, r);
+      const prevIdx = seenKeys.get(dedupeKey);
+      if (prevIdx === undefined) {
+        seenKeys.set(dedupeKey, uniqueResults.length);
         uniqueResults.push(r);
         if (uniqueResults.length >= maxResults) break;
       } else {
-        const existing = seenKeys.get(dedupeKey);
+        const existing = uniqueResults[prevIdx];
         // eslint-disable-next-line no-control-regex
         const nonAscii = (s) => /[^\x00-\x7F]/.test(s);
         if (r.v > existing.v || (r.v === existing.v && nonAscii(r.l) && !nonAscii(existing.l))) {
-          const idx = uniqueResults.indexOf(existing);
-          if (idx !== -1) {
-            uniqueResults[idx] = r;
-            seenKeys.set(dedupeKey, r);
-          }
+          uniqueResults[prevIdx] = r;
         }
       }
     }
@@ -980,31 +964,26 @@ export function FootyDropdown(cfg) {
     for (let i = 0; i < text.length; i++) {
       const ch = text[i];
       const c = text.charCodeAt(i);
-      let chunk = '';
-      if (c >= 65 && c <= 90) {
-        chunk = String.fromCharCode(c + 32);
-        prevSpace = false;
-      } else if (" \t-._'".includes(ch)) {
-        if (!prevSpace) {
-          chunk = ' ';
-          prevSpace = true;
+      const chunk =
+        c >= 65 && c <= 90
+          ? String.fromCharCode(c + 32)
+          : " \t-._'".includes(ch)
+            ? prevSpace
+              ? ''
+              : ' '
+            : c > 127
+              ? FAST_DIACRITIC_MAP[ch] ||
+                ch
+                  .normalize('NFD')
+                  .replace(/[\u0300-\u036f]/g, '')
+                  .toLowerCase()
+              : ch;
+      if (chunk) {
+        prevSpace = chunk === ' ';
+        for (let k = 0; k < chunk.length; k++) {
+          normText += chunk[k];
+          origStart.push(i);
         }
-      } else if (c > 127) {
-        chunk =
-          FAST_DIACRITIC_MAP[ch] ||
-          ch
-            .normalize('NFD')
-            .replace(/[\u0300-\u036f]/g, '')
-            .toLowerCase();
-        if (chunk) prevSpace = false;
-      } else {
-        chunk = ch;
-        prevSpace = false;
-      }
-
-      for (let k = 0; k < chunk.length; k++) {
-        normText += chunk[k];
-        origStart.push(i);
       }
     }
 

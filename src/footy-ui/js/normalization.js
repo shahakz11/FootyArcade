@@ -205,11 +205,7 @@ export function normalizeStr(str) {
       prevSpace = true;
     } else if (
       c === 32 ||
-      c === 9 ||
-      c === 10 ||
-      c === 11 ||
-      c === 12 ||
-      c === 13 ||
+      (c >= 9 && c <= 13) ||
       c === 45 ||
       c === 46 ||
       c === 95 ||
@@ -528,58 +524,53 @@ const _stripClubAffixBase = (norm) => {
   return cur;
 };
 
+const _squash = (s) => s.replace(/\s+/g, ' ').trim();
+const _isAmbiguousStem = (stem, base, target) =>
+  stem !== base &&
+  _ambiguousAffixStems.has(stem) &&
+  CLUB_ALIASES[stem] &&
+  CLUB_ALIASES[stem] !== target;
+
 export function canonicalClub(str) {
   if (!str) return '';
   const raw = _stripDisbandmentSuffix(str);
   const norm = normalizeStr(raw);
   if (!norm) return '';
   if (CLUB_ALIASES[norm]) return CLUB_ALIASES[norm];
-  const cleanKey = norm.replace(/[,"]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const cleanKey = _squash(norm.replace(/[,"]+/g, ' '));
   if (cleanKey !== norm && CLUB_ALIASES[cleanKey]) return CLUB_ALIASES[cleanKey];
   // Preserve Brazilian state suffixes like -SC, -AC, -SP, -MG, -RJ, -BA, -RS, -PR, -PE, -CE, -GO
   if (_brState.test(raw)) return norm;
   const stripped = _stripClubAffixBase(norm);
-  if (
-    stripped !== norm &&
-    _ambiguousAffixStems.has(stripped) &&
-    CLUB_ALIASES[stripped] &&
-    CLUB_ALIASES[stripped] !== stripped
-  ) {
-    return norm;
-  }
-  if (CLUB_ALIASES[stripped]) return CLUB_ALIASES[stripped];
-  return stripped;
+  if (_isAmbiguousStem(stripped, norm, stripped)) return norm;
+  return CLUB_ALIASES[stripped] || stripped;
 }
 
 export function stripClubAffixes(str) {
   const norm = normalizeStr(_stripDisbandmentSuffix(str));
-  if (!norm) return '';
-  return _stripClubAffixBase(norm)
-    .replace(
-      /\b(?:fc|cf|cfc|afc|sc|ac|ssc|as|rc|cd|ud|sd|sv|vfb|vfl|rb|tsg|fk|sk|club|de|futbol)\b/g,
-      ' '
-    )
-    .replace(/\s+/g, ' ')
-    .trim();
+  return norm
+    ? _squash(
+        _stripClubAffixBase(norm).replace(
+          /\b(?:fc|cf|cfc|afc|sc|ac|ssc|as|rc|cd|ud|sd|sv|vfb|vfl|rb|tsg|fk|sk|club|de|futbol)\b/g,
+          ' '
+        )
+      )
+    : '';
 }
 
 export function evidenceMentionsClub(evidenceText, requiredClub) {
   const clean = (s) =>
-    normalizeStr(_stripDisbandmentSuffix(s))
-      .replace(/[^a-z0-9\s]/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
+    _squash(normalizeStr(_stripDisbandmentSuffix(s)).replace(/[^a-z0-9\s]/g, ' '));
   const rawClub = _stripDisbandmentSuffix(requiredClub);
   const e = clean(evidenceText);
   const c = clean(rawClub);
   if (!e || !c) return false;
   const target = canonicalClub(rawClub);
   let pad = ` ${e} `;
-  const abbrevMatch = !CLUB_ALIASES[c]
-    ? c.match(/^([a-z]|atl|bor|dep|din|germ|indep|ph|vit)\s+([a-z]{2,}(?:\s+[a-z]{2,})?)$/)
-    : null;
-  const abbrevPrefix = abbrevMatch && abbrevMatch[2].length >= 5 ? abbrevMatch[1] : '';
-  const abbrevSuffix = abbrevMatch && abbrevMatch[2].length >= 5 ? abbrevMatch[2] : '';
+  const m =
+    !CLUB_ALIASES[c] &&
+    c.match(/^([a-z]|atl|bor|dep|din|germ|indep|ph|vit)\s+([a-z]{2,}(?:\s+[a-z]{2,})?)$/);
+  const [, abbrevPrefix = '', abbrevSuffix = ''] = (m && m[2].length >= 5 && m) || [];
   const keys = Object.keys(CLUB_ALIASES);
   const cands = [c];
   if (target) {
@@ -591,33 +582,31 @@ export function evidenceMentionsClub(evidenceText, requiredClub) {
     const core = stripClubAffixes(c);
     if (
       core.length > 2 &&
-      !(
-        core !== c &&
-        _ambiguousAffixStems.has(core) &&
-        CLUB_ALIASES[core] &&
-        CLUB_ALIASES[core] !== target
-      ) &&
+      !_isAmbiguousStem(core, c, target) &&
       (!CLUB_ALIASES[core] || CLUB_ALIASES[core] === target) &&
       !cands.includes(core)
     ) {
       cands.push(core);
     }
   }
-  const comp = keys.filter(
-    (k) =>
-      k.includes(' ') &&
-      CLUB_ALIASES[k] !== target &&
-      !(abbrevSuffix && k.startsWith(abbrevPrefix) && k.endsWith(` ${abbrevSuffix}`)) &&
-      pad.includes(` ${k} `) &&
-      !cands.some(
-        (cand) =>
-          cand.length > k.length && ` ${cand} `.includes(` ${k} `) && pad.includes(` ${cand} `)
-      )
-  );
-  comp.sort((a, b) => b.length - a.length);
+  const comp = keys
+    .filter(
+      (k) =>
+        k.includes(' ') &&
+        CLUB_ALIASES[k] !== target &&
+        !(abbrevSuffix && k.startsWith(abbrevPrefix) && k.endsWith(` ${abbrevSuffix}`)) &&
+        pad.includes(` ${k} `) &&
+        !cands.some(
+          (cand) =>
+            cand.length > k.length && ` ${cand} `.includes(` ${k} `) && pad.includes(` ${cand} `)
+        )
+    )
+    .sort((a, b) => b.length - a.length);
   for (const k of comp) pad = pad.split(` ${k} `).join(' ');
-  if (cands.some((k) => pad.includes(` ${k} `))) return true;
-  return Boolean(abbrevSuffix && pad.includes(` ${abbrevSuffix}`));
+  return (
+    cands.some((k) => pad.includes(` ${k} `)) ||
+    Boolean(abbrevSuffix && pad.includes(` ${abbrevSuffix}`))
+  );
 }
 
 const _extractId = (obj, key) => {
@@ -699,100 +688,72 @@ export async function resolveBoardAwarePlayer({
 } = {}) {
   if (selected) return selected;
   const raw = typeof rawGuess === 'string' ? rawGuess.trim() : '';
-  const normRaw = raw ? normalizeStr(raw) : '';
-  if (!raw || !normRaw) {
-    return typeof fallback === 'function' ? await fallback() : null;
-  }
+  const normRaw = raw && normalizeStr(raw);
+  const runFb = () => (typeof fallback === 'function' ? fallback() : null);
+  if (!normRaw) return runFb();
 
-  const poolList = [];
-  if (Array.isArray(pools)) {
-    for (let i = 0; i < pools.length; i++) {
-      if (pools[i]) poolList.push(pools[i]);
-    }
-  } else if (pools) {
-    poolList.push(pools);
-  }
-  const catalogLoaded = globalThis.FootyUI?.FootyCatalog?.getLoadedItems?.('players');
-  if (Array.isArray(catalogLoaded) && catalogLoaded.length > 0) {
-    poolList.push(catalogLoaded);
-  }
+  const cat = globalThis.FootyUI?.FootyCatalog?.getLoadedItems?.('players');
+  const poolList = [
+    ...(Array.isArray(pools) ? pools : pools ? [pools] : []),
+    ...(Array.isArray(cat) && cat.length ? [cat] : []),
+  ].filter(Boolean);
 
-  const hydrateById = (pidStr) => {
-    if (pidStr === null) return null;
-    for (let i = 0; i < poolList.length; i++) {
-      const pool = poolList[i];
+  const findInPools = (fn) => {
+    for (const pool of poolList) {
       if (pool instanceof Map) {
-        const hit = pool.get(pidStr);
+        const hit = fn(pool, true);
         if (hit) return hit;
       } else if (Array.isArray(pool)) {
-        for (let j = 0; j < pool.length; j++) {
-          const p = pool[j];
-          if (p && _extractId(p, 'player_id') === pidStr) return p;
+        for (const p of pool) {
+          if (p) {
+            const hit = fn(p, false);
+            if (hit) return hit;
+          }
         }
       }
     }
     return null;
   };
-
-  const toResolvedTarget = (target, pidStr) => {
-    const hydrated = hydrateById(pidStr);
-    if (hydrated) {
-      return hydrated.Name
-        ? hydrated
-        : { ...hydrated, Name: _strOf(hydrated, 1) || _strOf(target, 1) };
-    }
-    const name = _strOf(target, 1);
-    if (typeof target === 'object' && target) {
-      const out = { ...target, Name: name };
-      if (pidStr !== null && out.player_id == null) {
-        out.player_id = target.id ?? pidStr;
-      }
-      return out;
-    }
-    return name ? { Name: name } : null;
-  };
+  const withName = (rec, fbName) => (rec.Name ? rec : { ...rec, Name: _strOf(rec, 1) || fbName });
 
   const matchList = (list) => {
-    if (!Array.isArray(list) || list.length === 0) return null;
-    const targetPids = new Set();
-    for (let i = 0; i < list.length; i++) {
-      const target = list[i];
-      if (!target) continue;
-      const pidStr = _extractId(target, 'player_id');
-      if (pidStr !== null) targetPids.add(pidStr);
-      const tName = _strOf(target, 1);
-      if ((tName && normalizeStr(tName) === normRaw) || isPlayerMatch(raw, target)) {
-        return toResolvedTarget(target, pidStr);
-      }
-    }
-    if (targetPids.size > 0) {
-      for (let i = 0; i < poolList.length; i++) {
-        const pool = poolList[i];
-        if (pool instanceof Map) {
-          for (const pidStr of targetPids) {
-            const rec = pool.get(pidStr);
-            if (rec && isPlayerMatch(raw, rec)) {
-              return rec.Name ? rec : { ...rec, Name: _strOf(rec, 1) };
-            }
-          }
-        } else if (Array.isArray(pool)) {
-          for (let j = 0; j < pool.length; j++) {
-            const rec = pool[j];
-            if (!rec) continue;
-            const pidStr = _extractId(rec, 'player_id');
-            if (pidStr !== null && targetPids.has(pidStr) && isPlayerMatch(raw, rec)) {
-              return rec.Name ? rec : { ...rec, Name: _strOf(rec, 1) };
-            }
-          }
+    if (!Array.isArray(list) || !list.length) return null;
+    const pids = new Set();
+    for (const t of list) {
+      if (!t) continue;
+      const pid = _extractId(t, 'player_id');
+      if (pid !== null) pids.add(pid);
+      const tName = _strOf(t, 1);
+      if ((tName && normalizeStr(tName) === normRaw) || isPlayerMatch(raw, t)) {
+        const hyd =
+          pid !== null &&
+          findInPools((p, isMap) => (isMap ? p.get(pid) : _extractId(p, 'player_id') === pid && p));
+        if (hyd) return withName(hyd, tName);
+        if (typeof t === 'object') {
+          return {
+            ...t,
+            Name: tName,
+            ...(pid !== null && t.player_id == null ? { player_id: t.id ?? pid } : null),
+          };
         }
+        return tName ? { Name: tName } : null;
       }
     }
-    return null;
+    if (!pids.size) return null;
+    return findInPools((p, isMap) => {
+      if (isMap) {
+        for (const pid of pids) {
+          const rec = p.get(pid);
+          if (rec && isPlayerMatch(raw, rec)) return withName(rec, '');
+        }
+        return null;
+      }
+      const pid = _extractId(p, 'player_id');
+      return pid !== null && pids.has(pid) && isPlayerMatch(raw, p) ? withName(p, '') : null;
+    });
   };
 
-  const boardMatch = matchList(targets) || matchList(secondaryTargets);
-  if (boardMatch) return boardMatch;
-  return typeof fallback === 'function' ? await fallback() : null;
+  return matchList(targets) || matchList(secondaryTargets) || runFb();
 }
 
 export function dedupePlayers(rawPlayers) {
@@ -801,30 +762,28 @@ export function dedupePlayers(rawPlayers) {
   // eslint-disable-next-line no-control-regex
   const hasNonAscii = (s) => /[^\x00-\x7F]/.test(s);
   for (const p of rawPlayers) {
-    if (!p) continue;
-    const pName = p.Name || p.name;
+    const pName = p && (p.Name || p.name);
     if (!pName) continue;
     const nat = p.Nationality || p.country || '';
     const pos = p.Position || p.position || '';
     const mv = Number(p.MarketValue || p.market_value || 0) || 0;
-    const hasPid = p.player_id !== undefined && p.player_id !== null && p.player_id !== '';
+    const hasPid = p.player_id != null && p.player_id !== '';
     const key = hasPid
       ? `pid:${p.player_id}`
       : `${normalizeStr(pName)}|${normalizeStr(nat)}|${normalizeStr(pos)}`;
     const prev = map.get(key);
-    if (!prev) {
-      const entry = { ...p, Name: pName, Nationality: nat, Position: pos, MarketValue: mv };
-      if (hasPid) entry.player_id = p.player_id;
-      map.set(key, entry);
-    } else {
-      map.set(key, {
-        ...prev,
-        Name: hasNonAscii(pName) && !hasNonAscii(prev.Name) ? pName : prev.Name,
-        Nationality: prev.Nationality || nat,
-        Position: prev.Position && prev.Position !== 'Player' ? prev.Position : pos,
-        MarketValue: Math.max(mv, prev.MarketValue || 0),
-      });
-    }
+    map.set(
+      key,
+      prev
+        ? {
+            ...prev,
+            Name: hasNonAscii(pName) && !hasNonAscii(prev.Name) ? pName : prev.Name,
+            Nationality: prev.Nationality || nat,
+            Position: prev.Position && prev.Position !== 'Player' ? prev.Position : pos,
+            MarketValue: Math.max(mv, prev.MarketValue || 0),
+          }
+        : { ...p, Name: pName, Nationality: nat, Position: pos, MarketValue: mv }
+    );
   }
-  return Array.from(map.values());
+  return [...map.values()];
 }

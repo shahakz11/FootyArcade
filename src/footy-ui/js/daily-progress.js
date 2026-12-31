@@ -213,7 +213,7 @@ export const FootyDailyProgress = (() => {
 
   const reg = (id) => GAMES_REGISTRY.find((g) => g.id === id);
   const read = (c, k) => (c?.get ? c.get(k) : c?.[k]);
-  const pos = (v) => Math.max(0, +v | 0);
+  const pos = (v) => (v > 0 ? v | 0 : 0);
   const affinity = (s) => (s ? pos(s.played) * 2 + pos(s.won) * 3 + pos(s.streak) * 4 : 0);
   const low = (g) => g.friction === 'low';
 
@@ -221,12 +221,11 @@ export const FootyDailyProgress = (() => {
     const base = enriched.filter((g) => !g.isCompleted && g.id !== excludeGameId);
     if (!base.length) return [];
 
-    const rot = (b) => {
-      const n = b.length;
-      const o = n ? ((dayNum % n) + n) % n : 0;
-      return [...b.slice(o), ...b.slice(0, o)];
-    };
-    const rem = [...rot(base.filter(low)), ...rot(base.filter((g) => !low(g)))];
+    const rem = [true, false].flatMap((f) => {
+      const b = base.filter((g) => low(g) === f);
+      const o = b.length ? ((dayNum % b.length) + b.length) % b.length : 0;
+      return b.slice(o).concat(b.slice(0, o));
+    });
 
     const tier = (g) =>
       g.status === 'in_progress' ? 0 : g.isNewBoost ? 1 : g.affinityScore > 0 ? 2 : 3;
@@ -254,12 +253,12 @@ export const FootyDailyProgress = (() => {
         alt = find((g) => (!picked.length || low(g) === low(top)) && !avoid(g));
         if (alt < 0 && picked.length && t === 3) alt = find((g) => !avoid(g));
       }
-      const [c] = rem.splice(alt >= 0 ? alt : 0, 1);
+      const [c] = rem.splice(alt < 0 ? 0 : alt, 1);
       c.recReason = [
         'resume',
         'new_launch',
         'affinity',
-        alt >= 0 || (!picked.length && excludedMechanic && t === 3 && !avoid(top))
+        alt >= 0 || (!picked.length && excludedMechanic && !avoid(top))
           ? 'diverse_pair'
           : 'daily_rotation',
       ][t];
@@ -327,10 +326,7 @@ export const FootyDailyProgress = (() => {
       excludeGameId,
       (excludeGameId && (enriched.find((g) => g.id === excludeGameId) || reg(excludeGameId)))
         ?.mechanic || '',
-      Math.floor(
-        ((typeof targetDate === 'string' ? parseUtcDate(targetDate) : null) ?? +toNow(targetDate)) /
-          864e5
-      )
+      Math.floor((parseUtcDate(targetDate) ?? +toNow(targetDate)) / 864e5)
     );
 
     return {
@@ -363,7 +359,7 @@ export const FootyDailyProgress = (() => {
   };
 })();
 
-const loadDailyProgressUi = _once(() => import('./daily-progress-ui.js'));
+export const loadDailyProgressUi = _once(() => import('./daily-progress-ui.js'));
 
 export const autoInitSuggestions = () => {
   if ($id('fa-game-suggestions') && globalThis.navigator?.onLine !== false) {

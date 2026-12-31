@@ -1747,6 +1747,10 @@
   }
 
   const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const getWin = () => (typeof window < 'u' ? window : null);
+  const isIso = (s) => typeof s === 'string' && ISO_DATE_RE.test(s);
+  const todayIso = () => new Date().toISOString().slice(0, 10);
+  const posInt = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
   const parseIsoParts = (s) => {
     const p = String(s).split('-').map(Number);
     return p.length === 3 && !p.some(isNaN) ? p : null;
@@ -1759,7 +1763,7 @@
     const d =
       targetDate instanceof Date
         ? targetDate
-        : typeof targetDate === 'string' && ISO_DATE_RE.test(targetDate)
+        : isIso(targetDate)
           ? new Date(`${targetDate}T00:00:00Z`)
           : new Date();
     return Math.floor(
@@ -1799,19 +1803,10 @@
   ) {
     const todayNum =
       typeof gameOrTodayNum === 'number'
-        ? Number.isFinite(gameOrTodayNum)
-          ? Math.floor(gameOrTodayNum)
-          : 0
+        ? posInt(gameOrTodayNum)
         : getGamePuzzleNum(gameOrTodayNum, targetDate);
-    if (
-      todayNum < 1 ||
-      typeof retentionDays !== 'number' ||
-      !Number.isFinite(retentionDays) ||
-      retentionDays <= 0
-    ) {
-      return 1;
-    }
-    return Math.max(1, todayNum - Math.floor(retentionDays));
+    const ret = posInt(retentionDays);
+    return todayNum < 1 || !ret ? 1 : Math.max(1, todayNum - ret);
   }
 
   /**
@@ -1820,40 +1815,34 @@
    */
   function getGamePuzzleDate(game, puzzleNum, puzzleDate) {
     const explicit = typeof puzzleDate === 'string' ? puzzleDate : puzzleDate?.puzzleDate;
-    if (typeof explicit === 'string' && ISO_DATE_RE.test(explicit)) return explicit;
+    if (isIso(explicit)) return explicit;
 
     const gameId = typeof game === 'string' ? game : game?.id || '';
-    const n = Number(puzzleNum);
-    const hasValidNum = Number.isFinite(n) && n >= 1;
+    const n = posInt(Number(puzzleNum));
 
-    const win = typeof window < 'u' ? window : null;
+    const win = getWin();
     const winDate =
       (typeof win?.PUZZLE_DATE === 'string' && win.PUZZLE_DATE) ||
       (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '');
-    if (winDate && ISO_DATE_RE.test(winDate)) {
+    if (isIso(winDate)) {
       const winGameId = win?.GAME_ID || '';
-      const winPuzzleNum = Number(win?.PUZZLE_NUMBER);
-      const today = new Date().toISOString().slice(0, 10);
-      const liveNum = game && hasValidNum ? getGamePuzzleNum(game, today) : 0;
-      const staleToday = winDate === today && liveNum > 0 && Math.floor(n) !== liveNum;
+      const winNum = posInt(Number(win?.PUZZLE_NUMBER));
+      const today = todayIso();
+      const liveNum = game && n ? getGamePuzzleNum(game, today) : 0;
+      const staleToday = winDate === today && liveNum > 0 && n !== liveNum;
       if (
         !staleToday &&
         (!winGameId || !gameId || winGameId === gameId) &&
-        (!Number.isFinite(winPuzzleNum) ||
-          winPuzzleNum <= 0 ||
-          !hasValidNum ||
-          Math.floor(n) === Math.floor(winPuzzleNum))
+        (!winNum || !n || n === winNum)
       )
         return winDate;
     }
 
-    if (!game || !hasValidNum) return null;
+    if (!game || !n) return null;
     const entry = typeof game === 'string' ? findGame(game) : game;
     const parts = entry && parseIsoParts(entry.launchDate || DEFAULT_LAUNCH_DATE);
     return parts
-      ? new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + (Math.floor(n) - 1)))
-          .toISOString()
-          .slice(0, 10)
+      ? new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + n - 1)).toISOString().slice(0, 10)
       : null;
   }
 
@@ -1866,7 +1855,7 @@
     if (game.status === 'coming_soon') return false;
     if (typeof game.isNew === 'boolean') return game.isNew;
     if (!game.launchDate && typeof game.puzzleNum === 'number' && game.puzzleNum > 0)
-      return game.puzzleNum >= 1 && game.puzzleNum <= windowDays;
+      return game.puzzleNum <= windowDays;
     const daysDiff = getLaunchDaysDiff(game.launchDate || DEFAULT_LAUNCH_DATE, targetDate);
     return daysDiff !== null && daysDiff >= 0 && daysDiff < windowDays;
   }
@@ -1889,7 +1878,8 @@
    * - Live non-archive routes return `false`.
    */
   function resolveIsBackInTime(path, gameId, puzzleNum) {
-    path = path ?? (typeof window < 'u' && window.location?.pathname) ?? '';
+    const win = getWin();
+    path = path ?? win?.location?.pathname ?? '';
     if (/_d\d+\.html$/.test(path)) return true;
     const pm = path.match(/(?:\/games\/([\w-]+?))?_p(\d+)\.html$/);
     if (!pm) return false;
@@ -1898,19 +1888,15 @@
     const gid = gameId || pathGid;
     if (pathGid && gid && pathGid !== gid) return true;
     const pNum = +puzzleNum > 0 ? +puzzleNum : permNum;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayIso();
     const liveNum = gid ? getGamePuzzleNum(gid, today) : 0;
     if (liveNum > 0 && pNum !== liveNum) return true;
-    const win = typeof window < 'u' ? window : null;
-    const winNum = Number(win?.PUZZLE_NUMBER);
-    const winMatchesPerm =
-      !Number.isFinite(winNum) || winNum <= 0 || Math.floor(winNum) === permNum;
+    const winNum = posInt(Number(win?.PUZZLE_NUMBER));
     const pDate =
-      pNum === permNum && winMatchesPerm
-        ? (win && win.PUZZLE_DATE) || (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '')
+      pNum === permNum && (!winNum || winNum === permNum)
+        ? win?.PUZZLE_DATE || (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '')
         : '';
-    if (typeof pDate === 'string' && ISO_DATE_RE.test(pDate)) return pDate !== today;
-    return !(liveNum > 0);
+    return isIso(pDate) ? pDate !== today : !(liveNum > 0);
   }
 
   // ── Module: src/footy-ui/js/accessibility.js ──
@@ -3389,15 +3375,9 @@
       const validWinDate = winDate && parseUtcDate(winDate) !== null;
       if (validWinDate) {
         const winGameId = isStr(win?.GAME_ID) ? win.GAME_ID : '';
-        const winPuzzleNum = Number(win?.PUZZLE_NUMBER);
-        const n = Number(puzzleNum);
-        const numMatches =
-          !Number.isFinite(winPuzzleNum) ||
-          winPuzzleNum <= 0 ||
-          !Number.isFinite(n) ||
-          n <= 0 ||
-          Math.floor(n) === Math.floor(winPuzzleNum);
-        if ((!winGameId || winGameId === gameId) && numMatches) {
+        const wn = normCount(win?.PUZZLE_NUMBER);
+        const n = normCount(puzzleNum);
+        if ((!winGameId || winGameId === gameId) && (!wn || !n || n === wn)) {
           return winDate;
         }
       }
@@ -8993,7 +8973,7 @@
 
     const reg = (id) => GAMES_REGISTRY.find((g) => g.id === id);
     const read = (c, k) => (c?.get ? c.get(k) : c?.[k]);
-    const pos = (v) => Math.max(0, +v | 0);
+    const pos = (v) => (v > 0 ? v | 0 : 0);
     const affinity = (s) => (s ? pos(s.played) * 2 + pos(s.won) * 3 + pos(s.streak) * 4 : 0);
     const low = (g) => g.friction === 'low';
 
@@ -9001,12 +8981,11 @@
       const base = enriched.filter((g) => !g.isCompleted && g.id !== excludeGameId);
       if (!base.length) return [];
 
-      const rot = (b) => {
-        const n = b.length;
-        const o = n ? ((dayNum % n) + n) % n : 0;
-        return [...b.slice(o), ...b.slice(0, o)];
-      };
-      const rem = [...rot(base.filter(low)), ...rot(base.filter((g) => !low(g)))];
+      const rem = [true, false].flatMap((f) => {
+        const b = base.filter((g) => low(g) === f);
+        const o = b.length ? ((dayNum % b.length) + b.length) % b.length : 0;
+        return b.slice(o).concat(b.slice(0, o));
+      });
 
       const tier = (g) =>
         g.status === 'in_progress' ? 0 : g.isNewBoost ? 1 : g.affinityScore > 0 ? 2 : 3;
@@ -9034,12 +9013,12 @@
           alt = find((g) => (!picked.length || low(g) === low(top)) && !avoid(g));
           if (alt < 0 && picked.length && t === 3) alt = find((g) => !avoid(g));
         }
-        const [c] = rem.splice(alt >= 0 ? alt : 0, 1);
+        const [c] = rem.splice(alt < 0 ? 0 : alt, 1);
         c.recReason = [
           'resume',
           'new_launch',
           'affinity',
-          alt >= 0 || (!picked.length && excludedMechanic && t === 3 && !avoid(top))
+          alt >= 0 || (!picked.length && excludedMechanic && !avoid(top))
             ? 'diverse_pair'
             : 'daily_rotation',
         ][t];
@@ -9107,10 +9086,7 @@
         excludeGameId,
         (excludeGameId && (enriched.find((g) => g.id === excludeGameId) || reg(excludeGameId)))
           ?.mechanic || '',
-        Math.floor(
-          ((typeof targetDate === 'string' ? parseUtcDate(targetDate) : null) ??
-            +toNow(targetDate)) / 864e5
-        )
+        Math.floor((parseUtcDate(targetDate) ?? +toNow(targetDate)) / 864e5)
       );
 
       return {
@@ -19444,6 +19420,7 @@
         computeGameStatsData,
         computeLobbyStatsData,
         ensureMilestonesBackfilled,
+        ensureStreakRiskBannerCss: () => null,
         getTrophyShelfData,
         shareMilestoneCard,
         initDisplaySettings,

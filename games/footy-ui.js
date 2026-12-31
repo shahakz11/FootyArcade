@@ -2221,11 +2221,7 @@
         prevSpace = true;
       } else if (
         c === 32 ||
-        c === 9 ||
-        c === 10 ||
-        c === 11 ||
-        c === 12 ||
-        c === 13 ||
+        (c >= 9 && c <= 13) ||
         c === 45 ||
         c === 46 ||
         c === 95 ||
@@ -2545,58 +2541,53 @@
     return cur;
   };
 
+  const _squash = (s) => s.replace(/\s+/g, ' ').trim();
+  const _isAmbiguousStem = (stem, base, target) =>
+    stem !== base &&
+    _ambiguousAffixStems.has(stem) &&
+    CLUB_ALIASES[stem] &&
+    CLUB_ALIASES[stem] !== target;
+
   function canonicalClub(str) {
     if (!str) return '';
     const raw = _stripDisbandmentSuffix(str);
     const norm = normalizeStr(raw);
     if (!norm) return '';
     if (CLUB_ALIASES[norm]) return CLUB_ALIASES[norm];
-    const cleanKey = norm.replace(/[,"]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const cleanKey = _squash(norm.replace(/[,"]+/g, ' '));
     if (cleanKey !== norm && CLUB_ALIASES[cleanKey]) return CLUB_ALIASES[cleanKey];
     // Preserve Brazilian state suffixes like -SC, -AC, -SP, -MG, -RJ, -BA, -RS, -PR, -PE, -CE, -GO
     if (_brState.test(raw)) return norm;
     const stripped = _stripClubAffixBase(norm);
-    if (
-      stripped !== norm &&
-      _ambiguousAffixStems.has(stripped) &&
-      CLUB_ALIASES[stripped] &&
-      CLUB_ALIASES[stripped] !== stripped
-    ) {
-      return norm;
-    }
-    if (CLUB_ALIASES[stripped]) return CLUB_ALIASES[stripped];
-    return stripped;
+    if (_isAmbiguousStem(stripped, norm, stripped)) return norm;
+    return CLUB_ALIASES[stripped] || stripped;
   }
 
   function stripClubAffixes(str) {
     const norm = normalizeStr(_stripDisbandmentSuffix(str));
-    if (!norm) return '';
-    return _stripClubAffixBase(norm)
-      .replace(
-        /\b(?:fc|cf|cfc|afc|sc|ac|ssc|as|rc|cd|ud|sd|sv|vfb|vfl|rb|tsg|fk|sk|club|de|futbol)\b/g,
-        ' '
-      )
-      .replace(/\s+/g, ' ')
-      .trim();
+    return norm
+      ? _squash(
+          _stripClubAffixBase(norm).replace(
+            /\b(?:fc|cf|cfc|afc|sc|ac|ssc|as|rc|cd|ud|sd|sv|vfb|vfl|rb|tsg|fk|sk|club|de|futbol)\b/g,
+            ' '
+          )
+        )
+      : '';
   }
 
   function evidenceMentionsClub(evidenceText, requiredClub) {
     const clean = (s) =>
-      normalizeStr(_stripDisbandmentSuffix(s))
-        .replace(/[^a-z0-9\s]/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
+      _squash(normalizeStr(_stripDisbandmentSuffix(s)).replace(/[^a-z0-9\s]/g, ' '));
     const rawClub = _stripDisbandmentSuffix(requiredClub);
     const e = clean(evidenceText);
     const c = clean(rawClub);
     if (!e || !c) return false;
     const target = canonicalClub(rawClub);
     let pad = ` ${e} `;
-    const abbrevMatch = !CLUB_ALIASES[c]
-      ? c.match(/^([a-z]|atl|bor|dep|din|germ|indep|ph|vit)\s+([a-z]{2,}(?:\s+[a-z]{2,})?)$/)
-      : null;
-    const abbrevPrefix = abbrevMatch && abbrevMatch[2].length >= 5 ? abbrevMatch[1] : '';
-    const abbrevSuffix = abbrevMatch && abbrevMatch[2].length >= 5 ? abbrevMatch[2] : '';
+    const m =
+      !CLUB_ALIASES[c] &&
+      c.match(/^([a-z]|atl|bor|dep|din|germ|indep|ph|vit)\s+([a-z]{2,}(?:\s+[a-z]{2,})?)$/);
+    const [, abbrevPrefix = '', abbrevSuffix = ''] = (m && m[2].length >= 5 && m) || [];
     const keys = Object.keys(CLUB_ALIASES);
     const cands = [c];
     if (target) {
@@ -2608,33 +2599,31 @@
       const core = stripClubAffixes(c);
       if (
         core.length > 2 &&
-        !(
-          core !== c &&
-          _ambiguousAffixStems.has(core) &&
-          CLUB_ALIASES[core] &&
-          CLUB_ALIASES[core] !== target
-        ) &&
+        !_isAmbiguousStem(core, c, target) &&
         (!CLUB_ALIASES[core] || CLUB_ALIASES[core] === target) &&
         !cands.includes(core)
       ) {
         cands.push(core);
       }
     }
-    const comp = keys.filter(
-      (k) =>
-        k.includes(' ') &&
-        CLUB_ALIASES[k] !== target &&
-        !(abbrevSuffix && k.startsWith(abbrevPrefix) && k.endsWith(` ${abbrevSuffix}`)) &&
-        pad.includes(` ${k} `) &&
-        !cands.some(
-          (cand) =>
-            cand.length > k.length && ` ${cand} `.includes(` ${k} `) && pad.includes(` ${cand} `)
-        )
-    );
-    comp.sort((a, b) => b.length - a.length);
+    const comp = keys
+      .filter(
+        (k) =>
+          k.includes(' ') &&
+          CLUB_ALIASES[k] !== target &&
+          !(abbrevSuffix && k.startsWith(abbrevPrefix) && k.endsWith(` ${abbrevSuffix}`)) &&
+          pad.includes(` ${k} `) &&
+          !cands.some(
+            (cand) =>
+              cand.length > k.length && ` ${cand} `.includes(` ${k} `) && pad.includes(` ${cand} `)
+          )
+      )
+      .sort((a, b) => b.length - a.length);
     for (const k of comp) pad = pad.split(` ${k} `).join(' ');
-    if (cands.some((k) => pad.includes(` ${k} `))) return true;
-    return Boolean(abbrevSuffix && pad.includes(` ${abbrevSuffix}`));
+    return (
+      cands.some((k) => pad.includes(` ${k} `)) ||
+      Boolean(abbrevSuffix && pad.includes(` ${abbrevSuffix}`))
+    );
   }
 
   const _extractId = (obj, key) => {
@@ -2716,100 +2705,74 @@
   } = {}) {
     if (selected) return selected;
     const raw = typeof rawGuess === 'string' ? rawGuess.trim() : '';
-    const normRaw = raw ? normalizeStr(raw) : '';
-    if (!raw || !normRaw) {
-      return typeof fallback === 'function' ? await fallback() : null;
-    }
+    const normRaw = raw && normalizeStr(raw);
+    const runFb = () => (typeof fallback === 'function' ? fallback() : null);
+    if (!normRaw) return runFb();
 
-    const poolList = [];
-    if (Array.isArray(pools)) {
-      for (let i = 0; i < pools.length; i++) {
-        if (pools[i]) poolList.push(pools[i]);
-      }
-    } else if (pools) {
-      poolList.push(pools);
-    }
-    const catalogLoaded = globalThis.FootyUI?.FootyCatalog?.getLoadedItems?.('players');
-    if (Array.isArray(catalogLoaded) && catalogLoaded.length > 0) {
-      poolList.push(catalogLoaded);
-    }
+    const cat = globalThis.FootyUI?.FootyCatalog?.getLoadedItems?.('players');
+    const poolList = [
+      ...(Array.isArray(pools) ? pools : pools ? [pools] : []),
+      ...(Array.isArray(cat) && cat.length ? [cat] : []),
+    ].filter(Boolean);
 
-    const hydrateById = (pidStr) => {
-      if (pidStr === null) return null;
-      for (let i = 0; i < poolList.length; i++) {
-        const pool = poolList[i];
+    const findInPools = (fn) => {
+      for (const pool of poolList) {
         if (pool instanceof Map) {
-          const hit = pool.get(pidStr);
+          const hit = fn(pool, true);
           if (hit) return hit;
         } else if (Array.isArray(pool)) {
-          for (let j = 0; j < pool.length; j++) {
-            const p = pool[j];
-            if (p && _extractId(p, 'player_id') === pidStr) return p;
+          for (const p of pool) {
+            if (p) {
+              const hit = fn(p, false);
+              if (hit) return hit;
+            }
           }
         }
       }
       return null;
     };
-
-    const toResolvedTarget = (target, pidStr) => {
-      const hydrated = hydrateById(pidStr);
-      if (hydrated) {
-        return hydrated.Name
-          ? hydrated
-          : { ...hydrated, Name: _strOf(hydrated, 1) || _strOf(target, 1) };
-      }
-      const name = _strOf(target, 1);
-      if (typeof target === 'object' && target) {
-        const out = { ...target, Name: name };
-        if (pidStr !== null && out.player_id == null) {
-          out.player_id = target.id ?? pidStr;
-        }
-        return out;
-      }
-      return name ? { Name: name } : null;
-    };
+    const withName = (rec, fbName) => (rec.Name ? rec : { ...rec, Name: _strOf(rec, 1) || fbName });
 
     const matchList = (list) => {
-      if (!Array.isArray(list) || list.length === 0) return null;
-      const targetPids = new Set();
-      for (let i = 0; i < list.length; i++) {
-        const target = list[i];
-        if (!target) continue;
-        const pidStr = _extractId(target, 'player_id');
-        if (pidStr !== null) targetPids.add(pidStr);
-        const tName = _strOf(target, 1);
-        if ((tName && normalizeStr(tName) === normRaw) || isPlayerMatch(raw, target)) {
-          return toResolvedTarget(target, pidStr);
-        }
-      }
-      if (targetPids.size > 0) {
-        for (let i = 0; i < poolList.length; i++) {
-          const pool = poolList[i];
-          if (pool instanceof Map) {
-            for (const pidStr of targetPids) {
-              const rec = pool.get(pidStr);
-              if (rec && isPlayerMatch(raw, rec)) {
-                return rec.Name ? rec : { ...rec, Name: _strOf(rec, 1) };
-              }
-            }
-          } else if (Array.isArray(pool)) {
-            for (let j = 0; j < pool.length; j++) {
-              const rec = pool[j];
-              if (!rec) continue;
-              const pidStr = _extractId(rec, 'player_id');
-              if (pidStr !== null && targetPids.has(pidStr) && isPlayerMatch(raw, rec)) {
-                return rec.Name ? rec : { ...rec, Name: _strOf(rec, 1) };
-              }
-            }
+      if (!Array.isArray(list) || !list.length) return null;
+      const pids = new Set();
+      for (const t of list) {
+        if (!t) continue;
+        const pid = _extractId(t, 'player_id');
+        if (pid !== null) pids.add(pid);
+        const tName = _strOf(t, 1);
+        if ((tName && normalizeStr(tName) === normRaw) || isPlayerMatch(raw, t)) {
+          const hyd =
+            pid !== null &&
+            findInPools((p, isMap) =>
+              isMap ? p.get(pid) : _extractId(p, 'player_id') === pid && p
+            );
+          if (hyd) return withName(hyd, tName);
+          if (typeof t === 'object') {
+            return {
+              ...t,
+              Name: tName,
+              ...(pid !== null && t.player_id == null ? { player_id: t.id ?? pid } : null),
+            };
           }
+          return tName ? { Name: tName } : null;
         }
       }
-      return null;
+      if (!pids.size) return null;
+      return findInPools((p, isMap) => {
+        if (isMap) {
+          for (const pid of pids) {
+            const rec = p.get(pid);
+            if (rec && isPlayerMatch(raw, rec)) return withName(rec, '');
+          }
+          return null;
+        }
+        const pid = _extractId(p, 'player_id');
+        return pid !== null && pids.has(pid) && isPlayerMatch(raw, p) ? withName(p, '') : null;
+      });
     };
 
-    const boardMatch = matchList(targets) || matchList(secondaryTargets);
-    if (boardMatch) return boardMatch;
-    return typeof fallback === 'function' ? await fallback() : null;
+    return matchList(targets) || matchList(secondaryTargets) || runFb();
   }
 
   function dedupePlayers(rawPlayers) {
@@ -2818,32 +2781,30 @@
     // eslint-disable-next-line no-control-regex
     const hasNonAscii = (s) => /[^\x00-\x7F]/.test(s);
     for (const p of rawPlayers) {
-      if (!p) continue;
-      const pName = p.Name || p.name;
+      const pName = p && (p.Name || p.name);
       if (!pName) continue;
       const nat = p.Nationality || p.country || '';
       const pos = p.Position || p.position || '';
       const mv = Number(p.MarketValue || p.market_value || 0) || 0;
-      const hasPid = p.player_id !== undefined && p.player_id !== null && p.player_id !== '';
+      const hasPid = p.player_id != null && p.player_id !== '';
       const key = hasPid
         ? `pid:${p.player_id}`
         : `${normalizeStr(pName)}|${normalizeStr(nat)}|${normalizeStr(pos)}`;
       const prev = map.get(key);
-      if (!prev) {
-        const entry = { ...p, Name: pName, Nationality: nat, Position: pos, MarketValue: mv };
-        if (hasPid) entry.player_id = p.player_id;
-        map.set(key, entry);
-      } else {
-        map.set(key, {
-          ...prev,
-          Name: hasNonAscii(pName) && !hasNonAscii(prev.Name) ? pName : prev.Name,
-          Nationality: prev.Nationality || nat,
-          Position: prev.Position && prev.Position !== 'Player' ? prev.Position : pos,
-          MarketValue: Math.max(mv, prev.MarketValue || 0),
-        });
-      }
+      map.set(
+        key,
+        prev
+          ? {
+              ...prev,
+              Name: hasNonAscii(pName) && !hasNonAscii(prev.Name) ? pName : prev.Name,
+              Nationality: prev.Nationality || nat,
+              Position: prev.Position && prev.Position !== 'Player' ? prev.Position : pos,
+              MarketValue: Math.max(mv, prev.MarketValue || 0),
+            }
+          : { ...p, Name: pName, Nationality: nat, Position: pos, MarketValue: mv }
+      );
     }
-    return Array.from(map.values());
+    return [...map.values()];
   }
 
   // ── Module: src/footy-ui/js/registry.js ──
@@ -3037,6 +2998,10 @@
   }
 
   const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const getWin = () => (typeof window < 'u' ? window : null);
+  const isIso = (s) => typeof s === 'string' && ISO_DATE_RE.test(s);
+  const todayIso = () => new Date().toISOString().slice(0, 10);
+  const posInt = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
   const parseIsoParts = (s) => {
     const p = String(s).split('-').map(Number);
     return p.length === 3 && !p.some(isNaN) ? p : null;
@@ -3049,7 +3014,7 @@
     const d =
       targetDate instanceof Date
         ? targetDate
-        : typeof targetDate === 'string' && ISO_DATE_RE.test(targetDate)
+        : isIso(targetDate)
           ? new Date(`${targetDate}T00:00:00Z`)
           : new Date();
     return Math.floor(
@@ -3089,19 +3054,10 @@
   ) {
     const todayNum =
       typeof gameOrTodayNum === 'number'
-        ? Number.isFinite(gameOrTodayNum)
-          ? Math.floor(gameOrTodayNum)
-          : 0
+        ? posInt(gameOrTodayNum)
         : getGamePuzzleNum(gameOrTodayNum, targetDate);
-    if (
-      todayNum < 1 ||
-      typeof retentionDays !== 'number' ||
-      !Number.isFinite(retentionDays) ||
-      retentionDays <= 0
-    ) {
-      return 1;
-    }
-    return Math.max(1, todayNum - Math.floor(retentionDays));
+    const ret = posInt(retentionDays);
+    return todayNum < 1 || !ret ? 1 : Math.max(1, todayNum - ret);
   }
 
   /**
@@ -3110,40 +3066,34 @@
    */
   function getGamePuzzleDate(game, puzzleNum, puzzleDate) {
     const explicit = typeof puzzleDate === 'string' ? puzzleDate : puzzleDate?.puzzleDate;
-    if (typeof explicit === 'string' && ISO_DATE_RE.test(explicit)) return explicit;
+    if (isIso(explicit)) return explicit;
 
     const gameId = typeof game === 'string' ? game : game?.id || '';
-    const n = Number(puzzleNum);
-    const hasValidNum = Number.isFinite(n) && n >= 1;
+    const n = posInt(Number(puzzleNum));
 
-    const win = typeof window < 'u' ? window : null;
+    const win = getWin();
     const winDate =
       (typeof win?.PUZZLE_DATE === 'string' && win.PUZZLE_DATE) ||
       (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '');
-    if (winDate && ISO_DATE_RE.test(winDate)) {
+    if (isIso(winDate)) {
       const winGameId = win?.GAME_ID || '';
-      const winPuzzleNum = Number(win?.PUZZLE_NUMBER);
-      const today = new Date().toISOString().slice(0, 10);
-      const liveNum = game && hasValidNum ? getGamePuzzleNum(game, today) : 0;
-      const staleToday = winDate === today && liveNum > 0 && Math.floor(n) !== liveNum;
+      const winNum = posInt(Number(win?.PUZZLE_NUMBER));
+      const today = todayIso();
+      const liveNum = game && n ? getGamePuzzleNum(game, today) : 0;
+      const staleToday = winDate === today && liveNum > 0 && n !== liveNum;
       if (
         !staleToday &&
         (!winGameId || !gameId || winGameId === gameId) &&
-        (!Number.isFinite(winPuzzleNum) ||
-          winPuzzleNum <= 0 ||
-          !hasValidNum ||
-          Math.floor(n) === Math.floor(winPuzzleNum))
+        (!winNum || !n || n === winNum)
       )
         return winDate;
     }
 
-    if (!game || !hasValidNum) return null;
+    if (!game || !n) return null;
     const entry = typeof game === 'string' ? findGame(game) : game;
     const parts = entry && parseIsoParts(entry.launchDate || DEFAULT_LAUNCH_DATE);
     return parts
-      ? new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + (Math.floor(n) - 1)))
-          .toISOString()
-          .slice(0, 10)
+      ? new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + n - 1)).toISOString().slice(0, 10)
       : null;
   }
 
@@ -3156,7 +3106,7 @@
     if (game.status === 'coming_soon') return false;
     if (typeof game.isNew === 'boolean') return game.isNew;
     if (!game.launchDate && typeof game.puzzleNum === 'number' && game.puzzleNum > 0)
-      return game.puzzleNum >= 1 && game.puzzleNum <= windowDays;
+      return game.puzzleNum <= windowDays;
     const daysDiff = getLaunchDaysDiff(game.launchDate || DEFAULT_LAUNCH_DATE, targetDate);
     return daysDiff !== null && daysDiff >= 0 && daysDiff < windowDays;
   }
@@ -3179,7 +3129,8 @@
    * - Live non-archive routes return `false`.
    */
   function resolveIsBackInTime(path, gameId, puzzleNum) {
-    path = path ?? (typeof window < 'u' && window.location?.pathname) ?? '';
+    const win = getWin();
+    path = path ?? win?.location?.pathname ?? '';
     if (/_d\d+\.html$/.test(path)) return true;
     const pm = path.match(/(?:\/games\/([\w-]+?))?_p(\d+)\.html$/);
     if (!pm) return false;
@@ -3188,19 +3139,15 @@
     const gid = gameId || pathGid;
     if (pathGid && gid && pathGid !== gid) return true;
     const pNum = +puzzleNum > 0 ? +puzzleNum : permNum;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayIso();
     const liveNum = gid ? getGamePuzzleNum(gid, today) : 0;
     if (liveNum > 0 && pNum !== liveNum) return true;
-    const win = typeof window < 'u' ? window : null;
-    const winNum = Number(win?.PUZZLE_NUMBER);
-    const winMatchesPerm =
-      !Number.isFinite(winNum) || winNum <= 0 || Math.floor(winNum) === permNum;
+    const winNum = posInt(Number(win?.PUZZLE_NUMBER));
     const pDate =
-      pNum === permNum && winMatchesPerm
-        ? (win && win.PUZZLE_DATE) || (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '')
+      pNum === permNum && (!winNum || winNum === permNum)
+        ? win?.PUZZLE_DATE || (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '')
         : '';
-    if (typeof pDate === 'string' && ISO_DATE_RE.test(pDate)) return pDate !== today;
-    return !(liveNum > 0);
+    return isIso(pDate) ? pDate !== today : !(liveNum > 0);
   }
 
   // ── Module: src/footy-ui/js/catalog.js ──
@@ -3426,16 +3373,17 @@
       let baseUrl = '../games/catalog';
       let version = '';
       try {
-        let scriptSrc = initialScriptSrc || curScriptSrc();
-        const scripts = !scriptSrc && typeof document !== 'undefined' && document.scripts;
-        for (let i = scripts ? scripts.length - 1 : -1; i >= 0; i--) {
-          const src = scripts[i].getAttribute?.('src') || scripts[i].src || '';
-          if (src && FOOTY_UI_SCRIPT_RE.test(src)) {
-            scriptSrc = src;
-            break;
-          }
-        }
-        scriptSrc ||= runtimeState.entryScriptUrl || '' || '';
+        let scriptSrc =
+          initialScriptSrc ||
+          curScriptSrc() ||
+          (typeof document < 'u' &&
+            [...(document.scripts || [])]
+              .reverse()
+              .map((s) => s.getAttribute?.('src') || s.src || '')
+              .find((s) => FOOTY_UI_SCRIPT_RE.test(s))) ||
+          runtimeState.entryScriptUrl ||
+          '' ||
+          '';
         if (scriptSrc) {
           const [cleanSrc, qs = ''] = scriptSrc.split('?');
           const m = qs.match(/(?:^|&)v=([^&]+)/);
@@ -3456,23 +3404,12 @@
     function getShardPrefix(query, manifest) {
       const norm = normalizeStr(query);
       if (!norm) return null;
+      const clean = (s) => s.replace(/[^a-z0-9]/g, '');
       const rawWords = norm.split(/\s+/);
-      let tok = null;
-      let tokIdx = -1;
-      for (let i = 0; i < rawWords.length; i++) {
-        const clean = rawWords[i].replace(/[^a-z0-9]/g, '');
-        if (clean.length >= 2) {
-          tok = clean;
-          tokIdx = i;
-          break;
-        }
-      }
-      if (!tok) {
-        const collapsed = norm.replace(/[^a-z0-9]/g, '');
-        if (collapsed.length < 2) return null;
-        tok = collapsed;
-        tokIdx = rawWords.length - 1;
-      }
+      let tokIdx = rawWords.findIndex((w) => clean(w).length >= 2);
+      const tok = tokIdx >= 0 ? clean(rawWords[tokIdx]) : clean(norm);
+      if (tok.length < 2) return null;
+      if (tokIdx < 0) tokIdx = rawWords.length - 1;
       let prefix = tok.slice(0, 2);
       if (!/^[a-z]{2}$/.test(prefix)) return '_other';
 
@@ -3502,16 +3439,15 @@
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '') || 'unknown';
 
-    function makeCustomPlayerId(name, nat, pos) {
-      const parts = [makeEntitySlug(name)];
-      for (const s of [
+    const makeCustomPlayerId = (name, nat, pos) =>
+      'custom:player:' +
+      [
+        makeEntitySlug(name),
         nat && makeEntitySlug(canonicalizeCountry(nat)),
         pos && String(pos).toLowerCase() !== 'player' && makeEntitySlug(pos),
-      ]) {
-        if (s && s !== 'unknown') parts.push(s);
-      }
-      return 'custom:player:' + parts.join('-');
-    }
+      ]
+        .filter((s, i) => !i || (s && s !== 'unknown'))
+        .join('-');
 
     const hasExplicitId = (v) => v != null && v !== '' && !isCatArr(v);
     const failResult = () => ({ ok: false, notFound: false, items: [], cached: false });
@@ -4656,18 +4592,17 @@
     setAttr(input, 'aria-controls', listboxId);
 
     // ARIA14 fallback: only set aria-label from placeholder when no programmatic label exists
-    let hasProgrammaticLabel = !!(
+    let hasLabel = !!(
       input.getAttribute?.('aria-label') || input.getAttribute?.('aria-labelledby')
     );
-    if (!hasProgrammaticLabel && document.querySelector) {
+    if (!hasLabel) {
       try {
-        const assocLabel = document.querySelector(`label[for="${cfg.inputId}"]`);
-        if (assocLabel && String(assocLabel.tagName || '').toLowerCase() === 'label') {
-          hasProgrammaticLabel = true;
-        }
-      } catch (e) {}
+        hasLabel =
+          document.querySelector?.(`label[for="${cfg.inputId}"]`)?.tagName?.toLowerCase() ===
+          'label';
+      } catch {}
     }
-    if (!hasProgrammaticLabel) {
+    if (!hasLabel) {
       const fallbackName =
         placeholderText.replace(/\.+$/, '').trim() ||
         _tKey(
@@ -4946,9 +4881,7 @@
     function closeList(clearItems) {
       cancelScheduledPosition();
       clearTimeout(loadingTimer);
-      setHidden(list, true);
-      setHidden(listboxEl, true);
-      setHidden(feedbackEl, true);
+      for (const el of [list, listboxEl, feedbackEl]) setHidden(el, true);
       setAttr(input, 'aria-expanded', 'false');
       removeAttr(input, 'aria-activedescendant');
       activeIndex = -1;
@@ -4994,17 +4927,17 @@
       const normLabel = cleanLabel === rawLabel ? normCleanLabel : normalizeStr(rawLabel);
       const words = normCleanLabel ? normCleanLabel.split(' ') : [];
 
-      let aliasObjs = null;
       const aliases =
         (obj && (item.Aliases || item.aliases || item.AltNames || item.alt_names)) || [];
-      if (Array.isArray(aliases) && aliases.length > 0) {
-        aliasObjs = [];
-        for (let j = 0; j < aliases.length; j++) {
-          const a = aliases[j];
-          const normA = normalizeStr(stripAll(a));
-          if (normA) aliasObjs.push({ raw: a, norm: normA, words: normA.split(' ') });
-        }
-      }
+      const aliasObjs =
+        Array.isArray(aliases) && aliases.length
+          ? aliases
+              .map((raw) => {
+                const norm = normalizeStr(stripAll(raw));
+                return norm && { raw, norm, words: norm.split(' ') };
+              })
+              .filter(Boolean)
+          : null;
 
       const value =
         typeof cfg.valueFn === 'function'
@@ -5021,15 +4954,17 @@
 
       if (obj) {
         const rawNat = getNat(item);
-        item._fi = true;
-        item._rl = rawLabel;
-        item._nc = normCleanLabel;
-        item._nl = normLabel;
-        item._w = words;
-        item._a = aliasObjs;
-        item._v = value;
-        item._ck = rawNat ? normalizeStr(canonicalizeCountry(rawNat)) : '';
-        item._r = typeof rank === 'number' ? rank : 0;
+        Object.assign(item, {
+          _fi: true,
+          _rl: rawLabel,
+          _nc: normCleanLabel,
+          _nl: normLabel,
+          _w: words,
+          _a: aliasObjs,
+          _v: value,
+          _ck: rawNat ? normalizeStr(canonicalizeCountry(rawNat)) : '',
+          _r: typeof rank === 'number' ? rank : 0,
+        });
       }
       return item;
     }
@@ -5057,21 +4992,12 @@
         add(item) {
           if (!isObj(item)) return;
           const prefixes = new Set();
-          const addPrefix = (s) => {
-            if (s && s.length >= 2) prefixes.add(s.slice(0, 2));
+          const addStrs = (s, ws) => {
+            if (s?.length >= 2) prefixes.add(s.slice(0, 2));
+            if (ws) for (const w of ws) if (w.length >= 2) prefixes.add(w.slice(0, 2));
           };
-          const addWords = (ws) => {
-            if (!ws) return;
-            for (let w = 0; w < ws.length; w++) addPrefix(ws[w]);
-          };
-          addPrefix(item._nc);
-          addWords(item._w);
-          if (item._a) {
-            for (let a = 0; a < item._a.length; a++) {
-              addPrefix(item._a[a].norm);
-              addWords(item._a[a].words);
-            }
-          }
+          addStrs(item._nc, item._w);
+          if (item._a) for (const a of item._a) addStrs(a.norm, a.words);
           for (const key of prefixes) {
             let bucket = pool.b.get(key);
             if (!bucket) pool.b.set(key, (bucket = []));
@@ -5478,20 +5404,17 @@
             }
           }
         }
-        if (!seenKeys.has(dedupeKey)) {
-          seenKeys.set(dedupeKey, r);
+        const prevIdx = seenKeys.get(dedupeKey);
+        if (prevIdx === undefined) {
+          seenKeys.set(dedupeKey, uniqueResults.length);
           uniqueResults.push(r);
           if (uniqueResults.length >= maxResults) break;
         } else {
-          const existing = seenKeys.get(dedupeKey);
+          const existing = uniqueResults[prevIdx];
           // eslint-disable-next-line no-control-regex
           const nonAscii = (s) => /[^\x00-\x7F]/.test(s);
           if (r.v > existing.v || (r.v === existing.v && nonAscii(r.l) && !nonAscii(existing.l))) {
-            const idx = uniqueResults.indexOf(existing);
-            if (idx !== -1) {
-              uniqueResults[idx] = r;
-              seenKeys.set(dedupeKey, r);
-            }
+            uniqueResults[prevIdx] = r;
           }
         }
       }
@@ -5519,31 +5442,26 @@
       for (let i = 0; i < text.length; i++) {
         const ch = text[i];
         const c = text.charCodeAt(i);
-        let chunk = '';
-        if (c >= 65 && c <= 90) {
-          chunk = String.fromCharCode(c + 32);
-          prevSpace = false;
-        } else if (" \t-._'".includes(ch)) {
-          if (!prevSpace) {
-            chunk = ' ';
-            prevSpace = true;
+        const chunk =
+          c >= 65 && c <= 90
+            ? String.fromCharCode(c + 32)
+            : " \t-._'".includes(ch)
+              ? prevSpace
+                ? ''
+                : ' '
+              : c > 127
+                ? FAST_DIACRITIC_MAP[ch] ||
+                  ch
+                    .normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '')
+                    .toLowerCase()
+                : ch;
+        if (chunk) {
+          prevSpace = chunk === ' ';
+          for (let k = 0; k < chunk.length; k++) {
+            normText += chunk[k];
+            origStart.push(i);
           }
-        } else if (c > 127) {
-          chunk =
-            FAST_DIACRITIC_MAP[ch] ||
-            ch
-              .normalize('NFD')
-              .replace(/[\u0300-\u036f]/g, '')
-              .toLowerCase();
-          if (chunk) prevSpace = false;
-        } else {
-          chunk = ch;
-          prevSpace = false;
-        }
-
-        for (let k = 0; k < chunk.length; k++) {
-          normText += chunk[k];
-          origStart.push(i);
         }
       }
 
@@ -6194,7 +6112,7 @@
       pendingLossActive = runtimeState.hasPendingVarLoss = active;
       if (unloadBound === active) return;
       const w = W();
-      if (!w?.[active ? 'addEventListener' : 'removeEventListener']) return;
+      if (!w?.addEventListener) return;
       unloadBound = active;
       listen(w, active, 'pagehide', onUnload);
       listen(w, active, 'beforeunload', onUnload);
@@ -7494,15 +7412,9 @@
       const validWinDate = winDate && parseUtcDate(winDate) !== null;
       if (validWinDate) {
         const winGameId = isStr(win?.GAME_ID) ? win.GAME_ID : '';
-        const winPuzzleNum = Number(win?.PUZZLE_NUMBER);
-        const n = Number(puzzleNum);
-        const numMatches =
-          !Number.isFinite(winPuzzleNum) ||
-          winPuzzleNum <= 0 ||
-          !Number.isFinite(n) ||
-          n <= 0 ||
-          Math.floor(n) === Math.floor(winPuzzleNum);
-        if ((!winGameId || winGameId === gameId) && numMatches) {
+        const wn = normCount(win?.PUZZLE_NUMBER);
+        const n = normCount(puzzleNum);
+        if ((!winGameId || winGameId === gameId) && (!wn || !n || n === wn)) {
           return winDate;
         }
       }
@@ -13572,7 +13484,7 @@
 
     const reg = (id) => GAMES_REGISTRY.find((g) => g.id === id);
     const read = (c, k) => (c?.get ? c.get(k) : c?.[k]);
-    const pos = (v) => Math.max(0, +v | 0);
+    const pos = (v) => (v > 0 ? v | 0 : 0);
     const affinity = (s) => (s ? pos(s.played) * 2 + pos(s.won) * 3 + pos(s.streak) * 4 : 0);
     const low = (g) => g.friction === 'low';
 
@@ -13580,12 +13492,11 @@
       const base = enriched.filter((g) => !g.isCompleted && g.id !== excludeGameId);
       if (!base.length) return [];
 
-      const rot = (b) => {
-        const n = b.length;
-        const o = n ? ((dayNum % n) + n) % n : 0;
-        return [...b.slice(o), ...b.slice(0, o)];
-      };
-      const rem = [...rot(base.filter(low)), ...rot(base.filter((g) => !low(g)))];
+      const rem = [true, false].flatMap((f) => {
+        const b = base.filter((g) => low(g) === f);
+        const o = b.length ? ((dayNum % b.length) + b.length) % b.length : 0;
+        return b.slice(o).concat(b.slice(0, o));
+      });
 
       const tier = (g) =>
         g.status === 'in_progress' ? 0 : g.isNewBoost ? 1 : g.affinityScore > 0 ? 2 : 3;
@@ -13613,12 +13524,12 @@
           alt = find((g) => (!picked.length || low(g) === low(top)) && !avoid(g));
           if (alt < 0 && picked.length && t === 3) alt = find((g) => !avoid(g));
         }
-        const [c] = rem.splice(alt >= 0 ? alt : 0, 1);
+        const [c] = rem.splice(alt < 0 ? 0 : alt, 1);
         c.recReason = [
           'resume',
           'new_launch',
           'affinity',
-          alt >= 0 || (!picked.length && excludedMechanic && t === 3 && !avoid(top))
+          alt >= 0 || (!picked.length && excludedMechanic && !avoid(top))
             ? 'diverse_pair'
             : 'daily_rotation',
         ][t];
@@ -13686,10 +13597,7 @@
         excludeGameId,
         (excludeGameId && (enriched.find((g) => g.id === excludeGameId) || reg(excludeGameId)))
           ?.mechanic || '',
-        Math.floor(
-          ((typeof targetDate === 'string' ? parseUtcDate(targetDate) : null) ??
-            +toNow(targetDate)) / 864e5
-        )
+        Math.floor((parseUtcDate(targetDate) ?? +toNow(targetDate)) / 864e5)
       );
 
       return {
@@ -38591,6 +38499,8 @@
       const p = anchor?.parentNode;
       if (!p) continue;
       const s = cls ? 'header_btn' : 'lobby_btn';
+      const open = (el) =>
+        onOpen({ triggerEl: el, shareSurface: s, entrySource: el._faEntrySourceOverride || s });
       const existing = $id(id);
       if (existing) {
         if (existing._faOcBound) continue;
@@ -38598,18 +38508,10 @@
         existing.type = 'button';
         existing.setAttribute?.('aria-label', aria || label);
         existing.title = label;
-        existing.addEventListener?.('click', () =>
-          onOpen({
-            triggerEl: existing,
-            shareSurface: s,
-            entrySource: existing._faEntrySourceOverride || s,
-          })
-        );
+        existing.addEventListener?.('click', () => open(existing));
         continue;
       }
-      const b = createHeaderIconBtn(id, cls || '', aria || label, label, ICON_EMOJI_EVENTS, (el) =>
-        onOpen({ triggerEl: el, shareSurface: s, entrySource: el._faEntrySourceOverride || s })
-      );
+      const b = createHeaderIconBtn(id, cls || '', aria || label, label, ICON_EMOJI_EVENTS, open);
       b._faOcBound = 1;
       if (!cls) {
         b.className = `fa-filter-chip ${id}`;

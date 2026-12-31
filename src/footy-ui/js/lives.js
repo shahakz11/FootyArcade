@@ -176,7 +176,7 @@ export function createVarLifecycleController(cfg = {}) {
     pendingLossActive = runtimeState.hasPendingVarLoss = active;
     if (unloadBound === active) return;
     const w = W();
-    if (!w?.[active ? 'addEventListener' : 'removeEventListener']) return;
+    if (!w?.addEventListener) return;
     unloadBound = active;
     listen(w, active, 'pagehide', onUnload);
     listen(w, active, 'beforeunload', onUnload);

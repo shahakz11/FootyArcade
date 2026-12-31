@@ -111,16 +111,17 @@ export const FootyCatalog = (function () {
     let baseUrl = '../games/catalog';
     let version = '';
     try {
-      let scriptSrc = initialScriptSrc || curScriptSrc();
-      const scripts = !scriptSrc && typeof document !== 'undefined' && document.scripts;
-      for (let i = scripts ? scripts.length - 1 : -1; i >= 0; i--) {
-        const src = scripts[i].getAttribute?.('src') || scripts[i].src || '';
-        if (src && FOOTY_UI_SCRIPT_RE.test(src)) {
-          scriptSrc = src;
-          break;
-        }
-      }
-      scriptSrc ||= runtimeState.entryScriptUrl || import.meta.url || '';
+      let scriptSrc =
+        initialScriptSrc ||
+        curScriptSrc() ||
+        (typeof document < 'u' &&
+          [...(document.scripts || [])]
+            .reverse()
+            .map((s) => s.getAttribute?.('src') || s.src || '')
+            .find((s) => FOOTY_UI_SCRIPT_RE.test(s))) ||
+        runtimeState.entryScriptUrl ||
+        import.meta.url ||
+        '';
       if (scriptSrc) {
         const [cleanSrc, qs = ''] = scriptSrc.split('?');
         const m = qs.match(/(?:^|&)v=([^&]+)/);
@@ -141,23 +142,12 @@ export const FootyCatalog = (function () {
   function getShardPrefix(query, manifest) {
     const norm = normalizeStr(query);
     if (!norm) return null;
+    const clean = (s) => s.replace(/[^a-z0-9]/g, '');
     const rawWords = norm.split(/\s+/);
-    let tok = null;
-    let tokIdx = -1;
-    for (let i = 0; i < rawWords.length; i++) {
-      const clean = rawWords[i].replace(/[^a-z0-9]/g, '');
-      if (clean.length >= 2) {
-        tok = clean;
-        tokIdx = i;
-        break;
-      }
-    }
-    if (!tok) {
-      const collapsed = norm.replace(/[^a-z0-9]/g, '');
-      if (collapsed.length < 2) return null;
-      tok = collapsed;
-      tokIdx = rawWords.length - 1;
-    }
+    let tokIdx = rawWords.findIndex((w) => clean(w).length >= 2);
+    const tok = tokIdx >= 0 ? clean(rawWords[tokIdx]) : clean(norm);
+    if (tok.length < 2) return null;
+    if (tokIdx < 0) tokIdx = rawWords.length - 1;
     let prefix = tok.slice(0, 2);
     if (!/^[a-z]{2}$/.test(prefix)) return '_other';
 
@@ -187,16 +177,15 @@ export const FootyCatalog = (function () {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '') || 'unknown';
 
-  function makeCustomPlayerId(name, nat, pos) {
-    const parts = [makeEntitySlug(name)];
-    for (const s of [
+  const makeCustomPlayerId = (name, nat, pos) =>
+    'custom:player:' +
+    [
+      makeEntitySlug(name),
       nat && makeEntitySlug(canonicalizeCountry(nat)),
       pos && String(pos).toLowerCase() !== 'player' && makeEntitySlug(pos),
-    ]) {
-      if (s && s !== 'unknown') parts.push(s);
-    }
-    return 'custom:player:' + parts.join('-');
-  }
+    ]
+      .filter((s, i) => !i || (s && s !== 'unknown'))
+      .join('-');
 
   const hasExplicitId = (v) => v != null && v !== '' && !isCatArr(v);
   const failResult = () => ({ ok: false, notFound: false, items: [], cached: false });
