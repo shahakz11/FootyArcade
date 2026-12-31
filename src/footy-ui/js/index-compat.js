@@ -160,6 +160,7 @@ import {
 } from './share.js';
 import { showFeedback, startVarReview } from './var.js';
 import { FootyModal, confirmModal, spawnWinConfetti } from './modal.js';
+import { FootyShortcuts } from './shortcuts.js';
 import { bootstrapFootyRuntime } from './runtime-bootstrap.js';
 import {
   bindGameStartListeners,
@@ -236,6 +237,7 @@ function initFootyUIRuntime(global) {
       reportCatalogError,
       FootyLives,
       FootyModal,
+      FootyShortcuts,
       spawnWinConfetti,
       FootyWrongGuesses,
       buildBackInTimeLinks,
@@ -389,6 +391,7 @@ function initFootyUIRuntime(global) {
       initStatsModal();
       mountOpenChallengeTrigger(daily, getActiveGameMetadata().gameId, openOpenChallengeModal);
       initDisplaySettings();
+      FootyShortcuts.init();
       mountHeaderOverflowMenu();
       if (daily) {
         initChallenge();
