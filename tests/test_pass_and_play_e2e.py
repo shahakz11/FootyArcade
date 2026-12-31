@@ -2435,6 +2435,120 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
         finally:
             context.close()
 
+    def test_pass_and_play_club_connect_win_reveal_keeps_cards_visible_no_reduced_motion(
+        self,
+    ) -> None:
+        """Pass & Play Club Connect win animates #card-wrapper-* with reduced_motion='no-preference' and preserves rotateY(180deg) on #card-revealed-*."""
+        context, page, guard = create_isolated_page(
+            self.browser,
+            viewport={"width": 390, "height": 844},
+            reduced_motion="no-preference",
+        )
+        try:
+            context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
+            page.goto(
+                self.url_for("games/club_connect.html?mode=pass-and-play"),
+                wait_until="domcontentloaded",
+            )
+            _assert_setup_visible_and_onboarding_suppressed(page)
+
+            page.locator("#fa-pnp-p1-input").fill("Alex")
+            page.locator("#fa-pnp-p2-input").fill("Sam")
+            page.locator("#fa-pnp-start-btn").click()
+            expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+
+            correct_club = page.evaluate(
+                "() => (typeof DAILY_CLUBCONNECT_GAME !== 'undefined' && DAILY_CLUBCONNECT_GAME.club) || ''"
+            )
+            self.assertTrue(correct_club, "DAILY_CLUBCONNECT_GAME.club must be populated")
+
+            page.locator("#guess-input").fill(correct_club)
+            page.locator("#submit-btn").click()
+            expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
+
+            page.wait_for_function(
+                """() => {
+                    for (let i = 0; i < 5; i++) {
+                        const wrapper = document.getElementById(`card-wrapper-${i}`);
+                        const inner = document.getElementById(`card-inner-${i}`);
+                        const revealed = document.getElementById(`card-revealed-${i}`);
+                        if (!wrapper || !inner || !revealed) return false;
+                        if (!wrapper.classList.contains('fa-reveal-hero')) return false;
+                        if (!inner.classList.contains('flipped')) return false;
+                        if (!revealed.classList.contains('answer-revealed')) return false;
+                        const anims = typeof wrapper.getAnimations === 'function' ? wrapper.getAnimations() : [];
+                        if (anims.some((a) => a.playState === 'running')) return false;
+                        if (parseFloat(getComputedStyle(wrapper).opacity) < 0.99) return false;
+                    }
+                    return true;
+                }""",
+                timeout=10000,
+            )
+
+            page.keyboard.press("Escape")
+            expect(page.locator("#fa-pnp-result-modal")).to_be_hidden(timeout=5000)
+
+            card_states = page.evaluate(
+                """() => {
+                    const states = [];
+                    for (let i = 0; i < 5; i++) {
+                        const wrapper = document.getElementById(`card-wrapper-${i}`);
+                        const revealed = document.getElementById(`card-revealed-${i}`);
+                        const rect = revealed.getBoundingClientRect();
+                        const revStyle = getComputedStyle(revealed);
+                        const wrapStyle = getComputedStyle(wrapper);
+                        states.push({
+                            index: i,
+                            wrapperHasHero: wrapper.classList.contains('fa-reveal-hero'),
+                            wrapperOpacity: parseFloat(wrapStyle.opacity),
+                            revealedHasHero: revealed.classList.contains('fa-reveal-hero'),
+                            revealedHasAnswer: revealed.classList.contains('answer-revealed'),
+                            revealedTransform: revStyle.transform,
+                            revealedVisibility: revStyle.visibility,
+                            revealedOpacity: parseFloat(revStyle.opacity),
+                            width: rect.width,
+                            height: rect.height,
+                        });
+                    }
+                    return states;
+                }"""
+            )
+
+            self.assertEqual(len(card_states), 5)
+            for state in card_states:
+                idx = state["index"]
+                self.assertTrue(
+                    state["wrapperHasHero"],
+                    f"#card-wrapper-{idx} must carry .fa-reveal-hero on Pass & Play win",
+                )
+                self.assertAlmostEqual(
+                    state["wrapperOpacity"],
+                    1.0,
+                    places=2,
+                    msg=f"#card-wrapper-{idx} must settle at opacity 1",
+                )
+                self.assertFalse(
+                    state["revealedHasHero"],
+                    f"#card-revealed-{idx} must not carry .fa-reveal-hero",
+                )
+                self.assertTrue(
+                    state["revealedHasAnswer"],
+                    f"#card-revealed-{idx} must retain .answer-revealed",
+                )
+                self.assertEqual(
+                    state["revealedTransform"],
+                    "matrix3d(-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1)",
+                    f"#card-revealed-{idx} must preserve rotateY(180deg) 3D transform",
+                )
+                self.assertEqual(state["revealedVisibility"], "visible")
+                self.assertGreater(state["revealedOpacity"], 0.99)
+                self.assertGreater(state["width"], 0)
+                self.assertGreater(state["height"], 0)
+
+            guard.assert_no_errors(context="pass_and_play club_connect win reveal no-preference")
+        finally:
+            context.close()
+
 
 if __name__ == "__main__":
     unittest.main()
