@@ -665,6 +665,17 @@ FootyUI.bootGamePermalink(
         // Reveal any unrevealed hints automatically at end of game
         revealCardHint(i, true);
 
+        const p = activeGameData.players[i];
+        const nameEl = document.getElementById(`card-name-${i}`);
+        if (
+          p &&
+          nameEl &&
+          typeof FootyUI !== 'undefined' &&
+          typeof FootyUI.renderPlayerProfileLink === 'function'
+        ) {
+          nameEl.innerHTML = FootyUI.renderPlayerProfileLink(p.player_name, p.player_id);
+        }
+
         if (outcome === 'won') {
           revealedEl.classList.add('answer-revealed');
           if (isNew) {

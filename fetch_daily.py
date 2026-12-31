@@ -2092,6 +2092,20 @@ def _resolve_catalog_player_ids(player_name, nationality="", player_index=None):
     return [h["player_id"] for h in hits if h.get("player_id") is not None]
 
 
+def _resolve_single_catalog_player_id(player_name, nationality="", player_index=None):
+    """Returns a single unambiguous numeric Transfermarkt player_id from the catalog, or None."""
+    ids = _resolve_catalog_player_ids(
+        player_name, nationality=nationality, player_index=player_index
+    )
+    numeric_ids = []
+    for raw_id in ids:
+        norm_id = normalize_entity_id(raw_id)
+        if is_numeric_entity_id(norm_id) and isinstance(norm_id, int) and norm_id > 0:
+            numeric_ids.append(norm_id)
+    unique_ids = list(dict.fromkeys(numeric_ids))
+    return unique_ids[0] if len(unique_ids) == 1 else None
+
+
 def verify_puzzle_entity_integrity(root_dir=ROOT_DIR):
     """
     Compile-time entity integrity check verifying that 100% of puzzle answers
@@ -3162,6 +3176,10 @@ def load_top_transfers(puzzle_num, players_by_id=None):
             game_data["name"] = r.get(name_field, "")
         pid = normalize_entity_id(r.get("player_id"))
         nationality = (r.get("nationality_name") or "").strip()
+        if pid is None:
+            pid = _resolve_single_catalog_player_id(
+                r.get("player_name", ""), nationality=nationality
+            )
         if not nationality and pid is not None:
             cat_player = by_player_id.get(str(pid))
             if cat_player:
@@ -3327,15 +3345,21 @@ def load_club_connect(puzzle_num):
 
     raw_club = all_rows[0].get("selected_club", "")
     canon_club, club_id = _resolve_catalog_club(raw_club)
-    players = [
-        {
-            "player_name": r.get("player_name", ""),
-            "from_club_name": r.get("from_club_name", ""),
-            "transfer_fee": float(r.get("transfer_fee", 0) or 0),
-            "transfer_date": r.get("transfer_date", ""),
-        }
-        for r in all_rows[:5]
-    ]
+    players = []
+    for r in all_rows[:5]:
+        player_name = r.get("player_name", "")
+        pid = normalize_entity_id(r.get("player_id"))
+        if pid is None:
+            pid = _resolve_single_catalog_player_id(player_name)
+        players.append(
+            {
+                "player_id": pid,
+                "player_name": player_name,
+                "from_club_name": r.get("from_club_name", ""),
+                "transfer_fee": float(r.get("transfer_fee", 0) or 0),
+                "transfer_date": r.get("transfer_date", ""),
+            }
+        )
 
     accepted_clubs = []
     seen_acc = set()
@@ -3685,10 +3709,16 @@ def load_player_chain(puzzle_num, include_rarity=True):
     first = rows[0]
     mv_map = _get_player_market_value_map() if include_rarity else None
 
+    target_player_name = first.get("target_player", "")
+    target_nat = first.get("target_nationality", "")
+    target_pid = normalize_entity_id(first.get("target_player_id"))
+    if target_pid is None:
+        target_pid = _resolve_single_catalog_player_id(target_player_name, nationality=target_nat)
+
     game_data = {
-        "target_player": first.get("target_player", ""),
-        "target_player_id": normalize_entity_id(first.get("target_player_id")),
-        "target_nationality": first.get("target_nationality", ""),
+        "target_player": target_player_name,
+        "target_player_id": target_pid,
+        "target_nationality": target_nat,
         "target_position": first.get("target_position", ""),
         "total_steps": int(first.get("total_steps", len(rows))),
         "rarity_buckets": list(RARITY_BUCKETS),
@@ -3977,8 +4007,29 @@ def load_this_and_that(puzzle_num, csv_path="daily_this_and_that_games.csv"):
     answer_details = dedupe_canonical_records(raw_details, name_key="name")
     mv_map = _get_player_market_value_map()
     for detail in answer_details:
-        if isinstance(detail, dict) and detail.get("player_id") is not None:
+        if not isinstance(detail, dict):
+            continue
+        if detail.get("player_id") is not None:
             detail["player_id"] = normalize_entity_id(detail.get("player_id"))
+        if detail.get("player_id") is None:
+            detail["player_id"] = _resolve_single_catalog_player_id(
+                detail.get("name", ""), nationality=detail.get("nationality", "")
+            )
+    if answer_names and (not valid_player_ids or len(valid_player_ids) != len(answer_names)):
+        detail_id_by_norm = {
+            normalize_player_name(d.get("name", "")): d.get("player_id")
+            for d in answer_details
+            if isinstance(d, dict) and d.get("player_id") is not None
+        }
+        valid_player_ids = [
+            detail_id_by_norm.get(normalize_player_name(name))
+            or _resolve_single_catalog_player_id(name)
+            for name in answer_names
+        ]
+    elif valid_player_ids:
+        for idx, pid in enumerate(valid_player_ids):
+            if pid is None and idx < len(answer_names):
+                valid_player_ids[idx] = _resolve_single_catalog_player_id(answer_names[idx])
 
     stmt_a = row.get("statement_a", "")
     stmt_b = row.get("statement_b", "")

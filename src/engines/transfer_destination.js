@@ -171,6 +171,17 @@ FootyUI.bootGamePermalink(
 
         const guessPanel = document.getElementById('fa-guess-panel');
         if (guessPanel) guessPanel.style.display = 'none';
+        const heroNameEl = document.getElementById('player-name-display');
+        if (
+          heroNameEl &&
+          typeof FootyUI !== 'undefined' &&
+          typeof FootyUI.renderPlayerProfileLink === 'function'
+        ) {
+          heroNameEl.innerHTML = FootyUI.renderPlayerProfileLink(
+            activeGameData.player_name,
+            activeGameData.player_id
+          );
+        }
 
         const isPartial =
           result.outcome === 'partial' || (!result.won && score > 0 && score < total);
@@ -202,6 +213,8 @@ FootyUI.bootGamePermalink(
           targetName: activeGameData.player_name,
           targetType: 'player',
           extraText: activeGameData.player_name,
+          extraPlayerId: activeGameData.player_id ?? null,
+          extraPlayerName: activeGameData.player_name,
           guessHistory: guessHistory,
           backInTimeLinks: bitLinks,
         });
@@ -1068,6 +1081,18 @@ FootyUI.bootGamePermalink(
           ? FootyI18n.t('td_partial_msg', { score, total })
           : FootyI18n.t('td_loss_msg', "You couldn't predict the entire career path.");
 
+      const heroNameEl = document.getElementById('player-name-display');
+      if (
+        heroNameEl &&
+        typeof FootyUI !== 'undefined' &&
+        typeof FootyUI.renderPlayerProfileLink === 'function'
+      ) {
+        heroNameEl.innerHTML = FootyUI.renderPlayerProfileLink(
+          activeGameData.player_name,
+          activeGameData.player_id
+        );
+      }
+
       modal.show({
         gameId: GAME_ID,
         won,
@@ -1083,6 +1108,8 @@ FootyUI.bootGamePermalink(
         targetName: activeGameData.player_name,
         targetType: 'player',
         extraText: activeGameData.player_name,
+        extraPlayerId: activeGameData.player_id ?? null,
+        extraPlayerName: activeGameData.player_name,
         guessHistory: guessHistory,
         backInTimeLinks: bitLinks,
         ...(isCustomPuzzle ? { isCustomPuzzle: true, customPuzzleMeta } : {}),

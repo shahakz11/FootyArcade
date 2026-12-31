@@ -841,6 +841,13 @@ FootyUI.bootGamePermalink(
               ? `<div class="mt-0.5 flex justify-center">${FootyUI.renderOutcomeBadge('solved', { compact: true })}</div>`
               : '';
 
+        const starterNameHtml =
+          (isFound || gameOver) &&
+          typeof FootyUI !== 'undefined' &&
+          typeof FootyUI.renderPlayerProfileLink === 'function'
+            ? FootyUI.renderPlayerProfileLink(p.player_name, p.player_id)
+            : p.player_name;
+
         card.innerHTML = `
             <div class="flex items-center justify-between text-[8px] sm:text-[10px] font-mono text-on-surface-variant mb-0.5">
                 <span class="px-1 py-0.2 rounded ${isFound ? 'bg-correct/20 text-correct font-bold' : 'bg-white/5 text-on-surface-variant'}">${displayZone}</span>
@@ -851,7 +858,7 @@ FootyUI.bootGamePermalink(
             </div>
             <div class="my-0.5 min-h-[26px] sm:min-h-[30px] flex items-center justify-center">
                 <span class="text-[9px] sm:text-xs md:text-sm font-title font-bold text-white block fa-wrap-text leading-tight text-center" title="${p.player_name}">
-                    ${p.player_name}
+                    ${starterNameHtml}
                 </span>
             </div>
             <div class="text-[8px] sm:text-[10px] font-mono text-on-surface-variant fa-wrap-text">
@@ -1373,6 +1380,11 @@ FootyUI.bootGamePermalink(
               typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality
                 ? FootyI18n.translateNationality(p.nationality || '')
                 : p.nationality || '';
+            const missedNameHtml =
+              typeof FootyUI !== 'undefined' &&
+              typeof FootyUI.renderPlayerProfileLink === 'function'
+                ? FootyUI.renderPlayerProfileLink(p.player_name, p.player_id)
+                : p.player_name;
             slot.className =
               'flex-1 min-w-0 max-w-[130px] rounded-lg sm:rounded-xl p-1 sm:p-2 text-center transition-all bg-error/15 border-2 border-error/70 slot-missed-glow flex flex-col justify-between';
             slot.innerHTML = `
@@ -1382,7 +1394,7 @@ FootyUI.bootGamePermalink(
                     </div>
                     <div class="my-0.5 min-h-[26px] sm:min-h-[30px] flex items-center justify-center">
                         <span class="text-[9px] sm:text-xs md:text-sm font-title font-bold text-error block fa-wrap-text leading-tight" title="${p.player_name}">
-                            ${p.player_name}
+                            ${missedNameHtml}
                         </span>
                     </div>
                     <div class="text-[8px] sm:text-[10px] font-mono text-error/80 fa-wrap-text">

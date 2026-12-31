@@ -667,6 +667,7 @@ FootyUI.bootGamePermalink(
         anchorName: anchor.name,
         anchorStatKey: anchor.stat_key,
         anchorVal: anchor.stat_value,
+        challengerId: challenger.player_id ?? null,
         challengerName: challenger.name,
         challengerStatKey: challenger.stat_key,
         challengerVal: challenger.stat_value,
@@ -872,7 +873,15 @@ FootyUI.bootGamePermalink(
         const statusIcon = r.isCorrect ? '✅' : r.revealed ? '👁️' : '❌';
         const left = document.createElement('div');
         left.className = 'min-w-0 text-left';
-        left.innerHTML = `<div class="font-bold text-white truncate">#${r.round} ${FootyUI.escapeHtml ? FootyUI.escapeHtml(r.challengerName) : r.challengerName}</div><div class="text-[11px] font-mono text-on-surface-variant truncate">${statLabel(r.challengerStatKey)}: ${formatNumber(r.challengerVal)} vs ${formatNumber(r.anchorVal)}</div>`;
+        const challengerId =
+          r.challengerId ?? (Array.isArray(chain) ? chain[r.round]?.player_id : null);
+        const challengerNameHtml =
+          typeof FootyUI !== 'undefined' && typeof FootyUI.renderPlayerProfileLink === 'function'
+            ? FootyUI.renderPlayerProfileLink(r.challengerName, challengerId)
+            : FootyUI.escapeHtml
+              ? FootyUI.escapeHtml(r.challengerName)
+              : r.challengerName;
+        left.innerHTML = `<div class="font-bold text-white truncate">#${r.round} ${challengerNameHtml}</div><div class="text-[11px] font-mono text-on-surface-variant truncate">${statLabel(r.challengerStatKey)}: ${formatNumber(r.challengerVal)} vs ${formatNumber(r.anchorVal)}</div>`;
         const right = document.createElement('div');
         right.className = 'flex items-center gap-1.5 shrink-0';
         if (r.pnpOwner && window.FootyPassAndPlay?.createOwnerBadgeElement) {
