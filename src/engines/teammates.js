@@ -1040,12 +1040,16 @@ FootyUI.bootGamePermalink(
         const statusLabel = isGuessed
           ? tr('teammates_guessed_badge', 'Guessed')
           : tr('teammates_skipped_badge', 'Skipped');
+        const teammateNameHtml =
+          typeof FootyUI !== 'undefined' && typeof FootyUI.renderPlayerProfileLink === 'function'
+            ? FootyUI.renderPlayerProfileLink(r.name, r.player_id)
+            : r.name;
 
         row.innerHTML = `
             <div class="flex items-center gap-2.5 min-w-0">
                 <span class="font-mono font-bold text-on-surface-variant w-5 shrink-0">#${r.round}</span>
                 <div class="min-w-0">
-                    <div class="font-title font-bold text-white truncate">${r.name}</div>
+                    <div class="font-title font-bold text-white truncate">${teammateNameHtml}</div>
                     ${clubsText ? `<div class="text-[10px] font-mono text-on-surface-variant truncate">${clubsText}</div>` : ''}
                 </div>
             </div>
@@ -1141,9 +1145,22 @@ FootyUI.bootGamePermalink(
         ? roundResults.reduce((acc, r) => acc + r.wrongGuessesCount, 0)
         : undefined;
 
+      const mainNameEl = document.getElementById('main-player-name');
+      const mp = activeGameData && activeGameData.main_player;
+      if (
+        mainNameEl &&
+        mp &&
+        typeof FootyUI !== 'undefined' &&
+        typeof FootyUI.renderPlayerProfileLink === 'function'
+      ) {
+        mainNameEl.innerHTML = FootyUI.renderPlayerProfileLink(mp.name, mp.player_id);
+      }
+
       modal.show({
         ...shareOpts,
         ...(totalWrongGuesses !== undefined ? { wrongGuesses: totalWrongGuesses } : {}),
+        extraPlayerId: mp ? mp.player_id : null,
+        extraPlayerName: mpName,
         streak: stats.streak || 0,
         isRestore: Boolean(isRestore),
         title:

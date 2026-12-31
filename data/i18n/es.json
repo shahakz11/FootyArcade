@@ -1631,6 +1631,7 @@
     "play_next_game": "SIGUIENTE: {game}",
     "played": "Jugadas",
     "played_streak": "Racha Jugada",
+    "player_profile_link_aria": "Ver perfil de {name} en Transfermarkt",
     "png_preview_close": "Cerrar vista previa PNG",
     "png_preview_loading": "Generando tarjeta PNG…",
     "png_preview_open_aria": "Tarjeta PNG Lista: Abrir vista previa",

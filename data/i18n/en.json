@@ -1156,6 +1156,7 @@
     "play_next_game": "PLAY NEXT: {game}",
     "played": "Played",
     "played_streak": "Played Streak",
+    "player_profile_link_aria": "View {name} on Transfermarkt",
     "png_preview_close": "Close PNG preview",
     "png_preview_loading": "Rendering PNG scorecard…",
     "png_preview_open_aria": "PNG Card Ready: Open scorecard preview",
