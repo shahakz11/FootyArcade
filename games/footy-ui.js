@@ -39485,6 +39485,7 @@
   const _rm = (n) => (n?.remove ? n.remove() : n?.parentNode?.removeChild?.(n));
 
   function clearHowToPlayCue(id, g, fromGameplay) {
+    if (fromGameplay && isPassAndPlayActive()) return;
     if (!fromGameplay || FootyConsent.getConsent() !== null) {
       try {
         const ls = g?.localStorage || localStorage;

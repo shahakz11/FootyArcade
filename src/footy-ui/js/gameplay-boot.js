@@ -11,6 +11,7 @@ import { D, isInteractiveControlDisabled, isPassAndPlayActive, trackEvent } from
 const _rm = (n) => (n?.remove ? n.remove() : n?.parentNode?.removeChild?.(n));
 
 export function clearHowToPlayCue(id, g, fromGameplay) {
+  if (fromGameplay && isPassAndPlayActive()) return;
   if (!fromGameplay || FootyConsent.getConsent() !== null) {
     try {
       const ls = g?.localStorage || localStorage;

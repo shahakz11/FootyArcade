@@ -548,6 +548,15 @@ function createDomHarness({
     null,
     'Existing per-game footy_v2_*_htp_seen flag must suppress header cue'
   );
+  // Pass & Play guesses must NOT write footy_v2_arcade_htp_seen to solo localStorage
+  const hPnp = createDomHarness({ pathname: '/games/club_connect.html', lang: 'en' });
+  hPnp.win.FootyPassAndPlay = { isActive: () => true };
+  hPnp.FootyUI.trackGuess({ isCorrect: false, guess: 'Test Player' });
+  assert.strictEqual(
+    hPnp.store.get('footy_v2_arcade_htp_seen'),
+    undefined,
+    'Pass & Play trackGuess must not write footy_v2_arcade_htp_seen to solo localStorage'
+  );
   console.log(
     '✓ Test 3 passed: Header cue clears on first guess/#btn-more and stays cleared across modes'
   );
