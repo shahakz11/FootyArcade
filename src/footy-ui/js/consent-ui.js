@@ -24,53 +24,12 @@ function _syncBannerMetrics(ctx, banner) {
   _setMetrics(heightPx, true);
 }
 
-function _isDialogOpen() {
-  return Boolean(runtimeState._footyDialog?.isOpen?.());
-}
-
 function _clearBannerMetrics(ctx) {
   _setMetrics(0, false);
   if (ctx._resizeHandler && typeof window !== 'undefined') {
     window.removeEventListener?.('resize', ctx._resizeHandler);
     ctx._resizeHandler = null;
   }
-  if (ctx._dialogChangeHandler && typeof window !== 'undefined') {
-    window.removeEventListener?.('footy:dialog-change', ctx._dialogChangeHandler);
-    ctx._dialogChangeHandler = null;
-  }
-  ctx._explicitBannerOpen = false;
-}
-
-function _syncDialogVisibility(ctx, banner) {
-  if (!banner || ctx._hideTimer) return;
-  if (_isDialogOpen()) {
-    if (!ctx._explicitBannerOpen && !banner.classList?.contains?.('hidden')) {
-      banner.classList?.add?.('hidden');
-      banner.setAttribute?.('data-fa-dialog-hidden', '1');
-      _setMetrics(0, false);
-    }
-    return;
-  }
-  ctx._explicitBannerOpen = false;
-  if (banner.getAttribute?.('data-fa-dialog-hidden') === '1') {
-    banner.removeAttribute?.('data-fa-dialog-hidden');
-    if (ctx.getConsent?.() === null) {
-      banner.classList?.remove?.('hidden');
-      _syncBannerMetrics(ctx, banner);
-    }
-  }
-}
-
-function _bindDialogSync(ctx) {
-  if (typeof window === 'undefined' || !window.addEventListener) return;
-  if (ctx._dialogChangeHandler) {
-    window.removeEventListener?.('footy:dialog-change', ctx._dialogChangeHandler);
-  }
-  ctx._dialogChangeHandler = () => {
-    const liveBanner = $id(BANNER_ID);
-    if (liveBanner) _syncDialogVisibility(ctx, liveBanner);
-  };
-  window.addEventListener('footy:dialog-change', ctx._dialogChangeHandler);
 }
 
 function _focusNoScroll(el) {
@@ -89,28 +48,153 @@ function _focusAndScrollBanner(banner, opts) {
   if (target?.focus) _focusNoScroll(target);
 }
 
-export function showConsentBanner(ctx, options = {}) {
-  const opts = options || {};
-  const isExplicit = Boolean(opts.focus);
+function _findDeferredCssLink() {
+  if (typeof document === 'undefined' || !document.querySelector) return null;
+  const el = document.querySelector(
+    'link[rel="stylesheet"][href*="footy-ui-deferred"], link[rel="stylesheet"][href*="footy-lobby-deferred"]'
+  );
+  if (!el) return null;
+  const href = String(el.href || el.getAttribute?.('href') || '');
+  if (href && !/footy-(?:ui|lobby)-deferred/.test(href)) return null;
+  if (!href && !el.getAttribute?.('media') && !('media' in el)) return null;
+  return el;
+}
+
+function _isDeferredCssReady(link) {
+  if (!link) return true;
+  const media = String(link.media || link.getAttribute?.('media') || '')
+    .trim()
+    .toLowerCase();
+  if (media && media !== 'all' && media !== 'screen') return false;
+  return Boolean(link.sheet);
+}
+
+function _applyEmergencyInlineStyles(banner) {
+  if (!banner?.style) return;
+  banner.style.position = 'fixed';
+  banner.style.inset = 'auto 0 0';
+  banner.style.zIndex = '40';
+  banner.style.width = '100%';
+  banner.style.background = 'var(--fa-surface-elevated-bg, #ffffff)';
+  banner.style.padding = '8px 12px';
+  banner.style.boxSizing = 'border-box';
+}
+
+function _ensureGameplayInputClear(ctx, banner) {
+  if (
+    !banner ||
+    banner.hidden ||
+    banner.classList?.contains?.('hidden') ||
+    ctx?._isDialogOpen?.() ||
+    typeof document === 'undefined' ||
+    typeof window === 'undefined' ||
+    typeof window.scrollBy !== 'function' ||
+    !(window.innerHeight > 0)
+  ) {
+    return;
+  }
+  const bannerRect = banner.getBoundingClientRect?.();
+  if (!bannerRect || !(bannerRect.height > 0)) return;
+  const restingHeight = Math.max(bannerRect.height, banner.offsetHeight || 0);
+  const bannerTop = Math.min(bannerRect.top, window.innerHeight - restingHeight);
+  const targets = [$id('guess-input'), $id('submit-btn')].filter(Boolean);
+  if (targets.length === 0) return;
+
+  let maxBottom = -Infinity;
+  let minTop = Infinity;
+  for (const el of targets) {
+    const r = el.getBoundingClientRect?.();
+    if (!r || !(r.height > 0) || r.bottom <= 0 || r.top >= window.innerHeight) continue;
+    if (r.bottom > maxBottom) maxBottom = r.bottom;
+    if (r.top < minTop) minTop = r.top;
+  }
+  if (maxBottom <= bannerTop) return;
+
+  const needed = Math.ceil(maxBottom - bannerTop + 12);
+  const maxSafe = Math.max(0, Math.floor(minTop - 76));
+  const delta = Math.min(needed, maxSafe);
+  if (delta <= 0) return;
+  try {
+    window.scrollBy({ top: delta, left: 0, behavior: 'instant' });
+  } catch (_) {
+    window.scrollBy(0, delta);
+  }
+}
+
+function _waitForDeferredCss(ctx, link, opts) {
+  ctx._cssWaitCleanup?.();
+  let settled = false;
+  let pollTimer = null;
+  const hasTimers = typeof setTimeout === 'function' && typeof clearTimeout === 'function';
+  const cleanup = () => {
+    settled = true;
+    if (pollTimer && hasTimers) {
+      clearTimeout(pollTimer);
+      pollTimer = null;
+    }
+    link.removeEventListener?.('load', onLoad);
+    link.removeEventListener?.('error', onError);
+    if (ctx._cssWaitCleanup === cleanup) ctx._cssWaitCleanup = null;
+  };
+  const tryMount = (fallbackInline = false) => {
+    if (settled) return;
+    cleanup();
+    if (!opts.force && ctx.getConsent?.()) return;
+    if (!opts.force && ctx._isDialogOpen?.()) {
+      ctx._deferredShow = opts;
+      return;
+    }
+    _mountConsentBanner(ctx, opts, fallbackInline);
+  };
+  const onLoad = () => {
+    if (_isDeferredCssReady(link)) {
+      tryMount(false);
+    } else if (link.sheet && hasTimers) {
+      // onload="this.media='all'" may run right after this listener
+      setTimeout(() => {
+        if (_isDeferredCssReady(link) || link.sheet) tryMount(false);
+      }, 0);
+    }
+  };
+  const onError = () => {
+    if (opts.force) tryMount(true);
+    else cleanup();
+  };
+  ctx._cssWaitCleanup = cleanup;
+  link.addEventListener?.('load', onLoad, { once: true });
+  link.addEventListener?.('error', onError, { once: true });
+  if (hasTimers) {
+    const poll = (attempt = 0) => {
+      if (settled) return;
+      if (_isDeferredCssReady(link)) {
+        tryMount(false);
+        return;
+      }
+      if (attempt >= 25) {
+        if (opts.force) tryMount(true);
+        else cleanup();
+        return;
+      }
+      pollTimer = setTimeout(() => poll(attempt + 1), 100);
+    };
+    pollTimer = setTimeout(() => poll(0), 50);
+  }
+}
+
+function _mountConsentBanner(ctx, opts, fallbackInline = false) {
   const existing = $id(BANNER_ID);
   if (existing) {
     if (ctx._hideTimer) {
       clearTimeout(ctx._hideTimer);
       ctx._hideTimer = null;
     }
-    if (isExplicit) {
-      ctx._explicitBannerOpen = true;
-      existing.removeAttribute?.('data-fa-dialog-hidden');
-      existing.classList?.remove?.('hidden');
-    }
+    existing.hidden = false;
+    existing.removeAttribute?.('hidden');
+    existing.classList?.remove?.('hidden', 'fa-consent-deferred');
     existing.style.opacity = '';
     existing.style.transform = '';
-    _bindDialogSync(ctx);
-    if (!isExplicit && _isDialogOpen()) {
-      _syncDialogVisibility(ctx, existing);
-      return;
-    }
     _syncBannerMetrics(ctx, existing);
+    _ensureGameplayInputClear(ctx, existing);
     _focusAndScrollBanner(existing, opts);
     return;
   }
@@ -120,6 +204,7 @@ export function showConsentBanner(ctx, options = {}) {
   banner.className = 'fa-consent-banner';
   banner.setAttribute('role', 'region');
   banner.setAttribute('aria-labelledby', 'fa-consent-title');
+  if (fallbackInline) _applyEmergencyInlineStyles(banner);
 
   const prefix = getLocalePrefix();
   const link = (p, label) =>
@@ -130,33 +215,34 @@ export function showConsentBanner(ctx, options = {}) {
   banner.innerHTML =
     `<div class="fa-consent-content"><h2 id="fa-consent-title" tabindex="-1" class="sr-only">${uiT('cookie_consent_title', 'COOKIE PREFERENCES')}</h2>` +
     `<div class="fa-consent-copy">${faIconSvg(ICON_COOKIE, 20, 'text-accent fa-consent-icon select-none shrink-0')}` +
-    `<p class="fa-consent-text">${uiT('cookie_consent_msg', '')} ${link('privacy', uiT('cookie_privacy_link', 'Privacy'))} ` +
+    `<p class="fa-consent-text">${uiT('cookie_consent_msg', '')} <span class="fa-consent-links">${link('privacy', uiT('cookie_privacy_link', 'Privacy'))} ` +
     `<span class="text-white/30" aria-hidden="true">&middot;</span> ` +
-    `${link('terms', uiT('cookie_terms_link', 'Terms'))}</p></div>` +
+    `${link('terms', uiT('cookie_terms_link', 'Terms'))}</span></p></div>` +
     `<div class="fa-consent-actions"><button id="fa-consent-decline" type="button" class="${btnCls} bg-surface-container-high border border-white/10 hover:border-white/20 text-on-surface-variant hover:text-white">${uiT('cookie_consent_decline', 'DECLINE')}</button>` +
     `<button id="fa-consent-accept" type="button" class="${btnCls} bg-accent text-black hover:brightness-110 active:scale-95 shadow-lg shadow-accent/20">${uiT('cookie_consent_accept', 'ACCEPT')}</button></div></div>`;
 
-  if (isExplicit) ctx._explicitBannerOpen = true;
   document.body?.appendChild?.(banner);
-  _bindDialogSync(ctx);
 
-  const deferForDialog = !isExplicit && _isDialogOpen();
-  if (deferForDialog) {
-    _syncDialogVisibility(ctx, banner);
-  } else {
-    _syncBannerMetrics(ctx, banner);
-  }
+  _syncBannerMetrics(ctx, banner);
+  _ensureGameplayInputClear(ctx, banner);
   const syncLive = () => {
     const liveBanner = $id(BANNER_ID);
-    if (liveBanner && !liveBanner.classList?.contains?.('hidden')) {
+    if (liveBanner && !liveBanner.hidden && !liveBanner.classList?.contains?.('hidden')) {
       _syncBannerMetrics(ctx, liveBanner);
+      _ensureGameplayInputClear(ctx, liveBanner);
     }
   };
   banner.addEventListener?.(
     'animationend',
     () => {
-      if (!ctx._hideTimer && $id(BANNER_ID) === banner && !banner.classList?.contains?.('hidden')) {
+      if (
+        !ctx._hideTimer &&
+        $id(BANNER_ID) === banner &&
+        !banner.hidden &&
+        !banner.classList?.contains?.('hidden')
+      ) {
         _syncBannerMetrics(ctx, banner);
+        _ensureGameplayInputClear(ctx, banner);
       }
     },
     { once: true }
@@ -171,13 +257,78 @@ export function showConsentBanner(ctx, options = {}) {
   $id('fa-consent-accept')?.addEventListener('click', () => ctx.setConsent('granted'));
   $id('fa-consent-decline')?.addEventListener('click', () => ctx.setConsent('denied'));
 
-  if (!deferForDialog) _focusAndScrollBanner(banner, opts);
+  _focusAndScrollBanner(banner, opts);
+}
+
+export function showConsentBanner(ctx, options = {}) {
+  const opts = options || {};
+  if (!opts.force && ctx?._isDialogOpen?.()) {
+    ctx._deferredShow = opts;
+    suspendConsentBanner(ctx);
+    return;
+  }
+
+  const deferredLink = _findDeferredCssLink();
+  if (deferredLink && !_isDeferredCssReady(deferredLink)) {
+    _waitForDeferredCss(ctx, deferredLink, opts);
+    return;
+  }
+
+  _mountConsentBanner(ctx, opts, false);
+}
+
+export function suspendConsentBanner(ctx) {
+  const el = $id(BANNER_ID);
+  if (!el || el.classList?.contains?.('fa-consent-deferred')) return false;
+  if (ctx._hideTimer) {
+    clearTimeout(ctx._hideTimer);
+    ctx._hideTimer = null;
+  }
+  el.hidden = true;
+  el.setAttribute?.('hidden', '');
+  el.classList?.add?.('hidden', 'fa-consent-deferred');
+  _clearBannerMetrics(ctx);
+  return true;
+}
+
+export function resumeConsentBanner(ctx) {
+  const el = $id(BANNER_ID);
+  if (!el || !el.classList?.contains?.('fa-consent-deferred')) return false;
+  if (ctx?._isDialogOpen?.() || ctx?.getConsent?.()) return false;
+  el.hidden = false;
+  el.removeAttribute?.('hidden');
+  el.classList?.remove?.('hidden', 'fa-consent-deferred');
+  el.style.opacity = '';
+  el.style.transform = '';
+  _syncBannerMetrics(ctx, el);
+  _ensureGameplayInputClear(ctx, el);
+  if (typeof window !== 'undefined' && !ctx._resizeHandler) {
+    const syncLive = () => {
+      const liveBanner = $id(BANNER_ID);
+      if (liveBanner && !liveBanner.hidden && !liveBanner.classList?.contains?.('hidden')) {
+        _syncBannerMetrics(ctx, liveBanner);
+      }
+    };
+    ctx._resizeHandler = syncLive;
+    window.addEventListener?.('resize', syncLive);
+  }
+  return true;
+}
+
+export function cleanupSuspendedBanner(ctx) {
+  const el = $id(BANNER_ID);
+  if (!el || !el.classList?.contains?.('fa-consent-deferred')) return false;
+  _clearBannerMetrics(ctx);
+  el.remove?.();
+  return true;
 }
 
 export function hideConsentBanner(ctx) {
   const el = $id(BANNER_ID);
   const triggerEl = ctx._lastTriggerEl;
   ctx._lastTriggerEl = null;
+  ctx._cssWaitCleanup?.();
+  ctx._cssWaitCleanup = null;
   _clearBannerMetrics(ctx);
 
   if (el) {
@@ -215,6 +366,9 @@ export function hideConsentBanner(ctx) {
 export const consentUi = {
   showBanner: showConsentBanner,
   hideBanner: hideConsentBanner,
+  suspendBanner: suspendConsentBanner,
+  resumeBanner: resumeConsentBanner,
+  cleanupSuspendedBanner,
 };
 
 runtimeState._consentUi = consentUi;

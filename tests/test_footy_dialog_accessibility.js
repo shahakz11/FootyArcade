@@ -327,6 +327,22 @@ function createHarness(lang = 'en') {
     'Toast container must not be hidden/inert'
   );
 
+  // Cookie consent banner must NOT be exempted from background inert/aria-hidden
+  const consentBanner = h.createMockElement('fa-cookie-consent-banner', 'div');
+  h.body.appendChild(consentBanner);
+  h.FootyUI.FootyDialog.open(h.resultModal);
+  assert.strictEqual(
+    consentBanner.getAttribute('aria-hidden'),
+    'true',
+    '#fa-cookie-consent-banner must be hidden/inert while a modal dialog is open'
+  );
+  h.FootyUI.FootyDialog.close(h.resultModal);
+  assert.strictEqual(
+    consentBanner.getAttribute('aria-hidden'),
+    'true',
+    '#fa-cookie-consent-banner remains hidden/inert while underlying HTP modal is still open'
+  );
+
   // Shift+Tab on first focusable wraps to last
   let prevented = false;
   h.doc._dispatch('keydown', {
