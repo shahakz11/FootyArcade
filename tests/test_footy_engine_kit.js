@@ -143,16 +143,23 @@ function makeButton() {
   );
 }
 
-// 3. bindGiveUpButton: uses FootyI18n.t for EN and ES without hardcoded ternaries
-for (const lang of ['en', 'es']) {
+// 3. bindGiveUpButton: uses FootyI18n.t for EN, ES, and PT with streak context, rescue hint, and mode switch
+for (const lang of ['en', 'es', 'pt']) {
   const btn = makeButton();
   let confirmOpts = null;
   let gaveUp = false;
   let isGameOver = false;
+  let hintTriggered = 0;
+  const trackedEvents = [];
   const { kit } = loadKit({
     lang,
     location: {
-      pathname: lang === 'es' ? '/es/games/anyone_but.html' : '/games/anyone_but.html',
+      pathname:
+        lang === 'es'
+          ? '/es/games/top_transfers.html'
+          : lang === 'pt'
+            ? '/pt/games/top_transfers.html'
+            : '/games/top_transfers.html',
       search: '',
     },
     loadRealI18n: true,
@@ -160,27 +167,85 @@ for (const lang of ['en', 'es']) {
     FootyUI: {
       confirm(opts) {
         confirmOpts = opts;
-        opts.onConfirm();
+      },
+      trackEvent(name, params) {
+        trackedEvents.push({ name, params });
+      },
+      FootyDailyProgress: {
+        getSnapshot() {
+          return {
+            games: [
+              { id: 'top_transfers', title: 'Top Transfers', isCompleted: false },
+              { id: 'more_or_less', title: 'More or Less', isCompleted: false },
+              { id: 'played_with', title: 'Played With', isCompleted: false },
+            ],
+            nextGame: { id: 'played_with', title: 'Played With', isCompleted: false },
+          };
+        },
+        resolveGameUrl(target, opts) {
+          const prefix = opts.lang === 'es' ? '/es' : opts.lang === 'pt' ? '/pt' : '';
+          return `${prefix}/games/${target.id}.html`;
+        },
       },
     },
   });
   kit.bindGiveUpButton({
     buttonId: 'give-up-btn',
+    gameId: 'top_transfers',
+    storage: { getStats: () => ({ streak: 4, bestStreak: 6 }) },
+    getScore: () => 2,
+    getHintAction: () => () => {
+      hintTriggered += 1;
+    },
     isGameOver: () => isGameOver,
     onConfirm: () => {
       gaveUp = true;
     },
   });
   btn.click();
-  assert.strictEqual(gaveUp, true);
   assert.ok(confirmOpts && confirmOpts.title && confirmOpts.message);
+  assert.ok(confirmOpts.streakNote && confirmOpts.streakNote.tone === 'safe');
+  assert.ok(
+    confirmOpts.streakNote.text.includes('4'),
+    `${lang}: streakNote should include streak count`
+  );
+  assert.ok(confirmOpts.rescueAction && typeof confirmOpts.rescueAction.onClick === 'function');
+  assert.ok(
+    confirmOpts.switchModeAction &&
+      confirmOpts.switchModeAction.href.endsWith('/games/more_or_less.html')
+  );
   if (lang === 'es') {
     assert.strictEqual(confirmOpts.title, '¿RENDIRSE?');
     assert.strictEqual(confirmOpts.confirmText, 'RENDIRSE');
+    assert.strictEqual(confirmOpts.rescueAction.label, 'USAR UNA PISTA');
+  } else if (lang === 'pt') {
+    assert.strictEqual(confirmOpts.title, 'DESISTIR?');
+    assert.strictEqual(confirmOpts.confirmText, 'DESISTIR');
+    assert.strictEqual(confirmOpts.rescueAction.label, 'USAR UMA DICA');
   } else {
     assert.strictEqual(confirmOpts.title, 'GIVE UP?');
     assert.strictEqual(confirmOpts.confirmText, 'GIVE UP');
+    assert.strictEqual(confirmOpts.rescueAction.label, 'USE A HINT INSTEAD');
   }
+
+  // Hint rescue triggers hint without calling onConfirm and emits analytics
+  confirmOpts.rescueAction.onClick();
+  assert.strictEqual(hintTriggered, 1);
+  assert.strictEqual(gaveUp, false);
+  assert.strictEqual(trackedEvents[0].name, 'give_up_rescue_hint');
+  assert.strictEqual(trackedEvents[0].params.from_game, 'top_transfers');
+  assert.strictEqual(trackedEvents[0].params.streak, 4);
+
+  // Mode switch emits beacon analytics without calling onConfirm
+  confirmOpts.switchModeAction.onClick();
+  assert.strictEqual(gaveUp, false);
+  assert.strictEqual(trackedEvents[1].name, 'give_up_rescue_switch');
+  assert.strictEqual(trackedEvents[1].params.to_game, 'more_or_less');
+  assert.strictEqual(trackedEvents[1].params.useBeacon, true);
+
+  // Confirming Give Up still invokes onConfirm
+  confirmOpts.onConfirm();
+  assert.strictEqual(gaveUp, true);
 
   // No-op when game is already over
   gaveUp = false;
@@ -189,6 +254,63 @@ for (const lang of ['en', 'es']) {
   btn.click();
   assert.strictEqual(gaveUp, false);
   assert.strictEqual(confirmOpts, null);
+}
+
+// 3b. bindGiveUpButton: zero progress warns about loss; Pass & Play and Archive hide solo streak/switch
+{
+  const btn = makeButton();
+  let confirmOpts = null;
+  let pnpActive = false;
+  let isBit = false;
+  const { kit } = loadKit({
+    lang: 'en',
+    location: { pathname: '/games/top_transfers.html', search: '' },
+    loadRealI18n: true,
+    elements: { 'give-up-btn': btn },
+    globals: {
+      FootyPassAndPlay: { isActive: () => pnpActive },
+    },
+    FootyUI: {
+      confirm(opts) {
+        confirmOpts = opts;
+      },
+      FootyDailyProgress: {
+        getSnapshot: () => ({
+          games: [{ id: 'more_or_less', title: 'More or Less', isCompleted: false }],
+        }),
+        resolveGameUrl: (t) => `${t.id}.html`,
+      },
+    },
+  });
+  kit.bindGiveUpButton({
+    buttonId: 'give-up-btn',
+    gameId: 'top_transfers',
+    isBackInTime: () => isBit,
+    storage: { getStats: () => ({ streak: 3 }) },
+    getScore: () => 0,
+    onConfirm: () => {},
+  });
+
+  // Zero progress with active streak warns about resetting streak
+  btn.click();
+  assert.strictEqual(confirmOpts.streakNote.tone, 'warn');
+  assert.ok(confirmOpts.streakNote.text.includes('3'));
+  assert.ok(confirmOpts.switchModeAction);
+
+  // Pass & Play hides solo streak note and mode switch
+  pnpActive = true;
+  confirmOpts = null;
+  btn.click();
+  assert.strictEqual(confirmOpts.streakNote, undefined);
+  assert.strictEqual(confirmOpts.switchModeAction, undefined);
+
+  // Archive (Back-in-Time) hides solo streak note and mode switch
+  pnpActive = false;
+  isBit = true;
+  confirmOpts = null;
+  btn.click();
+  assert.strictEqual(confirmOpts.streakNote, undefined);
+  assert.strictEqual(confirmOpts.switchModeAction, undefined);
 }
 
 // 4. bindGuessEnter: explicit modes preserve exact autocomplete & preventDefault semantics

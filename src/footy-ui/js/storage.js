@@ -529,8 +529,8 @@ export function FootyStorage(gameId, opts) {
           ? isConsecutiveDay
             ? d.streak + 1
             : 1
-          : resolvedOutcome === 'partial' && isConsecutiveDay
-            ? d.streak
+          : resolvedOutcome === 'partial'
+            ? (isConsecutiveDay && d.streak) || 1
             : 0;
         d.bestStreak = Math.max(d.bestStreak, d.streak);
         d.lastPlayedDate = recordDate;

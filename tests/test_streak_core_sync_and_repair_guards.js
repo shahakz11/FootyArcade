@@ -800,7 +800,7 @@ async function run() {
       'partial',
       { puzzleDate: today }
     );
-    assert.strictEqual(todayPartial.streak, 0);
+    assert.strictEqual(todayPartial.streak, 1);
     globalThis.location.pathname = '/archive/top_transfers_d1.html';
     const afterTodayPartial = new FootyStorage('top_transfers').recordResult(
       9,
@@ -1465,6 +1465,120 @@ async function run() {
       cwd: ROOT,
       stdio: 'pipe',
     });
+  });
+
+  test('Partial outcome preserves active streak on consecutive and protected days and starts at 1 from 0', () => {
+    // Consecutive day partial preserves active streak (5 -> 5)
+    resetEnv('/games/top_transfers.html', {
+      footy_v2_top_transfers: {
+        played: 5,
+        won: 5,
+        streak: 5,
+        bestStreak: 5,
+        lastPlayedDate: d1,
+        lastPuzzleNum: 9,
+        history: {
+          9: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d1 },
+        },
+      },
+    });
+    const consecRes = new FootyStorage('top_transfers').recordResult(
+      10,
+      false,
+      2,
+      10,
+      false,
+      'partial',
+      {
+        puzzleDate: today,
+      }
+    );
+    assert.strictEqual(consecRes.streak, 5, 'Consecutive partial must preserve active streak');
+    assert.strictEqual(consecRes.bestStreak, 5);
+
+    // Protected day (dayDiff === 2 with freeze covering yesterday) preserves active streak (4 -> 4)
+    resetEnv('/games/top_transfers.html', {
+      footy_v2_top_transfers: {
+        played: 4,
+        won: 4,
+        streak: 4,
+        bestStreak: 4,
+        lastPlayedDate: d2,
+        lastPuzzleNum: 8,
+        history: {
+          8: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d2 },
+        },
+      },
+      footy_v2_arcade_streak: {
+        version: 1,
+        current: 4,
+        best: 4,
+        freezes: 1,
+        lastPlayedDate: d2,
+        lastEarnedAtStreak: 0,
+        frozenDates: [],
+        repairedDates: [],
+      },
+    });
+    const protectedRes = new FootyStorage('top_transfers').recordResult(
+      10,
+      false,
+      1,
+      10,
+      false,
+      'partial',
+      {
+        puzzleDate: today,
+      }
+    );
+    assert.strictEqual(protectedRes.streak, 4, 'Protected-day partial must preserve active streak');
+
+    // Consecutive day after loss (streak === 0) starts new streak at 1
+    resetEnv('/games/top_transfers.html', {
+      footy_v2_top_transfers: {
+        played: 2,
+        won: 1,
+        streak: 0,
+        bestStreak: 1,
+        lastPlayedDate: d1,
+        lastPuzzleNum: 9,
+        history: {
+          9: { won: false, outcome: 'loss', score: 0, maxScore: 10, date: d1 },
+        },
+      },
+    });
+    const fromZeroConsec = new FootyStorage('top_transfers').recordResult(
+      10,
+      false,
+      1,
+      10,
+      false,
+      'partial',
+      {
+        puzzleDate: today,
+      }
+    );
+    assert.strictEqual(
+      fromZeroConsec.streak,
+      1,
+      'Partial from 0 streak on consecutive day must set streak to 1'
+    );
+
+    // First-ever play with partial starts streak at 1
+    resetEnv('/games/top_transfers.html', {});
+    const freshPartial = new FootyStorage('top_transfers').recordResult(
+      10,
+      false,
+      1,
+      10,
+      false,
+      'partial',
+      {
+        puzzleDate: today,
+      }
+    );
+    assert.strictEqual(freshPartial.streak, 1, 'First-ever partial play must set streak to 1');
+    assert.strictEqual(freshPartial.bestStreak, 1);
   });
 
   assert.ok(lazyLoadCount >= 1, 'Lazy milestone hook should still attempt modal load on live play');

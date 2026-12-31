@@ -1391,7 +1391,7 @@ FootyUI.bootGamePermalink(
       const score = stepRecords.filter((r) => r && r.won).length;
       const total = activeGameData.total_steps;
       const isFullWin = score === total;
-      const isPartial = !isFullWin && score >= total / 2;
+      const isPartial = !isFullWin && score > 0;
       const outcome = isFullWin ? 'win' : isPartial ? 'partial' : 'loss';
       const stats = storage.getStats();
       const customEmojiGrid = generateEmojiGrid(isFullWin, score, total);
@@ -1515,7 +1515,7 @@ FootyUI.bootGamePermalink(
       const score = stepRecords.filter((r) => r && r.won).length;
       const total = activeGameData.total_steps;
       const isFullWin = won && score === total;
-      const isPartial = !isFullWin && score >= total / 2;
+      const isPartial = !isFullWin && score > 0;
       const outcome = isFullWin ? 'win' : isPartial ? 'partial' : 'loss';
       const livesLeft = livesCtrl ? livesCtrl.get() : 0;
       const resolvedReason =

@@ -7815,8 +7815,8 @@
             ? isConsecutiveDay
               ? d.streak + 1
               : 1
-            : resolvedOutcome === 'partial' && isConsecutiveDay
-              ? d.streak
+            : resolvedOutcome === 'partial'
+              ? (isConsecutiveDay && d.streak) || 1
               : 0;
           d.bestStreak = Math.max(d.bestStreak, d.streak);
           d.lastPlayedDate = recordDate;
@@ -39511,10 +39511,47 @@
     const card = $el('div');
     card.className = 'fa-confirm-card';
 
+    const rawNote = opts.streakNote;
+    const noteText =
+      typeof rawNote === 'string'
+        ? rawNote.trim()
+        : rawNote && typeof rawNote.text === 'string'
+          ? rawNote.text.trim()
+          : '';
+    const noteTone =
+      rawNote && typeof rawNote === 'object' && (rawNote.tone === 'safe' || rawNote.tone === 'warn')
+        ? rawNote.tone
+        : 'neutral';
+    const rescue =
+      opts.rescueAction && typeof opts.rescueAction.label === 'string' ? opts.rescueAction : null;
+    const switchAct =
+      opts.switchModeAction && typeof opts.switchModeAction.label === 'string'
+        ? opts.switchModeAction
+        : null;
+    const hasExtras = Boolean(noteText || rescue || switchAct);
+
+    const streakNoteHtml = noteText
+      ? `<p id="fa-confirm-streak-note" class="fa-confirm-streak-note fa-confirm-streak-note--${noteTone}" data-tone="${noteTone}">${escapeStatsHtml(noteText)}</p>`
+      : '';
+    const rescueBtnHtml = rescue
+      ? `<button id="fa-confirm-rescue" type="button" class="fa-confirm-rescue-btn">${escapeStatsHtml(rescue.label)}</button>`
+      : '';
+    const switchBtnHtml = switchAct
+      ? switchAct.href
+        ? `<a id="fa-confirm-switch" href="${escapeStatsHtml(switchAct.href)}" class="fa-confirm-switch-btn">${escapeStatsHtml(switchAct.label)}</a>`
+        : `<button id="fa-confirm-switch" type="button" class="fa-confirm-switch-btn">${escapeStatsHtml(switchAct.label)}</button>`
+      : '';
+    const rescueStackHtml =
+      rescueBtnHtml || switchBtnHtml
+        ? `<div class="fa-confirm-rescue-stack">${rescueBtnHtml}${switchBtnHtml}</div>`
+        : '';
+
     card.innerHTML = `
           <h2 id="fa-confirm-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${opts.title}</h2>
-          <p class="text-on-surface-variant text-sm mb-6">${opts.message}</p>
-          <div class="flex gap-3 justify-center">
+          <p class="text-on-surface-variant text-sm ${hasExtras ? 'mb-4' : 'mb-6'}">${opts.message}</p>
+          ${streakNoteHtml}
+          ${rescueStackHtml}
+          <div class="fa-confirm-actions flex gap-3 justify-center">
               <button id="fa-confirm-cancel" type="button" class="flex-1 py-2.5 bg-surface-container-high border border-white/10 text-white font-headline text-md uppercase italic rounded-xl hover:bg-surface-container-highest transition-all">
                   ${opts.cancelText || defaultCancel}
               </button>
@@ -39538,8 +39575,17 @@
 
     const okBtn = card.querySelector('#fa-confirm-ok') || $id('fa-confirm-ok');
     const cancelBtn = card.querySelector('#fa-confirm-cancel') || $id('fa-confirm-cancel');
+    const rescueBtn = rescue ? card.querySelector('#fa-confirm-rescue') : null;
+    const switchBtn = switchAct ? card.querySelector('#fa-confirm-switch') : null;
     if (okBtn) okBtn.onclick = () => close(opts.onConfirm);
     if (cancelBtn) cancelBtn.onclick = () => close(opts.onCancel);
+    if (rescueBtn) rescueBtn.onclick = () => close(rescue.onClick);
+    if (switchBtn) {
+      switchBtn.onclick = () => {
+        if (typeof switchAct.onClick === 'function') switchAct.onClick();
+        close();
+      };
+    }
 
     FootyDialog.open(backdrop, {
       labelledBy: 'fa-confirm-title',

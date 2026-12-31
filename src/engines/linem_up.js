@@ -319,8 +319,7 @@ FootyUI.bootGamePermalink(
           stored && typeof stored.score === 'number' ? stored.score : foundPlayerIds.size;
         const maxScore = (stored && stored.maxScore) || puzzleData.total_missing || 6;
         const won = stored ? Boolean(stored.won) : score >= maxScore;
-        const isPartial =
-          !won && ((stored && stored.outcome === 'partial') || score >= Math.ceil(maxScore / 2));
+        const isPartial = !won && ((stored && stored.outcome === 'partial') || score > 0);
         const outcome = won ? 'win' : isPartial ? 'partial' : 'loss';
         showResultModal(won, outcome, true, score, lastGameWasSurrender);
       });
@@ -1511,7 +1510,7 @@ FootyUI.bootGamePermalink(
       const score = foundPlayerIds.size;
       const maxScore = puzzleData.total_missing || 6;
       const isFullWin = won || score >= maxScore;
-      const isPartial = !isFullWin && score >= Math.ceil(maxScore / 2);
+      const isPartial = !isFullWin && score > 0;
       const finalOutcome = isFullWin ? 'win' : isPartial ? 'partial' : 'loss';
 
       const pnpActive = FootyEngineKit.isPassAndPlayActive();

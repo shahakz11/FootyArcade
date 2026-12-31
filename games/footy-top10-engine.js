@@ -1157,7 +1157,7 @@
 
       const total = items.length;
       const isFullWin = score >= total;
-      const isPartial = !isFullWin && score >= total / 2;
+      const isPartial = !isFullWin && score > 0;
       const outcome = isFullWin ? 'win' : isPartial ? 'partial' : 'loss';
 
       if (!isFullWin && guessHistory.length === 0) {
@@ -1348,6 +1348,18 @@
       $('submit-btn').addEventListener('click', submitGuess);
       kit.bindGuessEnter({ mode: 'submit-when-hidden', onSubmit: submitGuess });
       kit.bindGiveUpButton({
+        gameId: GAME_ID,
+        storage,
+        isBackInTime,
+        getScore: () => score,
+        getHintAction: () => {
+          const items = getItems();
+          const idx = items.findIndex((item, i) => {
+            const k = getItemKey(item, i);
+            return !guessedPlayers.has(k) && !revealedHints.has(k);
+          });
+          return idx >= 0 ? () => revealHint(idx) : null;
+        },
         isGameOver: () => gameOver,
         onConfirm: () => {
           FootyUI.trackGiveUp({

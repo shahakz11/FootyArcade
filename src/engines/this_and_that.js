@@ -405,10 +405,7 @@ FootyUI.bootGamePermalink(
             : !isFullWin && result.outcome === 'loss' && score >= Math.ceil(totalAnswers / 2)
         );
         const isPartial =
-          !isFullWin &&
-          !gameSurrendered &&
-          (result.outcome === 'partial' ||
-            (!result.outcome && score >= Math.ceil(totalAnswers / 2)));
+          !isFullWin && (result.outcome === 'partial' || (!result.outcome && score > 0));
         const outcome = isFullWin ? 'win' : isPartial ? 'partial' : 'loss';
 
         document.getElementById('modal-best').textContent = stats.bestStreak || 0;
@@ -965,7 +962,7 @@ FootyUI.bootGamePermalink(
       // Reopen modal button
       document.getElementById('reopen-modal-btn')?.addEventListener('click', () => {
         const isFullWin = score >= totalAnswers;
-        const isPartial = !isFullWin && !gameSurrendered && score >= Math.ceil(totalAnswers / 2);
+        const isPartial = !isFullWin && score > 0;
         const outcome = isFullWin ? 'win' : isPartial ? 'partial' : 'loss';
         showResultModal(isFullWin, outcome, isPartial, gameSurrendered, null, true);
       });
@@ -1623,7 +1620,7 @@ FootyUI.bootGamePermalink(
 
       // Record result in storage
       const isFullWin = score >= totalAnswers;
-      const isPartial = !isFullWin && !isSurrender && score >= Math.ceil(totalAnswers / 2);
+      const isPartial = !isFullWin && score > 0;
       const outcome = isFullWin ? 'win' : isPartial ? 'partial' : 'loss';
 
       // Save completed state snapshot for replay locking
