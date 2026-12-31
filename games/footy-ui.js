@@ -4436,10 +4436,10 @@
   const getNat = (p) =>
     (p && (p.Nationality || p.nationality || p.country || p.country_of_citizenship)) || '';
   const getPos = (p) => (p && (p.Position || p.position)) || '';
-  const ALL_SUFFIX_RE = /\(\s*all\s*\)$/i;
+  const ALL_SUFFIX_RE = /\s*\(\s*all\s*\)$/i;
   const stripAll = (s) =>
     String(s || '')
-      .replace(/\s*\(\s*all\s*\)$/i, '')
+      .replace(ALL_SUFFIX_RE, '')
       .trim();
 
   function formatPlayerBadge(p) {
@@ -4648,15 +4648,13 @@
         clearBtn.id = clearBtnId;
         clearBtn.innerHTML = faIconSvg(ICON_CLOSE, 16, '', '', 2.2);
         clearBtnParent.appendChild(clearBtn);
-      } else {
-        clearBtn._faOnMouseDown &&
-          clearBtn.removeEventListener?.('mousedown', clearBtn._faOnMouseDown);
-        clearBtn._faOnClick && clearBtn.removeEventListener?.('click', clearBtn._faOnClick);
+      } else if (clearBtn._faClear) {
+        clearBtn.removeEventListener?.('mousedown', clearBtn._faClear[0]);
+        clearBtn.removeEventListener?.('click', clearBtn._faClear[1]);
       }
       clearBtn.type = 'button';
       setAttr(clearBtn, 'type', 'button');
-      clearBtn._faOnMouseDown = handleClearMouseDown;
-      clearBtn._faOnClick = handleClearClick;
+      clearBtn._faClear = [handleClearMouseDown, handleClearClick];
       clearBtn.addEventListener('mousedown', handleClearMouseDown);
       clearBtn.addEventListener('click', handleClearClick);
       input.classList.add('fa-has-clear-btn');
@@ -4723,7 +4721,7 @@
     const docScrollH = () => document.documentElement?.scrollHeight || 0;
 
     function ensureInputVisible() {
-      if (!window?.scrollBy || !input.getBoundingClientRect) return;
+      if (!win?.scrollBy || !input.getBoundingClientRect) return;
       const [ih, vv, vvH, kb] = readVv();
       if (vvH <= 0) return;
 
@@ -4737,11 +4735,11 @@
       const maxByTop = Math.max(0, r.top - (vvTop + (vvH >= 220 ? 56 : 16)));
       const scrollH = docScrollH();
       const viewH = ih > 0 ? Math.min(ih, vvH) : vvH;
-      const maxByDoc = scrollH > 0 ? Math.max(0, scrollH - (window.scrollY || 0) - viewH) : needed;
+      const maxByDoc = scrollH > 0 ? Math.max(0, scrollH - (win.scrollY || 0) - viewH) : needed;
       const dy = Math.round(Math.min(needed, maxByTop, maxByDoc));
       if (dy <= 8) return;
 
-      window.scrollBy({ top: dy, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+      win.scrollBy({ top: dy, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
       if (kb) allowAutoScroll = false;
     }
 
@@ -4754,7 +4752,7 @@
       const r = input.getBoundingClientRect();
       const spaceBelow = (vv?.offsetTop || 0) + vvH - r.bottom - 16;
       const scrollH = docScrollH();
-      const docBelow = scrollH > 0 ? scrollH - ((window.scrollY || 0) + r.bottom) - 16 : spaceBelow;
+      const docBelow = scrollH > 0 ? scrollH - ((win?.scrollY || 0) + r.bottom) - 16 : spaceBelow;
       const st = list.style;
       const setStyle = (prop, val) => {
         if (st[prop] !== val) st[prop] = val;
@@ -4767,7 +4765,7 @@
       if (op?.getBoundingClientRect && rc?.getBoundingClientRect) {
         const pr = op.getBoundingClientRect();
         const rr = rc.getBoundingClientRect();
-        const vw = vv?.width > 0 ? vv.width : window.innerWidth || 0;
+        const vw = vv?.width > 0 ? vv.width : win?.innerWidth || 0;
         const expand =
           rr.width > pr.width + 20 &&
           Math.abs(rr.height - pr.height) <= 24 &&
@@ -4958,7 +4956,7 @@
 
         ci() {
           if (idleHandle === null) return;
-          if (idleUsesRic && window.cancelIdleCallback) window.cancelIdleCallback(idleHandle);
+          if (idleUsesRic && win?.cancelIdleCallback) win.cancelIdleCallback(idleHandle);
           else clearTimeout(idleHandle);
           idleHandle = null;
         },
@@ -4970,9 +4968,9 @@
 
         si() {
           if (cancelled || pool.d || idleHandle !== null) return;
-          if (window.requestIdleCallback) {
+          if (win?.requestIdleCallback) {
             idleUsesRic = true;
-            idleHandle = window.requestIdleCallback(indexChunk, { timeout: 200 });
+            idleHandle = win.requestIdleCallback(indexChunk, { timeout: 200 });
           } else {
             idleUsesRic = false;
             const t = setTimeout(indexChunk, 16);
@@ -5619,7 +5617,6 @@
       },
       reset: () => {
         clearTimeout(debounceTimer);
-        clearTimeout(loadingTimer);
         ++requestSeq;
         input.value = '';
         selectedItem = null;
@@ -5862,8 +5859,7 @@
       if (clearBtn) {
         clearBtn.removeEventListener?.('mousedown', handleClearMouseDown);
         clearBtn.removeEventListener?.('click', handleClearClick);
-        if (clearBtn._faOnMouseDown === handleClearMouseDown) delete clearBtn._faOnMouseDown;
-        if (clearBtn._faOnClick === handleClearClick) delete clearBtn._faOnClick;
+        if (clearBtn._faClear?.[0] === handleClearMouseDown) delete clearBtn._faClear;
         setHidden(clearBtn, true);
       }
       localPoolIndex?.cancel();
