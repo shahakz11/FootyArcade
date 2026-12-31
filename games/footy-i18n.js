@@ -276,6 +276,8 @@
       lb_create_join_btn: '+ Create / Join',
       lb_create_league_btn: 'Create League',
       lb_create_league_desc: 'Start a private table for your group across all 12 daily games.',
+      lb_create_league_error:
+        'Could not create your private league right now. Check your connection and try again.',
       lb_create_league_title: 'Create a Private League',
       lb_creating: 'Creating...',
       lb_deeplink_code_only: 'Invite code {code}',
@@ -320,6 +322,8 @@
       lb_join_inline_hint: 'Opt in to post today’s normalized score to the global standings.',
       lb_join_league_btn: 'Join League',
       lb_join_league_desc: 'Enter a 6-character code shared by a friend.',
+      lb_join_league_error:
+        'Could not join this league right now. Check your connection and try again.',
       lb_join_league_title: 'Join with Invite Code',
       lb_join_prompt: 'Set a nickname to post your daily score globally — no sign-up required.',
       lb_joining: 'Joining...',
@@ -332,6 +336,7 @@
       lb_leave_btn: 'Leave',
       lb_leave_confirm_btn: 'Confirm Leave',
       lb_leave_confirm_prompt: 'Leave "{name}"? You can rejoin anytime with code {code}.',
+      lb_leave_league_error: 'Could not leave this league right now. Please try again.',
       lb_link_copied: 'Invite link copied!',
       lb_loading: 'Loading standings...',
       lb_manage_modal_subtitle:
@@ -359,8 +364,11 @@
       lb_post_game_syncing_sub: 'Updating today’s standings...',
       lb_post_game_title: 'JOIN DAILY LEADERBOARD',
       lb_post_game_view: 'View Standings',
+      lb_preview_league_error:
+        'Could not load this league invite right now. Check your connection and try again.',
       lb_private_badge: 'Private League',
       lb_private_meta: 'Private League · {count} members',
+      lb_private_standings_error: 'Could not load league standings right now.',
       lb_pts_unit: '{pts} pts',
       lb_rate_limited: 'Too many requests — please retry in {sec}s.',
       lb_remove_league_btn: 'Remove League',
@@ -382,6 +390,8 @@
       lb_share_rank: 'Share My Rank',
       lb_share_wa_aria: 'WhatsApp: Share your rank',
       lb_standings_region_aria: 'Leaderboard standings',
+      lb_submit_score_error:
+        'Could not save your score right now. Check your connection and try again.',
       lb_subtitle_all_time: 'Cumulative normalized score across all daily games',
       lb_subtitle_daily: 'Combined normalized score across all 12 daily games (1,200 pts max)',
       lb_subtitle_h2h: 'Private League · {count} members · Rolling 7-day rivalries',
@@ -1425,6 +1435,8 @@
       lb_create_join_btn: '+ Crear / Unirse',
       lb_create_league_btn: 'Crear Liga',
       lb_create_league_desc: 'Crea una tabla privada para tu grupo en los 12 juegos diarios.',
+      lb_create_league_error:
+        'No se pudo crear tu liga privada ahora mismo. Comprueba tu conexión e inténtalo de nuevo.',
       lb_create_league_title: 'Crear una Liga Privada',
       lb_creating: 'Creando...',
       lb_deeplink_code_only: 'Código de invitación {code}',
@@ -1468,6 +1480,8 @@
       lb_join_inline_hint: 'Activa tu apodo para subir tu puntuación diaria al ranking global.',
       lb_join_league_btn: 'Unirse a la Liga',
       lb_join_league_desc: 'Introduce un código de 6 caracteres compartido por un amigo.',
+      lb_join_league_error:
+        'No se pudo unir a esta liga ahora mismo. Comprueba tu conexión e inténtalo de nuevo.',
       lb_join_league_title: 'Unirse con Código',
       lb_join_prompt: 'Elige un apodo para publicar tu puntuación global sin registrarte.',
       lb_joining: 'Uniéndose...',
@@ -1480,6 +1494,7 @@
       lb_leave_btn: 'Salir',
       lb_leave_confirm_btn: 'Confirmar Salida',
       lb_leave_confirm_prompt: '¿Salir de "{name}"? Puedes volver a unirte con el código {code}.',
+      lb_leave_league_error: 'No se pudo salir de esta liga ahora mismo. Inténtalo de nuevo.',
       lb_link_copied: '¡Enlace de invitación copiado!',
       lb_loading: 'Cargando clasificación...',
       lb_manage_modal_subtitle:
@@ -1509,8 +1524,11 @@
       lb_post_game_syncing_sub: 'Actualizando la clasificación de hoy...',
       lb_post_game_title: 'ÚNETE A LA CLASIFICACIÓN DIARIA',
       lb_post_game_view: 'Ver Clasificación',
+      lb_preview_league_error:
+        'No se pudo cargar esta invitación de liga ahora mismo. Comprueba tu conexión e inténtalo de nuevo.',
       lb_private_badge: 'Liga Privada',
       lb_private_meta: 'Liga Privada · {count} miembros',
+      lb_private_standings_error: 'No se pudo cargar la clasificación de esta liga ahora mismo.',
       lb_pts_unit: '{pts} pts',
       lb_rate_limited: 'Demasiadas solicitudes — reintenta en {sec}s.',
       lb_remove_league_btn: 'Quitar Liga',
@@ -1532,6 +1550,8 @@
       lb_share_rank: 'Compartir Puesto',
       lb_share_wa_aria: 'WhatsApp: Compartir tu puesto',
       lb_standings_region_aria: 'Tabla de clasificación',
+      lb_submit_score_error:
+        'No se pudo guardar tu puntuación ahora mismo. Comprueba tu conexión e inténtalo de nuevo.',
       lb_subtitle_all_time:
         'Puntuación normalizada acumulada histórica en todos los juegos diarios',
       lb_subtitle_daily:
@@ -2589,6 +2609,8 @@
       lb_create_join_btn: '+ Criar / Entrar',
       lb_create_league_btn: 'Criar Liga',
       lb_create_league_desc: 'Crie uma tabela privada para seu grupo nos 12 jogos diários.',
+      lb_create_league_error:
+        'Não foi possível criar sua liga privada agora. Verifique sua conexão e tente novamente.',
       lb_create_league_title: 'Criar uma Liga Privada',
       lb_creating: 'Criando...',
       lb_deeplink_code_only: 'Código de convite {code}',
@@ -2633,6 +2655,8 @@
       lb_join_inline_hint: 'Defina seu apelido para enviar sua pontuação diária ao ranking global.',
       lb_join_league_btn: 'Entrar na Liga',
       lb_join_league_desc: 'Digite um código de 6 caracteres compartilhado por um amigo.',
+      lb_join_league_error:
+        'Não foi possível entrar nesta liga agora. Verifique sua conexão e tente novamente.',
       lb_join_league_title: 'Entrar com Código',
       lb_join_prompt: 'Escolha um apelido para publicar sua pontuação global — sem cadastro.',
       lb_joining: 'Entrando...',
@@ -2646,6 +2670,7 @@
       lb_leave_confirm_btn: 'Confirmar Saída',
       lb_leave_confirm_prompt:
         'Sair de "{name}"? Você pode entrar novamente quando quiser com o código {code}.',
+      lb_leave_league_error: 'Não foi possível sair desta liga agora. Tente novamente.',
       lb_link_copied: 'Link de convite copiado!',
       lb_loading: 'Carregando classificação...',
       lb_manage_modal_subtitle:
@@ -2675,8 +2700,11 @@
       lb_post_game_syncing_sub: 'Atualizando a classificação de hoje...',
       lb_post_game_title: 'ENTRE NA CLASSIFICAÇÃO DIÁRIA',
       lb_post_game_view: 'Ver Classificação',
+      lb_preview_league_error:
+        'Não foi possível carregar este convite de liga agora. Verifique sua conexão e tente novamente.',
       lb_private_badge: 'Liga Privada',
       lb_private_meta: 'Liga Privada · {count} membros',
+      lb_private_standings_error: 'Não foi possível carregar a classificação desta liga agora.',
       lb_pts_unit: '{pts} pts',
       lb_rate_limited: 'Muitas solicitações — tente novamente em {sec}s.',
       lb_remove_league_btn: 'Remover Liga',
@@ -2698,6 +2726,8 @@
       lb_share_rank: 'Compartilhar Posição',
       lb_share_wa_aria: 'WhatsApp: Compartilhar sua posição',
       lb_standings_region_aria: 'Tabela de classificação',
+      lb_submit_score_error:
+        'Não foi possível salvar sua pontuação agora. Verifique sua conexão e tente novamente.',
       lb_subtitle_all_time: 'Pontuação normalizada acumulada histórica em todos os jogos diários',
       lb_subtitle_daily: 'Pontuação normalizada combinada nos 12 jogos diários (máx. 1.200 pts)',
       lb_subtitle_h2h: 'Liga privada · {count} membros · Rivalidades de 7 dias',
