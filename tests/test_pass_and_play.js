@@ -7666,6 +7666,322 @@ async function runTests() {
     }
   }
 
+  // 31. HUD End Match & Solo Exit FootyUI.confirm guard (EN/ES/PT, shot clock, focus, re-entrancy, stale state)
+  {
+    function mountFakeHud(document) {
+      const hud = createFakeElement('section');
+      hud.id = 'fa-pnp-hud';
+      const nodes = {};
+      [
+        'fa-pnp-pack-label',
+        'fa-pnp-series-slot',
+        'fa-pnp-end-btn',
+        'fa-pnp-exit-btn',
+        'fa-pnp-tile-0',
+        'fa-pnp-tile-1',
+        'fa-pnp-turn-0',
+        'fa-pnp-turn-1',
+        'fa-pnp-timer-slot-0',
+        'fa-pnp-timer-slot-1',
+        'fa-pnp-timer-badge',
+        'fa-pnp-score-0',
+        'fa-pnp-score-1',
+        'fa-pnp-name-0',
+        'fa-pnp-name-1',
+        'fa-pnp-hint-slot-0',
+        'fa-pnp-hint-slot-1',
+        'fa-pnp-hearts-slot-0',
+        'fa-pnp-hearts-slot-1',
+      ].forEach((id) => {
+        const node = createFakeElement(id.includes('btn') ? 'button' : 'span');
+        node.id = id;
+        node.focus = () => {
+          document.activeElement = node;
+        };
+        nodes[id] = node;
+        hud.appendChild(node);
+      });
+      document.body.appendChild(hud);
+      return { hud, nodes };
+    }
+
+    function attachConfirmHarness(env) {
+      const { window: win, document } = env;
+      let dialogOpen = false;
+      let activeConfirm = null;
+      const confirmCalls = [];
+      const openedDialogs = [];
+      const dispatchDialogChange = () => {
+        win._dispatch('footy:dialog-change');
+      };
+      win.FootyUI.FootyDialog = {
+        isOpen: () => dialogOpen,
+        open: (el, opts = {}) => {
+          openedDialogs.push({ id: el?.id || '', opts });
+          dialogOpen = true;
+          dispatchDialogChange();
+        },
+        close: () => {
+          dialogOpen = false;
+          dispatchDialogChange();
+        },
+      };
+      win.FootyUI.confirm = (opts) => {
+        const triggerEl = document.activeElement;
+        confirmCalls.push(opts);
+        dialogOpen = true;
+        dispatchDialogChange();
+        const closeAndRestore = (cb) => {
+          activeConfirm = null;
+          dialogOpen = false;
+          dispatchDialogChange();
+          if (triggerEl && typeof triggerEl.focus === 'function') {
+            triggerEl.focus();
+          }
+          if (typeof cb === 'function') cb();
+        };
+        activeConfirm = {
+          opts,
+          confirm: () => closeAndRestore(opts.onConfirm),
+          cancel: () => closeAndRestore(opts.onCancel),
+          escape: () => closeAndRestore(opts.onCancel),
+        };
+      };
+      return {
+        confirmCalls,
+        openedDialogs,
+        getActiveConfirm: () => activeConfirm,
+      };
+    }
+
+    // 31a. EN, ES, and PT confirmation copy (plain text) for End Match & Solo Exit
+    const localeExpectations = [
+      {
+        lang: 'en',
+        pathname: '/games/top_transfers.html',
+        endTitle: 'END MATCH?',
+        endOk: 'END MATCH',
+        endCancel: 'KEEP PLAYING',
+        exitTitle: 'EXIT TO SOLO?',
+        exitOk: 'EXIT TO SOLO',
+        exitCancel: 'STAY IN MATCH',
+      },
+      {
+        lang: 'es',
+        pathname: '/es/games/top_transfers.html',
+        endTitle: '¿TERMINAR DUELO?',
+        endOk: 'TERMINAR',
+        endCancel: 'SEGUIR JUGANDO',
+        exitTitle: '¿SALIR A SOLO?',
+        exitOk: 'SALIR A SOLO',
+        exitCancel: 'SEGUIR EN DUELO',
+      },
+      {
+        lang: 'pt',
+        pathname: '/pt/games/top_transfers.html',
+        endTitle: 'ENCERRAR DUELO?',
+        endOk: 'ENCERRAR',
+        endCancel: 'CONTINUAR JOGANDO',
+        exitTitle: 'SAIR PARA SOLO?',
+        exitOk: 'SAIR PARA SOLO',
+        exitCancel: 'FICAR NO DUELO',
+      },
+    ];
+
+    for (const exp of localeExpectations) {
+      const env = createTestEnv({ lang: exp.lang, pathname: exp.pathname });
+      const { pnp, document } = env;
+      const harness = attachConfirmHarness(env);
+      const { nodes } = mountFakeHud(document);
+      let revealedCount = 0;
+      let exitedCount = 0;
+      const adapter = {
+        gameId: 'top_transfers',
+        initialLives: 3,
+        getPuzzleNum: () => 42,
+        resetBoardForMatch() {},
+        revealAllRemaining() {
+          revealedCount += 1;
+        },
+        exitToSolo() {
+          exitedCount += 1;
+        },
+      };
+
+      pnp.startMatch(adapter, { p1Name: 'Alex', p2Name: 'Sam', livesPerPlayer: 3 });
+
+      // End Match prompt copy & Cancel dismissal
+      document.activeElement = nodes['fa-pnp-end-btn'];
+      nodes['fa-pnp-end-btn'].click();
+      assert.strictEqual(
+        harness.confirmCalls.length,
+        1,
+        `[${exp.lang}] End Match must open confirm`
+      );
+      const endOpts = harness.confirmCalls[0];
+      assert.strictEqual(endOpts.title, exp.endTitle);
+      assert.strictEqual(endOpts.confirmText, exp.endOk);
+      assert.strictEqual(endOpts.cancelText, exp.endCancel);
+      assert.ok(endOpts.message.length > 10, `[${exp.lang}] End Match message must be descriptive`);
+      assert.strictEqual(/[<>]/.test(endOpts.title + endOpts.message), false, 'plain text only');
+      assert.strictEqual(pnp.getState().ended, false, 'match must remain active before confirming');
+
+      // Re-entrancy guard: second click while confirm open must be ignored
+      nodes['fa-pnp-end-btn'].click();
+      nodes['fa-pnp-exit-btn'].click();
+      assert.strictEqual(
+        harness.confirmCalls.length,
+        1,
+        'duplicate clicks while open must be ignored'
+      );
+
+      // Cancel keeps match active and restores focus to #fa-pnp-end-btn
+      document.activeElement = null;
+      harness.getActiveConfirm().cancel();
+      assert.strictEqual(pnp.getState().ended, false);
+      assert.strictEqual(revealedCount, 0);
+      assert.strictEqual(document.activeElement, nodes['fa-pnp-end-btn']);
+
+      // Solo Exit prompt copy & Escape dismissal
+      document.activeElement = nodes['fa-pnp-exit-btn'];
+      nodes['fa-pnp-exit-btn'].click();
+      assert.strictEqual(
+        harness.confirmCalls.length,
+        2,
+        `[${exp.lang}] Solo Exit must open confirm`
+      );
+      const exitOpts = harness.confirmCalls[1];
+      assert.strictEqual(exitOpts.title, exp.exitTitle);
+      assert.strictEqual(exitOpts.confirmText, exp.exitOk);
+      assert.strictEqual(exitOpts.cancelText, exp.exitCancel);
+      assert.ok(
+        exitOpts.message.length > 10,
+        `[${exp.lang}] Solo Exit message must be descriptive`
+      );
+      assert.strictEqual(/[<>]/.test(exitOpts.title + exitOpts.message), false, 'plain text only');
+
+      document.activeElement = null;
+      harness.getActiveConfirm().escape();
+      assert.strictEqual(pnp.isActive(), true, 'Escape must keep match active');
+      assert.strictEqual(exitedCount, 0);
+      assert.strictEqual(document.activeElement, nodes['fa-pnp-exit-btn']);
+
+      // Confirming End Match restores focus to #fa-pnp-end-btn before renderResultModal reads triggerEl
+      document.activeElement = nodes['fa-pnp-end-btn'];
+      nodes['fa-pnp-end-btn'].click();
+      assert.strictEqual(harness.confirmCalls.length, 3);
+      document.activeElement = null;
+      harness.getActiveConfirm().confirm();
+      assert.strictEqual(pnp.getState().ended, true);
+      assert.strictEqual(revealedCount, 1);
+      const resultOpen = harness.openedDialogs.find((d) => d.id === 'fa-pnp-result-modal');
+      assert.ok(resultOpen, `[${exp.lang}] confirming End Match must open result modal`);
+      assert.strictEqual(
+        resultOpen.opts.triggerEl,
+        nodes['fa-pnp-end-btn'],
+        `[${exp.lang}] result modal triggerEl must remain #fa-pnp-end-btn after confirm closes`
+      );
+
+      // Post-match View Results click must remain immediate (no confirm modal)
+      const confirmsBeforeView = harness.confirmCalls.length;
+      nodes['fa-pnp-end-btn'].click();
+      assert.strictEqual(
+        harness.confirmCalls.length,
+        confirmsBeforeView,
+        `[${exp.lang}] post-match View Results must not open confirmation modal`
+      );
+
+      // Post-match Solo Exit with recorded series rounds must still ask for confirmation
+      nodes['fa-pnp-exit-btn'].click();
+      assert.strictEqual(
+        harness.confirmCalls.length,
+        confirmsBeforeView + 1,
+        `[${exp.lang}] Solo Exit must confirm when series has recorded rounds`
+      );
+      harness.getActiveConfirm().cancel();
+      assert.strictEqual(exitedCount, 0);
+      assert.strictEqual(pnp.isActive(), true);
+
+      // Confirming Solo Exit actually exits to solo and clears matchState
+      nodes['fa-pnp-exit-btn'].click();
+      harness.getActiveConfirm().confirm();
+      assert.strictEqual(exitedCount, 1);
+      assert.strictEqual(pnp.isActive(), false);
+      assert.strictEqual(pnp.getState(), null);
+    }
+
+    // 31b. Shot clock pauses while confirmation modal is open and resumes without losing seconds
+    {
+      const env = createTestEnv({ lang: 'en' });
+      const { pnp, document, tickSeconds } = env;
+      const harness = attachConfirmHarness(env);
+      const { nodes } = mountFakeHud(document);
+      const adapter = {
+        gameId: 'top_transfers',
+        initialLives: 3,
+        getPuzzleNum: () => 42,
+        resetBoardForMatch() {},
+        revealAllRemaining() {},
+        exitToSolo() {},
+      };
+
+      pnp.startMatch(adapter, {
+        p1Name: 'Alex',
+        p2Name: 'Sam',
+        livesPerPlayer: 3,
+        shotClockSeconds: 30,
+      });
+      tickSeconds(4);
+      assert.strictEqual(pnp.getState().turnTimeRemaining, 26);
+      assert.strictEqual(nodes['fa-pnp-timer-badge'].getAttribute('data-paused'), 'false');
+
+      // Open End Match confirm -> timer pauses immediately via footy:dialog-change
+      nodes['fa-pnp-end-btn'].click();
+      assert.strictEqual(nodes['fa-pnp-timer-badge'].getAttribute('data-paused'), 'true');
+      assert.ok(nodes['fa-pnp-timer-badge'].textContent.includes('⏸ 26s'));
+      tickSeconds(5);
+      assert.strictEqual(
+        pnp.getState().turnTimeRemaining,
+        26,
+        'shot clock must not lose seconds while confirmation modal is open'
+      );
+
+      // Cancel -> timer resumes from 26s
+      harness.getActiveConfirm().cancel();
+      assert.strictEqual(nodes['fa-pnp-timer-badge'].getAttribute('data-paused'), 'false');
+      assert.ok(nodes['fa-pnp-timer-badge'].textContent.includes('⏱ 26s'));
+      tickSeconds(2);
+      assert.strictEqual(pnp.getState().turnTimeRemaining, 24);
+
+      // Open Solo Exit confirm -> timer pauses, Escape resumes from 24s
+      nodes['fa-pnp-exit-btn'].click();
+      assert.strictEqual(nodes['fa-pnp-timer-badge'].getAttribute('data-paused'), 'true');
+      tickSeconds(4);
+      assert.strictEqual(pnp.getState().turnTimeRemaining, 24);
+      harness.getActiveConfirm().escape();
+      assert.strictEqual(nodes['fa-pnp-timer-badge'].getAttribute('data-paused'), 'false');
+      tickSeconds(1);
+      assert.strictEqual(pnp.getState().turnTimeRemaining, 23);
+
+      // Stale-state guard: if match ends externally while confirm is open, confirming must not double-end
+      nodes['fa-pnp-end-btn'].click();
+      pnp.onMatchEnd({ reason: 'timeout' });
+      const seriesAfterTimeout = JSON.parse(JSON.stringify(pnp.getState().series));
+      harness.getActiveConfirm().confirm();
+      assert.deepStrictEqual(
+        JSON.parse(JSON.stringify(pnp.getState().series)),
+        seriesAfterTimeout,
+        'confirming stale End Match modal after external match end must not double-count series'
+      );
+
+      // Direct API exitToSolo() remains immediate without confirmation
+      const confirmsBeforeDirect = harness.confirmCalls.length;
+      pnp.exitToSolo();
+      assert.strictEqual(harness.confirmCalls.length, confirmsBeforeDirect);
+      assert.strictEqual(pnp.getState(), null);
+    }
+  }
+
   console.log('test_pass_and_play.js: all checks passed');
 }
 

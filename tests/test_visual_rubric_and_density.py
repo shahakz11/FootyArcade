@@ -2793,6 +2793,8 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         page.locator("#fa-pnp-start-btn").click()
                         page.wait_for_selector("#fa-pnp-hud", timeout=5000)
                         page.locator("#fa-pnp-end-btn").click()
+                        page.wait_for_selector("#fa-confirm-ok", state="visible", timeout=5000)
+                        page.locator("#fa-confirm-ok").click()
                         page.wait_for_selector(
                             "#fa-pnp-result-modal", state="visible", timeout=5000
                         )
