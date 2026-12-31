@@ -105,10 +105,11 @@ ALLOWED_MARKETING_ASSET_EXTENSIONS: frozenset[str] = frozenset(
     }
 )
 
-# Default byte-size ceiling for the staged dist/ directory (112 MiB, accounting for
-# rolling _d1..d7.html pages, 90-day answer archives, 94 bilingual league-mode packs,
-# 116 entity hubs, 154 OG cards, PT-BR localized pages, and EN/ES/PT PWA screenshots).
-MAX_DIST_BYTES: int = 112 * 1024 * 1024
+# Default byte-size ceiling for the staged dist/ directory (120 MiB, accounting for
+# rolling _d1..d7.html pages, 90-day answer archives, 109 trilingual league-mode packs
+# including 42 CONMEBOL Brasileirão & Copa Libertadores pages, 116 entity hubs, 154 OG cards,
+# PT-BR localized pages & homepage GEO parity, and EN/ES/PT PWA screenshots).
+MAX_DIST_BYTES: int = 120 * 1024 * 1024
 # Non-blocking early warning thresholds for staged dist/ utilization against MAX_DIST_BYTES.
 WARN_DIST_RATIO: float = 0.85
 HIGH_DIST_RATIO: float = 0.90

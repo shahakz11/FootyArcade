@@ -373,8 +373,8 @@ class TestMoreOrLessGenerator(unittest.TestCase):
         )
         self.assertEqual(
             len(league_pages),
-            16,
-            f"Expected 16 compiled EN/ES league more-or-less pages, found {len(league_pages)}",
+            20,
+            f"Expected 20 compiled EN/ES league more-or-less pages, found {len(league_pages)}",
         )
         for page_path in league_pages:
             assert_has_reservations(page_path)

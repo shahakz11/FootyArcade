@@ -1668,8 +1668,8 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
         ) + sorted(glob.glob(os.path.join(ROOT_DIR, "es", "ligas", "*", "*", "index.html")))
         self.assertEqual(
             len(league_mode_pages),
-            190,
-            f"Expected 190 curated playable League x Mode pages, found {len(league_mode_pages)}",
+            218,
+            f"Expected 218 curated playable League x Mode pages, found {len(league_mode_pages)}",
         )
         deployed_pages = (
             non_game_pages
@@ -1787,12 +1787,14 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
         # the 96 pilot game pages and "Portuguese" in Organization availableLanguage,
         # and to 17.20 KB (+0.10 KB) for the eager gameplay-only streak-core chunk modulepreload link
         # and 7-day archive variance when three ~55 KB national-team player_chain puzzles (d0/d2/d7)
-        # overlap simultaneously above main's 17.098 KB baseline.
+        # overlap simultaneously above main's 17.098 KB baseline,
+        # and to 17.30 KB (+0.10 KB) for the 14 CONMEBOL (Brasileirão + Copa Libertadores) promoted
+        # league-mode cross-links added to PROMOTED_MODE_LEAGUE_LINKS on the 7 CONMEBOL modes.
         avg_gz_kb = (sum(gz_sizes) / len(gz_sizes)) / 1024.0
         self.assertLess(
             avg_gz_kb,
-            17.20,
-            f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 17.20 KB budget",
+            17.30,
+            f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 17.30 KB budget",
         )
 
     def test_embedded_players_manifest_parity(self):
