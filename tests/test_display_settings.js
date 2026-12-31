@@ -305,6 +305,7 @@ function createHarness(pathname, opts = {}) {
 
   const localStorage = opts.throwStorage ? throwingStorage : normalStorage;
 
+  const winListeners = new Map();
   const windowObj = {
     document,
     location: {
@@ -315,9 +316,20 @@ function createHarness(pathname, opts = {}) {
     },
     localStorage,
     sessionStorage: normalStorage,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    dispatchEvent: () => {},
+    addEventListener(type, fn) {
+      if (!winListeners.has(type)) winListeners.set(type, []);
+      winListeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const list = winListeners.get(type);
+      if (!list) return;
+      const idx = list.indexOf(fn);
+      if (idx >= 0) list.splice(idx, 1);
+    },
+    dispatchEvent(ev) {
+      const list = winListeners.get(ev?.type);
+      if (list) list.slice().forEach((fn) => fn(ev));
+    },
     matchMedia: (q) => ({
       matches: Boolean(opts.reducedMotion && String(q).includes('prefers-reduced-motion')),
     }),
@@ -960,6 +972,124 @@ test('renders persistent Install App row in Settings (EN/ES) and shows installed
   es.document.getElementById('fa-settings-btn').click();
   assert.ok(es.document.getElementById('fa-settings-modal').innerHTML.includes('Instalar App'));
   assert.ok(es.document.getElementById('fa-settings-install-btn'));
+});
+
+test('renders Offline Daily Pack row in Settings (EN/ES/PT), triggers caching, and syncs live state transitions', () => {
+  const cases = [
+    {
+      path: '/',
+      lang: 'en',
+      title: 'Offline Daily Pack',
+      saveLabel: 'Save Offline',
+      savingLabel: 'Saving...',
+      readyLabel: 'Offline Ready',
+    },
+    {
+      path: '/es/',
+      lang: 'es',
+      title: 'Pack Diario Offline',
+      saveLabel: 'Guardar Offline',
+      savingLabel: 'Guardando...',
+      readyLabel: 'Listo Offline',
+    },
+    {
+      path: '/pt/',
+      lang: 'pt',
+      title: 'Pacote Diário Offline',
+      saveLabel: 'Salvar Offline',
+      savingLabel: 'Salvando...',
+      readyLabel: 'Pronto Offline',
+    },
+  ];
+
+  for (const c of cases) {
+    const h = createHarness(c.path, { pageType: 'lobby' });
+    let status = 'save';
+    const triggerCalls = [];
+    const labelFor = (st) =>
+      st === 'ready' ? c.readyLabel : st === 'saving' ? c.savingLabel : c.saveLabel;
+    const emitState = () => {
+      h.window.dispatchEvent({
+        type: 'fa-offline-pack-state',
+        detail: {
+          status,
+          label: labelFor(status),
+          ready: status === 'ready',
+          saving: status === 'saving',
+          lang: c.lang,
+        },
+      });
+    };
+    h.window.FootyLobby = {
+      getOfflinePackState: () => ({
+        status,
+        label: labelFor(status),
+        ready: status === 'ready',
+        saving: status === 'saving',
+        lang: c.lang,
+      }),
+      triggerOfflinePackSave: (opts) => {
+        triggerCalls.push(opts);
+        status = 'saving';
+        emitState();
+        return true;
+      },
+    };
+    h.fireDOMContentLoaded();
+    h.document.getElementById('fa-settings-btn').click();
+
+    const row = h.document.getElementById('fa-settings-offline-row');
+    const btn = h.document.getElementById('fa-settings-offline-btn');
+    assert.ok(row, `${c.lang}: Settings must render #fa-settings-offline-row`);
+    assert.ok(btn, `${c.lang}: Settings must render #fa-settings-offline-btn`);
+    assert.ok(
+      h.document.getElementById('fa-settings-modal').innerHTML.includes(c.title),
+      `${c.lang}: Settings must include localized Offline Daily Pack title`
+    );
+    assert.ok(
+      h.document
+        .getElementById('fa-settings-modal')
+        .innerHTML.includes('data-offline-state="save"'),
+      `${c.lang}: Settings must render initial save state`
+    );
+    assert.ok(h.document.getElementById('fa-settings-modal').innerHTML.includes(c.saveLabel));
+
+    // Clicking button triggers CACHE_DAILY_PACK via FootyLobby and transitions to saving
+    btn.click();
+    assert.strictEqual(triggerCalls.length, 1);
+    assert.strictEqual(triggerCalls[0].surface, 'settings_modal');
+    assert.strictEqual(triggerCalls[0].lang, c.lang);
+    assert.strictEqual(row.getAttribute('data-offline-state'), 'saving');
+    assert.strictEqual(btn.getAttribute('aria-busy'), 'true');
+    assert.strictEqual(btn.disabled, true);
+    assert.ok(btn.innerHTML.includes(c.savingLabel));
+
+    // Transition to ready via live state event
+    status = 'ready';
+    emitState();
+    assert.strictEqual(row.getAttribute('data-offline-state'), 'ready');
+    assert.strictEqual(btn.getAttribute('aria-busy'), 'false');
+    assert.strictEqual(btn.disabled, false);
+    assert.ok(btn.className.includes('is-ready'));
+    assert.ok(btn.innerHTML.includes(c.readyLabel));
+
+    // Fallback back to save on timeout/error
+    status = 'save';
+    emitState();
+    assert.strictEqual(row.getAttribute('data-offline-state'), 'save');
+    assert.strictEqual(btn.className.includes('is-ready'), false);
+    assert.ok(btn.innerHTML.includes(c.saveLabel));
+
+    // Closing modal removes live listener
+    h.document.getElementById('fa-settings-close-btn').click();
+    status = 'ready';
+    emitState();
+    assert.strictEqual(
+      row.getAttribute('data-offline-state'),
+      'save',
+      `${c.lang}: closed Settings modal must detach fa-offline-pack-state listener`
+    );
+  }
 });
 
 (async () => {
