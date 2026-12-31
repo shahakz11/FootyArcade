@@ -3191,6 +3191,9 @@ class TestProspectHygieneProspector(unittest.TestCase):
 
         with (
             mock.patch.object(
+                outreach_prospector, "_load_dedupe_domains_from_csv", return_value=set()
+            ),
+            mock.patch.object(
                 outreach_prospector, "discover_candidate_domains", return_value=candidates
             ),
             mock.patch.object(outreach_prospector, "scan_prospect_domain", side_effect=fake_scan),

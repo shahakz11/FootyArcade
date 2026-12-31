@@ -93,14 +93,19 @@ DEFAULT_PT_CSV = REPO_ROOT / "outreach_portuguese_leads.csv"
 
 MIN_EN_LEADS = 50
 MIN_ES_LEADS = 50
-MIN_PT_LEADS = 5
+MIN_PT_LEADS = 25
 MIN_FOOTBALL_TRIVIA_DIRECTORIES = 2
 MIN_EN_FOOTBALL_TRIVIA_DIRECTORIES = 2
 MIN_ES_FOOTBALL_TRIVIA_DIRECTORIES = 2
+MIN_PT_FOOTBALL_TRIVIA_DIRECTORIES = 2
 MIN_EN_US_NA_LEADS = 10
 MIN_ES_LATAM_LEADS = 24
 MIN_ES_LATAM_PODCASTS = 4
 MIN_ES_LATAM_FANTASY_LEADS = 3
+MIN_PT_PORTUGAL_LEADS = 4
+MIN_PT_PODCAST_OR_CREATOR_LEADS = 4
+MIN_PT_FANTASY_LEADS = 3
+MIN_PT_HUB_LINKS = 3
 MIN_EN_CLUB_HUB_LINKS = 1
 MIN_ES_CLUB_HUB_LINKS = 1
 MIN_EN_NATION_HUB_LINKS = 1
@@ -325,10 +330,13 @@ CONTACT_PATH_SEGMENTS = frozenset(
     {
         "contact",
         "contacto",
+        "contactos",
+        "contato",
         "contact-us",
         "contactus",
         "contactanos",
         "contactenos",
+        "fale-conosco",
         "about",
         "about-us",
         "aboutus",
@@ -336,9 +344,11 @@ CONTACT_PATH_SEGMENTS = frozenset(
         "acerca-de",
         "quienes-somos",
         "nosotros",
+        "sobre",
         "sobre-nosotros",
         "equipo",
         "redaccion",
+        "redacao",
         "editorial",
         "team",
         "staff",
@@ -389,6 +399,7 @@ GENERIC_SOFT_404_HEADING_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("error 404", re.compile(r"\berror\s+404\b")),
     ("page not found", re.compile(r"\bpage\s+not\s+found\b")),
     ("pagina no encontrada", re.compile(r"\bpagina\s+no\s+encontrada\b")),
+    ("pagina nao encontrada", re.compile(r"\bpagina\s+nao\s+encontrada\b")),
     ("404", re.compile(r"\b404\b")),
 )
 SPOTIFY_DOMAINS = ("spotify.com",)
@@ -450,15 +461,15 @@ def _ascii_lower(text: str) -> str:
     return "".join(ch for ch in nfd if unicodedata.category(ch) != "Mn").lower()
 
 
-_FOOTBALL_TERM_RE = re.compile(r"\b(football|soccer|futbol|footy)\b")
+_FOOTBALL_TERM_RE = re.compile(r"\b(football|soccer|futbol|futebol|footy)\b")
 _TRIVIA_TERM_RE = re.compile(
-    r"\b(trivia|quiz|grid|daily\s+football\s+game|juegos\s+diarios\s+de\s+futbol|juegos\s+de\s+futbol)\b"
+    r"\b(trivia|quiz|grid|daily\s+football\s+game|juegos\s+diarios\s+de\s+futbol|juegos\s+de\s+futbol|jogos\s+diarios\s+de\s+futebol|jogos\s+de\s+futebol)\b"
 )
 _TRIVIA_DOMAIN_SIGNAL_RE = re.compile(
-    r"(football|soccer|futbol|footy|trivia|quiz|kwizz|grid|game|juego|play)"
+    r"(football|soccer|futbol|futebol|footy|trivia|quiz|kwizz|grid|game|juego|jogo|play)"
 )
 _LIVE_TRIVIA_GAME_TERM_RE = re.compile(
-    r"\b(trivia|quiz|quizzes|grid|game|games|juego|juegos|puzzle|puzzles)\b"
+    r"\b(trivia|quiz|quizzes|grid|game|games|juego|juegos|jogo|jogos|puzzle|puzzles)\b"
 )
 _EN_US_NA_SIGNAL_RE = re.compile(
     r"(\(\s*us\b|\(\s*usa\b|\(\s*canada\b|\bnorth\s+america\b|\bmls\b|\busmnt\b|\bnwsl\b|"
@@ -477,6 +488,13 @@ _ES_OTHER_LATAM_RE = re.compile(
 )
 _ES_SPAIN_RE = re.compile(r"(\bespana\b|\bespanol[a]?\b)")
 _ES_FANTASY_TERM_RE = re.compile(r"\b(fantasy|prode|gran\s+dt)\b")
+_PT_PORTUGAL_RE = re.compile(
+    r"(\bportugal\b|\bportugues[a]?\b|\bprimeira\s+liga\b|\bliga\s+portugal\b|\.pt(?:/|\b))"
+)
+_PT_PODCAST_OR_CREATOR_RE = re.compile(
+    r"(\bpodcast\b|\byoutube\b|\byoutuber\b|\bcriador(?:es)?\b|\bcanal\b)"
+)
+_PT_FANTASY_TERM_RE = re.compile(r"\b(cartola|fantasy|bolao)\b")
 _EN_FOOTBALL_SIGNAL_RE = re.compile(
     r"\b(football|soccer|futbol|footy|fpl|mls|usmnt|nwsl|usl|premier\s+league)\b"
 )
@@ -502,6 +520,19 @@ STALE_PRE_WC2026_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("de cara al Mundial 2026", re.compile(r"\bde\s+cara\s+al\s+mundial\s+(?:de\s+)?2026\b")),
     ("antes del Mundial 2026", re.compile(r"\bantes\s+del\s+mundial\s+(?:de\s+)?2026\b")),
     ("Mundial 2026", re.compile(r"\bmundial\s+(?:de\s+)?2026\b")),
+    (
+        "rumo a Copa do Mundo 2026",
+        re.compile(r"\brumo\s+a\s+copa\s+do\s+mundo\s+(?:de\s+)?2026\b"),
+    ),
+    (
+        "caminho para a Copa do Mundo 2026",
+        re.compile(r"\bcaminho\s+(?:para\s+a|da)\s+copa\s+do\s+mundo\s+(?:de\s+)?2026\b"),
+    ),
+    (
+        "antes da Copa do Mundo 2026",
+        re.compile(r"\bantes\s+da\s+copa\s+do\s+mundo\s+(?:de\s+)?2026\b"),
+    ),
+    ("Copa do Mundo 2026", re.compile(r"\bcopa\s+do\s+mundo\s+(?:de\s+)?2026\b")),
 )
 _APPLE_PODCAST_ID_RE = re.compile(r"/id(\d+)(?:[/?#]|$)", re.IGNORECASE)
 _RSS_LINK_TAG_RE = re.compile(
@@ -637,6 +668,27 @@ def is_es_latam_fantasy_lead(row: dict[str, str]) -> bool:
     return bool(_ES_FANTASY_TERM_RE.search(company_and_cat))
 
 
+def is_pt_portugal_lead(row: dict[str, str]) -> bool:
+    """Returns True if a Portuguese lead targets Portugal football audiences."""
+    meta = _ascii_lower(
+        f"{row.get('Target Company', '')} {row.get('Category', '')} "
+        f"{row.get('Recipient Email', '')} {row.get('Fallback URL / Handle', '')}"
+    )
+    return bool(_PT_PORTUGAL_RE.search(meta))
+
+
+def is_pt_podcast_or_creator_lead(row: dict[str, str]) -> bool:
+    """Returns True if a Portuguese lead is a football podcast or YouTube/video creator."""
+    company_and_cat = _ascii_lower(f"{row.get('Target Company', '')} {row.get('Category', '')}")
+    return bool(_PT_PODCAST_OR_CREATOR_RE.search(company_and_cat))
+
+
+def is_pt_fantasy_lead(row: dict[str, str]) -> bool:
+    """Returns True if a Portuguese lead is a Cartola FC or fantasy football platform/community."""
+    company_and_cat = _ascii_lower(f"{row.get('Target Company', '')} {row.get('Category', '')}")
+    return bool(_PT_FANTASY_TERM_RE.search(company_and_cat))
+
+
 def is_en_generic_gaming_blog(row: dict[str, str]) -> bool:
     """Returns True if an English lead is a generic Wordle/puzzle/gaming blog (not football-specific)."""
     if is_football_trivia_directory(row):
@@ -679,7 +731,8 @@ def compute_portfolio_coverage(
     pt_list = pt_rows or []
     en_trivia_count = sum(1 for row in en_rows if is_football_trivia_directory(row))
     es_trivia_count = sum(1 for row in es_rows if is_football_trivia_directory(row))
-    trivia_count = en_trivia_count + es_trivia_count
+    pt_trivia_count = sum(1 for row in pt_list if is_football_trivia_directory(row))
+    trivia_count = en_trivia_count + es_trivia_count + pt_trivia_count
     en_us_na_count = sum(1 for row in en_rows if is_en_us_na_lead(row))
     en_generic_gaming_count = sum(1 for row in en_rows if is_en_generic_gaming_blog(row))
     en_club_hub_links = sum(1 for row in en_rows if _has_playmaker_path_prefix(row, ("/clubs/",)))
@@ -712,6 +765,9 @@ def compute_portfolio_coverage(
         for row in pt_list
         if _has_playmaker_path_prefix(row, ("/pt/ligas/", "/pt/clubes/", "/pt/selecoes/"))
     )
+    pt_portugal_count = sum(1 for row in pt_list if is_pt_portugal_lead(row))
+    pt_podcast_or_creator_count = sum(1 for row in pt_list if is_pt_podcast_or_creator_lead(row))
+    pt_fantasy_count = sum(1 for row in pt_list if is_pt_fantasy_lead(row))
     es_latam_count = 0
     es_latam_podcasts = 0
     es_latam_fantasy = 0
@@ -732,6 +788,7 @@ def compute_portfolio_coverage(
         "football_trivia_directories": trivia_count,
         "en_football_trivia_directories": en_trivia_count,
         "es_football_trivia_directories": es_trivia_count,
+        "pt_football_trivia_directories": pt_trivia_count,
         "en_us_na_leads": en_us_na_count,
         "en_generic_gaming_blogs": en_generic_gaming_count,
         "en_club_hub_links": en_club_hub_links,
@@ -744,6 +801,9 @@ def compute_portfolio_coverage(
         "en_awards_hub_links": en_awards_hub_links,
         "es_awards_hub_links": es_awards_hub_links,
         "pt_hub_links": pt_hub_links,
+        "pt_portugal_leads": pt_portugal_count,
+        "pt_podcast_or_creator_leads": pt_podcast_or_creator_count,
+        "pt_fantasy_leads": pt_fantasy_count,
         "es_latam_leads": es_latam_count,
         "es_latam_podcasts": es_latam_podcasts,
         "es_latam_fantasy_leads": es_latam_fantasy,
@@ -790,10 +850,15 @@ def validate_offline_rows(
     min_trivia_directories: int = MIN_FOOTBALL_TRIVIA_DIRECTORIES,
     min_en_trivia_directories: int | None = None,
     min_es_trivia_directories: int | None = None,
+    min_pt_trivia_directories: int | None = None,
     min_en_us_na: int = MIN_EN_US_NA_LEADS,
     min_es_latam: int = MIN_ES_LATAM_LEADS,
     min_es_latam_podcasts: int = MIN_ES_LATAM_PODCASTS,
     min_es_latam_fantasy: int | None = None,
+    min_pt_portugal: int | None = None,
+    min_pt_podcasts_or_creators: int | None = None,
+    min_pt_fantasy: int | None = None,
+    min_pt_hubs: int | None = None,
     min_en_club_hubs: int | None = None,
     min_es_club_hubs: int | None = None,
     min_en_nation_hubs: int | None = None,
@@ -1046,6 +1111,30 @@ def validate_offline_rows(
             if min_es_awards_hubs is not None
             else (MIN_ES_AWARDS_HUB_LINKS if min_es >= MIN_ES_LEADS else 0)
         )
+        pt_quota_active = pt_rows is not None and min_pt >= MIN_PT_LEADS
+        eff_min_pt_trivia = (
+            min_pt_trivia_directories
+            if min_pt_trivia_directories is not None
+            else (MIN_PT_FOOTBALL_TRIVIA_DIRECTORIES if pt_quota_active else 0)
+        )
+        eff_min_pt_portugal = (
+            min_pt_portugal
+            if min_pt_portugal is not None
+            else (MIN_PT_PORTUGAL_LEADS if pt_quota_active else 0)
+        )
+        eff_min_pt_podcasts_or_creators = (
+            min_pt_podcasts_or_creators
+            if min_pt_podcasts_or_creators is not None
+            else (MIN_PT_PODCAST_OR_CREATOR_LEADS if pt_quota_active else 0)
+        )
+        eff_min_pt_fantasy = (
+            min_pt_fantasy
+            if min_pt_fantasy is not None
+            else (MIN_PT_FANTASY_LEADS if pt_quota_active else 0)
+        )
+        eff_min_pt_hubs = (
+            min_pt_hubs if min_pt_hubs is not None else (MIN_PT_HUB_LINKS if pt_quota_active else 0)
+        )
 
         if cov["football_trivia_directories"] < min_trivia_directories:
             report.errors.append(
@@ -1064,6 +1153,29 @@ def validate_offline_rows(
                 "Portfolio coverage quota unmet: expected at least "
                 f"{eff_min_es_trivia} Spanish football trivia or daily football game "
                 f"directories/hubs, found {cov['es_football_trivia_directories']}"
+            )
+        if cov["pt_football_trivia_directories"] < eff_min_pt_trivia:
+            report.errors.append(
+                "Portfolio coverage quota unmet: expected at least "
+                f"{eff_min_pt_trivia} Portuguese football trivia or daily football game "
+                f"directories/hubs, found {cov['pt_football_trivia_directories']}"
+            )
+        if cov["pt_portugal_leads"] < eff_min_pt_portugal:
+            report.errors.append(
+                "Portfolio coverage quota unmet: expected at least "
+                f"{eff_min_pt_portugal} Portugal Portuguese leads, found {cov['pt_portugal_leads']}"
+            )
+        if cov["pt_podcast_or_creator_leads"] < eff_min_pt_podcasts_or_creators:
+            report.errors.append(
+                "Portfolio coverage quota unmet: expected at least "
+                f"{eff_min_pt_podcasts_or_creators} Portuguese football podcasts or creators, "
+                f"found {cov['pt_podcast_or_creator_leads']}"
+            )
+        if cov["pt_fantasy_leads"] < eff_min_pt_fantasy:
+            report.errors.append(
+                "Portfolio coverage quota unmet: expected at least "
+                f"{eff_min_pt_fantasy} Portuguese Cartola or fantasy football leads, "
+                f"found {cov['pt_fantasy_leads']}"
             )
         if cov["en_us_na_leads"] < min_en_us_na:
             report.errors.append(
@@ -1134,6 +1246,11 @@ def validate_offline_rows(
                 "es_awards_hub_links",
                 eff_min_es_awards_hubs,
                 "Spanish Awards hub links (/es/premios/)",
+            ),
+            (
+                "pt_hub_links",
+                eff_min_pt_hubs,
+                "Portuguese hub links (/pt/ligas/, /pt/clubes/, /pt/selecoes/)",
             ),
         ):
             if cov.get(hub_key, 0) < min_req:
@@ -1972,10 +2089,15 @@ def verify_files(
     min_trivia_directories: int = MIN_FOOTBALL_TRIVIA_DIRECTORIES,
     min_en_trivia_directories: int = MIN_EN_FOOTBALL_TRIVIA_DIRECTORIES,
     min_es_trivia_directories: int = MIN_ES_FOOTBALL_TRIVIA_DIRECTORIES,
+    min_pt_trivia_directories: int | None = None,
     min_en_us_na: int = MIN_EN_US_NA_LEADS,
     min_es_latam: int = MIN_ES_LATAM_LEADS,
     min_es_latam_podcasts: int = MIN_ES_LATAM_PODCASTS,
     min_es_latam_fantasy: int = MIN_ES_LATAM_FANTASY_LEADS,
+    min_pt_portugal: int | None = None,
+    min_pt_podcasts_or_creators: int | None = None,
+    min_pt_fantasy: int | None = None,
+    min_pt_hubs: int | None = None,
     max_en_generic_gaming_blogs: int = MAX_EN_GENERIC_GAMING_BLOGS,
     min_per_latam_country: int = MIN_ES_LEADS_PER_LATAM_COUNTRY,
     max_stale_days: int | None = DEFAULT_FEED_STALENESS_DAYS,
@@ -2000,10 +2122,15 @@ def verify_files(
         min_trivia_directories=min_trivia_directories,
         min_en_trivia_directories=min_en_trivia_directories,
         min_es_trivia_directories=min_es_trivia_directories,
+        min_pt_trivia_directories=min_pt_trivia_directories,
         min_en_us_na=min_en_us_na,
         min_es_latam=min_es_latam,
         min_es_latam_podcasts=min_es_latam_podcasts,
         min_es_latam_fantasy=min_es_latam_fantasy,
+        min_pt_portugal=min_pt_portugal,
+        min_pt_podcasts_or_creators=min_pt_podcasts_or_creators,
+        min_pt_fantasy=min_pt_fantasy,
+        min_pt_hubs=min_pt_hubs,
         max_en_generic_gaming_blogs=max_en_generic_gaming_blogs,
         min_per_latam_country=min_per_latam_country,
     )
@@ -2032,10 +2159,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--min-trivia", type=int, default=MIN_FOOTBALL_TRIVIA_DIRECTORIES)
     parser.add_argument("--min-en-trivia", type=int, default=MIN_EN_FOOTBALL_TRIVIA_DIRECTORIES)
     parser.add_argument("--min-es-trivia", type=int, default=MIN_ES_FOOTBALL_TRIVIA_DIRECTORIES)
+    parser.add_argument("--min-pt-trivia", type=int, default=MIN_PT_FOOTBALL_TRIVIA_DIRECTORIES)
     parser.add_argument("--min-en-us-na", type=int, default=MIN_EN_US_NA_LEADS)
     parser.add_argument("--min-es-latam", type=int, default=MIN_ES_LATAM_LEADS)
     parser.add_argument("--min-es-latam-podcasts", type=int, default=MIN_ES_LATAM_PODCASTS)
     parser.add_argument("--min-es-latam-fantasy", type=int, default=MIN_ES_LATAM_FANTASY_LEADS)
+    parser.add_argument("--min-pt-portugal", type=int, default=MIN_PT_PORTUGAL_LEADS)
+    parser.add_argument(
+        "--min-pt-podcasts-or-creators", type=int, default=MIN_PT_PODCAST_OR_CREATOR_LEADS
+    )
+    parser.add_argument("--min-pt-fantasy", type=int, default=MIN_PT_FANTASY_LEADS)
+    parser.add_argument("--min-pt-hubs", type=int, default=MIN_PT_HUB_LINKS)
     parser.add_argument(
         "--max-en-generic-gaming-blogs", type=int, default=MAX_EN_GENERIC_GAMING_BLOGS
     )
@@ -2066,10 +2200,15 @@ def main(argv: list[str] | None = None) -> int:
         min_trivia_directories=args.min_trivia,
         min_en_trivia_directories=args.min_en_trivia,
         min_es_trivia_directories=args.min_es_trivia,
+        min_pt_trivia_directories=args.min_pt_trivia,
         min_en_us_na=args.min_en_us_na,
         min_es_latam=args.min_es_latam,
         min_es_latam_podcasts=args.min_es_latam_podcasts,
         min_es_latam_fantasy=args.min_es_latam_fantasy,
+        min_pt_portugal=args.min_pt_portugal,
+        min_pt_podcasts_or_creators=args.min_pt_podcasts_or_creators,
+        min_pt_fantasy=args.min_pt_fantasy,
+        min_pt_hubs=args.min_pt_hubs,
         max_en_generic_gaming_blogs=args.max_en_generic_gaming_blogs,
         min_per_latam_country=args.min_per_latam_country,
         max_stale_days=args.max_stale_days if args.max_stale_days > 0 else None,
@@ -2092,12 +2231,16 @@ def main(argv: list[str] | None = None) -> int:
             f"  Total leads:      {report.en_count + report.es_count + report.pt_count}\n"
             f"  Coverage:      trivia_dirs={cov.get('football_trivia_directories', 0)} "
             f"(en={cov.get('en_football_trivia_directories', 0)}/min {args.min_en_trivia}, "
-            f"es={cov.get('es_football_trivia_directories', 0)}/min {args.min_es_trivia}), "
+            f"es={cov.get('es_football_trivia_directories', 0)}/min {args.min_es_trivia}, "
+            f"pt={cov.get('pt_football_trivia_directories', 0)}/min {args.min_pt_trivia}), "
             f"en_us_na={cov.get('en_us_na_leads', 0)} (min {args.min_en_us_na}), "
             f"en_generic_gaming={cov.get('en_generic_gaming_blogs', 0)} (max {args.max_en_generic_gaming_blogs}), "
             f"es_latam={cov.get('es_latam_leads', 0)} (min {args.min_es_latam}), "
             f"es_latam_podcasts={cov.get('es_latam_podcasts', 0)} (min {args.min_es_latam_podcasts}), "
-            f"es_latam_fantasy={cov.get('es_latam_fantasy_leads', 0)} (min {args.min_es_latam_fantasy})\n"
+            f"es_latam_fantasy={cov.get('es_latam_fantasy_leads', 0)} (min {args.min_es_latam_fantasy}), "
+            f"pt_portugal={cov.get('pt_portugal_leads', 0)} (min {args.min_pt_portugal}), "
+            f"pt_podcasts_creators={cov.get('pt_podcast_or_creator_leads', 0)} (min {args.min_pt_podcasts_or_creators}), "
+            f"pt_fantasy={cov.get('pt_fantasy_leads', 0)} (min {args.min_pt_fantasy})\n"
             f"  LatAm markets: {latam_str} (min {args.min_per_latam_country}/country)\n"
             f"  Hub links:     club_hubs(en={cov.get('en_club_hub_links', 0)}, es={cov.get('es_club_hub_links', 0)}), "
             f"nation_hubs(en={cov.get('en_nation_hub_links', 0)}, es={cov.get('es_nation_hub_links', 0)}), "
