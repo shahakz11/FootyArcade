@@ -1545,12 +1545,24 @@
     width: 100%;
     justify-content: space-between;
     gap: 0.35rem;
+    min-width: 0;
+  }
+
+  .fa-lobby-view-tabs {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
   }
 
   .fa-lobby-view-tab {
-    padding: 0.25rem 0.52rem;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0.25rem 0.42rem;
     font-size: 0.625rem;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.03em;
+    white-space: normal;
+    line-height: 1.15;
+    text-align: center;
   }
 
   .fa-stats-card--lobby.is-trophy-view .fa-lobby-badges-summary-row {
