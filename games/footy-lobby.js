@@ -568,25 +568,25 @@
     'chunk-7UEE5AEA.js',
     'chunk-D5AEM6ST.js',
     'chunk-FYQNKMTW.js',
+    'chunk-H3VREHMQ.js',
     'chunk-IRD4DWI6.js',
     'chunk-J344KZ37.js',
-    'chunk-LWKNOD4Y.js',
+    'chunk-KFTMTA4W.js',
     'chunk-NLHJEVGG.js',
     'chunk-NWOGPJ3Z.js',
     'chunk-OS7GAGEE.js',
     'chunk-RM4PG45N.js',
-    'chunk-S6NVR5SV.js',
-    'chunk-SBLNWUC7.js',
+    'chunk-UCJAIHCV.js',
     'chunk-W5RHWDCD.js',
     'chunk-X5PMZB7M.js',
-    'daily-scorecard-share-6WMQXYON.js',
-    'modal-D6FCQN22.js',
+    'daily-scorecard-share-2ZQP445I.js',
+    'modal-ZKYJ6JUP.js',
     'onboarding-BHQSDN6G.js',
     'pwa-K5WAEJ7Z.js',
-    'settings-R6CDU6QK.js',
+    'settings-ADZMNMTW.js',
     'share-OYQNSGLD.js',
     'shell-i18n-UJ5O2NC4.js',
-    'stats-UP25D7KK.js',
+    'stats-REBAYIIH.js',
     'var-L72FTEJ2.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
@@ -1842,7 +1842,7 @@
       : '';
     const streakPillHtml =
       displayStreak > 0
-        ? `<span id="fa-hub-arcade-streak-pill" class="fa-daily-strip-streak${streakTierCls}"${streakTierAttr}>${streakFlameHtml}${streakBaseText}${streakGraceSuffix}</span>`
+        ? `<button id="fa-hub-arcade-streak-pill" type="button" class="fa-daily-strip-streak${streakTierCls}"${streakTierAttr} data-action="open-lobby-stats" data-view="calendar" data-entry-source="lobby_streak_pill">${streakFlameHtml}${streakBaseText}${streakGraceSuffix}</button>`
         : '';
 
     const badgeDefaultText = tr('lobby_trophy_shelf', 'Trophy Shelf', null, lang);
@@ -1977,6 +1977,15 @@
       ui()?.openStatsModal?.('lobby', badgesChipEl, {
         view: 'trophies',
         entrySource: 'lobby_badges_chip',
+      });
+    });
+    const streakPillEl = findEl('fa-hub-arcade-streak-pill');
+    streakPillEl?.addEventListener?.('click', (e) => {
+      e?.preventDefault?.();
+      e?.stopPropagation?.();
+      ui()?.openStatsModal?.('lobby', streakPillEl, {
+        view: 'calendar',
+        entrySource: 'lobby_streak_pill',
       });
     });
     bindRemindCta(
