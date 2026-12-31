@@ -1889,6 +1889,99 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
             "Light / HC-light .htp-v.htp-c-a contrast must exceed 13:1",
         )
 
+    def test_modal_streak_freeze_pill_contrast(self):
+        """WCAG 2.2 SC 1.4.3 (G18): .fa-modal-streak-pill.is-freeze meets >= 4.5:1 contrast in Light, Light High-Contrast, and Dark modes."""
+        modals_path = os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "modals.css")
+        with open(modals_path, encoding="utf-8") as fh:
+            modals_css = fh.read()
+
+        light_match = re.search(r"(?m)^\.fa-modal-streak-pill\.is-freeze\s*\{([^}]*)\}", modals_css)
+        self.assertIsNotNone(
+            light_match,
+            "src/footy-ui/css/modals.css: missing Light-default .fa-modal-streak-pill.is-freeze rule",
+        )
+        dark_match = re.search(
+            r":root\[data-theme=['\"]dark['\"]\]\s+\.fa-modal-streak-pill\.is-freeze\s*\{([^}]*)\}",
+            modals_css,
+        )
+        self.assertIsNotNone(
+            dark_match,
+            "src/footy-ui/css/modals.css: missing :root[data-theme='dark'] .fa-modal-streak-pill.is-freeze rule",
+        )
+
+        def parse_rule_colors(body, label):
+            color_m = re.search(r"color\s*:\s*(#[0-9a-fA-F]{6})\b", body)
+            bg_m = re.search(r"background(?:-color)?\s*:\s*(rgba?\([^)]+\))", body)
+            self.assertIsNotNone(color_m, f"{label}: missing hex color declaration")
+            self.assertIsNotNone(bg_m, f"{label}: missing rgb/rgba background declaration")
+            return hex_to_rgb(color_m.group(1)), _parse_css_rgba(bg_m.group(1))
+
+        light_fg, light_bg_rgba = parse_rule_colors(
+            light_match.group(1), "Light .fa-modal-streak-pill.is-freeze"
+        )
+        dark_fg, dark_bg_rgba = parse_rule_colors(
+            dark_match.group(1), "Dark .fa-modal-streak-pill.is-freeze"
+        )
+
+        # Light & Light High-Contrast: over #ffffff and over --fa-surface-subtle-bg (rgba(15, 23, 42, 0.04) on #ffffff)
+        light_white = hex_to_rgb("#ffffff")
+        light_subtle = _composite_rgba_over_rgb((15, 23, 42, 0.04), light_white)
+        light_over_white = _composite_rgba_over_rgb(light_bg_rgba, light_white)
+        light_over_subtle = _composite_rgba_over_rgb(light_bg_rgba, light_subtle)
+        self.assertGreaterEqual(
+            contrast_ratio(light_fg, light_over_white),
+            4.5,
+            f"Light .fa-modal-streak-pill.is-freeze over #ffffff must be >= 4.5:1 (got {contrast_ratio(light_fg, light_over_white):.2f}:1)",
+        )
+        self.assertGreaterEqual(
+            contrast_ratio(light_fg, light_over_subtle),
+            4.5,
+            f"Light .fa-modal-streak-pill.is-freeze over --fa-surface-subtle-bg must be >= 4.5:1 (got {contrast_ratio(light_fg, light_over_subtle):.2f}:1)",
+        )
+
+        # Dark & Dark High-Contrast: over #0f172a and over #1e293b + --fa-surface-subtle-bg (rgba(148, 163, 184, 0.08))
+        dark_slate = hex_to_rgb("#0f172a")
+        dark_surface = hex_to_rgb("#1e293b")
+        dark_subtle = _composite_rgba_over_rgb((148, 163, 184, 0.08), dark_surface)
+        dark_over_slate = _composite_rgba_over_rgb(dark_bg_rgba, dark_slate)
+        dark_over_subtle = _composite_rgba_over_rgb(dark_bg_rgba, dark_subtle)
+        self.assertGreaterEqual(
+            contrast_ratio(dark_fg, dark_over_slate),
+            4.5,
+            f"Dark .fa-modal-streak-pill.is-freeze over #0f172a must be >= 4.5:1 (got {contrast_ratio(dark_fg, dark_over_slate):.2f}:1)",
+        )
+        self.assertGreaterEqual(
+            contrast_ratio(dark_fg, dark_over_subtle),
+            4.5,
+            f"Dark .fa-modal-streak-pill.is-freeze over --fa-surface-subtle-bg must be >= 4.5:1 (got {contrast_ratio(dark_fg, dark_over_subtle):.2f}:1)",
+        )
+
+        # Verify compiled modal CSS chunk(s) stay in sync with src/footy-ui/css/modals.css
+        shared_chunks = sorted(
+            glob.glob(os.path.join(PROJECT_ROOT, "games", "chunks", "chunk-*.js"))
+        )
+        self.assertTrue(shared_chunks, "Expected compiled chunk(s) under games/chunks/chunk-*.js")
+        chunk_parts = []
+        for p in shared_chunks:
+            with open(p, encoding="utf-8") as fh:
+                chunk_parts.append(fh.read())
+        compiled_chunks_js = "\n".join(chunk_parts)
+        self.assertIn(
+            ".fa-modal-streak-pill.is-freeze{",
+            compiled_chunks_js,
+            "Compiled modal chunk missing .fa-modal-streak-pill.is-freeze rule",
+        )
+        self.assertIn(
+            ":root[data-theme=dark] .fa-modal-streak-pill.is-freeze{",
+            compiled_chunks_js,
+            "Compiled modal chunk missing :root[data-theme=dark] .fa-modal-streak-pill.is-freeze rule",
+        )
+        self.assertIn(
+            "color:#0369a1",
+            compiled_chunks_js,
+            "Compiled modal chunk missing Light #0369a1 freeze pill color",
+        )
+
     def test_onboarding_active_badge_playwright_axe_core_all_modes(self):
         """WCAG 2.2 SC 1.4.3: passport_fc and linem_up onboarding active badges compute --fa-text-strong with zero axe color-contrast violations across all four theme modes."""
         browser, port = self._require_browser()
