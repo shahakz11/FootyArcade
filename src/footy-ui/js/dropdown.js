@@ -13,7 +13,7 @@ import {
 } from './normalization.js';
 import { FootyCatalog, matchExactInList } from './catalog.js';
 
-const isObj = (v) => Boolean(v && typeof v === 'object');
+const isObj = (v) => !!(v && typeof v === 'object');
 const getName = (p) => (p && (p.Name || p.name || p.player_name)) || '';
 const getNat = (p) =>
   (p && (p.Nationality || p.nationality || p.country || p.country_of_citizenship)) || '';
@@ -191,6 +191,7 @@ export function FootyDropdown(cfg) {
   // Inline clear button inside input's relative wrapper (guarded for headless tests without parentNode)
   const clearBtnId = `${cfg.inputId}-clear-btn`;
   let clearBtn = null;
+  let unbindClear = null;
   const clearBtnLabel = () => _tKey('clear_search_aria', 'Clear search');
   const clearBtnParent = input.parentNode?.appendChild ? input.parentNode : null;
 
@@ -227,15 +228,18 @@ export function FootyDropdown(cfg) {
       clearBtn.id = clearBtnId;
       clearBtn.innerHTML = faIconSvg(ICON_CLOSE, 16, '', '', 2.2);
       clearBtnParent.appendChild(clearBtn);
-    } else if (clearBtn._faClear) {
-      clearBtn.removeEventListener?.('mousedown', clearBtn._faClear[0]);
-      clearBtn.removeEventListener?.('click', clearBtn._faClear[1]);
+    } else {
+      clearBtn._faUnbind?.();
     }
     clearBtn.type = 'button';
     setAttr(clearBtn, 'type', 'button');
-    clearBtn._faClear = [handleClearMouseDown, handleClearClick];
     clearBtn.addEventListener('mousedown', handleClearMouseDown);
     clearBtn.addEventListener('click', handleClearClick);
+    unbindClear = () => {
+      clearBtn.removeEventListener?.('mousedown', handleClearMouseDown);
+      clearBtn.removeEventListener?.('click', handleClearClick);
+    };
+    clearBtn._faUnbind = unbindClear;
     input.classList.add('fa-has-clear-btn');
     syncClearButton();
   }
@@ -251,7 +255,7 @@ export function FootyDropdown(cfg) {
   const isItemUsed = (item) => {
     if (typeof cfg.isUsedFn !== 'function') return false;
     try {
-      return Boolean(cfg.isUsedFn(item));
+      return !!cfg.isUsedFn(item);
     } catch (_) {
       return false;
     }
@@ -272,7 +276,7 @@ export function FootyDropdown(cfg) {
 
   const isCoarsePointerDevice = () => {
     try {
-      return Boolean(win?.matchMedia?.('(pointer: coarse)')?.matches);
+      return !!win?.matchMedia?.('(pointer: coarse)')?.matches;
     } catch (_) {
       return false;
     }
@@ -311,7 +315,11 @@ export function FootyDropdown(cfg) {
       (vvTop + vvH - r.bottom - 16);
     if (needed <= 8) return;
 
-    const maxByTop = Math.max(0, r.top - (vvTop + (vvH >= 220 ? 56 : 16)));
+    const ds = document.documentElement?.dataset;
+    const maxByTop = Math.max(
+      0,
+      r.top - (vvTop + (vvH >= 220 ? 56 + (+(ds?.pnpStickyOffset || ds?.pnpSticky) || 0) : 16))
+    );
     const scrollH = docScrollH();
     const viewH = ih > 0 ? Math.min(ih, vvH) : vvH;
     const maxByDoc = scrollH > 0 ? Math.max(0, scrollH - (win.scrollY || 0) - viewH) : needed;
@@ -469,11 +477,9 @@ export function FootyDropdown(cfg) {
 
     const value =
       typeof cfg.valueFn === 'function'
-        ? Number(cfg.valueFn(item)) || 0
+        ? +cfg.valueFn(item) || 0
         : obj
-          ? Number(
-              item.MarketValue || item.market_value || item.highest_market_value || item.value || 0
-            ) || 0
+          ? +(item.MarketValue || item.market_value || item.highest_market_value || item.value) || 0
           : 0;
 
     if (obj) {
@@ -531,8 +537,9 @@ export function FootyDropdown(cfg) {
 
       ci() {
         if (idleHandle === null) return;
-        if (idleUsesRic && win?.cancelIdleCallback) win.cancelIdleCallback(idleHandle);
-        else clearTimeout(idleHandle);
+        (idleUsesRic && win?.cancelIdleCallback ? win.cancelIdleCallback : clearTimeout)(
+          idleHandle
+        );
         idleHandle = null;
       },
 
@@ -1031,7 +1038,7 @@ export function FootyDropdown(cfg) {
   }
 
   function renderList(items, query, opts) {
-    const fetchError = Boolean(opts?.fetchError);
+    const fetchError = !!opts?.fetchError;
     listboxEl.innerHTML = '';
     feedbackEl.innerHTML = '';
     activeIndex = -1;
@@ -1302,11 +1309,11 @@ export function FootyDropdown(cfg) {
     };
 
     return FootyCatalog.loadQueryResult(catalogType, q)
+      .catch(() => null)
       .then(async (res) => {
         const failed = !res?.ok;
         return finishFetch(failed, failed ? await loadOfflineFallbackItems() : res.items);
-      })
-      .catch(async () => finishFetch(true, await loadOfflineFallbackItems()));
+      });
   }
 
   // Debounce helper
@@ -1426,9 +1433,8 @@ export function FootyDropdown(cfg) {
     clearTimeout(debounceTimer);
     debounceTimer = null;
     if (clearBtn) {
-      clearBtn.removeEventListener?.('mousedown', handleClearMouseDown);
-      clearBtn.removeEventListener?.('click', handleClearClick);
-      if (clearBtn._faClear?.[0] === handleClearMouseDown) delete clearBtn._faClear;
+      unbindClear?.();
+      if (clearBtn._faUnbind === unbindClear) delete clearBtn._faUnbind;
       setHidden(clearBtn, true);
     }
     localPoolIndex?.cancel();

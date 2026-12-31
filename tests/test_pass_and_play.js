@@ -7980,6 +7980,173 @@ async function runTests() {
       assert.strictEqual(harness.confirmCalls.length, confirmsBeforeDirect);
       assert.strictEqual(pnp.getState(), null);
     }
+
+    // 32. Pinned mobile turn strip: IntersectionObserver toggle, timer sync, click-to-scroll, and cleanup
+    {
+      const observedTargets = [];
+      let observerCallback = null;
+      let observerOptions = null;
+      let disconnectedCount = 0;
+      const scrollCalls = [];
+
+      const env = createTestEnv({ lang: 'en' });
+      const { pnp, document, window: win, tickSeconds } = env;
+      document.documentElement.dataset = {};
+      win.innerWidth = 390;
+      win.scrollY = 400;
+      win.scrollTo = (opts) => scrollCalls.push(opts);
+      win.matchMedia = (q) => ({ matches: q.includes('prefers-reduced-motion') });
+      win.IntersectionObserver = function MockIO(cb, opts) {
+        observerCallback = cb;
+        observerOptions = opts;
+        this.observe = (target) => observedTargets.push(target);
+        this.disconnect = () => {
+          disconnectedCount += 1;
+        };
+      };
+
+      const { hud, nodes } = mountFakeHud(document);
+      const boardNode = createFakeElement('div');
+      boardNode.className = 'fa-pnp-board';
+      hud.appendChild(boardNode);
+      const origHudQs = hud.querySelector.bind(hud);
+      hud.querySelector = (sel) => (sel === '.fa-pnp-board' ? boardNode : origHudQs(sel));
+      hud.getBoundingClientRect = () => ({ top: -120, bottom: 20 });
+
+      const adapter = {
+        gameId: 'teammates',
+        initialLives: 3,
+        getPuzzleNum: () => 12,
+        resetBoardForMatch() {},
+        revealAllRemaining() {},
+        exitToSolo() {},
+      };
+
+      pnp.startMatch(adapter, {
+        p1Name: 'Alex',
+        p2Name: 'Sam',
+        livesPerPlayer: 3,
+        shotClockSeconds: 15,
+      });
+
+      const strip = document.getElementById('fa-pnp-sticky-strip');
+      assert.ok(strip, 'sticky strip must mount on startMatch');
+      assert.strictEqual(strip.tagName, 'BUTTON');
+      assert.strictEqual(observerOptions?.rootMargin, '-56px 0px 0px 0px');
+      assert.strictEqual(observedTargets[0], boardNode);
+      assert.strictEqual(
+        document.documentElement.dataset.pnpStickyOffset,
+        undefined,
+        'pnpStickyOffset must stay unset while strip is hidden'
+      );
+
+      // Attach a fake sticky timer element inside strip so updateTimerBadge can sync both badges
+      const stickyTimer = createFakeElement('span');
+      stickyTimer.id = 'fa-pnp-sticky-timer';
+      strip.appendChild(stickyTimer);
+
+      // Board scrolls behind fixed header -> strip becomes visible & sets pnpStickyOffset
+      observerCallback([
+        { isIntersecting: false, intersectionRatio: 0, boundingClientRect: { top: -80 } },
+      ]);
+      assert.strictEqual(strip.classList.contains('is-visible'), true);
+      assert.strictEqual(document.documentElement.dataset.pnpStickyOffset, '36');
+
+      // Timer ticks down into urgent range (<= 5s) -> both badges stay synchronized
+      tickSeconds(10);
+      assert.strictEqual(nodes['fa-pnp-timer-badge'].getAttribute('data-seconds'), '5');
+      assert.strictEqual(stickyTimer.getAttribute('data-seconds'), '5');
+      assert.strictEqual(stickyTimer.classList.contains('is-urgent'), true);
+      assert.strictEqual(stickyTimer.getAttribute('data-paused'), 'false');
+
+      // Clicking strip scrolls back to HUD with prefers-reduced-motion respected ('auto')
+      strip.click();
+      assert.strictEqual(scrollCalls.length, 1);
+      assert.strictEqual(scrollCalls[0].behavior, 'auto');
+
+      // Board re-enters viewport below header -> strip hides and clears pnpStickyOffset
+      observerCallback([
+        { isIntersecting: true, intersectionRatio: 1, boundingClientRect: { top: 88 } },
+      ]);
+      assert.strictEqual(strip.classList.contains('is-visible'), false);
+      assert.strictEqual(document.documentElement.dataset.pnpStickyOffset, undefined);
+
+      // Ending match removes strip, disconnects observer, and clears pnpStickyOffset
+      observerCallback([
+        { isIntersecting: false, intersectionRatio: 0, boundingClientRect: { top: -40 } },
+      ]);
+      assert.strictEqual(document.documentElement.dataset.pnpStickyOffset, '36');
+      pnp.onMatchEnd({ reason: 'manual_end' });
+      assert.strictEqual(document.getElementById('fa-pnp-sticky-strip'), null);
+      assert.strictEqual(document.documentElement.dataset.pnpStickyOffset, undefined);
+      assert.ok(disconnectedCount >= 1, 'IntersectionObserver must disconnect on match end');
+
+      pnp.exitToSolo();
+      assert.strictEqual(document.getElementById('fa-pnp-sticky-strip'), null);
+      assert.strictEqual(document.documentElement.dataset.pnpStickyOffset, undefined);
+    }
+
+    // 33. Pinned mobile turn strip scroll fallback when IntersectionObserver is unavailable
+    {
+      const env = createTestEnv({ lang: 'es' });
+      const { pnp, document, window: win } = env;
+      document.documentElement.dataset = {};
+      win.innerWidth = 320;
+      const winListeners = {};
+      win.addEventListener = (evt, fn) => {
+        if (!winListeners[evt]) winListeners[evt] = [];
+        winListeners[evt].push(fn);
+      };
+      win.removeEventListener = (evt, fn) => {
+        if (!winListeners[evt]) return;
+        winListeners[evt] = winListeners[evt].filter((h) => h !== fn);
+      };
+      win.IntersectionObserver = undefined;
+
+      const { hud } = mountFakeHud(document);
+      const boardNode = createFakeElement('div');
+      boardNode.className = 'fa-pnp-board';
+      let boardTop = 100;
+      boardNode.getBoundingClientRect = () => ({ top: boardTop, bottom: boardTop + 120 });
+      hud.appendChild(boardNode);
+      const origHudQs = hud.querySelector.bind(hud);
+      hud.querySelector = (sel) => (sel === '.fa-pnp-board' ? boardNode : origHudQs(sel));
+
+      const adapter = {
+        gameId: 'club_connect',
+        initialLives: 3,
+        getPuzzleNum: () => 5,
+        resetBoardForMatch() {},
+        revealAllRemaining() {},
+        exitToSolo() {},
+      };
+
+      pnp.startMatch(adapter, {
+        p1Name: 'Ana',
+        p2Name: 'Luis',
+        livesPerPlayer: 3,
+        shotClockSeconds: 15,
+      });
+
+      const strip = document.getElementById('fa-pnp-sticky-strip');
+      assert.ok(strip, 'sticky strip mounts with scroll fallback');
+      assert.ok(strip.getAttribute('aria-label').includes('Ir al marcador'));
+      assert.strictEqual(strip.classList.contains('is-visible'), false);
+
+      boardTop = 20;
+      (winListeners.scroll || []).forEach((fn) => fn());
+      assert.strictEqual(strip.classList.contains('is-visible'), true);
+      assert.strictEqual(document.documentElement.dataset.pnpStickyOffset, '34');
+
+      pnp.exitToSolo();
+      assert.strictEqual(document.getElementById('fa-pnp-sticky-strip'), null);
+      assert.strictEqual(document.documentElement.dataset.pnpStickyOffset, undefined);
+      assert.strictEqual(
+        (winListeners.scroll || []).length,
+        0,
+        'scroll fallback listener must be removed'
+      );
+    }
   }
 
   // 32. Centralized turn input reset (onTurnTimeout, onReveal, onTurnAdvance, onMatchEnd)

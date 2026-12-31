@@ -206,6 +206,7 @@ const STRINGS = {
     liveCorrectGuessToast: '{name} solved {guess}!',
     liveRematchSynced: 'Rematch started — Round {r}!',
     liveWhatsappShare: 'Play me live 1v1 on Playmaker ({game})! Room code: {code} — {url}',
+    stickyHudAria: 'Jump to scoreboard',
   },
   es: {
     badge: 'Pasar y Jugar',
@@ -314,6 +315,7 @@ const STRINGS = {
     liveCorrectGuessToast: '¡{name} acertó {guess}!',
     liveRematchSynced: '¡Revancha iniciada — Ronda {r}!',
     liveWhatsappShare: '¡Juega 1v1 en vivo conmigo en Playmaker ({game})! Código: {code} — {url}',
+    stickyHudAria: 'Ir al marcador',
   },
   pt: {
     badge: 'Passar e Jogar',
@@ -338,6 +340,7 @@ const STRINGS = {
     soloExit: 'Sair para Solo',
     endMatch: 'Encerrar',
     viewResults: 'Ver Resultados',
+    stickyHudAria: 'Ir para o placar',
     confirmEndTitle: 'ENCERRAR DUELO?',
     confirmEndMsg: 'Encerrar esta rodada mais cedo e revelar todas as respostas restantes?',
     confirmEndOk: 'ENCERRAR',
@@ -988,6 +991,155 @@ function injectStyles() {
         display: flex;
         flex-direction: column;
         gap: 0.6rem;
+        scroll-margin-top: 4.25rem;
+      }
+      .fa-pnp-sticky-strip {
+        display: none;
+        position: fixed;
+        top: 3.5rem;
+        left: 0;
+        right: 0;
+        z-index: 45;
+        width: 100%;
+        max-width: 100vw;
+        height: 36px;
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0 0.75rem;
+        border: 0;
+        border-bottom: 2px solid var(--fa-pnp-p1-border-strong);
+        background: var(--fa-pnp-tile-bg);
+        color: var(--fa-pnp-text-strong);
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1);
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.4rem;
+        overflow: hidden;
+        cursor: pointer;
+        text-align: left;
+        font-family: inherit;
+        transition: background-color 0.15s ease, border-color 0.15s ease;
+      }
+      .fa-pnp-sticky-strip.is-active-p2 {
+        border-bottom-color: var(--fa-pnp-p2-border-strong);
+      }
+      .fa-pnp-sticky-strip:focus-visible {
+        outline: 2px solid var(--fa-pnp-focus-ring);
+        outline-offset: -2px;
+      }
+      .fa-pnp-sticky-left {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        min-width: 0;
+        flex: 1 1 auto;
+        overflow: hidden;
+      }
+      .fa-pnp-sticky-dot {
+        width: 0.5rem;
+        height: 0.5rem;
+        border-radius: 9999px;
+        flex-shrink: 0;
+        background: var(--fa-pnp-p1-accent);
+      }
+      .fa-pnp-sticky-strip.is-active-p2 .fa-pnp-sticky-dot {
+        background: var(--fa-pnp-p2-accent);
+      }
+      .fa-pnp-sticky-name {
+        font-family: var(--fa-font-display, 'Space Grotesk', sans-serif);
+        font-size: 0.78rem;
+        font-weight: 800;
+        line-height: 1.1;
+        text-transform: uppercase;
+        letter-spacing: 0.02em;
+        color: var(--fa-pnp-text-strong);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+      }
+      .fa-pnp-sticky-right {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        flex-shrink: 0;
+      }
+      .fa-pnp-sticky-score {
+        font-family: var(--fa-font-mono, ui-monospace, monospace);
+        font-size: 0.78rem;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        color: var(--fa-pnp-text-strong);
+        white-space: nowrap;
+      }
+      .fa-pnp-sticky-lives {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.14rem;
+        font-family: var(--fa-font-mono, ui-monospace, monospace);
+        font-size: 0.72rem;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        color: var(--fa-pnp-text-primary);
+        white-space: nowrap;
+      }
+      .fa-pnp-sticky-lives .fa-pnp-heart {
+        color: var(--fa-pnp-heart);
+      }
+      .fa-pnp-sticky-strip .fa-pnp-timer-pill {
+        padding: 0.08rem 0.4rem;
+        font-size: 0.66rem;
+        line-height: 1.25;
+      }
+      .fa-pnp-sticky-chevron {
+        font-size: 0.65rem;
+        line-height: 1;
+        color: var(--fa-pnp-text-muted);
+        flex-shrink: 0;
+      }
+      html[data-theme="dark"] .fa-pnp-sticky-strip {
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.42);
+      }
+      html[data-contrast="high"] .fa-pnp-sticky-strip,
+      html[data-theme="dark"][data-contrast="high"] .fa-pnp-sticky-strip {
+        box-shadow: none;
+        border-bottom-width: 2px;
+      }
+      @media (max-width: 639px) {
+        .fa-pnp-sticky-strip.is-visible {
+          display: flex;
+        }
+      }
+      @media (max-width: 360px) {
+        .fa-pnp-sticky-strip {
+          height: 34px;
+          padding: 0 0.5rem;
+          gap: 0.3rem;
+        }
+        .fa-pnp-sticky-name {
+          font-size: 0.72rem;
+        }
+        .fa-pnp-sticky-right {
+          gap: 0.28rem;
+        }
+        .fa-pnp-sticky-score,
+        .fa-pnp-sticky-lives {
+          font-size: 0.7rem;
+        }
+        .fa-pnp-sticky-strip .fa-pnp-timer-pill {
+          padding: 0.06rem 0.34rem;
+          font-size: 0.62rem;
+        }
+      }
+      @media (min-width: 640px) {
+        .fa-pnp-sticky-strip {
+          display: none !important;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .fa-pnp-sticky-strip {
+          transition: none;
+        }
       }
       .fa-pnp-meta-bar {
         display: flex;
@@ -2346,6 +2498,11 @@ let liveRoomState = null;
 let isReplayingRemoteMove = false;
 let pendingReplayResolve = null;
 let hudConfirmOpen = false;
+let stickyStripObserver = null;
+let stickyStripScrollHandler = null;
+let stickyStripResizeHandler = null;
+let stickyStripObservedTarget = null;
+let stickyStripVisible = false;
 
 function hasRecordedSeriesRounds() {
   const s = matchState?.series;
@@ -3362,14 +3519,21 @@ function clearTurnTimer(detachVisibility) {
 function updateTimerBadge() {
   if (!matchState || typeof document === 'undefined') return;
   const sec = Math.max(0, Number(matchState.turnTimeRemaining) || 0);
-  const badge = document.getElementById('fa-pnp-timer-badge');
-  if (!badge) return;
   const paused = isTimerPaused();
-  badge.textContent = paused ? `⏸ ${sec}s` : `⏱ ${sec}s`;
-  badge.setAttribute('data-seconds', String(sec));
-  badge.setAttribute('data-paused', paused ? 'true' : 'false');
-  badge.classList?.toggle?.('is-paused', paused);
-  badge.classList?.toggle?.('is-urgent', !paused && sec <= SHOT_CLOCK_URGENT_SEC);
+  const text = paused ? `⏸ ${sec}s` : `⏱ ${sec}s`;
+  const urgent = !paused && sec <= SHOT_CLOCK_URGENT_SEC;
+  const badges = [
+    document.getElementById('fa-pnp-timer-badge'),
+    document.getElementById('fa-pnp-sticky-timer'),
+  ];
+  for (const badge of badges) {
+    if (!badge) continue;
+    badge.textContent = text;
+    badge.setAttribute('data-seconds', String(sec));
+    badge.setAttribute('data-paused', paused ? 'true' : 'false');
+    badge.classList?.toggle?.('is-paused', paused);
+    badge.classList?.toggle?.('is-urgent', urgent);
+  }
 }
 
 function announceTimerThreshold(sec) {
@@ -3663,7 +3827,7 @@ function getTurnPillText(player, isTurn) {
     : `${player.name.toUpperCase()}${t('turnSuffix')}`;
 }
 
-function buildTimerBadgeHtml(isActiveTile) {
+function buildTimerBadgeHtml(isActiveTile, id = 'fa-pnp-timer-badge') {
   if (!isActiveTile || !matchState || matchState.ended || !(matchState.shotClockSeconds > 0)) {
     return '';
   }
@@ -3677,7 +3841,7 @@ function buildTimerBadgeHtml(isActiveTile) {
   const urgentCls = !paused && sec <= SHOT_CLOCK_URGENT_SEC ? ' is-urgent' : '';
   const pausedCls = paused ? ' is-paused' : '';
   const icon = paused ? '⏸' : '⏱';
-  return `<span class="fa-pnp-timer-pill${urgentCls}${pausedCls}" id="fa-pnp-timer-badge" data-seconds="${sec}" data-paused="${paused ? 'true' : 'false'}" aria-live="off" aria-hidden="true">${icon} ${sec}s</span>`;
+  return `<span class="fa-pnp-timer-pill${urgentCls}${pausedCls}" id="${id}" data-seconds="${sec}" data-paused="${paused ? 'true' : 'false'}" aria-live="off" aria-hidden="true">${icon} ${sec}s</span>`;
 }
 
 function buildSeriesBadgeHtml() {
@@ -3697,6 +3861,225 @@ function formatTiebreakerLabel(tiebreaker) {
   if (tiebreaker === 'lives') return t('tiebreakerLives');
   if (tiebreaker === 'hints') return t('tiebreakerHints');
   return '';
+}
+
+function isMobileStickyViewport() {
+  return typeof global.innerWidth !== 'number' || global.innerWidth <= 639;
+}
+
+function getStickyStripHeight(strip) {
+  const measured = strip && typeof strip.offsetHeight === 'number' ? strip.offsetHeight : 0;
+  if (measured > 0) return measured;
+  const vw = typeof global.innerWidth === 'number' ? global.innerWidth : 390;
+  return vw <= 360 ? 34 : 36;
+}
+
+function syncStickyOffsetDataset(strip) {
+  if (typeof document === 'undefined' || !document.documentElement?.dataset) return;
+  const ds = document.documentElement.dataset;
+  if (strip && isMobileStickyViewport()) {
+    const h = String(getStickyStripHeight(strip));
+    ds.pnpSticky = h;
+    if (stickyStripVisible) {
+      ds.pnpStickyOffset = h;
+    } else {
+      delete ds.pnpStickyOffset;
+    }
+  } else {
+    delete ds.pnpStickyOffset;
+    delete ds.pnpSticky;
+  }
+}
+
+function setStickyStripVisible(visible) {
+  stickyStripVisible = Boolean(visible);
+  if (typeof document === 'undefined') return;
+  const strip = document.getElementById('fa-pnp-sticky-strip');
+  if (strip) {
+    const show = stickyStripVisible && isMobileStickyViewport();
+    strip.classList?.toggle?.('is-visible', show);
+    if (show) {
+      strip.removeAttribute?.('hidden');
+      strip.setAttribute?.('aria-hidden', 'false');
+    } else {
+      strip.setAttribute?.('hidden', '');
+      strip.setAttribute?.('aria-hidden', 'true');
+    }
+    syncStickyOffsetDataset(strip);
+  } else {
+    syncStickyOffsetDataset(null);
+  }
+}
+
+function disconnectStickyStripObserver() {
+  if (stickyStripObserver) {
+    try {
+      stickyStripObserver.disconnect?.();
+    } catch (_) {}
+    stickyStripObserver = null;
+  }
+  stickyStripObservedTarget = null;
+  if (stickyStripScrollHandler && typeof global !== 'undefined') {
+    global.removeEventListener?.('scroll', stickyStripScrollHandler);
+    stickyStripScrollHandler = null;
+  }
+  if (stickyStripResizeHandler && typeof global !== 'undefined') {
+    global.removeEventListener?.('resize', stickyStripResizeHandler);
+    stickyStripResizeHandler = null;
+  }
+}
+
+function removeStickyStrip() {
+  disconnectStickyStripObserver();
+  stickyStripVisible = false;
+  removeModal('fa-pnp-sticky-strip');
+  if (typeof document !== 'undefined' && document.documentElement?.dataset) {
+    delete document.documentElement.dataset.pnpStickyOffset;
+    delete document.documentElement.dataset.pnpSticky;
+  }
+}
+
+function scrollToPnpHud() {
+  if (typeof document === 'undefined') return;
+  const hudEl = document.getElementById('fa-pnp-hud');
+  const reduced = Boolean(global.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+  const behavior = reduced ? 'auto' : 'smooth';
+  if (
+    hudEl &&
+    typeof hudEl.getBoundingClientRect === 'function' &&
+    typeof global.scrollTo === 'function'
+  ) {
+    const rect = hudEl.getBoundingClientRect();
+    const targetTop = Math.max(0, Math.round((global.scrollY || 0) + rect.top - 64));
+    global.scrollTo({ top: targetTop, behavior });
+    return;
+  }
+  if (hudEl && typeof hudEl.scrollIntoView === 'function') {
+    hudEl.scrollIntoView({ behavior, block: 'start' });
+    return;
+  }
+  if (typeof global.scrollTo === 'function') {
+    global.scrollTo({ top: 0, behavior });
+  }
+}
+
+function bindStickyStripObserver(hud) {
+  if (typeof document === 'undefined' || !hud) return;
+  const board = hud.querySelector?.('.fa-pnp-board') || hud;
+  if (!board || stickyStripObservedTarget === board) return;
+  disconnectStickyStripObserver();
+  stickyStripObservedTarget = board;
+
+  const evaluateFromRect = () => {
+    if (!matchState || matchState.ended) {
+      removeStickyStrip();
+      return;
+    }
+    if (typeof board.getBoundingClientRect === 'function') {
+      const rect = board.getBoundingClientRect();
+      if (rect && Number.isFinite(rect.top)) {
+        setStickyStripVisible(rect.top < 56);
+      }
+    }
+  };
+
+  const IO =
+    typeof global.IntersectionObserver === 'function'
+      ? global.IntersectionObserver
+      : typeof IntersectionObserver === 'function'
+        ? IntersectionObserver
+        : null;
+
+  if (IO) {
+    try {
+      stickyStripObserver = new IO(
+        (entries) => {
+          if (!matchState || matchState.ended) {
+            removeStickyStrip();
+            return;
+          }
+          const entry = entries && entries.length ? entries[entries.length - 1] : null;
+          if (!entry) return;
+          const rect = entry.boundingClientRect;
+          const hasTop = rect && Number.isFinite(rect.top);
+          const hiddenBehindHeader = hasTop ? rect.top < 56 : !entry.isIntersecting;
+          setStickyStripVisible(hiddenBehindHeader);
+        },
+        { rootMargin: '-56px 0px 0px 0px', threshold: [0, 0.99, 1] }
+      );
+      stickyStripObserver.observe?.(board);
+    } catch (_) {
+      stickyStripObserver = null;
+    }
+  }
+
+  if (!stickyStripObserver && typeof global.addEventListener === 'function') {
+    stickyStripScrollHandler = evaluateFromRect;
+    global.addEventListener('scroll', stickyStripScrollHandler, { passive: true });
+    evaluateFromRect();
+  }
+
+  if (typeof global.addEventListener === 'function') {
+    stickyStripResizeHandler = () => {
+      const strip = document.getElementById('fa-pnp-sticky-strip');
+      if (!strip) return;
+      const vw = typeof global.innerWidth === 'number' ? global.innerWidth : 390;
+      if (strip.dataset) strip.dataset.pnpStripHeight = String(vw <= 360 ? 34 : 36);
+      setStickyStripVisible(stickyStripVisible);
+    };
+    global.addEventListener('resize', stickyStripResizeHandler, { passive: true });
+  }
+}
+
+function renderStickyStrip(hud) {
+  if (typeof document === 'undefined' || !matchState || matchState.ended) {
+    removeStickyStrip();
+    return;
+  }
+  const activeIdx = Number(matchState.activeIndex) || 0;
+  const activePlayer = matchState.players?.[activeIdx];
+  if (!activePlayer) {
+    removeStickyStrip();
+    return;
+  }
+  let strip = document.getElementById('fa-pnp-sticky-strip');
+  if (!strip) {
+    strip = document.createElement('button');
+    strip.id = 'fa-pnp-sticky-strip';
+    strip.type = 'button';
+    strip.className = 'fa-pnp-sticky-strip';
+    strip.setAttribute('hidden', '');
+    strip.setAttribute('aria-hidden', 'true');
+    strip.addEventListener('click', scrollToPnpHud);
+    if (document.body) {
+      document.body.appendChild(strip);
+    }
+  }
+  syncStickyOffsetDataset(strip);
+  const isP2 = activeIdx === 1;
+  strip.classList?.toggle?.('is-active-p1', !isP2);
+  strip.classList?.toggle?.('is-active-p2', isP2);
+  strip.setAttribute('data-pnp-active-index', String(activeIdx));
+  const turnLabel = getTurnPillText(activePlayer, true);
+  const livesAria = t('heartsAria', { n: activePlayer.lives });
+  strip.setAttribute(
+    'aria-label',
+    `${turnLabel} · ${activePlayer.score} · ${livesAria} — ${t('stickyHudAria')}`
+  );
+  strip.innerHTML = `
+    <span class="fa-pnp-sticky-left">
+      <span class="fa-pnp-sticky-dot" aria-hidden="true"></span>
+      <span class="fa-pnp-sticky-name" id="fa-pnp-sticky-name">${escapeHtml(activePlayer.name)}</span>
+    </span>
+    <span class="fa-pnp-sticky-right">
+      <span class="fa-pnp-sticky-score" id="fa-pnp-sticky-score" aria-hidden="true">${activePlayer.score}</span>
+      <span class="fa-pnp-sticky-lives" id="fa-pnp-sticky-lives" aria-hidden="true"><span class="fa-pnp-heart">♥</span>${activePlayer.lives}</span>
+      <span class="fa-pnp-slot" id="fa-pnp-sticky-timer-slot">${buildTimerBadgeHtml(true, 'fa-pnp-sticky-timer')}</span>
+      <span class="fa-pnp-sticky-chevron" aria-hidden="true">▲</span>
+    </span>
+  `;
+  bindStickyStripObserver(hud);
+  setStickyStripVisible(stickyStripVisible);
 }
 
 function renderHud() {
@@ -3931,6 +4314,11 @@ function renderHud() {
     }
   }
   updatePromptLabel();
+  if (matchState.ended) {
+    removeStickyStrip();
+  } else {
+    renderStickyStrip(hud);
+  }
 }
 
 function removeModal(id) {
@@ -3940,6 +4328,7 @@ function removeModal(id) {
 }
 
 function removeHud() {
+  removeStickyStrip();
   removeModal('fa-pnp-hud');
   if (typeof document !== 'undefined' && document.body?.dataset) {
     delete document.body.dataset.pnpCanHint;
