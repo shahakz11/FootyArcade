@@ -962,13 +962,15 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     (isEnd && runtimeState.forceGameEndBeacon)
   );
 
-  // Bridge to Google Analytics 4 (gtag)
-  // Skip manual page_view forwarding because gtag("config", "G-8BC1041NX3")
+  // Bridge to Google Analytics 4 (gtag) & Mixpanel
+  // Skip manual GA4 page_view forwarding because gtag("config", "G-8BC1041NX3")
   // already emits an automatic GA4 page_view on every public page load.
   const gtagFn = W()?.gtag;
-  if (!isPageView && isAnalyticsFn(gtagFn)) {
+  const hasGtag = !isPageView && isAnalyticsFn(gtagFn);
+  const hasMp = !!(runtimeState._mixpanel || runtimeState._loadMixpanel);
+  if (hasGtag || hasMp) {
     safeTry(() => {
-      const gtagParams = {};
+      const evProps = {};
       for (const [keys, mode] of [
         [
           csv(
@@ -981,16 +983,32 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
       ]) {
         for (const pk of keys) {
           const v = payload[pk];
-          if (!mode || (mode > 1 ? v : v !== undefined)) gtagParams[toSnake(pk)] = v;
+          if (!mode || (mode > 1 ? v : v !== undefined)) evProps[toSnake(pk)] = v;
         }
       }
-      if (cleanEventUrl) gtagParams.page_location = cleanEventUrl;
-      if (useBeacon) gtagParams.transport_type = 'beacon';
-      gtagFn('event', eventName, gtagParams);
+      if (cleanEventUrl) evProps.page_location = cleanEventUrl;
+      if (hasGtag) {
+        gtagFn('event', eventName, useBeacon ? { ...evProps, transport_type: 'beacon' } : evProps);
+      }
+      if (hasMp) _runMp((m) => m.track(eventName, evProps));
     });
   }
 
   if (canDispatchAnalytics()) enqueueAnalyticsEvent(payload, useBeacon, isEnd || useBeacon);
+}
+
+const _runMp = (fn) =>
+  runtimeState._mixpanel
+    ? fn(runtimeState._mixpanel)
+    : runtimeState._loadMixpanel?.().then(
+        (mod) => mod?.mixpanelBridge && fn((runtimeState._mixpanel = mod.mixpanelBridge)),
+        () => {}
+      );
+
+export function syncMixpanelConsent(status) {
+  if (status === 'granted' ? canDispatchAnalytics(1) : runtimeState._mixpanel) {
+    _runMp((m) => m.syncConsent(status));
+  }
 }
 
 // ── Language Switcher ────────────────────────────────────

@@ -12,6 +12,7 @@ import {
   flushPreConsentEvents,
   getActiveGameMetadata,
   replayOfflineTelemetryQueue,
+  syncMixpanelConsent,
   trackEvent,
   withBatchHold,
 } from './analytics.js';
@@ -72,6 +73,7 @@ export const FootyConsent = {
     }
 
     updateGtagConsent(normalized);
+    syncMixpanelConsent(normalized);
 
     if (isGranted) {
       withBatchHold(() => {
@@ -190,6 +192,7 @@ export function initAnalyticsAndConsent() {
   if (!consent) FootyConsent.showBanner();
   else {
     updateGtagConsent(consent);
+    syncMixpanelConsent(consent);
     replayOfflineTelemetryQueue();
   }
   FootyConsent.bindSettingsTriggers();

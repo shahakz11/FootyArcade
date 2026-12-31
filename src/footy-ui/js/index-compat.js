@@ -48,6 +48,7 @@ import {
   buildEmojiGrid,
 } from './lives.js';
 import { getActiveGameMetadata, isPassAndPlayActive, trackEvent } from './analytics.js';
+import { mixpanelBridge } from './mixpanel.js';
 import { trackOutreachReferralLanding } from './outreach-referral.js';
 import {
   submitFeedbackPayload,
@@ -221,6 +222,7 @@ function initFootyUIRuntime(global) {
   };
 
   runtimeState._gas = { fetchGasJson, pruneOverrideCache, syncPuzzleOverridesImpl };
+  runtimeState._mixpanel = mixpanelBridge;
 
   bootstrapFootyRuntime(
     global,
