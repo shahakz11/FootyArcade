@@ -829,7 +829,9 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         top10_raw_reduction = 1.0 - (len(top10_min_bytes) / len(top10_src_bytes))
         top10_gz_bytes = len(gzip.compress(top10_min_bytes, compresslevel=6))
         top10_gz_kb = top10_gz_bytes / 1024.0
-        _report_bundle_headroom("games/footy-top10-engine.min.js (gz6)", top10_gz_bytes, int(8.5 * 1024))
+        _report_bundle_headroom(
+            "games/footy-top10-engine.min.js (gz6)", top10_gz_bytes, int(8.5 * 1024)
+        )
         self.assertGreaterEqual(
             top10_raw_reduction,
             0.40,
@@ -860,7 +862,9 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         kit_raw_reduction = 1.0 - (len(kit_min_bytes) / len(kit_src_bytes))
         kit_gz_bytes = len(gzip.compress(kit_min_bytes, compresslevel=6))
         kit_gz_kb = kit_gz_bytes / 1024.0
-        _report_bundle_headroom("games/footy-engine-kit.min.js (gz6)", kit_gz_bytes, int(8.0 * 1024))
+        _report_bundle_headroom(
+            "games/footy-engine-kit.min.js (gz6)", kit_gz_bytes, int(8.0 * 1024)
+        )
         self.assertGreaterEqual(
             kit_raw_reduction,
             0.40,
@@ -2076,8 +2080,16 @@ async function checkBundle(bundlePath, isEsm) {{
             ui_initial_gz_bytes += len(gzip.compress(cbytes, compresslevel=6))
 
         for _label, _sz, _cap in (
-            ("games/footy-shell.min.js initial graph (raw)", shell_initial_raw_bytes, int(68.5 * 1024)),
-            ("games/footy-shell.min.js initial graph (gz6)", shell_initial_gz_bytes, int(27.5 * 1024)),
+            (
+                "games/footy-shell.min.js initial graph (raw)",
+                shell_initial_raw_bytes,
+                int(68.5 * 1024),
+            ),
+            (
+                "games/footy-shell.min.js initial graph (gz6)",
+                shell_initial_gz_bytes,
+                int(27.5 * 1024),
+            ),
             ("games/footy-ui.min.js initial ESM graph (raw)", ui_initial_raw_bytes, 132627),
             ("games/footy-ui.min.js initial ESM graph (gz6)", ui_initial_gz_bytes, 55794),
         ):
