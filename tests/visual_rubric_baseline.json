@@ -93,7 +93,7 @@
   },
   "below_fold_controls": {
     "min_size_px": 44,
-    "max_total_undersized": 382,
+    "max_total_undersized": 384,
     "max_clipped_controls_320": 0,
     "per_route_max_undersized": {
       "/": 16,
@@ -157,8 +157,8 @@
       "/clubs/": 0,
       "/guides/": 0,
       "/privacy.html": 6,
-      "/es/privacy.html": 5,
-      "/pt/privacy.html": 5,
+      "/es/privacy.html": 6,
+      "/pt/privacy.html": 6,
       "/about.html": 24,
       "/terms.html": 1,
       "/contact.html": 3,

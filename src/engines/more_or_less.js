@@ -358,6 +358,9 @@ FootyUI.bootGamePermalink(
       if (puzzleBadge) {
         const isNarrowBadge =
           typeof window !== 'undefined' &&
+          typeof window.innerWidth === 'number' &&
+          window.innerWidth > 0 &&
+          window.innerWidth <= 429 &&
           typeof window.matchMedia === 'function' &&
           window.matchMedia('(max-width: 429px)').matches;
         puzzleBadge.textContent = isNarrowBadge
