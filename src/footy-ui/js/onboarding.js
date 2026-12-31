@@ -234,6 +234,29 @@ export const ONBOARDING_REGISTRY = {};
       l5,
     ],
   ],
+  [
+    'career_flight',
+    5,
+    'chain',
+    {
+      h: 'CHRONOLOGICAL FLIGHT MAP|MAPA CRONOLÓGICO DE VUELOS|MAPA CRONOLÓGICO DE VOOS',
+      n: [['Leg 1 ✈️', 'h'], ['Leg 2 ?', 'a'], ['???']],
+      ar: '→',
+    },
+    [
+      mkB(
+        'Trace the flight map to deduce the hidden player',
+        'Sigue el mapa de vuelos para adivinar al jugador oculto',
+        'Siga o mapa de voos para adivinhar o craque oculto'
+      ),
+      mkB(
+        'Each miss reveals the next chronological leg',
+        'Cada fallo revela el siguiente tramo cronológico',
+        'Cada erro revela o próximo trecho cronológico'
+      ),
+      l5,
+    ],
+  ],
 ].forEach(([id, initialLives, kind, ex, rulesBi, lbl]) => {
   ONBOARDING_REGISTRY[id] = {
     initialLives,

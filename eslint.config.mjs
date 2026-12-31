@@ -77,6 +77,7 @@ export default [
         DAILY_SCORERS_GAME: 'readonly',
         DAILY_TRANSFER_GAME: 'readonly',
         DAILY_DESTINATION_GAME: 'readonly',
+        DAILY_CAREER_FLIGHT_GAME: 'readonly',
         DAILY_CHAIN_GAME: 'readonly',
         DAILY_PLAYEDWITH_GAME: 'readonly',
         DAILY_PASSPORT_GAME: 'readonly',

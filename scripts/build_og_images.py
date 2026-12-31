@@ -401,6 +401,10 @@ def generate_all_og_images(root_dir: Path = ROOT_DIR) -> list[Path]:
             "Mais ou Menos",
             "Compare valores de transferência, gols e marcas de carreira no desafio diário de futebol.",
         ),
+        "career_flight": (
+            "Voo de Carreira",
+            "Siga a rota de voo no mapa-múndi e adivinhe o jogador misterioso em 5 vidas.",
+        ),
     }
 
     # 2. All 12 live game modes in EN, ES & PT-BR

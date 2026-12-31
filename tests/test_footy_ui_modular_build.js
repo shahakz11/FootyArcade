@@ -597,7 +597,7 @@ async function verifyFootyUiApiParity() {
           .matchAll(/\bid\s*:\s*['"]([a-z][a-z0-9_]{1,60})['"]/g),
         (m) => m[1]
       );
-      assert.strictEqual(regIds.length, 12, 'Expected 12 live GAMES_REGISTRY entries');
+      assert.strictEqual(regIds.length, 13, 'Expected 13 live GAMES_REGISTRY entries');
       for (const id of regIds) {
         assert.ok(
           collected.has(`game_${id}`),

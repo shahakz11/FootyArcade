@@ -28,6 +28,7 @@ const ALL_12_GAMES = [
   'more_or_less',
   'this_and_that',
   'anyone_but',
+  'career_flight',
   'transfer_destination',
 ];
 
@@ -260,9 +261,9 @@ async function runTests() {
   // 3. Post-game unlock evaluation via FootyStorage.recordResult + exclusions
   // -------------------------------------------------------------------------
   memStorage.clear();
-  // Seed 11 wins across 11 modes (all except transfer_destination)
+  // Seed 12 wins across 12 modes (all except transfer_destination)
   const day = '2026-04-10';
-  for (let i = 0; i < 11; i++) {
+  for (let i = 0; i < ALL_12_GAMES.length - 1; i++) {
     const gid = ALL_12_GAMES[i];
     memStorage.setItem(
       `footy_v2_${gid}`,

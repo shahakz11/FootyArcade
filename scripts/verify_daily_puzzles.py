@@ -80,6 +80,7 @@ from fetch_daily import (
     load_this_and_that,
     load_anyone_but,
     load_linem_up,
+    load_career_flight,
     _dedupe_canonical_names,
     _get_club_catalog_index,
 )
@@ -10390,6 +10391,64 @@ class PuzzleVerifier:
             },
         )
 
+    def audit_career_flight(self, puzzle_num):
+        data, _ = load_career_flight(puzzle_num)
+        if not data:
+            self.log_issue(
+                "career_flight",
+                puzzle_num,
+                "ERROR",
+                f"Failed to load career_flight puzzle #{puzzle_num}",
+            )
+            return None, "", {}
+
+        player_name = str(data.get("player_name") or "").strip()
+        legs = data.get("legs") or []
+        if not player_name:
+            self.log_issue("career_flight", puzzle_num, "ERROR", "Missing player_name")
+        if not legs:
+            self.log_issue("career_flight", puzzle_num, "ERROR", "Empty legs list")
+        if not data.get("verified_geo") or data.get("geo_fallback_clubs"):
+            self.log_issue(
+                "career_flight",
+                puzzle_num,
+                "ERROR",
+                f"Unmapped Central Europe fallback clubs: {data.get('geo_fallback_clubs')}",
+            )
+        prev_date = ""
+        for idx, leg in enumerate(legs):
+            tdate = str(leg.get("transfer_date") or "")
+            if prev_date and tdate and tdate < prev_date:
+                self.log_issue(
+                    "career_flight",
+                    puzzle_num,
+                    "ERROR",
+                    f"Leg {idx} out of chronological order ({tdate} < {prev_date})",
+                )
+            prev_date = tdate or prev_date
+            if float(leg.get("distance_km", -1)) < 0:
+                self.log_issue(
+                    "career_flight",
+                    puzzle_num,
+                    "ERROR",
+                    f"Leg {idx} has negative distance_km",
+                )
+
+        summary_str = (
+            f"Career Flight #{puzzle_num}: {player_name} "
+            f"({len(legs)} legs, {data.get('total_distance_km', 0)} km)"
+        )
+        return (
+            f"Verify chronological career flight route for {player_name}",
+            summary_str,
+            {
+                "type": "career_flight",
+                "player_name": player_name,
+                "legs": len(legs),
+                "total_distance_km": data.get("total_distance_km", 0),
+            },
+        )
+
     def run_deterministic_audit(self, game_id, puzzle_num):
         audit_map = {
             "top_transfers": self.audit_top_transfers,
@@ -10404,6 +10463,7 @@ class PuzzleVerifier:
             "linem_up": self.audit_linem_up,
             "teammates": self.audit_teammates,
             "more_or_less": self.audit_more_or_less,
+            "career_flight": self.audit_career_flight,
         }
         if game_id in audit_map:
             return audit_map[game_id](puzzle_num)

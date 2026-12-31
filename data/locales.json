@@ -27,7 +27,8 @@
         "anyone_but",
         "linem_up",
         "teammates",
-        "more_or_less"
+        "more_or_less",
+        "career_flight"
       ],
       "routes": {
         "games": "/games",
@@ -111,7 +112,8 @@
         "anyone_but",
         "linem_up",
         "teammates",
-        "more_or_less"
+        "more_or_less",
+        "career_flight"
       ],
       "routes": {
         "games": "/es/games",
@@ -194,7 +196,8 @@
         "anyone_but",
         "linem_up",
         "teammates",
-        "more_or_less"
+        "more_or_less",
+        "career_flight"
       ],
       "routes": {
         "games": "/pt/games",
@@ -262,7 +265,8 @@
           "anyone_but": "Qualquer Um Menos",
           "linem_up": "Escalação",
           "teammates": "Companheiros",
-          "more_or_less": "Mais ou Menos"
+          "more_or_less": "Mais ou Menos",
+          "career_flight": "Voo de Carreira"
         }
       }
     }

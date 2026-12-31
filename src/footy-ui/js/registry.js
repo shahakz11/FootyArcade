@@ -140,6 +140,17 @@ export const GAMES_REGISTRY = [
     mechanic: 'quick_tap',
     friction: 'low',
   },
+  {
+    id: 'career_flight',
+    icon: 'flight_takeoff',
+    color: '#0284c7',
+    defaultName: 'Career Flight',
+    defaultTagline: 'Deduce a mystery star from their chronological flight map',
+    launchDate: '2026-07-27',
+    cycleDays: 360,
+    mechanic: 'player_search',
+    friction: 'standard',
+  },
 ];
 GAMES_REGISTRY.forEach((g) => {
   g.nameKey = `game_${g.id}`;

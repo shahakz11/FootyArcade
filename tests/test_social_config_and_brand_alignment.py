@@ -97,7 +97,7 @@ class TestSocialConfig(unittest.TestCase):
             cf_url,
             expected_source="youtube",
             expected_medium="shorts",
-            expected_path="/games/transfer_destination.html",
+            expected_path="/games/career_flight.html",
         )
 
         es_url = social_config.build_utm_url(

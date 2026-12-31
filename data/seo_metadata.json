@@ -2308,5 +2308,196 @@
         ]
       }
     }
+  },
+  "career_flight": {
+    "en": {
+      "title": "Career Flight — Daily Football Route Quiz | Playmaker",
+      "description": "Follow the flight path across the world map and guess the mystery footballer in 5 lives. Free daily football geography and career quiz on Playmaker.",
+      "og_title": "Career Flight — Daily Football Route Quiz | Playmaker",
+      "og_description": "Follow the flight path across the world map and guess the mystery footballer in 5 lives. Free daily football geography and career quiz on Playmaker.",
+      "og_url": "https://playmaker.best/games/career_flight.html",
+      "og_locale": "en_US",
+      "og_locale_alternate": [
+        "es_ES",
+        "pt_BR"
+      ],
+      "og_image": "https://playmaker.best/assets/og/game-career_flight-en.png",
+      "og_image_alt": "Playmaker - Career Flight Daily Football Route Quiz",
+      "twitter_title": "Career Flight — Daily Football Route Quiz | Playmaker",
+      "twitter_description": "Follow the flight path across the world map and guess the mystery footballer in 5 lives. Free daily football geography and career quiz on Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/og/game-career_flight-en.png",
+      "twitter_image_alt": "Playmaker - Career Flight Daily Football Route Quiz",
+      "jsonld": {
+        "video_game_name": "Career Flight - Daily Football Route Quiz",
+        "video_game_description": "Follow the flight path across the world map and guess the mystery footballer in 5 lives. Free daily football geography and career quiz on Playmaker.",
+        "genre": [
+          "Trivia",
+          "Sports"
+        ],
+        "breadcrumb_home": "Home",
+        "breadcrumb_home_url": "https://playmaker.best/",
+        "breadcrumb_game": "Career Flight",
+        "howto_name": "How to Play Career Flight",
+        "howto_description": "Step-by-step instructions to play Career Flight on Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Track the first flight leg",
+            "text": "Start with the mystery footballer's opening transfer leg plotted on the world flight map with city, flag, travel mode, and distance in km."
+          },
+          {
+            "name": "Guess the mystery footballer",
+            "text": "Use player autocomplete search to identify the footballer. Each wrong guess costs 1 of your 5 lives and unlocks the next chronological flight leg."
+          },
+          {
+            "name": "Toggle optional route hints",
+            "text": "Reveal optional Season or Transfer Fee hints at any time to narrow down the mystery player before running out of lives."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "What is Career Flight?",
+            "answer": "Career Flight is a daily football geography and career trivia game on Playmaker where you trace a mystery footballer's chronological transfer route on an interactive flight map."
+          },
+          {
+            "question": "How many lives do I get in Career Flight?",
+            "answer": "You start with 5 lives and 1 revealed flight leg. Each wrong guess deducts 1 life and unlocks the next chronological flight or domestic drive leg."
+          },
+          {
+            "question": "How are distances calculated in Career Flight?",
+            "answer": "Distances between club cities are computed using great-circle haversine kilometers. Cross-border moves render as curved flight arcs, while same-country transfers render as dashed domestic drives."
+          },
+          {
+            "question": "Can I replay previous days in Career Flight?",
+            "answer": "Yes. Career Flight includes a 7-day Back in Time archive so you can play recent daily routes you missed."
+          }
+        ]
+      }
+    },
+    "es": {
+      "title": "Vuelo de Carrera — Quiz Diario de Rutas de Fútbol | Playmaker",
+      "description": "Sigue la ruta de vuelo en el mapa mundial y adivina al futbolista misterioso en 5 vidas. Quiz diario gratis de geografía y trayectorias en Playmaker.",
+      "og_title": "Vuelo de Carrera — Quiz Diario de Rutas de Fútbol | Playmaker",
+      "og_description": "Sigue la ruta de vuelo en el mapa mundial y adivina al futbolista misterioso en 5 vidas. Quiz diario gratis de geografía y trayectorias en Playmaker.",
+      "og_url": "https://playmaker.best/es/games/career_flight.html",
+      "og_locale": "es_ES",
+      "og_locale_alternate": [
+        "en_US",
+        "pt_BR"
+      ],
+      "og_image": "https://playmaker.best/assets/og/game-career_flight-es.png",
+      "og_image_alt": "Playmaker - Vuelo de Carrera Quiz Diario de Rutas de Fútbol",
+      "twitter_title": "Vuelo de Carrera — Quiz Diario de Rutas de Fútbol | Playmaker",
+      "twitter_description": "Sigue la ruta de vuelo en el mapa mundial y adivina al futbolista misterioso en 5 vidas. Quiz diario gratis de geografía y trayectorias en Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/og/game-career_flight-es.png",
+      "twitter_image_alt": "Playmaker - Vuelo de Carrera Quiz Diario de Rutas de Fútbol",
+      "jsonld": {
+        "video_game_name": "Vuelo de Carrera - Quiz Diario de Rutas de Fútbol",
+        "video_game_description": "Sigue la ruta de vuelo en el mapa mundial y adivina al futbolista misterioso en 5 vidas. Quiz diario gratis de geografía y trayectorias en Playmaker.",
+        "genre": [
+          "Trivia",
+          "Deportes"
+        ],
+        "breadcrumb_home": "Inicio",
+        "breadcrumb_home_url": "https://playmaker.best/es/",
+        "breadcrumb_game": "Vuelo de Carrera",
+        "howto_name": "Cómo jugar a Vuelo de Carrera",
+        "howto_description": "Instrucciones paso a paso para jugar a Vuelo de Carrera en Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Observa el primer tramo",
+            "text": "Empieza con el primer traspaso del futbolista misterioso trazado en el mapa mundial con ciudad, bandera, modo de viaje y distancia en km."
+          },
+          {
+            "name": "Adivina al futbolista misterioso",
+            "text": "Usa el buscador de futbolistas para identificar al protagonista. Cada error resta 1 de tus 5 vidas y desbloquea el siguiente tramo cronológico."
+          },
+          {
+            "name": "Activa pistas opcionales",
+            "text": "Muestra pistas opcionales de Temporada o Coste en cualquier momento para acertar antes de agotar tus vidas."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "¿Qué es Vuelo de Carrera?",
+            "answer": "Vuelo de Carrera es un puzzle diario de geografía y trayectorias de Playmaker donde sigues la ruta cronológica de traspasos de un futbolista misterioso en un mapa de vuelos."
+          },
+          {
+            "question": "¿Cuántas vidas tengo en Vuelo de Carrera?",
+            "answer": "Empiezas con 5 vidas y 1 tramo revelado. Cada fallo resta 1 vida y desbloquea el siguiente vuelo o trayecto nacional."
+          },
+          {
+            "question": "¿Cómo se calculan las distancias en Vuelo de Carrera?",
+            "answer": "Las distancias entre ciudades se calculan en kilómetros mediante la fórmula del semiverseno. Los traspasos internacionales aparecen como arcos de vuelo y los nacionales como trayectos por carretera."
+          },
+          {
+            "question": "¿Puedo jugar días anteriores en Vuelo de Carrera?",
+            "answer": "Sí. Vuelo de Carrera incluye un archivo de 7 días para que puedas completar rutas diarias recientes."
+          }
+        ]
+      }
+    },
+    "pt": {
+      "title": "Voo de Carreira — Quiz Diário de Rotas do Futebol | Playmaker",
+      "description": "Siga a rota de voo no mapa-múndi e adivinhe o jogador misterioso em 5 vidas. Quiz diário gratuito de geografia e carreiras no Playmaker.",
+      "og_title": "Voo de Carreira — Quiz Diário de Rotas do Futebol | Playmaker",
+      "og_description": "Siga a rota de voo no mapa-múndi e adivinhe o jogador misterioso em 5 vidas. Quiz diário gratuito de geografia e carreiras no Playmaker.",
+      "og_url": "https://playmaker.best/pt/games/career_flight.html",
+      "og_locale": "pt_BR",
+      "og_locale_alternate": [
+        "en_US",
+        "es_ES"
+      ],
+      "og_image": "https://playmaker.best/assets/og/game-career_flight-pt.png",
+      "og_image_alt": "Playmaker - Voo de Carreira Quiz Diário de Rotas do Futebol",
+      "twitter_title": "Voo de Carreira — Quiz Diário de Rotas do Futebol | Playmaker",
+      "twitter_description": "Siga a rota de voo no mapa-múndi e adivinhe o jogador misterioso em 5 vidas. Quiz diário gratuito de geografia e carreiras no Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/og/game-career_flight-pt.png",
+      "twitter_image_alt": "Playmaker - Voo de Carreira Quiz Diário de Rotas do Futebol",
+      "jsonld": {
+        "video_game_name": "Voo de Carreira - Quiz Diário de Rotas do Futebol",
+        "video_game_description": "Siga a rota de voo no mapa-múndi e adivinhe o jogador misterioso em 5 vidas. Quiz diário gratuito de geografia e carreiras no Playmaker.",
+        "genre": [
+          "Trivia",
+          "Esportes"
+        ],
+        "breadcrumb_home": "Início",
+        "breadcrumb_home_url": "https://playmaker.best/pt/",
+        "breadcrumb_game": "Voo de Carreira",
+        "howto_name": "Como jogar Voo de Carreira",
+        "howto_description": "Passo a passo para jogar Voo de Carreira no Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Acompanhe o primeiro trecho",
+            "text": "Comece com a primeira transferência do jogador misterioso traçada no mapa-múndi com cidade, bandeira, modo de viagem e distância em km."
+          },
+          {
+            "name": "Adivinhe o jogador misterioso",
+            "text": "Use a busca com preenchimento automático para identificar o craque. Cada erro consome 1 das suas 5 vidas e revela o próximo trecho cronológico."
+          },
+          {
+            "name": "Ative dicas opcionais",
+            "text": "Revele dicas opcionais de Temporada ou Valor a qualquer momento para acertar antes de ficar sem vidas."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "O que é Voo de Carreira?",
+            "answer": "Voo de Carreira é um jogo diário de geografia e carreiras do Playmaker em que você acompanha a rota cronológica de transferências de um jogador misterioso no mapa."
+          },
+          {
+            "question": "Quantas vidas tenho em Voo de Carreira?",
+            "answer": "Você começa com 5 vidas e 1 trecho revelado. Cada palpite errado custa 1 vida e desbloqueia o próximo voo ou trajeto nacional."
+          },
+          {
+            "question": "Como as distâncias são calculadas no Voo de Carreira?",
+            "answer": "As distâncias entre cidades são calculadas em quilômetros via fórmula de Haversine. Transferências internacionais aparecem como arcos de voo e nacionais como trajetos rodoviários."
+          },
+          {
+            "question": "Posso jogar dias anteriores no Voo de Carreira?",
+            "answer": "Sim. Voo de Carreira conta com arquivo de 7 dias para jogar rotas diárias recentes."
+          }
+        ]
+      }
+    }
   }
 }

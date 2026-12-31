@@ -261,11 +261,11 @@ function validateGameAccents(games, darkAccentMap, tokensCss, { checkTemplates =
 
   // Header language switcher container uses bg-white/5 over --fa-bg-rgb (#0f172a)
   const headerPillContainer = compositeAlpha([255, 255, 255], 0.05, bgRgb);
-  const remappedGames = new Set(['played_with', 'this_and_that', 'more_or_less']);
+  const remappedGames = new Set(['played_with', 'this_and_that', 'more_or_less', 'career_flight']);
   const failures = [];
   let checked = 0;
 
-  assert.equal(games.length, 12, `Expected 12 daily games in games.json, got ${games.length}`);
+  assert.equal(games.length, 13, `Expected 13 daily games in games.json, got ${games.length}`);
 
   for (const game of games) {
     const rawHex = String(game.accentHex || '')

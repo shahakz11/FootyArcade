@@ -2331,6 +2331,21 @@ PT_PILOT_GAME_META = {
         ),
         "coverage": "Partidas oficiais juntos por clubes desde 2012 verificadas no Transfermarkt (junho de 2026).",
     },
+    "career_flight": {
+        "name": "Voo de Carreira",
+        "tagline": "Siga o mapa cronológico de voos e adivinhe o craque misterioso em 5 vidas.",
+        "format": "Mapa SVG cronológico de voos com odômetro em km e dicas de temporada e valor",
+        "article": (
+            "Voo de Carreira é o jogo diário de dedução geográfica de futebol do Playmaker onde "
+            "você descobre um jogador oculto acompanhando sua rota cronológica de transferências. "
+            "Com coordenadas verificadas de 290 clubes em 55 países, cada desafio começa com o "
+            "primeiro trajeto desenhado em um mapa SVG leve com cidades, bandeiras, modo de "
+            "viagem e quilômetros acumulados. Você tem 5 vidas para acertar o nome no buscador; "
+            "cada erro desbloqueia o próximo trecho cronológico e dicas opcionais de temporada e "
+            "valor ajudam sem dar spoilers. Reinicia às 00:00 UTC com arquivo de 7 dias."
+        ),
+        "coverage": "Coordenadas verificadas de 290 clubes em 55 países e transferências pagas do Transfermarkt (junho de 2026).",
+    },
     "linem_up": {
         "name": "Escalação",
         "tagline": "Monte os 11 titulares de uma partida histórica.",

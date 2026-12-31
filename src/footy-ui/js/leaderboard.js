@@ -77,6 +77,7 @@ export const DAILY_LEADERBOARD_GAME_RULES = {
   linem_up: { maxScore: 11 },
   teammates: { maxScore: 10 },
   more_or_less: { maxScore: 10 },
+  career_flight: { maxScore: 5 },
 };
 
 export const DAILY_LEADERBOARD_GAME_MAX_SCORES = {
@@ -92,6 +93,7 @@ export const DAILY_LEADERBOARD_GAME_MAX_SCORES = {
   linem_up: 11,
   teammates: 10,
   more_or_less: 10,
+  career_flight: 5,
 };
 
 export const DAILY_LEADERBOARD_CLIENT_CACHE_TTL_MS = 60000;

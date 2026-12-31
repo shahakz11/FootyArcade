@@ -253,6 +253,7 @@
     '#059669': '#34d399',
     '#10b981': '#34d399',
     '#0ea5e9': '#38bdf8',
+    '#0284c7': '#38bdf8',
     '#ff6699': '#ff94b8',
     '#f97316': '#fb923c',
     '#c084fc': '#d8b4fe',
@@ -3031,6 +3032,20 @@
       cycleDays: 365,
       mechanic: 'quick_tap',
       friction: 'low',
+      supportsVar: false,
+      initialLives: 5,
+      lowerIsBetter: false,
+    },
+    {
+      id: 'career_flight',
+      icon: 'flight_takeoff',
+      color: '#0284c7',
+      defaultName: 'Career Flight',
+      defaultTagline: 'Deduce a mystery star from their chronological flight map',
+      launchDate: '2026-07-27',
+      cycleDays: 360,
+      mechanic: 'player_search',
+      friction: 'standard',
       supportsVar: false,
       initialLives: 5,
       lowerIsBetter: false,
@@ -13124,6 +13139,29 @@
         l5,
       ],
     ],
+    [
+      'career_flight',
+      5,
+      'chain',
+      {
+        h: 'CHRONOLOGICAL FLIGHT MAP|MAPA CRONOLÓGICO DE VUELOS|MAPA CRONOLÓGICO DE VOOS',
+        n: [['Leg 1 ✈️', 'h'], ['Leg 2 ?', 'a'], ['???']],
+        ar: '→',
+      },
+      [
+        mkB(
+          'Trace the flight map to deduce the hidden player',
+          'Sigue el mapa de vuelos para adivinar al jugador oculto',
+          'Siga o mapa de voos para adivinhar o craque oculto'
+        ),
+        mkB(
+          'Each miss reveals the next chronological leg',
+          'Cada fallo revela el siguiente tramo cronológico',
+          'Cada erro revela o próximo trecho cronológico'
+        ),
+        l5,
+      ],
+    ],
   ].forEach(([id, initialLives, kind, ex, rulesBi, lbl]) => {
     ONBOARDING_REGISTRY[id] = {
       initialLives,
@@ -14442,6 +14480,7 @@
     linem_up: { maxScore: 11 },
     teammates: { maxScore: 10 },
     more_or_less: { maxScore: 10 },
+    career_flight: { maxScore: 5 },
   };
 
   const DAILY_LEADERBOARD_GAME_MAX_SCORES = {
@@ -14457,6 +14496,7 @@
     linem_up: 11,
     teammates: 10,
     more_or_less: 10,
+    career_flight: 5,
   };
 
   const DAILY_LEADERBOARD_CLIENT_CACHE_TTL_MS = 60000;
@@ -26190,6 +26230,7 @@
     linem_up: 6,
     teammates: 10,
     more_or_less: 10,
+    career_flight: 5,
   };
 
   function _resolveOpenChallengeMaxScore(gameId, opts, initialEntry, meta) {
@@ -33093,6 +33134,28 @@
           `🎖️ ${surv('CHAIN', 'CADENA', 'CORRENTE')} · ${ratio} ${gCopy[31]}`,
           `📊 ${ratio} ${gCopy[31]}`
         );
+        break;
+      }
+      case 'career_flight': {
+        const totalKm = Math.round(
+          Number(
+            opts.totalDistanceKm ||
+              (typeof globalThis !== 'undefined'
+                ? globalThis.DAILY_CAREER_FLIGHT_GAME?.total_distance_km
+                : 0) ||
+              0
+          )
+        );
+        const kmLabel = totalKm > 0 ? `${totalKm.toLocaleString()} km` : '';
+        subLine = kmLabel ? `🛫 ${kmLabel}` : '🛫';
+        const usedGuesses = Math.max(1, Math.min(5, 6 - score));
+        statusLine = won
+          ? `🏆 ${t(
+              `LANDED IN ${usedGuesses}/5!`,
+              `¡ATERRIZÓ EN ${usedGuesses}/5!`,
+              `POUSOU EM ${usedGuesses}/5!`
+            )}` + livesTag
+          : `✈️ ${t('FLIGHT MISSED', 'VUELO PERDIDO', 'VOO PERDIDO')}` + livesTag;
         break;
       }
       default: {

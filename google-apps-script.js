@@ -297,6 +297,7 @@ const OPEN_CHALLENGE_GAME_RULES = {
   linem_up: { maxScore: 11, maxLives: 5 },
   teammates: { maxScore: 10, maxLives: 0 },
   more_or_less: { maxScore: 10, maxLives: 5 },
+  career_flight: { maxScore: 5, maxLives: 5 },
 };
 const OPEN_CHALLENGE_HEADERS = [
   'Challenge ID',
