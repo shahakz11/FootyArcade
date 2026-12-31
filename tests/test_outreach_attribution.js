@@ -2989,7 +2989,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
     row: 1,
     col: 1,
     numRows: 3,
-    numCols: 9,
+    numCols: 10,
   });
   assert.strictEqual(summarySheet._styleCalls, 1, 'New summary sheet must style row 1 once');
   assert.strictEqual(summarySheet._deleteRowsCalls.length, 0);
@@ -3007,7 +3007,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
     row: 1,
     col: 1,
     numRows: 2,
-    numCols: 9,
+    numCols: 10,
   });
   assert.deepStrictEqual(
     summarySheet._deleteRowsCalls,
@@ -4461,7 +4461,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
   const savedMeta = JSON.parse(
     incEnv.ctx.PropertiesService.getScriptProperties().getProperty('OUTREACH_ROLLUP_WATERMARK_V1')
   );
-  assert.strictEqual(savedMeta.schemaVersion, 2);
+  assert.strictEqual(savedMeta.schemaVersion, 3);
   assert.ok(
     savedMeta.vt && savedMeta.vt[mibVisitor],
     'Active visitor touchpoint must be persisted in watermark metadata'
@@ -4497,6 +4497,673 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
 
   console.log(
     '  ✓ 7-day Visitor ID cross-session attribution, window bounds, last-touch precedence, and incremental touchpoint persistence verified'
+  );
+}
+
+// ── 28. Consented Events scanner filtering, visitorTouchpoints protection, 10-column Filtered Bot Landings, ghost-row suppression & v3 rescan ──
+{
+  const evHeaders = [
+    'Timestamp',
+    'Event Name',
+    'Visitor ID',
+    'URL Source',
+    'UTM Medium',
+    'UTM Campaign',
+    'UTM Content',
+  ];
+  const refHeaders = [
+    'UTC Date',
+    'UTM Source',
+    'UTM Medium',
+    'UTM Campaign',
+    'UTM Content',
+    'Locale',
+    'Path',
+    'Landings',
+    'Last Updated',
+  ];
+  const prospectHeaders = [
+    'Status',
+    'Company / Entity',
+    'Role',
+    'Email',
+    'Notes',
+    'Link',
+    'Subject',
+    'Body',
+    'Sent Timestamp',
+    'Reply',
+  ];
+
+  // 28a. Post-send 60s scanner filtering on consented Events across EN, ES, PT-BR + visitorTouchpoints isolation + raw row preservation
+  {
+    const botVisitorEn = 'v-bot-mib-54s';
+    const botVisitorEs = 'v-bot-es-30s';
+    const botVisitorPt = 'v-bot-pt-45s';
+    const humanVisitorEn = 'v-human-en-120s';
+
+    const { ctx, sheets } = loadAnalyticsGas({
+      'Outreach - English': [
+        prospectHeaders,
+        [
+          'BOUNCED',
+          'Men in Blazers',
+          'editorial',
+          'hello@meninblazers.example',
+          '',
+          '',
+          'S',
+          'B',
+          '2026-12-30T10:00:00.000Z',
+          '',
+        ],
+        [
+          'SENT',
+          'Human Partner EN',
+          'editorial',
+          'editor@humanpartner.example',
+          '',
+          '',
+          'S',
+          'B',
+          '2026-12-30T10:00:00.000Z',
+          '',
+        ],
+      ],
+      'Outreach - Spanish': [
+        prospectHeaders,
+        [
+          'SENT',
+          'Marca Bot ES',
+          'editorial',
+          'bot@marca.example',
+          '',
+          '',
+          'S',
+          'B',
+          '2026-12-30T11:00:00.000Z',
+          '',
+        ],
+      ],
+      'Outreach - Portuguese': [
+        prospectHeaders,
+        [
+          'SENT',
+          'Trivela Bot PT',
+          'editorial',
+          'bot@trivela.example',
+          '',
+          '',
+          'S',
+          'B',
+          '2026-12-30T12:00:00.000Z',
+          '',
+        ],
+      ],
+      Events: [
+        evHeaders,
+        // Men in Blazers scanner page_view 54.07s after bounced send -> MUST be filtered
+        [
+          '2026-12-30T10:00:54.070Z',
+          'page_view',
+          botVisitorEn,
+          'men_in_blazers',
+          'outreach_email',
+          'partner_outreach_en',
+          'game_more_or_less',
+        ],
+        // Subsequent game_start & press_kit_download from same bot Visitor ID -> MUST NOT be attributed
+        ['2026-12-30T10:05:00.000Z', 'game_start', botVisitorEn, '', '', '', ''],
+        ['2026-12-30T10:06:00.000Z', 'press_kit_download', botVisitorEn, '', '', '', ''],
+        // Spanish scanner game_start 30s after send -> MUST be filtered
+        [
+          '2026-12-30T11:00:30.000Z',
+          'game_start',
+          botVisitorEs,
+          'marca_bot_es',
+          'email',
+          'partner_outreach_es',
+          'game_link',
+        ],
+        // Portuguese scanner press_kit_download 45s after send -> MUST be filtered
+        [
+          '2026-12-30T12:00:45.000Z',
+          'press_kit_download',
+          botVisitorPt,
+          'trivela_bot_pt',
+          'outreach_email',
+          'partner_outreach_pt',
+          'press_kit',
+        ],
+        // Genuine human visit 120s after send -> MUST count & seed visitorTouchpoints
+        [
+          '2026-12-30T10:02:00.000Z',
+          'page_view',
+          humanVisitorEn,
+          'human_partner_en',
+          'outreach_email',
+          'partner_outreach_en',
+          'game_link',
+        ],
+        // Cross-session human game_start 10 min later -> MUST attribute via visitorTouchpoints
+        ['2026-12-30T10:12:00.000Z', 'game_start', humanVisitorEn, '', '', '', ''],
+      ],
+    });
+
+    const rollup = ctx.computeOutreachAttributionRollup();
+    assert.strictEqual(rollup.byPartner.men_in_blazers.consented_visits, 0);
+    assert.strictEqual(rollup.byPartner.men_in_blazers.game_starts, 0);
+    assert.strictEqual(rollup.byPartner.men_in_blazers.press_kit_downloads, 0);
+    assert.strictEqual(rollup.byPartner.men_in_blazers.last_referral_at, '');
+    assert.strictEqual(rollup.byPartner.men_in_blazers.filtered_bot_landings, 1);
+
+    assert.strictEqual(rollup.byPartner.marca_bot_es.game_starts, 0);
+    assert.strictEqual(rollup.byPartner.marca_bot_es.filtered_bot_landings, 1);
+
+    assert.strictEqual(rollup.byPartner.trivela_bot_pt.press_kit_downloads, 0);
+    assert.strictEqual(rollup.byPartner.trivela_bot_pt.filtered_bot_landings, 1);
+
+    assert.strictEqual(
+      rollup.visitorTouchpoints[botVisitorEn],
+      undefined,
+      'Scanner-flagged Events row must NEVER write into visitorTouchpoints'
+    );
+    assert.strictEqual(
+      rollup.visitorTouchpoints[botVisitorEs],
+      undefined,
+      'ES scanner-flagged Events row must NEVER write into visitorTouchpoints'
+    );
+    assert.strictEqual(
+      rollup.visitorTouchpoints[botVisitorPt],
+      undefined,
+      'PT scanner-flagged Events row must NEVER write into visitorTouchpoints'
+    );
+    assert.ok(
+      rollup.visitorTouchpoints[humanVisitorEn],
+      'Human Events row >60s post-send must seed visitorTouchpoints'
+    );
+
+    assert.strictEqual(rollup.byPartner.human_partner_en.consented_visits, 1);
+    assert.strictEqual(rollup.byPartner.human_partner_en.game_starts, 1);
+    assert.strictEqual(rollup.byPartner.human_partner_en.filtered_bot_landings, 0);
+    assert.strictEqual(rollup.totals.consented_visits, 1);
+    assert.strictEqual(rollup.totals.game_starts, 1);
+    assert.strictEqual(rollup.totals.press_kit_downloads, 0);
+    assert.strictEqual(rollup.totals.filtered_bot_landings, 3);
+    assert.strictEqual(rollup.totals.active_partners, 1);
+    assert.strictEqual(
+      sheets.Events._rows.length,
+      8,
+      'Raw Events rows (header + 7 rows) must remain untouched for audit'
+    );
+  }
+
+  // 28b. 10-second multi-content burst on consented Events (email only; non-email mediums & same-content unaffected)
+  {
+    const burstVisitor = 'v-burst-ev';
+    const { ctx } = loadAnalyticsGas({
+      Events: [
+        evHeaders,
+        // Email burst: 2 distinct utm_content within 3 seconds -> both filtered
+        [
+          '2026-12-30T14:00:00.000Z',
+          'page_view',
+          burstVisitor,
+          'burst_email_partner',
+          'email',
+          'partner_outreach_en',
+          'game_link',
+        ],
+        [
+          '2026-12-30T14:00:03.000Z',
+          'page_view',
+          burstVisitor,
+          'burst_email_partner',
+          'email',
+          'partner_outreach_en',
+          'press_kit',
+        ],
+        // Follow-up game_start from burst visitor -> MUST NOT attribute
+        ['2026-12-30T14:05:00.000Z', 'game_start', burstVisitor, '', '', '', ''],
+        // Non-email medium (organic_video) with 2 distinct contents within 2s -> MUST NOT be filtered
+        [
+          '2026-12-30T14:00:00.000Z',
+          'page_view',
+          'v-yt-1',
+          'youtube',
+          'organic_video',
+          'top_transfers_daily',
+          'en',
+        ],
+        [
+          '2026-12-30T14:00:02.000Z',
+          'page_view',
+          'v-yt-2',
+          'youtube',
+          'organic_video',
+          'top_transfers_daily',
+          'es',
+        ],
+        // Same-content human email visit + game_start within 4s -> MUST NOT be filtered
+        [
+          '2026-12-30T14:10:00.000Z',
+          'page_view',
+          'v-same-content',
+          'same_content_human',
+          'outreach_email',
+          'partner_outreach_en',
+          'hero',
+        ],
+        [
+          '2026-12-30T14:10:04.000Z',
+          'game_start',
+          'v-same-content',
+          'same_content_human',
+          'outreach_email',
+          'partner_outreach_en',
+          'hero',
+        ],
+      ],
+    });
+
+    const rollup = ctx.computeOutreachAttributionRollup();
+    assert.strictEqual(rollup.byPartner.burst_email_partner.consented_visits, 0);
+    assert.strictEqual(rollup.byPartner.burst_email_partner.game_starts, 0);
+    assert.strictEqual(rollup.byPartner.burst_email_partner.filtered_bot_landings, 2);
+    assert.strictEqual(rollup.visitorTouchpoints[burstVisitor], undefined);
+
+    assert.strictEqual(rollup.byPartner.youtube.consented_visits, 2);
+    assert.strictEqual(rollup.byPartner.youtube.filtered_bot_landings, 0);
+
+    assert.strictEqual(rollup.byPartner.same_content_human.consented_visits, 1);
+    assert.strictEqual(rollup.byPartner.same_content_human.game_starts, 1);
+    assert.strictEqual(rollup.byPartner.same_content_human.filtered_bot_landings, 0);
+  }
+
+  // 28c. Sent Timestamp lookup is loaded once per computeOutreachAttributionRollup run and shared across Referrals & Events
+  {
+    const { ctx } = loadAnalyticsGas({
+      'Outreach - English': [
+        prospectHeaders,
+        [
+          'SENT',
+          'Shared Partner',
+          'editorial',
+          'shared@example.com',
+          '',
+          '',
+          'S',
+          'B',
+          '2026-12-30T15:00:00.000Z',
+          '',
+        ],
+      ],
+      Outreach_Referrals: [
+        refHeaders,
+        [
+          '2026-12-30',
+          'shared_partner',
+          'outreach_email',
+          'partner_outreach_en',
+          'game_link',
+          'en',
+          '/',
+          1,
+          '2026-12-30T15:00:15.000Z',
+        ],
+      ],
+      Events: [
+        evHeaders,
+        [
+          '2026-12-30T15:00:25.000Z',
+          'page_view',
+          'v-shared-bot',
+          'shared_partner',
+          'outreach_email',
+          'partner_outreach_en',
+          'game_link',
+        ],
+      ],
+    });
+
+    let readSentCalls = 0;
+    const origReadSent = ctx.readOutreachSentTimestampsByPartner_;
+    ctx.readOutreachSentTimestampsByPartner_ = function (...args) {
+      readSentCalls++;
+      return origReadSent.apply(this, args);
+    };
+
+    const rollup = ctx.computeOutreachAttributionRollup();
+    assert.strictEqual(
+      readSentCalls,
+      1,
+      'readOutreachSentTimestampsByPartner_ must be called once per rollup run and shared across Outreach_Referrals and Events'
+    );
+    assert.strictEqual(rollup.byPartner.shared_partner.cookieless_landings, 0);
+    assert.strictEqual(rollup.byPartner.shared_partner.consented_visits, 0);
+    assert.strictEqual(rollup.byPartner.shared_partner.filtered_bot_landings, 2);
+  }
+
+  // 28d. runOutreachAttributionRollup writes 10-column headers, exposes Filtered Bot Landings, suppresses ghost rows, and supports 10-column incremental runs
+  {
+    const { ctx, sheets } = loadAnalyticsGas({
+      'Outreach - English': [
+        prospectHeaders,
+        [
+          'BOUNCED',
+          'Ghost Only Bot',
+          'editorial',
+          'ghost@example.com',
+          '',
+          '',
+          'S',
+          'B',
+          '2026-12-30T16:00:00.000Z',
+          '',
+        ],
+        [
+          'SENT',
+          'Mixed Partner',
+          'editorial',
+          'mixed@example.com',
+          '',
+          '',
+          'S',
+          'B',
+          '2026-12-30T16:00:00.000Z',
+          '',
+        ],
+      ],
+      Outreach_Referrals: [
+        refHeaders,
+        // Ghost-only bot landing 10s post-send
+        [
+          '2026-12-30',
+          'ghost_only_bot',
+          'outreach_email',
+          'partner_outreach_en',
+          'game_link',
+          'en',
+          '/',
+          2,
+          '2026-12-30T16:00:10.000Z',
+        ],
+        // Mixed partner: 1 bot landing (15s post-send) + 1 human cookieless landing (300s post-send)
+        [
+          '2026-12-30',
+          'mixed_partner',
+          'outreach_email',
+          'partner_outreach_en',
+          'game_link',
+          'en',
+          '/games/top_transfers.html',
+          1,
+          '2026-12-30T16:00:15.000Z',
+        ],
+        [
+          '2026-12-30',
+          'mixed_partner',
+          'outreach_email',
+          'partner_outreach_en',
+          'game_link',
+          'en',
+          '/',
+          1,
+          '2026-12-30T16:05:00.000Z',
+        ],
+      ],
+      Events: [
+        evHeaders,
+        // Ghost-only bot consented hit 20s post-send
+        [
+          '2026-12-30T16:00:20.000Z',
+          'page_view',
+          'v-ghost',
+          'ghost_only_bot',
+          'outreach_email',
+          'partner_outreach_en',
+          'game_link',
+        ],
+        // Mixed partner: 1 bot consented hit (25s post-send) + 1 human consented visit (360s post-send)
+        [
+          '2026-12-30T16:00:25.000Z',
+          'page_view',
+          'v-mixed-bot',
+          'mixed_partner',
+          'outreach_email',
+          'partner_outreach_en',
+          'game_link',
+        ],
+        [
+          '2026-12-30T16:06:00.000Z',
+          'page_view',
+          'v-mixed-human',
+          'mixed_partner',
+          'outreach_email',
+          'partner_outreach_en',
+          'game_link',
+        ],
+      ],
+    });
+
+    const run1 = ctx.runOutreachAttributionRollup();
+    const rollupSheet = sheets.Outreach_Attribution_Rollup;
+    assert.deepStrictEqual(rollupSheet._rows[0], [
+      'UTM Source',
+      'UTM Campaign',
+      'UTM Content',
+      'Cookieless Landings',
+      'Filtered Bot Landings',
+      'Consented Visits',
+      'Game Starts',
+      'Press Kit Downloads',
+      'Last Referral At',
+      'Rollup Updated At',
+    ]);
+    assert.strictEqual(
+      rollupSheet._rows.length,
+      2,
+      'Zero-human ghost_only_bot row must be omitted from Outreach_Attribution_Rollup (header + 1 active row)'
+    );
+    const activeRow = rollupSheet._rows[1];
+    assert.strictEqual(activeRow[0], 'mixed_partner');
+    assert.strictEqual(activeRow[3], 1, 'Cookieless Landings');
+    assert.strictEqual(activeRow[4], 2, 'Filtered Bot Landings (1 referral bot + 1 Events bot)');
+    assert.strictEqual(activeRow[5], 1, 'Consented Visits');
+    assert.strictEqual(activeRow[6], 0, 'Game Starts');
+    assert.strictEqual(activeRow[7], 0, 'Press Kit Downloads');
+    assert.strictEqual(run1.totals.filtered_bot_landings, 5);
+    assert.strictEqual(run1.totals.cookieless_landings, 1);
+    assert.strictEqual(run1.totals.consented_visits, 1);
+
+    // Incremental run reads 10-column sheet cleanly without double-counting Filtered Bot Landings
+    sheets.Events._rows.push([
+      '2026-12-30T16:10:00.000Z',
+      'game_start',
+      'v-mixed-human',
+      '',
+      '',
+      '',
+      '',
+    ]);
+    const incCheck = ctx.computeOutreachAttributionRollup();
+    assert.strictEqual(incCheck.incremental, true, 'Second run must execute incrementally');
+    assert.strictEqual(incCheck.byPartner.mixed_partner.consented_visits, 1);
+    assert.strictEqual(incCheck.byPartner.mixed_partner.game_starts, 1);
+    assert.strictEqual(
+      incCheck.byPartner.mixed_partner.cookieless_landings,
+      1,
+      'Cookieless landings must remain 1'
+    );
+    assert.strictEqual(
+      incCheck.byPartner.mixed_partner.filtered_bot_landings,
+      1,
+      'Incremental run must not double-count persisted Filtered Bot Landings from baseline'
+    );
+
+    // Positional fallback check for loadOutreachRollupBaseline_ on a 10-column sheet without headers
+    const fallbackSheet = createMockSheet('Outreach_Attribution_Rollup', [
+      ['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9'],
+      [
+        'fallback_partner',
+        'partner_outreach_en',
+        'hero',
+        4,
+        9,
+        3,
+        2,
+        1,
+        '2026-12-30T17:00:00.000Z',
+        '2026-12-30T18:00:00.000Z',
+      ],
+    ]);
+    const fbPartners = {};
+    const fbSegments = {};
+    const fbCampaigns = {};
+    const fbMaxTs = (a, b) => (!a ? b || '' : !b ? a : b > a ? b : a);
+    const fbLatest = ctx.loadOutreachRollupBaseline_(
+      fallbackSheet,
+      'UTC',
+      (slug) => {
+        if (!fbPartners[slug]) {
+          fbPartners[slug] = {
+            consented_visits: 0,
+            game_starts: 0,
+            press_kit_downloads: 0,
+            last_referral_at: '',
+            campaigns: {},
+            contents: {},
+          };
+        }
+        return fbPartners[slug];
+      },
+      (slug, camp, cont) => {
+        const k = [slug, camp, cont].join('|');
+        if (!fbSegments[k]) {
+          fbSegments[k] = {
+            consented_visits: 0,
+            game_starts: 0,
+            press_kit_downloads: 0,
+            last_referral_at: '',
+          };
+        }
+        return fbSegments[k];
+      },
+      fbCampaigns,
+      fbMaxTs
+    );
+    assert.strictEqual(fbPartners.fallback_partner.consented_visits, 3);
+    assert.strictEqual(fbPartners.fallback_partner.game_starts, 2);
+    assert.strictEqual(fbPartners.fallback_partner.press_kit_downloads, 1);
+    assert.strictEqual(fbLatest, '2026-12-30T17:00:00.000Z');
+  }
+
+  // 28e. Watermark schemaVersion bump (2 -> 3) forces one-time full rescan that purges legacy bot Consented Visits & ghost rows
+  {
+    const legacy9ColHeaders = [
+      'UTM Source',
+      'UTM Campaign',
+      'UTM Content',
+      'Cookieless Landings',
+      'Consented Visits',
+      'Game Starts',
+      'Press Kit Downloads',
+      'Last Referral At',
+      'Rollup Updated At',
+    ];
+    const { ctx, sheets } = loadAnalyticsGas({
+      'Outreach - English': [
+        prospectHeaders,
+        [
+          'BOUNCED',
+          'Men in Blazers',
+          'editorial',
+          'hello@meninblazers.example',
+          '',
+          '',
+          'S',
+          'B',
+          '2026-12-30T10:00:00.000Z',
+          '',
+        ],
+      ],
+      Events: [
+        evHeaders,
+        [
+          '2026-12-30T10:00:54.070Z',
+          'page_view',
+          'v-mib-bot',
+          'men_in_blazers',
+          'outreach_email',
+          'partner_outreach_en',
+          'game_more_or_less',
+        ],
+      ],
+      Outreach_Attribution_Rollup: [
+        legacy9ColHeaders,
+        [
+          'men_in_blazers',
+          'partner_outreach_en',
+          'game_more_or_less',
+          0,
+          1,
+          0,
+          0,
+          '2026-12-30T10:00:54.070Z',
+          '2026-12-30T10:30:00.000Z',
+        ],
+        [
+          'tifo_football',
+          'partner_outreach_en',
+          'game_link',
+          0,
+          0,
+          0,
+          0,
+          '',
+          '2026-12-30T10:30:00.000Z',
+        ],
+      ],
+    });
+
+    // Seed legacy v2 watermark pointing at row 2
+    const props = ctx.PropertiesService.getScriptProperties();
+    props.setProperty('OUTREACH_ROLLUP_EVENTS_WATERMARK', '2');
+    props.setProperty(
+      'OUTREACH_ROLLUP_WATERMARK_V1',
+      JSON.stringify({
+        lastProcessedRow: 2,
+        boundaryTimestamp: '2026-12-30T10:00:54.070Z',
+        boundaryEventName: 'page_view',
+        schemaVersion: 2,
+        updatedAt: '2026-12-30T10:30:00.000Z',
+        vt: {},
+      })
+    );
+
+    const checkRescan = ctx.computeOutreachAttributionRollup();
+    assert.strictEqual(
+      checkRescan.incremental,
+      false,
+      'Legacy schemaVersion 2 watermark must force a one-time full rescan'
+    );
+    assert.strictEqual(checkRescan.totals.consented_visits, 0);
+    assert.strictEqual(checkRescan.totals.filtered_bot_landings, 1);
+
+    ctx.runOutreachAttributionRollup();
+    const cleanedRows = sheets.Outreach_Attribution_Rollup._rows;
+    assert.strictEqual(cleanedRows[0].length, 10, 'Headers must upgrade to 10 columns');
+    assert.strictEqual(
+      cleanedRows.length,
+      1,
+      'Full rescan must purge historical bot Consented Visits and ghost rows from Outreach_Attribution_Rollup'
+    );
+    const upgradedMeta = JSON.parse(props.getProperty('OUTREACH_ROLLUP_WATERMARK_V1'));
+    assert.strictEqual(upgradedMeta.schemaVersion, 3);
+  }
+
+  console.log(
+    '  ✓ Consented Events scanner filtering, visitorTouchpoints protection, 10-column Filtered Bot Landings, ghost-row suppression, and v3 rescan verified'
   );
 }
 

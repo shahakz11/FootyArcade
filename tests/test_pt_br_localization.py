@@ -500,7 +500,7 @@ class TestPtBrLocalization(unittest.TestCase):
         self.assertNotIn("Search player", pc_html)
 
     def test_inline_route_prefetch_synced_across_templates_and_game_pages(self) -> None:
-        """All 12 templates and all EN/ES/PT game HTML pages must embed the current footy-route-prefetch.min.js without stale regex drift."""
+        """All 12 templates must carry empty route-prefetch markers and all EN/ES/PT game HTML pages must embed the current footy-route-prefetch.min.js without stale regex drift."""
         expected_min = (
             (REPO_ROOT / "games" / "footy-route-prefetch.min.js")
             .read_text(encoding="utf-8")
@@ -514,8 +514,19 @@ class TestPtBrLocalization(unittest.TestCase):
         )
         templates = sorted((REPO_ROOT / "templates").glob("*_template.html"))
         self.assertEqual(len(templates), 12)
+        for template_file in templates:
+            content = template_file.read_text(encoding="utf-8")
+            m = prefetch_tag_re.search(content)
+            rel = template_file.relative_to(REPO_ROOT).as_posix()
+            self.assertIsNotNone(m, f"Missing data-footy-route-prefetch marker in: {rel}")
+            assert m is not None
+            self.assertEqual(
+                m.group(1),
+                "",
+                f"Template {rel} must keep an empty <script data-footy-route-prefetch></script> marker",
+            )
 
-        target_files = list(templates)
+        target_files = []
         for game_dir in (
             REPO_ROOT / "games",
             REPO_ROOT / "es" / "games",

@@ -68,6 +68,7 @@ MAX_ASPECT_RATIO = TARGET_ASPECT_RATIO + ASPECT_RATIO_TOLERANCE  # 0.6125
 
 BROLL_CATEGORY_FOOTBALLER = "footballer"
 BROLL_CATEGORY_GENERIC_PITCH = "generic_pitch"
+BROLL_CATEGORY_NON_ACTION = "non_action"
 MIN_HEALTHY_HD_BROLL_POOL = 20
 DEFAULT_PROCEDURAL_SOURCE_QUOTA = 0.25
 
@@ -81,6 +82,21 @@ OFF_BRAND_BROLL_PATTERNS = (
         "foosball",
         re.compile(
             r"(?<![a-z])(?:foosball|table[\s_-]*football|table[\s_-]*soccer)(?![a-z])",
+            re.IGNORECASE,
+        ),
+    ),
+)
+
+# Denylist for non-action subjects (trophies, statues, portraits, logos, slideshows, etc.),
+# mirroring STOCK_NON_ACTION_PATTERNS in scripts/fetch_footballer_broll.py.
+# Uses non-letter boundaries so underscore-delimited filenames match without catching unrelated words.
+NON_ACTION_BROLL_PATTERNS = (
+    (
+        "non_action_subject",
+        re.compile(
+            r"(?<![a-z])(?:trophy|statue|portrait|headshot|press[\s_-]+conference|interview|"
+            r"podcast|studio|logo|crest|emblem|flag|poster|wallpaper|slideshow|cartoon|"
+            r"animation|illustration|drawing|infographic)(?![a-z])",
             re.IGNORECASE,
         ),
     ),
@@ -163,11 +179,53 @@ def is_off_brand_broll_clip(path_or_name, metadata=None):
     return is_off_brand_broll_text(" ".join(parts))
 
 
+def is_non_action_broll_text(text):
+    """
+    Returns (is_non_action, reason) if text/filename/metadata matches the non-action
+    subject denylist (trophy, statue, portrait, headshot, logo, poster, slideshow, etc.).
+    """
+    if not text:
+        return (False, "ok")
+    text_str = str(text)
+    for label, pattern in NON_ACTION_BROLL_PATTERNS:
+        match = pattern.search(text_str)
+        if match:
+            return (True, f"non-action subject match ({label}: {match.group(0).lower()})")
+    return (False, "ok")
+
+
+def is_non_action_broll_clip(path_or_name, metadata=None):
+    """
+    Checks a B-roll clip filename and optional metadata (str, dict, or sequence)
+    against the non-action subject denylist. Returns (is_non_action, reason).
+    """
+    parts = []
+    if path_or_name:
+        stem = os.path.splitext(os.path.basename(os.fspath(path_or_name)))[0]
+        parts.append(stem)
+
+    if isinstance(metadata, dict):
+        for key in ("title", "description", "tags", "url", "pageURL", "webpage_url", "query"):
+            val = metadata.get(key)
+            if isinstance(val, (list, tuple)):
+                parts.append(" ".join(str(item) for item in val))
+            elif val:
+                parts.append(str(val))
+    elif isinstance(metadata, (list, tuple)):
+        parts.extend(str(item) for item in metadata if item)
+    elif metadata:
+        parts.append(str(metadata))
+
+    return is_non_action_broll_text(" ".join(parts))
+
+
 def classify_broll_clip(path_or_name):
     """
-    Classifies an on-brand B-roll clip as either 'footballer' or 'generic_pitch'
-    based on filename conventions.
+    Classifies an on-brand B-roll clip as 'footballer', 'generic_pitch', or 'non_action'
+    based on filename conventions. Non-action clips are never classified as 'footballer'.
     """
+    if is_non_action_broll_clip(path_or_name)[0]:
+        return BROLL_CATEGORY_NON_ACTION
     stem = os.path.splitext(os.path.basename(os.fspath(path_or_name)))[0].lower()
     if stem.startswith("clip_"):
         stem = stem[5:]
@@ -495,9 +553,14 @@ def get_all_available_broll(
     clips = sorted(
         glob.glob(os.path.join(target_dir, "*.mp4")) + glob.glob(os.path.join(target_dir, "*.mov"))
     )
-    # Filter out empty/broken files and off-brand clips (beach soccer, sand, foosball)
+    # Filter out empty/broken files, off-brand clips (beach soccer, sand, foosball),
+    # and non-action subject clips (trophy, statue, portrait, logo, slideshow, etc.)
     sized_clips = [
-        c for c in clips if os.path.getsize(c) > 100_000 and not is_off_brand_broll_clip(c)[0]
+        c
+        for c in clips
+        if os.path.getsize(c) > 100_000
+        and not is_off_brand_broll_clip(c)[0]
+        and not is_non_action_broll_clip(c)[0]
     ]
     if not sized_clips:
         return []

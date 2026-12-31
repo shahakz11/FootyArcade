@@ -3477,6 +3477,404 @@ async function runTests() {
   }
 
   // ------------------------------------------------------------------
+  // 8b. Private League Prune: members-first timeout safety, orphan sweep,
+  //     joined quota checks, targeted cache eviction, and chunked removeAll
+  // ------------------------------------------------------------------
+  {
+    const nowMs = Date.parse('2026-12-30T12:00:00.000Z');
+    const todayUtc = '2026-12-30';
+    const freshIso = '2026-12-28T12:00:00.000Z';
+    const staleIso = '2020-01-01T00:00:00.000Z';
+    const leaguesHeader = [
+      'League Code',
+      'League Name',
+      'Created By',
+      'Created At',
+      'Last Active At',
+    ];
+    const membersHeader = ['League Code', 'Participant ID', 'Player Name', 'Joined At', 'Status'];
+    const lbHeader = [
+      'UTC Date',
+      'Participant ID',
+      'Player Name',
+      'Game ID',
+      'Raw Score',
+      'Max Score',
+      'Normalized Points',
+      'Updated At',
+    ];
+
+    // 8b.1 Timeout safety: timer expires after member compaction and before Private_Leagues deletion
+    {
+      const sheets = {
+        Private_Leagues: createTrackedSheet([
+          leaguesHeader,
+          ["'LIVE01", 'Live League', 'p_live_001', freshIso, freshIso],
+          ["'OLD001", 'Expired League', 'p_old_001', staleIso, staleIso],
+        ]),
+        Private_League_Members: createTrackedSheet([
+          membersHeader,
+          ["'LIVE01", 'p_live_001', 'Live', freshIso, 'active'],
+          ["'OLD001", 'p_old_001', 'OldOne', staleIso, 'active'],
+        ]),
+        Daily_Leaderboard_Entries: createTrackedSheet([lbHeader]),
+      };
+      const cache = createMockCache();
+      const env = loadGasSandbox({ sheets, cache });
+      const doc = env.sandbox.SpreadsheetApp.getActiveSpreadsheet();
+
+      // Trigger timer expiration right after Private_League_Members.deleteRows completes
+      let expired = false;
+      const origDeleteRows = sheets.Private_League_Members.deleteRows;
+      sheets.Private_League_Members.deleteRows = (startRow, numRows) => {
+        origDeleteRows(startRow, numRows);
+        expired = true;
+      };
+      const timer = { isExpired: () => expired };
+
+      cache.store.set('priv_league_v1_active_members', JSON.stringify({ p_old_001: ['OLD001'] }));
+      cache.store.set(
+        `priv_league_v1_OLD001_daily_${todayUtc}`,
+        JSON.stringify({ ranked: [], league: { code: 'OLD001' } })
+      );
+      cache.store.set(
+        `priv_league_v1_OLD001_weekly_${todayUtc}`,
+        JSON.stringify({ ranked: [], league: { code: 'OLD001' } })
+      );
+      cache.store.set('priv_league_v1_notfound_OLD001', JSON.stringify({ notFound: true }));
+      cache.store.set('priv_league_v1_member_p_old_001', JSON.stringify(['OLD001']));
+
+      const firstRun = env.sandbox.pruneInactivePrivateLeaguesInDoc_(doc, nowMs, timer);
+      assert.strictEqual(
+        firstRun.partial,
+        true,
+        'Timeout before Private_Leagues deletion must return partial=true'
+      );
+      assert.strictEqual(
+        firstRun.prunedLeagues,
+        0,
+        'Private_Leagues must not be mutated after timer expires'
+      );
+      assert.strictEqual(
+        firstRun.prunedLeagueMembers,
+        1,
+        'Member row must be pruned before Private_Leagues'
+      );
+
+      // Zero orphaned rows in Private_League_Members; OLD001 still in Private_Leagues for safe retry
+      const membersAfterFirst = sheets.Private_League_Members.getDataRange().getValues();
+      const leaguesAfterFirst = sheets.Private_Leagues.getDataRange().getValues();
+      assert.strictEqual(membersAfterFirst.length, 2, 'Only header + LIVE01 member remain');
+      assert.strictEqual(membersAfterFirst[1][0], "'LIVE01");
+      assert.strictEqual(
+        leaguesAfterFirst.length,
+        3,
+        'OLD001 remains in Private_Leagues until retry'
+      );
+      assert.strictEqual(
+        cache.store.has('priv_league_v1_member_p_old_001'),
+        false,
+        'Affected participant cache evicted'
+      );
+      assert.strictEqual(
+        cache.store.has(`priv_league_v1_OLD001_daily_${todayUtc}`),
+        false,
+        'Daily cache evicted'
+      );
+
+      // Retry with fresh timer completes Private_Leagues deletion cleanly
+      const secondRun = env.sandbox.pruneInactivePrivateLeaguesInDoc_(doc, nowMs, {
+        isExpired: () => false,
+      });
+      assert.strictEqual(secondRun.partial, false);
+      assert.strictEqual(secondRun.prunedLeagues, 1);
+      assert.strictEqual(secondRun.prunedLeagueMembers, 0);
+      const leaguesAfterSecond = sheets.Private_Leagues.getDataRange().getValues();
+      assert.strictEqual(leaguesAfterSecond.length, 2);
+      assert.strictEqual(leaguesAfterSecond[1][0], "'LIVE01");
+    }
+
+    // 8b.2 Timeout during member scan before compaction: neither sheet mutated, zero orphans
+    {
+      const sheets = {
+        Private_Leagues: createTrackedSheet([
+          leaguesHeader,
+          ["'OLD010", 'Expired Ten', 'p_old_010', staleIso, staleIso],
+        ]),
+        Private_League_Members: createTrackedSheet([
+          membersHeader,
+          ["'OLD010", 'p_old_010', 'OldTen', staleIso, 'active'],
+        ]),
+        Daily_Leaderboard_Entries: createTrackedSheet([lbHeader]),
+      };
+      const cache = createMockCache();
+      const env = loadGasSandbox({ sheets, cache });
+      const doc = env.sandbox.SpreadsheetApp.getActiveSpreadsheet();
+
+      // Expire right before member compaction loop checks timer
+      let expired = false;
+      const origGetDataRange = sheets.Private_League_Members.getDataRange;
+      sheets.Private_League_Members.getDataRange = () => {
+        const res = origGetDataRange();
+        expired = true;
+        return res;
+      };
+      const res = env.sandbox.pruneInactivePrivateLeaguesInDoc_(doc, nowMs, {
+        isExpired: () => expired,
+      });
+      assert.strictEqual(res.partial, true);
+      assert.strictEqual(res.prunedLeagues, 0);
+      assert.strictEqual(res.prunedLeagueMembers, 0);
+      assert.strictEqual(
+        sheets.Private_Leagues.getDataRange().getValues().length,
+        2,
+        'Private_Leagues untouched on member scan timeout'
+      );
+      assert.strictEqual(
+        origGetDataRange().getValues().length,
+        2,
+        'Private_League_Members untouched on member scan timeout'
+      );
+    }
+
+    // 8b.3 Orphan sweep when zero leagues are newly pruned
+    {
+      const sheets = {
+        Private_Leagues: createTrackedSheet([
+          leaguesHeader,
+          ["'LIVE02", 'Live Two', 'p_live_002', freshIso, freshIso],
+        ]),
+        Private_League_Members: createTrackedSheet([
+          membersHeader,
+          ["'LIVE02", 'p_live_002', 'LiveTwo', freshIso, 'active'],
+          ["'ORPH01", 'p_orphan_001', 'OrphanPlayer', staleIso, 'active'],
+        ]),
+        Daily_Leaderboard_Entries: createTrackedSheet([lbHeader]),
+      };
+      const cache = createMockCache();
+      const env = loadGasSandbox({ sheets, cache });
+      const doc = env.sandbox.SpreadsheetApp.getActiveSpreadsheet();
+
+      cache.store.set('priv_league_v1_active_members_gen', 'gen_before_orphan');
+      cache.store.set(
+        'priv_league_v1_active_members',
+        JSON.stringify({ p_orphan_001: ['ORPH01'] })
+      );
+      cache.store.set(
+        `priv_league_v1_ORPH01_daily_${todayUtc}`,
+        JSON.stringify({ ranked: [], league: { code: 'ORPH01' } })
+      );
+      cache.store.set(
+        `priv_league_v1_ORPH01_weekly_${todayUtc}`,
+        JSON.stringify({ ranked: [], league: { code: 'ORPH01' } })
+      );
+      cache.store.set('priv_league_v1_notfound_ORPH01', JSON.stringify({ notFound: true }));
+      cache.store.set('priv_league_v1_member_p_orphan_001', JSON.stringify(['ORPH01']));
+
+      const orphanRes = env.sandbox.pruneInactivePrivateLeaguesInDoc_(doc, nowMs, null);
+      assert.strictEqual(orphanRes.partial, false);
+      assert.strictEqual(orphanRes.prunedLeagues, 0, 'Zero leagues newly pruned');
+      assert.strictEqual(orphanRes.prunedLeagueMembers, 1, 'Orphaned member row must be swept');
+      const membersAfterOrphan = sheets.Private_League_Members.getDataRange().getValues();
+      assert.strictEqual(membersAfterOrphan.length, 2);
+      assert.strictEqual(membersAfterOrphan[1][0], "'LIVE02");
+      assert.notStrictEqual(
+        cache.store.get('priv_league_v1_active_members_gen'),
+        'gen_before_orphan'
+      );
+      assert.strictEqual(cache.store.has('priv_league_v1_active_members'), false);
+      assert.strictEqual(cache.store.has(`priv_league_v1_ORPH01_daily_${todayUtc}`), false);
+      assert.strictEqual(cache.store.has(`priv_league_v1_ORPH01_weekly_${todayUtc}`), false);
+      assert.strictEqual(cache.store.has('priv_league_v1_notfound_ORPH01'), false);
+      assert.strictEqual(cache.store.has('priv_league_v1_member_p_orphan_001'), false);
+    }
+
+    // 8b.4 Joined quota checks in handleCreatePrivateLeague_ and handleJoinPrivateLeague_
+    {
+      const pidCreate = 'p_quota_create_001';
+      const pidJoin = 'p_quota_join_002';
+      const leagueRows = [leaguesHeader];
+      const memberRows = [membersHeader];
+      for (let i = 1; i <= 9; i++) {
+        const code = `LIVE0${i}`;
+        leagueRows.push([`'${code}`, `League ${i}`, pidCreate, freshIso, freshIso]);
+        memberRows.push([`'${code}`, pidCreate, 'Creator', freshIso, 'active']);
+        memberRows.push([`'${code}`, pidJoin, 'Joiner', freshIso, 'active']);
+      }
+      // 10th live league (pidJoin is NOT a member yet, will join it)
+      leagueRows.push(["'JOIN10", 'Target League 10', 'p_other_owner', freshIso, freshIso]);
+      memberRows.push(["'JOIN10", 'p_other_owner', 'Owner', freshIso, 'active']);
+      // Orphaned active rows for both players (league code absent from Private_Leagues)
+      memberRows.push(["'GONE99", pidCreate, 'Creator', staleIso, 'active']);
+      memberRows.push(["'GONE99", pidJoin, 'Joiner', staleIso, 'active']);
+
+      const sheets = {
+        Private_Leagues: createTrackedSheet(leagueRows),
+        Private_League_Members: createTrackedSheet(memberRows),
+        Daily_Leaderboard_Entries: createTrackedSheet([lbHeader]),
+      };
+      const cache = createMockCache();
+      const env = loadGasSandbox({ sheets, cache });
+
+      // Player with 9 live leagues + 1 orphan can create a 10th live league
+      const createRes = JSON.parse(
+        env.sandbox
+          .handleCreatePrivateLeague_({
+            participantId: pidCreate,
+            nickname: 'Creator',
+            leagueName: 'Tenth Live League',
+            utcDate: todayUtc,
+          })
+          .getContent()
+      );
+      assert.strictEqual(
+        createRes.status,
+        'success',
+        `Expected create to succeed with 9 live + 1 orphan, got ${JSON.stringify(createRes)}`
+      );
+
+      // Now pidCreate has 10 live leagues -> 11th create must return max_leagues_reached
+      const create11Res = JSON.parse(
+        env.sandbox
+          .handleCreatePrivateLeague_({
+            participantId: pidCreate,
+            nickname: 'Creator',
+            leagueName: 'Eleventh League',
+            utcDate: todayUtc,
+          })
+          .getContent()
+      );
+      assert.strictEqual(create11Res.status, 'error');
+      assert.strictEqual(create11Res.code, 'max_leagues_reached');
+
+      // Player with 9 live leagues + 1 orphan can join a 10th live league
+      const joinRes = JSON.parse(
+        env.sandbox
+          .handleJoinPrivateLeague_({
+            participantId: pidJoin,
+            nickname: 'Joiner',
+            leagueCode: 'JOIN10',
+            utcDate: todayUtc,
+          })
+          .getContent()
+      );
+      assert.strictEqual(
+        joinRes.status,
+        'success',
+        `Expected join to succeed with 9 live + 1 orphan, got ${JSON.stringify(joinRes)}`
+      );
+
+      // Now pidJoin has 10 live leagues -> joining created league must return max_leagues_reached
+      const join11Res = JSON.parse(
+        env.sandbox
+          .handleJoinPrivateLeague_({
+            participantId: pidJoin,
+            nickname: 'Joiner',
+            leagueCode: createRes.league.code,
+            utcDate: todayUtc,
+          })
+          .getContent()
+      );
+      assert.strictEqual(join11Res.status, 'error');
+      assert.strictEqual(join11Res.code, 'max_leagues_reached');
+    }
+
+    // 8b.5 Normal prune evicts per-league & per-participant caches and leaderboard returns league_not_found
+    {
+      const pidUser = 'p_repro_user_001';
+      const sheets = {
+        Private_Leagues: createTrackedSheet([
+          leaguesHeader,
+          ["'OLD002", 'Stale Two', pidUser, staleIso, staleIso],
+        ]),
+        Private_League_Members: createTrackedSheet([
+          membersHeader,
+          ["'OLD002", pidUser, 'Repro', staleIso, 'active'],
+        ]),
+        Daily_Leaderboard_Entries: createTrackedSheet([lbHeader]),
+      };
+      const cache = createMockCache();
+      const env = loadGasSandbox({ sheets, cache });
+      const doc = env.sandbox.SpreadsheetApp.getActiveSpreadsheet();
+
+      // Warm daily & weekly caches via handleGetPrivateLeagueLeaderboard_
+      const beforeDaily = JSON.parse(
+        env.sandbox
+          .handleGetPrivateLeagueLeaderboard_('OLD002', 'daily', pidUser, todayUtc)
+          .getContent()
+      );
+      assert.strictEqual(beforeDaily.status, 'success');
+      const beforeDailyCached = JSON.parse(
+        env.sandbox
+          .handleGetPrivateLeagueLeaderboard_('OLD002', 'daily', pidUser, todayUtc)
+          .getContent()
+      );
+      assert.strictEqual(beforeDailyCached.cached, true);
+      const beforeWeekly = JSON.parse(
+        env.sandbox
+          .handleGetPrivateLeagueLeaderboard_('OLD002', 'weekly', pidUser, todayUtc)
+          .getContent()
+      );
+      assert.strictEqual(beforeWeekly.status, 'success');
+      cache.store.set('priv_league_v1_notfound_OLD002', JSON.stringify({ notFound: true }));
+
+      assert.strictEqual(cache.store.has(`priv_league_v1_OLD002_daily_${todayUtc}`), true);
+      assert.strictEqual(cache.store.has(`priv_league_v1_OLD002_weekly_${todayUtc}`), true);
+      assert.strictEqual(cache.store.has(`priv_league_v1_member_${pidUser}`), true);
+
+      const pruneRes = env.sandbox.pruneInactivePrivateLeaguesInDoc_(doc, nowMs, null);
+      assert.strictEqual(pruneRes.prunedLeagues, 1);
+      assert.strictEqual(pruneRes.prunedLeagueMembers, 1);
+      assert.strictEqual(pruneRes.partial, false);
+
+      assert.strictEqual(cache.store.has(`priv_league_v1_OLD002_daily_${todayUtc}`), false);
+      assert.strictEqual(cache.store.has(`priv_league_v1_OLD002_weekly_${todayUtc}`), false);
+      assert.strictEqual(cache.store.has('priv_league_v1_notfound_OLD002'), false);
+      assert.strictEqual(cache.store.has(`priv_league_v1_member_${pidUser}`), false);
+      assert.strictEqual(cache.store.has('priv_league_v1_active_members'), false);
+
+      const afterDaily = JSON.parse(
+        env.sandbox
+          .handleGetPrivateLeagueLeaderboard_('OLD002', 'daily', pidUser, todayUtc)
+          .getContent()
+      );
+      assert.strictEqual(afterDaily.status, 'error');
+      assert.strictEqual(afterDaily.code, 'league_not_found');
+    }
+
+    // 8b.6 safeCacheRemoveKeys_ deduplicates and chunks large key lists (<= 100 per removeAll)
+    {
+      const removeAllBatchSizes = [];
+      const cache = createMockCache();
+      const origRemoveAll = cache.removeAll;
+      cache.removeAll = (keys) => {
+        removeAllBatchSizes.push(keys.length);
+        return origRemoveAll(keys);
+      };
+      const env = loadGasSandbox({ sheets: {}, cache });
+      const keys = [];
+      for (let i = 0; i < 235; i++) {
+        const k = `priv_league_v1_member_p_${i}`;
+        cache.store.set(k, '[]');
+        keys.push(k);
+      }
+      // Add duplicates to verify deduplication
+      keys.push('priv_league_v1_member_p_0', 'priv_league_v1_member_p_1');
+      env.sandbox.safeCacheRemoveKeys_(keys);
+      assert.deepStrictEqual(
+        removeAllBatchSizes,
+        [100, 100, 35],
+        `Expected 3 chunked removeAll batches [100, 100, 35], got ${JSON.stringify(removeAllBatchSizes)}`
+      );
+      assert.strictEqual(cache.store.size, 0, 'All 235 keys must be evicted');
+    }
+
+    console.log(
+      '  ✓ Private league prune is timeout-safe, sweeps orphans, joins quotas against live leagues, and evicts affected caches in chunks'
+    );
+  }
+
+  // ------------------------------------------------------------------
   // 9. Benchmark summary log (Before vs After)
   // ------------------------------------------------------------------
   console.log('\n--- Benchmark Summary (Warm Path, Before vs After) ---');

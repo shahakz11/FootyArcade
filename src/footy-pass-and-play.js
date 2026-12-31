@@ -66,6 +66,8 @@ const LEAGUE_PACKS = [
   ['bundesliga', 'Bundesliga'],
   ['ligue-1', 'Ligue 1'],
   ['world-cup', 'World Cup Pack', 'Pack Mundial', 'Pack Copa do Mundo'],
+  ['brasileirao', 'Brasileirão'],
+  ['copa-libertadores', 'Copa Libertadores'],
 ].map(([slug, en, es, pt]) => ({
   slug,
   en: es ? en : `${en} Pack`,
@@ -3192,7 +3194,7 @@ async function joinLiveRoom(rawCode, opts) {
   toastInfo(t('liveRoomJoined', { code: formatRoomCode(room.code) }));
   track('live_1v1_room_join', {
     game_id: room.gameId,
-    seat_index: liveRoomState.seatIndex,
+    extraDetails: `seat:${liveRoomState.seatIndex}`,
   });
   return { ok: true, room };
 }
@@ -4375,8 +4377,18 @@ function createModalBackdrop(id, labelledBy) {
   return backdrop;
 }
 
+const LATAM_PACK_EXCLUDED_MODES = [
+  'top_scorers',
+  'linem_up',
+  'passport_fc',
+  'this_and_that',
+  'played_with',
+];
+
 const PACK_EXCLUDED_MODES = {
   'world-cup': ['club_connect'],
+  brasileirao: LATAM_PACK_EXCLUDED_MODES,
+  'copa-libertadores': LATAM_PACK_EXCLUDED_MODES,
 };
 
 function getAvailableLeaguePacks(gameId) {

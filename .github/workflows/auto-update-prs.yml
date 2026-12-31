@@ -4,6 +4,14 @@ on:
   push:
     branches:
       - main
+  workflow_run:
+    workflows:
+      - 'CI — Tests & Builds'
+      - 'Deploy Playmaker to Firebase Hosting'
+    types:
+      - completed
+  schedule:
+    - cron: '*/30 * * * *'
   pull_request:
     branches:
       - main
@@ -25,7 +33,7 @@ permissions: {}
 concurrency:
   group: >-
     auto-update-prs-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   update_open_prs:
@@ -33,8 +41,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     if: >-
-      github.event_name != 'pull_request' ||
-      (github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event_name != 'pull_request' && github.event_name != 'workflow_run') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
+      (github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
         (github.event.action == 'auto_merge_enabled' ||
           (github.event.action == 'labeled' && github.event.label.name == 'auto-update')))
     steps:
@@ -73,8 +83,11 @@ jobs:
                 : 4;
 
             const isSinglePrTrigger = context.eventName === 'pull_request';
+            const isBulkAutomatedTrigger = ['push', 'workflow_run', 'schedule'].includes(
+              context.eventName
+            );
 
-            if (context.eventName === 'push' && github.rest.actions?.listWorkflowRunsForRepo) {
+            if (isBulkAutomatedTrigger && github.rest.actions?.listWorkflowRunsForRepo) {
               try {
                 const [queuedRes, inProgressRes] = await Promise.all([
                   github.rest.actions.listWorkflowRunsForRepo({
@@ -187,11 +200,89 @@ jobs:
               return true;
             });
 
+            const REQUIRED_CHECK_NAMES = [
+              'CI Gate (All Tests & Builds)',
+              'Lint Gate (All Checks)',
+              'Deploy PR Verification Gate',
+            ];
+            const REQUIRED_CHECK_NAME_SET = new Set(REQUIRED_CHECK_NAMES);
+
+            const hasAllRequiredChecksPassed = (checkRuns) => {
+              const latestByName = new Map();
+              for (let i = 0; i < checkRuns.length; i++) {
+                const run = checkRuns[i];
+                if (!run || !REQUIRED_CHECK_NAME_SET.has(run.name)) {
+                  continue;
+                }
+                const timestamp = Date.parse(run.completed_at || run.started_at || '') || 0;
+                const runIdNum = Number(run.id) || 0;
+                const prev = latestByName.get(run.name);
+                if (
+                  !prev ||
+                  timestamp > prev.timestamp ||
+                  (timestamp === prev.timestamp && runIdNum > prev.runIdNum) ||
+                  (timestamp === prev.timestamp && runIdNum === prev.runIdNum && i > prev.index)
+                ) {
+                  latestByName.set(run.name, { run, timestamp, runIdNum, index: i });
+                }
+              }
+              return REQUIRED_CHECK_NAMES.every((name) => {
+                const entry = latestByName.get(name);
+                if (!entry) {
+                  return false;
+                }
+                const { status, conclusion } = entry.run;
+                return (status === undefined || status === 'completed') && conclusion === 'success';
+              });
+            };
+
+            const passingChecksByPr = new Map();
+            if (candidates.length > 1 && github.rest.checks?.listForRef) {
+              for (const candidate of candidates) {
+                if (!candidate.auto_merge || !candidate.head?.sha) {
+                  continue;
+                }
+                try {
+                  const checksRes = await github.rest.checks.listForRef({
+                    owner,
+                    repo,
+                    ref: candidate.head.sha,
+                    per_page: 100,
+                  });
+                  const checkRuns = checksRes?.data?.check_runs || [];
+                  passingChecksByPr.set(candidate.number, hasAllRequiredChecksPassed(checkRuns));
+                } catch (checksError) {
+                  const status = checksError?.status || 'unknown';
+                  if (status === 401) {
+                    core.setFailed(
+                      `Authentication error (401) checking required status checks for PR #${candidate.number}. Ensure PR_AUTO_UPDATE_TOKEN is valid and not expired.`
+                    );
+                    return;
+                  }
+                  if (status === 403) {
+                    core.warning(
+                      `Could not inspect required check runs [HTTP 403]: ${checksError?.message || checksError}. Falling back to auto_merge and oldest-updated sort order.`
+                    );
+                    passingChecksByPr.clear();
+                    break;
+                  }
+                  core.warning(
+                    `Could not inspect required check runs for PR #${candidate.number} [HTTP ${status}]: ${checksError?.message || checksError}. Falling back to default sort order for this PR.`
+                  );
+                }
+              }
+            }
+
             candidates.sort((a, b) => {
               const aAutoMerge = a.auto_merge ? 1 : 0;
               const bAutoMerge = b.auto_merge ? 1 : 0;
               if (aAutoMerge !== bAutoMerge) {
                 return bAutoMerge - aAutoMerge;
+              }
+              const aPassing = passingChecksByPr.get(a.number) ? 1 : 0;
+              const bPassing = passingChecksByPr.get(b.number) ? 1 : 0;
+              if (aPassing !== bPassing) {
+                return bPassing - aPassing;
               }
               const aUpdated = Date.parse(a.updated_at || a.created_at || '') || 0;
               const bUpdated = Date.parse(b.updated_at || b.created_at || '') || 0;

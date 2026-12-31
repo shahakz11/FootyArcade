@@ -2394,7 +2394,6 @@ class TestBuildPerformanceRegressions(unittest.TestCase):
             "premier-league",
             "this_and_that",
             {},
-            is_es=False,
             lang="pt",
         )
         self.assertGreater(len(rows_pt), 0)

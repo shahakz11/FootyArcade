@@ -60,6 +60,7 @@ const SHARDED_CACHE_INDEX_UPDATE_LOCK_TIMEOUT_MS = 2000;
 let shardedCacheIndexVersionSeq_ = 0;
 const CACHE_PUT_ALL_MAX_KEYS = 50; // Bounded batch size per CacheService.putAll RPC
 const CACHE_PUT_ALL_MAX_BATCH_BYTES = 512 * 1024; // Bounded total serialized bytes per CacheService.putAll RPC
+const CACHE_REMOVE_ALL_MAX_KEYS = 100; // Bounded batch size per CacheService.removeAll RPC
 const OVERRIDES_CACHE_TTL_SECONDS = 600; // 10 minutes
 const OVERRIDES_APPLIED_GRACE_MS = 48 * 60 * 60 * 1000; // 48 hours post-bake deploy grace window
 const APPROVED_REVIEWS_CACHE_TTL_SECONDS = 300; // 5 minutes
@@ -325,6 +326,7 @@ const OUTREACH_ROLLUP_HEADERS = [
   'UTM Campaign',
   'UTM Content',
   'Cookieless Landings',
+  'Filtered Bot Landings',
   'Consented Visits',
   'Game Starts',
   'Press Kit Downloads',
@@ -388,7 +390,7 @@ const DAILY_BENCHMARKS_WATERMARK_META_PROP_KEY = 'DAILY_BENCHMARK_ROLLUP_WATERMA
 const DAILY_BENCHMARKS_WATERMARK_SCHEMA_VERSION = 1;
 const OUTREACH_ROLLUP_EVENTS_WATERMARK_PROP_KEY = 'OUTREACH_ROLLUP_EVENTS_WATERMARK';
 const OUTREACH_ROLLUP_WATERMARK_META_PROP_KEY = 'OUTREACH_ROLLUP_WATERMARK_V1';
-const OUTREACH_ROLLUP_WATERMARK_SCHEMA_VERSION = 2;
+const OUTREACH_ROLLUP_WATERMARK_SCHEMA_VERSION = 3;
 const WORKBOOK_CELL_BUDGET_WARN_THRESHOLD = 7000000; // 70% of Google Sheets 10,000,000-cell cap
 const EVENTS_RETENTION_TTL_DAYS = 30;
 const VAR_REVIEWS_RETENTION_TTL_DAYS = 90;
@@ -1294,11 +1296,29 @@ function safeCacheRemoveKeys_(keys) {
     if (!cache || !Array.isArray(keys) || keys.length === 0) {
       return;
     }
+    const deduped = [];
+    const seen = new Set();
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if (typeof k === 'string' && k.length > 0 && !seen.has(k)) {
+        seen.add(k);
+        deduped.push(k);
+      }
+    }
+    if (deduped.length === 0) {
+      return;
+    }
     if (typeof cache.removeAll === 'function') {
-      cache.removeAll(keys);
+      const chunkSize =
+        typeof CACHE_REMOVE_ALL_MAX_KEYS === 'number' && CACHE_REMOVE_ALL_MAX_KEYS > 0
+          ? CACHE_REMOVE_ALL_MAX_KEYS
+          : 100;
+      for (let i = 0; i < deduped.length; i += chunkSize) {
+        cache.removeAll(deduped.slice(i, i + chunkSize));
+      }
     } else if (typeof cache.remove === 'function') {
-      for (let i = 0; i < keys.length; i++) {
-        cache.remove(keys[i]);
+      for (let i = 0; i < deduped.length; i++) {
+        cache.remove(deduped[i]);
       }
     }
   } catch (err) {
@@ -11253,12 +11273,12 @@ function loadOutreachRollupBaseline_(
   const campaignIdx = headerMap['utm campaign'] !== undefined ? headerMap['utm campaign'] : 1;
   const contentIdx = headerMap['utm content'] !== undefined ? headerMap['utm content'] : 2;
   const consentedIdx =
-    headerMap['consented visits'] !== undefined ? headerMap['consented visits'] : 4;
-  const startsIdx = headerMap['game starts'] !== undefined ? headerMap['game starts'] : 5;
+    headerMap['consented visits'] !== undefined ? headerMap['consented visits'] : 5;
+  const startsIdx = headerMap['game starts'] !== undefined ? headerMap['game starts'] : 6;
   const downloadsIdx =
-    headerMap['press kit downloads'] !== undefined ? headerMap['press kit downloads'] : 6;
+    headerMap['press kit downloads'] !== undefined ? headerMap['press kit downloads'] : 7;
   const lastRefIdx =
-    headerMap['last referral at'] !== undefined ? headerMap['last referral at'] : 7;
+    headerMap['last referral at'] !== undefined ? headerMap['last referral at'] : 8;
 
   for (let i = 1; i < data.length; i++) {
     const row = data[i];
@@ -11716,6 +11736,13 @@ function computeOutreachAttributionRollup(doc, options) {
   };
 
   const spreadsheetId = resolveSpreadsheetIdForSheetsApi_(spreadsheet);
+  let cachedSentTimestampsByPartner = null;
+  const getSentTimestampsByPartner = () => {
+    if (cachedSentTimestampsByPartner === null) {
+      cachedSentTimestampsByPartner = readOutreachSentTimestampsByPartner_(spreadsheet, sheetTz);
+    }
+    return cachedSentTimestampsByPartner;
+  };
   const eventsSheet = spreadsheet ? spreadsheet.getSheetByName('Events') : null;
   const eventsLastRow = eventsSheet ? eventsSheet.getLastRow() : 0;
   const summarySheet = spreadsheet ? spreadsheet.getSheetByName(OUTREACH_ROLLUP_SHEET_NAME) : null;
@@ -11921,7 +11948,7 @@ function computeOutreachAttributionRollup(doc, options) {
       }
 
       if (referralEntries.length > 0) {
-        const sentTimestampsByPartner = readOutreachSentTimestampsByPartner_(spreadsheet, sheetTz);
+        const sentTimestampsByPartner = getSentTimestampsByPartner();
         const scannerFlags = markOutreachScannerRows_(referralEntries, sentTimestampsByPartner);
 
         for (let i = 0; i < referralEntries.length; i++) {
@@ -12024,6 +12051,8 @@ function computeOutreachAttributionRollup(doc, options) {
         const contentCol = contentIdx >= 0 ? cols[contentIdx] || [] : null;
         const visitorIdCol = visitorIdIdx >= 0 ? cols[visitorIdIdx] || [] : null;
 
+        const directOutreachCandidates = [];
+        const eventRowsToProcess = [];
         for (let i = 0; i < projected.rowCount; i++) {
           if (timer && timer.isExpired()) {
             partial = true;
@@ -12052,53 +12081,108 @@ function computeOutreachAttributionRollup(doc, options) {
           const isDirectOutreach =
             isSupportedOutreachAttribution_(medium, campaign) && Boolean(source);
           if (isDirectOutreach) {
-            if (visitorId && Number.isFinite(eventMs)) {
-              const existingTp = Object.prototype.hasOwnProperty.call(visitorTouchpoints, visitorId)
-                ? visitorTouchpoints[visitorId]
+            const candidateIdx = directOutreachCandidates.length;
+            directOutreachCandidates.push({
+              source: source,
+              medium: medium,
+              campaign: campaign,
+              content: content,
+              eventMs: eventMs,
+            });
+            eventRowsToProcess.push({
+              isDirectOutreach: true,
+              candidateIdx: candidateIdx,
+              rowIdx: i,
+              source: source,
+              campaign: campaign,
+              content: content,
+              eventName: eventName,
+              visitorId: visitorId,
+              eventMs: eventMs,
+            });
+          } else if (
+            (eventName === 'game_start' || eventName === 'press_kit_download') &&
+            visitorId &&
+            Number.isFinite(eventMs)
+          ) {
+            eventRowsToProcess.push({
+              isDirectOutreach: false,
+              candidateIdx: -1,
+              rowIdx: i,
+              source: source,
+              campaign: campaign,
+              content: content,
+              eventName: eventName,
+              visitorId: visitorId,
+              eventMs: eventMs,
+            });
+          }
+        }
+
+        const eventScannerFlags =
+          directOutreachCandidates.length > 0
+            ? markOutreachScannerRows_(directOutreachCandidates, getSentTimestampsByPartner())
+            : [];
+
+        for (let idx = 0; idx < eventRowsToProcess.length; idx++) {
+          const ev = eventRowsToProcess[idx];
+          if (ev.isDirectOutreach) {
+            if (eventScannerFlags[ev.candidateIdx]) {
+              if (OUTREACH_CONVERSION_EVENTS[ev.eventName]) {
+                const partner = ensurePartner(ev.source);
+                partner.filtered_bot_landings += 1;
+                const seg = ensureSegment(ev.source, ev.campaign, ev.content);
+                seg.filtered_bot_landings += 1;
+              }
+              continue;
+            }
+
+            if (ev.visitorId && Number.isFinite(ev.eventMs)) {
+              const existingTp = Object.prototype.hasOwnProperty.call(
+                visitorTouchpoints,
+                ev.visitorId
+              )
+                ? visitorTouchpoints[ev.visitorId]
                 : null;
-              if (!existingTp || eventMs >= existingTp.ms) {
-                visitorTouchpoints[visitorId] = {
-                  ms: eventMs,
-                  source: source,
-                  campaign: campaign,
-                  content: content,
+              if (!existingTp || ev.eventMs >= existingTp.ms) {
+                visitorTouchpoints[ev.visitorId] = {
+                  ms: ev.eventMs,
+                  source: ev.source,
+                  campaign: ev.campaign,
+                  content: ev.content,
                 };
               }
             }
 
-            const metricField = OUTREACH_CONVERSION_EVENTS[eventName];
+            const metricField = OUTREACH_CONVERSION_EVENTS[ev.eventName];
             if (!metricField) continue;
 
-            const ts = toIsoTimestampCellString_(tsCol[i], sheetTz);
-            const partner = ensurePartner(source);
+            const ts = toIsoTimestampCellString_(tsCol[ev.rowIdx], sheetTz);
+            const partner = ensurePartner(ev.source);
             partner[metricField] += 1;
             partner.last_referral_at = maxTimestamp(partner.last_referral_at, ts);
-            if (campaign) {
-              partner.campaigns[campaign] = true;
-              activeCampaignSet[campaign] = true;
+            if (ev.campaign) {
+              partner.campaigns[ev.campaign] = true;
+              activeCampaignSet[ev.campaign] = true;
             }
-            if (content) partner.contents[content] = true;
+            if (ev.content) partner.contents[ev.content] = true;
 
-            const seg = ensureSegment(source, campaign, content);
+            const seg = ensureSegment(ev.source, ev.campaign, ev.content);
             seg[metricField] += 1;
             seg.last_referral_at = maxTimestamp(seg.last_referral_at, ts);
             latestOverall = maxTimestamp(latestOverall, ts);
-          } else if (eventName === 'game_start' || eventName === 'press_kit_download') {
-            if (
-              !visitorId ||
-              !Number.isFinite(eventMs) ||
-              !Object.prototype.hasOwnProperty.call(visitorTouchpoints, visitorId)
-            ) {
+          } else {
+            if (!Object.prototype.hasOwnProperty.call(visitorTouchpoints, ev.visitorId)) {
               continue;
             }
-            const tp = visitorTouchpoints[visitorId];
-            const deltaMs = eventMs - tp.ms;
+            const tp = visitorTouchpoints[ev.visitorId];
+            const deltaMs = ev.eventMs - tp.ms;
             if (deltaMs < 0 || deltaMs > OUTREACH_VISITOR_ATTRIBUTION_WINDOW_MS) {
               continue;
             }
 
-            const metricField = OUTREACH_CONVERSION_EVENTS[eventName];
-            const ts = toIsoTimestampCellString_(tsCol[i], sheetTz);
+            const metricField = OUTREACH_CONVERSION_EVENTS[ev.eventName];
+            const ts = toIsoTimestampCellString_(tsCol[ev.rowIdx], sheetTz);
             const partner = ensurePartner(tp.source);
             partner[metricField] += 1;
             partner.last_referral_at = maxTimestamp(partner.last_referral_at, ts);
@@ -12695,17 +12779,26 @@ function runOutreachAttributionRollup() {
         });
       }
 
-      const rows = rollup.bySegment.map((seg) => [
-        seg.utm_source,
-        seg.utm_campaign,
-        seg.utm_content,
-        seg.cookieless_landings,
-        seg.consented_visits,
-        seg.game_starts,
-        seg.press_kit_downloads,
-        seg.last_referral_at,
-        rollup.generatedAt,
-      ]);
+      const rows = rollup.bySegment
+        .filter(
+          (seg) =>
+            seg.cookieless_landings > 0 ||
+            seg.consented_visits > 0 ||
+            seg.game_starts > 0 ||
+            seg.press_kit_downloads > 0
+        )
+        .map((seg) => [
+          seg.utm_source,
+          seg.utm_campaign,
+          seg.utm_content,
+          seg.cookieless_landings,
+          seg.filtered_bot_landings,
+          seg.consented_visits,
+          seg.game_starts,
+          seg.press_kit_downloads,
+          seg.last_referral_at,
+          rollup.generatedAt,
+        ]);
       replaceSummarySheetTable_(
         doc,
         OUTREACH_ROLLUP_SHEET_NAME,
@@ -19884,10 +19977,12 @@ function handleCreatePrivateLeague_(payload) {
         .trim()
         .toLowerCase();
       if (pid === participantId && status === 'active') {
-        participantActiveLeagues += 1;
         const mCode = normalizePrivateLeagueCode_(unquoteSheetCell_(row[mCols.leagueCodeIdx]));
-        if (mCode && participantCodes.indexOf(mCode) === -1) {
-          participantCodes.push(mCode);
+        if (mCode && existingCodes.has(mCode)) {
+          participantActiveLeagues += 1;
+          if (participantCodes.indexOf(mCode) === -1) {
+            participantCodes.push(mCode);
+          }
         }
       }
     }
@@ -20255,18 +20350,19 @@ function handleJoinPrivateLeague_(payload) {
     const lCols = getPrivateLeaguesColIndices_(leagueHeaders);
     const lastActiveColLetter = colIndexToLetter_(lCols.lastActiveAtIdx);
 
+    const existingCodes = new Set();
     let leagueRowIndex = -1;
     for (let i = 0; i < leagueRows.length; i++) {
-      if (
-        normalizePrivateLeagueCode_(
-          unquoteSheetCell_(leagueRows[i] && leagueRows[i][lCols.leagueCodeIdx])
-        ) === leagueCode
-      ) {
+      const c = normalizePrivateLeagueCode_(
+        unquoteSheetCell_(leagueRows[i] && leagueRows[i][lCols.leagueCodeIdx])
+      );
+      if (!c) continue;
+      existingCodes.add(c);
+      if (leagueRowIndex === -1 && c === leagueCode) {
         leagueRowIndex = i;
         leagueName =
           sanitizePrivateLeagueName_(unquoteSheetCell_(leagueRows[i][lCols.leagueNameIdx])) ||
           leagueCode;
-        break;
       }
     }
     if (leagueRowIndex === -1) {
@@ -20308,9 +20404,9 @@ function handleJoinPrivateLeague_(payload) {
       if (rCode === leagueCode && rStatus === 'active') {
         activeInLeague += 1;
       }
-      if (rPid === participantId && rStatus === 'active') {
+      if (rPid === participantId && rStatus === 'active' && rCode && existingCodes.has(rCode)) {
         participantActiveLeagues += 1;
-        if (rCode && participantCodes.indexOf(rCode) === -1) {
+        if (participantCodes.indexOf(rCode) === -1) {
           participantCodes.push(rCode);
         }
       }
@@ -21276,21 +21372,44 @@ function handleGetPrivateLeagueLeaderboard_(leagueCode, period, participantId, t
 }
 
 function pruneInactivePrivateLeaguesInDoc_(doc, nowMs, timer) {
-  const cutoffMs = nowMs - PRIVATE_LEAGUE_INACTIVE_TTL_DAYS * 86400 * 1000;
+  const effectiveNowMs = Number.isFinite(nowMs) ? nowMs : Date.now();
+  const cutoffMs = effectiveNowMs - PRIVATE_LEAGUE_INACTIVE_TTL_DAYS * 86400 * 1000;
   const leaguesSheet = doc.getSheetByName(PRIVATE_LEAGUES_SHEET_NAME);
+  const membersSheet = doc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
   const prunedCodes = new Set();
+  const existingLiveLeagueCodes = new Set();
   let prunedLeagues = 0;
   let prunedLeagueMembers = 0;
   let partial = false;
+
+  let lCols = null;
+  let leagueNumCols = 0;
+  const keptLeagueRows = [];
+  const rescuedRowUpdates = [];
+  let pendingPrunedLeagues = 0;
+
+  let memberHeaders = null;
+  let mCols = null;
+  let mData = null;
+  const loadMembersData = () => {
+    if (mData !== null) return true;
+    if (!membersSheet || membersSheet.getLastRow() < 2) {
+      return false;
+    }
+    memberHeaders = ensurePrivateLeagueMembersHeaders_(membersSheet);
+    mCols = getPrivateLeagueMembersColIndices_(memberHeaders);
+    mData = membersSheet.getDataRange().getValues();
+    return Array.isArray(mData) && mData.length >= 2;
+  };
 
   if (leaguesSheet && leaguesSheet.getLastRow() >= 2) {
     if (timer && timer.isExpired()) {
       return { prunedLeagues: 0, prunedLeagueMembers: 0, partial: true };
     }
     const leagueHeaders = ensurePrivateLeaguesHeaders_(leaguesSheet);
-    const lCols = getPrivateLeaguesColIndices_(leagueHeaders);
+    lCols = getPrivateLeaguesColIndices_(leagueHeaders);
     const data = leaguesSheet.getDataRange().getValues();
-    const numCols = data[0].length || leagueHeaders.length;
+    leagueNumCols = data[0].length || leagueHeaders.length;
     const staleCandidateCodes = new Set();
     for (let i = 1; i < data.length; i++) {
       if (timer && timer.isExpired()) {
@@ -21308,27 +21427,21 @@ function pruneInactivePrivateLeaguesInDoc_(doc, nowMs, timer) {
 
     const latestMemberScoreMsByLeague = new Map();
     if (staleCandidateCodes.size > 0) {
-      const membersSheet = doc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
       const pidToStaleLeagues = new Map();
-      if (membersSheet && membersSheet.getLastRow() >= 2) {
-        const memberHeaders = ensurePrivateLeagueMembersHeaders_(membersSheet);
-        const mCols = getPrivateLeagueMembersColIndices_(memberHeaders);
-        const mRows = membersSheet
-          .getRange(2, 1, membersSheet.getLastRow() - 1, memberHeaders.length)
-          .getValues();
-        for (let i = 0; i < mRows.length; i++) {
+      if (loadMembersData()) {
+        for (let i = 1; i < mData.length; i++) {
           if (timer && timer.isExpired()) {
             return { prunedLeagues: 0, prunedLeagueMembers: 0, partial: true };
           }
           const rCode = normalizePrivateLeagueCode_(
-            unquoteSheetCell_(mRows[i][mCols.leagueCodeIdx])
+            unquoteSheetCell_(mData[i][mCols.leagueCodeIdx])
           );
           if (!rCode || !staleCandidateCodes.has(rCode)) continue;
-          const rStatus = String(unquoteSheetCell_(mRows[i][mCols.statusIdx]) || '')
+          const rStatus = String(unquoteSheetCell_(mData[i][mCols.statusIdx]) || '')
             .trim()
             .toLowerCase();
           if (rStatus !== 'active') continue;
-          const rPid = String(unquoteSheetCell_(mRows[i][mCols.participantIdIdx]) || '').trim();
+          const rPid = String(unquoteSheetCell_(mData[i][mCols.participantIdIdx]) || '').trim();
           if (!rPid) continue;
           if (!pidToStaleLeagues.has(rPid)) {
             pidToStaleLeagues.set(rPid, new Set());
@@ -21370,8 +21483,6 @@ function pruneInactivePrivateLeaguesInDoc_(doc, nowMs, timer) {
       }
     }
 
-    const keptRows = [];
-    const rescuedRowUpdates = [];
     for (let i = 1; i < data.length; i++) {
       if (timer && timer.isExpired()) {
         return { prunedLeagues: 0, prunedLeagueMembers: 0, partial: true };
@@ -21387,81 +21498,98 @@ function pruneInactivePrivateLeaguesInDoc_(doc, nowMs, timer) {
           const updatedRow = row.slice();
           const refreshedIso = sanitizeCellValue(new Date(memberScoreMs).toISOString());
           updatedRow[lCols.lastActiveAtIdx] = refreshedIso;
-          keptRows.push(updatedRow);
+          keptLeagueRows.push(updatedRow);
           rescuedRowUpdates.push({ rowNum: i + 1, value: refreshedIso });
+          if (code) existingLiveLeagueCodes.add(code);
         } else {
-          prunedLeagues += 1;
+          pendingPrunedLeagues += 1;
           if (code) prunedCodes.add(code);
         }
       } else {
-        keptRows.push(row);
-      }
-    }
-    if (prunedLeagues > 0) {
-      if (timer && timer.isExpired()) {
-        return { prunedLeagues: 0, prunedLeagueMembers: 0, partial: true };
-      }
-      if (keptRows.length > 0) {
-        leaguesSheet.getRange(2, 1, keptRows.length, numCols).setValues(keptRows.map(sanitizeRow));
-      }
-      leaguesSheet.deleteRows(2 + keptRows.length, prunedLeagues);
-    } else if (rescuedRowUpdates.length > 0) {
-      if (timer && timer.isExpired()) {
-        partial = true;
-      } else {
-        const lastActiveValues = keptRows.map((row) => [
-          sanitizeCellValue(
-            row[lCols.lastActiveAtIdx] !== undefined ? row[lCols.lastActiveAtIdx] : ''
-          ),
-        ]);
-        leaguesSheet
-          .getRange(2, lCols.lastActiveAtIdx + 1, keptRows.length, 1)
-          .setValues(lastActiveValues);
+        keptLeagueRows.push(row);
+        if (code) existingLiveLeagueCodes.add(code);
       }
     }
   }
 
-  if (prunedCodes.size > 0) {
-    bumpPrivateLeagueActiveMembersGen_();
-    safeCacheRemoveKeys_([PRIVATE_LEAGUE_ACTIVE_MEMBERS_CACHE_KEY]);
+  const affectedLeagueCodes = new Set(prunedCodes);
+  const affectedParticipantIds = new Set();
+
+  if (timer && timer.isExpired()) {
+    return { prunedLeagues: 0, prunedLeagueMembers: 0, partial: true };
+  }
+
+  if (loadMembersData()) {
+    const mColsCount = mData[0].length || memberHeaders.length;
+    const keptMemberRows = [];
+    let pendingPrunedMembers = 0;
+    for (let i = 1; i < mData.length; i++) {
+      if (timer && timer.isExpired()) {
+        return { prunedLeagues: 0, prunedLeagueMembers: 0, partial: true };
+      }
+      const row = mData[i];
+      const code = normalizePrivateLeagueCode_(unquoteSheetCell_(row[mCols.leagueCodeIdx]));
+      if (code && (prunedCodes.has(code) || !existingLiveLeagueCodes.has(code))) {
+        pendingPrunedMembers += 1;
+        affectedLeagueCodes.add(code);
+        const pid = String(unquoteSheetCell_(row[mCols.participantIdIdx]) || '').trim();
+        if (pid) affectedParticipantIds.add(pid);
+      } else {
+        keptMemberRows.push(row);
+      }
+    }
+    if (pendingPrunedMembers > 0) {
+      if (timer && timer.isExpired()) {
+        return { prunedLeagues: 0, prunedLeagueMembers: 0, partial: true };
+      }
+      if (keptMemberRows.length > 0) {
+        membersSheet
+          .getRange(2, 1, keptMemberRows.length, mColsCount)
+          .setValues(keptMemberRows.map(sanitizeRow));
+      }
+      membersSheet.deleteRows(2 + keptMemberRows.length, pendingPrunedMembers);
+      prunedLeagueMembers = pendingPrunedMembers;
+    }
+  }
+
+  if (leaguesSheet && (pendingPrunedLeagues > 0 || rescuedRowUpdates.length > 0)) {
     if (timer && timer.isExpired()) {
-      return {
-        prunedLeagues: prunedLeagues,
-        prunedLeagueMembers: 0,
-        partial: true,
-      };
-    }
-    const membersSheet = doc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
-    if (membersSheet && membersSheet.getLastRow() >= 2) {
-      const memberHeaders = ensurePrivateLeagueMembersHeaders_(membersSheet);
-      const mCols = getPrivateLeagueMembersColIndices_(memberHeaders);
-      const mData = membersSheet.getDataRange().getValues();
-      const mColsCount = mData[0].length || memberHeaders.length;
-      const keptMemberRows = [];
-      for (let i = 1; i < mData.length; i++) {
-        if (timer && timer.isExpired()) {
-          partial = true;
-          break;
-        }
-        const row = mData[i];
-        const code = normalizePrivateLeagueCode_(unquoteSheetCell_(row[mCols.leagueCodeIdx]));
-        if (code && prunedCodes.has(code)) {
-          prunedLeagueMembers += 1;
-        } else {
-          keptMemberRows.push(row);
-        }
+      partial = true;
+    } else if (pendingPrunedLeagues > 0) {
+      if (keptLeagueRows.length > 0) {
+        leaguesSheet
+          .getRange(2, 1, keptLeagueRows.length, leagueNumCols)
+          .setValues(keptLeagueRows.map(sanitizeRow));
       }
-      if (partial) {
-        prunedLeagueMembers = 0;
-      } else if (prunedLeagueMembers > 0) {
-        if (keptMemberRows.length > 0) {
-          membersSheet
-            .getRange(2, 1, keptMemberRows.length, mColsCount)
-            .setValues(keptMemberRows.map(sanitizeRow));
-        }
-        membersSheet.deleteRows(2 + keptMemberRows.length, prunedLeagueMembers);
-      }
+      leaguesSheet.deleteRows(2 + keptLeagueRows.length, pendingPrunedLeagues);
+      prunedLeagues = pendingPrunedLeagues;
+    } else if (rescuedRowUpdates.length > 0) {
+      const lastActiveValues = keptLeagueRows.map((row) => [
+        sanitizeCellValue(
+          row[lCols.lastActiveAtIdx] !== undefined ? row[lCols.lastActiveAtIdx] : ''
+        ),
+      ]);
+      leaguesSheet
+        .getRange(2, lCols.lastActiveAtIdx + 1, keptLeagueRows.length, 1)
+        .setValues(lastActiveValues);
     }
+  }
+
+  if (prunedLeagues > 0 || prunedLeagueMembers > 0) {
+    bumpPrivateLeagueActiveMembersGen_();
+    const todayUtc = formatDailyLeaderboardUtcDate_(new Date(effectiveNowMs));
+    const cacheKeysToRemove = [PRIVATE_LEAGUE_ACTIVE_MEMBERS_CACHE_KEY];
+    affectedLeagueCodes.forEach((code) => {
+      cacheKeysToRemove.push(
+        getPrivateLeagueCacheKey_(code, 'daily', todayUtc),
+        getPrivateLeagueCacheKey_(code, 'weekly', todayUtc),
+        PRIVATE_LEAGUE_NEGATIVE_CACHE_PREFIX + code
+      );
+    });
+    affectedParticipantIds.forEach((pid) => {
+      cacheKeysToRemove.push(getPrivateLeagueMemberCacheKey_(pid));
+    });
+    safeCacheRemoveKeys_(cacheKeysToRemove);
   }
 
   return {
