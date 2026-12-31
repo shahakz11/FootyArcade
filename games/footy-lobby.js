@@ -579,7 +579,7 @@
     'chunk-XZHHXANV.js',
     'chunk-ZTDS2PTR.js',
     'daily-scorecard-share-PHF2T546.js',
-    'modal-QTCEV6E2.js',
+    'modal-YG4HLCD2.js',
     'onboarding-YES7YC5J.js',
     'pwa-CXPY77A5.js',
     'settings-HKNS3QJ5.js',
