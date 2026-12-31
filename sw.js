@@ -10,7 +10,7 @@
  *  - Exact query-keyed Cache-First with network fallback for static assets and /games/catalog/ shards
  */
 
-const CACHE_NAME = 'playmaker-v201';
+const CACHE_NAME = 'playmaker-v202';
 const PRECACHE_ASSETS = [
   './offline.html',
   './es/offline.html',
