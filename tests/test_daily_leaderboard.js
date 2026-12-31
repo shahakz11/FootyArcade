@@ -2722,6 +2722,309 @@ async function run() {
     assert.strictEqual(input.getAttribute('aria-describedby'), null);
   });
 
+  await test('Accessibility: H2H table uses native toggle buttons, unique aria-controls, focus restore, and localized scroll region', async () => {
+    const lbCss = fs.readFileSync(
+      path.join(ROOT, 'src', 'footy-ui', 'css', 'leaderboard.css'),
+      'utf8'
+    );
+    assert.ok(
+      !lbCss.includes('.fa-lb-h2h-row:focus-visible'),
+      'leaderboard.css must not keep .fa-lb-h2h-row:focus-visible'
+    );
+    assert.ok(
+      !/\.fa-lb-h2h-row\s*\{[^}]*cursor:\s*pointer/s.test(lbCss),
+      'leaderboard.css must not set cursor: pointer on .fa-lb-h2h-row'
+    );
+    assert.ok(
+      /\.fa-lb-h2h-toggle-btn\s*\{[^}]*min-height:\s*44px;/s.test(lbCss),
+      'leaderboard.css must set 44px minimum touch target on .fa-lb-h2h-toggle-btn'
+    );
+    assert.ok(
+      lbCss.includes('.fa-lb-h2h-toggle-btn:focus-visible'),
+      'leaderboard.css must style .fa-lb-h2h-toggle-btn:focus-visible'
+    );
+    assert.ok(
+      lbCss.includes(":root[data-theme='dark'] .fa-lb-h2h-toggle-btn"),
+      'leaderboard.css must include dark theme styles for .fa-lb-h2h-toggle-btn'
+    );
+
+    const rivals = [
+      {
+        nickname: 'ElMaestro',
+        wins: 3,
+        draws: 1,
+        losses: 1,
+        sharedGames: 5,
+        netPoints: 120,
+        games: [
+          {
+            gameId: 'top_transfers',
+            utcDate: '2026-12-31',
+            myPoints: 100,
+            rivalPoints: 60,
+            outcome: 'win',
+          },
+        ],
+      },
+      {
+        nickname: 'FalseNine "9" [VIP]',
+        wins: 1,
+        draws: 0,
+        losses: 2,
+        sharedGames: 3,
+        netPoints: -45,
+        games: [
+          {
+            gameId: 'passport_fc',
+            utcDate: '2026-12-30',
+            myPoints: 50,
+            rivalPoints: 95,
+            outcome: 'loss',
+          },
+        ],
+      },
+    ];
+
+    const decodeHtmlAttr = (val) =>
+      String(val || '')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&amp;/g, '&');
+
+    const attachToggleQuery = (container, htmlGetter, focusLog, surface) => {
+      container.querySelectorAll = (sel) => {
+        if (sel !== 'button[data-lb-h2h-toggle]') return [];
+        const html = htmlGetter();
+        const matches = [];
+        const re = /<button\b([^>]*)\bdata-lb-h2h-toggle="([^"]*)"([^>]*)>/g;
+        let m;
+        while ((m = re.exec(html)) !== null) {
+          const toggleVal = decodeHtmlAttr(m[2]);
+          matches.push({
+            tagName: 'BUTTON',
+            getAttribute: (attr) => (attr === 'data-lb-h2h-toggle' ? toggleVal : null),
+            focus: () => {
+              focusLog.push({ surface, rival: toggleVal });
+            },
+          });
+        }
+        return matches;
+      };
+    };
+
+    const makeMockFetch = () => async (url) => ({
+      ok: true,
+      json: async () => ({
+        status: 'success',
+        period: url.includes('period=h2h')
+          ? 'h2h'
+          : url.includes('period=weekly')
+            ? 'weekly'
+            : 'daily',
+        maxGames: 84,
+        totalPlayers: 3,
+        league: { code: 'K7P9M2', name: 'Sunday 5-a-Side', memberCount: 3 },
+        entries: [
+          { rank: 1, nickname: 'GoalPoacher', gamesCompleted: 5, totalPoints: 500, isMe: true },
+        ],
+        me: { rank: 1, nickname: 'GoalPoacher', gamesCompleted: 5, totalPoints: 500, isMe: true },
+        headToHead: rivals,
+      }),
+    });
+
+    // 1. EN lobby + modal semantics, unique aria-controls, focus restoration, and special-char nicknames
+    const { ctx, elMap, lbSection, localStorage, document } = createMiniDom('en');
+    localStorage.setItem(
+      'fa_private_leagues_v1',
+      JSON.stringify([{ code: 'K7P9M2', name: 'Sunday 5-a-Side', joinedAt: '2026-12-26' }])
+    );
+    localStorage.setItem('fa_daily_lb_scope', 'K7P9M2');
+    localStorage.setItem('fa_daily_lb_nickname', 'GoalPoacher');
+    const h2hTab = document.createElement('button');
+    h2hTab.id = 'fa-lb-tab-h2h';
+    h2hTab.setAttribute('role', 'tab');
+    h2hTab.setAttribute('data-lb-period', 'h2h');
+    h2hTab.setAttribute('tabindex', '-1');
+    lbSection.appendChild(h2hTab);
+    elMap['fa-lb-tab-h2h'] = h2hTab;
+
+    const focusLog = [];
+    attachToggleQuery(
+      lbSection,
+      () => elMap['fa-lb-preview-table-wrap'].innerHTML,
+      focusLog,
+      'lobby'
+    );
+
+    const ui = ctx.FootyUI;
+    ui._resetDailyLeaderboardStateForTest();
+    const mockFetch = makeMockFetch();
+    await ui.initLobbyLeaderboard({ lang: 'en', fetchImpl: mockFetch });
+
+    // Switch lobby card to H2H tab
+    lbSection.dispatchEvent({ type: 'click', target: h2hTab });
+    await new Promise((r) => setImmediate(r));
+
+    const lobbyHtmlCollapsed = elMap['fa-lb-preview-table-wrap'].innerHTML;
+    assert.ok(
+      !/<tr\b[^>]*role="button"/.test(lobbyHtmlCollapsed),
+      'Lobby H2H <tr> must never carry role="button"'
+    );
+    assert.ok(
+      !/<tr\b[^>]*tabindex=/.test(lobbyHtmlCollapsed),
+      'Lobby H2H <tr> must never carry tabindex'
+    );
+    assert.ok(
+      !/<tr\b[^>]*aria-expanded=/.test(lobbyHtmlCollapsed),
+      'Lobby H2H <tr> must never carry aria-expanded'
+    );
+    assert.ok(
+      !/<tr\b[^>]*data-lb-h2h-toggle=/.test(lobbyHtmlCollapsed),
+      'Lobby H2H <tr> must never carry data-lb-h2h-toggle'
+    );
+    assert.ok(
+      lobbyHtmlCollapsed.includes(
+        '<div class="fa-lb-h2h-table-wrap fa-scroll-region" tabindex="0" role="region" aria-label="Head-to-head rivalries">'
+      ),
+      `Lobby H2H wrapper must expose scroll region attributes in EN: ${lobbyHtmlCollapsed}`
+    );
+    assert.ok(
+      lobbyHtmlCollapsed.includes(
+        '<button type="button" class="fa-lb-h2h-toggle-btn" data-lb-h2h-toggle="ElMaestro" aria-expanded="false">'
+      ),
+      'Collapsed lobby H2H row must render native toggle button without aria-controls'
+    );
+
+    // Custom keydown on section must not toggle H2H rows (native button handles via click)
+    const fakeLobbyBtn = document.createElement('button');
+    fakeLobbyBtn.setAttribute('data-lb-h2h-toggle', 'ElMaestro');
+    lbSection.dispatchEvent({
+      type: 'keydown',
+      key: 'Enter',
+      target: fakeLobbyBtn,
+      preventDefault: () => {},
+    });
+    assert.ok(
+      elMap['fa-lb-preview-table-wrap'].innerHTML.includes('aria-expanded="false"'),
+      'Raw keydown on section must not toggle H2H row without click'
+    );
+
+    // Activate lobby toggle button via click (native button Enter/Space activation path)
+    lbSection.dispatchEvent({ type: 'click', target: fakeLobbyBtn });
+    const lobbyHtmlExpanded = elMap['fa-lb-preview-table-wrap'].innerHTML;
+    assert.ok(
+      lobbyHtmlExpanded.includes(
+        'data-lb-h2h-toggle="ElMaestro" aria-expanded="true" aria-controls="fa-lb-title-h2h-detail-0"'
+      ),
+      'Expanded lobby button must reference container-scoped detail row ID'
+    );
+    assert.ok(
+      lobbyHtmlExpanded.includes('<tr id="fa-lb-title-h2h-detail-0" class="fa-lb-h2h-detail-row">'),
+      'Expanded lobby detail row must carry matching container-scoped ID'
+    );
+    assert.ok(
+      lobbyHtmlExpanded.includes('data-lb-action="h2h-rematch"'),
+      'Expanded H2H detail box must retain rematch button'
+    );
+    assert.deepStrictEqual(
+      focusLog[focusLog.length - 1],
+      { surface: 'lobby', rival: 'ElMaestro' },
+      'Lobby toggle must restore focus to the same rival button'
+    );
+
+    // Collapse lobby toggle button and verify focus stays on same button
+    lbSection.dispatchEvent({ type: 'click', target: fakeLobbyBtn });
+    assert.ok(
+      !elMap['fa-lb-preview-table-wrap'].innerHTML.includes('fa-lb-title-h2h-detail-0'),
+      'Collapsing lobby toggle must remove detail row and aria-controls'
+    );
+    assert.deepStrictEqual(
+      focusLog[focusLog.length - 1],
+      { surface: 'lobby', rival: 'ElMaestro' },
+      'Collapsing lobby toggle must restore focus to the same rival button'
+    );
+
+    // 2. Open full modal simultaneously and verify distinct aria-controls IDs + special-char nickname focus restore
+    ui.openDailyLeaderboardModal({ lang: 'en', fetchImpl: mockFetch });
+    await new Promise((r) => setImmediate(r));
+    const modal = document.getElementById('fa-daily-leaderboard-modal');
+    let modalBody = document.getElementById('fa-lb-modal-body');
+    if (!modalBody) {
+      modalBody = document.createElement('div');
+      modalBody.id = 'fa-lb-modal-body';
+      modal.appendChild(modalBody);
+    }
+    attachToggleQuery(modal, () => modalBody.innerHTML, focusLog, 'modal');
+
+    const fakeSpecialBtn = document.createElement('button');
+    fakeSpecialBtn.setAttribute('data-lb-h2h-toggle', 'FalseNine "9" [VIP]');
+    modal.dispatchEvent({ type: 'click', target: fakeSpecialBtn });
+
+    const modalHtmlExpanded = modalBody.innerHTML;
+    const lobbyHtmlSimultaneous = elMap['fa-lb-preview-table-wrap'].innerHTML;
+    assert.ok(
+      !/<tr\b[^>]*role="button"/.test(modalHtmlExpanded),
+      'Modal H2H <tr> must never carry role="button"'
+    );
+    assert.ok(
+      modalHtmlExpanded.includes(
+        'data-lb-h2h-toggle="FalseNine &quot;9&quot; [VIP]" aria-expanded="true" aria-controls="fa-lb-modal-heading-h2h-detail-1"'
+      ),
+      'Modal toggle button must escape special characters and use modal-scoped aria-controls ID'
+    );
+    assert.ok(
+      modalHtmlExpanded.includes(
+        '<tr id="fa-lb-modal-heading-h2h-detail-1" class="fa-lb-h2h-detail-row">'
+      ),
+      'Modal detail row must use modal-scoped ID'
+    );
+    assert.ok(
+      lobbyHtmlSimultaneous.includes('aria-controls="fa-lb-title-h2h-detail-1"') &&
+        lobbyHtmlSimultaneous.includes('id="fa-lb-title-h2h-detail-1"'),
+      'Lobby detail row must use distinct lobby-scoped ID when both lobby and modal render simultaneously'
+    );
+    assert.deepStrictEqual(
+      focusLog[focusLog.length - 1],
+      { surface: 'modal', rival: 'FalseNine "9" [VIP]' },
+      'Modal toggle must restore focus inside modal even with quotes/brackets in nickname'
+    );
+
+    // 3. Localized scroll region aria-label in ES and PT
+    for (const [locale, expectedAria] of [
+      ['es', 'Duelos cara a cara'],
+      ['pt', 'Confrontos diretos'],
+    ]) {
+      const dom = createMiniDom(locale);
+      dom.localStorage.setItem(
+        'fa_private_leagues_v1',
+        JSON.stringify([{ code: 'K7P9M2', name: 'Sunday 5-a-Side', joinedAt: '2026-12-26' }])
+      );
+      dom.localStorage.setItem('fa_daily_lb_scope', 'K7P9M2');
+      dom.localStorage.setItem('fa_daily_lb_nickname', 'GoalPoacher');
+      const tab = dom.document.createElement('button');
+      tab.id = 'fa-lb-tab-h2h';
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('data-lb-period', 'h2h');
+      dom.lbSection.appendChild(tab);
+      dom.elMap['fa-lb-tab-h2h'] = tab;
+
+      const localeUi = dom.ctx.FootyUI;
+      localeUi._resetDailyLeaderboardStateForTest();
+      await localeUi.initLobbyLeaderboard({ lang: locale, fetchImpl: makeMockFetch() });
+      dom.lbSection.dispatchEvent({ type: 'click', target: tab });
+      await new Promise((r) => setImmediate(r));
+      const html = dom.elMap['fa-lb-preview-table-wrap'].innerHTML;
+      assert.ok(
+        html.includes(
+          `<div class="fa-lb-h2h-table-wrap fa-scroll-region" tabindex="0" role="region" aria-label="${expectedAria}">`
+        ),
+        `Expected ${locale.toUpperCase()} scroll region aria-label "${expectedAria}" in: ${html}`
+      );
+    }
+  });
+
   // ── Private Friend Leagues Tests ───────────────────────────────────────
   await test('GAS Private Leagues: create persists rows, sanitizes names, enforces 10-league cap and rate limit', () => {
     const { post, sheets } = createGasSandbox();
