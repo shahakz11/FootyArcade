@@ -1241,6 +1241,7 @@
     "lb_h2h_games_one": "1 juego",
     "lb_h2h_loss": "Derrota",
     "lb_h2h_no_me": "Guarda tu apodo y completa un reto para seguir tu historial cara a cara.",
+    "lb_h2h_region_aria": "Duelos cara a cara",
     "lb_h2h_rematch_btn": "Revancha vs {name}",
     "lb_h2h_summary": "Tu historial en 7 días: {w}V - {d}E - {l}D en {games} retos compartidos",
     "lb_h2h_win": "Victoria",
