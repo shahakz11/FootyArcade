@@ -38,13 +38,14 @@ const _loadShellI18n = _once(() => import('./shell-i18n.js'));
 const _ensureI18n = () => _loadShellI18n().then((m) => m.ensureShellI18n(), _noop);
 const _withI18n = (p) => Promise.all([p, _ensureI18n()]).then(([m]) => m);
 const _open = (load, fn, err = notifyLoadError) => _withI18n(load()).then(fn, err);
+const _i18n = (load) => () => _withI18n(load());
 runtimeState._loadDialog = _once(() => import('./dialog.js'));
 runtimeState._loadConsentUi = _once(() => import('./consent-ui.js'));
 const loadFeedback = _once(() => import('./feedback.js'));
-const loadStats = _once(() => _withI18n(import('./stats.js')));
+const loadStats = _once(() => import('./stats.js'));
 const loadSettings = _once(() => import('./settings.js'));
 const loadPwa = _once(() => import('./pwa.js'));
-const loadLeaderboard = _once(() => _withI18n(import('./leaderboard.js')));
+const loadLeaderboard = _once(() => import('./leaderboard.js'));
 const loadDelegatedAnalytics = _once(() => import('./delegated-analytics.js'));
 
 const mountSettingsTrigger = () =>
@@ -60,24 +61,27 @@ bootstrapFootyRuntime(
   },
   [
     [
-      _once(() => import('./daily-scorecard-share.js')),
+      _i18n(_once(() => import('./daily-scorecard-share.js'))),
       'buildDailyScorecardUrl,buildDailyScorecardText,copyScorecardText,shareDailyScorecard,resolveScorecardImageUrl,loadScorecardImageModule,shareDailyScorecardImage',
     ],
     [
-      loadFeedback,
+      _i18n(loadFeedback),
       'openFeedback,submitFeedbackPayload,initContactForm,initReportBugForm,initSupportForms,trackOutreachReferralLanding',
     ],
     [
-      loadStats,
+      _i18n(loadStats),
       'openStatsModal,closeStatsModal,computeGameStatsData,computeLobbyStatsData,ensureMilestonesBackfilled,getTrophyShelfData,shareMilestoneCard',
     ],
-    [loadSettings, 'openSettingsModal,closeSettingsModal,syncPushPlayedToday,trackPushLanding'],
+    [
+      _i18n(loadSettings),
+      'openSettingsModal,closeSettingsModal,syncPushPlayedToday,trackPushLanding',
+    ],
     [
       loadPwa,
       'initPWAInstall,showIOSInstallSheet,renderPWABanner,triggerManualPWAInstall,getPWAInstallState',
     ],
     [
-      loadLeaderboard,
+      _i18n(loadLeaderboard),
       'get$ApiUrl,sanitize$Nickname,normalize#Code,sanitize#Name,get$ParticipantId,get%Nickname,set%Nickname,getJoined#s,saveJoined#s,getSelected$Scope,setSelected$Scope,build#InviteUrl,build#ShareText,build#InviteText,normalizeDailyGameScore,collectToday%Entries,fetch%,submit%Scores,create#,join#,leave#,syncOptedInDailyScores,replayPending%Sync,build@Url,build@ShareText,build@InviteText,build@ScorecardPayload,share@RankText,share@RankWhatsApp,share#InviteWhatsApp,share@RankImage,inviteFriendsTo$,open%Modal,close%Modal,initLobby$,renderPostGame$Card,_reset%StateForTest'
         .replace(/%/g, 'Daily$')
         .replace(/@/g, 'Global$')

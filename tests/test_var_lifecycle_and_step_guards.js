@@ -480,6 +480,11 @@ async function testTop10ScoringPersistenceI18nAndOverrides() {
       };
       sandbox.window = sandbox;
       vm.createContext(sandbox);
+      vm.runInContext(
+        fs.readFileSync(path.join(REPO_ROOT, 'games', 'footy-engine-kit.js'), 'utf8'),
+        sandbox,
+        { filename: 'games/footy-engine-kit.js' }
+      );
       vm.runInContext(top10EngineCode, sandbox, { filename: 'games/footy-top10-engine.js' });
       const inst = sandbox.FootyTop10.init({
         gameId: cfg.gameId,
@@ -742,6 +747,11 @@ async function testTop10ScoringPersistenceI18nAndOverrides() {
       };
       sandbox.window = sandbox;
       vm.createContext(sandbox);
+      vm.runInContext(
+        fs.readFileSync(path.join(REPO_ROOT, 'games', 'footy-engine-kit.js'), 'utf8'),
+        sandbox,
+        { filename: 'games/footy-engine-kit.js' }
+      );
       vm.runInContext(engineCode, sandbox, { filename: 'games/footy-top10-engine.js' });
 
       const gameData = { name: 'Arsenal', mode: 'club', transfers: currentItems };
