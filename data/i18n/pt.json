@@ -1241,6 +1241,7 @@
     "lb_h2h_games_one": "1 jogo",
     "lb_h2h_loss": "Derrota",
     "lb_h2h_no_me": "Salve um apelido e conclua um desafio para acompanhar seus confrontos diretos na liga.",
+    "lb_h2h_region_aria": "Confrontos diretos",
     "lb_h2h_rematch_btn": "Revanche vs {name}",
     "lb_h2h_summary": "Seu histórico de 7 dias: {w}V - {d}E - {l}D em {games} jogos em comum",
     "lb_h2h_win": "Vitória",

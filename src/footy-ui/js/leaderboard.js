@@ -2104,6 +2104,17 @@ function _resolveH2HGameName(gameId, lang) {
   return gid.replace(/_/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase());
 }
 
+function _focusH2HToggleButton(container, rival) {
+  if (!container || !rival || typeof container.querySelectorAll !== 'function') return;
+  const buttons = container.querySelectorAll('button[data-lb-h2h-toggle]');
+  for (const btn of buttons) {
+    if (btn?.getAttribute?.('data-lb-h2h-toggle') === rival) {
+      btn.focus?.();
+      return;
+    }
+  }
+}
+
 function _renderH2HTableHtml(rivals, lang, opts = {}) {
   const headingId = opts.headingId || 'fa-lb-modal-heading';
   const maxRows = opts.maxRows || 0;
@@ -2125,9 +2136,16 @@ function _renderH2HTableHtml(rivals, lang, opts = {}) {
   const colRecord = _t('lb_h2h_col_record', 'RECORD (W-D-L)', 'RÉCORD (V-E-D)', null, lang);
   const colShared = _t('lb_h2h_col_shared', 'SHARED', 'JUEGOS', null, lang);
   const colNetPts = _t('lb_h2h_col_net_pts', 'NET PTS', 'PTS NETOS', null, lang);
+  const h2hRegionAria = _t(
+    'lb_h2h_region_aria',
+    'Head-to-head rivalries',
+    'Duelos cara a cara',
+    null,
+    lang
+  );
 
   const rowsHtml = list
-    .map((r) => {
+    .map((r, rowIdx) => {
       const nick = String(r.nickname || 'Player');
       const w = Number(r.wins) || 0;
       const d = Number(r.draws) || 0;
@@ -2145,6 +2163,7 @@ function _renderH2HTableHtml(rivals, lang, opts = {}) {
           ? _t('lb_h2h_games_one', '1 game', '1 juego', null, lang)
           : _t('lb_h2h_games_count', '{count} games', '{count} juegos', { count: shared }, lang);
 
+      const detailId = `${headingId}-h2h-detail-${rowIdx}`;
       let detailHtml = '';
       if (isExpanded) {
         const games = Array.isArray(r.games) ? r.games.slice(0, 8) : [];
@@ -2195,7 +2214,7 @@ function _renderH2HTableHtml(rivals, lang, opts = {}) {
           lang
         );
         detailHtml =
-          `<tr class="fa-lb-h2h-detail-row"><td class="fa-lb-h2h-detail-cell" colspan="4">` +
+          `<tr id="${escapeStatsHtml(detailId)}" class="fa-lb-h2h-detail-row"><td class="fa-lb-h2h-detail-cell" colspan="4">` +
           `<div class="fa-lb-h2h-detail-box">` +
           `<ul class="fa-lb-h2h-games-list">${itemsHtml}</ul>` +
           `<button type="button" class="fa-lb-h2h-rematch-btn" data-lb-action="h2h-rematch" data-lb-rival="${escapeStatsHtml(nick)}" data-lb-game="${escapeStatsHtml(firstGameId)}">${escapeStatsHtml(rematchLabel)}</button>` +
@@ -2203,8 +2222,8 @@ function _renderH2HTableHtml(rivals, lang, opts = {}) {
       }
 
       return (
-        `<tr class="fa-lb-h2h-row${isExpanded ? ' is-expanded' : ''}" data-lb-h2h-toggle="${escapeStatsHtml(nick)}" role="button" tabindex="0" aria-expanded="${isExpanded ? 'true' : 'false'}">` +
-        `<td class="fa-lb-h2h-cell"><span class="fa-lb-h2h-rival"><span class="fa-lb-h2h-dot ${dotCls}" aria-hidden="true"></span><span>${escapeStatsHtml(nick)}</span></span></td>` +
+        `<tr class="fa-lb-h2h-row${isExpanded ? ' is-expanded' : ''}">` +
+        `<td class="fa-lb-h2h-cell"><button type="button" class="fa-lb-h2h-toggle-btn" data-lb-h2h-toggle="${escapeStatsHtml(nick)}" aria-expanded="${isExpanded ? 'true' : 'false'}"${isExpanded ? ` aria-controls="${escapeStatsHtml(detailId)}"` : ''}><span class="fa-lb-h2h-rival"><span class="fa-lb-h2h-dot ${dotCls}" aria-hidden="true"></span><span>${escapeStatsHtml(nick)}</span></span></button></td>` +
         `<td class="fa-lb-h2h-cell"><span class="fa-lb-h2h-record-pill ${pillCls}">${w}-${d}-${l}</span></td>` +
         `<td class="fa-lb-h2h-cell fa-lb-h2h-shared">${escapeStatsHtml(sharedLabel)}</td>` +
         `<td class="fa-lb-h2h-cell fa-lb-h2h-cell--right fa-lb-h2h-net ${netCls}">${escapeStatsHtml(netStr)}</td>` +
@@ -2216,7 +2235,7 @@ function _renderH2HTableHtml(rivals, lang, opts = {}) {
 
   return (
     `<p class="fa-lb-h2h-summary">${escapeStatsHtml(summaryText)}</p>` +
-    `<div class="fa-lb-h2h-table-wrap">` +
+    `<div class="fa-lb-h2h-table-wrap fa-scroll-region" tabindex="0" role="region" aria-label="${escapeStatsHtml(h2hRegionAria)}">` +
     `<table class="fa-lb-table fa-lb-h2h-table" aria-labelledby="${escapeStatsHtml(headingId)}">` +
     `<thead><tr>` +
     `<th scope="col" class="fa-lb-th">${escapeStatsHtml(colRival)}</th>` +
@@ -2806,18 +2825,6 @@ function _ensureFullModalEl(lang) {
     );
   });
 
-  modal.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
-    const toggleRow = e.target?.closest ? e.target.closest('[data-lb-h2h-toggle]') : null;
-    if (!toggleRow) return;
-    e.preventDefault?.();
-    const rival = toggleRow.getAttribute?.('data-lb-h2h-toggle') || '';
-    _state.expandedH2HRival = _state.expandedH2HRival === rival ? '' : rival;
-    const curLang = _getLang();
-    _renderLobbyCard(curLang);
-    _renderFullModalContent(curLang);
-  });
-
   modal.addEventListener('click', async (e) => {
     if (e.target === modal) {
       closeDailyLeaderboardModal();
@@ -2839,6 +2846,7 @@ function _ensureFullModalEl(lang) {
       _state.expandedH2HRival = _state.expandedH2HRival === toggleRival ? '' : toggleRival;
       _renderLobbyCard(curLang);
       _renderFullModalContent(curLang);
+      _focusH2HToggleButton(modal, toggleRival);
       return;
     }
     const nextScope = target.getAttribute?.('data-lb-scope');
@@ -4521,15 +4529,6 @@ export function initLobbyLeaderboard(opts = {}) {
         selectLobbyPeriod
       );
     });
-    section.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter' && e.key !== ' ') return;
-      const toggleRow = e.target?.closest ? e.target.closest('[data-lb-h2h-toggle]') : null;
-      if (!toggleRow) return;
-      e.preventDefault?.();
-      const rival = toggleRow.getAttribute?.('data-lb-h2h-toggle') || '';
-      _state.expandedH2HRival = _state.expandedH2HRival === rival ? '' : rival;
-      _renderLobbyCard(_getLang());
-    });
     section.addEventListener('click', (e) => {
       const target = e.target?.closest
         ? e.target.closest('[data-lb-period],[data-lb-scope],[data-lb-action],[data-lb-h2h-toggle]')
@@ -4540,6 +4539,7 @@ export function initLobbyLeaderboard(opts = {}) {
       if (toggleRival && !target.getAttribute?.('data-lb-action')) {
         _state.expandedH2HRival = _state.expandedH2HRival === toggleRival ? '' : toggleRival;
         _renderLobbyCard(curLang);
+        _focusH2HToggleButton(section, toggleRival);
         return;
       }
       const nextScope = target.getAttribute?.('data-lb-scope');
