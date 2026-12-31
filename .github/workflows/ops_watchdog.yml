@@ -16,6 +16,8 @@ on:
       - Sync & Verify cron-job.org Schedules
       - Sync Approved VAR Overrides
       - Live Production Canary
+      - Data Freshness SLA Audit
+      - Deploy Ops Cron Worker (Cloudflare)
     types: [completed]
     branches:
       - main

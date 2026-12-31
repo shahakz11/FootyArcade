@@ -1008,6 +1008,7 @@
     "backup_confirm_replace": "Clique em \"Restaurar Dados\" novamente para confirmar a substituição de todos os dados locais.",
     "backup_copied": "Código de backup copiado!",
     "backup_copy_code": "Copiar Código de Backup",
+    "backup_copy_fallback": "Não foi possível copiar automaticamente. Seu código de backup está selecionado abaixo—pressione Ctrl/Cmd+C para copiar.",
     "backup_desc": "Salve ou transfira seu histórico, sequências, conquistas e ligas privadas entre dispositivos sem criar conta.",
     "backup_error_disallowed_key": "Este backup contém dados não reconhecidos e não pode ser restaurado. Exporte um novo backup.",
     "backup_error_empty": "Cole um código de backup ou importe um arquivo JSON primeiro.",
