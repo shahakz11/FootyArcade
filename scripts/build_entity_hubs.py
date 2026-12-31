@@ -6114,7 +6114,7 @@ def render_clubs_index(hubs_mod, club_records, games, lang, date_modified=None):
                     "amber",
                 ),
                 (
-                    "/pt/jogar/pasa-e-joga/",
+                    "/pt/jogar/passa-e-joga/",
                     "Passa e Joga (2J)",
                     "Trivia local para 2 jogadores no mesmo aparelho",
                     "purple",
