@@ -97,23 +97,32 @@ const _withI18n = (p) => {
 };
 const _runLazy = (load, fn) => load().then(fn, _noop);
 const _openLazy = (load, fn) => load().then(fn, notifyLoadError);
-const loadChallenge = _once(() =>
-  _withI18n(import('./challenge.js')).then((m) => ((window.FootyUI || {})._challengeApi = m))
+const _li = (fn) => _once(() => _withI18n(fn()));
+const loadChallenge = _li(() =>
+  import('./challenge.js').then((m) => ((window.FootyUI || {})._challengeApi = m))
 );
-const loadFeedback = _once(() => _withI18n(import('./feedback.js')));
-const loadStats = _once(() => _withI18n(import('./stats.js')));
+const loadFeedback = _li(() => import('./feedback.js'));
+const loadStats = _li(() => import('./stats.js'));
 const loadOnboarding = _once(() =>
   import('./onboarding.js').then(
     (mod) => (Object.assign(ONBOARDING_REGISTRY, mod?.ONBOARDING_REGISTRY), mod)
   )
 );
-const loadSettings = _once(() => _withI18n(import('./settings.js')));
+const loadSettings = _li(() => import('./settings.js'));
 const loadPwa = _once(() => import('./pwa.js'));
-const loadModal = _once(() => _withI18n(import('./modal.js')));
-const loadShare = _once(() => _withI18n(import('./share.js')));
+const loadModal = _li(() => import('./modal.js'));
+const loadShare = _li(() => import('./share.js'));
 let preloadShare = () => (_isOnline() ? loadShare().catch(_noop) : Promise.resolve());
 const loadHeaderOverflow = _once(() => import('./header-overflow.js'));
 const loadDelegatedAnalytics = _once(() => import('./delegated-analytics.js'));
+const FootyShortcuts = new Proxy(
+  { isModalOpen: () => false },
+  {
+    get: (t, k) =>
+      t[k] ??
+      (k !== 'then' ? (...a) => _runLazy(loadHeaderOverflow, (m) => m._sc()[k](...a)) : undefined),
+  }
+);
 const loadDailyProgressUi = () =>
   _isOnline()
     ? _importDailyProgressUi()
@@ -163,21 +172,6 @@ function FootyModal(cfg) {
   };
 }
 
-function scheduleModalPrefetch() {
-  if (runtimeState.modalPrefetchScheduled || !$id('result-modal')) return;
-  runtimeState.modalPrefetchScheduled = true;
-  const evs = ['pointerdown', 'keydown'];
-  const onFirstInteract = () => {
-    evs.forEach((ev) => document.removeEventListener(ev, onFirstInteract, true));
-    playSfx();
-    const run = () => _isOnline() && loadModal().catch(_noop);
-    window.requestIdleCallback?.(run, { timeout: 4000 }) ?? setTimeout(run, 1500);
-  };
-  evs.forEach((ev) =>
-    document.addEventListener(ev, onFirstInteract, { capture: true, passive: true })
-  );
-}
-
 const resolveGameIdLight = (id = getActiveGameMetadata()?.gameId) =>
   GAMES_REGISTRY.some((g) => g.id === id) ? id : '';
 
@@ -221,6 +215,7 @@ bootstrapFootyRuntime(
     reportCatalogError,
     FootyLives,
     FootyModal,
+    FootyShortcuts,
     createSolveTimer,
     FootyWrongGuesses,
     buildBackInTimeLinks,
@@ -282,7 +277,7 @@ bootstrapFootyRuntime(
   [
     [loadDailyProgressUi, 'initGameSuggestions'],
     [
-      _once(() => _withI18n(import('./daily-scorecard-share.js'))),
+      _li(() => import('./daily-scorecard-share.js')),
       'buildDailyScorecardUrl,buildDailyScorecardText,copyScorecardText,shareDailyScorecard,resolveScorecardImageUrl,loadScorecardImageModule,shareDailyScorecardImage',
     ],
     [
@@ -310,7 +305,7 @@ bootstrapFootyRuntime(
       'initPWAInstall,showIOSInstallSheet,renderPWABanner,triggerManualPWAInstall,getPWAInstallState',
     ],
     [
-      _once(() => _withI18n(import('./leaderboard.js'))),
+      _li(() => import('./leaderboard.js')),
       'openDailyLeaderboardModal,closeDailyLeaderboardModal,renderPostGameLeaderboardCard,syncOptedInDailyScores,replayPendingDailyLeaderboardSync',
     ],
     [
@@ -393,7 +388,6 @@ bootstrapFootyRuntime(
         ? [[loadDailyProgressUi, (m) => (m.initGameSuggestions?.(), m.initDailyRolloverBanner?.())]]
         : []),
     ]);
-    scheduleModalPrefetch();
     if (daily) autoInitChallenge();
   },
   true

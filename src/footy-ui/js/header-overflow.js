@@ -1,4 +1,6 @@
 import '../css/header-overflow.css';
+import { FootyShortcuts } from './shortcuts.js';
+export const _sc = () => FootyShortcuts;
 import {
   $id,
   $el,
@@ -11,6 +13,7 @@ import {
 } from './core.js';
 import { GAMES_REGISTRY } from './registry.js';
 import { trackEvent } from './analytics.js';
+import { runtimeState } from './state.js';
 
 const _moreLabel = () => _tKey('ho_more', 'More options');
 const _btnText = (el, fallback) => {
@@ -447,6 +450,22 @@ export function mountHeaderOverflowMenu() {
   _hoAttr(btn, 'aria-controls', 'fa-header-overflow-menu');
 }
 
+function scheduleModalPrefetch() {
+  if (runtimeState.modalPrefetchScheduled || !$id('result-modal')) return;
+  runtimeState.modalPrefetchScheduled = true;
+  const evs = ['pointerdown', 'keydown'];
+  const onFirstInteract = () => {
+    evs.forEach((ev) => document.removeEventListener(ev, onFirstInteract, true));
+    window.FootyUI?.playSfx?.();
+    const run = () =>
+      globalThis.navigator?.onLine !== false && runtimeState._st?.l?.().catch?.(() => {});
+    window.requestIdleCallback?.(run, { timeout: 4000 }) ?? setTimeout(run, 1500);
+  };
+  evs.forEach((ev) =>
+    document.addEventListener(ev, onFirstInteract, { capture: true, passive: true })
+  );
+}
+
 const _HTP_SEARCH_RE =
   /[?&](?:oc(?:_rematch=1\b|=)|room=[A-Za-z0-9-]{4,12}\b|mode=(?:open-challenge|pass-and-play|live-1v1)\b)/;
 const _htpRm = (n) => (n?.remove ? n.remove() : n?.parentNode?.removeChild?.(n));
@@ -518,4 +537,8 @@ export function syncHowToPlayCue(gameId = '', globalObj, fallbackSignal) {
   return true;
 }
 
-export const _mo = mountHeaderOverflowMenu;
+export const _mo = () => (
+  FootyShortcuts.init(),
+  scheduleModalPrefetch(),
+  mountHeaderOverflowMenu()
+);
