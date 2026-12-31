@@ -148,7 +148,7 @@ NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
     "es/jugar/pasa-y-juega/index.html",
     "es/jugar/reto-online/index.html",
     "es/jugar/practica/index.html",
-    "pt/jogar/pasa-e-joga/index.html",
+    "pt/jogar/passa-e-joga/index.html",
     "pt/jogar/desafio-online/index.html",
     "pt/jogar/pratica/index.html",
     # 16 League & Competition Hubs (8 EN + 8 ES)
