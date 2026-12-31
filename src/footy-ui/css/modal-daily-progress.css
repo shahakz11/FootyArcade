@@ -722,6 +722,46 @@
   gap: 0.75rem;
 }
 
+.fa-emoji-preview-share {
+  appearance: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 0.55rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  text-align: center;
+  overflow-wrap: break-word;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.12s ease;
+}
+
+.fa-emoji-preview-share:hover {
+  background: var(--fa-surface-subtle-hover-bg);
+  border-color: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.45);
+}
+
+.fa-emoji-preview-share:active {
+  transform: scale(0.98);
+}
+
+.fa-emoji-preview-share:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
+  outline-offset: 2px;
+}
+
 .fa-png-ready-badge {
   display: inline-flex;
   align-items: center;
@@ -1216,6 +1256,7 @@ html[data-contrast='high'] .fa-png-preview-btn {
     animation: none !important;
   }
 
+  .fa-emoji-preview-share:active,
   .fa-png-ready-badge:active,
   .fa-png-preview-btn:active,
   .fa-modal-share-actions > button:active,
