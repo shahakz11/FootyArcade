@@ -28,8 +28,8 @@
     "feedback-CBSNKB3H.js",
     "gas-client-SAOPW2WM.js",
     "header-overflow-6GDEND3O.js",
-    "leaderboard-VVQHNGD7.js",
-    "modal-JK7SFNGZ.js",
+    "leaderboard-IMWC5DWM.js",
+    "modal-DE7GKJCJ.js",
     "onboarding-KQA4PCWW.js",
     "pwa-7QC3HVL6.js",
     "scorecard-image-VOGS6CB7.js",
@@ -42,8 +42,8 @@
     "var-DW6E4W7B.js"
   ],
   "bundles": {
-    "games/footy-ui.min.js": "1d0ce7f67ec2a5b5",
-    "games/footy-shell.min.js": "df4dcf157e2a636b",
+    "games/footy-ui.min.js": "42369734b7724988",
+    "games/footy-shell.min.js": "ce7bfaf63c0abd22",
     "games/footy-ui.min.css": "9e0853c81aa99fbf",
     "games/footy-lobby-critical.min.css": "21ea28bfd31202fe",
     "games/footy-ui-deferred.min.css": "ab865d79df90db06",
@@ -55,10 +55,10 @@
     "games/footy-i18n-shell.en.min.js": "7113d970d7cf4dae",
     "games/footy-i18n-shell.es.min.js": "32a18551dfe17857",
     "games/footy-i18n-shell.pt.min.js": "7a0a20eb64e533f3",
-    "games/footy-i18n-modals.en.min.js": "2a02bbfd83fb682f",
-    "games/footy-i18n-modals.es.min.js": "856ac123ba677a71",
-    "games/footy-i18n-modals.pt.min.js": "c303f0e7581d44de",
-    "games/footy-lobby.min.js": "e5f749ecbf25ca42",
+    "games/footy-i18n-modals.en.min.js": "7367cc20fcaee41f",
+    "games/footy-i18n-modals.es.min.js": "77d2cad0072f7ecd",
+    "games/footy-i18n-modals.pt.min.js": "c6122a687817f3d3",
+    "games/footy-lobby.min.js": "5cbc0b595c2da7f3",
     "games/footy-permalink.min.js": "3130cb7e11915e56",
     "games/footy-league-mode.min.js": "9b0c433d21c83ea4",
     "games/footy-league-hub.min.js": "09890419b63612cf",
@@ -80,5 +80,5 @@
     "games/engines/top_transfers.min.js": "4686d5e21c11f5aa",
     "games/engines/transfer_destination.min.js": "a5fbad36ff96a6ae"
   },
-  "runtimeFingerprint": "0e13dd105f64fed8"
+  "runtimeFingerprint": "92b498ceca9e480f"
 }
