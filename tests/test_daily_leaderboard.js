@@ -1352,8 +1352,16 @@ async function run() {
       },
     };
     const openedUrls = [];
-    ctx.open = (u) => {
+    const openedPopups = [];
+    const vmWindow = vm.runInContext('window', ctx);
+    ctx.open = function (u, target, features) {
+      assert.strictEqual(this, vmWindow, 'window.open must be called with window as receiver');
+      assert.strictEqual(target, '_blank');
+      assert.strictEqual(features, undefined, 'window.open must omit noopener,noreferrer');
       openedUrls.push(u);
+      const popup = { closed: false, opener: vmWindow };
+      openedPopups.push(popup);
+      return popup;
     };
 
     const ui = ctx.FootyUI;
@@ -1400,6 +1408,11 @@ async function run() {
     });
     assert.strictEqual(waRes.method, 'whatsapp');
     assert.ok(openedUrls.some((u) => u.startsWith('https://wa.me/?text=')));
+    assert.strictEqual(
+      openedPopups[openedPopups.length - 1].opener,
+      null,
+      'WhatsApp popup must clear popup.opener = null'
+    );
 
     // Invite Friends helper (works for all visitors, including ES locale)
     const inviteRes = await ui.inviteFriendsToLeaderboard({
@@ -5688,8 +5701,16 @@ async function run() {
       },
     };
     const openedUrls = [];
-    ctx.open = (u) => {
+    const openedPopups = [];
+    const vmWindow = vm.runInContext('window', ctx);
+    ctx.open = function (u, target, features) {
+      assert.strictEqual(this, vmWindow, 'window.open must be called with window as receiver');
+      assert.strictEqual(target, '_blank');
+      assert.strictEqual(features, undefined, 'window.open must omit noopener,noreferrer');
       openedUrls.push(u);
+      const popup = { closed: false, opener: vmWindow };
+      openedPopups.push(popup);
+      return popup;
     };
 
     const ui = ctx.FootyUI;
@@ -5776,6 +5797,11 @@ async function run() {
     assert.ok(waRes.url.includes('/es/?league=K7P9M2'));
     assert.ok(waRes.waUrl.startsWith('https://wa.me/?text='));
     assert.ok(decodeURIComponent(waRes.waUrl).includes('Sunday 5-a-Side'));
+    assert.strictEqual(
+      openedPopups[openedPopups.length - 1].opener,
+      null,
+      'Private league WhatsApp popup must clear popup.opener = null'
+    );
 
     const inviteRes = await ui.inviteFriendsToLeaderboard({ lang: 'en', shareSurface: 'lb_card' });
     assert.strictEqual(inviteRes.method, 'clipboard');
@@ -5813,12 +5839,20 @@ async function run() {
     assert.ok(capturedFilename.includes('playmaker-league-k7p9m2-daily-'));
 
     // 3. Scope-tagged analytics events across all 5 share/invite handlers with zero private invite code leaks
+    let invitePopup = null;
     const inviteWaRes = ui.sharePrivateLeagueInviteWhatsApp({
       lang: 'en',
       shareSurface: 'lb_modal_invite_bar',
-      openImpl: () => {},
+      openImpl: (u, target, features) => {
+        assert.ok(String(u).startsWith('https://wa.me/?text='));
+        assert.strictEqual(target, '_blank');
+        assert.strictEqual(features, undefined, 'openImpl must omit noopener,noreferrer');
+        invitePopup = { closed: false, opener: ctx };
+        return invitePopup;
+      },
     });
     assert.strictEqual(inviteWaRes.method, 'whatsapp');
+    assert.strictEqual(invitePopup.opener, null, 'Invite WhatsApp popup must clear opener');
     assert.ok(inviteWaRes.url.includes('?league=K7P9M2'));
 
     const privateSharedEvs = trackedEvents.filter(
@@ -9329,6 +9363,171 @@ async function run() {
     assert.strictEqual(bobVsAlice.draws, 1);
     assert.strictEqual(bobVsAlice.losses, 1);
     assert.strictEqual(bobVsAlice.netPoints, 10);
+  });
+
+  await test('Client: Leaderboard & Private League WhatsApp share preserves window receiver, clears opener, and falls back to clipboard/manual toast when blocked', async () => {
+    const { ctx, localStorage } = createMiniDom('en');
+    ctx.location.hostname = 'playmaker.best';
+    localStorage.setItem('playmaker_cookie_consent', 'granted');
+    localStorage.setItem(
+      'fa_cookie_consent_v1',
+      JSON.stringify({ essential: true, analytics: true, timestamp: Date.now() })
+    );
+    localStorage.setItem(
+      'fa_private_leagues_v1',
+      JSON.stringify([{ code: 'K7P9M2', name: 'Sunday 5-a-Side', joinedAt: '2026-12-26' }])
+    );
+
+    const trackedEvents = [];
+    ctx.gtag = (cmd, eventName, params) => {
+      if (cmd === 'event') trackedEvents.push({ eventName, params });
+    };
+
+    const toasts = [];
+    const toastContainer = ctx.document.createElement('div');
+    toastContainer.id = 'fa-toast-container';
+    const origAppendToast = toastContainer.appendChild.bind(toastContainer);
+    toastContainer.appendChild = (item) => {
+      toasts.push({ msg: item.textContent, className: item.className });
+      return origAppendToast(item);
+    };
+    ctx.document.body.appendChild(toastContainer);
+
+    const clipboardWrites = [];
+    let failClipboard = false;
+    ctx.navigator.clipboard = {
+      writeText: async (txt) => {
+        if (failClipboard) throw new Error('NotAllowedError');
+        clipboardWrites.push(txt);
+      },
+    };
+    ctx.document.execCommand = () => false;
+
+    const ui = ctx.FootyUI;
+    ui._resetDailyLeaderboardStateForTest();
+
+    const snapshot = {
+      status: 'success',
+      period: 'daily',
+      maxGames: 12,
+      totalPlayers: 42,
+      entries: [{ rank: 1, nickname: 'GoalPoacher', gamesCompleted: 9, totalPoints: 860 }],
+      me: { rank: 1, nickname: 'GoalPoacher', gamesCompleted: 9, totalPoints: 860 },
+    };
+
+    // 1. Happy path without opts.openImpl: strict Window receiver + no features + opener cleared
+    const popups = [];
+    const vmWindow = vm.runInContext('window', ctx);
+    ctx.open = function (u, target, features) {
+      assert.strictEqual(this, vmWindow, 'window.open must be called on window receiver');
+      assert.strictEqual(target, '_blank');
+      assert.strictEqual(features, undefined, 'Must not pass noopener,noreferrer');
+      assert.ok(String(u).startsWith('https://wa.me/?text='));
+      const popup = { closed: false, opener: vmWindow };
+      popups.push(popup);
+      return popup;
+    };
+
+    const okGlobal = ui.shareGlobalLeaderboardRankWhatsApp({
+      snapshot,
+      period: 'daily',
+      lang: 'en',
+      shareSurface: 'lb_card',
+    });
+    assert.strictEqual(okGlobal.method, 'whatsapp');
+    assert.strictEqual(okGlobal.opened, true);
+    assert.strictEqual(popups[0].opener, null);
+    assert.ok(
+      trackedEvents.some(
+        (e) => e.eventName === 'daily_leaderboard_shared' && e.params.method === 'whatsapp'
+      )
+    );
+
+    const okInvite = ui.sharePrivateLeagueInviteWhatsApp({
+      scope: 'K7P9M2',
+      lang: 'en',
+      shareSurface: 'lb_modal_invite_bar',
+    });
+    assert.strictEqual(okInvite.method, 'whatsapp');
+    assert.strictEqual(okInvite.opened, true);
+    assert.strictEqual(popups[1].opener, null);
+    assert.ok(
+      trackedEvents.some(
+        (e) => e.eventName === 'daily_leaderboard_invite_clicked' && e.params.method === 'whatsapp'
+      )
+    );
+
+    // 2. Blocked popup (returns null) -> clipboard copy succeeds, info toast, popup_blocked_clipboard
+    trackedEvents.length = 0;
+    toasts.length = 0;
+    clipboardWrites.length = 0;
+    ctx.open = function () {
+      assert.strictEqual(this, vmWindow, 'window.open must still use window receiver when blocked');
+      return null;
+    };
+
+    const blockedGlobal = ui.shareGlobalLeaderboardRankWhatsApp({
+      snapshot,
+      period: 'daily',
+      lang: 'en',
+      shareSurface: 'lb_card',
+    });
+    assert.strictEqual(blockedGlobal.method, 'popup_blocked');
+    assert.strictEqual(blockedGlobal.opened, false);
+    assert.strictEqual(
+      trackedEvents.length,
+      0,
+      'Must not log whatsapp event synchronously when popup is blocked'
+    );
+    await new Promise((r) => setImmediate(r));
+
+    assert.strictEqual(clipboardWrites.length, 1);
+    assert.strictEqual(clipboardWrites[0], blockedGlobal.text);
+    assert.strictEqual(toasts.length, 1);
+    assert.ok(
+      toasts[0].className.includes('fa-toast-info'),
+      'Blocked clipboard fallback uses info toast'
+    );
+    assert.ok(toasts[0].msg.includes('Pop-up blocked'), `Unexpected toast: ${toasts[0].msg}`);
+    assert.strictEqual(trackedEvents.length, 1);
+    assert.strictEqual(trackedEvents[0].eventName, 'daily_leaderboard_shared');
+    assert.strictEqual(trackedEvents[0].params.method, 'popup_blocked_clipboard');
+    assert.strictEqual(trackedEvents[0].params.outcome_reason, 'popup_blocked');
+
+    // 3. Throwing window.open + clipboard failure -> error toast, popup_blocked_manual_copy, no private code leak
+    trackedEvents.length = 0;
+    toasts.length = 0;
+    failClipboard = true;
+    ctx.open = function () {
+      throw new Error('Blocked by browser');
+    };
+
+    const blockedInvite = ui.sharePrivateLeagueInviteWhatsApp({
+      scope: 'K7P9M2',
+      lang: 'es',
+      shareSurface: 'lb_modal_invite_bar',
+    });
+    assert.strictEqual(blockedInvite.method, 'popup_blocked');
+    assert.strictEqual(blockedInvite.opened, false);
+    await new Promise((r) => setImmediate(r));
+
+    assert.strictEqual(toasts.length, 1);
+    assert.ok(
+      toasts[0].className.includes('fa-toast-error'),
+      'Manual copy fallback uses error toast'
+    );
+    assert.ok(
+      toasts[0].msg.includes('Ventana bloqueada'),
+      `Expected ES toast, got: ${toasts[0].msg}`
+    );
+    assert.strictEqual(trackedEvents.length, 1);
+    assert.strictEqual(trackedEvents[0].eventName, 'daily_leaderboard_invite_clicked');
+    assert.strictEqual(trackedEvents[0].params.method, 'popup_blocked_manual_copy');
+    assert.strictEqual(trackedEvents[0].params.outcome_reason, 'popup_blocked');
+    assert.ok(
+      !JSON.stringify(trackedEvents[0].params).includes('K7P9M2'),
+      'Blocked private league invite analytics must never leak invite code'
+    );
   });
 
   console.log(`\nAll ${passed} Daily & Weekly Leaderboard tests passed!`);

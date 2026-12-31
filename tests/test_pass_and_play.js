@@ -3673,6 +3673,74 @@ async function runTests() {
         'Generic game page must keep league query param in shared URL'
       );
       genericEnv.pnp.exitToSolo();
+
+      // Daily game page with stale ?league= MUST strip league on startMatch (empty or whitespace-only packSlug) and rematch to Current Puzzle
+      const staleDailyEnv = createTestEnv({
+        pathname: '/games/player_chain.html',
+        search: '?league=champions-league&date=2026-04-01',
+      });
+      staleDailyEnv.pnp.startMatch(adapter, {
+        p1Name: 'Alex',
+        p2Name: 'Sam',
+        livesPerPlayer: 5,
+        packSlug: '',
+      });
+      const staleDailyStartShare = staleDailyEnv.pnp.buildShareOptions();
+      assert.strictEqual(
+        staleDailyStartShare.url,
+        'https://playmaker.best/games/player_chain.html?date=2026-04-01&mode=pass-and-play',
+        'Daily page startMatch on Current Puzzle must strip stale league query param while keeping other params'
+      );
+      staleDailyEnv.pnp.exitToSolo();
+
+      staleDailyEnv.pnp.startMatch(adapter, {
+        p1Name: 'Alex',
+        p2Name: 'Sam',
+        livesPerPlayer: 5,
+        packSlug: '   ',
+      });
+      const staleDailyWhitespaceShare = staleDailyEnv.pnp.buildShareOptions();
+      assert.strictEqual(
+        staleDailyWhitespaceShare.url,
+        'https://playmaker.best/games/player_chain.html?date=2026-04-01&mode=pass-and-play',
+        'Daily page startMatch with whitespace-only packSlug must strip stale league query param'
+      );
+      staleDailyEnv.pnp.exitToSolo();
+
+      staleDailyEnv.pnp.startMatch(adapter, {
+        p1Name: 'Alex',
+        p2Name: 'Sam',
+        livesPerPlayer: 5,
+        packSlug: 'champions-league',
+      });
+      await staleDailyEnv.pnp.rematch(null, { packSlug: '' });
+      const staleDailyRematchShare = staleDailyEnv.pnp.buildShareOptions();
+      assert.strictEqual(
+        staleDailyRematchShare.url,
+        'https://playmaker.best/games/player_chain.html?date=2026-04-01&mode=pass-and-play',
+        'Daily page rematch to Current Puzzle must strip stale league query param'
+      );
+      staleDailyEnv.pnp.exitToSolo();
+
+      // Promoted league page with stale foreign ?league= and empty packSlug MUST strip stale foreign league param
+      const stalePromotedEnv = createTestEnv({
+        pathname: '/leagues/champions-league/player-chain/',
+        search: '?mode=pass-and-play&league=premier-league',
+        leagueSlug: 'champions-league',
+      });
+      stalePromotedEnv.pnp.startMatch(adapter, {
+        p1Name: 'Alex',
+        p2Name: 'Sam',
+        livesPerPlayer: 5,
+        packSlug: '',
+      });
+      const stalePromotedShare = stalePromotedEnv.pnp.buildShareOptions();
+      assert.strictEqual(
+        stalePromotedShare.url,
+        'https://playmaker.best/leagues/champions-league/player-chain/?mode=pass-and-play',
+        'Promoted league page with empty packSlug must strip stale foreign league query param'
+      );
+      stalePromotedEnv.pnp.exitToSolo();
     }
   }
 
