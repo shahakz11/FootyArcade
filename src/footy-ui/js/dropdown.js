@@ -192,7 +192,6 @@ export function FootyDropdown(cfg) {
   const clearBtnId = `${cfg.inputId}-clear-btn`;
   let clearBtn = null;
   let unbindClear = null;
-  const clearBtnLabel = () => _tKey('clear_search_aria', 'Clear search');
   const clearBtnParent = input.parentNode?.appendChild ? input.parentNode : null;
 
   const isClearable = () =>
@@ -200,7 +199,7 @@ export function FootyDropdown(cfg) {
 
   function syncClearButton() {
     if (!clearBtn) return;
-    setAttr(clearBtn, 'aria-label', clearBtnLabel());
+    setAttr(clearBtn, 'aria-label', _tKey('clear_search_aria', 'Clear search'));
     setHidden(clearBtn, !isClearable());
   }
 
@@ -270,7 +269,6 @@ export function FootyDropdown(cfg) {
     }
     return -1;
   };
-  const findFirstSelectableIndex = () => findNextSelectableIndex(0, 1);
 
   const win = typeof window < 'u' ? window : null;
 
@@ -332,7 +330,7 @@ export function FootyDropdown(cfg) {
 
   function positionList() {
     cancelScheduledPosition();
-    if (!list || isHidden(list) || !input.getBoundingClientRect) return;
+    if (isHidden(list) || !input.getBoundingClientRect) return;
     const [, vv, vvH, kb] = readVv();
     if (vvH <= 0) return;
 
@@ -500,7 +498,6 @@ export function FootyDropdown(cfg) {
   }
 
   // ── Per-source reusable 2-character prefix bucket index ──
-  const INDEX_CHUNK_SIZE = 2000;
   const SYNC_INDEX_THRESHOLD = 500;
   const poolIndexCache = new WeakMap();
   const exactIndexCache = new WeakMap();
@@ -555,9 +552,7 @@ export function FootyDropdown(cfg) {
           idleHandle = win.requestIdleCallback(indexChunk, { timeout: 200 });
         } else {
           idleUsesRic = false;
-          const t = setTimeout(indexChunk, 16);
-          t?.unref?.();
-          idleHandle = t;
+          (idleHandle = setTimeout(indexChunk, 16))?.unref?.();
         }
       },
     };
@@ -573,8 +568,7 @@ export function FootyDropdown(cfg) {
 
       const tChunkStart = nowMs();
       let processed = 0;
-      const maxPerTick = INDEX_CHUNK_SIZE * 2;
-      while (pool.n < dataLen && processed < maxPerTick) {
+      while (pool.n < dataLen && processed < 4000) {
         const end = Math.min(pool.n + 256, dataLen);
         for (; pool.n < end; pool.n++) {
           pool.add(indexItem(poolItems[pool.n], pool.n));
@@ -961,7 +955,7 @@ export function FootyDropdown(cfg) {
       const c = text.charCodeAt(i);
       const chunk =
         c >= 65 && c <= 90
-          ? String.fromCharCode(c + 32)
+          ? ch.toLowerCase()
           : " \t-._'".includes(ch)
             ? prevSpace
               ? ''
@@ -1342,7 +1336,7 @@ export function FootyDropdown(cfg) {
   const getTargetIdx = () =>
     activeIndex >= 0 && !isItemUsed(currentItems[activeIndex])
       ? activeIndex
-      : findFirstSelectableIndex();
+      : findNextSelectableIndex(0, 1);
 
   input.addEventListener('keydown', (e) => {
     if (isHidden(list)) {
@@ -1388,7 +1382,7 @@ export function FootyDropdown(cfg) {
   });
 
   const handleViewportScroll = () => {
-    if (!list || isHidden(list)) return;
+    if (isHidden(list)) return;
     if (win?.requestAnimationFrame) {
       if (positionRafId !== null) return;
       positionRafId = win.requestAnimationFrame(() => {
@@ -1431,9 +1425,8 @@ export function FootyDropdown(cfg) {
   this.destroy = () => {
     closeList(true);
     clearTimeout(debounceTimer);
-    debounceTimer = null;
     if (clearBtn) {
-      unbindClear?.();
+      unbindClear();
       if (clearBtn._faUnbind === unbindClear) delete clearBtn._faUnbind;
       setHidden(clearBtn, true);
     }
