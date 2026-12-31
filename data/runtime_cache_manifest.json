@@ -28,8 +28,8 @@
     "feedback-VAQQ627Y.js",
     "gas-client-SAOPW2WM.js",
     "header-overflow-JVPDNSCP.js",
-    "leaderboard-ORUTDQP6.js",
-    "modal-GT556OKK.js",
+    "leaderboard-BQIDXX7R.js",
+    "modal-MJONANQ5.js",
     "onboarding-TKMKMX3A.js",
     "pwa-D6JNVMFW.js",
     "scorecard-image-VOGS6CB7.js",
@@ -42,8 +42,8 @@
     "var-4CIJHHZL.js"
   ],
   "bundles": {
-    "games/footy-ui.min.js": "8cc48558d05a3d89",
-    "games/footy-shell.min.js": "e5b185dbd1cdc4b9",
+    "games/footy-ui.min.js": "d49c880eb38d779c",
+    "games/footy-shell.min.js": "0b9ac82341ee1827",
     "games/footy-ui.min.css": "7d4e8beafe0a16cf",
     "games/footy-lobby-critical.min.css": "21ea28bfd31202fe",
     "games/footy-ui-deferred.min.css": "ab865d79df90db06",
@@ -55,17 +55,17 @@
     "games/footy-i18n-shell.en.min.js": "7113d970d7cf4dae",
     "games/footy-i18n-shell.es.min.js": "32a18551dfe17857",
     "games/footy-i18n-shell.pt.min.js": "7a0a20eb64e533f3",
-    "games/footy-i18n-modals.en.min.js": "b81056ff0bf49efe",
-    "games/footy-i18n-modals.es.min.js": "ec6dc9d7eb321992",
-    "games/footy-i18n-modals.pt.min.js": "2d6f8a5a62e7a9e0",
-    "games/footy-lobby.min.js": "305cebeede5b2c70",
+    "games/footy-i18n-modals.en.min.js": "66b0c37211969dc0",
+    "games/footy-i18n-modals.es.min.js": "9f04f75859cf576e",
+    "games/footy-i18n-modals.pt.min.js": "bfef1b8b3ab8e312",
+    "games/footy-lobby.min.js": "b23cc0cc0b4e2033",
     "games/footy-permalink.min.js": "3130cb7e11915e56",
     "games/footy-league-mode.min.js": "666917a3e99e6546",
     "games/footy-league-hub.min.js": "09890419b63612cf",
     "games/footy-engine-kit.min.js": "e234816e86000680",
     "games/footy-top10-engine.min.js": "8ed479db8170f60f",
     "games/footy-scorecard-image.min.js": "eb18544856ea6ec9",
-    "games/footy-pass-and-play.min.js": "4126a0dc6d1864ff",
+    "games/footy-pass-and-play.min.js": "d969ad3def7f060e",
     "games/footy-sfx.min.js": "6f1529d3e05bde89",
     "games/engines/anyone_but.min.js": "f0a99b149fe0fba6",
     "games/engines/club_connect.min.js": "e364075dfe42d430",
@@ -80,5 +80,5 @@
     "games/engines/top_transfers.min.js": "4686d5e21c11f5aa",
     "games/engines/transfer_destination.min.js": "85c800608563a2b3"
   },
-  "runtimeFingerprint": "afd78f292273066f"
+  "runtimeFingerprint": "256e4e4cd9ba6ddf"
 }

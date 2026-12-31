@@ -291,8 +291,8 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
   function readSavedCreatorName() {
     const ui = getUI();
     if (ui?.getChallengeName) {
-      const saved = ui.getChallengeName();
-      if (typeof saved === 'string') return saved;
+      const val = ui.getChallengeName();
+      if (typeof val === 'string') return val;
     }
     try {
       const raw = window.localStorage?.getItem(CHALLENGE_NAME_KEY) || '';
@@ -535,6 +535,7 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
                 role="tab"
                 id="cps-tab-${m}"
                 data-cps-mode="${m}"
+                aria-controls="cps-studio-tabpanel"
                 aria-selected="${selected ? 'true' : 'false'}"
                 tabindex="${selected ? '0' : '-1'}"
                 class="cps-mode-tab"
@@ -973,7 +974,13 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
     if (shareBtn) shareBtn.disabled = !res.valid;
     if (testBtn) {
       testBtn.setAttribute('aria-disabled', res.valid ? 'false' : 'true');
-      testBtn.href = res.valid ? res.shareUrl : '#';
+      if (res.valid) {
+        testBtn.setAttribute('href', res.shareUrl);
+        testBtn.removeAttribute('tabindex');
+      } else {
+        testBtn.removeAttribute('href');
+        testBtn.setAttribute('tabindex', '-1');
+      }
     }
     if (urlBox) {
       urlBox.textContent = res.valid
@@ -1086,7 +1093,7 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
         addClubBtn.addEventListener('click', () => {
           if (b.clubs.length < 7) {
             b.clubs.push({ name: '', verified: false, year: '' });
-            renderStudio();
+            renderStudio(`#cps-td-c-${b.clubs.length - 1}`);
           }
         });
       }
@@ -1095,7 +1102,7 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
           const idx = Number(btn.getAttribute('data-remove-club'));
           if (b.clubs.length > 4 && Number.isInteger(idx) && idx >= 0 && idx < b.clubs.length) {
             b.clubs.splice(idx, 1);
-            renderStudio();
+            renderStudio(`#cps-td-c-${Math.min(idx, b.clubs.length - 1)}`);
           }
         });
       });
@@ -1137,7 +1144,7 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
     }
   }
 
-  function loadExampleForCurrentMode() {
+  function loadExampleForCurrentMode(focusTarget) {
     const mode = state.mode;
     const ex = EXAMPLES[mode];
     if (!ex) return;
@@ -1171,14 +1178,14 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
       };
     }
     state.note = ex.note || '';
-    renderStudio();
+    renderStudio(typeof focusTarget === 'string' ? focusTarget : undefined);
   }
 
-  function renderStudio() {
+  function renderStudio(focusTarget) {
     const canWebShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
     root.innerHTML = `
       ${renderModeTabs()}
-      <div class="cps-grid">
+      <div id="cps-studio-tabpanel" class="cps-grid" role="tabpanel" aria-labelledby="cps-tab-${state.mode}">
         <section class="cps-card" aria-label="${esc(T.buildTitle)}">
           <div class="cps-card-head">
             <div>
@@ -1225,12 +1232,12 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
               ${
                 canWebShare
                   ? `<button type="button" id="cps-native-share-btn" class="cps-btn-secondary" disabled>📤 <span>${esc(T.nativeShare)}</span></button>`
-                  : `<a id="cps-test-play-btn" href="#" target="_blank" rel="noopener" aria-disabled="true" class="cps-btn-secondary">▶ <span>${esc(T.testPlay)}</span></a>`
+                  : `<a id="cps-test-play-btn" target="_blank" rel="noopener" aria-disabled="true" tabindex="-1" class="cps-btn-secondary">▶ <span>${esc(T.testPlay)}</span></a>`
               }
             </div>
             ${
               canWebShare
-                ? `<a id="cps-test-play-btn" href="#" target="_blank" rel="noopener" aria-disabled="true" class="cps-btn-secondary" style="width:100%">▶ <span>${esc(T.testPlay)}</span></a>`
+                ? `<a id="cps-test-play-btn" target="_blank" rel="noopener" aria-disabled="true" tabindex="-1" class="cps-btn-secondary" style="width:100%">▶ <span>${esc(T.testPlay)}</span></a>`
                 : ''
             }
           </div>
@@ -1247,7 +1254,7 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
         const nextMode = btn.getAttribute('data-cps-mode');
         if (nextMode && nextMode !== state.mode) {
           state.mode = nextMode;
-          renderStudio();
+          renderStudio(`#cps-tab-${state.mode}`);
         }
       });
       btn.addEventListener('keydown', (e) => {
@@ -1262,13 +1269,13 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
     });
 
     // Example & Reset
-    document
-      .getElementById('cps-example-btn')
-      ?.addEventListener('click', loadExampleForCurrentMode);
+    document.getElementById('cps-example-btn')?.addEventListener('click', () => {
+      loadExampleForCurrentMode('#cps-example-btn');
+    });
     document.getElementById('cps-reset-btn')?.addEventListener('click', () => {
       state.boards[state.mode] = emptyStateForMode(state.mode);
       state.note = '';
-      renderStudio();
+      renderStudio('#cps-reset-btn');
     });
 
     // Preview toggle
@@ -1353,14 +1360,25 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
       }
     });
 
-    // Test Play analytics
-    document.getElementById('cps-test-play-btn')?.addEventListener('click', () => {
+    // Test Play analytics & disabled activation guard
+    document.getElementById('cps-test-play-btn')?.addEventListener('click', (e) => {
       const res = buildPayloadAndValidate();
-      if (res.valid) trackStudioCreated('test_play', res);
+      if (!res.valid) {
+        e.preventDefault();
+        return;
+      }
+      trackStudioCreated('test_play', res);
     });
 
     bindCurrentModeInputs();
     refreshPreviewAndValidation();
+
+    if (typeof focusTarget === 'string' && focusTarget) {
+      const nextFocusEl = root.querySelector(focusTarget);
+      if (nextFocusEl && typeof nextFocusEl.focus === 'function') {
+        nextFocusEl.focus();
+      }
+    }
   }
 
   function boot() {
