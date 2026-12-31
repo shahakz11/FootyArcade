@@ -2207,12 +2207,30 @@ class TestPortugueseOutreachDiscovery(unittest.TestCase):
         self.assertTrue(outreach_discovery.is_excluded_discovery_domain("kicker.de", "pt"))
 
     def test_pt_relevance_and_curated_seeds_and_storefronts(self):
-        self.assertIn("BR", outreach_discovery.ITUNES_COUNTRY_STOREFRONTS["pt"])
+        self.assertEqual(outreach_discovery.ITUNES_COUNTRY_STOREFRONTS["pt"], ("BR", "PT"))
+        self.assertNotIn("world cup 2026 soccer", outreach_discovery.ITUNES_SEARCH_TERMS["en"])
+        self.assertTrue(
+            any("portug" in term for term in outreach_discovery.ITUNES_SEARCH_TERMS["pt"]),
+            "Expected Portugal-specific search terms in ITUNES_SEARCH_TERMS['pt']",
+        )
         pt_seeds = outreach_discovery.get_curated_directory_seeds(
             "pt", outreach_prospector.validate_and_normalize_domain
         )
-        self.assertGreaterEqual(len(pt_seeds), 4)
+        self.assertGreaterEqual(len(pt_seeds), 20)
         self.assertTrue(any(d["domain"].endswith(".com.br") for d in pt_seeds))
+        self.assertTrue(any(d["domain"].endswith(".pt") for d in pt_seeds))
+        self.assertTrue(any(d["region"] == "PT" for d in pt_seeds))
+        self.assertTrue(any(d["category_bucket"] == "football_trivia" for d in pt_seeds))
+        self.assertTrue(any(d["category_bucket"] == "br_podcast" for d in pt_seeds))
+        # Every PT curated seed (except multi-region overrides) has metadata
+        for dom in outreach_discovery.CURATED_DIRECTORY_SEEDS["pt"]:
+            self.assertIn(dom, outreach_discovery.CURATED_DIRECTORY_SEED_META)
+
+        # PT discovery quotas reserve explicit Portugal budget alongside Brazil
+        pt_quotas = outreach_discovery.DEFAULT_DISCOVERY_QUOTAS["pt"]
+        self.assertGreater(pt_quotas["region_shares"].get("PT", 0), 0)
+        self.assertGreater(pt_quotas["region_shares"].get("BR", 0), 0)
+        self.assertLess(pt_quotas["max_region_share"], 1.0)
 
         rel = outreach_discovery.score_football_relevance(
             "futebolbr.com.br",
@@ -2222,6 +2240,39 @@ class TestPortugueseOutreachDiscovery(unittest.TestCase):
         )
         self.assertTrue(rel["is_relevant"])
         self.assertGreaterEqual(rel["score"], outreach_discovery.MIN_FOOTBALL_RELEVANCE_SCORE)
+
+    def test_shared_domain_bolavip_classifies_by_language_pt_vs_es(self):
+        self.assertEqual(
+            outreach_discovery.classify_candidate_region_and_bucket("bolavip.com", "pt"),
+            ("BR", "br_media"),
+        )
+        self.assertEqual(
+            outreach_discovery.classify_candidate_region_and_bucket("bolavip.com", "pt-BR"),
+            ("BR", "br_media"),
+        )
+        self.assertEqual(
+            outreach_discovery.classify_candidate_region_and_bucket("bolavip.com", "es"),
+            ("LATAM", "latam_media"),
+        )
+
+    def test_discover_itunes_queries_both_br_and_pt_storefronts(self):
+        queried_countries: set[str] = set()
+
+        def fake_http_get(url, **_kwargs):
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+            for country in qs.get("country", []):
+                queried_countries.add(country)
+            return json.dumps({"results": []})
+
+        outreach_discovery.discover_itunes_podcast_domains(
+            "pt",
+            outreach_prospector.validate_and_normalize_domain,
+            fetch_url_fn=None,
+            limit=5,
+            http_get=fake_http_get,
+        )
+        self.assertIn("BR", queried_countries)
+        self.assertIn("PT", queried_countries)
 
 
 class TestProspectHygieneDiscovery(unittest.TestCase):

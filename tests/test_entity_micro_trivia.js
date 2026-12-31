@@ -576,7 +576,10 @@ function createProgressiveHonoursEnv({
   staticCount = 50,
   shardItems = [],
   fetchImpl = null,
+  withScrollRegion = true,
 } = {}) {
+  let activeElement = null;
+
   function createClassList(initial = []) {
     const classes = new Set(initial);
     return {
@@ -609,28 +612,77 @@ function createProgressiveHonoursEnv({
     const attrMap = new Map(Object.entries(attrs));
     const listeners = new Map();
     const children = [];
+    const focusCalls = [];
     const el = {
       tagName: String(tagName || 'div').toUpperCase(),
       textContent: '',
       className: initialClasses.join(' '),
       classList: createClassList(initialClasses),
       children,
+      parentNode: null,
+      focusCalls,
       getAttribute(name) {
         return attrMap.has(name) ? attrMap.get(name) : null;
       },
       setAttribute(name, value) {
         attrMap.set(name, String(value));
       },
+      removeAttribute(name) {
+        attrMap.delete(name);
+      },
+      focus(opts) {
+        focusCalls.push(opts);
+        activeElement = el;
+      },
+      contains(node) {
+        if (!node) return false;
+        if (node === el) return true;
+        return children.some((c) => typeof c.contains === 'function' && c.contains(node));
+      },
+      closest(selector) {
+        let cur = el;
+        while (cur) {
+          if (selector === '[role="status"]' && cur.getAttribute('role') === 'status') {
+            return cur;
+          }
+          if (
+            selector === '.fa-scroll-region[tabindex="0"]' &&
+            cur.classList.contains('fa-scroll-region') &&
+            cur.getAttribute('tabindex') === '0'
+          ) {
+            return cur;
+          }
+          cur = cur.parentNode;
+        }
+        return null;
+      },
       appendChild(child) {
         if (child && child.isDocumentFragment) {
           for (const nested of child.children) {
+            nested.parentNode = el;
             children.push(nested);
           }
           child.children.length = 0;
           return child;
         }
+        if (child) {
+          child.parentNode = el;
+        }
         children.push(child);
         return child;
+      },
+      removeChild(child) {
+        const idx = children.indexOf(child);
+        if (idx !== -1) {
+          children.splice(idx, 1);
+          if (child) child.parentNode = null;
+        }
+        return child;
+      },
+      remove() {
+        if (el.parentNode && typeof el.parentNode.removeChild === 'function') {
+          el.parentNode.removeChild(el);
+        }
       },
       addEventListener(event, handler) {
         if (!listeners.has(event)) listeners.set(event, []);
@@ -640,6 +692,12 @@ function createProgressiveHonoursEnv({
         for (const handler of listeners.get('click') || []) {
           handler();
         }
+      },
+      querySelector(selector) {
+        if (selector === '[data-honours-error]') {
+          return children.find((c) => c.getAttribute('data-honours-error') !== null) || null;
+        }
+        return null;
       },
       querySelectorAll(selector) {
         if (selector === 'tr[data-nation]') {
@@ -688,23 +746,36 @@ function createProgressiveHonoursEnv({
     ]
   );
 
+  const scrollRegion = withScrollRegion
+    ? createEl('div', { tabindex: '0', role: 'region' }, ['overflow-x-auto', 'fa-scroll-region'])
+    : null;
+  const tableEl = createEl('table');
   const tbody = createEl('tbody', {
     'data-honours-tbody': tableId,
     'data-honours-src': shardUrl,
     'data-honours-page-size': String(pageSize),
     'data-honours-lang': lang,
   });
+  tableEl.appendChild(tbody);
+  if (scrollRegion) {
+    scrollRegion.appendChild(tableEl);
+  }
   for (let i = 0; i < staticCount; i += 1) {
     const nat = i % 2 === 0 ? 'Spain' : 'Brazil';
     tbody.appendChild(createEl('tr', { 'data-nation': nat }));
   }
 
-  const countEl = createEl('strong');
+  const statusEl = createEl('div', { role: 'status', 'aria-live': 'polite' });
+  const countEl = createEl('strong', { 'data-honours-count': tableId });
   countEl.textContent = String(staticCount);
-  const totalEl = createEl('span');
+  const totalEl = createEl('span', { 'data-honours-total': tableId });
   totalEl.textContent = String(shardItems.length || staticCount);
+  statusEl.appendChild(countEl);
+  statusEl.appendChild(totalEl);
+
   const loadMoreWrap = createEl('div', { 'data-honours-load-more-wrap': tableId });
   const loadMoreBtn = createEl('button', { 'data-honours-load-more': tableId });
+  loadMoreWrap.appendChild(loadMoreBtn);
 
   const filterGroup = {
     getAttribute(name) {
@@ -718,6 +789,12 @@ function createProgressiveHonoursEnv({
   let fragmentCount = 0;
   const doc = {
     documentElement: { lang },
+    get activeElement() {
+      return activeElement;
+    },
+    set activeElement(el) {
+      activeElement = el;
+    },
     createElement(tag) {
       return createEl(tag);
     },
@@ -764,10 +841,13 @@ function createProgressiveHonoursEnv({
   microTrivia.initHonoursTableFilter(doc, { fetch: mockFetch, cache });
 
   return {
+    doc,
     allBtn,
     spainBtn,
     brazilBtn,
     tbody,
+    scrollRegion,
+    statusEl,
     countEl,
     totalEl,
     loadMoreBtn,
@@ -895,6 +975,163 @@ async function runProgressiveHonoursTests() {
     await flush();
     assert.equal(env.countEl.textContent, '50');
     assert.equal(env.totalEl.textContent, '50');
+  }
+
+  // 7d. Final batch via focused loadMoreBtn relocates focus to firstAppendedRow with tabindex="-1"
+  {
+    const env = createProgressiveHonoursEnv({
+      lang: 'en',
+      shardItems: syntheticShard,
+      staticCount: 50,
+    });
+    env.loadMoreBtn.focus();
+    assert.equal(env.doc.activeElement, env.loadMoreBtn);
+
+    // First batch (50 -> 100): button stays visible and retains focus
+    env.loadMoreBtn.click();
+    await flush();
+    assert.equal(env.loadMoreWrap.classList.contains('hidden'), false);
+    assert.equal(env.doc.activeElement, env.loadMoreBtn);
+
+    // Final batch (100 -> 130): focus moves to row #101 before hiding loadMoreBtn
+    env.loadMoreBtn.click();
+    await flush();
+    assert.equal(env.loadMoreWrap.classList.contains('hidden'), true);
+    assert.equal(env.loadMoreBtn.classList.contains('hidden'), true);
+    const firstAppended = env.tbody.children[100];
+    assert.ok(firstAppended, 'Expected first newly appended row at index 100');
+    assert.equal(firstAppended.getAttribute('tabindex'), '-1');
+    assert.equal(env.doc.activeElement, firstAppended);
+    assert.equal(firstAppended.focusCalls.length, 1);
+    assert.deepEqual(firstAppended.focusCalls[0], { preventScroll: true });
+  }
+
+  // 7e. Fallback focus moves to scroll region (or active filter button) when no row is appended
+  {
+    const exactShard = syntheticShard.slice(0, 50);
+    const envWithRegion = createProgressiveHonoursEnv({
+      lang: 'en',
+      shardItems: exactShard,
+      staticCount: 50,
+      withScrollRegion: true,
+    });
+    envWithRegion.loadMoreBtn.focus();
+    envWithRegion.loadMoreBtn.click();
+    await flush();
+    assert.equal(envWithRegion.loadMoreWrap.classList.contains('hidden'), true);
+    assert.equal(envWithRegion.doc.activeElement, envWithRegion.scrollRegion);
+
+    const envNoRegion = createProgressiveHonoursEnv({
+      lang: 'en',
+      shardItems: exactShard,
+      staticCount: 50,
+      withScrollRegion: false,
+    });
+    envNoRegion.loadMoreBtn.focus();
+    envNoRegion.loadMoreBtn.click();
+    await flush();
+    assert.equal(envNoRegion.loadMoreWrap.classList.contains('hidden'), true);
+    assert.equal(envNoRegion.doc.activeElement, envNoRegion.allBtn);
+  }
+
+  // 7f. Zero focus theft when activeElement is outside loadMoreWrap (e.g. nationality filter chip)
+  {
+    const smallBrazilShard = syntheticShard.slice(0, 80); // 75 Spain, 5 Brazil
+    const env = createProgressiveHonoursEnv({
+      lang: 'en',
+      shardItems: smallBrazilShard,
+      staticCount: 50,
+    });
+    env.brazilBtn.focus();
+    assert.equal(env.doc.activeElement, env.brazilBtn);
+
+    env.brazilBtn.click();
+    await flush();
+    assert.equal(env.loadMoreWrap.classList.contains('hidden'), true);
+    assert.equal(env.doc.activeElement, env.brazilBtn, 'Filter chip must retain focus');
+    assert.equal(env.scrollRegion.focusCalls.length, 0);
+  }
+
+  // 7g. Shard fetch failure preserves retry button, toggles aria-busy, announces EN/ES errors, and recovers on retry
+  {
+    let attempt = 0;
+    let resolveDeferred = null;
+    const envEn = createProgressiveHonoursEnv({
+      lang: 'en',
+      shardItems: syntheticShard,
+      staticCount: 50,
+      fetchImpl: () => {
+        attempt += 1;
+        if (attempt === 1) {
+          return new Promise((resolve) => {
+            resolveDeferred = () => resolve({ ok: false, status: 500 });
+          });
+        }
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          async json() {
+            return { v: 1, count: syntheticShard.length, items: syntheticShard };
+          },
+        });
+      },
+    });
+
+    envEn.loadMoreBtn.focus();
+    envEn.loadMoreBtn.click();
+    assert.equal(
+      envEn.loadMoreBtn.getAttribute('aria-busy'),
+      'true',
+      'aria-busy must be true while shard fetch is in flight'
+    );
+
+    await Promise.resolve();
+    resolveDeferred();
+    await flush();
+    assert.equal(envEn.loadMoreBtn.getAttribute('aria-busy'), null, 'aria-busy cleared on failure');
+    assert.equal(envEn.loadMoreWrap.classList.contains('hidden'), false);
+    assert.equal(envEn.loadMoreBtn.classList.contains('hidden'), false);
+    assert.equal(envEn.doc.activeElement, envEn.loadMoreBtn, 'Focus stays on retry button');
+    assert.equal(envEn.loadMoreBtn.textContent, 'Retry loading more');
+    assert.equal(envEn.countEl.textContent, '50', 'countEl unchanged on failure');
+    assert.equal(envEn.totalEl.textContent, '130', 'totalEl unchanged on failure');
+    const errSpanEn = envEn.statusEl.querySelector('[data-honours-error]');
+    assert.ok(errSpanEn, 'Expected managed [data-honours-error] span inside status live region');
+    assert.equal(errSpanEn.textContent, ' · Could not load more rows. Try again.');
+
+    // Retry succeeds: loads the exact next 50 rows (50 -> 100) and clears error span
+    envEn.loadMoreBtn.click();
+    await flush();
+    assert.equal(attempt, 2, 'Retry triggers a fresh shard fetch');
+    assert.equal(envEn.loadMoreBtn.getAttribute('aria-busy'), null, 'aria-busy cleared on success');
+    assert.equal(envEn.statusEl.querySelector('[data-honours-error]'), null);
+    assert.equal(envEn.tbody.children.length, 100, 'visibleLimit not skipped after failed fetch');
+    assert.equal(envEn.countEl.textContent, '100');
+    assert.equal(envEn.totalEl.textContent, '130');
+    assert.equal(envEn.loadMoreBtn.textContent, 'Show 30 more');
+
+    // Spanish failure + clearing error span on nationality filter click
+    const envEs = createProgressiveHonoursEnv({
+      lang: 'es',
+      shardItems: syntheticShard,
+      staticCount: 50,
+      fetchImpl: async () => ({ ok: false, status: 500 }),
+    });
+    envEs.loadMoreBtn.focus();
+    envEs.loadMoreBtn.click();
+    await flush();
+    assert.equal(envEs.loadMoreBtn.textContent, 'Reintentar cargar más');
+    assert.equal(envEs.loadMoreWrap.classList.contains('hidden'), false);
+    const errSpanEs = envEs.statusEl.querySelector('[data-honours-error]');
+    assert.ok(errSpanEs, 'Expected Spanish [data-honours-error] span');
+    assert.equal(errSpanEs.textContent, ' · No se pudieron cargar más filas. Inténtalo de nuevo.');
+
+    // Nationality filter click clears the stale error span
+    envEs.spainBtn.focus();
+    envEs.spainBtn.click();
+    await flush();
+    assert.equal(envEs.statusEl.querySelector('[data-honours-error]'), null);
+    assert.equal(envEs.doc.activeElement, envEs.spainBtn);
   }
 }
 

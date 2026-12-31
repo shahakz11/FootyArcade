@@ -662,8 +662,8 @@ def render_llms_txt(games, root_dir=None, build_date=None):
         "",
         "## Hubs, Directories & Sitemaps",
         f"- **Primary Hubs (EN/ES/PT-BR):** {SITE_URL}/ | {SITE_URL}/es/ | {SITE_URL}/pt/",
-        f"- **LatAm & Lusophone Hubs:** {SITE_URL}/pt/ligas/brasileirao/ | {SITE_URL}/pt/ligas/copa-libertadores/ | `/leagues/{{brasileirao,copa-libertadores}}/` | `/es/ligas/{{brasileirao,copa-libertadores}}/` | `/pt/selecoes/{{brasil,portugal}}/` | `/pt/clubes/{{flamengo,palmeiras,benfica,porto,sporting-cp}}/`",
-        f"- **Support & Legal (EN/ES/PT-BR):** {SITE_URL}/about.html | {SITE_URL}/contact.html | {SITE_URL}/marketing.html | {SITE_URL}/es/about.html | {SITE_URL}/es/contact.html | {SITE_URL}/es/marketing.html | {SITE_URL}/pt/about.html | {SITE_URL}/pt/contact.html | {SITE_URL}/pt/report-bug.html | {SITE_URL}/pt/privacy.html | {SITE_URL}/pt/terms.html (also `/{{,es/}}{{report-bug,privacy,terms}}.html`, `/pt/marketing.html`)",
+        f"- **LatAm & Lusophone Hubs:** {SITE_URL}/pt/ligas/brasileirao/ | {SITE_URL}/pt/ligas/copa-libertadores/ | {SITE_URL}/leagues/brasileirao/ | {SITE_URL}/leagues/copa-libertadores/ | {SITE_URL}/es/ligas/brasileirao/ | {SITE_URL}/es/ligas/copa-libertadores/ (plus Brazil, Portugal, Flamengo, Palmeiras, Benfica, Porto & Sporting CP hubs in {SITE_URL}/llms-full.txt)",
+        f"- **Support & Legal (EN/ES/PT-BR):** {SITE_URL}/about.html | {SITE_URL}/contact.html | {SITE_URL}/marketing.html | {SITE_URL}/es/about.html | {SITE_URL}/es/contact.html | {SITE_URL}/es/marketing.html | {SITE_URL}/pt/about.html | {SITE_URL}/pt/contact.html | {SITE_URL}/pt/marketing.html | {SITE_URL}/pt/report-bug.html | {SITE_URL}/pt/privacy.html | {SITE_URL}/pt/terms.html (full EN/ES/PT legal & bug-report index in {SITE_URL}/llms-full.txt)",
         f"- **Leagues ({len(CURATED_LEAGUE_MODE_ROUTES) * 2} League x Mode Pages, EN/ES/PT; incl. LaLiga / La Liga):** {SITE_URL}/leagues/ | {SITE_URL}/es/ligas/ | {SITE_URL}/pt/ligas/ | {SITE_URL}/pt/ligas/premier-league/ | {SITE_URL}/pt/ligas/la-liga/ | {SITE_URL}/pt/ligas/champions-league/ | {SITE_URL}/pt/ligas/copa-do-mundo/ — `/leagues/premier-league/`, `/es/ligas/premier-league/`, `/leagues/la-liga/`, `/es/ligas/la-liga/`, `/leagues/champions-league/`, `/es/ligas/champions-league/`, `/leagues/europa-league/`, `/es/ligas/europa-league/`, `/leagues/serie-a/`, `/es/ligas/serie-a/`, `/leagues/bundesliga/`, `/es/ligas/bundesliga/`, `/leagues/ligue-1/`, `/es/ligas/ligue-1/`, `/leagues/world-cup/`, `/es/ligas/mundial/`",
         f"- **Directories ({len(LLMS_FULL_ENTITY_HUBS) * 2} Hubs, EN/ES/PT):** {curated_entity_dir_urls} | {SITE_URL}/pt/clubes/ | {SITE_URL}/pt/selecoes/",
         f"- **Honours & Awards (EN/ES):** {SITE_URL}/awards/ballon-dor/ | {SITE_URL}/es/premios/balon-de-oro/ | {SITE_URL}/awards/champions-league-winners/ | {SITE_URL}/es/premios/ganadores-champions-league/ | {SITE_URL}/awards/world-cup-winners/ | {SITE_URL}/es/premios/ganadores-mundial/",
@@ -716,8 +716,8 @@ def render_llms_txt(games, root_dir=None, build_date=None):
             "",
             f"## Daily Game Modes ({len(live_games)} Live Modes — EN / ES / PT-BR)",
             "",
-            "| Game Mode (EN) | Español (ES) | Português (PT-BR) | Lives | Game Path |",
-            "|---|---|---|:---:|---|",
+            "| Game Mode (EN) | Español (ES) | Português (PT-BR) | Lives | EN URL | ES URL | PT-BR URL |",
+            "|---|---|---|:---:|---|---|---|",
         ]
     )
     for g in live_games:
@@ -732,7 +732,8 @@ def render_llms_txt(games, root_dir=None, build_date=None):
         else:
             lives_str = lives_en
         lines.append(
-            f"| **{name_en}** | {name_es} | {name_pt} | {lives_str} | `/games/{gid}.html` |"
+            f"| **{name_en}** | {name_es} | {name_pt} | {lives_str} | "
+            f"{SITE_URL}/games/{gid}.html | {SITE_URL}/es/games/{gid}.html | {SITE_URL}/pt/games/{gid}.html |"
         )
 
     has_mol_override = (
@@ -2039,6 +2040,7 @@ def _build_game_jsonld_graph(
     date_modified=None,
     games=None,
     supports_pass_and_play=False,
+    image=None,
 ):
     resolved_lang = "pt-BR" if lang == "pt" else ("es" if lang == "es" else "en")
     node_lang = "pt" if lang == "pt" else ("es" if lang == "es" else "en")
@@ -2062,7 +2064,7 @@ def _build_game_jsonld_graph(
                 "description": description,
                 "inLanguage": resolved_lang,
                 "url": game_url,
-                "image": SOCIAL_SHARE_URL,
+                "image": image or SOCIAL_SHARE_URL,
                 "datePublished": resolved_date_published,
                 "dateModified": resolved_date_modified,
                 "genre": genre,
@@ -2136,6 +2138,7 @@ def build_game_jsonld_from_registry(
         date_modified=date_modified,
         games=all_games,
         supports_pass_and_play=bool(game_cfg.get("supportsPassAndPlay", False)),
+        image=entry.get("og_image") or SOCIAL_SHARE_URL,
     )
 
 
@@ -2179,6 +2182,14 @@ def build_game_jsonld(game_cfg, lang="en", games=None, date_modified=None, seo_m
         steps_src = game_cfg["howToSteps"]
         faqs_src = game_cfg["faqs"]
 
+    fallback_lang = "pt" if lang == "pt" else ("es" if is_es else "en")
+    candidate_og_rel = os.path.join("assets", "og", f"game-{gid}-{fallback_lang}.png")
+    fallback_image = (
+        f"{SITE_URL}/assets/og/game-{gid}-{fallback_lang}.png"
+        if os.path.isfile(os.path.join(_ROOT_DIR, candidate_og_rel))
+        else SOCIAL_SHARE_URL
+    )
+
     return _build_game_jsonld_graph(
         lang="es" if is_es else "en",
         video_game_name=video_game_name,
@@ -2196,6 +2207,7 @@ def build_game_jsonld(game_cfg, lang="en", games=None, date_modified=None, seo_m
         date_modified=date_modified,
         games=games,
         supports_pass_and_play=bool(game_cfg.get("supportsPassAndPlay", False)),
+        image=fallback_image,
     )
 
 

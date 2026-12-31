@@ -35,11 +35,13 @@ Exposes:
   - clear_player_catalog_cache()
 """
 
+from collections.abc import Mapping
 import gc
 import json
 import os
 import pickle
 import re
+import threading
 from types import MappingProxyType
 import unicodedata
 
@@ -127,7 +129,7 @@ _TRAILING_WORD_ALL_RE = re.compile(r"\s+all$", re.IGNORECASE)
 #   _CAREER_SNAPSHOT_CACHE: (pkl_stat, hist_stat, stats_stat, alias_config_key) -> MappingProxyType of unified career snapshot
 #   _MERGED_CAREER_DB_CACHE: (pkl_stat, hist_stat, stats_stat, all_players_stat, alias_config_key) -> merged 5-tuple
 #   _PASSPORT_CAREER_CLUB_INDEX_CACHE: (pkl_stat, hist_stat, stats_stat, alias_config_key) -> (entity_to_clubs, club_alias_norm)
-#   _PLAYER_CATALOG_SNAPSHOT_CACHE: (abs_path, mtime_ns, size, alias_config_key) -> MappingProxyType of unified player snapshot
+#   _PLAYER_CATALOG_SNAPSHOT_CACHE: (abs_path, mtime_ns, size, alias_config_key) -> _LazyPlayerCatalogSnapshot of unified player snapshot
 #   _CLUB_CATALOG_SNAPSHOT_CACHE: (abs_clubs_path, mtime_ns, size, alias_config_key) -> MappingProxyType of unified club snapshot
 _RAW_CACHE = {}
 _CANONICAL_CACHE = {}
@@ -445,130 +447,224 @@ def load_sorted_canonical_all_players(path=None, alias_config=None, root_dir=Non
     return sorted_players
 
 
-def _build_canonical_indexes_from_sorted(players):
-    """Builds the `(tat, anyone_but, fetch_daily)` index views from a sorted canonical player sequence."""
+def _build_canonical_tat_index(players):
+    """Builds the `(tat_by_name, tat_by_id)` index view from a sorted canonical player sequence."""
     tat_by_name = {}
     tat_by_id = {}
+    nat_canon_cache = {}
 
+    gc_was_enabled = gc.isenabled()
+    if gc_was_enabled:
+        gc.disable()
+    try:
+        for p in players:
+            if not isinstance(p, dict):
+                continue
+
+            raw_nat = p.get("Nationality", "")
+            canon_nat = nat_canon_cache.get(raw_nat)
+            if canon_nat is None:
+                canon_nat = normalize_nationality(raw_nat) if raw_nat else ""
+                nat_canon_cache[raw_nat] = canon_nat
+
+            p_norm = p.copy()
+            p_norm["Nationality"] = canon_nat
+            raw_name = p_norm.get("Name", "")
+            mv_raw = p_norm.get("MarketValue", 0)
+            prev_tat = tat_by_name.get(raw_name)
+            if prev_tat is None or mv_raw > prev_tat.get("MarketValue", 0):
+                tat_by_name[raw_name] = p_norm
+            raw_pid = p_norm.get("player_id")
+            if raw_pid is not None and raw_pid != "":
+                tat_by_id[raw_pid] = p_norm
+                tat_by_id[str(raw_pid)] = p_norm
+    finally:
+        if gc_was_enabled:
+            gc.enable()
+
+    return (tat_by_name, tat_by_id)
+
+
+def _build_canonical_anyone_but_index(players):
+    """Builds the `(ab_players, ab_by_id, ab_by_norm_name_nat)` index view from sorted canonical players."""
     ab_players = {}
     ab_by_id = {}
     ab_by_norm_name_nat = {}
+    nat_canon_cache = {}
 
+    gc_was_enabled = gc.isenabled()
+    if gc_was_enabled:
+        gc.disable()
+    try:
+        for p in players:
+            if not isinstance(p, dict):
+                continue
+
+            c_name = p.get("Name", "")
+            clean_name = (
+                c_name.strip()
+                if (type(c_name) is str and c_name.isascii())
+                else _clean_display_name(c_name)
+            )
+            if not clean_name:
+                continue
+
+            raw_nat = p.get("Nationality", "")
+            canon_nat = nat_canon_cache.get(raw_nat)
+            if canon_nat is None:
+                canon_nat = normalize_nationality(raw_nat) if raw_nat else ""
+                nat_canon_cache[raw_nat] = canon_nat
+
+            mv_raw = p.get("MarketValue", 0)
+            mv = float(mv_raw or 0)
+            raw_pmv = p.get("peak_market_value")
+            try:
+                pmv = float(raw_pmv) if raw_pmv is not None else 0.0
+            except (TypeError, ValueError):
+                pmv = 0.0
+
+            c_pid = p.get("player_id")
+            norm_c_pid = c_pid if (type(c_pid) is int and c_pid > 0) else normalize_entity_id(c_pid)
+            rec = {
+                "name": clean_name,
+                "nationality": canon_nat,
+                "position": p.get("Position", ""),
+                "market_value": mv,
+                "peak_market_value": pmv,
+                "player_id": norm_c_pid,
+            }
+            if norm_c_pid is not None:
+                pid_k = str(norm_c_pid)
+                prev_ab_id = ab_by_id.get(pid_k)
+                if prev_ab_id is None or mv > prev_ab_id["market_value"]:
+                    ab_by_id[pid_k] = rec
+            prev_ab_p = ab_players.get(clean_name)
+            if prev_ab_p is None or mv > prev_ab_p["market_value"]:
+                ab_players[clean_name] = rec
+            if canon_nat:
+                ns_clean = normalize_search_text(clean_name)
+                if ns_clean:
+                    ab_key = (ns_clean, canon_nat)
+                    existing_ab = ab_by_norm_name_nat.get(ab_key)
+                    if (
+                        existing_ab is None
+                        or mv > existing_ab["market_value"]
+                        or (
+                            mv == existing_ab["market_value"]
+                            and (clean_name.lower(), clean_name)
+                            < (existing_ab["name"].lower(), existing_ab["name"])
+                        )
+                    ):
+                        ab_by_norm_name_nat[ab_key] = rec
+                ab_extra_aliases = p.get("Aliases") or p.get("aliases")
+                if ab_extra_aliases:
+                    for alias in ab_extra_aliases:
+                        ns = normalize_search_text(alias)
+                        if not ns:
+                            continue
+                        ab_key = (ns, canon_nat)
+                        existing_ab = ab_by_norm_name_nat.get(ab_key)
+                        if (
+                            existing_ab is None
+                            or mv > existing_ab["market_value"]
+                            or (
+                                mv == existing_ab["market_value"]
+                                and (clean_name.lower(), clean_name)
+                                < (existing_ab["name"].lower(), existing_ab["name"])
+                            )
+                        ):
+                            ab_by_norm_name_nat[ab_key] = rec
+    finally:
+        if gc_was_enabled:
+            gc.enable()
+
+    return (ab_players, ab_by_id, ab_by_norm_name_nat)
+
+
+def _build_canonical_fetch_daily_index(players):
+    """Builds the `(fd_by_name_nat, fd_by_name, fd_by_id)` index view from sorted canonical players."""
     fd_by_name_nat = {}
     fd_by_name = {}
     fd_by_id = {}
-
-    nat_canon_cache = {}
     fd_nat_norm_cache = {}
 
-    for p in players:
-        if not isinstance(p, dict):
-            continue
-
-        raw_nat = p.get("Nationality", "")
-        canon_nat = nat_canon_cache.get(raw_nat)
-        if canon_nat is None:
-            canon_nat = normalize_nationality(raw_nat) if raw_nat else ""
-            nat_canon_cache[raw_nat] = canon_nat
-
-        fd_nat_norm = fd_nat_norm_cache.get(raw_nat)
-        if fd_nat_norm is None:
-            fd_nat_norm = (
-                _strip_trailing_all(normalize_search_text(canonicalize_country(raw_nat)))
-                if raw_nat
-                else ""
-            )
-            fd_nat_norm_cache[raw_nat] = fd_nat_norm
-
-        p_norm = dict(p)
-        p_norm["Nationality"] = canon_nat
-        raw_name = p_norm.get("Name", "")
-        mv_raw = p_norm.get("MarketValue", 0)
-        if raw_name not in tat_by_name or mv_raw > tat_by_name[raw_name].get("MarketValue", 0):
-            tat_by_name[raw_name] = p_norm
-        raw_pid = p_norm.get("player_id")
-        if raw_pid is not None and raw_pid != "":
-            tat_by_id[raw_pid] = p_norm
-            tat_by_id[str(raw_pid)] = p_norm
-
-        if raw_pid is not None:
-            fd_by_id[str(raw_pid)] = p
-        fd_aliases = p.get("Aliases") or []
-        fd_name_list = [raw_name] + list(fd_aliases)
-        norm_search_by_raw = {}
-        for nm in fd_name_list:
-            ns = normalize_search_text(nm)
-            norm_search_by_raw[nm] = ns
-            nn = _strip_trailing_all(ns)
-            if not nn:
+    gc_was_enabled = gc.isenabled()
+    if gc_was_enabled:
+        gc.disable()
+    try:
+        for p in players:
+            if not isinstance(p, dict):
                 continue
-            fd_by_name.setdefault(nn, []).append(p)
-            if fd_nat_norm:
-                fd_by_name_nat.setdefault((nn, fd_nat_norm), []).append(p)
 
-        clean_name = _clean_display_name(raw_name)
-        if not clean_name:
-            continue
-        mv = float(mv_raw or 0)
-        norm_pid = normalize_entity_id(raw_pid)
-        rec = {
-            "name": clean_name,
-            "nationality": canon_nat,
-            "position": p.get("Position", ""),
-            "market_value": mv,
-            "player_id": norm_pid,
-        }
-        if norm_pid is not None:
-            pid_key = str(norm_pid)
-            if pid_key not in ab_by_id or mv > ab_by_id[pid_key].get("market_value", 0.0):
-                ab_by_id[pid_key] = rec
-        if clean_name not in ab_players or mv > ab_players[clean_name].get("market_value", 0.0):
-            ab_players[clean_name] = rec
-        if canon_nat:
-            ab_aliases = [clean_name] + list(p.get("Aliases") or p.get("aliases") or [])
-            for alias in ab_aliases:
-                ns = norm_search_by_raw.get(alias)
-                if ns is None:
-                    ns = normalize_search_text(alias)
-                if not ns:
-                    continue
-                ab_key = (ns, canon_nat)
-                existing = ab_by_norm_name_nat.get(ab_key)
-                if existing is None or mv > existing.get("market_value", 0.0):
-                    ab_by_norm_name_nat[ab_key] = rec
+            raw_nat = p.get("Nationality", "")
+            fd_nat_norm = fd_nat_norm_cache.get(raw_nat)
+            if fd_nat_norm is None:
+                fd_nat_norm = (
+                    _strip_trailing_all(normalize_search_text(canonicalize_country(raw_nat)))
+                    if raw_nat
+                    else ""
+                )
+                fd_nat_norm_cache[raw_nat] = fd_nat_norm
 
+            raw_pid = p.get("player_id")
+            if raw_pid is not None:
+                fd_by_id[str(raw_pid)] = p
+
+            raw_name = p.get("Name", "")
+            nn_primary = _strip_trailing_all(normalize_search_text(raw_name))
+            if nn_primary:
+                fd_lst = fd_by_name.get(nn_primary)
+                if fd_lst is None:
+                    fd_by_name[nn_primary] = [p]
+                else:
+                    fd_lst.append(p)
+                if fd_nat_norm:
+                    fdk = (nn_primary, fd_nat_norm)
+                    fdn_lst = fd_by_name_nat.get(fdk)
+                    if fdn_lst is None:
+                        fd_by_name_nat[fdk] = [p]
+                    else:
+                        fdn_lst.append(p)
+
+            fd_aliases = p.get("Aliases")
+            if fd_aliases:
+                for nm in fd_aliases:
+                    nn = _strip_trailing_all(normalize_search_text(nm))
+                    if not nn:
+                        continue
+                    fd_lst = fd_by_name.get(nn)
+                    if fd_lst is None:
+                        fd_by_name[nn] = [p]
+                    else:
+                        fd_lst.append(p)
+                    if fd_nat_norm:
+                        fdk = (nn, fd_nat_norm)
+                        fdn_lst = fd_by_name_nat.get(fdk)
+                        if fdn_lst is None:
+                            fd_by_name_nat[fdk] = [p]
+                        else:
+                            fdn_lst.append(p)
+    finally:
+        if gc_was_enabled:
+            gc.enable()
+
+    return (fd_by_name_nat, fd_by_name, fd_by_id)
+
+
+def _build_canonical_indexes_from_sorted(players):
+    """Builds the `(tat, anyone_but, fetch_daily)` index views from a sorted canonical player sequence."""
     return {
-        "tat": (tat_by_name, tat_by_id),
-        "anyone_but": (ab_players, ab_by_id, ab_by_norm_name_nat),
-        "fetch_daily": (fd_by_name_nat, fd_by_name, fd_by_id),
+        "tat": _build_canonical_tat_index(players),
+        "anyone_but": _build_canonical_anyone_but_index(players),
+        "fetch_daily": _build_canonical_fetch_daily_index(players),
     }
 
 
-def _build_unified_player_catalog_snapshot(raw_players, cfg):
+def _build_resolver_preindexed(raw_players, cfg):
     """
-    Builds all shared player lookup views in a single pass over `raw_players`:
-      - `verifier_player_indexes`: immutable PuzzleVerifier bundle
-      - `pids_by_norm_name`: immutable MappingProxyType[str, frozenset[str]] for More-or-Less homonyms
-      - `resolver_preindexed`: pre-indexed maps for CanonicalPlayerResolver
-      - `canonical_players` / `sorted_canonical_players` / `canonical_indexes` (tat, anyone_but, fetch_daily)
+    Builds pre-indexed lookup maps for `CanonicalPlayerResolver` in a single pass
+    over `raw_players`, returning a read-only `MappingProxyType`.
     """
-    # 1. Verifier player index accumulators
-    player_ids_in_all = set()
-    player_ids = set()
-    players_by_id = {}
-    nationality_set = set()
-    player_nationalities_by_norm = {}
-    player_exact_names = set()
-    player_exact_nationalities = {}
-    player_set = set()
-    pid_to_nationality = {}
-    homonyms_by_norm_nat = {}
-    raw_nationalities = set()
-
-    # 2. More-or-Less homonym accumulator
-    pids_by_norm_name = {}
-
-    # 3. CanonicalPlayerResolver pre-indexed accumulators
     res_id_to_name = {}
     res_id_to_record = {}
     res_exact_name_to_records = {}
@@ -599,7 +695,141 @@ def _build_unified_player_catalog_snapshot(raw_players, cfg):
                 res_config_alias_map[nm] = dn
                 res_config_group_norms.setdefault(nm, set()).update(norm_members)
 
-    # 4. Canonical players + canonical indexes (tat, anyone_but, fetch_daily) accumulators
+    gc_was_enabled = gc.isenabled()
+    if gc_was_enabled:
+        gc.disable()
+    try:
+        for p in raw_players or ():
+            if not isinstance(p, dict):
+                continue
+
+            raw_name = p.get("Name") or ""
+            if type(raw_name) is str:
+                pname = raw_name.strip()
+                res_name = (
+                    pname
+                    if (pname and pname.isascii())
+                    else INVISIBLE_CHARS_RE.sub("", raw_name).strip()
+                )
+            else:
+                res_name = INVISIBLE_CHARS_RE.sub("", str(raw_name)).strip()
+
+            if not res_name:
+                continue
+
+            raw_pid = p.get("player_id")
+            if raw_pid is not None:
+                norm_pid = (
+                    raw_pid
+                    if (type(raw_pid) is int and raw_pid > 0)
+                    else normalize_entity_id(raw_pid)
+                )
+                res_pid_key = str(norm_pid) if norm_pid is not None else None
+            else:
+                res_pid_key = None
+
+            if res_pid_key is not None and res_pid_key not in res_id_to_name:
+                res_id_to_name[res_pid_key] = res_name
+                res_id_to_record[res_pid_key] = p
+
+            exact_lst = res_exact_name_to_records.get(res_name)
+            if exact_lst is None:
+                res_exact_name_to_records[res_name] = [p]
+            else:
+                exact_lst.append(p)
+
+            res_norm_name = normalize_search_text(res_name)
+            if res_norm_name:
+                norm_lst = res_norm_name_to_records.get(res_norm_name)
+                if norm_lst is None:
+                    res_norm_name_to_records[res_norm_name] = [p]
+                else:
+                    norm_lst.append(p)
+
+            norm_tokens = {res_norm_name} if res_norm_name else set()
+            seen_alias_norms = set()
+            res_aliases = p.get("Aliases")
+            if res_aliases:
+                for alias in res_aliases:
+                    a_str = alias if type(alias) is str else str(alias or "")
+                    a_clean = (
+                        a_str.strip()
+                        if a_str.isascii()
+                        else INVISIBLE_CHARS_RE.sub("", a_str).strip()
+                    )
+                    a_norm = normalize_search_text(a_clean)
+                    if a_norm:
+                        norm_tokens.add(a_norm)
+                        if a_norm not in seen_alias_norms:
+                            seen_alias_norms.add(a_norm)
+                            a_lst = res_alias_to_records.get(a_norm)
+                            if a_lst is None:
+                                res_alias_to_records[a_norm] = [p]
+                            else:
+                                a_lst.append(p)
+
+            if res_norm_name and res_norm_name in res_config_group_norms:
+                for cfg_norm in res_config_group_norms[res_norm_name]:
+                    norm_tokens.add(cfg_norm)
+                    if cfg_norm != res_norm_name and cfg_norm not in seen_alias_norms:
+                        seen_alias_norms.add(cfg_norm)
+                        res_alias_to_records.setdefault(cfg_norm, []).append(p)
+
+            if res_pid_key is not None and res_pid_key in res_config_id_group_norms:
+                for cfg_norm in res_config_id_group_norms[res_pid_key]:
+                    norm_tokens.add(cfg_norm)
+                    if cfg_norm != res_norm_name and cfg_norm not in seen_alias_norms:
+                        seen_alias_norms.add(cfg_norm)
+                        res_alias_to_records.setdefault(cfg_norm, []).append(p)
+
+            if res_pid_key is not None:
+                id_na_bucket = res_id_to_norm_aliases.get(res_pid_key)
+                if id_na_bucket is None:
+                    res_id_to_norm_aliases[res_pid_key] = norm_tokens
+                else:
+                    id_na_bucket.update(norm_tokens)
+
+        def _rec_sort_key(r):
+            try:
+                mv = float(r.get("MarketValue") or 0.0)
+            except Exception:
+                mv = 0.0
+            rpid = normalize_entity_id(r.get("player_id"))
+            return (mv, 1 if is_numeric_entity_id(rpid) else 0, str(rpid or ""))
+
+        for bucket in (
+            res_exact_name_to_records,
+            res_norm_name_to_records,
+            res_alias_to_records,
+        ):
+            for lst in bucket.values():
+                if len(lst) > 1:
+                    lst.sort(key=_rec_sort_key, reverse=True)
+    finally:
+        if gc_was_enabled:
+            gc.enable()
+
+    return MappingProxyType(
+        {
+            "id_to_name": res_id_to_name,
+            "id_to_record": res_id_to_record,
+            "exact_name_to_records": res_exact_name_to_records,
+            "norm_name_to_records": res_norm_name_to_records,
+            "alias_to_records": res_alias_to_records,
+            "id_to_norm_aliases": res_id_to_norm_aliases,
+            "config_alias_map": res_config_alias_map,
+            "config_group_norms": res_config_group_norms,
+            "config_id_group_norms": res_config_id_group_norms,
+        }
+    )
+
+
+def _build_canonical_players(raw_players, cfg):
+    """
+    Builds the canonicalized player tuple from `raw_players` and `cfg` with
+    cached nationality normalization, `peak_market_value` merge preservation,
+    and temporary `gc.disable()`.
+    """
     alias_map = get_player_alias_map(cfg)
     player_groups = get_player_alias_groups(cfg)
     player_id_groups = get_player_id_alias_groups(cfg)
@@ -613,153 +843,7 @@ def _build_unified_player_catalog_snapshot(raw_players, cfg):
     seen_str = set()
     seen_names = set()
     seen_real_names = set()
-    had_canonical_merges = False
-
-    tat_by_name = {}
-    tat_by_id = {}
-    ab_players = {}
-    ab_by_id = {}
-    ab_by_norm_name_nat = {}
-    fd_by_name_nat = {}
-    fd_by_name = {}
-    fd_by_id = {}
-
-    nat_norm_cache = {}
     canon_nat_cache = {}
-    fd_nat_norm_cache = {}
-
-    def _index_canonical_record(c_item, canon_nat_val, fd_nat_norm_val, pre_norm_name=None):
-        p_norm = c_item.copy()
-        p_norm["Nationality"] = canon_nat_val
-        c_name = p_norm.get("Name", "")
-        mv_raw = p_norm.get("MarketValue", 0)
-        prev_tat = tat_by_name.get(c_name)
-        if prev_tat is None or mv_raw > prev_tat.get("MarketValue", 0):
-            tat_by_name[c_name] = p_norm
-        c_pid = p_norm.get("player_id")
-        if c_pid is not None and c_pid != "":
-            tat_by_id[c_pid] = p_norm
-            c_pid_str = str(c_pid)
-            tat_by_id[c_pid_str] = p_norm
-            fd_by_id[c_pid_str] = c_item
-        elif c_pid is not None:
-            fd_by_id[str(c_pid)] = c_item
-
-        c_aliases = c_item.get("Aliases")
-        norm_search_by_raw = None
-
-        ns_primary = pre_norm_name if pre_norm_name is not None else normalize_search_text(c_name)
-        nn_primary = _strip_trailing_all(ns_primary)
-        if nn_primary:
-            fd_lst = fd_by_name.get(nn_primary)
-            if fd_lst is None:
-                fd_by_name[nn_primary] = [c_item]
-            else:
-                fd_lst.append(c_item)
-            if fd_nat_norm_val:
-                fdk = (nn_primary, fd_nat_norm_val)
-                fdn_lst = fd_by_name_nat.get(fdk)
-                if fdn_lst is None:
-                    fd_by_name_nat[fdk] = [c_item]
-                else:
-                    fdn_lst.append(c_item)
-
-        if c_aliases:
-            norm_search_by_raw = {c_name: ns_primary}
-            for nm in c_aliases:
-                ns = normalize_search_text(nm)
-                norm_search_by_raw[nm] = ns
-                nn = _strip_trailing_all(ns)
-                if not nn:
-                    continue
-                fd_lst = fd_by_name.get(nn)
-                if fd_lst is None:
-                    fd_by_name[nn] = [c_item]
-                else:
-                    fd_lst.append(c_item)
-                if fd_nat_norm_val:
-                    fdk = (nn, fd_nat_norm_val)
-                    fdn_lst = fd_by_name_nat.get(fdk)
-                    if fdn_lst is None:
-                        fd_by_name_nat[fdk] = [c_item]
-                    else:
-                        fdn_lst.append(c_item)
-
-        clean_name = (
-            c_name.strip()
-            if (type(c_name) is str and c_name.isascii())
-            else _clean_display_name(c_name)
-        )
-        if not clean_name:
-            return
-        mv = float(mv_raw or 0)
-        raw_pmv = c_item.get("peak_market_value")
-        try:
-            pmv = float(raw_pmv) if raw_pmv is not None else 0.0
-        except (TypeError, ValueError):
-            pmv = 0.0
-        norm_c_pid = c_pid if (type(c_pid) is int and c_pid > 0) else normalize_entity_id(c_pid)
-        rec = {
-            "name": clean_name,
-            "nationality": canon_nat_val,
-            "position": c_item.get("Position", ""),
-            "market_value": mv,
-            "peak_market_value": pmv,
-            "player_id": norm_c_pid,
-        }
-        if norm_c_pid is not None:
-            pid_k = str(norm_c_pid)
-            prev_ab_id = ab_by_id.get(pid_k)
-            if prev_ab_id is None or mv > prev_ab_id["market_value"]:
-                ab_by_id[pid_k] = rec
-        prev_ab_p = ab_players.get(clean_name)
-        if prev_ab_p is None or mv > prev_ab_p["market_value"]:
-            ab_players[clean_name] = rec
-        if canon_nat_val:
-            ns_clean = (
-                ns_primary
-                if clean_name == c_name
-                else (
-                    norm_search_by_raw.get(clean_name)
-                    if norm_search_by_raw is not None
-                    else normalize_search_text(clean_name)
-                )
-            )
-            if ns_clean is None:
-                ns_clean = normalize_search_text(clean_name)
-            if ns_clean:
-                ab_key = (ns_clean, canon_nat_val)
-                existing_ab = ab_by_norm_name_nat.get(ab_key)
-                if (
-                    existing_ab is None
-                    or mv > existing_ab["market_value"]
-                    or (
-                        mv == existing_ab["market_value"]
-                        and (clean_name.lower(), clean_name)
-                        < (existing_ab["name"].lower(), existing_ab["name"])
-                    )
-                ):
-                    ab_by_norm_name_nat[ab_key] = rec
-            ab_extra_aliases = c_aliases or c_item.get("aliases")
-            if ab_extra_aliases:
-                for alias in ab_extra_aliases:
-                    ns = norm_search_by_raw.get(alias) if norm_search_by_raw is not None else None
-                    if ns is None:
-                        ns = normalize_search_text(alias)
-                    if not ns:
-                        continue
-                    ab_key = (ns, canon_nat_val)
-                    existing_ab = ab_by_norm_name_nat.get(ab_key)
-                    if (
-                        existing_ab is None
-                        or mv > existing_ab["market_value"]
-                        or (
-                            mv == existing_ab["market_value"]
-                            and (clean_name.lower(), clean_name)
-                            < (existing_ab["name"].lower(), existing_ab["name"])
-                        )
-                    ):
-                        ab_by_norm_name_nat[ab_key] = rec
 
     gc_was_enabled = gc.isenabled()
     if gc_was_enabled:
@@ -767,7 +851,6 @@ def _build_unified_player_catalog_snapshot(raw_players, cfg):
     try:
         for p in raw_players or ():
             if isinstance(p, str):
-                player_set.add(normalize_verifier_text(p))
                 c_str = p.strip()
                 if c_str:
                     canonical_str = alias_map.get(c_str, c_str)
@@ -782,202 +865,23 @@ def _build_unified_player_catalog_snapshot(raw_players, cfg):
                 canon_result.append(p)
                 continue
 
-            raw_pid = p.get("player_id")
-            pid_stripped = ""
-            norm_pid = None
-            if raw_pid is not None:
-                pid_str = str(raw_pid)
-                player_ids_in_all.add(pid_str)
-                pid_stripped = pid_str.strip()
-                if pid_stripped:
-                    player_ids.add(pid_stripped)
-                    players_by_id[pid_stripped] = p
-                if type(raw_pid) is int and raw_pid > 0:
-                    norm_pid = raw_pid
-                else:
-                    norm_pid = normalize_entity_id(raw_pid)
-
             raw_name = p.get("Name") or ""
-            is_ascii_name = type(raw_name) is str and raw_name.isascii()
-            pname = raw_name.strip()
-            if pname:
-                player_exact_names.add(pname)
-            if raw_name:
-                if is_ascii_name:
-                    p_name_norm = pname.lower()
-                else:
-                    p_name_norm = normalize_verifier_text(raw_name)
-                player_set.add(p_name_norm)
-            else:
-                p_name_norm = ""
-
-            # More-or-Less homonym map (Name or name, non-bool player_id)
-            if raw_pid is not None and not isinstance(raw_pid, bool) and pid_stripped:
-                if raw_name:
-                    if (
-                        is_ascii_name
-                        and "  " not in p_name_norm
-                        and "\t" not in p_name_norm
-                        and "\n" not in p_name_norm
-                    ):
-                        nk = p_name_norm
-                    else:
-                        nk = _normalize_homonym_name_key(raw_name)
-                else:
-                    alt_mol_name = p.get("name") or ""
-                    nk = _normalize_homonym_name_key(alt_mol_name) if alt_mol_name else ""
-                if nk:
-                    mol_bucket = pids_by_norm_name.get(nk)
-                    if mol_bucket is None:
-                        pids_by_norm_name[nk] = {pid_stripped}
-                    else:
-                        mol_bucket.add(pid_stripped)
-
-            # Nationality (computed once per unique raw nationality)
-            raw_nat = p.get("Nationality")
-            if raw_nat:
-                raw_nationalities.add(raw_nat)
-                norm_nat = nat_norm_cache.get(raw_nat)
-                if norm_nat is None:
-                    norm_nat = normalize_verifier_text(raw_nat)
-                    nat_norm_cache[raw_nat] = norm_nat
-                nationality_set.add(norm_nat)
-
-            p_nat = (raw_nat or "").strip()
-            canon_nat = ""
-            if p_nat:
-                canon_nat = canon_nat_cache.get(p_nat)
-                if canon_nat is None:
-                    canon_nat = normalize_nationality(p_nat)
-                    canon_nat_cache[p_nat] = canon_nat
-                if p_name_norm:
-                    pn_bucket = player_nationalities_by_norm.get(p_name_norm)
-                    if pn_bucket is None:
-                        player_nationalities_by_norm[p_name_norm] = {canon_nat}
-                    else:
-                        pn_bucket.add(canon_nat)
-                if pname and canon_nat:
-                    pe_bucket = player_exact_nationalities.get(pname)
-                    if pe_bucket is None:
-                        player_exact_nationalities[pname] = {canon_nat}
-                    else:
-                        pe_bucket.add(canon_nat)
-
-            # Search-normalized name (computed once, reused across verifier homonyms, resolver, canonical)
-            res_name = (
-                pname
-                if (pname and pname.isascii())
-                else INVISIBLE_CHARS_RE.sub("", str(raw_name)).strip()
-            )
-            norm_pname = normalize_search_text(pname) if pname else ""
-            if res_name == pname:
-                res_norm_name = norm_pname
-            else:
-                res_norm_name = normalize_search_text(res_name) if res_name else ""
-
-            if p_nat and raw_pid is not None and canon_nat:
-                pid_to_nationality[pid_stripped] = canon_nat
-                if norm_pid is not None:
-                    norm_pid_key = str(norm_pid)
-                    if norm_pid_key != pid_stripped:
-                        pid_to_nationality[norm_pid_key] = canon_nat
-                    if pname:
-                        hk = (norm_pname, canon_nat)
-                        h_bucket = homonyms_by_norm_nat.get(hk)
-                        if h_bucket is None:
-                            homonyms_by_norm_nat[hk] = {norm_pid_key}
-                        else:
-                            h_bucket.add(norm_pid_key)
-
-            # Aliases for verifier
-            aliases_v = p.get("Aliases") or p.get("aliases")
-            if aliases_v:
-                for alias in aliases_v:
-                    if not alias:
-                        continue
-                    alias_norm = (
-                        alias.lower().strip()
-                        if (type(alias) is str and alias.isascii())
-                        else normalize_verifier_text(alias)
-                    )
-                    if raw_name:
-                        player_set.add(alias_norm)
-                    if p_nat and alias_norm:
-                        pn_bucket = player_nationalities_by_norm.get(alias_norm)
-                        if pn_bucket is None:
-                            player_nationalities_by_norm[alias_norm] = {canon_nat}
-                        else:
-                            pn_bucket.add(canon_nat)
-
-            # CanonicalPlayerResolver indexing
-            if res_name:
-                res_pid_key = str(norm_pid) if norm_pid is not None else None
-                if res_pid_key is not None and res_pid_key not in res_id_to_name:
-                    res_id_to_name[res_pid_key] = res_name
-                    res_id_to_record[res_pid_key] = p
-
-                exact_lst = res_exact_name_to_records.get(res_name)
-                if exact_lst is None:
-                    res_exact_name_to_records[res_name] = [p]
-                else:
-                    exact_lst.append(p)
-
-                if res_norm_name:
-                    norm_lst = res_norm_name_to_records.get(res_norm_name)
-                    if norm_lst is None:
-                        res_norm_name_to_records[res_norm_name] = [p]
-                    else:
-                        norm_lst.append(p)
-
-                norm_tokens = {res_norm_name} if res_norm_name else set()
-                seen_alias_norms = set()
-                res_aliases = p.get("Aliases")
-                if res_aliases:
-                    for alias in res_aliases:
-                        a_str = alias if type(alias) is str else str(alias or "")
-                        a_clean = (
-                            a_str.strip()
-                            if a_str.isascii()
-                            else INVISIBLE_CHARS_RE.sub("", a_str).strip()
-                        )
-                        a_norm = normalize_search_text(a_clean)
-                        if a_norm:
-                            norm_tokens.add(a_norm)
-                            if a_norm not in seen_alias_norms:
-                                seen_alias_norms.add(a_norm)
-                                a_lst = res_alias_to_records.get(a_norm)
-                                if a_lst is None:
-                                    res_alias_to_records[a_norm] = [p]
-                                else:
-                                    a_lst.append(p)
-
-                if res_norm_name and res_norm_name in res_config_group_norms:
-                    for cfg_norm in res_config_group_norms[res_norm_name]:
-                        norm_tokens.add(cfg_norm)
-                        if cfg_norm != res_norm_name and cfg_norm not in seen_alias_norms:
-                            seen_alias_norms.add(cfg_norm)
-                            res_alias_to_records.setdefault(cfg_norm, []).append(p)
-
-                if res_pid_key is not None and res_pid_key in res_config_id_group_norms:
-                    for cfg_norm in res_config_id_group_norms[res_pid_key]:
-                        norm_tokens.add(cfg_norm)
-                        if cfg_norm != res_norm_name and cfg_norm not in seen_alias_norms:
-                            seen_alias_norms.add(cfg_norm)
-                            res_alias_to_records.setdefault(cfg_norm, []).append(p)
-
-                if res_pid_key is not None:
-                    id_na_bucket = res_id_to_norm_aliases.get(res_pid_key)
-                    if id_na_bucket is None:
-                        res_id_to_norm_aliases[res_pid_key] = norm_tokens
-                    else:
-                        id_na_bucket.update(norm_tokens)
-
-            # Canonical player list + canonical indexes
+            pname = raw_name.strip() if type(raw_name) is str else str(raw_name).strip()
             c_raw_name = pname if pname else (p.get("name") or p.get("player_name") or "").strip()
             if not c_raw_name:
                 continue
-            c_pid = norm_pid if raw_pid is not None else normalize_entity_id(p.get("id"))
+
+            raw_pid = p.get("player_id")
+            if raw_pid is not None:
+                c_pid = (
+                    raw_pid
+                    if (type(raw_pid) is int and raw_pid > 0)
+                    else normalize_entity_id(raw_pid)
+                )
+            else:
+                c_pid = normalize_entity_id(p.get("id"))
             pid_is_num = (type(c_pid) is int and c_pid > 0) or is_numeric_entity_id(c_pid)
+
             mapped_name = alias_map.get(c_raw_name, c_raw_name)
             mapped_is_all = "(" in mapped_name and bool(_PAREN_ALL_SUFFIX_RE.search(mapped_name))
 
@@ -998,17 +902,18 @@ def _build_unified_player_catalog_snapshot(raw_players, cfg):
                 raw_pos = ""
                 role_bucket = ""
             else:
+                raw_nat = p.get("Nationality")
                 if raw_nat is not None:
-                    c_canon_nat = canon_nat
+                    p_nat = raw_nat.strip()
                 else:
-                    alt_nat = (p.get("nationality") or "").strip()
-                    if alt_nat:
-                        c_canon_nat = canon_nat_cache.get(alt_nat)
-                        if c_canon_nat is None:
-                            c_canon_nat = normalize_nationality(alt_nat)
-                            canon_nat_cache[alt_nat] = c_canon_nat
-                    else:
-                        c_canon_nat = ""
+                    p_nat = (p.get("nationality") or "").strip()
+                if p_nat:
+                    c_canon_nat = canon_nat_cache.get(p_nat)
+                    if c_canon_nat is None:
+                        c_canon_nat = normalize_nationality(p_nat)
+                        canon_nat_cache[p_nat] = c_canon_nat
+                else:
+                    c_canon_nat = ""
                 raw_pos = (p.get("Position") or p.get("position") or "").strip()
                 role_bucket = "gk" if raw_pos.lower() == "goalkeeper" else "outfield"
 
@@ -1017,7 +922,7 @@ def _build_unified_player_catalog_snapshot(raw_players, cfg):
             except (TypeError, ValueError):
                 val = 0.0
 
-            c_norm_name = norm_pname if canonical == pname else normalize_search_text(canonical)
+            c_norm_name = normalize_search_text(canonical)
             name_nat_key = (c_norm_name, c_canon_nat.lower(), role_bucket)
 
             target_idx = None
@@ -1031,6 +936,7 @@ def _build_unified_player_catalog_snapshot(raw_players, cfg):
                 if name_nat_key in seen_by_name_nat:
                     target_idx = seen_by_name_nat[name_nat_key]
 
+            aliases_v = p.get("Aliases") or p.get("aliases")
             incoming_aliases = list(aliases_v) if aliases_v else []
             if not (c_pid is not None and mapped_is_all):
                 if canonical in player_groups:
@@ -1085,24 +991,7 @@ def _build_unified_player_catalog_snapshot(raw_players, cfg):
                 if not is_all_wildcard and c_pid is not None:
                     seen_real_names.add(c_norm_name)
                 canon_result.append(c_item)
-
-                if not had_canonical_merges:
-                    fd_nat_norm_val = fd_nat_norm_cache.get(c_canon_nat)
-                    if fd_nat_norm_val is None:
-                        fd_nat_norm_val = (
-                            _strip_trailing_all(normalize_search_text(c_canon_nat))
-                            if c_canon_nat
-                            else ""
-                        )
-                        fd_nat_norm_cache[c_canon_nat] = fd_nat_norm_val
-                    _index_canonical_record(
-                        c_item,
-                        c_canon_nat,
-                        fd_nat_norm_val,
-                        pre_norm_name=c_norm_name if "Name" in c_item else None,
-                    )
             else:
-                had_canonical_merges = True
                 existing = canon_result[target_idx]
                 existing_pid_is_num = is_numeric_entity_id(existing.get("player_id"))
                 try:
@@ -1210,102 +1099,169 @@ def _build_unified_player_catalog_snapshot(raw_players, cfg):
                     "Aliases": g.get("aliases", []),
                 }
                 canon_result.append(g_item)
-                if not had_canonical_merges:
-                    _index_canonical_record(g_item, "", "")
-
-        # Sort multi-element resolver buckets
-        def _rec_sort_key(r):
-            try:
-                mv = float(r.get("MarketValue") or 0.0)
-            except Exception:
-                mv = 0.0
-            rpid = normalize_entity_id(r.get("player_id"))
-            return (mv, 1 if is_numeric_entity_id(rpid) else 0, str(rpid or ""))
-
-        for bucket in (
-            res_exact_name_to_records,
-            res_norm_name_to_records,
-            res_alias_to_records,
-        ):
-            for lst in bucket.values():
-                if len(lst) > 1:
-                    lst.sort(key=_rec_sort_key, reverse=True)
-
-        canonical_tuple = tuple(canon_result)
-        sorted_canonical_tuple = tuple(sorted(canonical_tuple, key=_sorted_player_key))
-
-        if had_canonical_merges:
-            canonical_indexes = _build_canonical_indexes_from_sorted(sorted_canonical_tuple)
-        else:
-            for lst in fd_by_name.values():
-                if len(lst) > 1:
-                    lst.sort(key=_sorted_player_key)
-            for lst in fd_by_name_nat.values():
-                if len(lst) > 1:
-                    lst.sort(key=_sorted_player_key)
-            canonical_indexes = {
-                "tat": (tat_by_name, tat_by_id),
-                "anyone_but": (ab_players, ab_by_id, ab_by_norm_name_nat),
-                "fetch_daily": (fd_by_name_nat, fd_by_name, fd_by_id),
-            }
-
-        verifier_player_indexes = MappingProxyType(
-            {
-                "player_ids_in_all": frozenset(player_ids_in_all),
-                "_player_ids": frozenset(player_ids),
-                "players_by_id": MappingProxyType(players_by_id),
-                "nationality_set": frozenset(nationality_set),
-                "_player_nationalities_by_norm": MappingProxyType(
-                    {k: frozenset(v) for k, v in player_nationalities_by_norm.items()}
-                ),
-                "player_exact_names": frozenset(player_exact_names),
-                "player_exact_nationalities": MappingProxyType(
-                    {k: frozenset(v) for k, v in player_exact_nationalities.items()}
-                ),
-                "player_set": frozenset(player_set),
-                "pid_to_nationality": MappingProxyType(pid_to_nationality),
-                "homonyms_by_norm_nat": MappingProxyType(
-                    {k: frozenset(v) for k, v in homonyms_by_norm_nat.items()}
-                ),
-                "raw_nationalities": frozenset(raw_nationalities),
-            }
-        )
-        pids_by_norm_name_ro = MappingProxyType(
-            {k: frozenset(v) for k, v in pids_by_norm_name.items()}
-        )
-        resolver_preindexed = MappingProxyType(
-            {
-                "id_to_name": res_id_to_name,
-                "id_to_record": res_id_to_record,
-                "exact_name_to_records": res_exact_name_to_records,
-                "norm_name_to_records": res_norm_name_to_records,
-                "alias_to_records": res_alias_to_records,
-                "id_to_norm_aliases": res_id_to_norm_aliases,
-                "config_alias_map": res_config_alias_map,
-                "config_group_norms": res_config_group_norms,
-                "config_id_group_norms": res_config_id_group_norms,
-            }
-        )
     finally:
         if gc_was_enabled:
             gc.enable()
 
-    return MappingProxyType(
-        {
-            "verifier_player_indexes": verifier_player_indexes,
-            "pids_by_norm_name": pids_by_norm_name_ro,
-            "resolver_preindexed": resolver_preindexed,
-            "canonical_players": canonical_tuple,
-            "sorted_canonical_players": sorted_canonical_tuple,
-            "canonical_indexes": canonical_indexes,
-        }
+    return tuple(canon_result)
+
+
+_CANONICAL_INDEX_KEYS = ("tat", "anyone_but", "fetch_daily")
+_CANONICAL_INDEX_KEYS_SET = frozenset(_CANONICAL_INDEX_KEYS)
+
+_PLAYER_SNAPSHOT_KEYS = (
+    "verifier_player_indexes",
+    "pids_by_norm_name",
+    "resolver_preindexed",
+    "canonical_players",
+    "sorted_canonical_players",
+    "canonical_indexes",
+)
+_PLAYER_SNAPSHOT_KEYS_SET = frozenset(_PLAYER_SNAPSHOT_KEYS)
+
+
+class _LazyCanonicalIndexes(Mapping):
+    """
+    Read-only lazy Mapping for the three canonical player index sub-views:
+    `tat`, `anyone_but`, and `fetch_daily`. Each sub-view is materialized at
+    most once on first access and shares `sorted_canonical_players`.
+    """
+
+    __slots__ = ("_get_sorted_players", "_lock", "_views")
+
+    def __init__(self, get_sorted_players, lock=None):
+        self._get_sorted_players = get_sorted_players
+        self._lock = lock if lock is not None else threading.RLock()
+        self._views = {}
+
+    def __iter__(self):
+        return iter(_CANONICAL_INDEX_KEYS)
+
+    def __len__(self):
+        return len(_CANONICAL_INDEX_KEYS)
+
+    def __contains__(self, key):
+        return key in _CANONICAL_INDEX_KEYS_SET
+
+    def __getitem__(self, key):
+        cached = self._views.get(key, _MISSING)
+        if cached is not _MISSING:
+            return cached
+        if key not in _CANONICAL_INDEX_KEYS_SET:
+            raise KeyError(key)
+        with self._lock:
+            cached = self._views.get(key, _MISSING)
+            if cached is not _MISSING:
+                return cached
+            sorted_players = self._get_sorted_players()
+            if key == "tat":
+                value = _build_canonical_tat_index(sorted_players)
+            elif key == "anyone_but":
+                value = _build_canonical_anyone_but_index(sorted_players)
+            else:
+                value = _build_canonical_fetch_daily_index(sorted_players)
+            self._views[key] = value
+            return value
+
+
+class _LazyPlayerCatalogSnapshot(Mapping):
+    """
+    Read-only, thread-safe lazy Mapping container for shared player catalog views:
+      - `verifier_player_indexes`
+      - `pids_by_norm_name`
+      - `resolver_preindexed`
+      - `canonical_players`
+      - `sorted_canonical_players`
+      - `canonical_indexes` (itself a lazy Mapping over `tat`, `anyone_but`, `fetch_daily`)
+
+    Each view is materialized at most once on first key access, sharing parsed
+    raw rows and intermediate canonical views without building unrelated indexes.
+    """
+
+    __slots__ = (
+        "_abs_path",
+        "_alias_config",
+        "_cache_key",
+        "_lock",
+        "_raw_players",
+        "_root_dir",
+        "_views",
     )
+
+    def __init__(self, abs_path, cache_key, raw_players, alias_config=None, root_dir=None):
+        self._abs_path = abs_path
+        self._cache_key = cache_key
+        self._raw_players = raw_players
+        self._alias_config = alias_config
+        self._root_dir = root_dir
+        self._lock = threading.RLock()
+        self._views = {}
+
+    def _get_alias_config(self):
+        if self._alias_config is None:
+            self._alias_config = load_aliases_config(self._root_dir)
+        return self._alias_config
+
+    def __iter__(self):
+        return iter(_PLAYER_SNAPSHOT_KEYS)
+
+    def __len__(self):
+        return len(_PLAYER_SNAPSHOT_KEYS)
+
+    def __contains__(self, key):
+        return key in _PLAYER_SNAPSHOT_KEYS_SET
+
+    def __getitem__(self, key):
+        cached = self._views.get(key, _MISSING)
+        if cached is not _MISSING:
+            return cached
+        if key not in _PLAYER_SNAPSHOT_KEYS_SET:
+            raise KeyError(key)
+        with self._lock:
+            cached = self._views.get(key, _MISSING)
+            if cached is not _MISSING:
+                return cached
+            if key == "verifier_player_indexes":
+                value = build_verifier_player_indexes(self._raw_players)
+            elif key == "pids_by_norm_name":
+                value = _build_player_pids_by_norm_name(self._raw_players)
+            elif key == "resolver_preindexed":
+                value = _build_resolver_preindexed(self._raw_players, self._get_alias_config())
+            elif key == "canonical_players":
+                existing = _CANONICAL_CACHE.get(self._cache_key)
+                if existing is not None:
+                    value = existing
+                else:
+                    value = _build_canonical_players(self._raw_players, self._get_alias_config())
+                    _evict_stale_path_entries(_CANONICAL_CACHE, self._abs_path, self._cache_key)
+                    _CANONICAL_CACHE[self._cache_key] = value
+            elif key == "sorted_canonical_players":
+                existing = _SORTED_CANONICAL_CACHE.get(self._cache_key)
+                if existing is not None:
+                    value = existing
+                else:
+                    canonical = self["canonical_players"]
+                    value = tuple(sorted(canonical, key=_sorted_player_key))
+                    _evict_stale_path_entries(
+                        _SORTED_CANONICAL_CACHE, self._abs_path, self._cache_key
+                    )
+                    _SORTED_CANONICAL_CACHE[self._cache_key] = value
+            else:
+                value = _LazyCanonicalIndexes(
+                    lambda: self["sorted_canonical_players"],
+                    lock=self._lock,
+                )
+            self._views[key] = value
+            return value
 
 
 def load_unified_player_catalog_snapshot(path=None, alias_config=None, root_dir=None):
     """
-    Loads and caches the unified single-pass player catalog snapshot keyed by
+    Loads and caches a read-only lazy player catalog snapshot keyed by
     `(abs_path, mtime_ns, size, alias_config_key)`.
+
+    Parses raw `all_players.json` at most once and defers building each of the
+    six derived views until its key is read.
     """
     abs_path = _resolve_players_path(path)
     key = get_player_catalog_cache_key(path=abs_path, alias_config=alias_config, root_dir=root_dir)
@@ -1314,19 +1270,16 @@ def load_unified_player_catalog_snapshot(path=None, alias_config=None, root_dir=
         return cached
 
     raw_players = load_raw_all_players(abs_path)
-    cfg = alias_config if alias_config is not None else load_aliases_config(root_dir)
-    snapshot = _build_unified_player_catalog_snapshot(raw_players, cfg)
+    snapshot = _LazyPlayerCatalogSnapshot(
+        abs_path=abs_path,
+        cache_key=key,
+        raw_players=raw_players,
+        alias_config=alias_config,
+        root_dir=root_dir,
+    )
 
     _evict_stale_path_entries(_PLAYER_CATALOG_SNAPSHOT_CACHE, abs_path, key)
     _PLAYER_CATALOG_SNAPSHOT_CACHE[key] = snapshot
-
-    if key not in _CANONICAL_CACHE:
-        _evict_stale_path_entries(_CANONICAL_CACHE, abs_path, key)
-        _CANONICAL_CACHE[key] = snapshot["canonical_players"]
-    if key not in _SORTED_CANONICAL_CACHE:
-        _evict_stale_path_entries(_SORTED_CANONICAL_CACHE, abs_path, key)
-        _SORTED_CANONICAL_CACHE[key] = snapshot["sorted_canonical_players"]
-
     return snapshot
 
 
@@ -1341,43 +1294,64 @@ def _find_cached_player_snapshot_by_stat(abs_path):
 def _build_player_pids_by_norm_name(raw_players):
     """
     Lightweight single-pass builder for More-or-Less homonym detection.
-    Returns a read-only MappingProxyType[str, frozenset[str]] using the exact
-    player_id, Name, and name rules from `_build_unified_player_catalog_snapshot`.
+    Returns a read-only MappingProxyType[str, frozenset[str]].
     """
     pids_by_norm_name = {}
-    for p in raw_players or ():
-        if not isinstance(p, dict):
-            continue
+    gc_was_enabled = gc.isenabled()
+    if gc_was_enabled:
+        gc.disable()
+    try:
+        for p in raw_players or ():
+            if not isinstance(p, dict):
+                continue
 
-        raw_pid = p.get("player_id")
-        if raw_pid is None or isinstance(raw_pid, bool):
-            continue
-        pid_stripped = str(raw_pid).strip()
-        if not pid_stripped:
-            continue
+            raw_pid = p.get("player_id")
+            if raw_pid is None or isinstance(raw_pid, bool):
+                continue
+            pid_stripped = str(raw_pid).strip()
+            if not pid_stripped:
+                continue
 
-        raw_name = p.get("Name") or ""
-        if raw_name:
-            if type(raw_name) is str and raw_name.isascii():
-                p_name_norm = raw_name.strip().lower()
-                if "  " not in p_name_norm and "\t" not in p_name_norm and "\n" not in p_name_norm:
-                    nk = p_name_norm
+            raw_name = p.get("Name") or ""
+            if raw_name:
+                if type(raw_name) is str and raw_name.isascii():
+                    p_name_norm = raw_name.strip().lower()
+                    if (
+                        "  " not in p_name_norm
+                        and "\t" not in p_name_norm
+                        and "\n" not in p_name_norm
+                    ):
+                        nk = p_name_norm
+                    else:
+                        nk = _normalize_homonym_name_key(raw_name)
                 else:
                     nk = _normalize_homonym_name_key(raw_name)
             else:
-                nk = _normalize_homonym_name_key(raw_name)
-        else:
-            alt_mol_name = p.get("name") or ""
-            nk = _normalize_homonym_name_key(alt_mol_name) if alt_mol_name else ""
+                alt_mol_name = p.get("name") or ""
+                nk = _normalize_homonym_name_key(alt_mol_name) if alt_mol_name else ""
 
-        if nk:
-            mol_bucket = pids_by_norm_name.get(nk)
-            if mol_bucket is None:
-                pids_by_norm_name[nk] = {pid_stripped}
-            else:
-                mol_bucket.add(pid_stripped)
+            if nk:
+                mol_bucket = pids_by_norm_name.get(nk)
+                if mol_bucket is None:
+                    pids_by_norm_name[nk] = {pid_stripped}
+                else:
+                    mol_bucket.add(pid_stripped)
+    finally:
+        if gc_was_enabled:
+            gc.enable()
 
     return MappingProxyType({k: frozenset(v) for k, v in pids_by_norm_name.items()})
+
+
+def _default_player_pids_by_norm_name_builder(players_path):
+    abs_path = _resolve_players_path(players_path)
+    existing = _find_cached_player_snapshot_by_stat(abs_path)
+    if existing is not None:
+        return existing["pids_by_norm_name"]
+    return load_unified_player_catalog_snapshot(
+        path=abs_path,
+        root_dir=os.path.dirname(abs_path),
+    )["pids_by_norm_name"]
 
 
 def load_cached_player_pids_by_norm_name(path=None, alias_config=None, root_dir=None):
@@ -1385,9 +1359,9 @@ def load_cached_player_pids_by_norm_name(path=None, alias_config=None, root_dir=
     Returns a cached read-only mapping of accent-folded normalized player name ->
     frozenset of distinct player_id strings.
 
-    Reuses a warm unified player catalog snapshot when present for the same file
-    stat key; on a cold miss, builds and caches only the lightweight
-    `pids_by_norm_name` projection from `load_raw_all_players`.
+    Routes through the lazy unified player catalog snapshot (reusing a warm
+    snapshot for the same file stat key when present) and caches the derived
+    view under `_DERIVED_STAT_CACHE["pids_by_norm_name"]`.
     """
     abs_path = _resolve_players_path(path)
     existing = _find_cached_player_snapshot_by_stat(abs_path)
@@ -1396,16 +1370,16 @@ def load_cached_player_pids_by_norm_name(path=None, alias_config=None, root_dir=
     return load_cached_derived_stat_view(
         "pids_by_norm_name",
         abs_path,
-        lambda p: _build_player_pids_by_norm_name(load_raw_all_players(p)),
+        _default_player_pids_by_norm_name_builder,
     )
 
 
 def load_canonical_player_indexes(path=None, alias_config=None, root_dir=None):
     """
-    Derives and caches all shared full-catalog player lookup views from the unified
-    single-pass player catalog snapshot, keyed by `get_player_catalog_cache_key()`.
+    Returns a cached read-only lazy mapping of canonical player index views
+    from the unified player catalog snapshot, keyed by `get_player_catalog_cache_key()`.
 
-    Returns a read-only dict with:
+    Sub-views are built on first key access:
       - "tat": (by_name, by_id) for `build_this_and_that_datasets.load_player_whitelists`
       - "anyone_but": (players, by_id, by_norm_name_nat) for
         `build_anyone_but_datasets.load_player_whitelist_with_lookups`
@@ -1422,7 +1396,9 @@ def load_canonical_player_indexes(path=None, alias_config=None, root_dir=None):
         alias_config=alias_config,
         root_dir=root_dir,
     )
-    # O(1) cache hit; keeps load_sorted_canonical_all_players populated and observable
+    # Materialize sorted_canonical_players via the snapshot (populates _SORTED_CANONICAL_CACHE)
+    # and keep load_sorted_canonical_all_players observable as an O(1) cache hit.
+    snapshot["sorted_canonical_players"]
     load_sorted_canonical_all_players(
         path=abs_path,
         alias_config=alias_config,
@@ -1450,72 +1426,109 @@ def build_verifier_player_indexes(all_players):
     nat_norm_cache = {}
     canon_nat_cache = {}
 
-    for p in all_players:
-        if isinstance(p, str):
-            player_set.add(normalize_verifier_text(p))
-            continue
-        if not isinstance(p, dict):
-            continue
-        raw_pid = p.get("player_id")
-        pid_stripped = ""
-        norm_pid = None
-        if raw_pid is not None:
-            pid_str = str(raw_pid)
-            player_ids_in_all.add(pid_str)
-            pid_stripped = pid_str.strip()
-            if pid_stripped:
-                player_ids.add(pid_stripped)
-                players_by_id[pid_stripped] = p
-            if isinstance(raw_pid, int) and not isinstance(raw_pid, bool) and raw_pid > 0:
-                norm_pid = raw_pid
+    gc_was_enabled = gc.isenabled()
+    if gc_was_enabled:
+        gc.disable()
+    try:
+        for p in all_players or ():
+            if isinstance(p, str):
+                player_set.add(normalize_verifier_text(p))
+                continue
+            if not isinstance(p, dict):
+                continue
+
+            raw_pid = p.get("player_id")
+            pid_stripped = ""
+            norm_pid = None
+            if raw_pid is not None:
+                pid_str = str(raw_pid)
+                player_ids_in_all.add(pid_str)
+                pid_stripped = pid_str.strip()
+                if pid_stripped:
+                    player_ids.add(pid_stripped)
+                    players_by_id[pid_stripped] = p
+                if type(raw_pid) is int and raw_pid > 0:
+                    norm_pid = raw_pid
+                else:
+                    norm_pid = normalize_entity_id(raw_pid)
+
+            raw_name = p.get("Name") or ""
+            is_ascii_name = type(raw_name) is str and raw_name.isascii()
+            pname = raw_name.strip()
+            if pname:
+                player_exact_names.add(pname)
+            if raw_name:
+                if is_ascii_name:
+                    p_name_norm = pname.lower()
+                else:
+                    p_name_norm = normalize_verifier_text(raw_name)
+                player_set.add(p_name_norm)
             else:
-                norm_pid = normalize_entity_id(raw_pid)
-        raw_name = p.get("Name") or ""
-        pname = raw_name.strip()
-        if pname:
-            player_exact_names.add(pname)
-        p_name_norm = normalize_verifier_text(raw_name) if raw_name else ""
-        if raw_name:
-            player_set.add(p_name_norm)
-        raw_nat = p.get("Nationality")
-        if raw_nat:
-            raw_nationalities.add(raw_nat)
-            norm_nat = nat_norm_cache.get(raw_nat)
-            if norm_nat is None:
-                norm_nat = normalize_verifier_text(raw_nat)
-                nat_norm_cache[raw_nat] = norm_nat
-            nationality_set.add(norm_nat)
-        p_nat = (raw_nat or "").strip()
-        canon_nat = ""
-        if p_nat:
-            canon_nat = canon_nat_cache.get(p_nat)
-            if canon_nat is None:
-                canon_nat = normalize_nationality(p_nat)
-                canon_nat_cache[p_nat] = canon_nat
-            if p_name_norm:
-                player_nationalities_by_norm.setdefault(p_name_norm, set()).add(canon_nat)
-            if pname and canon_nat:
-                player_exact_nationalities.setdefault(pname, set()).add(canon_nat)
-            if raw_pid is not None and canon_nat:
-                pid_to_nationality[pid_stripped] = canon_nat
-                if norm_pid is not None:
-                    norm_pid_key = str(norm_pid)
-                    if norm_pid_key != pid_stripped:
-                        pid_to_nationality[norm_pid_key] = canon_nat
-                    if pname:
-                        homonyms_by_norm_nat.setdefault(
-                            (normalize_search_text(pname), canon_nat), set()
-                        ).add(norm_pid_key)
-        aliases = p.get("Aliases") or p.get("aliases")
-        if aliases:
-            for alias in aliases:
-                if not alias:
-                    continue
-                alias_norm = normalize_verifier_text(alias)
-                if raw_name:
-                    player_set.add(alias_norm)
-                if p_nat and alias_norm:
-                    player_nationalities_by_norm.setdefault(alias_norm, set()).add(canon_nat)
+                p_name_norm = ""
+
+            raw_nat = p.get("Nationality")
+            if raw_nat:
+                raw_nationalities.add(raw_nat)
+                norm_nat = nat_norm_cache.get(raw_nat)
+                if norm_nat is None:
+                    norm_nat = normalize_verifier_text(raw_nat)
+                    nat_norm_cache[raw_nat] = norm_nat
+                nationality_set.add(norm_nat)
+
+            p_nat = (raw_nat or "").strip()
+            canon_nat = ""
+            if p_nat:
+                canon_nat = canon_nat_cache.get(p_nat)
+                if canon_nat is None:
+                    canon_nat = normalize_nationality(p_nat)
+                    canon_nat_cache[p_nat] = canon_nat
+                if p_name_norm:
+                    pn_bucket = player_nationalities_by_norm.get(p_name_norm)
+                    if pn_bucket is None:
+                        player_nationalities_by_norm[p_name_norm] = {canon_nat}
+                    else:
+                        pn_bucket.add(canon_nat)
+                if pname and canon_nat:
+                    pe_bucket = player_exact_nationalities.get(pname)
+                    if pe_bucket is None:
+                        player_exact_nationalities[pname] = {canon_nat}
+                    else:
+                        pe_bucket.add(canon_nat)
+                if raw_pid is not None and canon_nat:
+                    pid_to_nationality[pid_stripped] = canon_nat
+                    if norm_pid is not None:
+                        norm_pid_key = str(norm_pid)
+                        if norm_pid_key != pid_stripped:
+                            pid_to_nationality[norm_pid_key] = canon_nat
+                        if pname:
+                            hk = (normalize_search_text(pname), canon_nat)
+                            h_bucket = homonyms_by_norm_nat.get(hk)
+                            if h_bucket is None:
+                                homonyms_by_norm_nat[hk] = {norm_pid_key}
+                            else:
+                                h_bucket.add(norm_pid_key)
+
+            aliases = p.get("Aliases") or p.get("aliases")
+            if aliases:
+                for alias in aliases:
+                    if not alias:
+                        continue
+                    alias_norm = (
+                        alias.lower().strip()
+                        if (type(alias) is str and alias.isascii())
+                        else normalize_verifier_text(alias)
+                    )
+                    if raw_name:
+                        player_set.add(alias_norm)
+                    if p_nat and alias_norm:
+                        pn_bucket = player_nationalities_by_norm.get(alias_norm)
+                        if pn_bucket is None:
+                            player_nationalities_by_norm[alias_norm] = {canon_nat}
+                        else:
+                            pn_bucket.add(canon_nat)
+    finally:
+        if gc_was_enabled:
+            gc.enable()
 
     return MappingProxyType(
         {

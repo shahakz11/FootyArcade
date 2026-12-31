@@ -258,6 +258,15 @@
 
   const honoursShardCache = new Map();
 
+  function focusElementSafely(el) {
+    if (!el || typeof el.focus !== 'function') return;
+    try {
+      el.focus({ preventScroll: true });
+    } catch {
+      el.focus();
+    }
+  }
+
   function formatHonourTags(flags, isEs) {
     const raw = String(flags || '');
     const tags = [];
@@ -356,6 +365,10 @@
       const langAttr =
         typeof tbody.getAttribute === 'function' ? tbody.getAttribute('data-honours-lang') : '';
       const isEs = (langAttr || doc.documentElement?.lang || 'en').toLowerCase().startsWith('es');
+      const statusEl =
+        countEl && typeof countEl.closest === 'function'
+          ? countEl.closest('[role="status"]') || countEl.parentNode || null
+          : countEl?.parentNode || null;
 
       let selectedNation = 'ALL';
       let visibleLimit = pageSize;
@@ -363,6 +376,59 @@
       let shardItems = null;
       let shardHydrated = false;
       let requestSeq = 0;
+      let errorEl = null;
+
+      function setLoadMoreBusy(isBusy) {
+        if (!loadMoreBtn) return;
+        if (isBusy) {
+          if (typeof loadMoreBtn.setAttribute === 'function') {
+            loadMoreBtn.setAttribute('aria-busy', 'true');
+          }
+        } else if (typeof loadMoreBtn.removeAttribute === 'function') {
+          loadMoreBtn.removeAttribute('aria-busy');
+        } else if (typeof loadMoreBtn.setAttribute === 'function') {
+          loadMoreBtn.setAttribute('aria-busy', 'false');
+        }
+      }
+
+      function clearHonoursError() {
+        if (!errorEl) return;
+        errorEl.textContent = '';
+        if (typeof errorEl.remove === 'function') {
+          errorEl.remove();
+          errorEl = null;
+        } else if (statusEl && typeof statusEl.removeChild === 'function') {
+          statusEl.removeChild(errorEl);
+          errorEl = null;
+        }
+      }
+
+      function showHonoursError() {
+        if (!statusEl) return;
+        if (!errorEl) {
+          errorEl = doc.createElement('span');
+          errorEl.setAttribute('data-honours-error', targetId);
+          errorEl.className = 'text-error font-semibold';
+          statusEl.appendChild(errorEl);
+        }
+        errorEl.textContent = isEs
+          ? ' · No se pudieron cargar más filas. Inténtalo de nuevo.'
+          : ' · Could not load more rows. Try again.';
+      }
+
+      function showLoadMoreRetry() {
+        const container = loadMoreWrap || loadMoreBtn;
+        if (loadMoreBtn) {
+          loadMoreBtn.textContent = isEs ? 'Reintentar cargar más' : 'Retry loading more';
+          if (loadMoreBtn.classList) {
+            loadMoreBtn.classList.remove('hidden');
+          }
+        }
+        if (container && container.classList) {
+          container.classList.remove('hidden');
+        }
+        showHonoursError();
+      }
 
       function updateChipButtons(activeBtn) {
         buttons.forEach((b) => {
@@ -380,7 +446,7 @@
         });
       }
 
-      function updateLoadMoreControl(remaining) {
+      function updateLoadMoreControl(remaining, firstAppendedRow) {
         const container = loadMoreWrap || loadMoreBtn;
         if (!loadMoreBtn) return;
         if (remaining > 0) {
@@ -393,6 +459,38 @@
             loadMoreBtn.classList.remove('hidden');
           }
         } else {
+          const activeEl = doc.activeElement;
+          const focusWasInsideLoadMore = Boolean(
+            activeEl &&
+            (activeEl === loadMoreBtn ||
+              activeEl === loadMoreWrap ||
+              (loadMoreWrap &&
+                typeof loadMoreWrap.contains === 'function' &&
+                loadMoreWrap.contains(activeEl)))
+          );
+          if (focusWasInsideLoadMore) {
+            let focusTarget = firstAppendedRow || null;
+            if (focusTarget) {
+              if (typeof focusTarget.setAttribute === 'function') {
+                focusTarget.setAttribute('tabindex', '-1');
+              }
+            } else {
+              const scrollRegion =
+                typeof tbody.closest === 'function'
+                  ? tbody.closest('.fa-scroll-region[tabindex="0"]')
+                  : null;
+              const activeFilterBtn =
+                buttons.find(
+                  (b) =>
+                    typeof b.getAttribute === 'function' &&
+                    b.getAttribute('aria-pressed') === 'true'
+                ) ||
+                buttons[0] ||
+                null;
+              focusTarget = scrollRegion || activeFilterBtn;
+            }
+            focusElementSafely(focusTarget);
+          }
           if (container && container.classList) {
             container.classList.add('hidden');
           }
@@ -434,8 +532,12 @@
 
         const frag =
           typeof doc.createDocumentFragment === 'function' ? doc.createDocumentFragment() : null;
+        let firstAppendedRow = null;
         for (let i = startIdx; i < targetCount; i += 1) {
           const rowEl = createHonoursRowElement(doc, filtered[i], i + 1, isEs);
+          if (appendOnly && firstAppendedRow === null) {
+            firstAppendedRow = rowEl;
+          }
           if (frag) {
             frag.appendChild(rowEl);
           } else {
@@ -454,7 +556,7 @@
         if (totalEl) {
           totalEl.textContent = String(filtered.length);
         }
-        updateLoadMoreControl(Math.max(0, filtered.length - renderedCount));
+        updateLoadMoreControl(Math.max(0, filtered.length - renderedCount), firstAppendedRow);
       }
 
       function ensureShardThen(onReady, onFallback) {
@@ -480,6 +582,8 @@
           const selected = btn.getAttribute('data-filter-nation') || 'ALL';
           selectedNation = selected;
           visibleLimit = pageSize;
+          setLoadMoreBusy(false);
+          clearHonoursError();
           updateChipButtons(btn);
 
           if (!shardUrl) {
@@ -500,15 +604,20 @@
 
       if (loadMoreBtn && shardUrl) {
         loadMoreBtn.addEventListener('click', () => {
-          visibleLimit += pageSize;
+          const nextLimit = visibleLimit + pageSize;
           const canAppend =
             shardHydrated || (selectedNation === 'ALL' && renderedCount === staticRows.length);
+          setLoadMoreBusy(true);
           ensureShardThen(
             (items) => {
+              setLoadMoreBusy(false);
+              clearHonoursError();
+              visibleLimit = nextLimit;
               renderShardWindow(items, { appendOnly: canAppend });
             },
             () => {
-              updateLoadMoreControl(0);
+              setLoadMoreBusy(false);
+              showLoadMoreRetry();
             }
           );
         });
@@ -645,15 +754,6 @@
           pill.textContent = `#${i + 1}`;
         }
         slotsEl.appendChild(pill);
-      }
-    }
-
-    function focusElementSafely(el) {
-      if (!el || typeof el.focus !== 'function') return;
-      try {
-        el.focus({ preventScroll: true });
-      } catch {
-        el.focus();
       }
     }
 

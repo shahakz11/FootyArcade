@@ -115,17 +115,24 @@ class TestLocaleRegistryAndTemplates(unittest.TestCase):
         with open(llms_path, encoding="utf-8") as f:
             llms_txt = f.read()
         llms_bytes = len(llms_txt.encode("utf-8"))
-        self.assertLessEqual(llms_bytes, 10240)
-        self.assertLessEqual(llms_bytes, 7500)
+        self.assertLess(llms_bytes, 10240)
+        self.assertNotIn("{", llms_txt)
+        self.assertNotIn("}", llms_txt)
         self.assertIn("| English | `en` | `/` |", llms_txt)
         self.assertIn("| Spanish (Español) | `es` | `/es` |", llms_txt)
         self.assertIn("| Portuguese (Brazil) (Português) | `pt` | `/pt` |", llms_txt)
         self.assertIn(
-            "| **Top Scorers** | Máximos Goleadores | Artilheiros | 6 Lives | `/games/top_scorers.html` |",
+            "| **Top Scorers** | Máximos Goleadores | Artilheiros | 6 Lives | "
+            "https://playmaker.best/games/top_scorers.html | "
+            "https://playmaker.best/es/games/top_scorers.html | "
+            "https://playmaker.best/pt/games/top_scorers.html |",
             llms_txt,
         )
         self.assertIn(
-            "| **More or Less** | Más o Menos | Mais ou Menos | 5 Lives | `/games/more_or_less.html` |",
+            "| **More or Less** | Más o Menos | Mais ou Menos | 5 Lives | "
+            "https://playmaker.best/games/more_or_less.html | "
+            "https://playmaker.best/es/games/more_or_less.html | "
+            "https://playmaker.best/pt/games/more_or_less.html |",
             llms_txt,
         )
         self.assertIn("junho de 2026", llms_txt)

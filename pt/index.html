@@ -861,15 +861,24 @@
     </footer>
     <script defer src="../games/footy-i18n.pt.min.js?v=216"></script>
     <script type="module" src="../games/footy-shell.min.js?v=216"></script>
-    <script src="../games/footy-lobby.min.js?v=216"></script>
+    <script defer src="../games/footy-lobby.min.js?v=216"></script>
     <script>
-        if (typeof FootyLobby !== 'undefined' && typeof FootyLobby.init === 'function') {
-            FootyLobby.init({
-                lang: 'pt',
-                gamesJsonUrl: '../games.json',
-                accentColor: '#059669'
-            });
-        }
+        (function () {
+            function bootLobby() {
+                if (typeof FootyLobby !== 'undefined' && typeof FootyLobby.init === 'function') {
+                    FootyLobby.init({
+                        lang: 'pt',
+                        gamesJsonUrl: '../games.json',
+                        accentColor: '#059669'
+                    });
+                }
+            }
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', bootLobby, { once: true });
+            } else {
+                bootLobby();
+            }
+        })();
     </script>
 </body>
 </html>

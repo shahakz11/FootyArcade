@@ -958,6 +958,36 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
         # Must not load the shell-only PT i18n bundle on the lobby homepage
         self.assertNotIn("footy-i18n-shell.pt.min.js", pt_html)
 
+        # Must defer footy-lobby.min.js, keep zero synchronous external scripts, and gate init on DOMContentLoaded
+        self.assertRegex(
+            pt_html,
+            r'<script\s+defer\s+src="\.\./games/footy-lobby\.min\.js\?v=\d+"></script>',
+            "pt/index.html must load ../games/footy-lobby.min.js with defer",
+        )
+        external_scripts = re.findall(r"<script\b[^>]*\bsrc\s*=[^>]*>", pt_html, re.IGNORECASE)
+        sync_external_scripts = [
+            tag
+            for tag in external_scripts
+            if not re.search(
+                r'\b(?:defer|async)\b|\btype\s*=\s*["\']module["\']', tag, re.IGNORECASE
+            )
+        ]
+        self.assertEqual(
+            sync_external_scripts,
+            [],
+            f"pt/index.html must have zero synchronous external scripts, found: {sync_external_scripts}",
+        )
+        for guard_marker in (
+            "document.readyState === 'loading'",
+            "DOMContentLoaded",
+            "{ once: true }",
+        ):
+            self.assertIn(
+                guard_marker,
+                pt_html,
+                f"pt/index.html missing DOMContentLoaded bootstrap guard marker: {guard_marker}",
+            )
+
         # Crawlability: <noscript> fallback links for all 12 PT games
         for gid in i18n_pt.PT_PILOT_GAME_IDS:
             self.assertIn(

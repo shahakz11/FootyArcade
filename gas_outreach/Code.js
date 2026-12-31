@@ -128,6 +128,7 @@ const KNOWN_PARKED_DOMAINS = [
   'marcadorint.com',
   'cartolafcdicas.com',
 ];
+const RETIRED_CURATED_DOMAINS = ['breakingthelines.com', 'thesetpieces.com'];
 const KNOWN_HARD_BOUNCED_EMAILS = [
   'show@stak.london',
   'arseblog@arseblog.com',
@@ -288,6 +289,31 @@ const COMPANY_TAGLINE_BUZZWORD_REGEX =
   /\b(?:news|scores|results|fixtures|transfers|live|breaking|official|opinion|betting|odds|watch|stream|streaming|noticias|resultados|directo|fichajes|en\s+vivo|apuestas)\b/gi;
 
 /**
+ * Returns true if domain matches a known parked domain or retired dead curated domain.
+ */
+function isKnownParkedOrRetiredDomain_(domain) {
+  const normalized = String(domain || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^www\./i, '')
+    .replace(/\.+$/, '');
+  if (!normalized) return false;
+  for (let i = 0; i < KNOWN_PARKED_DOMAINS.length; i++) {
+    const parked = KNOWN_PARKED_DOMAINS[i];
+    if (normalized === parked || normalized.endsWith('.' + parked)) {
+      return true;
+    }
+  }
+  for (let i = 0; i < RETIRED_CURATED_DOMAINS.length; i++) {
+    const retired = RETIRED_CURATED_DOMAINS[i];
+    if (normalized === retired || normalized.endsWith('.' + retired)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Returns true if domain matches a blocked direct football trivia competitor or governing union.
  */
 function isBlockedProspectDomain(domain) {
@@ -356,6 +382,30 @@ function hasStaleOutreachHubCopy_(subject, body) {
     STALE_OUTREACH_HUB_COPY_REGEX.test(String(subject || '')) ||
     STALE_OUTREACH_HUB_COPY_REGEX.test(String(body || ''))
   );
+}
+
+const PLAYMAKER_URL_IN_TEXT_REGEX = /https?:\/\/(?:www\.)?playmaker\.best[^\s"'<>)]*/gi;
+const LEGACY_UTM_MEDIUM_PARAM_REGEX = /([?&])utm_medium=outreach_email(?=[&#.,;)]|$)/gi;
+
+function hasLegacyOutreachUtmMedium_(body) {
+  const text = String(body || '');
+  const urls = text.match(PLAYMAKER_URL_IN_TEXT_REGEX);
+  if (!urls) return false;
+  for (let i = 0; i < urls.length; i++) {
+    LEGACY_UTM_MEDIUM_PARAM_REGEX.lastIndex = 0;
+    if (LEGACY_UTM_MEDIUM_PARAM_REGEX.test(urls[i])) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function rewriteLegacyOutreachUtmMedium_(body) {
+  const text = String(body || '');
+  return text.replace(PLAYMAKER_URL_IN_TEXT_REGEX, (url) => {
+    LEGACY_UTM_MEDIUM_PARAM_REGEX.lastIndex = 0;
+    return url.replace(LEGACY_UTM_MEDIUM_PARAM_REGEX, '$1utm_medium=' + OUTREACH_UTM_MEDIUM);
+  });
 }
 
 /**
@@ -1192,14 +1242,25 @@ function rowMatchesDomain(row, targetDomain) {
 }
 
 /**
- * Scans both Spanish and English outreach tabs for an existing match on targetDomain.
+ * Scans all outreach tabs for an existing match on targetDomain.
+ * When a lock-scoped `prospectSnapshot` is provided, reuses its cached rows
+ * instead of re-reading each tab via SpreadsheetApp.
  */
-function isDomainDuplicateAcrossTabs(ss, targetDomain) {
+function isDomainDuplicateAcrossTabs(ss, targetDomain, prospectSnapshot) {
   const tabs = ALL_OUTREACH_TABS;
+  const useSnapshot = isOutreachProspectSnapshot_(prospectSnapshot);
   for (let t = 0; t < tabs.length; t++) {
-    const tabSheet = ss.getSheetByName(tabs[t]);
-    if (!tabSheet) continue;
-    const data = tabSheet.getDataRange().getValues();
+    const tabName = tabs[t];
+    let data;
+    if (useSnapshot) {
+      const tabEntry = prospectSnapshot.tabs[tabName];
+      if (!tabEntry || !Array.isArray(tabEntry.rows)) continue;
+      data = tabEntry.rows;
+    } else {
+      const tabSheet = ss.getSheetByName(tabName);
+      if (!tabSheet) continue;
+      data = tabSheet.getDataRange().getValues();
+    }
     for (let r = 1; r < data.length; r++) {
       if (rowMatchesDomain(data[r], targetDomain)) {
         return true;
@@ -3627,6 +3688,240 @@ const PORTUGUESE_LEADS = [
     subject: 'Desafios diários da Seleção Brasileira e futebol mundial para o 365Scores Brasil',
     body: 'Olá equipe do 365Scores Brasil,\n\nO 365Scores Brasil conecta milhões de torcedores a placares ao vivo, estatísticas e notícias do futebol nacional e internacional. Criamos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026.\n\nSem esforço técnico, sua equipe editorial pode compartilhar o Hub da Seleção Brasileira — com Player Chain (Corrente de Jogadores), 16 Hubs de Seleções, 10 Hubs de Liga (incluindo Brasileirão e Copa Libertadores), 3 Hubs de Premiações, 40 Hubs de Clubes e Arquivo de 7 Dias:\nhttps://playmaker.best/pt/selecoes/brasil/?utm_source=365scores_brasil&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=nation_brasil\n\nMais detalhes sobre o projeto em português: https://playmaker.best/pt/about.html?utm_source=365scores_brasil&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nPodemos conversar brevemente sobre destacar um desafio diário para a audiência brasileira?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
   },
+  {
+    status: 'READY',
+    company: 'Placar',
+    category: 'Revista & Portal Esportivo (Brasil)',
+    email: 'comercial@placar.com.br',
+    fallbackChannel: 'Web Contato',
+    fallbackUrl: 'https://placar.com.br/fale-conosco/',
+    subject: 'Desafios diários do Brasileirão e história do futebol para os leitores da Placar',
+    body: 'Olá equipe da Placar,\n\nA Placar construiu uma das maiores tradições do jornalismo e da memória do futebol brasileiro. Criamos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026 que se renova às 00:00 UTC sem cadastro.\n\nSem esforço técnico, sua redação pode destacar o nosso Hub do Brasileirão — com Top Scorers (Artilheiros), Player Chain, 10 Hubs de Liga, 40 Hubs de Clubes, 16 Hubs de Seleções, Ligas Privadas de Amigos (?league=CODE) e Arquivo de 7 Dias:\nhttps://playmaker.best/pt/ligas/brasileirao/?utm_source=placar&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=league_brasileirao\n\nMais detalhes sobre o Playmaker em português: https://playmaker.best/pt/about.html?utm_source=placar&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nVocês teriam 5 minutos nesta semana para avaliarmos um link diário para a audiência da Placar?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
+  },
+  {
+    status: 'READY',
+    company: 'Meu Timão',
+    category: 'Mídia de Clube (Corinthians / Brasil)',
+    email: 'contato@meutimao.com.br',
+    fallbackChannel: 'Web Contato',
+    fallbackUrl: 'https://www.meutimao.com.br/contato/',
+    subject: 'Desafios diários do Brasileirão e futebol brasileiro para a Fiel no Meu Timão',
+    body: 'Olá equipe do Meu Timão,\n\nO Meu Timão reúne diariamente uma das comunidades de torcedores mais engajadas do Brasil. Criamos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026 e resultados compartilháveis sem spoilers.\n\nSem esforço de engenharia, vocês podem linkar o nosso Hub do Brasileirão em matérias, fóruns ou redes — reunindo Teammates (Companheiros), Lin\'em Up (Escalação), Passa e Joga (2 jogadores), Ligas Privadas de Amigos (?league=CODE) e Arquivo de 7 Dias:\nhttps://playmaker.best/pt/ligas/brasileirao/?utm_source=meu_timao&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=league_brasileirao\n\nMais detalhes sobre o Playmaker em português: https://playmaker.best/pt/about.html?utm_source=meu_timao&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nPodemos conversar rapidamente sobre destacar um desafio diário para os leitores do Meu Timão?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
+  },
+  {
+    status: 'READY',
+    company: 'Rádio Itatiaia Esportes',
+    category: 'Mídia Esportiva & Rádio (Brasil)',
+    email: 'esportes@itatiaia.com.br',
+    fallbackChannel: 'Web Contato',
+    fallbackUrl: 'https://www.itatiaia.com.br/contato/',
+    subject: '12 desafios diários de futebol e Libertadores prontos para o público da Itatiaia',
+    body: 'Olá equipe de Esportes da Rádio Itatiaia,\n\nA Itatiaia é referência nacional na cobertura diária do futebol mineiro, do Brasileirão e da Copa Libertadores. Criamos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026.\n\nSua redação pode compartilhar direto o Hub da Copa Libertadores — com Top Transfers, Player Chain, 10 Hubs de Liga, 40 Hubs de Clubes, 16 Hubs de Seleções, Ligas Privadas de Amigos (?league=CODE) e Arquivo de 7 Dias:\nhttps://playmaker.best/pt/ligas/copa-libertadores/?utm_source=radio_itatiaia_esportes&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=league_libertadores\n\nMais detalhes sobre o Playmaker em português: https://playmaker.best/pt/about.html?utm_source=radio_itatiaia_esportes&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nTeriam 5 minutos para conversarmos sobre incluir um desafio diário no portal ou nas redes da Itatiaia?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
+  },
+  {
+    status: 'READY',
+    company: 'Torcedores.com',
+    category: 'Portal Esportivo (Brasil)',
+    email: 'redacao@torcedores.com',
+    fallbackChannel: 'Web Contato',
+    fallbackUrl: 'https://www.torcedores.com/contato',
+    subject: 'Jogos diários de futebol em português prontos para linkar no Torcedores.com',
+    body: 'Olá equipe do Torcedores.com,\n\nO Torcedores.com conecta milhões de fãs brasileiros às principais histórias do futebol nacional e internacional todos os dias. Criamos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026.\n\nSem esforço técnico, sua equipe editorial pode linkar o nosso Hub da Seleção Brasileira — com 12 desafios diários, 16 Hubs de Seleções, 10 Hubs de Liga, 40 Hubs de Clubes, Raridade de Escolha ao Vivo e Arquivo de 7 Dias:\nhttps://playmaker.best/pt/selecoes/brasil/?utm_source=torcedores_com&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=nation_brasil\n\nMais detalhes sobre o Playmaker em português: https://playmaker.best/pt/about.html?utm_source=torcedores_com&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nPodemos agendar 5 minutos nesta semana para testar uma parceria editorial com o Torcedores.com?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
+  },
+  {
+    status: 'READY',
+    company: 'A Bola',
+    category: 'Mídia Esportiva (Portugal)',
+    email: 'redacao@abola.pt',
+    fallbackChannel: 'Web Contato',
+    fallbackUrl: 'https://www.abola.pt/ficha-tecnica',
+    subject: '12 desafios diários de futebol em português e Hub de Portugal prontos para A Bola',
+    body: 'Olá equipa d\'A Bola,\n\nA Bola é uma referência histórica do jornalismo desportivo em Portugal e no mundo lusófono. Criámos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026 que se renova às 00:00 UTC sem registo.\n\nSem qualquer esforço técnico, a redação pode partilhar o nosso Hub da Seleção Portuguesa — complementado pelos Hubs de Benfica, FC Porto, Sporting CP, Champions League, Ligas Privadas de Amigos (?league=CODE) e Arquivo de 7 Dias:\nhttps://playmaker.best/pt/selecoes/portugal/?utm_source=a_bola&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=nation_portugal\n\nMais detalhes sobre o Playmaker em português: https://playmaker.best/pt/about.html?utm_source=a_bola&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nTeriam 5 minutos esta semana para conversarmos sobre destacar um desafio diário para os leitores d\'A Bola?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
+  },
+  {
+    status: 'READY',
+    company: 'Record',
+    category: 'Mídia Esportiva (Portugal)',
+    email: 'leitor@record.pt',
+    fallbackChannel: 'Web Contato',
+    fallbackUrl: 'https://www.record.pt/ficha-tecnica',
+    subject: 'Desafios diários de futebol e Hub do Benfica em português para os leitores do Record',
+    body: 'Olá equipa do Record,\n\nO Record acompanha ao minuto o futebol português, a Primeira Liga e as competições europeias. Criámos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026.\n\nA vossa redação pode linkar diretamente o Hub dedicado do Benfica (junto aos Hubs de FC Porto, Sporting CP e Seleção Portuguesa), com Passa e Joga (2 jogadores), Ligas Privadas de Amigos (?league=CODE) e Arquivo de 7 Dias:\nhttps://playmaker.best/pt/clubes/benfica/?utm_source=record&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=club_benfica\n\nMais detalhes sobre o Playmaker em português: https://playmaker.best/pt/about.html?utm_source=record&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nPodemos conversar brevemente sobre incluir um desafio diário nas newsletters ou secção de jogos do Record?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
+  },
+  {
+    status: 'READY',
+    company: 'O Jogo',
+    category: 'Mídia Esportiva (Portugal)',
+    email: 'redacao@ojogo.pt',
+    fallbackChannel: 'X/Twitter',
+    fallbackUrl: 'https://x.com/ojogo',
+    subject: 'Jogos diários de futebol e Hub do FC Porto em português prontos para O Jogo',
+    body: 'Olá equipa d\'O Jogo,\n\nO Jogo é leitura obrigatória para os adeptos que acompanham diariamente o futebol português e europeu. Criámos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026.\n\nSem esforço de engenharia, podem partilhar o nosso Hub do FC Porto — parte de 40 Hubs de Clubes, 16 Hubs de Seleções (incluindo Portugal), 10 Hubs de Liga, Ligas Privadas de Amigos (?league=CODE) e Arquivo de 7 Dias:\nhttps://playmaker.best/pt/clubes/porto/?utm_source=o_jogo&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=club_porto\n\nMais detalhes sobre o Playmaker em português: https://playmaker.best/pt/about.html?utm_source=o_jogo&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nTeriam 5 minutos para avaliarmos um link diário para os leitores d\'O Jogo?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
+  },
+  {
+    status: 'READY',
+    company: 'Zerozero',
+    category: 'Estatísticas & Mídia Esportiva (Portugal)',
+    email: 'geral@zerozero.pt',
+    fallbackChannel: 'Web Contato',
+    fallbackUrl: 'https://www.zerozero.pt/contact.php',
+    subject: 'Desafios diários de estatísticas e Hub do Sporting CP prontos para o Zerozero',
+    body: 'Olá equipa do Zerozero,\n\nO Zerozero é a enciclopédia de estatísticas, plantéis e história do futebol mais consultada em Portugal. Criámos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026.\n\nOs vossos utilizadores podem testar conhecimentos no nosso Hub do Sporting CP — além dos Hubs de Benfica, FC Porto, Seleção Portuguesa, Top Scorers, Player Chain e Arquivo de 7 Dias:\nhttps://playmaker.best/pt/clubes/sporting-cp/?utm_source=zerozero&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=club_sporting_cp\n\nMais detalhes sobre o Playmaker em português: https://playmaker.best/pt/about.html?utm_source=zerozero&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nPodemos agendar uma conversa rápida de 10 minutos com a equipa editorial ou de produto do Zerozero?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
+  },
+  {
+    status: 'READY',
+    company: 'Notícias ao Minuto Desporto',
+    category: 'Portal Esportivo (Portugal)',
+    email: 'press@noticiasaominuto.com',
+    fallbackChannel: 'Web Contato',
+    fallbackUrl: 'https://www.noticiasaominuto.com/contactos',
+    subject:
+      '12 jogos diários de futebol em português para a secção Desporto do Notícias ao Minuto',
+    body: 'Olá equipa de Desporto do Notícias ao Minuto,\n\nO Notícias ao Minuto Desporto chega diariamente a milhões de leitores em Portugal interessados no futebol nacional e internacional. Criámos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026.\n\nSem desenvolvimento técnico, podem linkar o nosso Hub da Seleção Portuguesa — reunindo 12 jogos diários, Hubs de Benfica, FC Porto e Sporting CP, Ligas Privadas de Amigos (?league=CODE) e Arquivo de 7 Dias:\nhttps://playmaker.best/pt/selecoes/portugal/?utm_source=noticias_ao_minuto_desporto&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=nation_portugal\n\nMais detalhes sobre o Playmaker em português: https://playmaker.best/pt/about.html?utm_source=noticias_ao_minuto_desporto&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nTeriam 5 minutos esta semana para conversarmos sobre destacar o Playmaker na secção de Desporto?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
+  },
+  {
+    status: 'READY',
+    company: 'Rádio Renascença Bola Branca',
+    category: 'Rádio & Mídia Esportiva (Portugal)',
+    email: 'mail@rr.pt',
+    fallbackChannel: 'Web Contato',
+    fallbackUrl: 'https://rr.pt/contactos',
+    subject:
+      'Desafios diários da Champions League e futebol português para os ouvintes da Bola Branca',
+    body: 'Olá equipa da Bola Branca na Rádio Renascença,\n\nA Bola Branca é uma das vozes mais respeitadas do futebol português em rádio e digital. Criámos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026.\n\nOs vossos ouvintes e leitores podem jogar diariamente no nosso Hub da Champions League — junto aos Hubs de Portugal, Benfica, FC Porto, Sporting CP, Ligas Privadas de Amigos (?league=CODE) e Arquivo de 7 Dias:\nhttps://playmaker.best/pt/ligas/champions-league/?utm_source=radio_renascenca_bola_branca&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=league_champions\n\nMais detalhes sobre o Playmaker em português: https://playmaker.best/pt/about.html?utm_source=radio_renascenca_bola_branca&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nPodemos conversar brevemente sobre partilhar um desafio diário com a comunidade da Bola Branca?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
+  },
+  {
+    status: 'READY',
+    company: 'Cartola FC Mix',
+    category: 'Fantasy & Cartola FC (Brasil)',
+    email: 'socio@cartolafcmix.com',
+    fallbackChannel: 'Web Contato',
+    fallbackUrl: 'https://cartolafcmix.com/contato/',
+    subject: 'Desafios diários do Brasileirão para a comunidade de cartoleiros do Cartola FC Mix',
+    body: 'Olá equipe do Cartola FC Mix,\n\nO Cartola FC Mix ajuda milhares de cartoleiros a escalar seus times e acompanhar estatísticas do Brasileirão toda rodada. Criamos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026.\n\nEntre uma rodada e outra do fantasy, sua comunidade pode competir em Ligas Privadas de Amigos (?league=CODE) no nosso Hub do Brasileirão — com Lin\'em Up (Escalação), Top Scorers, Raridade de Escolha ao Vivo e Arquivo de 7 Dias:\nhttps://playmaker.best/pt/ligas/brasileirao/?utm_source=cartola_fc_mix&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=league_brasileirao\n\nMais detalhes sobre o Playmaker em português: https://playmaker.best/pt/about.html?utm_source=cartola_fc_mix&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nTopam testar uma liga diária para os cartoleiros do Cartola FC Mix nesta rodada?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
+  },
+  {
+    status: 'READY',
+    company: 'Cartola FC Brasil',
+    category: 'Fantasy & Cartola FC (Brasil)',
+    email: 'contato@cartolafcbrasil.com.br',
+    fallbackChannel: 'Web Contato',
+    fallbackUrl: 'https://www.cartolafcbrasil.com.br/contato',
+    subject: "Desafio diário de escalação (Lin'em Up) para os cartoleiros do Cartola FC Brasil",
+    body: 'Olá equipe do Cartola FC Brasil,\n\nO Cartola FC Brasil é ponto de encontro de fãs de fantasy football que acompanham cada scout e escalação do Brasileirão. Criamos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026.\n\nSeus leitores podem entrar direto no nosso jogo diário Lin\'em Up (Escalação) e criar Ligas Privadas de Amigos (?league=CODE) entre as rodadas do Cartola, com Passa e Joga e Arquivo de 7 Dias:\nhttps://playmaker.best/pt/games/linem_up.html?utm_source=cartola_fc_brasil&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=game_linem_up\n\nMais detalhes sobre o Playmaker em português: https://playmaker.best/pt/about.html?utm_source=cartola_fc_brasil&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nPodemos conversar 5 minutos sobre destacar o desafio diário de escalação para a sua comunidade?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
+  },
+  {
+    status: 'READY',
+    company: 'RealFevr',
+    category: 'Fantasy Futebol (Portugal)',
+    email: 'contact@realfevr.com',
+    fallbackChannel: 'Web Contato',
+    fallbackUrl: 'https://www.realfevr.com/contact',
+    subject: 'Desafios diários de futebol em português para a comunidade fantasy da RealFevr',
+    body: 'Olá equipa da RealFevr,\n\nA RealFevr construiu uma das maiores comunidades de fantasy football em Portugal e no mercado lusófono. Criámos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026.\n\nEntre jornadas de fantasy, os vossos jogadores podem competir em Ligas Privadas de Amigos (?league=CODE) no nosso Hub da Champions League — com Top Transfers, Top Scorers, Hubs de clubes portugueses e Arquivo de 7 Dias:\nhttps://playmaker.best/pt/ligas/champions-league/?utm_source=realfevr&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=league_champions\n\nMais detalhes sobre o Playmaker em português: https://playmaker.best/pt/about.html?utm_source=realfevr&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nTeriam 5 minutos para explorarmos uma parceria de conteúdo ou desafio diário para a comunidade RealFevr?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
+  },
+  {
+    status: 'READY',
+    company: 'Footure',
+    category: 'Podcast & Análise Tática de Futebol (Brasil)',
+    email: 'contato@footure.com.br',
+    fallbackChannel: 'Web Contato',
+    fallbackUrl: 'https://footure.com.br/contato/',
+    subject: 'Desafio diário Player Chain para a comunidade de análise e podcasts do Footure',
+    body: 'Olá equipe do Footure,\n\nO Footure é referência no Brasil em análise tática, dados e podcasts profundos sobre futebol nacional e europeu. Criamos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026.\n\nO jogo diário Player Chain (Corrente de Jogadores) combina perfeitamente com a audiência analítica do Footure — com Passa e Joga (2 jogadores), Ligas Privadas de Amigos (?league=CODE) e Arquivo de 7 Dias:\nhttps://playmaker.best/pt/games/player_chain.html?utm_source=footure&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=game_player_chain\n\nMais detalhes sobre o Playmaker em português: https://playmaker.best/pt/about.html?utm_source=footure&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nTopam testar um quadro rápido ou liga da comunidade com os ouvintes do Footure?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
+  },
+  {
+    status: 'READY',
+    company: 'B9 Podcasts',
+    category: 'Rede de Podcasts & Cultura Esportiva (Brasil)',
+    email: 'parcerias@b9.com.br',
+    fallbackChannel: 'Web Contato',
+    fallbackUrl: 'https://www.b9.com.br/contato/',
+    subject: '12 jogos diários de futebol em português para podcasts e newsletters da rede B9',
+    body: 'Olá equipe de parcerias da B9,\n\nA B9 produz alguns dos podcasts e conteúdos digitais mais influentes do Brasil. Criamos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026 que se renova às 00:00 UTC sem cadastro.\n\nSeus programas e newsletters podem linkar o nosso Hub da Copa do Mundo e Futebol Internacional — com 12 desafios diários, Ligas Privadas de Amigos (?league=CODE), Passa e Joga e Arquivo de 7 Dias:\nhttps://playmaker.best/pt/ligas/copa-do-mundo/?utm_source=b9_podcasts&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=league_copa_do_mundo\n\nMais detalhes sobre o Playmaker em português: https://playmaker.best/pt/about.html?utm_source=b9_podcasts&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nPodemos conversar 5 minutos sobre uma colaboração editorial ou desafio para os ouvintes da B9?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
+  },
+  {
+    status: 'READY',
+    company: 'Charla Podcast',
+    category: 'Podcast & YouTube de Futebol (Brasil)',
+    email: 'contato@charlapodcast.com.br',
+    fallbackChannel: 'YouTube',
+    fallbackUrl: 'https://www.youtube.com/@CharlaPodcast',
+    subject: 'Desafio diário de futebol ao vivo para testar com convidados no Charla Podcast',
+    body: 'Olá equipe do Charla Podcast,\n\nO Charla Podcast se tornou a maior mesa-redonda de histórias e resenhas do futebol brasileiro no YouTube e em áudio. Criamos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026.\n\nCom o modo Passa e Joga (2 jogadores) e o nosso Hub do Brasileirão, vocês podem desafiar convidados ao vivo em 60 segundos e abrir Ligas Privadas de Amigos (?league=CODE) para o chat:\nhttps://playmaker.best/pt/ligas/brasileirao/?utm_source=charla_podcast&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=league_brasileirao\n\nMais detalhes sobre o Playmaker em português: https://playmaker.best/pt/about.html?utm_source=charla_podcast&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nTopam testar um desafio rápido de futebol em um próximo episódio do Charla?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
+  },
+  {
+    status: 'READY',
+    company: 'Oficina do Podcast',
+    category: 'Rede de Podcasts de Futebol (Portugal)',
+    email: 'contato@oficinadopodcast.com',
+    fallbackChannel: 'Apple Podcasts',
+    fallbackUrl:
+      'https://podcasts.apple.com/pt/podcast/matraquilhos-um-podcast-de-futebol/id1341480680',
+    subject: 'Desafios diários de futebol em português para os ouvintes da Oficina do Podcast',
+    body: 'Olá equipa da Oficina do Podcast,\n\nA Oficina do Podcast reúne programas de referência em Portugal, incluindo o podcast de futebol Matraquilhos. Criámos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026.\n\nOs vossos ouvintes podem competir todas as semanas em Ligas Privadas de Amigos (?league=CODE) no nosso Hub da Seleção Portuguesa — com Hubs de Benfica, FC Porto, Sporting CP e Arquivo de 7 Dias:\nhttps://playmaker.best/pt/selecoes/portugal/?utm_source=oficina_do_podcast&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=nation_portugal\n\nMais detalhes sobre o Playmaker em português: https://playmaker.best/pt/about.html?utm_source=oficina_do_podcast&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nTeriam 5 minutos para conversarmos sobre lançar um desafio diário para a comunidade dos vossos podcasts?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
+  },
+  {
+    status: 'READY',
+    company: 'Desimpedidos',
+    category: 'Criador YouTube & Entretenimento de Futebol (Brasil)',
+    email: 'comercial@desimpedidos.com.br',
+    fallbackChannel: 'YouTube',
+    fallbackUrl: 'https://www.youtube.com/@desimpedidos',
+    subject: 'Desafio diário Teammates (2 jogadores) pronto para quadros do Desimpedidos',
+    body: 'Olá equipe do Desimpedidos,\n\nO Desimpedidos é referência absoluta em entretenimento, desafios e cultura de futebol no YouTube brasileiro. Criamos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026.\n\nO nosso modo Passa e Joga (2 jogadores) no desafio diário Teammates (Companheiros) foi feito para duelos rápidos em vídeo ou live — além de Ligas Privadas de Amigos (?league=CODE) para os inscritos:\nhttps://playmaker.best/pt/games/teammates.html?utm_source=desimpedidos&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=game_teammates\n\nMais detalhes sobre o Playmaker em português: https://playmaker.best/pt/about.html?utm_source=desimpedidos&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nTopam testar um duelo rápido do Playmaker em um quadro ou live do Desimpedidos?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
+  },
+  {
+    status: 'READY',
+    company: 'Canal GOAT',
+    category: 'Criador YouTube & Transmissões de Futebol (Brasil)',
+    email: 'contato@canalgoat.com.br',
+    fallbackChannel: 'YouTube',
+    fallbackUrl: 'https://www.youtube.com/@canalgoatbr',
+    subject: 'Desafios diários de futebol e Libertadores para o pré-jogo no Canal GOAT',
+    body: 'Olá equipe do Canal GOAT,\n\nO Canal GOAT transformou o jeito de assistir e debater futebol ao vivo no YouTube brasileiro. Criamos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026.\n\nNo pré-jogo ou intervalo das transmissões, sua audiência pode jogar direto no nosso Hub da Copa Libertadores e competir em Ligas Privadas de Amigos (?league=CODE) com Arquivo de 7 Dias:\nhttps://playmaker.best/pt/ligas/copa-libertadores/?utm_source=canal_goat&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=league_libertadores\n\nMais detalhes sobre o Playmaker em português: https://playmaker.best/pt/about.html?utm_source=canal_goat&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nPodemos conversar 5 minutos sobre um desafio interativo para a comunidade do Canal GOAT?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
+  },
+  {
+    status: 'READY',
+    company: 'Flow Sport Club',
+    category: 'Criador YouTube & Podcast de Futebol (Brasil)',
+    email: 'comercial@flowsportclub.com.br',
+    fallbackChannel: 'YouTube',
+    fallbackUrl: 'https://www.youtube.com/@FlowSportClub',
+    subject: 'Desafio diário Top Transfers para duelos ao vivo no Flow Sport Club',
+    body: 'Olá equipe do Flow Sport Club,\n\nO Flow Sport Club conecta milhões de torcedores com resenhas diárias sobre mercado da bola, Brasileirão e futebol internacional. Criamos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026.\n\nO jogo diário Top Transfers (Maiores Transferências) rende ótimos duelos no modo Passa e Joga (2 jogadores) e permite criar Ligas Privadas de Amigos (?league=CODE) com o chat ao vivo:\nhttps://playmaker.best/pt/games/top_transfers.html?utm_source=flow_sport_club&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=game_top_transfers\n\nMais detalhes sobre o Playmaker em português: https://playmaker.best/pt/about.html?utm_source=flow_sport_club&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nTopam experimentar um desafio diário ao vivo com a bancada e os convidados do Flow Sport Club?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
+  },
+  {
+    status: 'READY',
+    company: 'Quizur Futebol',
+    category: 'Diretório de Quiz & Trivia de Futebol (Brasil)',
+    email: 'contato@quizur.com',
+    fallbackChannel: 'Web Contato',
+    fallbackUrl: 'https://pt.quizur.com/contato',
+    subject: 'Arcade gratuito de 12 jogos diários de trivia de futebol em português para o Quizur',
+    body: 'Olá equipe do Quizur,\n\nO Quizur é uma das maiores plataformas de quizzes e trivia em português, com milhares de fãs apaixonados por testes de futebol. Criamos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026.\n\nNosso desafio diário Passport FC (identifique o jogador pela carreira de clubes e seleções) se renova às 00:00 UTC sem cadastro, com 10 Hubs de Liga, 40 Hubs de Clubes e Arquivo de 7 Dias:\nhttps://playmaker.best/pt/games/passport_fc.html?utm_source=quizur_futebol&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=game_passport_fc\n\nMais detalhes sobre o Playmaker em português: https://playmaker.best/pt/about.html?utm_source=quizur_futebol&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nPodemos conversar sobre incluir o Playmaker como recomendação diária para a audiência de futebol do Quizur?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
+  },
+  {
+    status: 'READY',
+    company: 'Jogos 360 Futebol',
+    category: 'Diretório de Jogos de Futebol (Brasil)',
+    email: 'contato@jogos360.com.br',
+    fallbackChannel: 'Web Diretório',
+    fallbackUrl: 'https://www.jogos360.com.br/futebol/',
+    subject:
+      '12 jogos diários de futebol gratuitos no navegador para a categoria Futebol do Jogos 360',
+    body: 'Olá equipe do Jogos 360,\n\nO Jogos 360 é um dos diretórios de jogos gratuitos no navegador mais visitados do Brasil, com uma categoria muito forte de futebol. Criamos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026.\n\nSem cadastro e pronto para mobile ou desktop, o desafio diário Club Connect (Conexão de Clubes) renova todo dia às 00:00 UTC com Arquivo de 7 Dias e Ligas Privadas de Amigos (?league=CODE):\nhttps://playmaker.best/pt/games/club_connect.html?utm_source=jogos_360_futebol&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=game_club_connect\n\nMais detalhes sobre o Playmaker em português: https://playmaker.best/pt/about.html?utm_source=jogos_360_futebol&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nVocês aceitam submissões editoriais para listar o Playmaker na seção de jogos de futebol do Jogos 360?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
+  },
+  {
+    status: 'READY',
+    company: 'Click Jogos Futebol',
+    category: 'Diretório de Jogos Diários de Futebol (Brasil)',
+    email: 'contato@clickjogos.com.br',
+    fallbackChannel: 'Web Diretório',
+    fallbackUrl: 'https://www.clickjogos.com.br/jogos-de-futebol',
+    subject: 'Arcade de 12 jogos diários de futebol em português para o Click Jogos',
+    body: 'Olá equipe do Click Jogos,\n\nO Click Jogos é um clássico entre os portais de jogos gratuitos no navegador no Brasil, reunindo milhares de jogadores na seção de futebol. Criamos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026.\n\nO desafio diário More or Less (Mais ou Menos) e mais 11 jogos de futebol rodam direto no navegador sem login, renovam às 00:00 UTC e incluem Arquivo de 7 Dias:\nhttps://playmaker.best/pt/games/more_or_less.html?utm_source=click_jogos_futebol&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=game_more_or_less\n\nMais detalhes sobre o Playmaker em português: https://playmaker.best/pt/about.html?utm_source=click_jogos_futebol&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nPodemos conversar brevemente sobre listar o Playmaker na categoria de jogos de futebol do Click Jogos?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
+  },
 ];
 
 function onOpen() {
@@ -4790,7 +5085,7 @@ function prospectAndAddDomain(rawDomain, langOrIsSpanish, startTimeMs) {
   const lang = resolveOutreachLanguage_(langOrIsSpanish);
   const domain = validateAndNormalizeDomain(rawDomain);
 
-  if (KNOWN_PARKED_DOMAINS.indexOf(domain) !== -1) {
+  if (isKnownParkedOrRetiredDomain_(domain)) {
     return { success: false, parked: true, domain: domain };
   }
   if (isBlockedProspectDomain(domain)) {
@@ -4977,12 +5272,13 @@ function prospectAndAddDomain(rawDomain, langOrIsSpanish, startTimeMs) {
       ' — Sin email público detectado. Requiere contacto manual (Fallback Channel)';
 
   return withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'prospect domain write', () => {
+    const prospectSnapshot = loadOutreachProspectSnapshot_(ss);
     const checkWriteConflicts = () => {
       // Re-check duplicates inside the lock to prevent concurrent duplicate appends
-      if (isDomainDuplicateAcrossTabs(ss, domain)) {
+      if (isDomainDuplicateAcrossTabs(ss, domain, prospectSnapshot)) {
         return { success: false, duplicate: true, domain: domain };
       }
-      const suppressedRecipients = buildSuppressedRecipientsMap(ss);
+      const suppressedRecipients = buildSuppressedRecipientsMap(ss, prospectSnapshot);
       if (
         findSuppressionMatch_(suppressedRecipients, {
           email: primaryEmail,
@@ -4993,7 +5289,7 @@ function prospectAndAddDomain(rawDomain, langOrIsSpanish, startTimeMs) {
         return { success: false, suppressed: true, email: primaryEmail, domain: domain };
       }
       if (primaryEmail) {
-        const existingSnapshot = listExistingDomainsAndEmails(ss);
+        const existingSnapshot = listExistingDomainsAndEmails(ss, prospectSnapshot);
         if (existingSnapshot.emails.indexOf(primaryEmail) !== -1) {
           return { success: false, duplicate: true, email: primaryEmail, domain: domain };
         }
@@ -5006,7 +5302,9 @@ function prospectAndAddDomain(rawDomain, langOrIsSpanish, startTimeMs) {
       return conflictBeforeSetup;
     }
 
-    let sheet = ss.getSheetByName(tabName);
+    let targetTabEntry = prospectSnapshot.tabs[tabName] || null;
+    let sheet = targetTabEntry ? targetTabEntry.sheet : ss.getSheetByName(tabName);
+    let targetTabCreated = false;
     if (!sheet) {
       if (lang === 'pt')
         setupSheetTab(OUTREACH_TAB_PT, PORTUGUESE_LEADS, { suppressAlert: true, skipFlush: true });
@@ -5014,15 +5312,24 @@ function prospectAndAddDomain(rawDomain, langOrIsSpanish, startTimeMs) {
         setupSheetTab(OUTREACH_TAB_ES, SPANISH_LEADS, { suppressAlert: true, skipFlush: true });
       else setupSheetTab(OUTREACH_TAB_EN, ENGLISH_LEADS, { suppressAlert: true, skipFlush: true });
       sheet = ss.getSheetByName(tabName);
+      targetTabCreated = true;
+      targetTabEntry = refreshOutreachProspectSnapshotTab_(prospectSnapshot, tabName, sheet);
       const conflictAfterSetup = checkWriteConflicts();
       if (conflictAfterSetup) {
         return conflictAfterSetup;
       }
     }
 
-    migrateAndEnsureFollowUpHeaders_(sheet);
-    const headerToCol = readSheetHeaderIndexMap_(sheet);
-    const rowWidth = Math.max(getSheetLastColumnSafe_(sheet), HEADERS.length);
+    let headerToCol;
+    let rowWidth;
+    if (!targetTabCreated && hasCompleteOutreachHeaders_(targetTabEntry)) {
+      headerToCol = targetTabEntry.headerToCol;
+      rowWidth = Math.max(targetTabEntry.rowWidth, HEADERS.length);
+    } else {
+      migrateAndEnsureFollowUpHeaders_(sheet);
+      headerToCol = readSheetHeaderIndexMap_(sheet);
+      rowWidth = Math.max(getSheetLastColumnSafe_(sheet), HEADERS.length);
+    }
     const rowToAppend = buildOutreachRowFromHeaderMap_(
       headerToCol,
       {
@@ -5083,6 +5390,111 @@ function getRandomSendDelayMs() {
   return (
     MIN_SEND_DELAY_MS + Math.floor(Math.random() * (MAX_SEND_DELAY_MS - MIN_SEND_DELAY_MS + 1))
   );
+}
+
+/**
+ * Returns true when `snapshot` is a lock-scoped single-pass prospect snapshot created by
+ * `loadOutreachProspectSnapshot_`.
+ */
+function isOutreachProspectSnapshot_(snapshot) {
+  return Boolean(
+    snapshot && typeof snapshot === 'object' && snapshot.kind === 'prospect' && snapshot.tabs
+  );
+}
+
+/**
+ * Loads a single outreach tab once via standard SpreadsheetApp `getDataRange().getValues()`,
+ * recording raw rows, normalized row-1 header map, and max row width for lock-scoped reuse.
+ */
+function loadOutreachProspectTabEntry_(sheet, tabName) {
+  if (!sheet) return null;
+  const rows = sheet.getDataRange().getValues() || [];
+  const headerToCol = {};
+  const headerRow = rows.length > 0 && Array.isArray(rows[0]) ? rows[0] : [];
+  for (let i = 0; i < headerRow.length; i++) {
+    const norm = normalizeSheetHeader_(headerRow[i]);
+    if (norm && !headerToCol[norm]) {
+      headerToCol[norm] = i + 1;
+    }
+  }
+  let rowWidth = 0;
+  for (let r = 0; r < rows.length; r++) {
+    if (Array.isArray(rows[r]) && rows[r].length > rowWidth) {
+      rowWidth = rows[r].length;
+    }
+  }
+  return {
+    tabName: tabName,
+    sheet: sheet,
+    rows: rows,
+    headerToCol: headerToCol,
+    rowWidth: rowWidth,
+  };
+}
+
+/**
+ * Reads each existing outreach tab in `ALL_OUTREACH_TABS` once via standard `SpreadsheetApp`
+ * `getDataRange().getValues()` for lock-scoped reuse across prospecting conflict checks.
+ */
+function loadOutreachProspectSnapshot_(ss) {
+  const spreadsheet = ss || getTargetSpreadsheet();
+  const tabs = Object.create(null);
+  for (let t = 0; t < ALL_OUTREACH_TABS.length; t++) {
+    const tabName = ALL_OUTREACH_TABS[t];
+    const sheet = spreadsheet.getSheetByName(tabName);
+    if (!sheet) continue;
+    tabs[tabName] = loadOutreachProspectTabEntry_(sheet, tabName);
+  }
+  return {
+    kind: 'prospect',
+    ss: spreadsheet,
+    tabs: tabs,
+  };
+}
+
+/**
+ * Reloads only a single tab into an existing lock-scoped `prospectSnapshot`
+ * (for example, after `setupSheetTab` creates a missing language tab).
+ */
+function refreshOutreachProspectSnapshotTab_(prospectSnapshot, tabName, sheet) {
+  if (!isOutreachProspectSnapshot_(prospectSnapshot) || !tabName) {
+    return null;
+  }
+  const targetSheet =
+    sheet || (prospectSnapshot.ss ? prospectSnapshot.ss.getSheetByName(tabName) : null);
+  if (!targetSheet) {
+    delete prospectSnapshot.tabs[tabName];
+    return null;
+  }
+  const entry = loadOutreachProspectTabEntry_(targetSheet, tabName);
+  prospectSnapshot.tabs[tabName] = entry;
+  return entry;
+}
+
+/**
+ * Returns true when a cached prospect tab entry already contains all Fallback and FOLLOWUP_HEADERS
+ * columns so `migrateAndEnsureFollowUpHeaders_` can be skipped without extra header reads.
+ */
+function hasCompleteOutreachHeaders_(tabEntry) {
+  if (!tabEntry || !Array.isArray(tabEntry.rows) || tabEntry.rows.length === 0) {
+    return false;
+  }
+  const headerToCol = tabEntry.headerToCol;
+  if (!headerToCol || typeof headerToCol !== 'object') {
+    return false;
+  }
+  if (
+    !headerToCol[normalizeSheetHeader_('Fallback Channel')] ||
+    !headerToCol[normalizeSheetHeader_('Fallback URL / Handle')]
+  ) {
+    return false;
+  }
+  for (let i = 0; i < FOLLOWUP_HEADERS.length; i++) {
+    if (!headerToCol[normalizeSheetHeader_(FOLLOWUP_HEADERS[i])]) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /**
@@ -5469,12 +5881,40 @@ function findSuppressionMatch_(suppressedMap, identity) {
  * SUPPRESSED_SEND_STATUSES (SENDING, SENT, REPLIED, BOUNCED, FALLBACK_SENT, UNSUBSCRIBED).
  */
 function buildSuppressedRecipientsMap(ss, pipelineSnapshot) {
-  const spreadsheet = ss || (pipelineSnapshot && pipelineSnapshot.ss) || getTargetSpreadsheet();
+  const useProspectSnapshot = isOutreachProspectSnapshot_(pipelineSnapshot);
+  const spreadsheet = useProspectSnapshot
+    ? null
+    : ss || (pipelineSnapshot && pipelineSnapshot.ss) || getTargetSpreadsheet();
   const suppressed = new Map();
   const tabs = ALL_OUTREACH_TABS;
 
   for (let t = 0; t < tabs.length; t++) {
     const tabName = tabs[t];
+    if (useProspectSnapshot) {
+      const tabEntry = pipelineSnapshot.tabs[tabName];
+      if (!tabEntry || !Array.isArray(tabEntry.rows)) continue;
+      const rows = tabEntry.rows;
+      for (let r = 1; r < rows.length; r++) {
+        const row = rows[r];
+        if (!Array.isArray(row)) continue;
+        const rowStatus = String(row[0] || '')
+          .trim()
+          .toUpperCase();
+        if (SUPPRESSED_SEND_STATUSES.indexOf(rowStatus) === -1) continue;
+
+        addSuppressionKeys_(
+          suppressed,
+          {
+            email: row[3] !== undefined ? row[3] : '',
+            fallbackUrl: row[5] !== undefined ? row[5] : '',
+            company: row[1] !== undefined ? row[1] : '',
+          },
+          { status: rowStatus, tab: tabName }
+        );
+      }
+      continue;
+    }
+
     const tabSnapshot = getOutreachTabMetadataSnapshot_(spreadsheet, tabName, pipelineSnapshot);
     if (!tabSnapshot) continue;
 
@@ -7758,6 +8198,34 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
           };
         }
 
+        const preSendBlockReason = getPreSendBlockReason_(
+          normalizedRecipient,
+          rowItem.company,
+          rowItem.website || rowItem.url || ''
+        );
+        if (preSendBlockReason) {
+          const sanitizedBlockNote = sanitizeCellValue(
+            `Skipped blocked recipient (${preSendBlockReason})`
+          );
+          try {
+            writeRowCellsBatched_(sheet, rowItem.rowIndex, [
+              { col: 1, value: 'SKIP' },
+              { col: 10, value: sanitizedBlockNote },
+            ]);
+          } catch (writeErr) {
+            invalidateOutreachTabSnapshot_(snapshot, snapshotTabName);
+            throw writeErr;
+          }
+          Logger.log(
+            `Blocked pre-send [${snapshotTabName || sheet.getName()}] row ${rowItem.rowIndex} (${rowItem.recipient}): ${preSendBlockReason}`
+          );
+          return {
+            proceed: false,
+            snapshotPatch: { status: 'SKIP', notes: sanitizedBlockNote },
+            result: { status: 'skipped', reason: 'blocked_pre_send', remainingQuota },
+          };
+        }
+
         if (context.hydrateBeforeSend && !rowItem.hydrated) {
           hydrateOutreachRowContent_(sheet, rowItem);
         }
@@ -9669,7 +10137,7 @@ function isBlockedPrimaryEmail(email) {
   const localPart = clean.slice(0, atIdx);
   const domain = clean.slice(atIdx + 1);
   if (BLOCKED_PRIMARY_EMAIL_PREFIXES.indexOf(localPart) !== -1) return true;
-  if (KNOWN_PARKED_DOMAINS.indexOf(domain) !== -1) return true;
+  if (isKnownParkedOrRetiredDomain_(domain)) return true;
   return !isValidProspectEmail(clean);
 }
 
@@ -9731,20 +10199,32 @@ function resolveCategoryFromKey(categoryKey, domain, company, isSpanish) {
 /**
  * Extracts all normalized domains and lowercase recipient emails across all outreach tabs
  * so external discovery runners can deduplicate before scanning or pushing.
+ * When a lock-scoped `prospectSnapshot` is provided, reuses its cached rows instead of
+ * rescanning tabs via SpreadsheetApp.
  */
-function listExistingDomainsAndEmails(ss) {
-  const spreadsheet = ss || getTargetSpreadsheet();
+function listExistingDomainsAndEmails(ss, prospectSnapshot) {
+  const useSnapshot = isOutreachProspectSnapshot_(prospectSnapshot);
+  const spreadsheet = useSnapshot ? null : ss || getTargetSpreadsheet();
   const domainSet = new Set();
   const emailSet = new Set();
   const tabs = ALL_OUTREACH_TABS;
   const urlHostRegex = /https?:\/\/([^\s/"'<>?#]+)/gi;
 
   for (let t = 0; t < tabs.length; t++) {
-    const sheet = spreadsheet.getSheetByName(tabs[t]);
-    if (!sheet) continue;
-    const data = sheet.getDataRange().getValues();
+    const tabName = tabs[t];
+    let data;
+    if (useSnapshot) {
+      const tabEntry = prospectSnapshot.tabs[tabName];
+      if (!tabEntry || !Array.isArray(tabEntry.rows)) continue;
+      data = tabEntry.rows;
+    } else {
+      const sheet = spreadsheet.getSheetByName(tabName);
+      if (!sheet) continue;
+      data = sheet.getDataRange().getValues();
+    }
     for (let r = 1; r < data.length; r++) {
       const row = data[r];
+      if (!Array.isArray(row)) continue;
       const email = String(row[3] || '')
         .trim()
         .toLowerCase();
@@ -9842,7 +10322,7 @@ function ingestVerifiedProspects(prospects, defaultIsSpanish) {
         continue;
       }
 
-      if (item.parked === true || KNOWN_PARKED_DOMAINS.indexOf(domain) !== -1) {
+      if (item.parked === true || isKnownParkedOrRetiredDomain_(domain)) {
         summary.rejectedInvalid++;
         summary.details.push({ domain: domain, status: 'rejected_parked' });
         continue;
@@ -10201,7 +10681,9 @@ function clearBounceCircuitBreakerCooldown(options) {
  * Persists single-run burst trips in Script Properties with a configurable cooldown window
  * and pauses sending across all entry points while tripped or in cooldown.
  */
-function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot) {
+function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot, options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const readOnly = Boolean(opts.readOnly);
   const spreadsheet = ss || (pipelineSnapshot && pipelineSnapshot.ss) || getTargetSpreadsheet();
   const maxBounceRatePct = getConfiguredIntProperty(
     BOUNCE_RATE_MAX_PCT_PROPERTY,
@@ -10254,7 +10736,7 @@ function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot) {
       if (Number.isFinite(parsedCooldownMs) && parsedCooldownMs > nowMs) {
         persistedCooldownUntilMs = parsedCooldownMs;
         persistedBurstCooldownActive = true;
-      } else if (props && typeof props.deleteProperty === 'function') {
+      } else if (!readOnly && props && typeof props.deleteProperty === 'function') {
         props.deleteProperty(BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY);
       }
     }
@@ -10354,13 +10836,15 @@ function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot) {
   if (runBurstTripped) {
     const newCooldownUntilMs = nowMs + cooldownHours * 60 * 60 * 1000;
     cooldownUntilIso = new Date(newCooldownUntilMs).toISOString();
-    try {
-      const props = PropertiesService.getScriptProperties();
-      if (props && typeof props.setProperty === 'function') {
-        props.setProperty(BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY, cooldownUntilIso);
+    if (!readOnly) {
+      try {
+        const props = PropertiesService.getScriptProperties();
+        if (props && typeof props.setProperty === 'function') {
+          props.setProperty(BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY, cooldownUntilIso);
+        }
+      } catch (err) {
+        Logger.log('Warning: could not persist bounce breaker cooldown: ' + err);
       }
-    } catch (err) {
-      Logger.log('Warning: could not persist bounce breaker cooldown: ' + err);
     }
   }
 
@@ -13345,10 +13829,13 @@ function reconcileLiveOutreachSheets(options) {
       fallbackQueueRefresh: summarizeFallbackQueueResult_(fallbackRaw, !dryRun),
     };
 
+    const circuitBreaker = evaluateBounceCircuitBreaker(ss, 0, null, { readOnly: true });
+
     return {
       dryRun: dryRun,
       stepOrder: stepOrder,
       steps: steps,
+      circuitBreaker: circuitBreaker,
     };
   };
 
@@ -13525,6 +14012,7 @@ function doPost(e) {
           dryRun: res.dryRun,
           stepOrder: res.stepOrder,
           steps: res.steps,
+          circuitBreaker: res.circuitBreaker,
           result: res.steps,
         })
       ).setMimeType(ContentService.MimeType.JSON);
@@ -13545,6 +14033,20 @@ function doPost(e) {
       ).setMimeType(ContentService.MimeType.JSON);
     }
 
+    if (action === 'bounce_circuit_breaker_status') {
+      const circuitBreaker = evaluateBounceCircuitBreaker(getTargetSpreadsheet(), 0, null, {
+        readOnly: true,
+      });
+      return ContentService.createTextOutput(
+        JSON.stringify({
+          status: 'ok',
+          action: 'bounce_circuit_breaker_status',
+          circuitBreaker: circuitBreaker,
+          result: circuitBreaker,
+        })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
     if (action === 'clear_bounce_circuit_breaker') {
       const res = clearBounceCircuitBreakerCooldown({ showAlert: false });
       return ContentService.createTextOutput(
@@ -13554,6 +14056,13 @@ function doPost(e) {
           result: res,
         })
       ).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (action === 'get_outreach_health') {
+      const health = getOutreachHealthSnapshot_();
+      return ContentService.createTextOutput(JSON.stringify(health)).setMimeType(
+        ContentService.MimeType.JSON
+      );
     }
 
     return dispatchGetAction(action);
@@ -13572,6 +14081,173 @@ function doPost(e) {
       JSON.stringify({ status: 'error', message: err.message })
     ).setMimeType(ContentService.MimeType.JSON);
   }
+}
+
+/**
+ * Multi-layer pre-send blocklist gate: checks primary email hygiene, recipient domain,
+ * website/company domain, and consumer-freemail brand-domain bypasses (e.g. footygrid@outlook.com).
+ * Returns a non-empty reason string if sending must be blocked, or '' if allowed.
+ */
+function getPreSendBlockReason_(recipientEmail, company, website) {
+  const email = String(recipientEmail || '')
+    .trim()
+    .toLowerCase();
+  if (!email) return 'empty_email';
+
+  if (typeof STRICT_EMAIL_SYNTAX_REGEX !== 'undefined' && !STRICT_EMAIL_SYNTAX_REGEX.test(email)) {
+    return 'invalid_email_syntax';
+  }
+  if (
+    typeof KNOWN_HARD_BOUNCED_EMAILS !== 'undefined' &&
+    KNOWN_HARD_BOUNCED_EMAILS.indexOf(email) !== -1
+  ) {
+    return 'blocked_hard_bounced_email';
+  }
+
+  const atIdx = email.lastIndexOf('@');
+  const localPart = atIdx > 0 ? email.slice(0, atIdx) : '';
+  const emailDomain = atIdx > 0 ? email.slice(atIdx + 1) : '';
+  if (!emailDomain) return 'invalid_email_domain';
+
+  if (
+    typeof BLOCKED_PRIMARY_EMAIL_PREFIXES !== 'undefined' &&
+    BLOCKED_PRIMARY_EMAIL_PREFIXES.indexOf(localPart) !== -1
+  ) {
+    return 'blocked_primary_email';
+  }
+  if (
+    typeof KNOWN_PARKED_DOMAINS !== 'undefined' &&
+    KNOWN_PARKED_DOMAINS.indexOf(emailDomain) !== -1
+  ) {
+    return 'blocked_parked_domain:' + emailDomain;
+  }
+
+  if (typeof isBlockedProspectDomain === 'function' && isBlockedProspectDomain(emailDomain)) {
+    return 'blocked_recipient_domain:' + emailDomain;
+  }
+
+  const websiteHost = extractDomainForAttributionSlug_('', website);
+  if (
+    websiteHost &&
+    typeof isBlockedProspectDomain === 'function' &&
+    isBlockedProspectDomain(websiteHost)
+  ) {
+    return 'blocked_website_domain:' + websiteHost;
+  }
+
+  const isFreemail =
+    typeof FREEMAIL_DOMAINS !== 'undefined' && FREEMAIL_DOMAINS.indexOf(emailDomain) !== -1;
+  if (
+    isFreemail &&
+    typeof BLOCKED_COMPETITOR_AND_INSTITUTIONAL_DOMAINS !== 'undefined' &&
+    typeof stripDomainTld_ === 'function'
+  ) {
+    const cleanLocal = localPart.replace(/[^a-z0-9]/g, '');
+    const cleanCompany = String(company || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
+    for (let i = 0; i < BLOCKED_COMPETITOR_AND_INSTITUTIONAL_DOMAINS.length; i++) {
+      const blockedBase = stripDomainTld_(BLOCKED_COMPETITOR_AND_INSTITUTIONAL_DOMAINS[i]).replace(
+        /[^a-z0-9]/g,
+        ''
+      );
+      if (blockedBase.length < 4) continue;
+      if (
+        (cleanLocal && cleanLocal === blockedBase) ||
+        (cleanCompany && cleanCompany === blockedBase)
+      ) {
+        return 'blocked_freemail_competitor_brand:' + blockedBase;
+      }
+    }
+  }
+
+  return '';
+}
+
+/**
+ * Returns an operational health snapshot for the Outreach Apps Script:
+ * bounce circuit breaker state, MailApp remaining quota, per-tab status counts, and triggers.
+ */
+function getOutreachHealthSnapshot_() {
+  const ss = getTargetSpreadsheet();
+  const props = PropertiesService.getScriptProperties();
+  const circuitBreaker = evaluateBounceCircuitBreaker(ss, 0);
+  const remainingDailyQuota =
+    typeof MailApp !== 'undefined' &&
+    MailApp &&
+    typeof MailApp.getRemainingDailyQuota === 'function'
+      ? MailApp.getRemainingDailyQuota()
+      : null;
+
+  const tabCounts = {};
+  for (let i = 0; i < ALL_OUTREACH_TABS.length; i++) {
+    const tabName = ALL_OUTREACH_TABS[i];
+    const sh = ss ? ss.getSheetByName(tabName) : null;
+    if (!sh) {
+      tabCounts[tabName] = { exists: false };
+      continue;
+    }
+    const lastRow = sh.getLastRow();
+    const counts = {
+      totalRows: Math.max(0, lastRow - 1),
+      READY: 0,
+      SENT: 0,
+      BOUNCED: 0,
+      SKIP: 0,
+      REPLIED: 0,
+      OTHER: 0,
+    };
+    if (lastRow > 1) {
+      const statuses = sh.getRange(2, 1, lastRow - 1, 1).getValues();
+      for (let r = 0; r < statuses.length; r++) {
+        const st = String(statuses[r][0] || '')
+          .trim()
+          .toUpperCase();
+        if (!st) continue;
+        if (Object.prototype.hasOwnProperty.call(counts, st)) {
+          counts[st]++;
+        } else {
+          counts.OTHER++;
+        }
+      }
+    }
+    tabCounts[tabName] = counts;
+  }
+
+  const triggerHandlers = [];
+  if (
+    typeof ScriptApp !== 'undefined' &&
+    ScriptApp &&
+    typeof ScriptApp.getProjectTriggers === 'function'
+  ) {
+    const triggers = ScriptApp.getProjectTriggers();
+    for (let i = 0; i < triggers.length; i++) {
+      if (triggers[i] && typeof triggers[i].getHandlerFunction === 'function') {
+        triggerHandlers.push(triggers[i].getHandlerFunction());
+      }
+    }
+  }
+
+  return {
+    status: 'ok',
+    ok: true,
+    action: 'get_outreach_health',
+    timestamp: new Date().toISOString(),
+    remainingDailyQuota: remainingDailyQuota,
+    autoSendEnabled:
+      String((props && props.getProperty(AUTO_SEND_ENABLED_PROPERTY)) || '').toLowerCase() ===
+      'true',
+    followupEnabled:
+      String((props && props.getProperty(FOLLOWUP_ENABLED_PROPERTY)) || '').toLowerCase() ===
+      'true',
+    circuitBreaker: circuitBreaker,
+    tabCounts: tabCounts,
+    triggers: {
+      count: triggerHandlers.length,
+      handlers: triggerHandlers,
+    },
+  };
 }
 
 /**
@@ -13830,6 +14506,22 @@ function isCleanupOffTopicDomain_(domain) {
   return false;
 }
 
+function findBlockedCleanupDomainMatch_(domain, brandDomain) {
+  const candidates = [];
+  if (domain) candidates.push(domain);
+  if (brandDomain && brandDomain !== domain) candidates.push(brandDomain);
+  for (let i = 0; i < candidates.length; i++) {
+    const candidate = candidates[i];
+    if (isCleanupOffTopicDomain_(candidate)) {
+      return { domain: candidate, reason: 'off_topic_domain' };
+    }
+    if (isBlockedProspectDomain(candidate) || isKnownParkedOrRetiredDomain_(candidate)) {
+      return { domain: candidate, reason: 'blocked_competitor_or_institution' };
+    }
+  }
+  return null;
+}
+
 function fallbackUrlHasDedicatedContactOrSocial_(fallbackUrl, fallbackChannel) {
   const rawUrl = String(fallbackUrl || '').trim();
   const rawChannel = String(fallbackChannel || '').trim();
@@ -13965,22 +14657,15 @@ function cleanupDirtyProspectRows(options) {
 
         const domain = extractDomainForAttributionSlug_(email, fallbackUrl);
         const brandDomain = extractNonFreemailBrandDomain_(email, fallbackUrl);
-        if (
-          domain &&
-          (isBlockedProspectDomain(domain) ||
-            KNOWN_PARKED_DOMAINS.indexOf(domain) !== -1 ||
-            isCleanupOffTopicDomain_(domain))
-        ) {
-          const reason = isCleanupOffTopicDomain_(domain)
-            ? 'off_topic_domain'
-            : 'blocked_competitor_or_institution';
+        const blockedMatch = findBlockedCleanupDomainMatch_(domain, brandDomain);
+        if (blockedMatch) {
           report.removed.push({
             tab: tabName,
             rowIndex: rowIndex,
             status: status,
-            domain: domain,
+            domain: blockedMatch.domain,
             company: company.replace(/\s+/g, ' ').trim(),
-            reason: reason,
+            reason: blockedMatch.reason,
           });
           rowsToDelete.push(rowIndex);
           continue;
@@ -14115,7 +14800,13 @@ function cleanupDirtyProspectRows(options) {
           continue;
         }
 
-        if (status === 'READY' && hasStaleOutreachHubCopy_(subject, body)) {
+        const hasStaleHubCopy = hasStaleOutreachHubCopy_(subject, body);
+        const hasLegacyUtm = hasLegacyOutreachUtmMedium_(body);
+
+        if (
+          (status === 'READY' && hasStaleHubCopy) ||
+          (status === 'PENDING_REVIEW' && hasStaleHubCopy && hasLegacyUtm)
+        ) {
           const cleanCompany = company.trim();
           const category = resolveCategoryFromKey(
             '',
@@ -14129,9 +14820,12 @@ function cleanupDirtyProspectRows(options) {
             categoryKey: category.key,
             language: tabLang,
           });
-          const updatedNotes = notes
-            ? notes + ' | Refreshed stale hub copy (hygiene cleanup)'
+          const noteSuffix = hasLegacyUtm
+            ? 'Refreshed stale hub copy & standardized utm_medium to ' +
+              OUTREACH_UTM_MEDIUM +
+              ' (hygiene cleanup)'
             : 'Refreshed stale hub copy (hygiene cleanup)';
+          const updatedNotes = notes ? notes + ' | ' + noteSuffix : noteSuffix;
 
           report.repaired.push({
             tab: tabName,
@@ -14152,6 +14846,34 @@ function cleanupDirtyProspectRows(options) {
             );
           }
           continue;
+        }
+
+        if ((status === 'READY' || status === 'PENDING_REVIEW') && hasLegacyUtm) {
+          const updatedBody = rewriteLegacyOutreachUtmMedium_(body);
+          if (updatedBody !== body) {
+            const noteSuffix =
+              'Standardized utm_medium to ' + OUTREACH_UTM_MEDIUM + ' (hygiene cleanup)';
+            const updatedNotes = notes ? notes + ' | ' + noteSuffix : noteSuffix;
+
+            report.repaired.push({
+              tab: tabName,
+              rowIndex: rowIndex,
+              status: status,
+              domain: brandDomain || domain,
+              oldCompany: company,
+              newCompany: company.trim(),
+              newSubject: subject,
+              reason: 'legacy_utm_medium',
+            });
+
+            if (!dryRun) {
+              pendingCellUpdates.push(
+                { rowIndex: rowIndex, col: colBody, value: sanitizeCellValue(updatedBody) },
+                { rowIndex: rowIndex, col: colNotes, value: sanitizeCellValue(updatedNotes) }
+              );
+            }
+            continue;
+          }
         }
 
         report.unchanged++;
