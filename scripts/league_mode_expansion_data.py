@@ -20,11 +20,18 @@ for the 42 newly promoted League x Mode packs across all 7 competitions:
 from __future__ import annotations
 
 from collections import Counter
+import re
 
 from scripts.i18n_es import (
     localize_anyone_but_label_es,
     translate_nationality_es,
-    translate_position_es,
+)
+from scripts.i18n_locale import (
+    get_glossary_maps,
+    localize_anyone_but_label,
+    normalize_locale_code,
+    translate_nationality,
+    translate_position,
 )
 
 WAVE_1_MODES: tuple[str, ...] = (
@@ -213,8 +220,31 @@ _STAT_KEY_LABELS_ES = {
 }
 
 
-def _stat_label(stat_key: str, is_es: bool) -> str:
-    table = _STAT_KEY_LABELS_ES if is_es else _STAT_KEY_LABELS_EN
+_STAT_KEY_LABELS_PT = {
+    "club.appearances": "Jogos por Clubes",
+    "club.goals": "Gols por Clubes",
+    "club.assists": "Assistências por Clubes",
+    "club.yellow_cards": "Cartões Amarelos",
+    "club.red_cards": "Cartões Vermelhos",
+    "club.minutes": "Minutos Jogados",
+    "ucl.appearances": "Jogos na UCL",
+    "ucl.goals": "Gols na UCL",
+    "transfers.total_fees": "Valores Acumulados",
+    "transfers.count": "Transferências Pagas",
+    "international.caps": "Jogos pela Seleção",
+    "international.goals": "Gols pela Seleção",
+    "overall.total_appearances": "Total de Jogos",
+    "overall.total_goals": "Total de Gols",
+}
+
+
+def _stat_label(stat_key: str, lang: str = "en") -> str:
+    code = normalize_locale_code(lang)
+    table = (
+        _STAT_KEY_LABELS_PT
+        if code == "pt"
+        else (_STAT_KEY_LABELS_ES if code == "es" else _STAT_KEY_LABELS_EN)
+    )
     if stat_key in table:
         return table[stat_key]
     return stat_key.replace(".", " ").replace("_", " ").title()
@@ -955,22 +985,34 @@ EXPANSION_TACTICS_ES: dict[str, dict[str, str]] = {
 }
 
 
-def build_expansion_record_table(puzzles, league_slug, lmeta, game_id, is_es):
+def build_expansion_record_table(puzzles, league_slug, lmeta, game_id, lang="en"):
     """Build a unique Transfermarkt-grounded record table (up to 20 rows) for Wave 1 & Wave 2 modes."""
-    lname = lmeta["name_es"] if is_es else lmeta["name_en"]
+    code = normalize_locale_code(lang)
+    is_es = code == "es"
+    is_pt = code == "pt"
+    lname = lmeta["name_pt"] if is_pt else (lmeta["name_es"] if is_es else lmeta["name_en"])
     prep_es = lmeta["prep_es"]
+    prep_pt = lmeta["prep_pt"]
     rows = []
 
     if game_id == "transfer_destination":
         title = (
-            f"Trayectorias de Fichajes Verificadas {prep_es} {lname} (Transfermarkt)"
-            if is_es
-            else f"Verified {lname} Transfer Destination Timelines (Transfermarkt)"
+            f"Trajetórias de Transferências Verificadas {prep_pt} {lname} (Transfermarkt)"
+            if is_pt
+            else (
+                f"Trayectorias de Fichajes Verificadas {prep_es} {lname} (Transfermarkt)"
+                if is_es
+                else f"Verified {lname} Transfer Destination Timelines (Transfermarkt)"
+            )
         )
         headers = (
-            ("Jugador", "País · Pos.", "Fichajes", "Traspaso Destacado (€)")
-            if is_es
-            else ("Player", "Nation · Pos.", "Moves", "Headline Paid Transfer (€)")
+            ("Jogador", "País · Pos.", "Transferências", "Transferência Destaque (€)")
+            if is_pt
+            else (
+                ("Jugador", "País · Pos.", "Fichajes", "Traspaso Destacado (€)")
+                if is_es
+                else ("Player", "Nation · Pos.", "Moves", "Headline Paid Transfer (€)")
+            )
         )
         seen = set()
         for p in puzzles:
@@ -981,9 +1023,9 @@ def build_expansion_record_table(puzzles, league_slug, lmeta, game_id, is_es):
             seen.add(name)
             nat = d.get("nationality", "")
             pos = d.get("position", "")
-            if is_es:
-                nat = translate_nationality_es(nat)
-                pos = translate_position_es(pos)
+            if is_es or is_pt:
+                nat = translate_nationality(nat, code)
+                pos = translate_position(pos, code)
             transfers = d.get("transfers") or []
             if not transfers:
                 continue
@@ -1007,14 +1049,22 @@ def build_expansion_record_table(puzzles, league_slug, lmeta, game_id, is_es):
 
     if game_id == "played_with":
         title = (
-            f"Retos de Compañeros Clave Verificados {prep_es} {lname} (Transfermarkt)"
-            if is_es
-            else f"Verified {lname} Played With Teammate Profiles (Transfermarkt)"
+            f"Desafios de Companheiros Verificados {prep_pt} {lname} (Transfermarkt)"
+            if is_pt
+            else (
+                f"Retos de Compañeros Clave Verificados {prep_es} {lname} (Transfermarkt)"
+                if is_es
+                else f"Verified {lname} Played With Teammate Profiles (Transfermarkt)"
+            )
         )
         headers = (
-            ("Jugador Misterioso", "País · Pos.", "Valor Pico", "Compañeros Frecuentes")
-            if is_es
-            else ("Mystery Player", "Nation · Pos.", "Peak Value", "Frequent Teammates")
+            ("Jogador Misterioso", "País · Pos.", "Valor Máximo", "Companheiros Frequentes")
+            if is_pt
+            else (
+                ("Jugador Misterioso", "País · Pos.", "Valor Pico", "Compañeros Frecuentes")
+                if is_es
+                else ("Mystery Player", "Nation · Pos.", "Peak Value", "Frequent Teammates")
+            )
         )
         seen = set()
         for p in puzzles:
@@ -1025,9 +1075,9 @@ def build_expansion_record_table(puzzles, league_slug, lmeta, game_id, is_es):
             seen.add(name)
             nat = d.get("mystery_nationality", "")
             pos = d.get("mystery_position", "")
-            if is_es:
-                nat = translate_nationality_es(nat)
-                pos = translate_position_es(pos)
+            if is_es or is_pt:
+                nat = translate_nationality(nat, code)
+                pos = translate_position(pos, code)
             peak = _fmt_eur(d.get("mystery_peak_value"))
             steps = d.get("steps") or []
             mates = [s.get("teammate_name", "") for s in steps[-3:] if s.get("teammate_name")]
@@ -1045,14 +1095,22 @@ def build_expansion_record_table(puzzles, league_slug, lmeta, game_id, is_es):
 
     if game_id == "teammates":
         title = (
-            f"Escaleras de 10 Compañeros Verificadas {prep_es} {lname} (Transfermarkt)"
-            if is_es
-            else f"Verified {lname} Teammates Squad Ladders (Transfermarkt)"
+            f"Escadas de 10 Companheiros Verificadas {prep_pt} {lname} (Transfermarkt)"
+            if is_pt
+            else (
+                f"Escaleras de 10 Compañeros Verificadas {prep_es} {lname} (Transfermarkt)"
+                if is_es
+                else f"Verified {lname} Teammates Squad Ladders (Transfermarkt)"
+            )
         )
         headers = (
-            ("Figura Principal", "País · Pos.", "Valor Pico", "Socios Destacados")
-            if is_es
-            else ("Featured Star", "Nation · Pos.", "Peak Value", "Top Shared Teammates")
+            ("Destaque Principal", "País · Pos.", "Valor Máximo", "Principais Companheiros")
+            if is_pt
+            else (
+                ("Figura Principal", "País · Pos.", "Valor Pico", "Socios Destacados")
+                if is_es
+                else ("Featured Star", "Nation · Pos.", "Peak Value", "Top Shared Teammates")
+            )
         )
         seen = set()
         for p in puzzles:
@@ -1064,9 +1122,9 @@ def build_expansion_record_table(puzzles, league_slug, lmeta, game_id, is_es):
             seen.add(name)
             nat = mp.get("nationality", "")
             pos = mp.get("position", "")
-            if is_es:
-                nat = translate_nationality_es(nat)
-                pos = translate_position_es(pos)
+            if is_es or is_pt:
+                nat = translate_nationality(nat, code)
+                pos = translate_position(pos, code)
             peak = _fmt_eur(mp.get("peak_value_eur"))
             mates = [
                 f"{t.get('name', '')} ({t.get('matches_together', 0)})"
@@ -1087,14 +1145,22 @@ def build_expansion_record_table(puzzles, league_slug, lmeta, game_id, is_es):
 
     if game_id == "passport_fc":
         title = (
-            f"Sellos de Nacionalidad en Pasaporte FC {prep_es} {lname} (Transfermarkt)"
-            if is_es
-            else f"Verified {lname} Passport FC Nationality Stamps (Transfermarkt)"
+            f"Carimbos de Nacionalidade em Passaporte FC {prep_pt} {lname} (Transfermarkt)"
+            if is_pt
+            else (
+                f"Sellos de Nacionalidad en Pasaporte FC {prep_es} {lname} (Transfermarkt)"
+                if is_es
+                else f"Verified {lname} Passport FC Nationality Stamps (Transfermarkt)"
+            )
         )
         headers = (
-            ("Club", "Sello Fácil", "Medio · Difícil", "El Unicornio (1 Jugador)")
-            if is_es
-            else ("Club", "Easy Stamp", "Medium · Hard", "The Unicorn (1 Player)")
+            ("Clube", "Carimbo Fácil", "Médio · Difícil", "O Unicórnio (1 Jogador)")
+            if is_pt
+            else (
+                ("Club", "Sello Fácil", "Medio · Difícil", "El Unicornio (1 Jugador)")
+                if is_es
+                else ("Club", "Easy Stamp", "Medium · Hard", "The Unicorn (1 Player)")
+            )
         )
         seen = set()
         for p in puzzles:
@@ -1112,11 +1178,11 @@ def build_expansion_record_table(puzzles, league_slug, lmeta, game_id, is_es):
             n1 = steps[1].get("nationality", "")
             n2 = steps[2].get("nationality", "")
             n_uni = unicorn
-            if is_es:
-                n0 = translate_nationality_es(n0)
-                n1 = translate_nationality_es(n1)
-                n2 = translate_nationality_es(n2)
-                n_uni = translate_nationality_es(n_uni)
+            if is_es or is_pt:
+                n0 = translate_nationality(n0, code)
+                n1 = translate_nationality(n1, code)
+                n2 = translate_nationality(n2, code)
+                n_uni = translate_nationality(n_uni, code)
             easy_s = f"{n0} ({steps[0].get('pool_size', 0)})"
             mid_hard = f"{n1} · {n2}"
             rows.append((club, easy_s, mid_hard, n_uni))
@@ -1126,14 +1192,22 @@ def build_expansion_record_table(puzzles, league_slug, lmeta, game_id, is_es):
 
     if game_id == "anyone_but":
         title = (
-            f"Tableros de Exclusión Verificados {prep_es} {lname} (Transfermarkt)"
-            if is_es
-            else f"Verified {lname} Anyone But Exclusion Prompts (Transfermarkt)"
+            f"Tabuleiros de Exclusão Verificados {prep_pt} {lname} (Transfermarkt)"
+            if is_pt
+            else (
+                f"Tableros de Exclusión Verificados {prep_es} {lname} (Transfermarkt)"
+                if is_es
+                else f"Verified {lname} Anyone But Exclusion Prompts (Transfermarkt)"
+            )
         )
         headers = (
-            ("Jugador Excluido", "Tablas", "Criterio Destacado", "Respuestas Válidas")
-            if is_es
-            else ("Excluded Star", "Tables", "Featured Prompt", "Valid Answers")
+            ("Jogador Excluído", "Tabuleiros", "Critério Destaque", "Respostas Válidas")
+            if is_pt
+            else (
+                ("Jugador Excluido", "Tablas", "Criterio Destacado", "Respuestas Válidas")
+                if is_es
+                else ("Excluded Star", "Tables", "Featured Prompt", "Valid Answers")
+            )
         )
         seen = set()
         for p in puzzles:
@@ -1145,7 +1219,14 @@ def build_expansion_record_table(puzzles, league_slug, lmeta, game_id, is_es):
             seen.add(excl)
             t0 = tables[0]
             raw_label = str(t0.get("label", ""))
-            prompt_label = localize_anyone_but_label_es(raw_label) if is_es else raw_label
+            if is_pt:
+                prompt_label = str(t0.get("label_pt") or "") or localize_anyone_but_label(
+                    raw_label, "pt"
+                )
+            elif is_es:
+                prompt_label = localize_anyone_but_label(raw_label, "es")
+            else:
+                prompt_label = raw_label
             rows.append(
                 (
                     excl,
@@ -1160,14 +1241,22 @@ def build_expansion_record_table(puzzles, league_slug, lmeta, game_id, is_es):
 
     # more_or_less
     title = (
-        f"Cadenas Estadísticas Verificadas {prep_es} {lname} (Transfermarkt)"
-        if is_es
-        else f"Verified {lname} More or Less Stat Chains (Transfermarkt)"
+        f"Cadeias Estatísticas Verificadas {prep_pt} {lname} (Transfermarkt)"
+        if is_pt
+        else (
+            f"Cadenas Estadísticas Verificadas {prep_es} {lname} (Transfermarkt)"
+            if is_es
+            else f"Verified {lname} More or Less Stat Chains (Transfermarkt)"
+        )
     )
     headers = (
-        ("Ancla Inicial", "País · Pos.", "Métrica · Valor", "Rival de Cadena")
-        if is_es
-        else ("Chain Anchor", "Nation · Pos.", "Metric · Value", "Next Chain Matchup")
+        ("Âncora Inicial", "País · Pos.", "Métrica · Valor", "Próximo Duelo")
+        if is_pt
+        else (
+            ("Ancla Inicial", "País · Pos.", "Métrica · Valor", "Rival de Cadena")
+            if is_es
+            else ("Chain Anchor", "Nation · Pos.", "Metric · Value", "Next Chain Matchup")
+        )
     )
     seen = set()
     for p in puzzles:
@@ -1182,11 +1271,11 @@ def build_expansion_record_table(puzzles, league_slug, lmeta, game_id, is_es):
         seen.add(name0)
         nat = c0.get("nationality", "")
         pos = c0.get("position", "")
-        if is_es:
-            nat = translate_nationality_es(nat)
-            pos = translate_position_es(pos)
-        stat_str = f"{_stat_label(c0.get('stat_key', ''), is_es)}: {c0.get('stat_value', 0)}"
-        next_str = f"{c1.get('name', '')} ({_stat_label(c1.get('stat_key', ''), is_es)}: {c1.get('stat_value', 0)})"
+        if is_es or is_pt:
+            nat = translate_nationality(nat, code)
+            pos = translate_position(pos, code)
+        stat_str = f"{_stat_label(c0.get('stat_key', ''), code)}: {c0.get('stat_value', 0)}"
+        next_str = f"{c1.get('name', '')} ({_stat_label(c1.get('stat_key', ''), code)}: {c1.get('stat_value', 0)})"
         rows.append(
             (
                 name0,
@@ -2116,7 +2205,8 @@ def build_expansion_factoids(puzzles, league_slug, lmeta, game_id, is_es):
             sv = int(item.get("stat_value") or 0)
             if sv > max_stat[0]:
                 max_stat = (sv, item.get("name", ""), sk)
-    top_metrics = ", ".join(_stat_label(k, is_es) for k, _ in stat_counts.most_common(3))
+    stat_lang = "es" if is_es else "en"
+    top_metrics = ", ".join(_stat_label(k, stat_lang) for k, _ in stat_counts.most_common(3))
     if top_metrics:
         factoids.append(
             f"Métricas líderes en {lname}: {top_metrics} a lo largo de {len(puzzles)} cadenas de 10 rondas."
@@ -2125,11 +2215,148 @@ def build_expansion_factoids(puzzles, league_slug, lmeta, game_id, is_es):
         )
     if max_stat[0] > 0:
         factoids.append(
-            f"Marca más alta en {lname}: {max_stat[1]} registra {max_stat[0]} en {_stat_label(max_stat[2], is_es)}."
+            f"Marca más alta en {lname}: {max_stat[1]} registra {max_stat[0]} en {_stat_label(max_stat[2], stat_lang)}."
             if is_es
-            else f"Highest single stat in {lname}: {max_stat[1]} posts {max_stat[0]} in {_stat_label(max_stat[2], is_es)}."
+            else f"Highest single stat in {lname}: {max_stat[1]} posts {max_stat[0]} in {_stat_label(max_stat[2], stat_lang)}."
         )
     return heading, factoids
+
+
+_EN_RECORD_TABLE_HEADERS: frozenset[str] = frozenset(
+    {
+        "Tournament",
+        "Golden Boot Leader",
+        "Nation",
+        "Goals (Apps)",
+        "Season",
+        "Top Scorer",
+        "Club",
+        "Record Player",
+        "Transfer Path",
+        "Fee (€)",
+        "Year",
+        "Record Signing",
+        "From Club",
+        "Clue #1 (Lowest)",
+        "Clue #5 (Highest)",
+        "Year Span",
+        "Criterion A",
+        "Criterion B",
+        "Valid Players",
+        "Verified Examples",
+        "Mystery Player",
+        "Nation · Position",
+        "Steps",
+        "Verified Club Chain",
+        "Round",
+        "Fixture",
+        "Score",
+        "Venue",
+        "Date",
+        "Formations",
+        "Player",
+        "Nation · Pos.",
+        "Moves",
+        "Headline Paid Transfer (€)",
+        "Peak Value",
+        "Frequent Teammates",
+        "Featured Star",
+        "Top Shared Teammates",
+        "Easy Stamp",
+        "Medium · Hard",
+        "The Unicorn (1 Player)",
+        "Excluded Star",
+        "Tables",
+        "Featured Prompt",
+        "Valid Answers",
+        "Chain Anchor",
+        "Metric · Value",
+        "Next Chain Matchup",
+    }
+)
+
+_EN_MATCH_ROUNDS: frozenset[str] = frozenset(
+    {
+        "Group Stage",
+        "Last 16",
+        "Round of 16",
+        "Round of 32",
+        "Quarter-Finals",
+        "Quarter-Final",
+        "Semi-Finals",
+        "Semi-Final",
+        "Third Place",
+        "3rd Place",
+        "Intermediate Stage",
+    }
+)
+
+_EN_FORMATION_MOD_RE = re.compile(
+    r"\b(double\s+6|diamond|attacking|defending|flat)\b",
+    re.IGNORECASE,
+)
+
+_NATION_COUNT_RE = re.compile(r"^(.+?)\s*\(\d+\)$")
+
+
+def detect_pt_table_english_leaks(
+    table_headers: list | tuple | None,
+    table_rows: list | tuple | None,
+) -> list[str]:
+    """Return a list of English header or cell bleed findings for a PT-BR record table."""
+    leaks: list[str] = []
+    if table_headers:
+        for hdr in table_headers:
+            h_str = str(hdr).strip()
+            if h_str in _EN_RECORD_TABLE_HEADERS:
+                leaks.append(f"English table header: {h_str!r}")
+
+    if not table_rows:
+        return leaks
+
+    maps = get_glossary_maps("pt")
+    en_only_nats = {en for en, pt in maps["nationalities"].items() if en != pt}
+    en_only_pos = {en for en, pt in maps["positions"].items() if en != pt}
+    en_stat_labels = tuple(_STAT_KEY_LABELS_EN.values())
+
+    for row in table_rows:
+        for raw_cell in row:
+            cell = str(raw_cell).strip()
+            if not cell:
+                continue
+            if cell in _EN_MATCH_ROUNDS:
+                leaks.append(f"English match round: {cell!r}")
+                continue
+            if cell.startswith("World Cup "):
+                leaks.append(f"English tournament label: {cell!r}")
+                continue
+            if (
+                cell.startswith(("Played for ", "Represented ", "Won the "))
+                or " who played for " in cell
+                or " career goals" in cell
+            ):
+                leaks.append(f"English prompt/statement: {cell!r}")
+                continue
+            for st_lbl in en_stat_labels:
+                if f"{st_lbl}:" in cell:
+                    leaks.append(f"English stat label {st_lbl!r} in {cell!r}")
+                    break
+            if re.search(r"\d-\d", cell) and _EN_FORMATION_MOD_RE.search(cell):
+                leaks.append(f"English formation modifier: {cell!r}")
+            # Check structured segments for untranslated English nationalities / positions
+            segments = [cell]
+            for sep in (" · ", " → ", " vs "):
+                if sep in cell:
+                    segments = [part.strip() for part in cell.split(sep)]
+                    break
+            for seg in segments:
+                m_cnt = _NATION_COUNT_RE.match(seg)
+                token = m_cnt.group(1).strip() if m_cnt else seg
+                if token in en_only_pos:
+                    leaks.append(f"English position {token!r} in {cell!r}")
+                elif token in en_only_nats:
+                    leaks.append(f"English nationality {token!r} in {cell!r}")
+    return leaks
 
 
 def validate_league_mode_quality_gate(
@@ -2138,10 +2365,14 @@ def validate_league_mode_quality_gate(
     game_id: str,
     pack_total: int,
     table_rows: list | tuple,
-    tactics_en: str,
-    tactics_es: str,
-    faqs_en: list | tuple,
-    faqs_es: list | tuple,
+    tactics_en: str = "",
+    tactics_es: str = "",
+    tactics_pt: str | None = None,
+    faqs_en: list | tuple = (),
+    faqs_es: list | tuple = (),
+    faqs_pt: list | tuple | None = None,
+    table_headers: list | tuple | None = None,
+    lang: str | None = None,
 ) -> list[str]:
     """
     Automated anti-thin-page build gate enforced before any League x Mode page
@@ -2159,11 +2390,39 @@ def validate_league_mode_quality_gate(
         errors.append(
             f"{league_slug}/{game_id}: competition record table has {len(table_rows or [])} rows (need >= 7)"
         )
+
+    is_pt_only = lang == "pt" or (
+        lang is None and (tactics_pt is not None or faqs_pt is not None) and not tactics_en
+    )
+    if is_pt_only:
+        if not isinstance(tactics_pt, str) or len(tactics_pt.strip()) < 100:
+            errors.append(f"{league_slug}/{game_id}: missing or thin Portuguese tactics copy")
+        if not faqs_pt or len(faqs_pt) < 4:
+            errors.append(
+                f"{league_slug}/{game_id} (pt): expected >= 4 FAQPage items, got {len(faqs_pt or [])}"
+            )
+        else:
+            qs = [str(q).strip() for q, _ in faqs_pt if str(q).strip()]
+            ans = [str(a).strip() for _, a in faqs_pt if str(a).strip()]
+            if len(set(qs)) < 4 or len(ans) < 4:
+                errors.append(
+                    f"{league_slug}/{game_id} (pt): FAQPage items must contain 4 unique non-empty Q&A pairs"
+                )
+        for leak in detect_pt_table_english_leaks(table_headers, table_rows):
+            errors.append(f"{league_slug}/{game_id} (pt): {leak}")
+        return errors
+
     if not isinstance(tactics_en, str) or len(tactics_en.strip()) < 100:
         errors.append(f"{league_slug}/{game_id}: missing or thin English tactics copy")
     if not isinstance(tactics_es, str) or len(tactics_es.strip()) < 100:
         errors.append(f"{league_slug}/{game_id}: missing or thin Spanish tactics copy")
-    for lang_lbl, faq_list in (("en", faqs_en), ("es", faqs_es)):
+    faq_pairs: list[tuple[str, list | tuple]] = [("en", faqs_en), ("es", faqs_es)]
+    if tactics_pt is not None:
+        if not isinstance(tactics_pt, str) or len(tactics_pt.strip()) < 100:
+            errors.append(f"{league_slug}/{game_id}: missing or thin Portuguese tactics copy")
+    if faqs_pt is not None:
+        faq_pairs.append(("pt", faqs_pt))
+    for lang_lbl, faq_list in faq_pairs:
         if not faq_list or len(faq_list) < 4:
             errors.append(
                 f"{league_slug}/{game_id} ({lang_lbl}): expected >= 4 FAQPage items, got {len(faq_list or [])}"
