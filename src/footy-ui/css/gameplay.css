@@ -58,7 +58,10 @@
   letter-spacing: 0.05em;
   text-transform: uppercase;
   cursor: pointer;
-  transition: 0.18s;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
 }
 .fa-wrong-var-btn:hover {
   background: rgba(var(--fa-correct-rgb), 0.2);

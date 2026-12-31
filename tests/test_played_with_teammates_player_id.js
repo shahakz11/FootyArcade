@@ -661,6 +661,10 @@ async function testTop10FallbackAliasMatching() {
     getCounterpartUrl: () => '/',
   };
 
+  vm.runInContext(
+    fs.readFileSync(path.join(ROOT, 'games', 'footy-engine-kit.js'), 'utf8'),
+    sandbox
+  );
   vm.runInContext(top10EngineCode, sandbox);
 
   const gameData = {

@@ -26,7 +26,10 @@
   font-weight: 600;
   background: var(--fa-dropdown-bg);
   color: var(--fa-dropdown-text);
-  transition: 0.15s;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -167,7 +170,7 @@
   min-height: 44px;
   background: 0;
   cursor: pointer;
-  transition: 0.15s;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 .fa-dropdown-retry-btn {
   flex-shrink: 0;
@@ -264,7 +267,10 @@ input.fa-has-clear-btn {
   letter-spacing: 0.05em;
   text-transform: uppercase;
   cursor: pointer;
-  transition: 0.18s;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
 }
 .fa-wrong-var-btn:hover {
   background: rgba(var(--fa-correct-rgb), 0.2);

@@ -54,7 +54,11 @@
   text-transform: uppercase;
   white-space: nowrap;
   cursor: pointer;
-  transition: 0.15s;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s,
+    filter 0.15s;
 }
 .fa-daily-strip-share-btn .material-symbols-outlined {
   font-size: 16px !important;
@@ -387,7 +391,7 @@
   text-transform: uppercase;
   letter-spacing: 0.06em;
   cursor: pointer;
-  transition: 0.2s;
+  transition: background-color 0.2s, color 0.2s;
 }
 .fa-filter-reset-btn:hover {
   background: var(--fa-correct-hex);
@@ -457,7 +461,7 @@
   font: 700 0.7rem var(--fa-font-mono);
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  transition: 0.2s;
+  transition: color 0.2s, background-color 0.2s;
 }
 .fa-card-archive-label {
   display: inline-flex;

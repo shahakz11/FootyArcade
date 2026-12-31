@@ -1052,6 +1052,13 @@
       top10_reveal_player_msg: 'Are you sure you want to reveal this player?',
       top10_reveal_player_title: 'REVEAL PLAYER?',
       top10_solid_effort_title: 'SOLID EFFORT!',
+      top10_tl_gave_up: 'Gave up',
+      top10_tl_not_in_top: 'Not in top {total} ({score}/{total})',
+      top10_tl_rank_progress: 'Rank {rank} ({score}/{total})',
+      top10_tl_revealed_row: 'Revealed row #{num}',
+      top10_tl_row: 'Row #{num}',
+      top10_tl_row_hint: 'Row #{num} hint',
+      top10_tl_var_approved: 'VAR approved · Rank #{rank}',
       top10_var_dropped_suffix: ' ({dropped} moved off top {max})',
       top10_var_overruled_msg: 'VAR Overruled: {player} inserted at #{rank}!',
       top_scorers_loss_msg: 'You found {score} out of {total} top scorers.',
@@ -2180,6 +2187,13 @@
       top10_reveal_player_msg: '¿Estás seguro de que quieres revelar este jugador?',
       top10_reveal_player_title: '¿REVELAR JUGADOR?',
       top10_solid_effort_title: '¡BUEN INTENTO!',
+      top10_tl_gave_up: 'Rendición',
+      top10_tl_not_in_top: 'Fuera del top {total} ({score}/{total})',
+      top10_tl_rank_progress: 'Puesto {rank} ({score}/{total})',
+      top10_tl_revealed_row: 'Revelado fila #{num}',
+      top10_tl_row: 'Fila #{num}',
+      top10_tl_row_hint: 'Pista fila #{num}',
+      top10_tl_var_approved: 'VAR aprobado · Puesto #{rank}',
       top10_var_dropped_suffix: ' ({dropped} salió del top {max})',
       top10_var_overruled_msg: 'VAR Corrige: ¡{player} insertado en el #{rank}!',
       top_scorers_loss_msg: 'Acertaste {score} de {total} máximos goleadores.',
@@ -3304,6 +3318,13 @@
       top10_reveal_player_msg: 'Tem certeza de que deseja revelar este jogador?',
       top10_reveal_player_title: 'REVELAR JOGADOR?',
       top10_solid_effort_title: 'BOM DESEMPENHO!',
+      top10_tl_gave_up: 'Desistiu',
+      top10_tl_not_in_top: 'Fora do top {total} ({score}/{total})',
+      top10_tl_rank_progress: 'Posição {rank} ({score}/{total})',
+      top10_tl_revealed_row: 'Revelado linha #{num}',
+      top10_tl_row: 'Linha #{num}',
+      top10_tl_row_hint: 'Dica linha #{num}',
+      top10_tl_var_approved: 'VAR aprovado · Posição #{rank}',
       top10_var_dropped_suffix: ' ({dropped} saiu do top {max})',
       top10_var_overruled_msg: 'VAR corrigiu: {player} inserido em #{rank}!',
       top_scorers_loss_msg: 'Você acertou {score} de {total} artilheiros.',
@@ -3507,7 +3528,7 @@
       '/leagues/;/es/ligas/;/pt/ligas/\n' +
       '/leagues/world-cup/;/es/ligas/mundial/;/pt/ligas/copa-do-mundo/\n' +
       '/guides/;/es/guias/;/pt/guias/\n' +
-      '/play/pass-and-play/;/es/jugar/pasa-y-juega/;/pt/jogar/pasa-e-joga/\n' +
+      '/play/pass-and-play/;/es/jugar/pasa-y-juega/;/pt/jogar/passa-e-joga/\n' +
       '/play/online-challenge/;/es/jugar/reto-online/;/pt/jogar/desafio-online/\n' +
       '/play/practice/;/es/jugar/practica/;/pt/jogar/pratica/\n' +
       '/clubs/;/es/clubes/\n' +
