@@ -5060,12 +5060,17 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       }
     }
 
-    // 50d. Unseen HTP with modal present auto-opens on ordinary boot, but is suppressed on ?oc=
+    // 50d. Unseen HTP with modal present calls autoInitHowToPlay (header cue only) without auto-invoking initHowToPlay
     const firstVisitCalls = await runGatedCase({ hasHtpModal: true, htpSeen: false });
     assert.strictEqual(
-      firstVisitCalls.includes('initHowToPlay'),
+      firstVisitCalls.includes('autoInitHowToPlay'),
       true,
-      'First-visit League Mode boot with unseen HTP modal must auto-init How to Play'
+      'First-visit League Mode boot must invoke autoInitHowToPlay to sync header cue'
+    );
+    assert.strictEqual(
+      firstVisitCalls.includes('initHowToPlay'),
+      false,
+      'First-visit League Mode boot must NOT auto-invoke initHowToPlay (on-demand only)'
     );
     const ocFirstVisitCalls = await runGatedCase({
       search: '?league=premier-league&p=1&oc=oc_ab12cd34',
