@@ -4143,6 +4143,107 @@ async function runTests() {
     );
   }
 
+  // Open Challenge seriesSummary badge on scorecard canvas (light & dark themes, EN/ES/PT)
+  {
+    const seriesSummary = {
+      seriesId: 'ocs_test01',
+      roundNumber: 3,
+      totalRounds: 3,
+      completedRounds: 3,
+      participants: [
+        { playerName: 'Alex', wins: 2, draws: 0, losses: 1, roundsPlayed: 3, isMe: true },
+        { playerName: 'Mateo', wins: 1, draws: 0, losses: 2, roundsPlayed: 3, isMe: false },
+      ],
+    };
+    const { payload } = scorecardMod.buildOpenChallengeScorecardPayload({
+      challenge: {
+        id: 'oc_series_r3',
+        gameId: 'top_transfers',
+        puzzleNum: 142,
+        creatorName: 'Alex',
+        seriesSummary,
+        entries: [
+          {
+            playerName: 'Alex',
+            score: 10,
+            maxScore: 10,
+            lives: 4,
+            outcome: 'win',
+            solveTimeSec: 40,
+            isMe: true,
+          },
+          {
+            playerName: 'Mateo',
+            score: 8,
+            maxScore: 10,
+            lives: 2,
+            outcome: 'partial',
+            solveTimeSec: 65,
+            isMe: false,
+          },
+        ],
+      },
+      resolvedGameId: 'top_transfers',
+      resolvedPuzzleNum: 142,
+      lang: 'en',
+      gameName: 'Top Transfers',
+    });
+    assert.deepStrictEqual(
+      payload.seriesSummary,
+      seriesSummary,
+      'buildOpenChallengeScorecardPayload must forward seriesSummary'
+    );
+
+    for (const [lang, theme, expectedSubstr] of [
+      ['en', 'light', 'SERIES (R3)'],
+      ['es', 'dark', 'SERIE (R3)'],
+      ['pt', 'light', 'SÉRIE (R3)'],
+    ]) {
+      const drawnTexts = [];
+      const seriesFactory = (w, h) => {
+        const ctx = {
+          fillStyle: '',
+          strokeStyle: '',
+          lineWidth: 1,
+          font: '',
+          textAlign: 'left',
+          textBaseline: 'alphabetic',
+          save() {},
+          restore() {},
+          beginPath() {},
+          closePath() {},
+          moveTo() {},
+          lineTo() {},
+          quadraticCurveTo() {},
+          arc() {},
+          fill() {},
+          stroke() {},
+          fillRect() {},
+          strokeRect() {},
+          fillText(text) {
+            drawnTexts.push(String(text));
+          },
+          measureText: (text) => ({ width: String(text).length * 10 }),
+          createLinearGradient: () => ({ addColorStop: () => {} }),
+          createRadialGradient: () => ({ addColorStop: () => {} }),
+        };
+        return { width: w || 0, height: h || 0, getContext: () => ctx };
+      };
+      scorecardMod.renderOpenChallengeScorecardCanvas(
+        {
+          ...payload,
+          lang,
+          displayPrefs: { theme, contrast: 'default' },
+        },
+        seriesFactory
+      );
+      assert.ok(
+        drawnTexts.some((t) => t.toUpperCase().includes(expectedSubstr)),
+        `Open Challenge scorecard (${lang}/${theme}) must render series badge containing "${expectedSubstr}", got: ${JSON.stringify(drawnTexts)}`
+      );
+    }
+  }
+
   console.log('✓ All scorecard image generator tests passed!');
 }
 
