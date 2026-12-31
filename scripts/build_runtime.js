@@ -193,8 +193,20 @@ const STANDALONE_TARGETS = [
     format: 'iife',
     minifyInlineCss: true,
   },
-  { src: 'games/footy-engine-kit.js', out: 'games/footy-engine-kit.min.js', js: true },
-  { src: 'games/footy-top10-engine.js', out: 'games/footy-top10-engine.min.js', js: true },
+  {
+    src: 'games/footy-engine-kit.js',
+    out: 'games/footy-engine-kit.min.js',
+    js: true,
+    compactFallbacks: true,
+    charset: 'utf8',
+  },
+  {
+    src: 'games/footy-top10-engine.js',
+    out: 'games/footy-top10-engine.min.js',
+    js: true,
+    compactFallbacks: true,
+    charset: 'utf8',
+  },
   {
     src: 'src/footy-pass-and-play.js',
     out: 'games/footy-pass-and-play.min.js',
@@ -1355,19 +1367,19 @@ function compactRedundantI18nFallbacks(rawSource, bilingualKeys) {
     (match, fn, key) => (bilingualKeys.has(key) ? `${fn}('${key}')` : match)
   );
   out = out.replace(
-    /((?:\bFootyI18n\.t|\b_tKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\btr|\bt))\(\s*'([^']+)'\s*,\s*(['"`])(?:\\.|(?!\3)[^`$])*\3\s*\)/gs,
+    /((?:\bFootyI18n\.t|\b_tKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\bloc|\btr|\bt))\(\s*'([^']+)'\s*,\s*(['"`])(?:\\.|(?!\3)[^`$])*\3\s*\)/gs,
     (match, fn, key) => (bilingualKeys.has(key) ? `${fn}('${key}')` : match)
   );
   out = out.replace(
-    /((?:\bFootyI18n\.t|\b_tKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\btr|\bt))\(\s*'([^']+)'\s*,\s*`(?:[^`$\\]|\\.|\$\{[a-zA-Z0-9_.?\s]+\})*`\s*\)/gs,
+    /((?:\bFootyI18n\.t|\b_tKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\bloc|\btr|\bt))\(\s*'([^']+)'\s*,\s*`(?:[^`$\\]|\\.|\$\{[a-zA-Z0-9_.?+\s]+\})*`\s*\)/gs,
     (match, fn, key) => (bilingualKeys.has(key) ? `${fn}('${key}')` : match)
   );
   out = out.replace(
-    /((?:\b_tKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\btr))\(\s*'([^']+)'\s*,\s*(['"`])(?:\\.|(?!\3)[^`$])*\3\s*,/gs,
+    /((?:\b_tKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\bloc|\btr))\(\s*'([^']+)'\s*,\s*(['"`])(?:\\.|(?!\3)[^`$])*\3\s*,/gs,
     (match, fn, key) => (bilingualKeys.has(key) ? `${fn}('${key}','',` : match)
   );
   out = out.replace(
-    /((?:\b_tKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\btr))\(\s*'([^']+)'\s*,\s*`(?:[^`$\\]|\\.|\$\{[a-zA-Z0-9_.?\s]+\})*`\s*,/gs,
+    /((?:\b_tKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\bloc|\btr))\(\s*'([^']+)'\s*,\s*`(?:[^`$\\]|\\.|\$\{[a-zA-Z0-9_.?+\s]+\})*`\s*,/gs,
     (match, fn, key) => (bilingualKeys.has(key) ? `${fn}('${key}','',` : match)
   );
   out = out.replace(
@@ -2398,27 +2410,18 @@ function collectShellI18nKeys(bilingualKeys, rootDir = ROOT) {
     ),
     path.join(jsDir, 'shell.js'),
     path.join(rootDir, 'src', 'footy-league-hub.js'),
-    path.join(rootDir, 'games', 'footy-lobby.js'),
   ];
+  // Lobby pages load the full footy-i18n.<locale>.min.js bundle (not footy-i18n-shell),
+  // so collect lobby keys separately to keep them out of shell bundles while retaining
+  // them eagerly in coreGameplayKeys.
+  const lobbyKeys = extractI18nKeysFromFiles(
+    [path.join(rootDir, 'games', 'footy-lobby.js')],
+    bilingualKeys
+  );
   const modalPaths = FOOTY_SHELL_JS_MODULES.filter((mod) => SHELL_MODAL_ONLY_MODULES.has(mod)).map(
     (mod) => path.join(jsDir, mod)
   );
   const coreKeys = extractI18nKeysFromFiles(corePaths, bilingualKeys);
-  // Lobby pages load the full footy-i18n.<locale>.min.js bundle; on shell pages,
-  // Day-2 habit nudge and compact mobile Streak-at-Risk lobby banner strings are
-  // not rendered on non-lobby shell pages.
-  for (const lobbyOnlyKey of [
-    'streak_day1_nudge_title',
-    'streak_day1_nudge_desc',
-    'streak_day1_nudge_short_title',
-    'streak_day1_nudge_short_desc',
-    'streak_risk_play_cta_short',
-    'streak_risk_short_desc',
-    'streak_risk_short_title',
-    'streak_risk_short_title_one',
-  ]) {
-    coreKeys.delete(lobbyOnlyKey);
-  }
   for (const k of ['switch_to', 'switch_to_en_title', 'switch_to_es_title', 'switch_to_pt_title']) {
     coreKeys.add(k);
   }
@@ -2457,7 +2460,7 @@ function collectShellI18nKeys(bilingualKeys, rootDir = ROOT) {
   }
   const coreGameplayKeys = new Set();
   for (const k of bilingualKeys) {
-    if (!modalKeys.has(k) || EAGER_GAMEPLAY_KEYS.has(k)) {
+    if (!modalKeys.has(k) || EAGER_GAMEPLAY_KEYS.has(k) || lobbyKeys.has(k)) {
       coreGameplayKeys.add(k);
     }
   }
