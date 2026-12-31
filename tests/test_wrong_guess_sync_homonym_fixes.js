@@ -805,7 +805,7 @@ async function runTests() {
       wrongGuessesCtrl: { delete() {} },
       createAnswerCard: (idx) => ({ idx }),
       revealPlayerCard: () => {},
-      saveCurrentProgress: () => {},
+      persistence: { save: () => {} },
       endGame: () => {},
       document: {
         getElementById: (id) =>
@@ -897,7 +897,7 @@ async function runTests() {
         sandbox.FootyUI.isPlayerMatch(cand, { Name: targetName, player_id: targetId }),
       renderTables: () => {},
       updateScoreBar: () => {},
-      saveCurrentProgress: () => {},
+      persistence: { save: () => {} },
       checkWinCondition: () => {},
     };
     vm.createContext(ctx);

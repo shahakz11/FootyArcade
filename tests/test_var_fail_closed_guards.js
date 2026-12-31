@@ -876,7 +876,7 @@ function testClientFourNonTop10Engines() {
       },
       renderTables: () => {},
       updateScoreBar: () => {},
-      saveCurrentProgress: () => {},
+      persistence: { save: () => {} },
       checkWinCondition: () => {},
     };
     vm.createContext(ctx);
@@ -935,7 +935,7 @@ function testClientFourNonTop10Engines() {
       FootyI18n: { t: () => '' },
       renderLadderUI: () => {},
       updateActiveStepPanel: () => {},
-      saveCurrentProgress: () => {},
+      persistence: { save: () => {} },
       endGame: () => {},
     };
     vm.createContext(ctx);
@@ -982,7 +982,7 @@ function testClientFourNonTop10Engines() {
       saveSessionProgress: () => {},
       renderChainUI: () => {},
       updateActiveStepPanel: () => {},
-      saveCurrentProgress: () => {},
+      persistence: { save: () => {} },
       endGame: () => {},
     };
     vm.createContext(ctx);
@@ -1031,7 +1031,7 @@ function testClientFourNonTop10Engines() {
       revealPlayerCard: () => {},
       isSpanish: () => false,
       FootyUI: { isSpanishLocale: () => false, toast: () => {} },
-      saveCurrentProgress: () => {},
+      persistence: { save: () => {} },
       endGame: () => {},
     };
     vm.createContext(ctx);
@@ -2022,7 +2022,7 @@ function testAbbreviatedClubsServerClientParity() {
     saveSessionProgress: () => {},
     renderChainUI: () => {},
     updateActiveStepPanel: () => {},
-    saveCurrentProgress: () => {},
+    persistence: { save: () => {} },
     endGame: () => {},
   };
   vm.createContext(ctx);
@@ -2923,7 +2923,7 @@ function testPlayerChainNationalityAndDottedTransferAliases() {
       saveSessionProgress: () => {},
       renderChainUI: () => {},
       updateActiveStepPanel: () => {},
-      saveCurrentProgress: () => {},
+      persistence: { save: () => {} },
       endGame: () => {},
     };
     vm.createContext(ctx);
