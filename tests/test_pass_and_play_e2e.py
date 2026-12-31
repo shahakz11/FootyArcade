@@ -459,64 +459,143 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                     context.close()
 
     def test_pass_and_play_shot_clock_countdown_urgent_and_timeout_turn_pass(self) -> None:
-        """Shot clock supports 15s/30s/45s options, urgent styling at <=5s, and passes turn on expiry via virtual clock."""
-        context, page, guard = create_isolated_page(
-            self.browser,
-            viewport={"width": 1280, "height": 800},
+        """Shot clock supports 15s/30s/45s options, urgent styling at <=5s, and cleans up input/dropdown/errors on timeout."""
+        cases = (
+            ("games/top_transfers.html?mode=pass-and-play", "desktop", 1280, 800, True),
+            ("games/top_transfers.html?mode=pass-and-play", "mobile", 390, 844, False),
+            ("games/played_with.html?mode=pass-and-play", "desktop", 1280, 800, False),
+            ("games/played_with.html?mode=pass-and-play", "mobile", 390, 844, False),
         )
-        try:
-            context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
-            page.goto(
-                self.url_for("games/top_transfers.html?mode=pass-and-play"),
-                wait_until="domcontentloaded",
-            )
-            _assert_setup_visible_and_onboarding_suppressed(page)
+        for rel_url, vp_label, width, height, check_all_presets in cases:
+            with self.subTest(route=rel_url, viewport=vp_label):
+                context, page, guard = create_isolated_page(
+                    self.browser,
+                    viewport={"width": width, "height": height},
+                    reduced_motion="reduce",
+                )
+                try:
+                    context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
+                    page.goto(self.url_for(rel_url), wait_until="domcontentloaded")
+                    _assert_setup_visible_and_onboarding_suppressed(page)
 
-            # Verify 45s, 30s, and 15s shot clock buttons in #fa-pnp-timer-group
-            for seconds in ("45", "30", "15"):
-                btn = page.locator(f'#fa-pnp-timer-group [data-shot-clock="{seconds}"]')
-                expect(btn).to_be_visible(timeout=5000)
-                btn.click()
-                expect(btn).to_have_attribute("aria-pressed", "true", timeout=5000)
-                expect(btn).to_have_class(re.compile(r"\bis-selected\b"), timeout=5000)
+                    presets = ("45", "30", "15") if check_all_presets else ("15",)
+                    for seconds in presets:
+                        btn = page.locator(f'#fa-pnp-timer-group [data-shot-clock="{seconds}"]')
+                        expect(btn).to_be_visible(timeout=5000)
+                        btn.click()
+                        expect(btn).to_have_attribute("aria-pressed", "true", timeout=5000)
+                        expect(btn).to_have_class(re.compile(r"\bis-selected\b"), timeout=5000)
 
-            page.locator("#fa-pnp-p1-input").fill("Alex")
-            page.locator("#fa-pnp-p2-input").fill("Sam")
+                    page.locator("#fa-pnp-p1-input").fill("Alex")
+                    page.locator("#fa-pnp-p2-input").fill("Sam")
 
-            # Install and pause virtual clock before starting the match so setInterval ticks deterministically
-            page.clock.install()
-            page.clock.pause_at(page.evaluate("() => Date.now()"))
-            page.locator("#fa-pnp-start-btn").click()
-            expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+                    # Install and pause virtual clock before starting the match so setInterval ticks deterministically
+                    page.clock.install()
+                    page.clock.pause_at(page.evaluate("() => Date.now()"))
+                    page.locator("#fa-pnp-start-btn").click()
+                    expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
 
-            timer_badge = page.locator("#fa-pnp-timer-badge")
-            expect(timer_badge).to_be_visible(timeout=5000)
-            expect(timer_badge).to_have_attribute("data-seconds", "15", timeout=5000)
-            expect(timer_badge).not_to_have_class(re.compile(r"\bis-urgent\b"), timeout=5000)
-            expect(page.locator("#fa-pnp-turn-0")).to_have_text("ALEX'S TURN", timeout=5000)
+                    timer_badge = page.locator("#fa-pnp-timer-badge")
+                    expect(timer_badge).to_be_visible(timeout=5000)
+                    expect(timer_badge).to_have_attribute("data-seconds", "15", timeout=5000)
+                    expect(timer_badge).not_to_have_class(
+                        re.compile(r"\bis-urgent\b"), timeout=5000
+                    )
+                    expect(page.locator("#fa-pnp-turn-0")).to_have_text("ALEX'S TURN", timeout=5000)
 
-            # Advance 10 virtual seconds -> 5s left, urgent class active
-            _advance_virtual_clock_seconds(page, 10)
-            expect(timer_badge).to_have_attribute("data-seconds", "5", timeout=5000)
-            expect(timer_badge).to_have_class(re.compile(r"\bis-urgent\b"), timeout=5000)
+                    # Type into #guess-input to open #autocomplete-list and surface a stale #error-message
+                    guess_input = page.locator("#guess-input")
+                    autocomplete_list = page.locator("#autocomplete-list")
+                    error_msg = page.locator("#error-message")
+                    guess_input.click()
+                    guess_input.fill("Neymar")
+                    guess_input.dispatch_event("input")
+                    page.clock.fast_forward(300)
+                    expect(autocomplete_list).to_be_visible(timeout=5000)
+                    page.evaluate(
+                        "() => { const e = document.getElementById('error-message'); "
+                        "if (e) { e.textContent = 'Invalid guess'; e.classList.remove('hidden'); } }"
+                    )
+                    expect(error_msg).to_be_visible(timeout=5000)
 
-            # Advance final 5 virtual seconds -> timeout deducts 1 life from Alex and passes turn to Sam
-            _advance_virtual_clock_seconds(page, 5)
-            expect(page.locator("#fa-pnp-turn-0")).to_have_text("WAITING", timeout=5000)
-            expect(page.locator("#fa-pnp-turn-1")).to_have_text("SAM'S TURN", timeout=5000)
-            p1_lives, p2_lives = page.evaluate(
-                "() => [window.FootyPassAndPlay.getState().players[0].lives, "
-                "window.FootyPassAndPlay.getState().players[1].lives]"
-            )
-            self.assertEqual(p1_lives, p2_lives - 1)
+                    # Advance 10 virtual seconds -> 5s left, urgent class active
+                    _advance_virtual_clock_seconds(page, 10)
+                    expect(timer_badge).to_have_attribute("data-seconds", "5", timeout=5000)
+                    expect(timer_badge).to_have_class(re.compile(r"\bis-urgent\b"), timeout=5000)
 
-            # Timer resets for Sam's turn without urgent class
-            expect(timer_badge).to_have_attribute("data-seconds", "15", timeout=5000)
-            expect(timer_badge).not_to_have_class(re.compile(r"\bis-urgent\b"), timeout=5000)
+                    # Advance final 5 virtual seconds -> timeout deducts 1 life from Alex, resets input/dropdown/error, passes turn to Sam
+                    _advance_virtual_clock_seconds(page, 5)
+                    expect(page.locator("#fa-pnp-turn-0")).to_have_text("WAITING", timeout=5000)
+                    expect(page.locator("#fa-pnp-turn-1")).to_have_text("SAM'S TURN", timeout=5000)
+                    expect(guess_input).to_have_value("", timeout=5000)
+                    expect(autocomplete_list).to_be_hidden(timeout=5000)
+                    expect(error_msg).to_be_hidden(timeout=5000)
+                    selected_after_timeout = page.evaluate(
+                        "() => document.getElementById('guess-input')?._faDropdown?.getSelected?.() ?? null"
+                    )
+                    self.assertIsNone(selected_after_timeout)
 
-            guard.assert_no_errors(context="pass_and_play shot clock virtual clock")
-        finally:
-            context.close()
+                    p1_lives, p2_lives = page.evaluate(
+                        "() => [window.FootyPassAndPlay.getState().players[0].lives, "
+                        "window.FootyPassAndPlay.getState().players[1].lives]"
+                    )
+                    self.assertEqual(p1_lives, p2_lives - 1)
+
+                    # Timer resets for Sam's turn without urgent class
+                    expect(timer_badge).to_have_attribute("data-seconds", "15", timeout=5000)
+                    expect(timer_badge).not_to_have_class(
+                        re.compile(r"\bis-urgent\b"), timeout=5000
+                    )
+
+                    # Immediate post-timeout #submit-btn click is a no-op that preserves Sam's lives and turn
+                    page.locator("#submit-btn").click()
+                    page.clock.fast_forward(300)
+                    state_after_submit = page.evaluate(
+                        "() => ({ activeIndex: window.FootyPassAndPlay.getState().activeIndex, "
+                        "p2Lives: window.FootyPassAndPlay.getState().players[1].lives })"
+                    )
+                    self.assertEqual(state_after_submit["activeIndex"], 1)
+                    self.assertEqual(state_after_submit["p2Lives"], p2_lives)
+                    expect(page.locator("#fa-pnp-turn-1")).to_have_text("SAM'S TURN", timeout=5000)
+
+                    # Also verify selected-item state resets on Sam's turn timeout
+                    guess_input.click()
+                    guess_input.fill("Neymar")
+                    guess_input.dispatch_event("input")
+                    page.clock.fast_forward(300)
+                    expect(autocomplete_list).to_be_visible(timeout=5000)
+                    autocomplete_list.locator('[role="option"]').first.click()
+                    selected_before_timeout = page.evaluate(
+                        "() => document.getElementById('guess-input')?._faDropdown?.getSelected?.() ?? null"
+                    )
+                    self.assertIsNotNone(selected_before_timeout)
+
+                    _advance_virtual_clock_seconds(page, 15)
+                    expect(page.locator("#fa-pnp-turn-0")).to_have_text("ALEX'S TURN", timeout=5000)
+                    expect(guess_input).to_have_value("", timeout=5000)
+                    expect(autocomplete_list).to_be_hidden(timeout=5000)
+                    selected_after_p2_timeout = page.evaluate(
+                        "() => document.getElementById('guess-input')?._faDropdown?.getSelected?.() ?? null"
+                    )
+                    self.assertIsNone(selected_after_p2_timeout)
+
+                    p1_lives_before_late_tap = page.evaluate(
+                        "() => window.FootyPassAndPlay.getState().players[0].lives"
+                    )
+                    page.locator("#submit-btn").click()
+                    page.clock.fast_forward(300)
+                    state_after_p2_late_tap = page.evaluate(
+                        "() => ({ activeIndex: window.FootyPassAndPlay.getState().activeIndex, "
+                        "p1Lives: window.FootyPassAndPlay.getState().players[0].lives })"
+                    )
+                    self.assertEqual(state_after_p2_late_tap["activeIndex"], 0)
+                    self.assertEqual(state_after_p2_late_tap["p1Lives"], p1_lives_before_late_tap)
+
+                    guard.assert_no_errors(
+                        context=f"pass_and_play shot clock virtual clock [{rel_url} {vp_label}]"
+                    )
+                finally:
+                    context.close()
 
     def test_pass_and_play_tiebreaker_badges_en_and_es(self) -> None:
         """Deterministic tie-breaker badges render for fewer hints used and more lives left in EN and ES."""

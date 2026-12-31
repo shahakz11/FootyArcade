@@ -4549,6 +4549,7 @@
     const input = $id(cfg.inputId);
     const list = $id(cfg.listId);
     if (!input || !list) return;
+    input._faDropdown = this;
 
     function getItemLabel(item) {
       if (cfg.labelFn) {
@@ -4687,7 +4688,6 @@
     const clearBtnId = `${cfg.inputId}-clear-btn`;
     let clearBtn = null;
     let unbindClear = null;
-    const clearBtnLabel = () => _tKey('clear_search_aria', 'Clear search');
     const clearBtnParent = input.parentNode?.appendChild ? input.parentNode : null;
 
     const isClearable = () =>
@@ -4695,7 +4695,7 @@
 
     function syncClearButton() {
       if (!clearBtn) return;
-      setAttr(clearBtn, 'aria-label', clearBtnLabel());
+      setAttr(clearBtn, 'aria-label', _tKey('clear_search_aria', 'Clear search'));
       setHidden(clearBtn, !isClearable());
     }
 
@@ -4765,7 +4765,6 @@
       }
       return -1;
     };
-    const findFirstSelectableIndex = () => findNextSelectableIndex(0, 1);
 
     const win = typeof window < 'u' ? window : null;
 
@@ -4827,7 +4826,7 @@
 
     function positionList() {
       cancelScheduledPosition();
-      if (!list || isHidden(list) || !input.getBoundingClientRect) return;
+      if (isHidden(list) || !input.getBoundingClientRect) return;
       const [, vv, vvH, kb] = readVv();
       if (vvH <= 0) return;
 
@@ -4996,7 +4995,6 @@
     }
 
     // ── Per-source reusable 2-character prefix bucket index ──
-    const INDEX_CHUNK_SIZE = 2000;
     const SYNC_INDEX_THRESHOLD = 500;
     const poolIndexCache = new WeakMap();
     const exactIndexCache = new WeakMap();
@@ -5051,9 +5049,7 @@
             idleHandle = win.requestIdleCallback(indexChunk, { timeout: 200 });
           } else {
             idleUsesRic = false;
-            const t = setTimeout(indexChunk, 16);
-            t?.unref?.();
-            idleHandle = t;
+            (idleHandle = setTimeout(indexChunk, 16))?.unref?.();
           }
         },
       };
@@ -5069,8 +5065,7 @@
 
         const tChunkStart = nowMs();
         let processed = 0;
-        const maxPerTick = INDEX_CHUNK_SIZE * 2;
-        while (pool.n < dataLen && processed < maxPerTick) {
+        while (pool.n < dataLen && processed < 4000) {
           const end = Math.min(pool.n + 256, dataLen);
           for (; pool.n < end; pool.n++) {
             pool.add(indexItem(poolItems[pool.n], pool.n));
@@ -5460,7 +5455,7 @@
         const c = text.charCodeAt(i);
         const chunk =
           c >= 65 && c <= 90
-            ? String.fromCharCode(c + 32)
+            ? ch.toLowerCase()
             : " \t-._'".includes(ch)
               ? prevSpace
                 ? ''
@@ -5695,7 +5690,6 @@
       },
       reset: () => {
         clearTimeout(debounceTimer);
-        clearTimeout(loadingTimer);
         ++requestSeq;
         input.value = '';
         selectedItem = null;
@@ -5844,7 +5838,7 @@
     const getTargetIdx = () =>
       activeIndex >= 0 && !isItemUsed(currentItems[activeIndex])
         ? activeIndex
-        : findFirstSelectableIndex();
+        : findNextSelectableIndex(0, 1);
 
     input.addEventListener('keydown', (e) => {
       if (isHidden(list)) {
@@ -5891,7 +5885,7 @@
     });
 
     const handleViewportScroll = () => {
-      if (!list || isHidden(list)) return;
+      if (isHidden(list)) return;
       if (win?.requestAnimationFrame) {
         if (positionRafId !== null) return;
         positionRafId = win.requestAnimationFrame(() => {
@@ -5934,15 +5928,15 @@
     this.destroy = () => {
       closeList(true);
       clearTimeout(debounceTimer);
-      debounceTimer = null;
       if (clearBtn) {
-        unbindClear?.();
+        unbindClear();
         if (clearBtn._faUnbind === unbindClear) delete clearBtn._faUnbind;
         setHidden(clearBtn, true);
       }
       localPoolIndex?.cancel();
       localPoolIndex = null;
       toggleViewportListeners(false);
+      if (input._faDropdown === this) delete input._faDropdown;
     };
   }
 
@@ -16225,7 +16219,7 @@
     nextTab?.focus?.();
   }
 
-  function _formatErrorMessage(errObj, lang) {
+  function _formatErrorMessage(errObj, lang, actionContext) {
     if (!errObj) return '';
     if (errObj.status === 'rate_limited') {
       return _t(
@@ -16290,12 +16284,73 @@
         lang
       );
     }
+    if (actionContext === 'load_private_standings') {
+      return _t(
+        'lb_private_standings_error',
+        'Could not load league standings right now.',
+        'No se pudo cargar la clasificación de esta liga ahora mismo.',
+        null,
+        lang,
+        'Não foi possível carregar a classificação desta liga agora.'
+      );
+    }
+    if (actionContext === 'create_league') {
+      return _t(
+        'lb_create_league_error',
+        'Could not create your private league right now. Check your connection and try again.',
+        'No se pudo crear tu liga privada ahora mismo. Comprueba tu conexión e inténtalo de nuevo.',
+        null,
+        lang,
+        'Não foi possível criar sua liga privada agora. Verifique sua conexão e tente novamente.'
+      );
+    }
+    if (actionContext === 'join_league') {
+      return _t(
+        'lb_join_league_error',
+        'Could not join this league right now. Check your connection and try again.',
+        'No se pudo unir a esta liga ahora mismo. Comprueba tu conexión e inténtalo de nuevo.',
+        null,
+        lang,
+        'Não foi possível entrar nesta liga agora. Verifique sua conexão e tente novamente.'
+      );
+    }
+    if (actionContext === 'leave_league') {
+      return _t(
+        'lb_leave_league_error',
+        'Could not leave this league right now. Please try again.',
+        'No se pudo salir de esta liga ahora mismo. Inténtalo de nuevo.',
+        null,
+        lang,
+        'Não foi possível sair desta liga agora. Tente novamente.'
+      );
+    }
+    if (actionContext === 'preview_league') {
+      return _t(
+        'lb_preview_league_error',
+        'Could not load this league invite right now. Check your connection and try again.',
+        'No se pudo cargar esta invitación de liga ahora mismo. Comprueba tu conexión e inténtalo de nuevo.',
+        null,
+        lang,
+        'Não foi possível carregar este convite de liga agora. Verifique sua conexão e tente novamente.'
+      );
+    }
+    if (actionContext === 'submit_score') {
+      return _t(
+        'lb_submit_score_error',
+        'Could not save your score right now. Check your connection and try again.',
+        'No se pudo guardar tu puntuación ahora mismo. Comprueba tu conexión e inténtalo de nuevo.',
+        null,
+        lang,
+        'Não foi possível salvar sua pontuação agora. Verifique sua conexão e tente novamente.'
+      );
+    }
     return _t(
       'lb_offline_error',
       'Could not load global standings right now.',
       'No se pudo cargar la clasificación global ahora mismo.',
       null,
-      lang
+      lang,
+      'Não foi possível carregar a classificação global agora.'
     );
   }
 
@@ -16698,7 +16753,7 @@
           isPrivate && errObj.code === 'league_not_found'
             ? `<button type="button" class="fa-lb-retry-btn" data-lb-action="remove-stale-league" data-lb-code="${escapeStatsHtml(scope)}">${escapeStatsHtml(_t('lb_remove_league_btn', 'Remove League', 'Quitar Liga', null, lang))}</button>`
             : `<button type="button" class="fa-lb-retry-btn" data-lb-action="retry">${escapeStatsHtml(_t('lb_retry_btn', 'Retry', 'Reintentar', null, lang))}</button>`;
-        statusEl.innerHTML = `<p class="fa-lb-status-text fa-lb-status-text--error">${escapeStatsHtml(_formatErrorMessage(errObj, lang))}</p>${extraBtn}`;
+        statusEl.innerHTML = `<p class="fa-lb-status-text fa-lb-status-text--error">${escapeStatsHtml(_formatErrorMessage(errObj, lang, isPrivate ? 'load_private_standings' : 'load_global_standings'))}</p>${extraBtn}`;
       }
     } else if (isH2H) {
       const rivals = Array.isArray(snapshot?.headToHead) ? snapshot.headToHead : [];
@@ -17348,7 +17403,7 @@
             reason: _classifyLeaderboardError(res),
             locale: curLang,
           });
-          _setInviteFeedback(_formatErrorMessage(res, curLang), true, curLang);
+          _setInviteFeedback(_formatErrorMessage(res, curLang, 'leave_league'), true, curLang);
         }
         return;
       }
@@ -17533,7 +17588,7 @@
           locale: curLang,
         });
         if (fb) {
-          fb.textContent = _formatErrorMessage(res, curLang);
+          fb.textContent = _formatErrorMessage(res, curLang, 'submit_score');
           fb.classList.remove('hidden', 'is-ok');
           fb.classList.add('is-error');
           setFieldInvalid(input, 'fa-lb-nickname-feedback', true);
@@ -17701,7 +17756,7 @@
         locale: curLang,
       });
       if (fb) {
-        fb.textContent = _formatErrorMessage(res, curLang);
+        fb.textContent = _formatErrorMessage(res, curLang, 'create_league');
         fb.classList.remove('hidden', 'is-ok');
         fb.classList.add('is-error');
       }
@@ -17872,7 +17927,7 @@
         locale: curLang,
       });
       if (fb) {
-        fb.textContent = _formatErrorMessage(res, curLang);
+        fb.textContent = _formatErrorMessage(res, curLang, 'join_league');
         fb.classList.remove('hidden', 'is-ok');
         fb.classList.add('is-error');
       }
@@ -18017,7 +18072,7 @@
       ? ' aria-disabled="true" aria-busy="true"'
       : '';
     return (
-      `<p class="fa-lb-status-text fa-lb-status-text--error" role="alert">${escapeStatsHtml(_formatErrorMessage(err, lang))}</p>` +
+      `<p class="fa-lb-status-text fa-lb-status-text--error" role="alert">${escapeStatsHtml(_formatErrorMessage(err, lang, 'preview_league'))}</p>` +
       `<button type="button" class="fa-lb-retry-btn" data-lb-action="retry-deeplink-preview"${disabledAttr}>${escapeStatsHtml(retryLabel)}</button>`
     );
   }
@@ -18032,7 +18087,7 @@
       return (
         `<div class="fa-lb-deeplink-card">` +
         `<div class="fa-lb-deeplink-badge">${escapeStatsHtml(code)}</div>` +
-        `<p class="fa-lb-status-text fa-lb-status-text--error">${escapeStatsHtml(_formatErrorMessage(err, lang))}</p>` +
+        `<p class="fa-lb-status-text fa-lb-status-text--error">${escapeStatsHtml(_formatErrorMessage(err, lang, 'preview_league'))}</p>` +
         `<button type="button" class="fa-lb-retry-btn" data-lb-action="back-to-standings">${escapeStatsHtml(cancelLabel)}</button>` +
         `</div>`
       );
@@ -18449,7 +18504,11 @@
               );
               const existingErrText = errSlotEl.querySelector?.('.fa-lb-status-text--error');
               if (existingRetryBtn && existingErrText) {
-                existingErrText.textContent = _formatErrorMessage(_state.pendingInviteError, lang);
+                existingErrText.textContent = _formatErrorMessage(
+                  _state.pendingInviteError,
+                  lang,
+                  'preview_league'
+                );
                 existingRetryBtn.textContent = _t(
                   'lb_retry_btn',
                   'Retry',
@@ -18500,7 +18559,7 @@
           isPrivate && errObj.code === 'league_not_found'
             ? `<button type="button" class="fa-lb-retry-btn" data-lb-action="remove-stale-league" data-lb-code="${escapeStatsHtml(scope)}">${escapeStatsHtml(_t('lb_remove_league_btn', 'Remove League', 'Quitar Liga', null, lang))}</button>`
             : `<button type="button" class="fa-lb-retry-btn" data-lb-action="retry">${escapeStatsHtml(_t('lb_retry_btn', 'Retry', 'Reintentar', null, lang))}</button>`;
-        bodyEl.innerHTML = `<div class="fa-lb-modal-empty"><p class="fa-lb-status-text fa-lb-status-text--error">${escapeStatsHtml(_formatErrorMessage(errObj, lang))}</p>${actionBtn}</div>`;
+        bodyEl.innerHTML = `<div class="fa-lb-modal-empty"><p class="fa-lb-status-text fa-lb-status-text--error">${escapeStatsHtml(_formatErrorMessage(errObj, lang, isPrivate ? 'load_private_standings' : 'load_global_standings'))}</p>${actionBtn}</div>`;
       } else if (isH2H) {
         const allRivals = Array.isArray(snapshot?.headToHead) ? snapshot.headToHead : [];
         const query = _state.modalSearch.toLowerCase();
@@ -19061,7 +19120,7 @@
         btn.textContent = origBtnText;
       }
       if (fb) {
-        fb.textContent = _formatErrorMessage(res, lang);
+        fb.textContent = _formatErrorMessage(res, lang, 'submit_score');
         fb.classList.remove('hidden', 'is-ok');
         fb.classList.add('is-error');
       }
@@ -38245,11 +38304,12 @@
                   }
                   if (fb) {
                     fb.textContent = trLeaderboard(
-                      'lb_offline_error',
-                      'Could not load global standings right now.',
-                      'No se pudo cargar la clasificación global ahora mismo.',
+                      'lb_submit_score_error',
+                      'Could not save your score right now. Check your connection and try again.',
+                      'No se pudo guardar tu puntuación ahora mismo. Comprueba tu conexión e inténtalo de nuevo.',
                       null,
-                      lbLang
+                      lbLang,
+                      'Não foi possível salvar sua pontuação agora. Verifique sua conexão e tente novamente.'
                     );
                     fb.classList.remove('hidden', 'is-ok');
                     fb.classList.add('is-error');
