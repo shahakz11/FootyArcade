@@ -5204,6 +5204,206 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
             finally:
                 consent_ctx.close()
 
+    def test_archive_browser_contrast_focus_and_dialog_isolation(self):
+        """Verify Archive Browser WCAG 2.2 AA contrast (>= 4.5:1) across all 4 themes, FootyDialog inert isolation, focus retention, and dimmed link Tab-order exclusion."""
+        browser, port = self._require_browser()
+        themes = [
+            ("light", "normal"),
+            ("dark", "normal"),
+            ("light", "high"),
+            ("dark", "high"),
+        ]
+
+        measure_js = """(selector) => {
+            const el = document.querySelector(selector);
+            if (!el) return null;
+            const cs = getComputedStyle(el);
+            const layers = [];
+            let cur = el;
+            while (cur && cur.nodeType === 1) {
+                const bg = getComputedStyle(cur).backgroundColor;
+                if (bg && bg !== 'transparent' && bg !== 'rgba(0, 0, 0, 0)') {
+                    layers.push(bg);
+                }
+                cur = cur.parentElement;
+            }
+            return { color: cs.color, layers };
+        }"""
+
+        def effective_bg(layers, theme):
+            base = (15, 23, 42) if theme == "dark" else (255, 255, 255)
+            for layer in reversed(layers):
+                base = _composite_rgba_over_rgb(_parse_css_rgba(layer), base)
+            return base
+
+        for theme, contrast in themes:
+            ctx = self._new_context(
+                browser,
+                viewport={"width": 1280, "height": 800},
+                service_workers="block",
+                reduced_motion="reduce",
+            )
+            try:
+                ctx.add_init_script(
+                    f"""
+                    localStorage.setItem('htp_seen_club_connect', '1');
+                    localStorage.setItem('footy_v2_display_prefs', JSON.stringify({{theme: '{theme}', contrast: '{contrast}'}}));
+                    localStorage.setItem('playmaker_cookie_consent', 'accepted');
+                    """
+                )
+                page, guard = self._open_guarded_page(ctx)
+                page.goto(
+                    f"http://127.0.0.1:{port}/games/club_connect.html",
+                    wait_until="domcontentloaded",
+                )
+                page.wait_for_load_state("networkidle")
+                page.evaluate(
+                    f"""() => {{
+                        document.documentElement.dataset.theme = '{theme}';
+                        if ('{contrast}' === 'high') document.documentElement.dataset.contrast = 'high';
+                        else delete document.documentElement.dataset.contrast;
+                        const st = new window.FootyUI.FootyStorage('club_connect', {{ dailyOnly: true }});
+                        const today = window.FootyUI.getGamePuzzleNum('club_connect');
+                        st.recordResult(today - 1, true, 5, 5, true, 'win');
+                        st.recordResult(today - 2, false, 3, 5, true, 'partial');
+                        st.recordResult(today - 3, false, 0, 5, true, 'loss');
+                    }}"""
+                )
+
+                # Open Archive Browser via #puzzle-badge
+                page.click("#puzzle-badge")
+                page.locator("#fa-archive-dialog").wait_for(state="visible", timeout=5000)
+                page.wait_for_function(
+                    "() => Boolean(window.FootyUI?.FootyDialog?.isOpen?.())",
+                    timeout=5000,
+                )
+
+                # Verify FootyDialog sibling inert isolation
+                isolation = page.evaluate(
+                    """() => {
+                        const backdrop = document.getElementById('fa-archive-backdrop');
+                        const skipIds = new Set(['fa-toast-container', 'fa-live-polite', 'fa-live-assertive']);
+                        const skipTags = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'TEMPLATE', 'NOSCRIPT']);
+                        const siblings = Array.from(document.body.children).filter(
+                            (el) => el !== backdrop && !skipTags.has(el.tagName) && !skipIds.has(el.id)
+                        );
+                        const inertCount = siblings.filter(
+                            (el) => el.inert || el.getAttribute('aria-hidden') === 'true'
+                        ).length;
+                        return { total: siblings.length, inertCount };
+                    }"""
+                )
+                self.assertGreater(isolation["total"], 0)
+                self.assertEqual(
+                    isolation["inertCount"],
+                    isolation["total"],
+                    f"[{theme}+{contrast}] All background siblings must be inert/aria-hidden: {isolation}",
+                )
+
+                # Trigger jump validation error so .fa-ab-jerr is visible
+                page.fill("#fa-ab-jump-input", "99999")
+                page.click(".fa-ab-jbtn")
+                page.locator(".fa-ab-jerr").wait_for(state="visible", timeout=3000)
+
+                # Assert WCAG AA (>= 4.5:1) contrast on 4 visible calendar-view selectors
+                for sel in (
+                    ".fa-ab-sub",
+                    ".fa-ab-jbtn",
+                    '.fa-ab-pill[aria-pressed="true"]',
+                    ".fa-ab-jerr",
+                ):
+                    info = page.evaluate(measure_js, sel)
+                    self.assertIsNotNone(info, f"[{theme}+{contrast}] Missing selector {sel}")
+                    bg_rgb = effective_bg(info["layers"], theme)
+                    fg_rgb = _composite_rgba_over_rgb(_parse_css_rgba(info["color"]), bg_rgb)
+                    ratio = contrast_ratio(fg_rgb, bg_rgb)
+                    self.assertGreaterEqual(
+                        ratio,
+                        4.5,
+                        f"[{theme}+{contrast}] {sel} contrast {ratio:.2f}:1 < 4.5:1 (fg={fg_rgb}, bg={bg_rgb})",
+                    )
+
+                # On light+normal, also verify focus retention and dimmed link Tab-order exclusion
+                if theme == "light" and contrast == "normal":
+                    page.focus('[data-ab-filter="unplayed"]')
+                    page.keyboard.press("Enter")
+                    focus_state = page.evaluate(
+                        """() => {
+                            const active = document.activeElement;
+                            const dialog = document.getElementById('fa-archive-dialog');
+                            const dimmed = Array.from(dialog.querySelectorAll('.fa-ab-cell--dim'));
+                            return {
+                                activeFilter: active?.getAttribute?.('data-ab-filter'),
+                                inDialog: Boolean(dialog?.contains(active)),
+                                dimmedCount: dimmed.length,
+                                badTabIndex: dimmed.filter((el) => el.getAttribute('tabindex') !== '-1').length,
+                                badAriaDisabled: dimmed.filter((el) => el.getAttribute('aria-disabled') !== 'true').length,
+                            };
+                        }"""
+                    )
+                    self.assertEqual(focus_state["activeFilter"], "unplayed")
+                    self.assertTrue(focus_state["inDialog"])
+                    self.assertGreater(focus_state["dimmedCount"], 0)
+                    self.assertEqual(focus_state["badTabIndex"], 0)
+                    self.assertEqual(focus_state["badAriaDisabled"], 0)
+
+                    # Month navigation retains focus inside dialog (and moves to next button when prev disables)
+                    page.focus('[data-ab-month="-1"]')
+                    for _ in range(4):
+                        disabled = page.evaluate(
+                            "() => Boolean(document.querySelector('[data-ab-month=\"-1\"]')?.disabled)"
+                        )
+                        if disabled:
+                            break
+                        page.keyboard.press("Enter")
+                    month_focus = page.evaluate(
+                        """() => {
+                            const active = document.activeElement;
+                            const dialog = document.getElementById('fa-archive-dialog');
+                            return {
+                                inDialog: Boolean(dialog?.contains(active)),
+                                monthAttr: active?.getAttribute?.('data-ab-month'),
+                                prevDisabled: Boolean(dialog?.querySelector('[data-ab-month="-1"]')?.disabled),
+                            };
+                        }"""
+                    )
+                    self.assertTrue(month_focus["inDialog"])
+                    self.assertTrue(month_focus["prevDisabled"])
+                    self.assertEqual(month_focus["monthAttr"], "1")
+
+                # Switch to List view + Solved filter on an unplayed mode to measure .fa-ab-empty contrast
+                page.select_option("[data-ab-mode]", "teammates")
+                page.click('[data-ab-filter="solved"]')
+                page.click('[data-ab-view="list"]')
+                page.locator(".fa-ab-empty").wait_for(state="visible", timeout=3000)
+                empty_info = page.evaluate(measure_js, ".fa-ab-empty")
+                self.assertIsNotNone(empty_info, f"[{theme}+{contrast}] Missing .fa-ab-empty")
+                empty_bg = effective_bg(empty_info["layers"], theme)
+                empty_fg = _composite_rgba_over_rgb(_parse_css_rgba(empty_info["color"]), empty_bg)
+                empty_ratio = contrast_ratio(empty_fg, empty_bg)
+                self.assertGreaterEqual(
+                    empty_ratio,
+                    4.5,
+                    f"[{theme}+{contrast}] .fa-ab-empty contrast {empty_ratio:.2f}:1 < 4.5:1 (fg={empty_fg}, bg={empty_bg})",
+                )
+
+                # Escape closes modal, clears inert, and restores focus to #puzzle-badge
+                page.keyboard.press("Escape")
+                page.locator("#fa-archive-dialog").wait_for(state="detached", timeout=3000)
+                after_close = page.evaluate(
+                    """() => ({
+                        isOpen: Boolean(window.FootyUI?.FootyDialog?.isOpen?.()),
+                        inertCount: document.querySelectorAll('body > [inert]').length,
+                        activeId: document.activeElement?.id || null,
+                    })"""
+                )
+                self.assertFalse(after_close["isOpen"])
+                self.assertEqual(after_close["inertCount"], 0)
+                self.assertEqual(after_close["activeId"], "puzzle-badge")
+                guard.assert_no_errors(f"/games/club_connect.html archive ({theme}+{contrast})")
+            finally:
+                ctx.close()
+
 
 if __name__ == "__main__":
     unittest.main()
