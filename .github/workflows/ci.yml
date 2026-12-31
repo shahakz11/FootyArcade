@@ -73,6 +73,7 @@ jobs:
             tests/test_oauth_and_credentials_hardening.py \
             tests/test_offline_pages_parity.py \
             tests/test_data_freshness_sla.py \
+            tests/test_live_prod_canary.py \
             tests/test_ops_issue_sync.py \
             tests/test_outcome_status_badges.py \
             tests/test_outreach_attribution_reporting.py \

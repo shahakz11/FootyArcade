@@ -15,6 +15,7 @@ on:
       - Fetch Footballer Portrait B-Roll
       - Sync & Verify cron-job.org Schedules
       - Sync Approved VAR Overrides
+      - Live Production Canary
     types: [completed]
     branches:
       - main

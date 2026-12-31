@@ -1,0 +1,54 @@
+name: Live Production Canary
+
+on:
+  workflow_run:
+    workflows:
+      - Deploy Playmaker to Firebase Hosting
+    types: [completed]
+    branches:
+      - main
+  schedule:
+    - cron: '30 1 * * *'
+  workflow_dispatch:
+    inputs:
+      strict_push:
+        description: 'Fail if push.playmaker.best/api/push/health is unreachable'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-prod-canary
+  cancel-in-progress: true
+
+jobs:
+  canary:
+    name: Verify Live playmaker.best & GAS Health
+    if: >-
+      github.event_name != 'workflow_run' ||
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: '.python-version'
+
+      - name: Run zero-pollution live production canary
+        env:
+          STRICT_PUSH: ${{ inputs.strict_push || false }}
+        run: |
+          args=()
+          if [ "${STRICT_PUSH}" = "true" ]; then
+            args+=(--strict-push)
+          fi
+          python3 scripts/live_prod_canary.py "${args[@]}"

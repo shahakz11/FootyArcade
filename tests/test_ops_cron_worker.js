@@ -218,6 +218,68 @@ async function runTests() {
     console.log('  ✓ fetch() routes and runScheduledTick end-to-end verified');
   }
 
+  // 6. Edge observability routes: /api/obs/csp, /api/obs/rum, and /api/obs/summary
+  {
+    const cspRes = await worker.fetch(
+      new Request('https://ops.example/api/obs/csp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/csp-report' },
+        body: JSON.stringify({
+          'csp-report': {
+            'document-uri': 'https://playmaker.best/games/top_scorers.html?secret=123',
+            'blocked-uri': 'https://evil.example/script.js?token=abc',
+            'violated-directive': 'script-src',
+            disposition: 'enforce',
+          },
+        }),
+      }),
+      {}
+    );
+    assert.strictEqual(cspRes.status, 204);
+
+    const cspOversize = await worker.fetch(
+      new Request('https://ops.example/api/obs/csp', {
+        method: 'POST',
+        body: 'x'.repeat(9000),
+      }),
+      {}
+    );
+    assert.strictEqual(cspOversize.status, 413);
+
+    const rumBadOrigin = await worker.fetch(
+      new Request('https://ops.example/api/obs/rum', {
+        method: 'POST',
+        headers: { Origin: 'https://evil.example', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: 'TypeError: boom' }),
+      }),
+      {}
+    );
+    assert.strictEqual(rumBadOrigin.status, 403);
+
+    const rumOk = await worker.fetch(
+      new Request('https://ops.example/api/obs/rum', {
+        method: 'POST',
+        headers: { Origin: 'https://playmaker.best', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kind: 'unhandledrejection',
+          message: 'ChunkLoadError',
+          source: 'https://playmaker.best/games/footy-ui.min.js?v=218',
+          path: '/games/top_scorers.html?oc=secret',
+          version: '218',
+        }),
+      }),
+      {}
+    );
+    assert.strictEqual(rumOk.status, 204);
+    assert.strictEqual(rumOk.headers.get('Access-Control-Allow-Origin'), 'https://playmaker.best');
+
+    const summaryUnauth = await worker.fetch(new Request('https://ops.example/api/obs/summary'), {
+      OPS_CRON_ADMIN_TOKEN: 'admin-tok',
+    });
+    assert.strictEqual(summaryUnauth.status, 401);
+    console.log('  ✓ /api/obs/csp, /api/obs/rum, and /api/obs/summary guards verified');
+  }
+
   console.log('\n✅ All Ops Cron Worker tests passed!');
 }
 
