@@ -53,7 +53,7 @@ export function createAutoInitHowToPlay(
     if (
       m &&
       !hasSignal(
-        /[?&](?:oc(?:_rematch=1\b|=)|mode=(?:open-challenge|pass-and-play\b))/,
+        /[?&](?:oc(?:_rematch=1\b|=)|room=[A-Za-z0-9-]{4,12}\b|mode=(?:open-challenge|pass-and-play|live-1v1)\b)/,
         /[#&]oc=/,
         /^fa_oc_scope_/,
         globalObj,
