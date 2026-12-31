@@ -429,11 +429,277 @@ async function testWrappedFootyModalAsyncReplayCta() {
   }
 }
 
+async function testSoloModalChallengeNameSyncWithoutChallengeChunk() {
+  const byId = new Map();
+  const register = (el) => {
+    if (el.id) byId.set(el.id, el);
+    return el;
+  };
+
+  const makeRichElement = (tag = 'div', id = '') => {
+    const el = makeElement(tag, id);
+    const origDispatch = el.dispatchEvent;
+    el.dispatchEvent = (ev, payload = {}) => {
+      if (ev === 'input' && typeof el.oninput === 'function') el.oninput(payload);
+      if (ev === 'change' && typeof el.onchange === 'function') el.onchange(payload);
+      if (ev === 'click' && typeof el.onclick === 'function') el.onclick(payload);
+      origDispatch(ev, payload);
+    };
+    return el;
+  };
+
+  const body = makeRichElement('body');
+  const main = makeRichElement('main');
+  body.appendChild(main);
+
+  const modalEl = register(makeRichElement('div', 'result-modal'));
+  modalEl.classList.add('hidden');
+  const modalCard = makeRichElement('div');
+  const closeBtn = register(makeRichElement('button', 'modal-close-btn'));
+  const shareRow = makeRichElement('div');
+  const shareBtn = register(makeRichElement('button', 'modal-share-btn'));
+  shareRow.appendChild(shareBtn);
+  modalCard.appendChild(closeBtn);
+  modalCard.appendChild(shareRow);
+  modalEl.appendChild(modalCard);
+  modalEl.firstElementChild = modalCard;
+  body.appendChild(modalEl);
+
+  const storageMap = { fa_challenge_name: '<b>  Leo  </b>' };
+  const setItemCalls = [];
+  const removeItemCalls = [];
+  const localStorageMock = {
+    getItem: (k) => (k in storageMap ? storageMap[k] : null),
+    setItem: (k, v) => {
+      setItemCalls.push([k, String(v)]);
+      storageMap[k] = String(v);
+    },
+    removeItem: (k) => {
+      removeItemCalls.push(k);
+      delete storageMap[k];
+    },
+    get length() {
+      return Object.keys(storageMap).length;
+    },
+    key: (i) => Object.keys(storageMap)[i] || null,
+  };
+
+  const copiedTexts = [];
+  const mockDoc = {
+    readyState: 'complete',
+    body,
+    documentElement: makeRichElement('html'),
+    head: makeRichElement('head'),
+    activeElement: body,
+    getElementById: (id) => byId.get(id) || null,
+    createElement: (tag) => {
+      const el = makeRichElement(tag);
+      let htmlVal = '';
+      Object.defineProperty(el, 'innerHTML', {
+        get: () => htmlVal,
+        set: (val) => {
+          htmlVal = String(val);
+          if (htmlVal.includes('id="fa-challenge-name-input"')) {
+            const input = makeRichElement('input', 'fa-challenge-name-input');
+            input.value = '';
+            el.children = [input];
+            byId.set('fa-challenge-name-input', input);
+          }
+        },
+      });
+      const origAppend = el.appendChild;
+      el.appendChild = (child) => {
+        if (child && child.id) byId.set(child.id, child);
+        return origAppend(child);
+      };
+      const origInsertBefore = el.insertBefore;
+      el.insertBefore = (child, ref) => {
+        if (child && child.id) byId.set(child.id, child);
+        return origInsertBefore(child, ref);
+      };
+      return el;
+    },
+    querySelector: (sel) => (sel === 'main' ? main : null),
+    querySelectorAll: () => [],
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+
+  const prevGlobals = {
+    window: global.window,
+    document: global.document,
+    localStorage: global.localStorage,
+    sessionStorage: global.sessionStorage,
+    location: global.location,
+    FootyUI: global.FootyUI,
+    fetch: global.fetch,
+    navigator: Object.getOwnPropertyDescriptor(global, 'navigator'),
+  };
+
+  try {
+    global.document = mockDoc;
+    global.localStorage = localStorageMock;
+    global.sessionStorage = localStorageMock;
+    global.fetch = () => Promise.resolve({ ok: false, json: () => Promise.resolve(null) });
+    global.location = {
+      hostname: 'playmaker.best',
+      pathname: '/games/top_scorers.html',
+      search: '',
+      hash: '',
+      href: 'https://playmaker.best/games/top_scorers.html',
+      origin: 'https://playmaker.best',
+    };
+    Object.defineProperty(global, 'navigator', {
+      configurable: true,
+      value: {
+        clipboard: {
+          writeText: (text) => {
+            copiedTexts.push(String(text));
+            return Promise.resolve();
+          },
+        },
+      },
+    });
+    global.window = global;
+    global.window.addEventListener = () => {};
+    global.window.removeEventListener = () => {};
+    global.window.matchMedia = () => ({ matches: false });
+
+    const entryUrl =
+      pathToFileURL(path.join(ROOT, 'games', 'footy-ui.min.js')).href +
+      '?case=solo-challenge-name-sync';
+    await import(entryUrl);
+
+    assert.strictEqual(
+      global.FootyUI._challengeApi,
+      undefined,
+      'Solo play must start without _challengeApi loaded'
+    );
+
+    let lazyChallengeSetterCalls = 0;
+    const origLazySetChallengeName = global.FootyUI.setChallengeName;
+    global.FootyUI.setChallengeName = (...args) => {
+      lazyChallengeSetterCalls += 1;
+      return origLazySetChallengeName(...args);
+    };
+
+    const modal = new global.FootyUI.FootyModal({ modalId: 'result-modal' });
+    await modal.show({
+      gameId: 'top_scorers',
+      won: true,
+      outcome: 'win',
+      score: 9,
+      maxScore: 10,
+      lives: 2,
+      puzzleNum: 157,
+      shareText: 'Playmaker Top Scorers #157\n9/10',
+      isRestore: true,
+    });
+
+    const nameInput = mockDoc.getElementById('fa-challenge-name-input');
+    assert.ok(nameInput, '#fa-challenge-name-input must be rendered in the end-game modal');
+    assert.strictEqual(
+      nameInput.value,
+      'Leo',
+      '#fa-challenge-name-input must initialize via sanitized getChallengeName()'
+    );
+    assert.strictEqual(
+      nameInput.oninput,
+      undefined,
+      'oninput must not be bound alongside addEventListener("input")'
+    );
+    assert.strictEqual(
+      nameInput.onchange,
+      undefined,
+      'onchange must not be bound alongside addEventListener("change")'
+    );
+
+    // Typing updates localStorage synchronously once per input event without loading challenge.js
+    setItemCalls.length = 0;
+    nameInput.value = '<b>Messi</b>   1234567890';
+    nameInput.dispatchEvent('input');
+
+    const nameWrites = setItemCalls.filter(([k]) => k === 'fa_challenge_name');
+    assert.strictEqual(
+      nameWrites.length,
+      1,
+      'Dispatching one input event must persist fa_challenge_name exactly once'
+    );
+    assert.strictEqual(
+      storageMap.fa_challenge_name,
+      'Messi 1234567890',
+      'Typing into #fa-challenge-name-input must synchronously sanitize and persist to localStorage'
+    );
+    assert.strictEqual(
+      lazyChallengeSetterCalls,
+      0,
+      'Typing into #fa-challenge-name-input must not invoke lazy window.FootyUI.setChallengeName'
+    );
+    assert.strictEqual(
+      global.FootyUI._challengeApi,
+      undefined,
+      'Typing into #fa-challenge-name-input must not fetch challenge.js during solo play'
+    );
+
+    // Immediately sharing via share.js must encode the newly typed challenger name
+    await global.FootyUI.share({
+      gameId: 'top_scorers',
+      won: true,
+      outcome: 'win',
+      score: 9,
+      maxScore: 10,
+      lives: 2,
+      puzzleNum: 157,
+      text: 'Playmaker Top Scorers #157\n9/10',
+      forceCopy: true,
+    });
+    assert.strictEqual(copiedTexts.length, 1, 'FootyUI.share(forceCopy) must write to clipboard');
+    const cMatch = copiedTexts[0].match(/#c=([A-Za-z0-9_-]+)/);
+    assert.ok(cMatch, `Shared text must include #c= challenge payload:\n${copiedTexts[0]}`);
+    const decodedJson = JSON.parse(Buffer.from(cMatch[1], 'base64url').toString('utf8'));
+    assert.strictEqual(
+      decodedJson.n,
+      'Messi 1234567890',
+      'Immediate share payload must include the synchronously persisted challenger name'
+    );
+
+    // Clearing the input via change event removes fa_challenge_name synchronously
+    removeItemCalls.length = 0;
+    nameInput.value = '   ';
+    nameInput.dispatchEvent('change');
+    assert.strictEqual(
+      removeItemCalls.filter((k) => k === 'fa_challenge_name').length,
+      1,
+      'Clearing #fa-challenge-name-input must remove fa_challenge_name once'
+    );
+    assert.strictEqual(
+      storageMap.fa_challenge_name,
+      undefined,
+      'Cleared challenger name must be removed from localStorage'
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  } finally {
+    global.window = prevGlobals.window;
+    global.document = prevGlobals.document;
+    global.localStorage = prevGlobals.localStorage;
+    global.sessionStorage = prevGlobals.sessionStorage;
+    global.location = prevGlobals.location;
+    global.FootyUI = prevGlobals.FootyUI;
+    global.fetch = prevGlobals.fetch;
+    if (prevGlobals.navigator) {
+      Object.defineProperty(global, 'navigator', prevGlobals.navigator);
+    } else {
+      delete global.navigator;
+    }
+  }
+}
+
 (async () => {
   await testLazyFacadeAndReopenRouting();
   await testWrappedFootyModalAsyncReplayCta();
+  await testSoloModalChallengeNameSyncWithoutChallengeChunk();
   console.log(
-    '✓ FootyModal lazy facade, cancel-on-hide, reopen routing, and async WrappedFootyModal'
+    '✓ FootyModal lazy facade, cancel-on-hide, reopen routing, async WrappedFootyModal, and synchronous solo challenge name persistence'
   );
 })().catch((err) => {
   console.error(err);
