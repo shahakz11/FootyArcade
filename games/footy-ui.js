@@ -13892,26 +13892,44 @@
     const str = String(text ?? '');
     if (!str) return false;
     try {
-      if (typeof document !== 'undefined' && document.body && document.createElement) {
-        const ta = document.createElement('textarea');
+      const doc = typeof document !== 'undefined' ? document : null;
+      if (doc?.body && doc.createElement) {
+        const ta = doc.createElement('textarea');
         ta.value = str;
         ta.setAttribute?.('readonly', '');
         if (ta.style) ta.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
-        document.body.appendChild(ta);
+        doc.body.appendChild(ta);
         let ok = false;
         try {
           ta.select?.();
           try {
             ta.setSelectionRange?.(0, str.length);
           } catch (_) {}
-          ok = Boolean(document.execCommand?.('copy'));
+          ok = Boolean(doc.execCommand?.('copy'));
         } finally {
-          ta.remove ? ta.remove() : (ta.parentNode || document.body)?.removeChild?.(ta);
+          ta.remove ? ta.remove() : (ta.parentNode || doc.body)?.removeChild?.(ta);
         }
         return ok;
       }
     } catch (_) {}
     return false;
+  }
+
+  function openExternalPopup(url, opts) {
+    let popup = null;
+    try {
+      popup =
+        typeof opts?.openImpl === 'function'
+          ? opts.openImpl(url, '_blank')
+          : (_stWin(opts?.windowObj)?.open?.(url, '_blank') ?? null);
+    } catch (_) {}
+    const opened = Boolean(popup && !popup.closed);
+    if (opened) {
+      try {
+        popup.opener = null;
+      } catch (_) {}
+    }
+    return { opened, popup };
   }
 
   async function copyTextWithFallback(text, navObj) {
@@ -13934,23 +13952,22 @@
     if (!src) return urlStr;
     const med = _stClean(cfg.utmMedium ?? cfg.medium) || 'social_share';
     const camp = _stClean(cfg.utmCampaign ?? cfg.campaign);
-    const setUtm = (sp) => {
-      sp.set('utm_source', src);
-      sp.set('utm_medium', med);
-      if (camp) sp.set('utm_campaign', camp);
-    };
+    const entries = [
+      ['utm_source', src],
+      ['utm_medium', med],
+    ];
+    if (camp) entries.push(['utm_campaign', camp]);
     try {
       const u = new URL(urlStr);
-      setUtm(u.searchParams);
+      entries.forEach(([k, v]) => u.searchParams.set(k, v));
       return u.toString();
     } catch (_) {
       const [before, hash = ''] = urlStr.split('#');
       const [base, q = ''] = before.split('?');
       const pairs = q
-        ? q.split('&').filter((p) => p && !/^(?:utm_source|utm_medium|utm_campaign)=/i.test(p))
+        ? q.split('&').filter((p) => p && !/^utm_(?:source|medium|campaign)=/i.test(p))
         : [];
-      pairs.push(`utm_source=${encodeURIComponent(src)}`, `utm_medium=${encodeURIComponent(med)}`);
-      if (camp) pairs.push(`utm_campaign=${encodeURIComponent(camp)}`);
+      entries.forEach(([k, v]) => pairs.push(`${k}=${encodeURIComponent(v)}`));
       return `${base}?${pairs.join('&')}${hash ? `#${hash}` : ''}`;
     }
   }
@@ -13959,16 +13976,18 @@
     const cfg = opts || {};
     const nav = _stNav(cfg.navigatorObj);
     const win = _stWin(cfg.windowObj);
-    const shareUrl = cfg.shareUrl ?? cfg.url ?? '';
-    const clipUrl = cfg.clipboardUrl ?? cfg.url ?? '';
-    const clipText = cfg.clipboardText ?? cfg.text ?? '';
+    const baseUrl = cfg.url ?? '';
+    const baseText = cfg.text ?? '';
+    const shareUrl = cfg.shareUrl ?? baseUrl;
+    const clipUrl = cfg.clipboardUrl ?? baseUrl;
+    const clipText = cfg.clipboardText ?? baseText;
 
     if (
       !cfg.forceClipboard &&
       typeof nav?.share === 'function' &&
       isMobileOrTouchDevice(nav, win)
     ) {
-      const text = _stStripUrl(cfg.shareText ?? cfg.text ?? '', shareUrl);
+      const text = _stStripUrl(cfg.shareText ?? baseText, shareUrl);
       try {
         const payload = { title: cfg.title || 'Playmaker', text };
         if (shareUrl) payload.url = shareUrl;
@@ -13989,14 +14008,16 @@
   function triggerCopyButtonConfirmation(btn, opts) {
     if (!btn) return;
     const cfg = opts || {};
+    const cls = 'is-copied';
+    const attr = 'data-copied';
     const label = cfg.label || (cfg.lang === 'es' || cfg.lang === 'pt' ? 'COPIADO ✓' : 'COPIED ✓');
-    const durationMs = Number(cfg.durationMs) > 0 ? Number(cfg.durationMs) : 2000;
+    const durationMs = +cfg.durationMs > 0 ? +cfg.durationMs : 2000;
     const cl = btn.classList;
-    if (!cl?.contains?.('is-copied')) {
+    if (!cl?.contains?.(cls)) {
       _copyBtnDefaultHtml.set(btn, btn.innerHTML);
     }
-    cl?.add?.('is-copied');
-    btn.setAttribute?.('data-copied', 'true');
+    cl?.add?.(cls);
+    btn.setAttribute?.(attr, 'true');
     btn.innerHTML =
       '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>' +
       ` <span>${label}</span>`;
@@ -14006,8 +14027,8 @@
       _copyBtnTimers.delete(btn);
       const target = typeof cfg.resolveBtn === 'function' ? cfg.resolveBtn() : btn;
       if (!target) return;
-      target.classList?.remove?.('is-copied');
-      target.removeAttribute?.('data-copied');
+      target.classList?.remove?.(cls);
+      target.removeAttribute?.(attr);
       const defaultHtml = _copyBtnDefaultHtml.get(btn);
       if (typeof defaultHtml === 'string') {
         target.innerHTML = defaultHtml;
@@ -14914,6 +14935,67 @@
     return { method, text, url };
   }
 
+  function _dispatchLeaderboardWhatsAppShare({
+    eventName,
+    lang,
+    period,
+    isPrivate,
+    shareSurface,
+    url,
+    text,
+    waUrl,
+    analyticsMeta,
+    opts,
+  }) {
+    const { opened } = openExternalPopup(waUrl, {
+      openImpl: opts.openImpl,
+      windowObj: opts.windowObj,
+    });
+    const baseEvent = {
+      locale: lang,
+      value: period,
+      share_channel: 'whatsapp',
+      share_surface: shareSurface,
+      ...(isPrivate ? {} : { shareUrl: url }),
+      ...analyticsMeta,
+    };
+    if (opened) {
+      trackEvent(eventName, { ...baseEvent, method: 'whatsapp' });
+      return { method: 'whatsapp', opened: true, text, url, waUrl };
+    }
+    copyTextWithFallback(text, opts.navigatorObj).then((copied) => {
+      if (copied) {
+        toast(
+          _t(
+            'popup_blocked_copied_toast',
+            'Pop-up blocked — result copied to clipboard! 📋',
+            'Ventana bloqueada — ¡resultado copiado al portapapeles! 📋',
+            null,
+            lang
+          ),
+          'info'
+        );
+      } else {
+        toast(
+          _t(
+            'popup_blocked_manual_toast',
+            'Pop-up blocked — copy your result below.',
+            'Ventana bloqueada — copia tu resultado abajo.',
+            null,
+            lang
+          ),
+          'error'
+        );
+      }
+      trackEvent(eventName, {
+        ...baseEvent,
+        method: copied ? 'popup_blocked_clipboard' : 'popup_blocked_manual_copy',
+        outcome_reason: 'popup_blocked',
+      });
+    });
+    return { method: 'popup_blocked', opened: false, text, url, waUrl };
+  }
+
   function shareGlobalLeaderboardRankWhatsApp(opts = {}) {
     const lang = _getLang(opts.lang);
     const ctx = _resolveShareContext(opts);
@@ -14935,19 +15017,18 @@
     const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
     const analyticsMeta = _buildShareAnalyticsMeta(ctx, 'whatsapp', shareSurface);
 
-    trackEvent('daily_leaderboard_shared', {
-      locale: lang,
-      value: period,
-      share_channel: 'whatsapp',
-      share_surface: shareSurface,
-      method: 'whatsapp',
-      ...(isPrivate ? {} : { shareUrl: url }),
-      ...analyticsMeta,
+    return _dispatchLeaderboardWhatsAppShare({
+      eventName: 'daily_leaderboard_shared',
+      lang,
+      period,
+      isPrivate,
+      shareSurface,
+      url,
+      text,
+      waUrl,
+      analyticsMeta,
+      opts,
     });
-
-    const openFn = opts.openImpl || (typeof window !== 'undefined' ? window.open : null);
-    openFn?.(waUrl, '_blank', 'noopener,noreferrer');
-    return { method: 'whatsapp', text, url, waUrl };
   }
 
   function sharePrivateLeagueInviteWhatsApp(opts = {}) {
@@ -14966,19 +15047,18 @@
     const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
     const analyticsMeta = _buildShareAnalyticsMeta(ctx, 'whatsapp', shareSurface);
 
-    trackEvent('daily_leaderboard_invite_clicked', {
-      locale: lang,
-      value: period,
-      share_channel: 'whatsapp',
-      share_surface: shareSurface,
-      method: 'whatsapp',
-      ...(isPrivate ? {} : { shareUrl: url }),
-      ...analyticsMeta,
+    return _dispatchLeaderboardWhatsAppShare({
+      eventName: 'daily_leaderboard_invite_clicked',
+      lang,
+      period,
+      isPrivate,
+      shareSurface,
+      url,
+      text,
+      waUrl,
+      analyticsMeta,
+      opts,
     });
-
-    const openFn = opts.openImpl || (typeof window !== 'undefined' ? window.open : null);
-    openFn?.(waUrl, '_blank', 'noopener,noreferrer');
-    return { method: 'whatsapp', text, url, waUrl };
   }
 
   async function shareGlobalLeaderboardRankImage(opts = {}) {
@@ -25150,7 +25230,14 @@
     return fields;
   }
 
-  function _ocTrackShare(challenge, shareSurface, method, shareChannel, shareUrl) {
+  function _ocTrackShare(challenge, shareSurface, method, shareChannel, shareUrl, extraFields) {
+    const extra = extraFields && typeof extraFields === 'object' ? extraFields : null;
+    const details = [
+      `challenge_id: ${challenge.id}`,
+      `share_channel: ${shareChannel}`,
+      `share_surface: ${shareSurface}`,
+    ];
+    if (extra?.outcome_reason) details.push(`outcome_reason: ${extra.outcome_reason}`);
     trackEvent('open_challenge_shared', {
       gameId: challenge.gameId,
       puzzleNum: challenge.puzzleNum,
@@ -25159,7 +25246,8 @@
       share_channel: shareChannel,
       share_surface: shareSurface,
       shareUrl,
-      extraDetails: `challenge_id: ${challenge.id} | share_channel: ${shareChannel} | share_surface: ${shareSurface}`,
+      ...(extra || {}),
+      extraDetails: details.join(' | '),
     });
   }
 
@@ -27078,7 +27166,6 @@
     const waBtn = _ocQ(card, 'fa-oc-wa-btn');
     if (waBtn) {
       waBtn.onclick = () => {
-        _ocTrackShare(challenge, 'oc_dashboard', 'whatsapp', 'whatsapp', waShareUrl);
         const gameName = getGameDisplayName
           ? getGameDisplayName(challenge.gameId)
           : challenge.gameId;
@@ -27120,11 +27207,44 @@
           );
           msg = `${seriesLine}\n${msg}`;
         }
-        window.open?.(
-          `https://wa.me/?text=${encodeURIComponent(msg)}`,
-          '_blank',
-          'noopener,noreferrer'
-        );
+        const { opened } = openExternalPopup(`https://wa.me/?text=${encodeURIComponent(msg)}`);
+        if (opened) {
+          _ocTrackShare(challenge, 'oc_dashboard', 'whatsapp', 'whatsapp', waShareUrl);
+          return;
+        }
+        copyTextWithFallback(msg).then((copied) => {
+          if (copied) {
+            toast(
+              _ocT(
+                'popup_blocked_copied_toast',
+                'Pop-up blocked — result copied to clipboard! 📋',
+                'Ventana bloqueada — ¡resultado copiado al portapapeles! 📋',
+                null,
+                'Pop-up bloqueado — resultado copiado para a área de transferência! 📋'
+              ),
+              'info'
+            );
+          } else {
+            toast(
+              _ocT(
+                'popup_blocked_manual_toast',
+                'Pop-up blocked — copy your result below.',
+                'Ventana bloqueada — copia tu resultado abajo.',
+                null,
+                'Pop-up bloqueado — copie seu resultado abaixo.'
+              ),
+              'error'
+            );
+          }
+          _ocTrackShare(
+            challenge,
+            'oc_dashboard',
+            copied ? 'popup_blocked_clipboard' : 'popup_blocked_manual_copy',
+            'whatsapp',
+            waShareUrl,
+            { outcome_reason: 'popup_blocked' }
+          );
+        });
       };
     }
 
