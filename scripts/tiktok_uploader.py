@@ -947,7 +947,14 @@ def clean_tiktok_caption(caption: str, lang: str = "en") -> str:
 
 
 def build_tiktok_caption(
-    game_id="top_transfers", target_name="", matchday_context=None, date_str=None, lang="en"
+    game_id="top_transfers",
+    target_name="",
+    matchday_context=None,
+    date_str=None,
+    lang="en",
+    puzzle_date=None,
+    context_date=None,
+    explicit_day=None,
 ):
     """
     Generates high-converting, viral caption with relevant hashtags for TikTok.
@@ -958,7 +965,14 @@ def build_tiktok_caption(
         from scripts.instagram_uploader import build_instagram_caption
 
         raw_cap = build_instagram_caption(
-            game_id, target_name, matchday_context, date_str, lang=norm_lang
+            game_id,
+            target_name,
+            matchday_context,
+            date_str,
+            lang=norm_lang,
+            puzzle_date=puzzle_date,
+            context_date=context_date,
+            explicit_day=explicit_day,
         )
         return clean_tiktok_caption(raw_cap, lang=norm_lang)
     except Exception:
