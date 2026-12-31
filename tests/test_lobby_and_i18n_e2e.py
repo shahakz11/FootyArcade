@@ -2450,8 +2450,8 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 )
                 self.assertEqual(
                     archive_info["progressText"],
-                    "4/7",
-                    f"{route}: expected 4/7 unified archive progress (2 bit_ + 2 valid live, ignoring mismatched date), got {archive_info}",
+                    "4/90",
+                    f"{route}: expected 4/90 unified archive progress (2 bit_ + 2 valid live, ignoring mismatched date), got {archive_info}",
                 )
                 self.assertEqual(
                     archive_info["daysAgo"],
@@ -3117,8 +3117,9 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 self.assertEqual(archive_link.get_attribute("data-days-ago"), "8")
 
                 progress_el = archive_link.locator('[data-archive-progress="true"]')
-                self.assertEqual(progress_el.inner_text().strip(), "7/7")
-                self.assertIn("is-complete", (progress_el.get_attribute("class") or "").split())
+                expected_total = min(90, puzzle_num - 1)
+                self.assertEqual(progress_el.inner_text().strip(), f"7/{expected_total}")
+                self.assertNotIn("is-complete", (progress_el.get_attribute("class") or "").split())
 
                 guard.assert_no_errors(f"lobby 7/7 archive overflow {lang}")
 
