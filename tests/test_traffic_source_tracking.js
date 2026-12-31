@@ -988,6 +988,7 @@ async function runShareAttributionTests() {
     'Pick Rank',
     'iOS Browser',
     'Join Surface',
+    'Rec Reason',
   ]);
 
   // Verify ?c= query challenge link attributes to challenge_link / social_share

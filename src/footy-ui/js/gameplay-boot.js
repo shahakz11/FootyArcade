@@ -99,6 +99,8 @@ export function mountOpenChallengeTrigger(showLobbyBtn, gameId, onOpen) {
     const p = anchor?.parentNode;
     if (!p) continue;
     const s = cls ? 'header_btn' : 'lobby_btn';
+    const open = (el) =>
+      onOpen({ triggerEl: el, shareSurface: s, entrySource: el._faEntrySourceOverride || s });
     const existing = $id(id);
     if (existing) {
       if (existing._faOcBound) continue;
@@ -106,18 +108,10 @@ export function mountOpenChallengeTrigger(showLobbyBtn, gameId, onOpen) {
       existing.type = 'button';
       existing.setAttribute?.('aria-label', aria || label);
       existing.title = label;
-      existing.addEventListener?.('click', () =>
-        onOpen({
-          triggerEl: existing,
-          shareSurface: s,
-          entrySource: existing._faEntrySourceOverride || s,
-        })
-      );
+      existing.addEventListener?.('click', () => open(existing));
       continue;
     }
-    const b = createHeaderIconBtn(id, cls || '', aria || label, label, ICON_EMOJI_EVENTS, (el) =>
-      onOpen({ triggerEl: el, shareSurface: s, entrySource: el._faEntrySourceOverride || s })
-    );
+    const b = createHeaderIconBtn(id, cls || '', aria || label, label, ICON_EMOJI_EVENTS, open);
     b._faOcBound = 1;
     if (!cls) {
       b.className = `fa-filter-chip ${id}`;

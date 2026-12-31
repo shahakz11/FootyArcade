@@ -2221,11 +2221,7 @@
         prevSpace = true;
       } else if (
         c === 32 ||
-        c === 9 ||
-        c === 10 ||
-        c === 11 ||
-        c === 12 ||
-        c === 13 ||
+        (c >= 9 && c <= 13) ||
         c === 45 ||
         c === 46 ||
         c === 95 ||
@@ -2545,58 +2541,53 @@
     return cur;
   };
 
+  const _squash = (s) => s.replace(/\s+/g, ' ').trim();
+  const _isAmbiguousStem = (stem, base, target) =>
+    stem !== base &&
+    _ambiguousAffixStems.has(stem) &&
+    CLUB_ALIASES[stem] &&
+    CLUB_ALIASES[stem] !== target;
+
   function canonicalClub(str) {
     if (!str) return '';
     const raw = _stripDisbandmentSuffix(str);
     const norm = normalizeStr(raw);
     if (!norm) return '';
     if (CLUB_ALIASES[norm]) return CLUB_ALIASES[norm];
-    const cleanKey = norm.replace(/[,"]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const cleanKey = _squash(norm.replace(/[,"]+/g, ' '));
     if (cleanKey !== norm && CLUB_ALIASES[cleanKey]) return CLUB_ALIASES[cleanKey];
     // Preserve Brazilian state suffixes like -SC, -AC, -SP, -MG, -RJ, -BA, -RS, -PR, -PE, -CE, -GO
     if (_brState.test(raw)) return norm;
     const stripped = _stripClubAffixBase(norm);
-    if (
-      stripped !== norm &&
-      _ambiguousAffixStems.has(stripped) &&
-      CLUB_ALIASES[stripped] &&
-      CLUB_ALIASES[stripped] !== stripped
-    ) {
-      return norm;
-    }
-    if (CLUB_ALIASES[stripped]) return CLUB_ALIASES[stripped];
-    return stripped;
+    if (_isAmbiguousStem(stripped, norm, stripped)) return norm;
+    return CLUB_ALIASES[stripped] || stripped;
   }
 
   function stripClubAffixes(str) {
     const norm = normalizeStr(_stripDisbandmentSuffix(str));
-    if (!norm) return '';
-    return _stripClubAffixBase(norm)
-      .replace(
-        /\b(?:fc|cf|cfc|afc|sc|ac|ssc|as|rc|cd|ud|sd|sv|vfb|vfl|rb|tsg|fk|sk|club|de|futbol)\b/g,
-        ' '
-      )
-      .replace(/\s+/g, ' ')
-      .trim();
+    return norm
+      ? _squash(
+          _stripClubAffixBase(norm).replace(
+            /\b(?:fc|cf|cfc|afc|sc|ac|ssc|as|rc|cd|ud|sd|sv|vfb|vfl|rb|tsg|fk|sk|club|de|futbol)\b/g,
+            ' '
+          )
+        )
+      : '';
   }
 
   function evidenceMentionsClub(evidenceText, requiredClub) {
     const clean = (s) =>
-      normalizeStr(_stripDisbandmentSuffix(s))
-        .replace(/[^a-z0-9\s]/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
+      _squash(normalizeStr(_stripDisbandmentSuffix(s)).replace(/[^a-z0-9\s]/g, ' '));
     const rawClub = _stripDisbandmentSuffix(requiredClub);
     const e = clean(evidenceText);
     const c = clean(rawClub);
     if (!e || !c) return false;
     const target = canonicalClub(rawClub);
     let pad = ` ${e} `;
-    const abbrevMatch = !CLUB_ALIASES[c]
-      ? c.match(/^([a-z]|atl|bor|dep|din|germ|indep|ph|vit)\s+([a-z]{2,}(?:\s+[a-z]{2,})?)$/)
-      : null;
-    const abbrevPrefix = abbrevMatch && abbrevMatch[2].length >= 5 ? abbrevMatch[1] : '';
-    const abbrevSuffix = abbrevMatch && abbrevMatch[2].length >= 5 ? abbrevMatch[2] : '';
+    const m =
+      !CLUB_ALIASES[c] &&
+      c.match(/^([a-z]|atl|bor|dep|din|germ|indep|ph|vit)\s+([a-z]{2,}(?:\s+[a-z]{2,})?)$/);
+    const [, abbrevPrefix = '', abbrevSuffix = ''] = (m && m[2].length >= 5 && m) || [];
     const keys = Object.keys(CLUB_ALIASES);
     const cands = [c];
     if (target) {
@@ -2608,33 +2599,31 @@
       const core = stripClubAffixes(c);
       if (
         core.length > 2 &&
-        !(
-          core !== c &&
-          _ambiguousAffixStems.has(core) &&
-          CLUB_ALIASES[core] &&
-          CLUB_ALIASES[core] !== target
-        ) &&
+        !_isAmbiguousStem(core, c, target) &&
         (!CLUB_ALIASES[core] || CLUB_ALIASES[core] === target) &&
         !cands.includes(core)
       ) {
         cands.push(core);
       }
     }
-    const comp = keys.filter(
-      (k) =>
-        k.includes(' ') &&
-        CLUB_ALIASES[k] !== target &&
-        !(abbrevSuffix && k.startsWith(abbrevPrefix) && k.endsWith(` ${abbrevSuffix}`)) &&
-        pad.includes(` ${k} `) &&
-        !cands.some(
-          (cand) =>
-            cand.length > k.length && ` ${cand} `.includes(` ${k} `) && pad.includes(` ${cand} `)
-        )
-    );
-    comp.sort((a, b) => b.length - a.length);
+    const comp = keys
+      .filter(
+        (k) =>
+          k.includes(' ') &&
+          CLUB_ALIASES[k] !== target &&
+          !(abbrevSuffix && k.startsWith(abbrevPrefix) && k.endsWith(` ${abbrevSuffix}`)) &&
+          pad.includes(` ${k} `) &&
+          !cands.some(
+            (cand) =>
+              cand.length > k.length && ` ${cand} `.includes(` ${k} `) && pad.includes(` ${cand} `)
+          )
+      )
+      .sort((a, b) => b.length - a.length);
     for (const k of comp) pad = pad.split(` ${k} `).join(' ');
-    if (cands.some((k) => pad.includes(` ${k} `))) return true;
-    return Boolean(abbrevSuffix && pad.includes(` ${abbrevSuffix}`));
+    return (
+      cands.some((k) => pad.includes(` ${k} `)) ||
+      Boolean(abbrevSuffix && pad.includes(` ${abbrevSuffix}`))
+    );
   }
 
   const _extractId = (obj, key) => {
@@ -2656,28 +2645,30 @@
       return n && (n === norm || (canon && canonicalClub(a) === canon));
     });
 
-  function isClubMatch(guess, target) {
-    if (!guess || !target) return false;
-    const idG = _extractId(guess, 'club_id');
-    const idT = _extractId(target, 'club_id');
+  function _matchEntity(g, t, isP) {
+    if (!g || !t) return false;
+    const idG = _extractId(g, isP ? 'player_id' : 'club_id');
+    const idT = _extractId(t, isP ? 'player_id' : 'club_id');
     if (idG !== null && idT !== null) {
       if (idG === idT) return true;
-      if (/^\d+$/.test(idG) && /^\d+$/.test(idT)) return false;
+      if (isP || (/^\d+$/.test(idG) && /^\d+$/.test(idT))) return false;
     }
-    const strG = _strOf(guess);
-    const strT = _strOf(target);
+    const strG = _strOf(g, isP);
+    const strT = _strOf(t, isP);
     if (!strG || !strT) return false;
     const normG = normalizeStr(strG);
     const normT = normalizeStr(strT);
-    if (normG && normT && normG === normT) return true;
-    const canonG = canonicalClub(strG);
-    const canonT = canonicalClub(strT);
+    if (normG && normG === normT) return true;
+    const canonG = isP ? '' : canonicalClub(strG);
+    const canonT = isP ? '' : canonicalClub(strT);
     return (
-      Boolean(canonG && canonT && canonG === canonT) ||
-      _hasAlias(_aliasesOf(guess), normT, canonT) ||
-      _hasAlias(_aliasesOf(target), normG, canonG)
+      Boolean(canonG && canonG === canonT) ||
+      _hasAlias(_aliasesOf(g), normT, canonT) ||
+      _hasAlias(_aliasesOf(t), normG, canonG)
     );
   }
+
+  const isClubMatch = (g, t) => _matchEntity(g, t);
 
   function isNationalityMatch(returnedNat, requiredNat) {
     const a = _normNat(returnedNat).replace(/\s+u\d{2}$/, '');
@@ -2689,22 +2680,7 @@
     return Boolean(setA && setB && setA.some((c) => setB.includes(c)));
   }
 
-  function isPlayerMatch(guess, target) {
-    if (!guess || !target) return false;
-    const idG = _extractId(guess, 'player_id');
-    const idT = _extractId(target, 'player_id');
-    if (idG !== null && idT !== null) return idG === idT;
-    const strG = _strOf(guess, 1);
-    const strT = _strOf(target, 1);
-    if (!strG || !strT) return false;
-    const normG = normalizeStr(strG);
-    const normT = normalizeStr(strT);
-    return (
-      Boolean(normG && normT && normG === normT) ||
-      _hasAlias(_aliasesOf(guess), normT) ||
-      _hasAlias(_aliasesOf(target), normG)
-    );
-  }
+  const isPlayerMatch = (g, t) => _matchEntity(g, t, 1);
 
   async function resolveBoardAwarePlayer({
     rawGuess,
@@ -2716,100 +2692,61 @@
   } = {}) {
     if (selected) return selected;
     const raw = typeof rawGuess === 'string' ? rawGuess.trim() : '';
-    const normRaw = raw ? normalizeStr(raw) : '';
-    if (!raw || !normRaw) {
-      return typeof fallback === 'function' ? await fallback() : null;
-    }
+    const normRaw = raw && normalizeStr(raw);
+    const runFb = () => (typeof fallback === 'function' ? fallback() : null);
+    if (!normRaw) return runFb();
 
-    const poolList = [];
-    if (Array.isArray(pools)) {
-      for (let i = 0; i < pools.length; i++) {
-        if (pools[i]) poolList.push(pools[i]);
-      }
-    } else if (pools) {
-      poolList.push(pools);
-    }
-    const catalogLoaded = globalThis.FootyUI?.FootyCatalog?.getLoadedItems?.('players');
-    if (Array.isArray(catalogLoaded) && catalogLoaded.length > 0) {
-      poolList.push(catalogLoaded);
-    }
+    const cat = globalThis.FootyUI?.FootyCatalog?.getLoadedItems?.('players');
+    const poolList = [
+      ...(Array.isArray(pools) ? pools : pools ? [pools] : []),
+      ...(Array.isArray(cat) && cat.length ? [cat] : []),
+    ].filter(Boolean);
 
-    const hydrateById = (pidStr) => {
-      if (pidStr === null) return null;
-      for (let i = 0; i < poolList.length; i++) {
-        const pool = poolList[i];
+    const findByPids = (pids, check) => {
+      for (const pool of poolList) {
         if (pool instanceof Map) {
-          const hit = pool.get(pidStr);
-          if (hit) return hit;
+          for (const pid of pids) {
+            const rec = pool.get(pid);
+            if (rec && (!check || check(rec))) return rec;
+          }
         } else if (Array.isArray(pool)) {
-          for (let j = 0; j < pool.length; j++) {
-            const p = pool[j];
-            if (p && _extractId(p, 'player_id') === pidStr) return p;
+          for (const p of pool) {
+            const pid = p && _extractId(p, 'player_id');
+            if (pid !== null && pids.has(pid) && (!check || check(p))) return p;
           }
         }
       }
       return null;
     };
-
-    const toResolvedTarget = (target, pidStr) => {
-      const hydrated = hydrateById(pidStr);
-      if (hydrated) {
-        return hydrated.Name
-          ? hydrated
-          : { ...hydrated, Name: _strOf(hydrated, 1) || _strOf(target, 1) };
-      }
-      const name = _strOf(target, 1);
-      if (typeof target === 'object' && target) {
-        const out = { ...target, Name: name };
-        if (pidStr !== null && out.player_id == null) {
-          out.player_id = target.id ?? pidStr;
-        }
-        return out;
-      }
-      return name ? { Name: name } : null;
-    };
+    const withName = (rec, fbName = '') =>
+      rec.Name ? rec : { ...rec, Name: _strOf(rec, 1) || fbName };
 
     const matchList = (list) => {
-      if (!Array.isArray(list) || list.length === 0) return null;
-      const targetPids = new Set();
-      for (let i = 0; i < list.length; i++) {
-        const target = list[i];
-        if (!target) continue;
-        const pidStr = _extractId(target, 'player_id');
-        if (pidStr !== null) targetPids.add(pidStr);
-        const tName = _strOf(target, 1);
-        if ((tName && normalizeStr(tName) === normRaw) || isPlayerMatch(raw, target)) {
-          return toResolvedTarget(target, pidStr);
-        }
-      }
-      if (targetPids.size > 0) {
-        for (let i = 0; i < poolList.length; i++) {
-          const pool = poolList[i];
-          if (pool instanceof Map) {
-            for (const pidStr of targetPids) {
-              const rec = pool.get(pidStr);
-              if (rec && isPlayerMatch(raw, rec)) {
-                return rec.Name ? rec : { ...rec, Name: _strOf(rec, 1) };
-              }
-            }
-          } else if (Array.isArray(pool)) {
-            for (let j = 0; j < pool.length; j++) {
-              const rec = pool[j];
-              if (!rec) continue;
-              const pidStr = _extractId(rec, 'player_id');
-              if (pidStr !== null && targetPids.has(pidStr) && isPlayerMatch(raw, rec)) {
-                return rec.Name ? rec : { ...rec, Name: _strOf(rec, 1) };
-              }
-            }
+      if (!Array.isArray(list) || !list.length) return null;
+      const pids = new Set();
+      for (const t of list) {
+        if (!t) continue;
+        const pid = _extractId(t, 'player_id');
+        if (pid !== null) pids.add(pid);
+        const tName = _strOf(t, 1);
+        if ((tName && normalizeStr(tName) === normRaw) || isPlayerMatch(raw, t)) {
+          const hyd = pid !== null && findByPids(new Set([pid]));
+          if (hyd) return withName(hyd, tName);
+          if (typeof t === 'object') {
+            return {
+              ...t,
+              Name: tName,
+              ...(pid !== null && t.player_id == null ? { player_id: t.id ?? pid } : null),
+            };
           }
+          return tName ? { Name: tName } : null;
         }
       }
-      return null;
+      const hit = pids.size && findByPids(pids, (rec) => isPlayerMatch(raw, rec));
+      return hit ? withName(hit) : null;
     };
 
-    const boardMatch = matchList(targets) || matchList(secondaryTargets);
-    if (boardMatch) return boardMatch;
-    return typeof fallback === 'function' ? await fallback() : null;
+    return matchList(targets) || matchList(secondaryTargets) || runFb();
   }
 
   function dedupePlayers(rawPlayers) {
@@ -2818,32 +2755,30 @@
     // eslint-disable-next-line no-control-regex
     const hasNonAscii = (s) => /[^\x00-\x7F]/.test(s);
     for (const p of rawPlayers) {
-      if (!p) continue;
-      const pName = p.Name || p.name;
+      const pName = p && (p.Name || p.name);
       if (!pName) continue;
       const nat = p.Nationality || p.country || '';
       const pos = p.Position || p.position || '';
       const mv = Number(p.MarketValue || p.market_value || 0) || 0;
-      const hasPid = p.player_id !== undefined && p.player_id !== null && p.player_id !== '';
+      const hasPid = p.player_id != null && p.player_id !== '';
       const key = hasPid
         ? `pid:${p.player_id}`
         : `${normalizeStr(pName)}|${normalizeStr(nat)}|${normalizeStr(pos)}`;
       const prev = map.get(key);
-      if (!prev) {
-        const entry = { ...p, Name: pName, Nationality: nat, Position: pos, MarketValue: mv };
-        if (hasPid) entry.player_id = p.player_id;
-        map.set(key, entry);
-      } else {
-        map.set(key, {
-          ...prev,
-          Name: hasNonAscii(pName) && !hasNonAscii(prev.Name) ? pName : prev.Name,
-          Nationality: prev.Nationality || nat,
-          Position: prev.Position && prev.Position !== 'Player' ? prev.Position : pos,
-          MarketValue: Math.max(mv, prev.MarketValue || 0),
-        });
-      }
+      map.set(
+        key,
+        prev
+          ? {
+              ...prev,
+              Name: hasNonAscii(pName) && !hasNonAscii(prev.Name) ? pName : prev.Name,
+              Nationality: prev.Nationality || nat,
+              Position: prev.Position && prev.Position !== 'Player' ? prev.Position : pos,
+              MarketValue: Math.max(mv, prev.MarketValue || 0),
+            }
+          : { ...p, Name: pName, Nationality: nat, Position: pos, MarketValue: mv }
+      );
     }
-    return Array.from(map.values());
+    return [...map.values()];
   }
 
   // ── Module: src/footy-ui/js/registry.js ──
@@ -2863,6 +2798,8 @@
       defaultTagline: 'Guess the record signings',
       launchDate: '2026-07-27',
       cycleDays: 360,
+      mechanic: 'player_search',
+      friction: 'standard',
       supportsVar: true,
       initialLives: 5,
       lowerIsBetter: false,
@@ -2875,6 +2812,8 @@
       defaultTagline: "Guess a player's career path",
       launchDate: '2026-07-27',
       cycleDays: 360,
+      mechanic: 'club_search',
+      friction: 'standard',
       supportsVar: true,
       initialLives: 5,
       lowerIsBetter: false,
@@ -2887,6 +2826,8 @@
       defaultTagline: 'Name the top goalscorers',
       launchDate: '2026-07-27',
       cycleDays: 360,
+      mechanic: 'player_search',
+      friction: 'standard',
       supportsVar: true,
       initialLives: 6,
       lowerIsBetter: false,
@@ -2899,6 +2840,8 @@
       defaultTagline: '5 players, 1 club signed them all',
       launchDate: '2026-07-31',
       cycleDays: 360,
+      mechanic: 'club_search',
+      friction: 'standard',
       supportsVar: true,
       initialLives: 3,
       lowerIsBetter: true,
@@ -2911,6 +2854,8 @@
       defaultTagline: 'Connect consecutive clubs through shared teammates',
       launchDate: '2026-09-11',
       cycleDays: 360,
+      mechanic: 'player_search',
+      friction: 'standard',
       supportsVar: true,
       initialLives: 5,
       lowerIsBetter: false,
@@ -2923,6 +2868,8 @@
       defaultTagline: '5 teammates revealed by appearances together',
       launchDate: '2026-09-27',
       cycleDays: 365,
+      mechanic: 'player_search',
+      friction: 'standard',
       supportsVar: false,
       initialLives: 5,
       lowerIsBetter: false,
@@ -2935,6 +2882,8 @@
       defaultTagline: 'Collect nationality stamps for a mystery club',
       launchDate: '2026-09-14',
       cycleDays: 360,
+      mechanic: 'grid_lineup',
+      friction: 'standard',
       supportsVar: true,
       initialLives: 5,
       lowerIsBetter: false,
@@ -2947,6 +2896,8 @@
       defaultTagline: 'Name footballers who match BOTH statements',
       launchDate: '2026-11-02',
       cycleDays: 360,
+      mechanic: 'grid_lineup',
+      friction: 'low',
       supportsVar: true,
       initialLives: 5,
       lowerIsBetter: false,
@@ -2959,6 +2910,8 @@
       defaultTagline: 'Inverse trivia: guess anyone except the star',
       launchDate: '2026-10-31',
       cycleDays: 360,
+      mechanic: 'grid_lineup',
+      friction: 'standard',
       supportsVar: true,
       initialLives: 5,
       lowerIsBetter: false,
@@ -2971,6 +2924,8 @@
       defaultTagline: 'Guess the missing 6 starters from historic matches',
       launchDate: '2026-11-23',
       cycleDays: 360,
+      mechanic: 'grid_lineup',
+      friction: 'standard',
       supportsVar: false,
       initialLives: 5,
       lowerIsBetter: false,
@@ -2983,6 +2938,8 @@
       defaultTagline: 'Identify 10 teammates from photos and shared clubs',
       launchDate: '2026-12-16',
       cycleDays: 365,
+      mechanic: 'quick_tap',
+      friction: 'low',
       supportsVar: false,
       initialLives: 0,
       lowerIsBetter: false,
@@ -2995,6 +2952,8 @@
       defaultTagline: 'Compare career stats across a sliding chain of stars',
       launchDate: '2026-12-19',
       cycleDays: 365,
+      mechanic: 'quick_tap',
+      friction: 'low',
       supportsVar: false,
       initialLives: 5,
       lowerIsBetter: false,
@@ -3012,25 +2971,18 @@
     return Boolean(findGame(gameId)?.supportsVar);
   }
 
-  const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-  const parseIsoParts = (s) => {
-    const p = String(s).split('-').map(Number);
-    return p.length === 3 && !p.some(isNaN) ? p : null;
-  };
+  const getWin = () => (typeof window < 'u' ? window : null);
+  const isIso = (s) => parseUtcDate(s) !== null;
+  const posInt = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
 
   function getLaunchDaysDiff(launchStr, targetDate) {
-    const parts = launchStr && parseIsoParts(launchStr);
-    if (!parts) return null;
-    const launchUtc = Date.UTC(parts[0], parts[1] - 1, parts[2]);
-    const d =
+    const launchUtc = parseUtcDate(launchStr);
+    if (launchUtc === null) return null;
+    const targetUtc =
       targetDate instanceof Date
-        ? targetDate
-        : typeof targetDate === 'string' && ISO_DATE_RE.test(targetDate)
-          ? new Date(`${targetDate}T00:00:00Z`)
-          : new Date();
-    return Math.floor(
-      (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - launchUtc) / 864e5
-    );
+        ? Date.UTC(targetDate.getUTCFullYear(), targetDate.getUTCMonth(), targetDate.getUTCDate())
+        : (parseUtcDate(targetDate) ?? parseUtcDate(todayStr()));
+    return Math.floor((targetUtc - launchUtc) / 864e5);
   }
 
   /**
@@ -3065,19 +3017,10 @@
   ) {
     const todayNum =
       typeof gameOrTodayNum === 'number'
-        ? Number.isFinite(gameOrTodayNum)
-          ? Math.floor(gameOrTodayNum)
-          : 0
+        ? posInt(gameOrTodayNum)
         : getGamePuzzleNum(gameOrTodayNum, targetDate);
-    if (
-      todayNum < 1 ||
-      typeof retentionDays !== 'number' ||
-      !Number.isFinite(retentionDays) ||
-      retentionDays <= 0
-    ) {
-      return 1;
-    }
-    return Math.max(1, todayNum - Math.floor(retentionDays));
+    const ret = posInt(retentionDays);
+    return todayNum < 1 || !ret ? 1 : Math.max(1, todayNum - ret);
   }
 
   /**
@@ -3086,41 +3029,32 @@
    */
   function getGamePuzzleDate(game, puzzleNum, puzzleDate) {
     const explicit = typeof puzzleDate === 'string' ? puzzleDate : puzzleDate?.puzzleDate;
-    if (typeof explicit === 'string' && ISO_DATE_RE.test(explicit)) return explicit;
+    if (isIso(explicit)) return explicit;
 
     const gameId = typeof game === 'string' ? game : game?.id || '';
-    const n = Number(puzzleNum);
-    const hasValidNum = Number.isFinite(n) && n >= 1;
+    const n = posInt(Number(puzzleNum));
 
-    const win = typeof window < 'u' ? window : null;
+    const win = getWin();
     const winDate =
       (typeof win?.PUZZLE_DATE === 'string' && win.PUZZLE_DATE) ||
       (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '');
-    if (winDate && ISO_DATE_RE.test(winDate)) {
+    if (isIso(winDate)) {
       const winGameId = win?.GAME_ID || '';
-      const winPuzzleNum = Number(win?.PUZZLE_NUMBER);
-      const today = new Date().toISOString().slice(0, 10);
-      const liveNum = game && hasValidNum ? getGamePuzzleNum(game, today) : 0;
-      const staleToday = winDate === today && liveNum > 0 && Math.floor(n) !== liveNum;
+      const winNum = posInt(Number(win?.PUZZLE_NUMBER));
+      const today = todayStr();
+      const liveNum = game && n ? getGamePuzzleNum(game, today) : 0;
+      const staleToday = winDate === today && liveNum > 0 && n !== liveNum;
       if (
         !staleToday &&
         (!winGameId || !gameId || winGameId === gameId) &&
-        (!Number.isFinite(winPuzzleNum) ||
-          winPuzzleNum <= 0 ||
-          !hasValidNum ||
-          Math.floor(n) === Math.floor(winPuzzleNum))
+        (!winNum || !n || n === winNum)
       )
         return winDate;
     }
 
-    if (!game || !hasValidNum) return null;
+    if (!game || !n) return null;
     const entry = typeof game === 'string' ? findGame(game) : game;
-    const parts = entry && parseIsoParts(entry.launchDate || DEFAULT_LAUNCH_DATE);
-    return parts
-      ? new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + (Math.floor(n) - 1)))
-          .toISOString()
-          .slice(0, 10)
-      : null;
+    return entry ? shiftUtcDateStr(entry.launchDate || DEFAULT_LAUNCH_DATE, n - 1) : null;
   }
 
   /**
@@ -3132,7 +3066,7 @@
     if (game.status === 'coming_soon') return false;
     if (typeof game.isNew === 'boolean') return game.isNew;
     if (!game.launchDate && typeof game.puzzleNum === 'number' && game.puzzleNum > 0)
-      return game.puzzleNum >= 1 && game.puzzleNum <= windowDays;
+      return game.puzzleNum <= windowDays;
     const daysDiff = getLaunchDaysDiff(game.launchDate || DEFAULT_LAUNCH_DATE, targetDate);
     return daysDiff !== null && daysDiff >= 0 && daysDiff < windowDays;
   }
@@ -3155,7 +3089,8 @@
    * - Live non-archive routes return `false`.
    */
   function resolveIsBackInTime(path, gameId, puzzleNum) {
-    path = path ?? (typeof window < 'u' && window.location?.pathname) ?? '';
+    const win = getWin();
+    path = path ?? win?.location?.pathname ?? '';
     if (/_d\d+\.html$/.test(path)) return true;
     const pm = path.match(/(?:\/games\/([\w-]+?))?_p(\d+)\.html$/);
     if (!pm) return false;
@@ -3164,19 +3099,15 @@
     const gid = gameId || pathGid;
     if (pathGid && gid && pathGid !== gid) return true;
     const pNum = +puzzleNum > 0 ? +puzzleNum : permNum;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayStr();
     const liveNum = gid ? getGamePuzzleNum(gid, today) : 0;
     if (liveNum > 0 && pNum !== liveNum) return true;
-    const win = typeof window < 'u' ? window : null;
-    const winNum = Number(win?.PUZZLE_NUMBER);
-    const winMatchesPerm =
-      !Number.isFinite(winNum) || winNum <= 0 || Math.floor(winNum) === permNum;
+    const winNum = posInt(Number(win?.PUZZLE_NUMBER));
     const pDate =
-      pNum === permNum && winMatchesPerm
-        ? (win && win.PUZZLE_DATE) || (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '')
+      pNum === permNum && (!winNum || winNum === permNum)
+        ? win?.PUZZLE_DATE || (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '')
         : '';
-    if (typeof pDate === 'string' && ISO_DATE_RE.test(pDate)) return pDate !== today;
-    return !(liveNum > 0);
+    return isIso(pDate) ? pDate !== today : !(liveNum > 0);
   }
 
   // ── Module: src/footy-ui/js/catalog.js ──
@@ -3402,16 +3333,17 @@
       let baseUrl = '../games/catalog';
       let version = '';
       try {
-        let scriptSrc = initialScriptSrc || curScriptSrc();
-        const scripts = !scriptSrc && typeof document !== 'undefined' && document.scripts;
-        for (let i = scripts ? scripts.length - 1 : -1; i >= 0; i--) {
-          const src = scripts[i].getAttribute?.('src') || scripts[i].src || '';
-          if (src && FOOTY_UI_SCRIPT_RE.test(src)) {
-            scriptSrc = src;
-            break;
-          }
-        }
-        scriptSrc ||= runtimeState.entryScriptUrl || '' || '';
+        let scriptSrc =
+          initialScriptSrc ||
+          curScriptSrc() ||
+          (typeof document < 'u' &&
+            [...(document.scripts || [])]
+              .reverse()
+              .map((s) => s.getAttribute?.('src') || s.src || '')
+              .find((s) => FOOTY_UI_SCRIPT_RE.test(s))) ||
+          runtimeState.entryScriptUrl ||
+          '' ||
+          '';
         if (scriptSrc) {
           const [cleanSrc, qs = ''] = scriptSrc.split('?');
           const m = qs.match(/(?:^|&)v=([^&]+)/);
@@ -3432,23 +3364,12 @@
     function getShardPrefix(query, manifest) {
       const norm = normalizeStr(query);
       if (!norm) return null;
+      const clean = (s) => s.replace(/[^a-z0-9]/g, '');
       const rawWords = norm.split(/\s+/);
-      let tok = null;
-      let tokIdx = -1;
-      for (let i = 0; i < rawWords.length; i++) {
-        const clean = rawWords[i].replace(/[^a-z0-9]/g, '');
-        if (clean.length >= 2) {
-          tok = clean;
-          tokIdx = i;
-          break;
-        }
-      }
-      if (!tok) {
-        const collapsed = norm.replace(/[^a-z0-9]/g, '');
-        if (collapsed.length < 2) return null;
-        tok = collapsed;
-        tokIdx = rawWords.length - 1;
-      }
+      let tokIdx = rawWords.findIndex((w) => clean(w).length >= 2);
+      const tok = tokIdx >= 0 ? clean(rawWords[tokIdx]) : clean(norm);
+      if (tok.length < 2) return null;
+      if (tokIdx < 0) tokIdx = rawWords.length - 1;
       let prefix = tok.slice(0, 2);
       if (!/^[a-z]{2}$/.test(prefix)) return '_other';
 
@@ -3478,16 +3399,15 @@
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '') || 'unknown';
 
-    function makeCustomPlayerId(name, nat, pos) {
-      const parts = [makeEntitySlug(name)];
-      for (const s of [
+    const makeCustomPlayerId = (name, nat, pos) =>
+      'custom:player:' +
+      [
+        makeEntitySlug(name),
         nat && makeEntitySlug(canonicalizeCountry(nat)),
         pos && String(pos).toLowerCase() !== 'player' && makeEntitySlug(pos),
-      ]) {
-        if (s && s !== 'unknown') parts.push(s);
-      }
-      return 'custom:player:' + parts.join('-');
-    }
+      ]
+        .filter((s, i) => !i || (s && s !== 'unknown'))
+        .join('-');
 
     const hasExplicitId = (v) => v != null && v !== '' && !isCatArr(v);
     const failResult = () => ({ ok: false, notFound: false, items: [], cached: false });
@@ -3719,15 +3639,15 @@
     close: (el, o) => {
       if (el) _pendingOpens.delete(el);
       else _cancelBeforeSeq = _openSeq;
-      return _dlg() ? _dlg().close(el, o) : false;
+      return _dlg()?.close(el, o) ?? false;
     },
-    focusView: (el, t) => (_dlg() ? _dlg().focusView(el, t) : null),
+    focusView: (el, t) => _dlg()?.focusView(el, t) ?? null,
     setDismissible: (el, d) => _dlg()?.setDismissible(el, d),
-    isOpen: (el) => (_dlg() ? _dlg().isOpen(el) : false),
-    getStack: () => (_dlg() ? _dlg().getStack() : []),
-    getFocusableElements: (c) => (_dlg() ? _dlg().getFocusableElements(c) : []),
-    focusSafely: (el) => focusSafely(el),
-    isElementVisible: (el, b) => (_dlg() ? _dlg().isElementVisible(el, b) : false),
+    isOpen: (el) => _dlg()?.isOpen(el) ?? false,
+    getStack: () => _dlg()?.getStack() ?? [],
+    getFocusableElements: (c) => _dlg()?.getFocusableElements(c) ?? [],
+    focusSafely,
+    isElementVisible: (el, b) => _dlg()?.isElementVisible(el, b) ?? false,
   };
 
   // ────────────────────────────────────────────────────────
@@ -3874,18 +3794,16 @@
           );
 
     function clear() {
-      ['polite', 'assertive'].forEach((level) => {
-        if (pendingTimers[level]) {
-          clearTimeout(pendingTimers[level]);
-          pendingTimers[level] = null;
-        }
+      for (const level of ['polite', 'assertive']) {
+        if (pendingTimers[level]) clearTimeout(pendingTimers[level]);
+        pendingTimers[level] = null;
         pendingQueue[level] = [];
-      });
+      }
       if (!canAccessDom()) return;
-      const politeEl = $id(POLITE_ID);
-      const assertiveEl = $id(ASSERTIVE_ID);
-      if (politeEl) politeEl.textContent = '';
-      if (assertiveEl) assertiveEl.textContent = '';
+      for (const id of [POLITE_ID, ASSERTIVE_ID]) {
+        const el = $id(id);
+        if (el) el.textContent = '';
+      }
     }
 
     return {
@@ -3931,25 +3849,24 @@
     const doc = _doc();
     if (!doc?.body) return { skipLink: null, main: null, nav: null };
 
-    const skipLabel = uiT('skip_to_main', 'Skip to main content');
-    const navLabel = uiT('nav_primary_aria', 'Primary navigation');
-    const ensureTab = (el) => {
-      if (!el.hasAttribute?.('tabindex') && _attr(el, 'tabindex') == null)
-        _setAttr(el, 'tabindex', '-1');
-    };
+    const q = (p, s) => p?.querySelector?.(s) || null;
+    const ensureTab = (el) =>
+      !el.hasAttribute?.('tabindex') &&
+      _attr(el, 'tabindex') == null &&
+      _setAttr(el, 'tabindex', '-1');
 
-    const main = doc.querySelector?.('main') || null;
+    const main = q(doc, 'main');
     const targetId = main ? main.id || (main.id = 'main-content') : 'main-content';
     if (main) ensureTab(main);
 
-    let skipLink = doc.querySelector?.('.fa-skip-link') || null;
+    let skipLink = q(doc, '.fa-skip-link');
     if (main && !skipLink && typeof doc.createElement === 'function') {
       skipLink = $el('a');
       skipLink.className = 'fa-skip-link';
       _setAttr(skipLink, 'href', `#${targetId}`);
-      skipLink.textContent = skipLabel;
+      skipLink.textContent = uiT('skip_to_main', 'Skip to main content');
       skipLink.addEventListener?.('click', (e) => {
-        const target = $id(targetId) || doc.querySelector?.('main');
+        const target = $id(targetId) || q(doc, 'main');
         if (!target) return;
         e?.preventDefault?.();
         ensureTab(target);
@@ -3961,30 +3878,21 @@
     }
 
     let nav = null;
-    const header = doc.querySelector?.('header') || null;
+    const header = q(doc, 'header');
     if (header) {
-      nav =
-        _attr(header, 'role') === 'navigation'
-          ? header
-          : header.querySelector?.('nav, [role="navigation"]') || null;
+      nav = _attr(header, 'role') === 'navigation' ? header : q(header, 'nav, [role="navigation"]');
       if (!nav) {
-        const isNavCandidate = (el) =>
-          Boolean(
-            el?.querySelector?.('a[href], button') && !el.querySelector?.('h1, h2, h3, h4, h5, h6')
-          );
-        let navTarget =
-          header.querySelector?.('.fa-game-header-controls') ||
-          Array.from(header.children || [])
+        const isNav = (el) => !!(q(el, 'a[href], button') && !q(el, 'h1, h2, h3, h4, h5, h6'));
+        const navTarget =
+          q(header, '.fa-game-header-controls') ||
+          [...(header.children || [])]
             .reverse()
-            .find((c) => (c?.tagName || '').toUpperCase() === 'DIV' && isNavCandidate(c)) ||
+            .find((c) => /^DIV$/i.test(c?.tagName || '') && isNav(c)) ||
+          [q(header, '#lang-switcher')].find(isNav) ||
           null;
-        if (!navTarget) {
-          const langSwitcher = header.querySelector?.('#lang-switcher') || null;
-          if (isNavCandidate(langSwitcher)) navTarget = langSwitcher;
-        }
         if (navTarget?.setAttribute) {
           _setAttr(navTarget, 'role', 'navigation');
-          _setAttr(navTarget, 'aria-label', navLabel);
+          _setAttr(navTarget, 'aria-label', uiT('nav_primary_aria', 'Primary navigation'));
           nav = navTarget;
         }
       }
@@ -4632,18 +4540,17 @@
     setAttr(input, 'aria-controls', listboxId);
 
     // ARIA14 fallback: only set aria-label from placeholder when no programmatic label exists
-    let hasProgrammaticLabel = !!(
+    let hasLabel = !!(
       input.getAttribute?.('aria-label') || input.getAttribute?.('aria-labelledby')
     );
-    if (!hasProgrammaticLabel && document.querySelector) {
+    if (!hasLabel) {
       try {
-        const assocLabel = document.querySelector(`label[for="${cfg.inputId}"]`);
-        if (assocLabel && String(assocLabel.tagName || '').toLowerCase() === 'label') {
-          hasProgrammaticLabel = true;
-        }
-      } catch (e) {}
+        hasLabel =
+          document.querySelector?.(`label[for="${cfg.inputId}"]`)?.tagName?.toLowerCase() ===
+          'label';
+      } catch {}
     }
-    if (!hasProgrammaticLabel) {
+    if (!hasLabel) {
       const fallbackName =
         placeholderText.replace(/\.+$/, '').trim() ||
         _tKey(
@@ -4922,9 +4829,7 @@
     function closeList(clearItems) {
       cancelScheduledPosition();
       clearTimeout(loadingTimer);
-      setHidden(list, true);
-      setHidden(listboxEl, true);
-      setHidden(feedbackEl, true);
+      for (const el of [list, listboxEl, feedbackEl]) setHidden(el, true);
       setAttr(input, 'aria-expanded', 'false');
       removeAttr(input, 'aria-activedescendant');
       activeIndex = -1;
@@ -4970,17 +4875,17 @@
       const normLabel = cleanLabel === rawLabel ? normCleanLabel : normalizeStr(rawLabel);
       const words = normCleanLabel ? normCleanLabel.split(' ') : [];
 
-      let aliasObjs = null;
       const aliases =
         (obj && (item.Aliases || item.aliases || item.AltNames || item.alt_names)) || [];
-      if (Array.isArray(aliases) && aliases.length > 0) {
-        aliasObjs = [];
-        for (let j = 0; j < aliases.length; j++) {
-          const a = aliases[j];
-          const normA = normalizeStr(stripAll(a));
-          if (normA) aliasObjs.push({ raw: a, norm: normA, words: normA.split(' ') });
-        }
-      }
+      const aliasObjs =
+        Array.isArray(aliases) && aliases.length
+          ? aliases
+              .map((raw) => {
+                const norm = normalizeStr(stripAll(raw));
+                return norm && { raw, norm, words: norm.split(' ') };
+              })
+              .filter(Boolean)
+          : null;
 
       const value =
         typeof cfg.valueFn === 'function'
@@ -4997,15 +4902,17 @@
 
       if (obj) {
         const rawNat = getNat(item);
-        item._fi = true;
-        item._rl = rawLabel;
-        item._nc = normCleanLabel;
-        item._nl = normLabel;
-        item._w = words;
-        item._a = aliasObjs;
-        item._v = value;
-        item._ck = rawNat ? normalizeStr(canonicalizeCountry(rawNat)) : '';
-        item._r = typeof rank === 'number' ? rank : 0;
+        Object.assign(item, {
+          _fi: true,
+          _rl: rawLabel,
+          _nc: normCleanLabel,
+          _nl: normLabel,
+          _w: words,
+          _a: aliasObjs,
+          _v: value,
+          _ck: rawNat ? normalizeStr(canonicalizeCountry(rawNat)) : '',
+          _r: typeof rank === 'number' ? rank : 0,
+        });
       }
       return item;
     }
@@ -5033,21 +4940,12 @@
         add(item) {
           if (!isObj(item)) return;
           const prefixes = new Set();
-          const addPrefix = (s) => {
-            if (s && s.length >= 2) prefixes.add(s.slice(0, 2));
+          const addStrs = (s, ws) => {
+            if (s?.length >= 2) prefixes.add(s.slice(0, 2));
+            if (ws) for (const w of ws) if (w.length >= 2) prefixes.add(w.slice(0, 2));
           };
-          const addWords = (ws) => {
-            if (!ws) return;
-            for (let w = 0; w < ws.length; w++) addPrefix(ws[w]);
-          };
-          addPrefix(item._nc);
-          addWords(item._w);
-          if (item._a) {
-            for (let a = 0; a < item._a.length; a++) {
-              addPrefix(item._a[a].norm);
-              addWords(item._a[a].words);
-            }
-          }
+          addStrs(item._nc, item._w);
+          if (item._a) for (const a of item._a) addStrs(a.norm, a.words);
           for (const key of prefixes) {
             let bucket = pool.b.get(key);
             if (!bucket) pool.b.set(key, (bucket = []));
@@ -5184,6 +5082,17 @@
         return pre ? 2 : norm.includes(normQ) ? 3 : 99;
       };
 
+      const mkCand = (item, obj, nc, rank, ma, ed) => ({
+        item,
+        ...(ed != null && { ed }),
+        v: obj ? item._v : 0,
+        n: nc.length,
+        r: obj && typeof item._r === 'number' ? item._r : rank,
+        nl: nc,
+        l: obj ? item._rl : getItemLabel(item),
+        ma,
+      });
+
       function evaluateItem(item, rank) {
         const obj = isObj(item);
         if (obj && !item._fi) item = indexItem(item, rank);
@@ -5216,15 +5125,9 @@
 
         const words = obj ? item._w : nc ? nc.split(' ') : [];
         const tier = Math.min(matchTier(nc, words), bestAliasTier);
-        (tier === 1 ? tier1 : tier === 2 ? tier2 : tier3).push({
-          item,
-          v: obj ? item._v : 0,
-          n: nc.length,
-          r: obj && typeof item._r === 'number' ? item._r : rank,
-          nl: nc,
-          l: obj ? item._rl : getItemLabel(item),
-          ma: matchedAlias,
-        });
+        (tier === 1 ? tier1 : tier === 2 ? tier2 : tier3).push(
+          mkCand(item, obj, nc, rank, matchedAlias)
+        );
       }
 
       const useBucketIndex = normQ.length >= 2 && !cfg.filterFn;
@@ -5377,16 +5280,7 @@
 
           if (bestDist <= maxDist) {
             matchedItemsSet.add(item);
-            tier4.push({
-              item,
-              ed: bestDist,
-              v: obj ? item._v : 0,
-              n: nc.length,
-              r: obj && typeof item._r === 'number' ? item._r : rank,
-              nl: nc,
-              l: obj ? item._rl : getItemLabel(item),
-              ma: matchedAlias,
-            });
+            tier4.push(mkCand(item, obj, nc, rank, matchedAlias, bestDist));
           }
         };
 
@@ -5433,51 +5327,41 @@
       // falling back to normalized name + canonical nationality + role bucket for legacy entries without IDs.
       const uniqueResults = [];
       const seenKeys = new Map();
+      // eslint-disable-next-line no-control-regex
+      const nonAscii = (s) => /[^\x00-\x7F]/.test(s);
       for (let i = 0; i < candidateLimit; i++) {
         const r = rawCandidates[i];
         const norm = r.nl || normalizeStr(r.l);
-        let dedupeKey = norm;
         const it = r.item;
+        let dedupeKey = norm;
         if (isObj(it)) {
-          const pid = it.player_id;
-          const cid = it.club_id;
-          if (pid != null && pid !== '') {
-            dedupeKey = `pid:${pid}`;
-          } else if (cid != null && cid !== '') {
-            dedupeKey = `cid:${cid}`;
-          } else {
+          const pid = it.player_id,
+            cid = it.club_id;
+          if (pid != null && pid !== '') dedupeKey = `pid:${pid}`;
+          else if (cid != null && cid !== '') dedupeKey = `cid:${cid}`;
+          else {
             const natKey = it._ck ?? normalizeStr(canonicalizeCountry(getNat(it)));
-            if (natKey) {
-              dedupeKey = `${norm}|${natKey}|${String(getPos(it)).trim().toLowerCase() === 'goalkeeper' ? 'gk' : 'outfield'}`;
-            } else if (it.id) {
-              dedupeKey = `${norm}|${it.id}`;
-            }
+            dedupeKey = natKey
+              ? `${norm}|${natKey}|${String(getPos(it)).trim().toLowerCase() === 'goalkeeper' ? 'gk' : 'outfield'}`
+              : it.id
+                ? `${norm}|${it.id}`
+                : norm;
           }
         }
-        if (!seenKeys.has(dedupeKey)) {
-          seenKeys.set(dedupeKey, r);
+        const prevIdx = seenKeys.get(dedupeKey);
+        if (prevIdx === undefined) {
+          seenKeys.set(dedupeKey, uniqueResults.length);
           uniqueResults.push(r);
           if (uniqueResults.length >= maxResults) break;
         } else {
-          const existing = seenKeys.get(dedupeKey);
-          // eslint-disable-next-line no-control-regex
-          const nonAscii = (s) => /[^\x00-\x7F]/.test(s);
+          const existing = uniqueResults[prevIdx];
           if (r.v > existing.v || (r.v === existing.v && nonAscii(r.l) && !nonAscii(existing.l))) {
-            const idx = uniqueResults.indexOf(existing);
-            if (idx !== -1) {
-              uniqueResults[idx] = r;
-              seenKeys.set(dedupeKey, r);
-            }
+            uniqueResults[prevIdx] = r;
           }
         }
       }
 
-      return uniqueResults.map((r) => {
-        if (r.item && typeof r.item === 'object') {
-          r.item._matchedAlias = r.ma;
-        }
-        return r.item;
-      });
+      return uniqueResults.map((r) => (isObj(r.item) && (r.item._matchedAlias = r.ma), r.item));
     }
 
     function appendHighlightedLabel(labelEl, text, query) {
@@ -5495,31 +5379,26 @@
       for (let i = 0; i < text.length; i++) {
         const ch = text[i];
         const c = text.charCodeAt(i);
-        let chunk = '';
-        if (c >= 65 && c <= 90) {
-          chunk = String.fromCharCode(c + 32);
-          prevSpace = false;
-        } else if (" \t-._'".includes(ch)) {
-          if (!prevSpace) {
-            chunk = ' ';
-            prevSpace = true;
+        const chunk =
+          c >= 65 && c <= 90
+            ? String.fromCharCode(c + 32)
+            : " \t-._'".includes(ch)
+              ? prevSpace
+                ? ''
+                : ' '
+              : c > 127
+                ? FAST_DIACRITIC_MAP[ch] ||
+                  ch
+                    .normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '')
+                    .toLowerCase()
+                : ch;
+        if (chunk) {
+          prevSpace = chunk === ' ';
+          for (let k = 0; k < chunk.length; k++) {
+            normText += chunk[k];
+            origStart.push(i);
           }
-        } else if (c > 127) {
-          chunk =
-            FAST_DIACRITIC_MAP[ch] ||
-            ch
-              .normalize('NFD')
-              .replace(/[\u0300-\u036f]/g, '')
-              .toLowerCase();
-          if (chunk) prevSpace = false;
-        } else {
-          chunk = ch;
-          prevSpace = false;
-        }
-
-        for (let k = 0; k < chunk.length; k++) {
-          normText += chunk[k];
-          origStart.push(i);
         }
       }
 
@@ -6094,14 +5973,14 @@
       const prev = lives;
       lives = Math.max(0, lives - n);
       if (lives < prev) playSfx('wrong');
-      update(prev, { announce: true, deferDead: !!opts?.deferDead });
+      update(prev, { announce: 1, deferDead: opts?.deferDead });
     };
     this.loseLife = this.lose;
     this.add = (n = 1, reason = 'bonus', opts = {}) => {
       const before = lives;
       lives += n;
       // Skip duplicate FootyLives announcement when toast() announces the bonus life or VAR announces the overrule
-      update(before, { announce: false });
+      update(before);
       if (!opts?.silent && n > 0) playSfx('bonus');
       trackEvent('extra_life', {
         lives,
@@ -6116,7 +5995,7 @@
     this.set = (n, opts) => {
       const prev = lives;
       lives = n;
-      update(prev, { announce: !opts?.silent, deferDead: !!opts?.deferDead });
+      update(prev, { announce: !opts?.silent, deferDead: opts?.deferDead });
     };
     this.isDead = isDead;
     this.hasPendingDead = () => pendingDead && isDead();
@@ -6170,7 +6049,7 @@
       pendingLossActive = runtimeState.hasPendingVarLoss = active;
       if (unloadBound === active) return;
       const w = W();
-      if (!w?.[active ? 'addEventListener' : 'removeEventListener']) return;
+      if (!w?.addEventListener) return;
       unloadBound = active;
       listen(w, active, 'pagehide', onUnload);
       listen(w, active, 'beforeunload', onUnload);
@@ -6629,17 +6508,15 @@
 
   function renderOutcomeBadge(status, opts = {}) {
     const key = typeof status === 'string' ? trimLow(status) : '';
-    const outcomeIcon = { solved: 'check_circle', missed: 'cancel', revealed: 'visibility' }[key];
-    if (!outcomeIcon) return '';
+    const cfg = {
+      solved: ['check_circle', 'Solved'],
+      missed: ['cancel', 'Missed'],
+      revealed: ['visibility', 'Revealed'],
+    }[key];
+    if (!cfg) return '';
     const p = 'fa-outcome-badge';
-    const label =
-      key === 'solved'
-        ? _tKey('outcome_solved', 'Solved')
-        : key === 'missed'
-          ? _tKey('outcome_missed', 'Missed')
-          : _tKey('outcome_revealed', 'Revealed');
     const extra = opts.className ? ` ${String(opts.className).trim()}` : '';
-    return `<span class="${p} ${p}--${key}${opts.compact ? ` ${p}--compact` : ''}${extra}" data-outcome="${key}"><span class="material-symbols-outlined ${p}__icon" aria-hidden="true">${outcomeIcon}</span><span class="${p}__label">${label}</span></span>`;
+    return `<span class="${p} ${p}--${key}${opts.compact ? ` ${p}--compact` : ''}${extra}" data-outcome="${key}"><span class="material-symbols-outlined ${p}__icon" aria-hidden="true">${cfg[0]}</span><span class="${p}__label">${_tKey(`outcome_${key}`, cfg[1])}</span></span>`;
   }
 
   const COMPETITION_LABELS = {
@@ -7456,15 +7333,9 @@
       const validWinDate = winDate && parseUtcDate(winDate) !== null;
       if (validWinDate) {
         const winGameId = isStr(win?.GAME_ID) ? win.GAME_ID : '';
-        const winPuzzleNum = Number(win?.PUZZLE_NUMBER);
-        const n = Number(puzzleNum);
-        const numMatches =
-          !Number.isFinite(winPuzzleNum) ||
-          winPuzzleNum <= 0 ||
-          !Number.isFinite(n) ||
-          n <= 0 ||
-          Math.floor(n) === Math.floor(winPuzzleNum);
-        if ((!winGameId || winGameId === gameId) && numMatches) {
+        const wn = normCount(win?.PUZZLE_NUMBER);
+        const n = normCount(puzzleNum);
+        if ((!winGameId || winGameId === gameId) && (!wn || !n || n === wn)) {
           return winDate;
         }
       }
@@ -10207,9 +10078,7 @@
         }
         const activeMeta = getActiveGameMetadata();
         const queuedUrl = sanitizeAnalyticsUrl(params.url || W()?.location?.href || '');
-        const queuedReferrer = sanitizeAnalyticsUrl(params.referrer ?? D()?.referrer ?? '');
         const queuedLeagueId = params.league_id ?? (params.leagueId || activeMeta.league_id);
-        const queuedIsReplay = params.is_replay ?? params.isReplay ?? activeMeta.is_replay;
         preConsentQueue.push([
           eventName,
           {
@@ -10217,9 +10086,11 @@
             ...resolveEventMeta(activeMeta),
             ...(queuedUrl && { url: queuedUrl }),
             locale: getActiveLocale(params),
-            referrer: queuedReferrer,
+            referrer: sanitizeAnalyticsUrl(params.referrer ?? D()?.referrer ?? ''),
             ...(queuedLeagueId && { league_id: queuedLeagueId }),
-            ...(queuedIsReplay && { is_replay: true }),
+            ...((params.is_replay ?? params.isReplay ?? activeMeta.is_replay) && {
+              is_replay: true,
+            }),
           },
           ts,
         ]);
@@ -10259,14 +10130,7 @@
     }
 
     const meta = skipStartGuard
-      ? {
-          gameId: isOff ? 'offline' : '',
-          puzzleNum: 0,
-          puzzleId: 0,
-          isBackInTime: false,
-          league_id: '',
-          is_replay: false,
-        }
+      ? { gameId: isOff ? 'offline' : '', puzzleNum: 0, puzzleId: 0, isBackInTime: false }
       : getActiveGameMetadata();
     const attrCtx = getAttributionContext();
     const { urlSource } = attrCtx;
@@ -10341,7 +10205,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,join_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,ios_browser,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,rec_reason,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,join_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,ios_browser,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;
@@ -13657,43 +13521,92 @@
         : `${prefix}/`;
     }
 
+    const reg = (id) => GAMES_REGISTRY.find((g) => g.id === id);
+    const read = (c, k) => (c?.get ? c.get(k) : c?.[k]);
+    const pos = (v) => (v > 0 ? v | 0 : 0);
+    const affinity = (s) => (s ? pos(s.played) * 2 + pos(s.won) * 3 + pos(s.streak) * 4 : 0);
+    const low = (g) => g.friction === 'low';
+
+    function selectNextCandidates(enriched, excludeGameId, excludedMechanic, dayNum) {
+      const base = enriched.filter((g) => !g.isCompleted && g.id !== excludeGameId);
+      if (!base.length) return [];
+
+      const rem = [true, false].flatMap((f) => {
+        const b = base.filter((g) => low(g) === f);
+        const o = b.length ? ((dayNum % b.length) + b.length) % b.length : 0;
+        return b.slice(o).concat(b.slice(0, o));
+      });
+
+      const tier = (g) =>
+        g.status === 'in_progress' ? 0 : g.isNewBoost ? 1 : g.affinityScore > 0 ? 2 : 3;
+
+      rem.sort((a, b) => {
+        const t = tier(a);
+        return (
+          t - tier(b) ||
+          (t ? (t === 1 ? a.puzzleNum - b.puzzleNum : 0) : !!b.isNewBoost - !!a.isNewBoost) ||
+          b.affinityScore - a.affinityScore
+        );
+      });
+
+      const picked = [];
+      const avoid = (g) =>
+        picked.length
+          ? picked.some((p) => p.mechanic === g.mechanic)
+          : g.mechanic === excludedMechanic;
+      while (picked.length < 3 && rem.length) {
+        const top = rem[0];
+        const t = tier(top);
+        const find = (fn) => rem.findIndex((g) => tier(g) === t && fn(g));
+        let alt = -1;
+        if (t && avoid(top)) {
+          alt = find((g) => (!picked.length || low(g) === low(top)) && !avoid(g));
+          if (alt < 0 && picked.length && t === 3) alt = find((g) => !avoid(g));
+        }
+        const [c] = rem.splice(alt < 0 ? 0 : alt, 1);
+        c.recReason = [
+          'resume',
+          'new_launch',
+          'affinity',
+          alt >= 0 || (!picked.length && excludedMechanic && !avoid(top))
+            ? 'diverse_pair'
+            : 'daily_rotation',
+        ][t];
+        picked.push(c);
+      }
+
+      return picked;
+    }
+
     function getSnapshot(opts = {}) {
       const lang = resolveLocale(opts);
       const context = inferContext(opts);
-      const excludeGameId = opts.excludeGameId || '';
+      const { excludeGameId = '', games, statusByGameId, statsByGameId, targetDate } = opts;
       const leagueCtx = context === 'game' ? getActiveLeagueContext() : null;
-      const liveGames = (
-        Array.isArray(opts.games) && opts.games.length ? opts.games : GAMES_REGISTRY
-      ).filter(
+      const liveGames = (Array.isArray(games) && games.length ? games : GAMES_REGISTRY).filter(
         (g) =>
           g && g.status !== 'coming_soon' && (!leagueCtx?.modes || leagueCtx.modes.includes(g.id))
       );
-      const statusByGameId = opts.statusByGameId;
-      const targetDate = opts.targetDate;
       const storageOpts = leagueCtx ? undefined : { dailyOnly: true };
 
       let completed = 0;
       const enriched = liveGames.map((game, originalIndex) => {
-        let todayStatus =
-          statusByGameId?.get?.(game.id) ??
-          (statusByGameId && Object.hasOwn(statusByGameId, game.id)
-            ? statusByGameId[game.id]
-            : null);
-        if (!todayStatus) {
+        let todayStatus = read(statusByGameId, game.id);
+        let stats = read(statsByGameId, game.id);
+        if (!todayStatus || !stats) {
           try {
-            todayStatus = new FootyStorage(game.id, storageOpts).getTodayStatus();
+            const st = new FootyStorage(game.id, storageOpts);
+            const ls = !todayStatus && !stats && st.getLobbyState?.();
+            todayStatus ||= ls?.todayStatus || st.getTodayStatus();
+            stats ||= ls?.stats || st.getStats?.();
           } catch (_) {}
         }
+        const regEntry = reg(game.id);
         const status = todayStatus?.status || 'unplayed';
         const fallbackTitle = game.defaultName || game.name || game.id || '';
         const title =
-          lang === 'pt' && game.name_pt
-            ? game.name_pt
-            : lang === 'es' && game.name_es
-              ? game.name_es
-              : game.nameKey
-                ? _tKey(game.nameKey, fallbackTitle, {}, lang)
-                : fallbackTitle;
+          (lang !== 'en' && game[`name_${lang}`]) ||
+          (game.nameKey ? _tKey(game.nameKey, fallbackTitle, {}, lang) : fallbackTitle);
         const isCompleted = (STATUS_PRIORITY[status] || 0) > 2;
         if (isCompleted) completed++;
         return {
@@ -13709,19 +13622,22 @@
           isNew: isNewGame(game, targetDate),
           isNewBoost: isNewGame(game, targetDate, 7),
           puzzleNum: getGamePuzzleNum(game, targetDate),
+          mechanic: game.mechanic || regEntry?.mechanic || 'player_search',
+          friction: game.friction || regEntry?.friction || 'standard',
+          affinityScore: affinity(stats),
           originalIndex,
         };
       });
 
       const total = enriched.length;
       const remaining = total - completed;
-      const nextCandidates = enriched
-        .filter((g) => !g.isCompleted && g.id !== excludeGameId)
-        .sort(
-          (a, b) =>
-            (a.status !== 'unplayed') - (b.status !== 'unplayed') || cmpNewOrder(a, b, 'isNewBoost')
-        )
-        .slice(0, 3);
+      const nextCandidates = selectNextCandidates(
+        enriched,
+        excludeGameId,
+        (excludeGameId && (enriched.find((g) => g.id === excludeGameId) || reg(excludeGameId)))
+          ?.mechanic || '',
+        Math.floor((parseUtcDate(targetDate) ?? +toNow(targetDate)) / 864e5)
+      );
 
       return {
         completed,
@@ -34478,6 +34394,7 @@
           pill: formatLeftLabel(snapshot.remaining),
           isResume,
           gameId: nextGame.id,
+          recReason: nextGame.recReason || 'daily_rotation',
           snapshot,
           eventName: 'next_game_cta_click',
           toGame: nextGame.id,
@@ -34578,6 +34495,7 @@
           daily_completed: cta.snapshot?.completed,
           locale: cta.snapshot?.locale || lang,
           surface,
+          ...(cta.recReason ? { rec_reason: cta.recReason } : {}),
         });
       }
     }
@@ -38042,6 +37960,8 @@
                   cta_slot: 'primary',
                   pick_rank: 1,
                   target_status: primaryStatus,
+                  rec_reason:
+                    snapshot.nextGame?.recReason || dailyCta.recReason || 'daily_rotation',
                 });
                 quickPicks.forEach((chip, idx) => {
                   const pickRank = idx + 2;
@@ -38056,6 +37976,7 @@
                         cta_slot: 'quick_pick',
                         pick_rank: pickRank,
                         target_status: chip.status || 'unplayed',
+                        rec_reason: chip.recReason || 'daily_rotation',
                       })
                   );
                 });
@@ -38618,6 +38539,8 @@
       const p = anchor?.parentNode;
       if (!p) continue;
       const s = cls ? 'header_btn' : 'lobby_btn';
+      const open = (el) =>
+        onOpen({ triggerEl: el, shareSurface: s, entrySource: el._faEntrySourceOverride || s });
       const existing = $id(id);
       if (existing) {
         if (existing._faOcBound) continue;
@@ -38625,18 +38548,10 @@
         existing.type = 'button';
         existing.setAttribute?.('aria-label', aria || label);
         existing.title = label;
-        existing.addEventListener?.('click', () =>
-          onOpen({
-            triggerEl: existing,
-            shareSurface: s,
-            entrySource: existing._faEntrySourceOverride || s,
-          })
-        );
+        existing.addEventListener?.('click', () => open(existing));
         continue;
       }
-      const b = createHeaderIconBtn(id, cls || '', aria || label, label, ICON_EMOJI_EVENTS, (el) =>
-        onOpen({ triggerEl: el, shareSurface: s, entrySource: el._faEntrySourceOverride || s })
-      );
+      const b = createHeaderIconBtn(id, cls || '', aria || label, label, ICON_EMOJI_EVENTS, open);
       b._faOcBound = 1;
       if (!cls) {
         b.className = `fa-filter-chip ${id}`;

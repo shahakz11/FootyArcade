@@ -1125,10 +1125,14 @@ async function runTests() {
       true,
       'daily_reminder_push_click beacon must fire before location.replace unloads the page'
     );
+    const expectedPtNextUrl = hPt.FootyUI.FootyDailyProgress.getSnapshot({
+      lang: 'pt',
+      context: 'hub',
+    }).nextGame.url;
     assert.strictEqual(hPt.locationReplaceCalls.length, 1);
     assert.strictEqual(
       hPt.locationReplaceCalls[0],
-      '/pt/games/top_transfers.html?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push'
+      `${expectedPtNextUrl}?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push`
     );
   });
 

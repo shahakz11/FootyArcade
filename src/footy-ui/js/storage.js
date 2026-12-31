@@ -142,15 +142,9 @@ export function FootyStorage(gameId, opts) {
     const validWinDate = winDate && parseUtcDate(winDate) !== null;
     if (validWinDate) {
       const winGameId = isStr(win?.GAME_ID) ? win.GAME_ID : '';
-      const winPuzzleNum = Number(win?.PUZZLE_NUMBER);
-      const n = Number(puzzleNum);
-      const numMatches =
-        !Number.isFinite(winPuzzleNum) ||
-        winPuzzleNum <= 0 ||
-        !Number.isFinite(n) ||
-        n <= 0 ||
-        Math.floor(n) === Math.floor(winPuzzleNum);
-      if ((!winGameId || winGameId === gameId) && numMatches) {
+      const wn = normCount(win?.PUZZLE_NUMBER);
+      const n = normCount(puzzleNum);
+      if ((!winGameId || winGameId === gameId) && (!wn || !n || n === wn)) {
         return winDate;
       }
     }

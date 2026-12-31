@@ -565,29 +565,29 @@
 
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
-    'chunk-3GPOB47A.js',
-    'chunk-CSOYCRFS.js',
+    'chunk-CDWT6EQU.js',
     'chunk-D5AEM6ST.js',
+    'chunk-ELVVK6C7.js',
+    'chunk-FR5RCEVD.js',
     'chunk-FYQNKMTW.js',
     'chunk-GH3QO5O3.js',
     'chunk-IRD4DWI6.js',
     'chunk-J344KZ37.js',
-    'chunk-N54M6JPK.js',
     'chunk-NLHJEVGG.js',
     'chunk-NWOGPJ3Z.js',
     'chunk-OS7GAGEE.js',
-    'chunk-S5JKBIIY.js',
-    'chunk-WXL76DP6.js',
+    'chunk-RIPWHFEG.js',
+    'chunk-WITCGZYB.js',
     'chunk-X5PMZB7M.js',
-    'daily-scorecard-share-PCQRK6Z3.js',
-    'modal-YRSHIFPQ.js',
-    'onboarding-FEJAZ3XY.js',
-    'pwa-2V6FVGVW.js',
-    'settings-IDAB3236.js',
-    'share-XX5GDTXB.js',
-    'shell-i18n-4IJ77JNB.js',
-    'stats-UJ6WJGXF.js',
-    'var-YXW5U6VI.js',
+    'daily-scorecard-share-H26QELZA.js',
+    'modal-UUHQ4BWO.js',
+    'onboarding-TPHVIBJV.js',
+    'pwa-GW2QW4EN.js',
+    'settings-QM3Y3GS6.js',
+    'share-TVB4MGKT.js',
+    'shell-i18n-TNSZKNLO.js',
+    'stats-6TJV5POG.js',
+    'var-AKKEIHA3.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
@@ -1761,6 +1761,7 @@
     const snapshot = progressApi.getSnapshot({
       games: Array.isArray(cfg.games) && cfg.games.length ? cfg.games : undefined,
       statusByGameId: cfg.statusByGameId || undefined,
+      statsByGameId: cfg.statsByGameId || undefined,
       context: 'hub',
       lang,
     });
@@ -2068,6 +2069,7 @@
             to_game: snapshot.nextGame.id,
             daily_completed: snapshot.completed,
             locale: lang,
+            rec_reason: snapshot.nextGame.recReason || 'daily_rotation',
           });
         }
       });

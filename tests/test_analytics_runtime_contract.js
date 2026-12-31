@@ -1188,6 +1188,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     'Pick Rank',
     'iOS Browser',
     'Join Surface',
+    'Rec Reason',
   ];
   const expectedAll68Headers = [...expectedLegacy58Headers, ...expectedNew10TelemetrySyncHeaders];
 
@@ -8635,7 +8636,8 @@ async function runSupportFormTests() {
     assert.ok(fullHeaders.includes('CTA Slot'));
     assert.ok(fullHeaders.includes('Pick Rank'));
     assert.ok(fullHeaders.includes('iOS Browser'));
-    assert.strictEqual(fullHeaders[fullHeaders.length - 1], 'Join Surface');
+    assert.ok(fullHeaders.includes('Join Surface'));
+    assert.strictEqual(fullHeaders[fullHeaders.length - 1], 'Rec Reason');
     gasCache.clear();
     const shotClockIdx = fullHeaders.indexOf('Shot Clock Seconds');
     const legacy68Headers = fullHeaders.slice(0, shotClockIdx);
@@ -8689,6 +8691,7 @@ async function runSupportFormTests() {
         'Pick Rank',
         'iOS Browser',
         'Join Surface',
+        'Rec Reason',
       ],
       'ensureEventsHeaders must append Shot Clock Seconds, retention, and quiz/offline columns to a 68-col sheet'
     );
@@ -8700,6 +8703,7 @@ async function runSupportFormTests() {
         eventName: 'pass_and_play_start',
         gameId: 'this_and_that',
         shot_clock_seconds: 0,
+        rec_reason: 'resume',
       },
       '2026-12-24T00:00:00.000Z'
     );
@@ -8707,6 +8711,11 @@ async function runSupportFormTests() {
       rowZero[migrated69.indexOf('Shot Clock Seconds')],
       0,
       'buildEventsRow must preserve shot_clock_seconds=0'
+    );
+    assert.strictEqual(
+      rowZero[migrated69.indexOf('Rec Reason')],
+      'resume',
+      'buildEventsRow must map rec_reason to Rec Reason column'
     );
 
     const row30 = gasCtx.buildEventsRow(

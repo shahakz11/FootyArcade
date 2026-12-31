@@ -1573,6 +1573,8 @@
       defaultTagline: 'Guess the record signings',
       launchDate: '2026-07-27',
       cycleDays: 360,
+      mechanic: 'player_search',
+      friction: 'standard',
       supportsVar: true,
       initialLives: 5,
       lowerIsBetter: false,
@@ -1585,6 +1587,8 @@
       defaultTagline: "Guess a player's career path",
       launchDate: '2026-07-27',
       cycleDays: 360,
+      mechanic: 'club_search',
+      friction: 'standard',
       supportsVar: true,
       initialLives: 5,
       lowerIsBetter: false,
@@ -1597,6 +1601,8 @@
       defaultTagline: 'Name the top goalscorers',
       launchDate: '2026-07-27',
       cycleDays: 360,
+      mechanic: 'player_search',
+      friction: 'standard',
       supportsVar: true,
       initialLives: 6,
       lowerIsBetter: false,
@@ -1609,6 +1615,8 @@
       defaultTagline: '5 players, 1 club signed them all',
       launchDate: '2026-07-31',
       cycleDays: 360,
+      mechanic: 'club_search',
+      friction: 'standard',
       supportsVar: true,
       initialLives: 3,
       lowerIsBetter: true,
@@ -1621,6 +1629,8 @@
       defaultTagline: 'Connect consecutive clubs through shared teammates',
       launchDate: '2026-09-11',
       cycleDays: 360,
+      mechanic: 'player_search',
+      friction: 'standard',
       supportsVar: true,
       initialLives: 5,
       lowerIsBetter: false,
@@ -1633,6 +1643,8 @@
       defaultTagline: '5 teammates revealed by appearances together',
       launchDate: '2026-09-27',
       cycleDays: 365,
+      mechanic: 'player_search',
+      friction: 'standard',
       supportsVar: false,
       initialLives: 5,
       lowerIsBetter: false,
@@ -1645,6 +1657,8 @@
       defaultTagline: 'Collect nationality stamps for a mystery club',
       launchDate: '2026-09-14',
       cycleDays: 360,
+      mechanic: 'grid_lineup',
+      friction: 'standard',
       supportsVar: true,
       initialLives: 5,
       lowerIsBetter: false,
@@ -1657,6 +1671,8 @@
       defaultTagline: 'Name footballers who match BOTH statements',
       launchDate: '2026-11-02',
       cycleDays: 360,
+      mechanic: 'grid_lineup',
+      friction: 'low',
       supportsVar: true,
       initialLives: 5,
       lowerIsBetter: false,
@@ -1669,6 +1685,8 @@
       defaultTagline: 'Inverse trivia: guess anyone except the star',
       launchDate: '2026-10-31',
       cycleDays: 360,
+      mechanic: 'grid_lineup',
+      friction: 'standard',
       supportsVar: true,
       initialLives: 5,
       lowerIsBetter: false,
@@ -1681,6 +1699,8 @@
       defaultTagline: 'Guess the missing 6 starters from historic matches',
       launchDate: '2026-11-23',
       cycleDays: 360,
+      mechanic: 'grid_lineup',
+      friction: 'standard',
       supportsVar: false,
       initialLives: 5,
       lowerIsBetter: false,
@@ -1693,6 +1713,8 @@
       defaultTagline: 'Identify 10 teammates from photos and shared clubs',
       launchDate: '2026-12-16',
       cycleDays: 365,
+      mechanic: 'quick_tap',
+      friction: 'low',
       supportsVar: false,
       initialLives: 0,
       lowerIsBetter: false,
@@ -1705,6 +1727,8 @@
       defaultTagline: 'Compare career stats across a sliding chain of stars',
       launchDate: '2026-12-19',
       cycleDays: 365,
+      mechanic: 'quick_tap',
+      friction: 'low',
       supportsVar: false,
       initialLives: 5,
       lowerIsBetter: false,
@@ -1722,25 +1746,18 @@
     return Boolean(findGame(gameId)?.supportsVar);
   }
 
-  const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-  const parseIsoParts = (s) => {
-    const p = String(s).split('-').map(Number);
-    return p.length === 3 && !p.some(isNaN) ? p : null;
-  };
+  const getWin = () => (typeof window < 'u' ? window : null);
+  const isIso = (s) => parseUtcDate(s) !== null;
+  const posInt = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
 
   function getLaunchDaysDiff(launchStr, targetDate) {
-    const parts = launchStr && parseIsoParts(launchStr);
-    if (!parts) return null;
-    const launchUtc = Date.UTC(parts[0], parts[1] - 1, parts[2]);
-    const d =
+    const launchUtc = parseUtcDate(launchStr);
+    if (launchUtc === null) return null;
+    const targetUtc =
       targetDate instanceof Date
-        ? targetDate
-        : typeof targetDate === 'string' && ISO_DATE_RE.test(targetDate)
-          ? new Date(`${targetDate}T00:00:00Z`)
-          : new Date();
-    return Math.floor(
-      (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - launchUtc) / 864e5
-    );
+        ? Date.UTC(targetDate.getUTCFullYear(), targetDate.getUTCMonth(), targetDate.getUTCDate())
+        : (parseUtcDate(targetDate) ?? parseUtcDate(todayStr()));
+    return Math.floor((targetUtc - launchUtc) / 864e5);
   }
 
   /**
@@ -1775,19 +1792,10 @@
   ) {
     const todayNum =
       typeof gameOrTodayNum === 'number'
-        ? Number.isFinite(gameOrTodayNum)
-          ? Math.floor(gameOrTodayNum)
-          : 0
+        ? posInt(gameOrTodayNum)
         : getGamePuzzleNum(gameOrTodayNum, targetDate);
-    if (
-      todayNum < 1 ||
-      typeof retentionDays !== 'number' ||
-      !Number.isFinite(retentionDays) ||
-      retentionDays <= 0
-    ) {
-      return 1;
-    }
-    return Math.max(1, todayNum - Math.floor(retentionDays));
+    const ret = posInt(retentionDays);
+    return todayNum < 1 || !ret ? 1 : Math.max(1, todayNum - ret);
   }
 
   /**
@@ -1796,41 +1804,32 @@
    */
   function getGamePuzzleDate(game, puzzleNum, puzzleDate) {
     const explicit = typeof puzzleDate === 'string' ? puzzleDate : puzzleDate?.puzzleDate;
-    if (typeof explicit === 'string' && ISO_DATE_RE.test(explicit)) return explicit;
+    if (isIso(explicit)) return explicit;
 
     const gameId = typeof game === 'string' ? game : game?.id || '';
-    const n = Number(puzzleNum);
-    const hasValidNum = Number.isFinite(n) && n >= 1;
+    const n = posInt(Number(puzzleNum));
 
-    const win = typeof window < 'u' ? window : null;
+    const win = getWin();
     const winDate =
       (typeof win?.PUZZLE_DATE === 'string' && win.PUZZLE_DATE) ||
       (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '');
-    if (winDate && ISO_DATE_RE.test(winDate)) {
+    if (isIso(winDate)) {
       const winGameId = win?.GAME_ID || '';
-      const winPuzzleNum = Number(win?.PUZZLE_NUMBER);
-      const today = new Date().toISOString().slice(0, 10);
-      const liveNum = game && hasValidNum ? getGamePuzzleNum(game, today) : 0;
-      const staleToday = winDate === today && liveNum > 0 && Math.floor(n) !== liveNum;
+      const winNum = posInt(Number(win?.PUZZLE_NUMBER));
+      const today = todayStr();
+      const liveNum = game && n ? getGamePuzzleNum(game, today) : 0;
+      const staleToday = winDate === today && liveNum > 0 && n !== liveNum;
       if (
         !staleToday &&
         (!winGameId || !gameId || winGameId === gameId) &&
-        (!Number.isFinite(winPuzzleNum) ||
-          winPuzzleNum <= 0 ||
-          !hasValidNum ||
-          Math.floor(n) === Math.floor(winPuzzleNum))
+        (!winNum || !n || n === winNum)
       )
         return winDate;
     }
 
-    if (!game || !hasValidNum) return null;
+    if (!game || !n) return null;
     const entry = typeof game === 'string' ? findGame(game) : game;
-    const parts = entry && parseIsoParts(entry.launchDate || DEFAULT_LAUNCH_DATE);
-    return parts
-      ? new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + (Math.floor(n) - 1)))
-          .toISOString()
-          .slice(0, 10)
-      : null;
+    return entry ? shiftUtcDateStr(entry.launchDate || DEFAULT_LAUNCH_DATE, n - 1) : null;
   }
 
   /**
@@ -1842,7 +1841,7 @@
     if (game.status === 'coming_soon') return false;
     if (typeof game.isNew === 'boolean') return game.isNew;
     if (!game.launchDate && typeof game.puzzleNum === 'number' && game.puzzleNum > 0)
-      return game.puzzleNum >= 1 && game.puzzleNum <= windowDays;
+      return game.puzzleNum <= windowDays;
     const daysDiff = getLaunchDaysDiff(game.launchDate || DEFAULT_LAUNCH_DATE, targetDate);
     return daysDiff !== null && daysDiff >= 0 && daysDiff < windowDays;
   }
@@ -1865,7 +1864,8 @@
    * - Live non-archive routes return `false`.
    */
   function resolveIsBackInTime(path, gameId, puzzleNum) {
-    path = path ?? (typeof window < 'u' && window.location?.pathname) ?? '';
+    const win = getWin();
+    path = path ?? win?.location?.pathname ?? '';
     if (/_d\d+\.html$/.test(path)) return true;
     const pm = path.match(/(?:\/games\/([\w-]+?))?_p(\d+)\.html$/);
     if (!pm) return false;
@@ -1874,19 +1874,15 @@
     const gid = gameId || pathGid;
     if (pathGid && gid && pathGid !== gid) return true;
     const pNum = +puzzleNum > 0 ? +puzzleNum : permNum;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayStr();
     const liveNum = gid ? getGamePuzzleNum(gid, today) : 0;
     if (liveNum > 0 && pNum !== liveNum) return true;
-    const win = typeof window < 'u' ? window : null;
-    const winNum = Number(win?.PUZZLE_NUMBER);
-    const winMatchesPerm =
-      !Number.isFinite(winNum) || winNum <= 0 || Math.floor(winNum) === permNum;
+    const winNum = posInt(Number(win?.PUZZLE_NUMBER));
     const pDate =
-      pNum === permNum && winMatchesPerm
-        ? (win && win.PUZZLE_DATE) || (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '')
+      pNum === permNum && (!winNum || winNum === permNum)
+        ? win?.PUZZLE_DATE || (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '')
         : '';
-    if (typeof pDate === 'string' && ISO_DATE_RE.test(pDate)) return pDate !== today;
-    return !(liveNum > 0);
+    return isIso(pDate) ? pDate !== today : !(liveNum > 0);
   }
 
   // ── Module: src/footy-ui/js/accessibility.js ──
@@ -1917,15 +1913,15 @@
     close: (el, o) => {
       if (el) _pendingOpens.delete(el);
       else _cancelBeforeSeq = _openSeq;
-      return _dlg() ? _dlg().close(el, o) : false;
+      return _dlg()?.close(el, o) ?? false;
     },
-    focusView: (el, t) => (_dlg() ? _dlg().focusView(el, t) : null),
+    focusView: (el, t) => _dlg()?.focusView(el, t) ?? null,
     setDismissible: (el, d) => _dlg()?.setDismissible(el, d),
-    isOpen: (el) => (_dlg() ? _dlg().isOpen(el) : false),
-    getStack: () => (_dlg() ? _dlg().getStack() : []),
-    getFocusableElements: (c) => (_dlg() ? _dlg().getFocusableElements(c) : []),
-    focusSafely: (el) => focusSafely(el),
-    isElementVisible: (el, b) => (_dlg() ? _dlg().isElementVisible(el, b) : false),
+    isOpen: (el) => _dlg()?.isOpen(el) ?? false,
+    getStack: () => _dlg()?.getStack() ?? [],
+    getFocusableElements: (c) => _dlg()?.getFocusableElements(c) ?? [],
+    focusSafely,
+    isElementVisible: (el, b) => _dlg()?.isElementVisible(el, b) ?? false,
   };
 
   // ────────────────────────────────────────────────────────
@@ -2072,18 +2068,16 @@
           );
 
     function clear() {
-      ['polite', 'assertive'].forEach((level) => {
-        if (pendingTimers[level]) {
-          clearTimeout(pendingTimers[level]);
-          pendingTimers[level] = null;
-        }
+      for (const level of ['polite', 'assertive']) {
+        if (pendingTimers[level]) clearTimeout(pendingTimers[level]);
+        pendingTimers[level] = null;
         pendingQueue[level] = [];
-      });
+      }
       if (!canAccessDom()) return;
-      const politeEl = $id(POLITE_ID);
-      const assertiveEl = $id(ASSERTIVE_ID);
-      if (politeEl) politeEl.textContent = '';
-      if (assertiveEl) assertiveEl.textContent = '';
+      for (const id of [POLITE_ID, ASSERTIVE_ID]) {
+        const el = $id(id);
+        if (el) el.textContent = '';
+      }
     }
 
     return {
@@ -2129,25 +2123,24 @@
     const doc = _doc();
     if (!doc?.body) return { skipLink: null, main: null, nav: null };
 
-    const skipLabel = uiT('skip_to_main', 'Skip to main content');
-    const navLabel = uiT('nav_primary_aria', 'Primary navigation');
-    const ensureTab = (el) => {
-      if (!el.hasAttribute?.('tabindex') && _attr(el, 'tabindex') == null)
-        _setAttr(el, 'tabindex', '-1');
-    };
+    const q = (p, s) => p?.querySelector?.(s) || null;
+    const ensureTab = (el) =>
+      !el.hasAttribute?.('tabindex') &&
+      _attr(el, 'tabindex') == null &&
+      _setAttr(el, 'tabindex', '-1');
 
-    const main = doc.querySelector?.('main') || null;
+    const main = q(doc, 'main');
     const targetId = main ? main.id || (main.id = 'main-content') : 'main-content';
     if (main) ensureTab(main);
 
-    let skipLink = doc.querySelector?.('.fa-skip-link') || null;
+    let skipLink = q(doc, '.fa-skip-link');
     if (main && !skipLink && typeof doc.createElement === 'function') {
       skipLink = $el('a');
       skipLink.className = 'fa-skip-link';
       _setAttr(skipLink, 'href', `#${targetId}`);
-      skipLink.textContent = skipLabel;
+      skipLink.textContent = uiT('skip_to_main', 'Skip to main content');
       skipLink.addEventListener?.('click', (e) => {
-        const target = $id(targetId) || doc.querySelector?.('main');
+        const target = $id(targetId) || q(doc, 'main');
         if (!target) return;
         e?.preventDefault?.();
         ensureTab(target);
@@ -2159,30 +2152,21 @@
     }
 
     let nav = null;
-    const header = doc.querySelector?.('header') || null;
+    const header = q(doc, 'header');
     if (header) {
-      nav =
-        _attr(header, 'role') === 'navigation'
-          ? header
-          : header.querySelector?.('nav, [role="navigation"]') || null;
+      nav = _attr(header, 'role') === 'navigation' ? header : q(header, 'nav, [role="navigation"]');
       if (!nav) {
-        const isNavCandidate = (el) =>
-          Boolean(
-            el?.querySelector?.('a[href], button') && !el.querySelector?.('h1, h2, h3, h4, h5, h6')
-          );
-        let navTarget =
-          header.querySelector?.('.fa-game-header-controls') ||
-          Array.from(header.children || [])
+        const isNav = (el) => !!(q(el, 'a[href], button') && !q(el, 'h1, h2, h3, h4, h5, h6'));
+        const navTarget =
+          q(header, '.fa-game-header-controls') ||
+          [...(header.children || [])]
             .reverse()
-            .find((c) => (c?.tagName || '').toUpperCase() === 'DIV' && isNavCandidate(c)) ||
+            .find((c) => /^DIV$/i.test(c?.tagName || '') && isNav(c)) ||
+          [q(header, '#lang-switcher')].find(isNav) ||
           null;
-        if (!navTarget) {
-          const langSwitcher = header.querySelector?.('#lang-switcher') || null;
-          if (isNavCandidate(langSwitcher)) navTarget = langSwitcher;
-        }
         if (navTarget?.setAttribute) {
           _setAttr(navTarget, 'role', 'navigation');
-          _setAttr(navTarget, 'aria-label', navLabel);
+          _setAttr(navTarget, 'aria-label', uiT('nav_primary_aria', 'Primary navigation'));
           nav = navTarget;
         }
       }
@@ -3351,15 +3335,9 @@
       const validWinDate = winDate && parseUtcDate(winDate) !== null;
       if (validWinDate) {
         const winGameId = isStr(win?.GAME_ID) ? win.GAME_ID : '';
-        const winPuzzleNum = Number(win?.PUZZLE_NUMBER);
-        const n = Number(puzzleNum);
-        const numMatches =
-          !Number.isFinite(winPuzzleNum) ||
-          winPuzzleNum <= 0 ||
-          !Number.isFinite(n) ||
-          n <= 0 ||
-          Math.floor(n) === Math.floor(winPuzzleNum);
-        if ((!winGameId || winGameId === gameId) && numMatches) {
+        const wn = normCount(win?.PUZZLE_NUMBER);
+        const n = normCount(puzzleNum);
+        if ((!winGameId || winGameId === gameId) && (!wn || !n || n === wn)) {
           return winDate;
         }
       }
@@ -6102,9 +6080,7 @@
         }
         const activeMeta = getActiveGameMetadata();
         const queuedUrl = sanitizeAnalyticsUrl(params.url || W()?.location?.href || '');
-        const queuedReferrer = sanitizeAnalyticsUrl(params.referrer ?? D()?.referrer ?? '');
         const queuedLeagueId = params.league_id ?? (params.leagueId || activeMeta.league_id);
-        const queuedIsReplay = params.is_replay ?? params.isReplay ?? activeMeta.is_replay;
         preConsentQueue.push([
           eventName,
           {
@@ -6112,9 +6088,11 @@
             ...resolveEventMeta(activeMeta),
             ...(queuedUrl && { url: queuedUrl }),
             locale: getActiveLocale(params),
-            referrer: queuedReferrer,
+            referrer: sanitizeAnalyticsUrl(params.referrer ?? D()?.referrer ?? ''),
             ...(queuedLeagueId && { league_id: queuedLeagueId }),
-            ...(queuedIsReplay && { is_replay: true }),
+            ...((params.is_replay ?? params.isReplay ?? activeMeta.is_replay) && {
+              is_replay: true,
+            }),
           },
           ts,
         ]);
@@ -6154,14 +6132,7 @@
     }
 
     const meta = skipStartGuard
-      ? {
-          gameId: isOff ? 'offline' : '',
-          puzzleNum: 0,
-          puzzleId: 0,
-          isBackInTime: false,
-          league_id: '',
-          is_replay: false,
-        }
+      ? { gameId: isOff ? 'offline' : '', puzzleNum: 0, puzzleId: 0, isBackInTime: false }
       : getActiveGameMetadata();
     const attrCtx = getAttributionContext();
     const { urlSource } = attrCtx;
@@ -6236,7 +6207,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,join_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,ios_browser,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,rec_reason,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,join_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,ios_browser,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;
@@ -8971,43 +8942,92 @@
         : `${prefix}/`;
     }
 
+    const reg = (id) => GAMES_REGISTRY.find((g) => g.id === id);
+    const read = (c, k) => (c?.get ? c.get(k) : c?.[k]);
+    const pos = (v) => (v > 0 ? v | 0 : 0);
+    const affinity = (s) => (s ? pos(s.played) * 2 + pos(s.won) * 3 + pos(s.streak) * 4 : 0);
+    const low = (g) => g.friction === 'low';
+
+    function selectNextCandidates(enriched, excludeGameId, excludedMechanic, dayNum) {
+      const base = enriched.filter((g) => !g.isCompleted && g.id !== excludeGameId);
+      if (!base.length) return [];
+
+      const rem = [true, false].flatMap((f) => {
+        const b = base.filter((g) => low(g) === f);
+        const o = b.length ? ((dayNum % b.length) + b.length) % b.length : 0;
+        return b.slice(o).concat(b.slice(0, o));
+      });
+
+      const tier = (g) =>
+        g.status === 'in_progress' ? 0 : g.isNewBoost ? 1 : g.affinityScore > 0 ? 2 : 3;
+
+      rem.sort((a, b) => {
+        const t = tier(a);
+        return (
+          t - tier(b) ||
+          (t ? (t === 1 ? a.puzzleNum - b.puzzleNum : 0) : !!b.isNewBoost - !!a.isNewBoost) ||
+          b.affinityScore - a.affinityScore
+        );
+      });
+
+      const picked = [];
+      const avoid = (g) =>
+        picked.length
+          ? picked.some((p) => p.mechanic === g.mechanic)
+          : g.mechanic === excludedMechanic;
+      while (picked.length < 3 && rem.length) {
+        const top = rem[0];
+        const t = tier(top);
+        const find = (fn) => rem.findIndex((g) => tier(g) === t && fn(g));
+        let alt = -1;
+        if (t && avoid(top)) {
+          alt = find((g) => (!picked.length || low(g) === low(top)) && !avoid(g));
+          if (alt < 0 && picked.length && t === 3) alt = find((g) => !avoid(g));
+        }
+        const [c] = rem.splice(alt < 0 ? 0 : alt, 1);
+        c.recReason = [
+          'resume',
+          'new_launch',
+          'affinity',
+          alt >= 0 || (!picked.length && excludedMechanic && !avoid(top))
+            ? 'diverse_pair'
+            : 'daily_rotation',
+        ][t];
+        picked.push(c);
+      }
+
+      return picked;
+    }
+
     function getSnapshot(opts = {}) {
       const lang = resolveLocale(opts);
       const context = inferContext(opts);
-      const excludeGameId = opts.excludeGameId || '';
+      const { excludeGameId = '', games, statusByGameId, statsByGameId, targetDate } = opts;
       const leagueCtx = context === 'game' ? getActiveLeagueContext() : null;
-      const liveGames = (
-        Array.isArray(opts.games) && opts.games.length ? opts.games : GAMES_REGISTRY
-      ).filter(
+      const liveGames = (Array.isArray(games) && games.length ? games : GAMES_REGISTRY).filter(
         (g) =>
           g && g.status !== 'coming_soon' && (!leagueCtx?.modes || leagueCtx.modes.includes(g.id))
       );
-      const statusByGameId = opts.statusByGameId;
-      const targetDate = opts.targetDate;
       const storageOpts = leagueCtx ? undefined : { dailyOnly: true };
 
       let completed = 0;
       const enriched = liveGames.map((game, originalIndex) => {
-        let todayStatus =
-          statusByGameId?.get?.(game.id) ??
-          (statusByGameId && Object.hasOwn(statusByGameId, game.id)
-            ? statusByGameId[game.id]
-            : null);
-        if (!todayStatus) {
+        let todayStatus = read(statusByGameId, game.id);
+        let stats = read(statsByGameId, game.id);
+        if (!todayStatus || !stats) {
           try {
-            todayStatus = new FootyStorage(game.id, storageOpts).getTodayStatus();
+            const st = new FootyStorage(game.id, storageOpts);
+            const ls = !todayStatus && !stats && st.getLobbyState?.();
+            todayStatus ||= ls?.todayStatus || st.getTodayStatus();
+            stats ||= ls?.stats || st.getStats?.();
           } catch (_) {}
         }
+        const regEntry = reg(game.id);
         const status = todayStatus?.status || 'unplayed';
         const fallbackTitle = game.defaultName || game.name || game.id || '';
         const title =
-          lang === 'pt' && game.name_pt
-            ? game.name_pt
-            : lang === 'es' && game.name_es
-              ? game.name_es
-              : game.nameKey
-                ? _tKey(game.nameKey, fallbackTitle, {}, lang)
-                : fallbackTitle;
+          (lang !== 'en' && game[`name_${lang}`]) ||
+          (game.nameKey ? _tKey(game.nameKey, fallbackTitle, {}, lang) : fallbackTitle);
         const isCompleted = (STATUS_PRIORITY[status] || 0) > 2;
         if (isCompleted) completed++;
         return {
@@ -9023,19 +9043,22 @@
           isNew: isNewGame(game, targetDate),
           isNewBoost: isNewGame(game, targetDate, 7),
           puzzleNum: getGamePuzzleNum(game, targetDate),
+          mechanic: game.mechanic || regEntry?.mechanic || 'player_search',
+          friction: game.friction || regEntry?.friction || 'standard',
+          affinityScore: affinity(stats),
           originalIndex,
         };
       });
 
       const total = enriched.length;
       const remaining = total - completed;
-      const nextCandidates = enriched
-        .filter((g) => !g.isCompleted && g.id !== excludeGameId)
-        .sort(
-          (a, b) =>
-            (a.status !== 'unplayed') - (b.status !== 'unplayed') || cmpNewOrder(a, b, 'isNewBoost')
-        )
-        .slice(0, 3);
+      const nextCandidates = selectNextCandidates(
+        enriched,
+        excludeGameId,
+        (excludeGameId && (enriched.find((g) => g.id === excludeGameId) || reg(excludeGameId)))
+          ?.mechanic || '',
+        Math.floor((parseUtcDate(targetDate) ?? +toNow(targetDate)) / 864e5)
+      );
 
       return {
         completed,

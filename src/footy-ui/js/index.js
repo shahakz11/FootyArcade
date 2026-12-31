@@ -67,7 +67,10 @@ import {
   isPassAndPlayActive,
   trackEvent,
 } from './analytics.js';
-import { FootyDailyProgress } from './daily-progress.js';
+import {
+  FootyDailyProgress,
+  loadDailyProgressUi as _importDailyProgressUi,
+} from './daily-progress.js';
 import { initPwaBoot } from './pwa-prompt-buffer.js';
 import {
   bindGameStartListeners,
@@ -110,7 +113,6 @@ const loadShare = _once(() => _withI18n(import('./share.js')));
 let preloadShare = () => (_isOnline() ? loadShare().catch(_noop) : Promise.resolve());
 const loadHeaderOverflow = _once(() => import('./header-overflow.js'));
 const loadDelegatedAnalytics = _once(() => import('./delegated-analytics.js'));
-const _importDailyProgressUi = _once(() => import('./daily-progress-ui.js'));
 const loadDailyProgressUi = () =>
   _isOnline()
     ? _importDailyProgressUi()
@@ -408,20 +410,12 @@ bootstrapFootyRuntime(
     bootLazyModules([
       [loadHeaderOverflow, (m) => m._mo()],
       [loadDelegatedAnalytics, (m) => m.initDelegatedAnalyticsTracking()],
+      ...(daily
+        ? [[loadDailyProgressUi, (m) => (m.initGameSuggestions?.(), m.initDailyRolloverBanner?.())]]
+        : []),
     ]);
     scheduleModalPrefetch();
-    if (daily) {
-      autoInitChallenge();
-      bootLazyModules([
-        [
-          loadDailyProgressUi,
-          (m) => {
-            m.initGameSuggestions?.();
-            m.initDailyRolloverBanner?.();
-          },
-        ],
-      ]);
-    }
+    if (daily) autoInitChallenge();
   },
   true
 );

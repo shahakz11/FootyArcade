@@ -682,11 +682,11 @@ function run() {
     );
   }
 
-  // 5. NEXT_PRIORITY ranks unplayed ahead of in_progress, and falls back to RESUME/REANUDAR when zero unplayed remain
+  // 5. Resume-first priority ranks in_progress ahead of unplayed and renders RESUME/REANUDAR
   {
-    for (const [lang, pathname, expectedPlayPrefix, expectedResumePrefix] of [
-      ['en', '/', 'PLAY NEXT:', 'RESUME:'],
-      ['es', '/es/', 'SIGUIENTE:', 'REANUDAR:'],
+    for (const [lang, pathname, expectedResumePrefix] of [
+      ['en', '/', 'RESUME:'],
+      ['es', '/es/', 'REANUDAR:'],
     ]) {
       const stripEl = createDomElement('DIV', 'fa-daily-progress-strip');
       const gridEl = createDomElement('DIV', 'games-grid');
@@ -710,25 +710,26 @@ function run() {
       });
       const { FootyUI, FootyLobby } = env.sandbox;
 
-      // Mark club_connect as in_progress while unplayed games remain -> unplayed must outrank in_progress
+      // Mark club_connect as in_progress while unplayed games remain -> in_progress must outrank unplayed (resume-first)
       const ccNum = FootyUI.getGamePuzzleNum('club_connect');
       new FootyUI.FootyStorage('club_connect').saveInProgress(ccNum, { step: 1 }, false);
 
       const snapMixed = FootyUI.FootyDailyProgress.getSnapshot({ context: 'hub', lang });
       assert.strictEqual(
         snapMixed.nextGame.status,
-        'unplayed',
-        `${lang}: unplayed game must rank ahead of in_progress club_connect`
+        'in_progress',
+        `${lang}: in_progress club_connect must rank ahead of unplayed games`
       );
-      assert.notStrictEqual(snapMixed.nextGame.id, 'club_connect');
+      assert.strictEqual(snapMixed.nextGame.id, 'club_connect');
+      assert.strictEqual(snapMixed.nextGame.recReason, 'resume');
       assert.strictEqual(snapMixed.nextCandidates.length, 3);
       assert.strictEqual(snapMixed.nextCandidates[0].id, snapMixed.nextGame.id);
 
       FootyLobby.loadGames({ lang });
       assert.ok(
-        stripEl.innerHTML.includes(expectedPlayPrefix) &&
-          !stripEl.innerHTML.includes('data-cta-mode="resume"'),
-        `${lang}: lobby CTA must display ${expectedPlayPrefix} while unplayed games remain, got ${stripEl.innerHTML}`
+        stripEl.innerHTML.includes(expectedResumePrefix) &&
+          stripEl.innerHTML.includes('data-cta-mode="resume"'),
+        `${lang}: lobby CTA must display ${expectedResumePrefix} with data-cta-mode="resume" when in_progress exists, got ${stripEl.innerHTML}`
       );
 
       // Now complete all other daily games so only in_progress club_connect remains

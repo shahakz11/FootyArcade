@@ -1654,12 +1654,24 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
     '✓ 12. copyScorecardText & shareDailyScorecard fallback, desktop gating, and EN/ES failure toast verified'
   );
 
-  // 13. Unplayed-first priority, 7-day new routing boost vs 30-day NEW badge, nextCandidates, quick-pick chips & analytics
+  // 13. Resume-first priority, 7-day new routing boost vs 30-day NEW badge, daily rotation, mechanic diversity, local affinity & rec_reason telemetry
   {
     const { FootyUI } = createEnv({ url: 'https://playmaker.best/index.html' });
     const dp = FootyUI.FootyDailyProgress;
 
-    // 13a. Within 7 days of launch (2026-12-22: more_or_less day 3, teammates day 6): both receive 7-day routing boost
+    // 13a. Registry mechanic and friction metadata present on all 12 games
+    for (const g of FootyUI.GAMES_REGISTRY) {
+      assert.ok(
+        ['quick_tap', 'player_search', 'club_search', 'grid_lineup'].includes(g.mechanic),
+        `${g.id}: must declare a valid mechanic category, got ${g.mechanic}`
+      );
+      assert.ok(
+        ['low', 'standard'].includes(g.friction),
+        `${g.id}: must declare a valid friction tier, got ${g.friction}`
+      );
+    }
+
+    // 13b. Within 7 days of launch (2026-12-22: more_or_less day 3, teammates day 6): both receive 7-day routing boost
     const snapBoosted = dp.getSnapshot({
       context: 'hub',
       lang: 'en',
@@ -1668,13 +1680,16 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
     assert.strictEqual(snapBoosted.nextCandidates.length, 3);
     assert.strictEqual(snapBoosted.nextGame.id, snapBoosted.nextCandidates[0].id);
     assert.deepStrictEqual(
-      Array.from(snapBoosted.nextCandidates, (g) => g.id),
-      ['more_or_less', 'teammates', 'top_transfers'],
+      Array.from(snapBoosted.nextCandidates.slice(0, 2), (g) => g.id),
+      ['more_or_less', 'teammates'],
       'Games within 7-day launch window must receive routing boost ahead of older unplayed games'
     );
+    assert.strictEqual(snapBoosted.nextCandidates[0].recReason, 'new_launch');
+    assert.strictEqual(snapBoosted.nextCandidates[1].recReason, 'new_launch');
 
-    // 13b. 8 to 30 days after launch (2026-12-27: more_or_less day 8, teammates day 11):
-    // Both retain isNewGame === true for visual NEW badge, but no longer receive 7-day routing boost
+    // 13c. 8 to 30 days after launch (2026-12-27 & 2026-12-28):
+    // Both retain isNewGame === true for visual NEW badge, but no longer receive 7-day routing boost.
+    // Consecutive UTC dates rotate top cold-start recommendation and never produce the static typing trio.
     assert.strictEqual(
       FootyUI.isNewGame('more_or_less', '2026-12-27'),
       true,
@@ -1685,42 +1700,187 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
       true,
       'teammates at 11 days must keep 30-day NEW badge'
     );
-    const snapExpiredBoost = dp.getSnapshot({
+    const snapDay1 = dp.getSnapshot({
+      context: 'hub',
+      lang: 'en',
+      targetDate: '2026-12-27',
+    });
+    const snapDay2 = dp.getSnapshot({
+      context: 'hub',
+      lang: 'en',
+      targetDate: '2026-12-28',
+    });
+    const snapDay1Repeat = dp.getSnapshot({
       context: 'hub',
       lang: 'en',
       targetDate: '2026-12-27',
     });
     assert.deepStrictEqual(
-      Array.from(snapExpiredBoost.nextCandidates, (g) => g.id),
-      ['top_transfers', 'transfer_destination', 'top_scorers'],
-      'Games 8-30 days post-launch must not receive 7-day routing boost'
+      Array.from(snapDay1.nextCandidates, (g) => g.id),
+      Array.from(snapDay1Repeat.nextCandidates, (g) => g.id),
+      'Cold-start daily rotation must be 100% deterministic for a given UTC date'
     );
-    const molEntry = snapExpiredBoost.games.find((g) => g.id === 'more_or_less');
+    assert.notStrictEqual(
+      snapDay1.nextGame.id,
+      snapDay2.nextGame.id,
+      'Consecutive UTC dates must produce different cold-start top recommendations'
+    );
+    const lowFrictionIds = ['more_or_less', 'teammates', 'this_and_that'];
+    assert.ok(
+      lowFrictionIds.includes(snapDay1.nextGame.id) &&
+        lowFrictionIds.includes(snapDay2.nextGame.id),
+      'Cold-start daily rotation must prioritize low-friction games ahead of high-bounce top_transfers'
+    );
+    assert.notDeepStrictEqual(
+      Array.from(snapDay1.nextCandidates, (g) => g.id),
+      ['top_transfers', 'transfer_destination', 'top_scorers'],
+      'Cold-start candidates must never be the static typing trio'
+    );
+    const molEntry = snapDay1.games.find((g) => g.id === 'more_or_less');
     assert.strictEqual(molEntry.isNew, true, 'isNew badge flag stays true at 8 days');
     assert.strictEqual(molEntry.isNewBoost, false, 'isNewBoost expires after 7 days');
 
-    // 13c. Modal quick-pick chips in EN & ES: unplayed primary + 2 quick picks (with IN PROGRESS / EN CURSO chip) + analytics
+    // 13d. Mechanic diversity: finishing a player_search typing quiz prefers non-typing mechanic first
+    // and avoids pitching 3 identical player_search quizzes in a row even when low-friction games are done
+    const diverseEnv = createEnv({ url: 'https://playmaker.best/games/top_transfers.html' });
+    const diverseSnapCold = diverseEnv.FootyUI.FootyDailyProgress.getSnapshot({
+      context: 'game',
+      lang: 'en',
+      excludeGameId: 'top_transfers',
+      targetDate: '2026-12-30',
+    });
+    assert.notStrictEqual(
+      diverseSnapCold.nextCandidates[0].mechanic,
+      'player_search',
+      'Finishing a player_search quiz must prefer an unplayed non-typing mechanic first'
+    );
+    assert.strictEqual(diverseSnapCold.nextCandidates[0].recReason, 'diverse_pair');
+
+    // Complete all 3 low-friction games, still verify non-player_search first and diverse trio
+    const todayIsoDiverse = new Date().toISOString().slice(0, 10);
+    for (const id of ['more_or_less', 'teammates', 'this_and_that']) {
+      new diverseEnv.FootyUI.FootyStorage(id).recordResult(10, true, 5, 5, false, 'win', {
+        puzzleDate: todayIsoDiverse,
+      });
+    }
+    const diverseSnapStd = diverseEnv.FootyUI.FootyDailyProgress.getSnapshot({
+      context: 'game',
+      lang: 'en',
+      excludeGameId: 'top_transfers',
+      targetDate: '2026-12-30',
+    });
+    assert.notStrictEqual(
+      diverseSnapStd.nextCandidates[0].mechanic,
+      'player_search',
+      'Even after low-friction games finish, player_search completion must prefer non-typing next'
+    );
+    const stdMechanics = new Set(diverseSnapStd.nextCandidates.map((g) => g.mechanic));
+    assert.ok(
+      stdMechanics.size >= 2,
+      `nextCandidates[0..2] must diversify mechanics rather than repeating 3 identical quizzes, got ${Array.from(stdMechanics)}`
+    );
+
+    // 13e. Local FootyStorage affinity boosts returning-player favorites ahead of zero-history games,
+    // while in_progress strictly outranks both affinity and 7-day new-launch games
+    const affinityEnv = createEnv({ url: 'https://playmaker.best/index.html' });
+    affinityEnv.store.footy_v2_linem_up = JSON.stringify({
+      played: 12,
+      won: 10,
+      streak: 4,
+      bestStreak: 6,
+      lastPlayedDate: '2026-12-28',
+      lastPuzzleNum: 35,
+      history: {},
+    });
+    affinityEnv.store.footy_v2_club_connect = JSON.stringify({
+      played: 4,
+      won: 2,
+      streak: 1,
+      bestStreak: 2,
+      lastPlayedDate: '2026-12-28',
+      lastPuzzleNum: 150,
+      history: {},
+    });
+    const affinitySnap = affinityEnv.FootyUI.FootyDailyProgress.getSnapshot({
+      context: 'hub',
+      lang: 'en',
+      targetDate: '2026-12-30',
+    });
+    assert.strictEqual(
+      affinitySnap.nextCandidates[0].id,
+      'linem_up',
+      'Unplayed game with highest local FootyStorage affinity must rank ahead of zero-history games'
+    );
+    assert.strictEqual(affinitySnap.nextCandidates[0].recReason, 'affinity');
+    assert.strictEqual(
+      affinitySnap.nextCandidates[1].id,
+      'club_connect',
+      'Second-highest local affinity game must rank second'
+    );
+    assert.strictEqual(affinitySnap.nextCandidates[1].recReason, 'affinity');
+
+    // Pause passport_fc -> in_progress must strictly outrank both affinity (linem_up) and 7-day new launch
+    new affinityEnv.FootyUI.FootyStorage('passport_fc').saveInProgress(10, { step: 2 }, false);
+    const resumeOverAffinity = affinityEnv.FootyUI.FootyDailyProgress.getSnapshot({
+      context: 'hub',
+      lang: 'en',
+      targetDate: '2026-12-30',
+    });
+    assert.strictEqual(
+      resumeOverAffinity.nextCandidates[0].id,
+      'passport_fc',
+      'in_progress game must strictly outrank affinity games'
+    );
+    assert.strictEqual(resumeOverAffinity.nextCandidates[0].recReason, 'resume');
+    assert.deepStrictEqual(
+      Array.from(resumeOverAffinity.nextCandidates.slice(1, 3), (g) => g.id),
+      ['club_connect', 'linem_up'],
+      'Affinity quick picks must follow in_progress while diversifying away from grid_lineup passport_fc'
+    );
+
+    const resumeOverNewLaunch = affinityEnv.FootyUI.FootyDailyProgress.getSnapshot({
+      context: 'hub',
+      lang: 'en',
+      targetDate: '2026-12-22',
+    });
+    assert.strictEqual(
+      resumeOverNewLaunch.nextCandidates[0].id,
+      'passport_fc',
+      'in_progress game must strictly outrank 7-day isNewBoost games'
+    );
+    assert.strictEqual(resumeOverNewLaunch.nextCandidates[0].recReason, 'resume');
+    assert.strictEqual(resumeOverNewLaunch.nextCandidates[1].id, 'more_or_less');
+    assert.strictEqual(resumeOverNewLaunch.nextCandidates[1].recReason, 'new_launch');
+
+    // 13f. Resume-first modal & lobby strip in EN, ES, and PT with rec_reason analytics
     for (const cfg of [
       {
         lang: 'en',
-        url: 'https://playmaker.best/games/played_with.html',
-        expectedPrimaryPrefix: 'PLAY NEXT:',
-        expectedInProgressBadge: 'IN PROGRESS',
+        hubUrl: 'https://playmaker.best/index.html',
+        gameUrl: 'https://playmaker.best/games/played_with.html',
         expectedResumePrefix: 'RESUME:',
+        expectedInProgressBadge: 'IN PROGRESS',
       },
       {
         lang: 'es',
-        url: 'https://playmaker.best/es/games/played_with.html',
-        expectedPrimaryPrefix: 'SIGUIENTE:',
-        expectedInProgressBadge: 'EN CURSO',
+        hubUrl: 'https://playmaker.best/es/index.html',
+        gameUrl: 'https://playmaker.best/es/games/played_with.html',
         expectedResumePrefix: 'REANUDAR:',
+        expectedInProgressBadge: 'EN CURSO',
+      },
+      {
+        lang: 'pt',
+        hubUrl: 'https://playmaker.best/pt/index.html',
+        gameUrl: 'https://playmaker.best/pt/games/played_with.html',
+        expectedResumePrefix: 'CONTINUAR:',
+        expectedInProgressBadge: 'EM ANDAMENTO',
       },
     ]) {
-      const env = createEnv({ url: cfg.url });
+      const env = createEnv({ url: cfg.gameUrl, includeLobby: true });
       const todayIso = new Date().toISOString().slice(0, 10);
-      // Leave 2 unplayed (top_transfers, transfer_destination) and 1 in_progress (top_scorers); complete all others
+      // Leave 2 unplayed (more_or_less, club_connect) and 1 in_progress (top_scorers); complete all others
       env.FootyUI.GAMES_REGISTRY.forEach((g) => {
-        if (!['top_transfers', 'transfer_destination', 'top_scorers'].includes(g.id)) {
+        if (!['more_or_less', 'club_connect', 'top_scorers'].includes(g.id)) {
           new env.FootyUI.FootyStorage(g.id).recordResult(10, true, 5, 5, false, 'win', {
             puzzleDate: todayIso,
           });
@@ -1728,6 +1888,26 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
       });
       new env.FootyUI.FootyStorage('top_scorers').saveInProgress(10, { probe: true }, false);
 
+      // Lobby progress strip must show RESUME / REANUDAR / CONTINUAR for top_scorers immediately
+      env.FootyLobby.renderDailyProgressStrip({ lang: cfg.lang });
+      assert.ok(
+        env.hubStrip.innerHTML.includes(cfg.expectedResumePrefix) &&
+          env.hubStrip.innerHTML.includes('data-cta-mode="resume"') &&
+          env.hubStrip.innerHTML.includes('data-game-id="top_scorers"'),
+        `${cfg.lang}: hub strip CTA must prioritize in_progress top_scorers with ${cfg.expectedResumePrefix}`
+      );
+      env.hubStrip.querySelector('#fa-hub-next-game-cta').dispatchClick();
+      const hubResumeEv = env.fetchCalls.find(
+        (c) =>
+          c.body &&
+          c.body.eventName === 'next_game_cta_click' &&
+          c.body.from_game === 'lobby' &&
+          c.body.to_game === 'top_scorers'
+      );
+      assert.ok(hubResumeEv, `${cfg.lang}: hub resume CTA click must emit next_game_cta_click`);
+      assert.strictEqual(hubResumeEv.body.rec_reason, 'resume');
+
+      // Post-game modal must show RESUME / REANUDAR / CONTINUAR as primary CTA + 2 unplayed quick picks
       const modal = new env.FootyUI.FootyModal({
         modalId: 'result-modal',
         iconId: 'modal-icon',
@@ -1748,30 +1928,39 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
 
       const ctaWrap = env.modalCard.querySelector('#fa-modal-next-game-wrap');
       assert.ok(
-        ctaWrap.innerHTML.includes(cfg.expectedPrimaryPrefix),
-        `${cfg.lang}: primary CTA must use ${cfg.expectedPrimaryPrefix}`
+        ctaWrap.innerHTML.includes(cfg.expectedResumePrefix) &&
+          ctaWrap.innerHTML.includes('data-cta-mode="resume"') &&
+          ctaWrap.innerHTML.includes('data-game-id="top_scorers"'),
+        `${cfg.lang}: modal primary CTA must show ${cfg.expectedResumePrefix} for in_progress top_scorers`
       );
       assert.ok(
         ctaWrap.innerHTML.includes('id="fa-modal-quick-picks"') &&
           ctaWrap.innerHTML.includes('id="fa-modal-quick-pick-2"') &&
           ctaWrap.innerHTML.includes('id="fa-modal-quick-pick-3"'),
-        `${cfg.lang}: modal must render 2 quick-pick chips beneath primary CTA`
-      );
-      assert.ok(
-        ctaWrap.innerHTML.includes(cfg.expectedInProgressBadge),
-        `${cfg.lang}: quick-pick chip for in_progress game must show ${cfg.expectedInProgressBadge}`
+        `${cfg.lang}: modal must render 2 quick-pick chips beneath primary resume CTA`
       );
 
-      // Click primary CTA -> cta_slot: primary, pick_rank: 1, target_status: unplayed
+      // Click primary CTA -> cta_slot: primary, pick_rank: 1, target_status: in_progress, rec_reason: resume
       ctaWrap.querySelector('#fa-modal-next-game-cta').dispatchClick();
       const primaryEv = env.fetchCalls.find(
         (c) => c.body && c.body.eventName === 'next_game_cta_click' && c.body.cta_slot === 'primary'
       );
       assert.ok(primaryEv, `${cfg.lang}: primary CTA must emit next_game_cta_click`);
+      assert.strictEqual(primaryEv.body.to_game, 'top_scorers');
       assert.strictEqual(primaryEv.body.pick_rank, 1);
-      assert.strictEqual(primaryEv.body.target_status, 'unplayed');
+      assert.strictEqual(primaryEv.body.target_status, 'in_progress');
+      assert.strictEqual(primaryEv.body.rec_reason, 'resume');
+      const gtagPrimary = env.gtagCalls.find(
+        (args) =>
+          args[0] === 'event' &&
+          args[1] === 'next_game_cta_click' &&
+          args[2]?.cta_slot === 'primary'
+      );
+      assert.ok(gtagPrimary, `${cfg.lang}: primary CTA must forward rec_reason to gtag`);
+      assert.strictEqual(gtagPrimary[2].rec_reason, 'resume');
+      assert.strictEqual(gtagPrimary[2].transport_type, 'beacon');
 
-      // Click quick-pick #2 -> cta_slot: quick_pick, pick_rank: 2, target_status: unplayed
+      // Click quick-pick #2 -> cta_slot: quick_pick, pick_rank: 2, target_status: unplayed, non-empty rec_reason
       ctaWrap.querySelector('#fa-modal-quick-pick-2').dispatchClick();
       const pick2Ev = env.fetchCalls.find(
         (c) =>
@@ -1782,43 +1971,20 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
       );
       assert.ok(pick2Ev, `${cfg.lang}: quick-pick #2 must emit next_game_cta_click`);
       assert.strictEqual(pick2Ev.body.target_status, 'unplayed');
-
-      // Click quick-pick #3 (top_scorers in_progress) -> cta_slot: quick_pick, pick_rank: 3, target_status: in_progress
-      ctaWrap.querySelector('#fa-modal-quick-pick-3').dispatchClick();
-      const pick3Ev = env.fetchCalls.find(
-        (c) =>
-          c.body &&
-          c.body.eventName === 'next_game_cta_click' &&
-          c.body.cta_slot === 'quick_pick' &&
-          c.body.pick_rank === 3
+      assert.ok(
+        ['daily_rotation', 'diverse_pair', 'affinity', 'new_launch'].includes(
+          pick2Ev.body.rec_reason
+        ),
+        `${cfg.lang}: quick-pick #2 must emit valid rec_reason, got ${pick2Ev.body.rec_reason}`
       );
-      assert.ok(pick3Ev, `${cfg.lang}: quick-pick #3 must emit next_game_cta_click`);
-      assert.strictEqual(pick3Ev.body.to_game, 'top_scorers');
-      assert.strictEqual(pick3Ev.body.target_status, 'in_progress');
-      const gtagPick3 = env.gtagCalls.find(
-        (args) =>
-          args[0] === 'event' &&
-          args[1] === 'next_game_cta_click' &&
-          args[2]?.cta_slot === 'quick_pick' &&
-          args[2]?.pick_rank === 3
-      );
-      assert.ok(gtagPick3, `${cfg.lang}: quick-pick #3 must forward cta_slot & pick_rank to gtag`);
-      assert.strictEqual(gtagPick3[2].target_status, 'in_progress');
-      assert.strictEqual(gtagPick3[2].transport_type, 'beacon');
 
-      // Complete the 2 unplayed games -> only top_scorers (in_progress) remains -> RESUME:/REANUDAR: with no quick picks
-      new env.FootyUI.FootyStorage('top_transfers').recordResult(10, true, 5, 5, false, 'win', {
+      // Complete the 2 unplayed games -> only top_scorers (in_progress) remains -> RESUME with no quick picks
+      new env.FootyUI.FootyStorage('more_or_less').recordResult(10, true, 5, 5, false, 'win', {
         puzzleDate: todayIso,
       });
-      new env.FootyUI.FootyStorage('transfer_destination').recordResult(
-        10,
-        true,
-        5,
-        5,
-        false,
-        'win',
-        { puzzleDate: todayIso }
-      );
+      new env.FootyUI.FootyStorage('club_connect').recordResult(10, true, 5, 5, false, 'win', {
+        puzzleDate: todayIso,
+      });
       modal.show({
         won: true,
         outcome: 'win',
@@ -1831,7 +1997,7 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
       assert.ok(
         ctaWrap.innerHTML.includes(cfg.expectedResumePrefix) &&
           ctaWrap.innerHTML.includes('data-cta-mode="resume"'),
-        `${cfg.lang}: primary CTA must switch to ${cfg.expectedResumePrefix} when zero unplayed remain`
+        `${cfg.lang}: primary CTA must keep ${cfg.expectedResumePrefix} when only in_progress remains`
       );
       assert.ok(
         !ctaWrap.innerHTML.includes('id="fa-modal-quick-picks"'),
@@ -1840,7 +2006,7 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
       modal.hide();
     }
     console.log(
-      '✓ 13. Unplayed-first priority, 7-day routing boost vs 30-day NEW badge, quick-pick chips, and CTA analytics verified'
+      '✓ 13. Resume-first priority, 7-day routing boost, daily rotation, mechanic diversity, affinity & rec_reason verified'
     );
   }
 

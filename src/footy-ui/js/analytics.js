@@ -809,9 +809,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
       }
       const activeMeta = getActiveGameMetadata();
       const queuedUrl = sanitizeAnalyticsUrl(params.url || W()?.location?.href || '');
-      const queuedReferrer = sanitizeAnalyticsUrl(params.referrer ?? D()?.referrer ?? '');
       const queuedLeagueId = params.league_id ?? (params.leagueId || activeMeta.league_id);
-      const queuedIsReplay = params.is_replay ?? params.isReplay ?? activeMeta.is_replay;
       preConsentQueue.push([
         eventName,
         {
@@ -819,9 +817,9 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
           ...resolveEventMeta(activeMeta),
           ...(queuedUrl && { url: queuedUrl }),
           locale: getActiveLocale(params),
-          referrer: queuedReferrer,
+          referrer: sanitizeAnalyticsUrl(params.referrer ?? D()?.referrer ?? ''),
           ...(queuedLeagueId && { league_id: queuedLeagueId }),
-          ...(queuedIsReplay && { is_replay: true }),
+          ...((params.is_replay ?? params.isReplay ?? activeMeta.is_replay) && { is_replay: true }),
         },
         ts,
       ]);
@@ -861,14 +859,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   }
 
   const meta = skipStartGuard
-    ? {
-        gameId: isOff ? 'offline' : '',
-        puzzleNum: 0,
-        puzzleId: 0,
-        isBackInTime: false,
-        league_id: '',
-        is_replay: false,
-      }
+    ? { gameId: isOff ? 'offline' : '', puzzleNum: 0, puzzleId: 0, isBackInTime: false }
     : getActiveGameMetadata();
   const attrCtx = getAttributionContext();
   const { urlSource } = attrCtx;
@@ -943,7 +934,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   };
 
   const EXTRA_EVENT_KEYS =
-    'consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,join_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,ios_browser,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
+    'consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,rec_reason,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,join_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,ios_browser,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
       ','
     );
   if (shareChannel) payload.shareChannel = shareChannel;

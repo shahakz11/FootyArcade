@@ -27,15 +27,15 @@ export const FootyDialogProxy = {
   close: (el, o) => {
     if (el) _pendingOpens.delete(el);
     else _cancelBeforeSeq = _openSeq;
-    return _dlg() ? _dlg().close(el, o) : false;
+    return _dlg()?.close(el, o) ?? false;
   },
-  focusView: (el, t) => (_dlg() ? _dlg().focusView(el, t) : null),
+  focusView: (el, t) => _dlg()?.focusView(el, t) ?? null,
   setDismissible: (el, d) => _dlg()?.setDismissible(el, d),
-  isOpen: (el) => (_dlg() ? _dlg().isOpen(el) : false),
-  getStack: () => (_dlg() ? _dlg().getStack() : []),
-  getFocusableElements: (c) => (_dlg() ? _dlg().getFocusableElements(c) : []),
-  focusSafely: (el) => focusSafely(el),
-  isElementVisible: (el, b) => (_dlg() ? _dlg().isElementVisible(el, b) : false),
+  isOpen: (el) => _dlg()?.isOpen(el) ?? false,
+  getStack: () => _dlg()?.getStack() ?? [],
+  getFocusableElements: (c) => _dlg()?.getFocusableElements(c) ?? [],
+  focusSafely,
+  isElementVisible: (el, b) => _dlg()?.isElementVisible(el, b) ?? false,
 };
 
 // ────────────────────────────────────────────────────────
@@ -182,18 +182,16 @@ export const FootyAnnouncer = (function () {
         );
 
   function clear() {
-    ['polite', 'assertive'].forEach((level) => {
-      if (pendingTimers[level]) {
-        clearTimeout(pendingTimers[level]);
-        pendingTimers[level] = null;
-      }
+    for (const level of ['polite', 'assertive']) {
+      if (pendingTimers[level]) clearTimeout(pendingTimers[level]);
+      pendingTimers[level] = null;
       pendingQueue[level] = [];
-    });
+    }
     if (!canAccessDom()) return;
-    const politeEl = $id(POLITE_ID);
-    const assertiveEl = $id(ASSERTIVE_ID);
-    if (politeEl) politeEl.textContent = '';
-    if (assertiveEl) assertiveEl.textContent = '';
+    for (const id of [POLITE_ID, ASSERTIVE_ID]) {
+      const el = $id(id);
+      if (el) el.textContent = '';
+    }
   }
 
   return {
@@ -239,25 +237,24 @@ export function initBypassAndLandmarks() {
   const doc = _doc();
   if (!doc?.body) return { skipLink: null, main: null, nav: null };
 
-  const skipLabel = uiT('skip_to_main', 'Skip to main content');
-  const navLabel = uiT('nav_primary_aria', 'Primary navigation');
-  const ensureTab = (el) => {
-    if (!el.hasAttribute?.('tabindex') && _attr(el, 'tabindex') == null)
-      _setAttr(el, 'tabindex', '-1');
-  };
+  const q = (p, s) => p?.querySelector?.(s) || null;
+  const ensureTab = (el) =>
+    !el.hasAttribute?.('tabindex') &&
+    _attr(el, 'tabindex') == null &&
+    _setAttr(el, 'tabindex', '-1');
 
-  const main = doc.querySelector?.('main') || null;
+  const main = q(doc, 'main');
   const targetId = main ? main.id || (main.id = 'main-content') : 'main-content';
   if (main) ensureTab(main);
 
-  let skipLink = doc.querySelector?.('.fa-skip-link') || null;
+  let skipLink = q(doc, '.fa-skip-link');
   if (main && !skipLink && typeof doc.createElement === 'function') {
     skipLink = $el('a');
     skipLink.className = 'fa-skip-link';
     _setAttr(skipLink, 'href', `#${targetId}`);
-    skipLink.textContent = skipLabel;
+    skipLink.textContent = uiT('skip_to_main', 'Skip to main content');
     skipLink.addEventListener?.('click', (e) => {
-      const target = $id(targetId) || doc.querySelector?.('main');
+      const target = $id(targetId) || q(doc, 'main');
       if (!target) return;
       e?.preventDefault?.();
       ensureTab(target);
@@ -269,30 +266,21 @@ export function initBypassAndLandmarks() {
   }
 
   let nav = null;
-  const header = doc.querySelector?.('header') || null;
+  const header = q(doc, 'header');
   if (header) {
-    nav =
-      _attr(header, 'role') === 'navigation'
-        ? header
-        : header.querySelector?.('nav, [role="navigation"]') || null;
+    nav = _attr(header, 'role') === 'navigation' ? header : q(header, 'nav, [role="navigation"]');
     if (!nav) {
-      const isNavCandidate = (el) =>
-        Boolean(
-          el?.querySelector?.('a[href], button') && !el.querySelector?.('h1, h2, h3, h4, h5, h6')
-        );
-      let navTarget =
-        header.querySelector?.('.fa-game-header-controls') ||
-        Array.from(header.children || [])
+      const isNav = (el) => !!(q(el, 'a[href], button') && !q(el, 'h1, h2, h3, h4, h5, h6'));
+      const navTarget =
+        q(header, '.fa-game-header-controls') ||
+        [...(header.children || [])]
           .reverse()
-          .find((c) => (c?.tagName || '').toUpperCase() === 'DIV' && isNavCandidate(c)) ||
+          .find((c) => /^DIV$/i.test(c?.tagName || '') && isNav(c)) ||
+        [q(header, '#lang-switcher')].find(isNav) ||
         null;
-      if (!navTarget) {
-        const langSwitcher = header.querySelector?.('#lang-switcher') || null;
-        if (isNavCandidate(langSwitcher)) navTarget = langSwitcher;
-      }
       if (navTarget?.setAttribute) {
         _setAttr(navTarget, 'role', 'navigation');
-        _setAttr(navTarget, 'aria-label', navLabel);
+        _setAttr(navTarget, 'aria-label', uiT('nav_primary_aria', 'Primary navigation'));
         nav = navTarget;
       }
     }
