@@ -122,7 +122,7 @@ ES_OUTPUT_DIR = os.path.join("es", "games")
 PT_OUTPUT_DIR = os.path.join("pt", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "217"
+ASSET_VERSION = "218"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1
@@ -1411,20 +1411,36 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None, matchday_con
 {latam_cards_html}
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <a href="/pt/ligas/copa-do-mundo/" class="glass-card rounded-xl px-4 py-3.5 border border-white/10 hover:border-accent/40 transition-colors flex items-center justify-between gap-2 group">
+                <a href="/pt/ligas/copa-do-mundo/" class="glass-card rounded-xl px-4 py-3.5 min-h-[44px] border border-white/10 hover:border-accent/40 transition-colors flex items-center justify-between gap-2 group">
                     <span class="font-title text-sm font-bold text-on-background group-hover:text-accent transition-colors">Copa do Mundo</span>
                     <span class="font-mono text-xs text-accent" aria-hidden="true">→</span>
                 </a>
-                <a href="/pt/ligas/champions-league/" class="glass-card rounded-xl px-4 py-3.5 border border-white/10 hover:border-accent/40 transition-colors flex items-center justify-between gap-2 group">
+                <a href="/pt/ligas/champions-league/" class="glass-card rounded-xl px-4 py-3.5 min-h-[44px] border border-white/10 hover:border-accent/40 transition-colors flex items-center justify-between gap-2 group">
                     <span class="font-title text-sm font-bold text-on-background group-hover:text-accent transition-colors">Liga dos Campeões</span>
                     <span class="font-mono text-xs text-accent" aria-hidden="true">→</span>
                 </a>
-                <a href="/pt/ligas/premier-league/" class="glass-card rounded-xl px-4 py-3.5 border border-white/10 hover:border-accent/40 transition-colors flex items-center justify-between gap-2 group">
+                <a href="/pt/ligas/premier-league/" class="glass-card rounded-xl px-4 py-3.5 min-h-[44px] border border-white/10 hover:border-accent/40 transition-colors flex items-center justify-between gap-2 group">
                     <span class="font-title text-sm font-bold text-on-background group-hover:text-accent transition-colors">Premier League</span>
                     <span class="font-mono text-xs text-accent" aria-hidden="true">→</span>
                 </a>
-                <a href="/pt/ligas/la-liga/" class="glass-card rounded-xl px-4 py-3.5 border border-white/10 hover:border-accent/40 transition-colors flex items-center justify-between gap-2 group">
+                <a href="/pt/ligas/la-liga/" class="glass-card rounded-xl px-4 py-3.5 min-h-[44px] border border-white/10 hover:border-accent/40 transition-colors flex items-center justify-between gap-2 group">
                     <span class="font-title text-sm font-bold text-on-background group-hover:text-accent transition-colors">La Liga</span>
+                    <span class="font-mono text-xs text-accent" aria-hidden="true">→</span>
+                </a>
+                <a href="/pt/ligas/serie-a/" class="glass-card rounded-xl px-4 py-3.5 min-h-[44px] border border-white/10 hover:border-accent/40 transition-colors flex items-center justify-between gap-2 group">
+                    <span class="font-title text-sm font-bold text-on-background group-hover:text-accent transition-colors">Serie A</span>
+                    <span class="font-mono text-xs text-accent" aria-hidden="true">→</span>
+                </a>
+                <a href="/pt/ligas/bundesliga/" class="glass-card rounded-xl px-4 py-3.5 min-h-[44px] border border-white/10 hover:border-accent/40 transition-colors flex items-center justify-between gap-2 group">
+                    <span class="font-title text-sm font-bold text-on-background group-hover:text-accent transition-colors">Bundesliga</span>
+                    <span class="font-mono text-xs text-accent" aria-hidden="true">→</span>
+                </a>
+                <a href="/pt/ligas/ligue-1/" class="glass-card rounded-xl px-4 py-3.5 min-h-[44px] border border-white/10 hover:border-accent/40 transition-colors flex items-center justify-between gap-2 group">
+                    <span class="font-title text-sm font-bold text-on-background group-hover:text-accent transition-colors">Ligue 1</span>
+                    <span class="font-mono text-xs text-accent" aria-hidden="true">→</span>
+                </a>
+                <a href="/pt/ligas/europa-league/" class="glass-card rounded-xl px-4 py-3.5 min-h-[44px] border border-white/10 hover:border-accent/40 transition-colors flex items-center justify-between gap-2 group">
+                    <span class="font-title text-sm font-bold text-on-background group-hover:text-accent transition-colors">Liga Europa</span>
                     <span class="font-mono text-xs text-accent" aria-hidden="true">→</span>
                 </a>
             </div>
