@@ -561,12 +561,29 @@
     const gameId = opts.gameId;
     const embeddedData = opts.embeddedData;
     const embeddedPuzzleNum =
-      typeof opts.embeddedPuzzleNum === 'number' ? opts.embeddedPuzzleNum : 0;
+      typeof opts.embeddedPuzzleNum === 'number'
+        ? opts.embeddedPuzzleNum
+        : typeof PUZZLE_NUMBER !== 'undefined'
+          ? PUZZLE_NUMBER
+          : 1;
     const embeddedPuzzleId =
-      typeof opts.embeddedPuzzleId === 'number' ? opts.embeddedPuzzleId : embeddedPuzzleNum;
-    const embeddedIsBackInTime = Boolean(opts.embeddedIsBackInTime);
+      opts.embeddedPuzzleId !== undefined
+        ? opts.embeddedPuzzleId
+        : typeof PUZZLE_ID !== 'undefined'
+          ? PUZZLE_ID
+          : embeddedPuzzleNum;
+    const embeddedIsBackInTime =
+      opts.embeddedIsBackInTime !== undefined
+        ? Boolean(opts.embeddedIsBackInTime)
+        : typeof IS_BACK_IN_TIME !== 'undefined'
+          ? Boolean(IS_BACK_IN_TIME)
+          : false;
     const embeddedDayOffset =
-      typeof opts.embeddedDayOffset === 'number' ? opts.embeddedDayOffset : 0;
+      typeof opts.embeddedDayOffset === 'number'
+        ? opts.embeddedDayOffset
+        : typeof DAY_OFFSET !== 'undefined'
+          ? DAY_OFFSET
+          : 0;
     const embeddedPuzzleDate =
       (typeof opts.embeddedPuzzleDate === 'string' &&
         ISO_DATE_RE.test(opts.embeddedPuzzleDate) &&
@@ -576,7 +593,12 @@
         ISO_DATE_RE.test(window.PUZZLE_DATE) &&
         window.PUZZLE_DATE) ||
       '';
-    const maxBackDays = typeof opts.maxBackDays === 'number' ? opts.maxBackDays : 7;
+    const maxBackDays =
+      typeof opts.maxBackDays === 'number'
+        ? opts.maxBackDays
+        : typeof MAX_BACK_DAYS !== 'undefined'
+          ? MAX_BACK_DAYS
+          : 7;
 
     const route = parsePermalinkRoute(opts.pathname);
     if (!route || (gameId && route.gameId !== gameId)) {
@@ -587,6 +609,7 @@
         puzzleId: embeddedPuzzleId,
         isBackInTime: embeddedIsBackInTime,
         dayOffset: embeddedDayOffset,
+        maxBackDays,
       });
     }
 
@@ -666,6 +689,7 @@
         puzzleDate: resolvedDate || null,
         isBackInTime: !isSameDay,
         dayOffset,
+        maxBackDays,
       });
     };
 

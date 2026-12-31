@@ -1673,6 +1673,13 @@
               throw err;
             };
 
+            const maxBackDays =
+              typeof opts?.maxBackDays === 'number'
+                ? opts.maxBackDays
+                : typeof MAX_BACK_DAYS !== 'undefined'
+                  ? MAX_BACK_DAYS
+                  : 7;
+
             let startResult;
             try {
               startResult = startFn({
@@ -1681,6 +1688,7 @@
                 puzzleId: activeState.puzzleId,
                 isBackInTime: false,
                 dayOffset: 0,
+                maxBackDays,
                 leagueMode: activeState,
               });
             } catch (err) {
