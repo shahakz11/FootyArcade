@@ -3759,7 +3759,7 @@ def _render_entity_detail_hub(
     micro_trivia_block = f"\n{micro_trivia_html}\n" if micro_trivia_html else ""
 
     main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-3">
-            <nav aria-label="{nav_aria}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+            <nav aria-label="{nav_aria}" data-breadcrumb="true" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
 {breadcrumb_nav_html}
             </nav>
             <div class="inline-flex items-center gap-2 px-3 {badge_pad_class} rounded-full border {badge_class} font-mono text-[11px] uppercase tracking-widest">
@@ -4778,7 +4778,7 @@ def _render_entity_directory_index(
 
     og_image_url = f"{SITE_URL}/assets/og/{og_image_slug}-{lang}.png"
     main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-4">
-            <nav aria-label="{nav_aria}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+            <nav aria-label="{nav_aria}" data-breadcrumb="true" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{home_crumb}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <span class="text-accent font-semibold">{_esc(crumb_label)}</span>

@@ -2951,6 +2951,53 @@ const esModeSlugCases = [
   }
 }
 
+// 4b. All 12 PT-BR league-mode slugs resolve in PT_MODE_SLUGS without data-game-id
+const ptModeSlugCases = [
+  ['top-transferencias', 'top_transfers'],
+  ['destino-da-transferencia', 'transfer_destination'],
+  ['artilheiros', 'top_scorers'],
+  ['conexao-de-clubes', 'club_connect'],
+  ['cadeia-de-jogadores', 'player_chain'],
+  ['jogou-com', 'played_with'],
+  ['passaporte-fc', 'passport_fc'],
+  ['isso-e-aquilo', 'this_and_that'],
+  ['qualquer-um-menos', 'anyone_but'],
+  ['escalacao', 'linem_up'],
+  ['companheiros', 'teammates'],
+  ['mais-ou-menos', 'more_or_less'],
+];
+{
+  const { body, beaconCalls } = bootShell('https://playmaker.best/pt/ligas/');
+  for (const [ptSlug, expectedGameId] of ptModeSlugCases) {
+    const href = `/pt/ligas/premier-league/${ptSlug}/`;
+    const anchor = makeNode('a', { attrs: { href } });
+    beaconCalls.length = 0;
+    body.dispatchEvent('click', { target: anchor });
+    assert.strictEqual(beaconCalls.length, 1, `PT league mode link ${href} must emit 1 league_hub_game_click`);
+    assert.strictEqual(beaconCalls[0].eventName, 'league_hub_game_click');
+    assert.strictEqual(beaconCalls[0].from_game, 'leagues');
+    assert.strictEqual(beaconCalls[0].to_game, expectedGameId);
+    assert.strictEqual(beaconCalls[0].league_id, 'premier-league');
+  }
+}
+{
+  const { body, beaconCalls } = bootShell('https://playmaker.best/pt/jogar/pratica/');
+  const main = makeNode('main');
+  body.appendChild(main);
+  for (const [ptSlug, expectedGameId] of ptModeSlugCases) {
+    const href = `/pt/ligas/copa-do-mundo/${ptSlug}/`;
+    const anchor = makeNode('a', { attrs: { href } });
+    main.appendChild(anchor);
+    beaconCalls.length = 0;
+    body.dispatchEvent('click', { target: anchor });
+    assert.strictEqual(beaconCalls.length, 1, `PT practice league mode link ${href} must emit 1 content_cta_click`);
+    assert.strictEqual(beaconCalls[0].eventName, 'content_cta_click');
+    assert.strictEqual(beaconCalls[0].from_game, 'play');
+    assert.strictEqual(beaconCalls[0].to_game, expectedGameId);
+    assert.strictEqual(beaconCalls[0].league_id, 'world-cup');
+  }
+}
+
 // 5. Marketing press hub hero CTA and [data-copy-target] buttons (EN & ES, granted & denied consent)
 const marketingCases = [
   [
@@ -3932,6 +3979,479 @@ console.log('CONSENT_PUB_PARITY_OK');
             delegated_src,
             "delegated-analytics.js must not hardcode ES-only LOBBY_HREF_RE",
         )
+
+    def test_pt_br_slugs_breadcrumbs_and_cross_locale_html_parity(self):
+        """Cross-locale CI parity: every EN/ES/PT league-mode slug resolves, every breadcrumb <nav> is excluded by isBc, and non-breadcrumb <nav> elements are preserved."""
+        from scripts.jsonld_graph import _CURATED_MODE_PT_SLUGS, _CURATED_MODE_SPECS
+
+        expected_slug_to_game = {}
+        for gid, _m_en, _m_es, slug_en, slug_es in _CURATED_MODE_SPECS:
+            expected_slug_to_game[slug_en] = gid
+            expected_slug_to_game[slug_es] = gid
+        for gid, slug_pt in _CURATED_MODE_PT_SLUGS.items():
+            expected_slug_to_game[slug_pt] = gid
+        self.assertEqual(len(_CURATED_MODE_PT_SLUGS), 12)
+
+        league_mode_href_re = re.compile(
+            r'href="(/(?:(?:es|pt)/)?(?:leagues|ligas)/([a-z0-9-]+)/([a-z0-9-]+)/?)"',
+            re.I,
+        )
+
+        def _extract_league_mode_hrefs(rel_path):
+            with open(os.path.join(REPO_ROOT, rel_path), encoding="utf-8") as fh:
+                html = fh.read()
+            return [m.group(1) for m in league_mode_href_re.finditer(html)]
+
+        pt_ligas_hrefs = _extract_league_mode_hrefs("pt/ligas/index.html")
+        pt_pratica_hrefs = _extract_league_mode_hrefs("pt/jogar/pratica/index.html")
+        self.assertEqual(
+            len(pt_ligas_hrefs),
+            95,
+            f"Expected 95 PT-BR league-mode links on pt/ligas/index.html, found {len(pt_ligas_hrefs)}",
+        )
+        self.assertEqual(
+            len(pt_pratica_hrefs),
+            8,
+            f"Expected 8 PT-BR league-mode links on pt/jogar/pratica/index.html, found {len(pt_pratica_hrefs)}",
+        )
+
+        hub_mode_links_by_page = {
+            "https://playmaker.best/leagues/": _extract_league_mode_hrefs("leagues/index.html"),
+            "https://playmaker.best/es/ligas/": _extract_league_mode_hrefs("es/ligas/index.html"),
+            "https://playmaker.best/pt/ligas/": pt_ligas_hrefs,
+            "https://playmaker.best/play/practice/": _extract_league_mode_hrefs(
+                "play/practice/index.html"
+            ),
+            "https://playmaker.best/es/jugar/practica/": _extract_league_mode_hrefs(
+                "es/jugar/practica/index.html"
+            ),
+            "https://playmaker.best/pt/jogar/pratica/": pt_pratica_hrefs,
+        }
+
+        non_breadcrumb_labels = {
+            "Date navigation",
+            "Navegación por fecha",
+            "Navegação por data",
+            "Selector de liga",
+            "Seletor de liga",
+            "League selector",
+        }
+        generated_hub_roots = (
+            "leagues",
+            "guides",
+            "clubs",
+            "nations",
+            "play",
+            "trivia",
+            "answers",
+            "awards",
+            os.path.join("es", "ligas"),
+            os.path.join("es", "guias"),
+            os.path.join("es", "clubes"),
+            os.path.join("es", "selecciones"),
+            os.path.join("es", "jugar"),
+            os.path.join("es", "trivia"),
+            os.path.join("es", "respuestas"),
+            os.path.join("es", "premios"),
+            os.path.join("pt", "ligas"),
+            os.path.join("pt", "guias"),
+            os.path.join("pt", "clubes"),
+            os.path.join("pt", "selecoes"),
+            os.path.join("pt", "jogar"),
+            os.path.join("pt", "respostas"),
+        )
+        scan_roots = (
+            "leagues",
+            "guides",
+            "clubs",
+            "nations",
+            "play",
+            "trivia",
+            "answers",
+            "awards",
+            "es",
+            "pt",
+        )
+        main_re = re.compile(r"<main\b[^>]*>(.*?)</main>", re.S | re.I)
+        nav_re = re.compile(r"<nav\b([^>]*)>", re.I)
+        aria_re = re.compile(r'aria-label="([^"]*)"', re.I)
+
+        breadcrumb_nav_variants = set()
+        non_breadcrumb_nav_variants = set()
+        missing_marker_pages = []
+        misflagged_non_bc_pages = []
+
+        for root_rel in scan_roots:
+            full_root = os.path.join(REPO_ROOT, root_rel)
+            if not os.path.isdir(full_root):
+                continue
+            for dirpath, _dirnames, filenames in os.walk(full_root):
+                for fname in sorted(filenames):
+                    if not fname.endswith(".html"):
+                        continue
+                    abs_path = os.path.join(dirpath, fname)
+                    rel_path = os.path.relpath(abs_path, REPO_ROOT)
+                    with open(abs_path, encoding="utf-8") as fh:
+                        html = fh.read()
+                    main_match = main_re.search(html)
+                    if not main_match:
+                        continue
+                    is_generated_hub = any(
+                        rel_path == g or rel_path.startswith(g + os.sep)
+                        for g in generated_hub_roots
+                    )
+                    for nav_match in nav_re.finditer(main_match.group(1)):
+                        attrs = nav_match.group(1)
+                        aria_match = aria_re.search(attrs)
+                        aria_label = aria_match.group(1) if aria_match else ""
+                        has_data_bc = 'data-breadcrumb="true"' in attrs
+                        if aria_label in non_breadcrumb_labels:
+                            non_breadcrumb_nav_variants.add(aria_label)
+                            if has_data_bc:
+                                misflagged_non_bc_pages.append((rel_path, aria_label))
+                        else:
+                            breadcrumb_nav_variants.add((aria_label, has_data_bc))
+                            if is_generated_hub and not has_data_bc:
+                                missing_marker_pages.append((rel_path, aria_label))
+
+        self.assertEqual(
+            missing_marker_pages,
+            [],
+            f"Generated hub breadcrumb <nav> elements missing data-breadcrumb='true': {missing_marker_pages[:10]}",
+        )
+        self.assertEqual(
+            misflagged_non_bc_pages,
+            [],
+            f"Non-breadcrumb <nav> elements must not have data-breadcrumb='true': {misflagged_non_bc_pages[:10]}",
+        )
+        self.assertIn("Navegação por data", non_breadcrumb_nav_variants)
+        self.assertIn("Seletor de liga", non_breadcrumb_nav_variants)
+
+        node_script = r"""
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const repoRoot = process.env.REPO_ROOT;
+const shellSrc = fs.readFileSync(path.join(repoRoot, 'games', 'footy-shell.js'), 'utf8');
+const expectedSlugMap = JSON.parse(process.env.EXPECTED_SLUG_MAP_JSON);
+const hubModeLinksByPage = JSON.parse(process.env.HUB_MODE_LINKS_JSON);
+const breadcrumbVariants = JSON.parse(process.env.BREADCRUMB_VARIANTS_JSON);
+const nonBreadcrumbLabels = JSON.parse(process.env.NON_BREADCRUMB_LABELS_JSON);
+
+function makeNode(tagName, opts = {}) {
+  const attrs = Object.assign({}, opts.attrs || {});
+  const node = {
+    tagName: String(tagName || 'div').toUpperCase(),
+    id: opts.id || attrs.id || '',
+    className: opts.className || '',
+    href: opts.href || attrs.href || '',
+    textContent: opts.textContent || '',
+    parentElement: null,
+    parentNode: null,
+    children: [],
+    dataset: Object.assign({}, opts.dataset || {}),
+    attributes: attrs,
+    getAttribute(name) {
+      return Object.prototype.hasOwnProperty.call(this.attributes, name)
+        ? this.attributes[name]
+        : null;
+    },
+    setAttribute(name, value) {
+      this.attributes[name] = String(value);
+    },
+    hasAttribute(name) {
+      return Object.prototype.hasOwnProperty.call(this.attributes, name);
+    },
+    appendChild(child) {
+      child.parentElement = this;
+      child.parentNode = this;
+      this.children.push(child);
+      return child;
+    },
+    matches() {
+      return false;
+    },
+    querySelector() {
+      return null;
+    },
+    querySelectorAll() {
+      return [];
+    },
+  };
+  return node;
+}
+
+function bootShell(urlStr) {
+  const u = new URL(urlStr);
+  const beaconCalls = [];
+  const fetchCalls = [];
+  const listeners = {};
+  const body = makeNode('body');
+  body.addEventListener = (type, fn) => {
+    (listeners[type] = listeners[type] || []).push(fn);
+  };
+  body.dispatchEvent = (type, ev) => {
+    for (const fn of listeners[type] || []) fn(ev);
+  };
+  const doc = {
+    body,
+    head: makeNode('head'),
+    documentElement: {
+      lang: u.pathname.startsWith('/pt/') ? 'pt-BR' : u.pathname.startsWith('/es/') ? 'es' : 'en',
+      style: { setProperty() {} },
+    },
+    readyState: 'complete',
+    visibilityState: 'visible',
+    addEventListener() {},
+    removeEventListener() {},
+    createElement(t) { return makeNode(t); },
+    getElementById(id) { return id === 'fa-feedback-modal' ? makeNode('div') : null; },
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+  };
+  const storage = new Map([['playmaker_cookie_consent', 'granted']]);
+  const ls = {
+    getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+    setItem: (k, v) => storage.set(k, String(v)),
+    removeItem: (k) => storage.delete(k),
+  };
+  const pushPayload = (arr, raw) => {
+    const parsed = JSON.parse(String(raw || '{}'));
+    if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+      parsed.events.forEach((ev) => arr.push(ev));
+    } else {
+      arr.push(parsed);
+    }
+  };
+  const win = {
+    location: {
+      href: u.href,
+      origin: u.origin,
+      pathname: u.pathname,
+      search: u.search,
+      hash: u.hash,
+      hostname: u.hostname,
+    },
+    document: doc,
+    localStorage: ls,
+    sessionStorage: ls,
+    navigator: {
+      onLine: true,
+      sendBeacon(url, payload) {
+        pushPayload(beaconCalls, payload);
+        return true;
+      },
+    },
+    fetch(url, init) {
+      if (init?.body) pushPayload(fetchCalls, init.body);
+      return Promise.resolve({ ok: true });
+    },
+    addEventListener() {},
+    URL,
+    URLSearchParams,
+    console,
+    setTimeout: (fn, ms) => {
+      if (ms === 5000 && typeof fn === 'function') {
+        fn();
+        return null;
+      }
+      return 0;
+    },
+    clearTimeout() {},
+  };
+  win.window = win;
+  win.self = win;
+  win.globalThis = win;
+  const ctx = vm.createContext(win);
+  vm.runInContext(shellSrc, ctx);
+  return { body, beaconCalls, fetchCalls };
+}
+
+// 1. Every EN/ES/PT mode slug from scripts/jsonld_graph.py resolves cleanly without data-game-id
+{
+  const { body, beaconCalls } = bootShell('https://playmaker.best/pt/ligas/');
+  for (const [slug, expectedGameId] of Object.entries(expectedSlugMap)) {
+    const href = `/pt/ligas/premier-league/${slug}/`;
+    const anchor = makeNode('a', { attrs: { href } });
+    beaconCalls.length = 0;
+    body.dispatchEvent('click', { target: anchor });
+    assert.strictEqual(beaconCalls.length, 1, `Slug ${slug} (${href}) must emit league_hub_game_click`);
+    assert.strictEqual(beaconCalls[0].eventName, 'league_hub_game_click');
+    assert.strictEqual(beaconCalls[0].to_game, expectedGameId, `Slug ${slug} resolved to ${beaconCalls[0].to_game} instead of ${expectedGameId}`);
+    assert.strictEqual(beaconCalls[0].league_id, 'premier-league');
+  }
+}
+
+// 2. Every live league-mode link on compiled EN/ES/PT /ligas/, /leagues/, and practice hubs emits expected event
+for (const [pageUrl, hrefs] of Object.entries(hubModeLinksByPage)) {
+  const isLeaguesHub = /\/(?:leagues|ligas)\/$/.test(pageUrl);
+  const { body, beaconCalls } = bootShell(pageUrl);
+  const main = makeNode('main');
+  body.appendChild(main);
+  for (const href of hrefs) {
+    const parts = href.replace(/^\/+|\/+$/g, '').split('/');
+    const modeSlug = parts[parts.length - 1];
+    const rawLeague = parts[parts.length - 2];
+    const expectedLeague = rawLeague === 'mundial' || rawLeague === 'copa-do-mundo' ? 'world-cup' : rawLeague;
+    const expectedGameId = expectedSlugMap[modeSlug];
+    assert.ok(expectedGameId, `Compiled link ${href} on ${pageUrl} has unknown mode slug ${modeSlug}`);
+    const anchor = makeNode('a', { attrs: { href } });
+    main.appendChild(anchor);
+    beaconCalls.length = 0;
+    body.dispatchEvent('click', { target: anchor });
+    assert.strictEqual(beaconCalls.length, 1, `Live link ${href} on ${pageUrl} must emit 1 event`);
+    assert.strictEqual(
+      beaconCalls[0].eventName,
+      isLeaguesHub ? 'league_hub_game_click' : 'content_cta_click',
+      `Unexpected eventName for ${href} on ${pageUrl}`
+    );
+    assert.strictEqual(beaconCalls[0].to_game, expectedGameId, `Wrong to_game for ${href} on ${pageUrl}`);
+    assert.strictEqual(beaconCalls[0].league_id, expectedLeague, `Wrong league_id for ${href} on ${pageUrl}`);
+    if (pageUrl.endsWith('/pt/jogar/pratica/')) {
+      assert.strictEqual(beaconCalls[0].to_game, 'top_transfers');
+    }
+  }
+}
+
+// 3. Every breadcrumb <nav> variant (with data-breadcrumb="true" AND legacy aria-label fallback) emits 0 content_cta_click
+{
+  const { body, beaconCalls, fetchCalls } = bootShell('https://playmaker.best/pt/ligas/premier-league/');
+  const main = makeNode('main');
+  body.appendChild(main);
+
+  for (const [ariaLabel, hasDataBc] of breadcrumbVariants) {
+    // Test with actual compiled attributes
+    const navAttrs = { 'aria-label': ariaLabel };
+    if (hasDataBc) navAttrs['data-breadcrumb'] = 'true';
+    const nav = makeNode('nav', { attrs: navAttrs });
+    const homeLink = makeNode('a', { attrs: { href: '/pt/' } });
+    const hubLink = makeNode('a', { attrs: { href: '/pt/ligas/premier-league/' } });
+    nav.appendChild(homeLink);
+    nav.appendChild(hubLink);
+    main.appendChild(nav);
+
+    beaconCalls.length = 0;
+    fetchCalls.length = 0;
+    body.dispatchEvent('click', { target: homeLink });
+    body.dispatchEvent('click', { target: hubLink });
+    assert.strictEqual(
+      beaconCalls.length + fetchCalls.length,
+      0,
+      `Breadcrumb nav aria-label="${ariaLabel}" data-breadcrumb=${hasDataBc} must emit 0 events`
+    );
+
+    // Also test legacy cached HTML (no data-breadcrumb) for every discovered breadcrumb aria-label
+    if (ariaLabel) {
+      const legacyNav = makeNode('nav', { attrs: { 'aria-label': ariaLabel } });
+      const legacyHome = makeNode('a', { attrs: { href: '/pt/' } });
+      legacyNav.appendChild(legacyHome);
+      main.appendChild(legacyNav);
+      beaconCalls.length = 0;
+      fetchCalls.length = 0;
+      body.dispatchEvent('click', { target: legacyHome });
+      assert.strictEqual(
+        beaconCalls.length + fetchCalls.length,
+        0,
+        `Legacy cached breadcrumb nav aria-label="${ariaLabel}" must emit 0 events`
+      );
+    }
+  }
+
+  // Test data-breadcrumb="true" precedence even with an unrecognized aria-label
+  const customNav = makeNode('nav', {
+    attrs: { 'data-breadcrumb': 'true', 'aria-label': 'Custom Localized Label' },
+  });
+  const customHome = makeNode('a', { attrs: { href: '/pt/' } });
+  customNav.appendChild(customHome);
+  main.appendChild(customNav);
+  beaconCalls.length = 0;
+  fetchCalls.length = 0;
+  body.dispatchEvent('click', { target: customHome });
+  assert.strictEqual(
+    beaconCalls.length + fetchCalls.length,
+    0,
+    'nav[data-breadcrumb="true"] must suppress content_cta_click regardless of aria-label'
+  );
+}
+
+// 4. Non-breadcrumb <nav> elements (e.g. Navegação por data, Seletor de liga) are NOT matched by isBc
+{
+  const { body, beaconCalls } = bootShell('https://playmaker.best/pt/guias/');
+  const main = makeNode('main');
+  body.appendChild(main);
+  for (const nonBcLabel of nonBreadcrumbLabels) {
+    const nav = makeNode('nav', { attrs: { 'aria-label': nonBcLabel } });
+    const lobbyLink = makeNode('a', { attrs: { href: '/pt/' } });
+    nav.appendChild(lobbyLink);
+    main.appendChild(nav);
+    beaconCalls.length = 0;
+    body.dispatchEvent('click', { target: lobbyLink });
+    assert.strictEqual(
+      beaconCalls.length,
+      1,
+      `Non-breadcrumb nav aria-label="${nonBcLabel}" must NOT be excluded by isBc`
+    );
+    assert.strictEqual(beaconCalls[0].eventName, 'content_cta_click');
+    assert.strictEqual(beaconCalls[0].to_game, 'lobby');
+  }
+}
+{
+  // Verify archive date nav inside <nav aria-label="Navegação por data"> keeps archive_date_nav tracking
+  const { body, beaconCalls } = bootShell('https://playmaker.best/pt/respostas/2026-12-29/');
+  const main = makeNode('main');
+  const dateNav = makeNode('nav', { attrs: { 'aria-label': 'Navegação por data' } });
+  const prevDate = makeNode('a', { attrs: { href: '/pt/respostas/2026-12-28/' } });
+  dateNav.appendChild(prevDate);
+  main.appendChild(dateNav);
+  body.appendChild(main);
+  beaconCalls.length = 0;
+  body.dispatchEvent('click', { target: prevDate });
+  assert.strictEqual(beaconCalls.length, 1, 'Navegação por data link must still emit content_cta_click');
+  assert.strictEqual(beaconCalls[0].eventName, 'content_cta_click');
+  assert.strictEqual(beaconCalls[0].method, 'archive_date_nav');
+  assert.strictEqual(beaconCalls[0].target, '2026-12-28');
+}
+
+// 5. PT-BR marketing open-challenge hero CTA parity
+{
+  const { body, beaconCalls } = bootShell('https://playmaker.best/pt/marketing.html');
+  const heroAnchor = makeNode('a', { attrs: { href: 'jogar/desafio-online/' } });
+  beaconCalls.length = 0;
+  body.dispatchEvent('click', { target: heroAnchor });
+  assert.strictEqual(beaconCalls.length, 1, 'PT marketing open_challenge CTA must emit 1 event');
+  assert.strictEqual(beaconCalls[0].eventName, 'content_cta_click');
+  assert.strictEqual(beaconCalls[0].from_game, 'marketing');
+  assert.strictEqual(beaconCalls[0].target, 'open_challenge');
+  assert.strictEqual(beaconCalls[0].to_game, 'play');
+  assert.strictEqual(beaconCalls[0].method, 'marketing_hero_cta');
+}
+
+console.log('CROSS_LOCALE_PT_BR_ANALYTICS_PARITY_OK');
+"""
+        env = dict(
+            os.environ,
+            REPO_ROOT=REPO_ROOT,
+            EXPECTED_SLUG_MAP_JSON=json.dumps(expected_slug_to_game),
+            HUB_MODE_LINKS_JSON=json.dumps(hub_mode_links_by_page),
+            BREADCRUMB_VARIANTS_JSON=json.dumps(sorted(breadcrumb_nav_variants)),
+            NON_BREADCRUMB_LABELS_JSON=json.dumps(sorted(non_breadcrumb_nav_variants)),
+        )
+        proc = subprocess.run(
+            ["node", "-e", node_script],
+            cwd=REPO_ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(
+            proc.returncode,
+            0,
+            f"Cross-locale PT-BR analytics parity test failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
+        )
+        self.assertIn("CROSS_LOCALE_PT_BR_ANALYTICS_PARITY_OK", proc.stdout)
 
 
 INTERNAL_ANALYTICS_CONTROL_FLAGS = frozenset({"useBeacon", "keepalive"})

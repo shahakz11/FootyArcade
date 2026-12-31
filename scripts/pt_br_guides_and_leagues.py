@@ -653,7 +653,7 @@ def render_pt_leagues_index(hubs_mod, games, records_by_league, date_modified=No
     )
 
     main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-4">
-            <nav aria-label="Navegação" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+            <nav aria-label="Navegação" data-breadcrumb="true" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="/pt/" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">Início</a>
                 <span aria-hidden="true" class="text-on-surface-variant">/</span>
                 <span class="text-accent font-semibold">Ligas</span>
@@ -796,7 +796,7 @@ def render_pt_guides_index(hubs_mod, games, date_modified=None) -> str:
     )
 
     main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-4">
-            <nav aria-label="Navegação" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+            <nav aria-label="Navegação" data-breadcrumb="true" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="/pt/" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">Início</a>
                 <span aria-hidden="true" class="text-on-surface-variant">/</span>
                 <span class="text-accent font-semibold">Guias</span>
@@ -923,7 +923,7 @@ def render_pt_guide_page(route_key: str, hubs_mod, games, date_modified=None) ->
     jsonld_obj = {"@context": "https://schema.org", "@graph": graph}
 
     main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-4">
-            <nav aria-label="Navegação" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+            <nav aria-label="Navegação" data-breadcrumb="true" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="/pt/" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">Início</a>
                 <span aria-hidden="true" class="text-on-surface-variant">/</span>
                 <a href="/pt/guias/" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">Guias</a>
