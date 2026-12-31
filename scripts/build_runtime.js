@@ -1098,6 +1098,8 @@ function compactRegistrySource(rawSource) {
     'defaultTagline',
     'launchDate',
     'cycleDays',
+    'mechanic',
+    'friction',
     'supportsVar',
     'initialLives',
     'lowerIsBetter',
@@ -1127,6 +1129,8 @@ function compactRegistrySource(rawSource) {
         g.supportsVar ? '' : '0',
         g.initialLives === 5 ? '' : g.initialLives,
         g.lowerIsBetter ? '1' : '',
+        !g.mechanic || g.mechanic === 'player_search' ? '' : g.mechanic,
+        g.friction === 'low' ? '1' : '',
       ].join('\t')
     )
     .join('\n');
@@ -1139,8 +1143,8 @@ function compactRegistrySource(rawSource) {
     : '';
   const replacement = [
     `export const GAMES_REGISTRY = ${JSON.stringify(packed)}.split('\\n').map((_r) => {`,
-    "  const [id, icon, color, defaultName, defaultTagline, launchDate, _c, _v, _l, _lb] = _r.split('\\t');",
-    `  return { id, icon, color, defaultName, defaultTagline, launchDate, cycleDays: _c ? +_c : 360, supportsVar: _v !== '0', initialLives: _l === '' ? 5 : +_l, lowerIsBetter: _lb === '1'${derivedProps} };`,
+    "  const [id, icon, color, defaultName, defaultTagline, launchDate, _c, _v, _l, _lb, _m, _f] = _r.split('\\t');",
+    `  return { id, icon, color, defaultName, defaultTagline, launchDate, cycleDays: _c ? +_c : 360, supportsVar: _v !== '0', initialLives: _l === '' ? 5 : +_l, lowerIsBetter: _lb === '1', mechanic: _m || 'player_search', friction: _f ? 'low' : 'standard'${derivedProps} };`,
     '});',
   ].join('\n');
   let out = rawSource.replace(match[0], replacement);

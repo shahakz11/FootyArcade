@@ -211,149 +211,66 @@ export const FootyDailyProgress = (() => {
       : `${prefix}/`;
   }
 
-  const REGISTRY_BY_ID = new Map(GAMES_REGISTRY.map((g) => [g.id, g]));
+  const reg = (id) => GAMES_REGISTRY.find((g) => g.id === id);
+  const read = (c, k) => c?.get?.(k) ?? (c && Object.hasOwn(c, k) ? c[k] : null);
+  const pos = (v) => Math.max(0, Math.floor(+v || 0));
+  const affinity = (s) =>
+    s && typeof s === 'object' ? pos(s.played) * 2 + pos(s.won) * 3 + pos(s.streak) * 4 : 0;
+  const dayNumber = (d) =>
+    Math.floor(((typeof d === 'string' ? parseUtcDate(d) : null) ?? +toNow(d)) / 864e5);
 
-  const readMapOrObj = (container, key) =>
-    container?.get?.(key) ?? (container && Object.hasOwn(container, key) ? container[key] : null);
+  function selectNextCandidates(enriched, excludeGameId, excludedMechanic, dayNum) {
+    const rem = enriched.filter((g) => !g.isCompleted && g.id !== excludeGameId);
+    if (!rem.length) return [];
 
-  const computeAffinityScore = (stats) => {
-    if (!stats || typeof stats !== 'object') return 0;
-    const played = Math.max(0, Math.floor(Number(stats.played) || 0));
-    const won = Math.max(0, Math.floor(Number(stats.won) || 0));
-    const streak = Math.max(0, Math.floor(Number(stats.streak) || 0));
-    return played * 2 + won * 3 + streak * 4;
-  };
-
-  const resolveDayNumber = (targetDate) => {
-    const iso =
-      targetDate instanceof Date
-        ? utcDay(targetDate)
-        : typeof targetDate === 'string' && parseUtcDate(targetDate) !== null
-          ? targetDate
-          : todayStr();
-    const utcMs = parseUtcDate(iso);
-    return Math.floor((utcMs !== null ? utcMs : Date.now()) / 864e5);
-  };
-
-  function selectNextCandidates(enriched, { excludeGameId, excludedMechanic, dayNum }) {
-    const pool = enriched.filter((g) => !g.isCompleted && g.id !== excludeGameId);
-    if (!pool.length) return [];
-
-    // Assign deterministic daily rotation order within each friction tier
-    // so consecutive UTC days rotate the top cold-start pick and never lock
-    // onto static GAMES_REGISTRY order.
-    const lowIds = pool.filter((g) => g.friction === 'low').map((g) => g.id);
-    const stdIds = pool.filter((g) => g.friction !== 'low').map((g) => g.id);
-    const dailyRankById = new Map();
-    const assignRotatedRanks = (ids) => {
-      const n = ids.length;
-      if (!n) return;
-      const offset = ((dayNum % n) + n) % n;
-      ids.forEach((id, idx) => {
-        dailyRankById.set(id, (idx - offset + n) % n);
+    const rank = {};
+    for (const low of [1, 0]) {
+      const b = rem.filter((g) => (g.friction === 'low') === !!low);
+      const n = b.length;
+      b.forEach((g, i) => {
+        rank[g.id] = (((i - dayNum) % n) + n) % n;
       });
-    };
-    assignRotatedRanks(lowIds);
-    assignRotatedRanks(stdIds);
+    }
 
-    const getTier = (g) => {
-      if (g.status === 'in_progress') return 0;
-      if (g.isNewBoost) return 1;
-      if (g.affinityScore > 0) return 2;
-      return 3;
-    };
+    const tier = (g) =>
+      g.status === 'in_progress' ? 0 : g.isNewBoost ? 1 : g.affinityScore > 0 ? 2 : 3;
 
-    const baseCompare = (a, b) => {
-      const tierDiff = getTier(a) - getTier(b);
-      if (tierDiff) return tierDiff;
-      const tier = getTier(a);
-      if (tier === 0) {
-        return (
-          !!b.isNewBoost - !!a.isNewBoost ||
-          b.affinityScore - a.affinityScore ||
-          (dailyRankById.get(a.id) ?? a.originalIndex) -
-            (dailyRankById.get(b.id) ?? b.originalIndex)
-        );
-      }
-      if (tier === 1) {
-        return (
-          a.puzzleNum - b.puzzleNum ||
-          b.affinityScore - a.affinityScore ||
-          (dailyRankById.get(a.id) ?? a.originalIndex) -
-            (dailyRankById.get(b.id) ?? b.originalIndex)
-        );
-      }
-      if (tier === 2) {
-        return (
-          b.affinityScore - a.affinityScore ||
-          (a.friction !== 'low') - (b.friction !== 'low') ||
-          (dailyRankById.get(a.id) ?? a.originalIndex) -
-            (dailyRankById.get(b.id) ?? b.originalIndex)
-        );
-      }
+    rem.sort((a, b) => {
+      const t = tier(a);
       return (
-        (a.friction !== 'low') - (b.friction !== 'low') ||
-        (dailyRankById.get(a.id) ?? a.originalIndex) - (dailyRankById.get(b.id) ?? b.originalIndex)
+        t - tier(b) ||
+        (t ? (t === 1 ? a.puzzleNum - b.puzzleNum : 0) : !!b.isNewBoost - !!a.isNewBoost) ||
+        b.affinityScore - a.affinityScore ||
+        (t > 1 ? (a.friction !== 'low') - (b.friction !== 'low') : 0) ||
+        rank[a.id] - rank[b.id]
       );
-    };
+    });
 
-    const remaining = pool.slice().sort(baseCompare);
     const picked = [];
-    const pickedMechanics = new Set();
-
-    const deriveReason = (cand, usedDiversity) => {
-      if (cand.status === 'in_progress') return 'resume';
-      if (cand.isNewBoost) return 'new_launch';
-      if (cand.affinityScore > 0) return 'affinity';
-      if (usedDiversity) return 'diverse_pair';
-      return 'daily_rotation';
-    };
-
-    while (picked.length < 3 && remaining.length > 0) {
-      const top = remaining[0];
-      const topTier = getTier(top);
-      let chosenIdx = 0;
-      let usedDiversity = false;
-
-      if (picked.length === 0) {
-        // Primary pick: apply mechanic diversity within the top tier when excludeGameId is present
-        // (except resume, where the paused puzzle always wins first).
-        if (excludedMechanic && topTier > 0 && top.mechanic === excludedMechanic) {
-          const altIdx = remaining.findIndex(
-            (g) => getTier(g) === topTier && g.mechanic !== excludedMechanic
-          );
-          if (altIdx >= 0) {
-            chosenIdx = altIdx;
-            usedDiversity = true;
-          }
-        } else if (excludedMechanic && topTier === 3 && top.mechanic !== excludedMechanic) {
-          usedDiversity = true;
-        }
-      } else if (topTier > 0) {
-        // Quick picks: prefer a mechanic not yet represented among already-picked candidates
-        // within the same tier (or across cold-start standard/low tiers if all picked share one mechanic).
-        if (pickedMechanics.has(top.mechanic)) {
-          let altIdx = remaining.findIndex(
-            (g) =>
-              getTier(g) === topTier &&
-              g.friction === top.friction &&
-              !pickedMechanics.has(g.mechanic)
-          );
-          if (altIdx < 0 && topTier === 3) {
-            altIdx = remaining.findIndex(
-              (g) => getTier(g) === topTier && !pickedMechanics.has(g.mechanic)
-            );
-          }
-          if (altIdx >= 0) {
-            chosenIdx = altIdx;
-            usedDiversity = true;
-          }
-        }
-      }
-
-      const [chosen] = remaining.splice(chosenIdx, 1);
-      pickedMechanics.add(chosen.mechanic);
-      picked.push({ ...chosen, recReason: deriveReason(chosen, usedDiversity) });
+    const seen = (m) => picked.some((p) => p.mechanic === m);
+    while (picked.length < 3 && rem.length) {
+      const top = rem[0];
+      const t = tier(top);
+      const findAlt = (fn) => rem.findIndex((g) => tier(g) === t && fn(g));
+      let div =
+        !picked.length && !!excludedMechanic && t === 3 && top.mechanic !== excludedMechanic;
+      const alt =
+        t > 0
+          ? !picked.length
+            ? excludedMechanic && top.mechanic === excludedMechanic
+              ? findAlt((g) => g.mechanic !== excludedMechanic)
+              : -1
+            : seen(top.mechanic)
+              ? (findAlt((g) => g.friction === top.friction && !seen(g.mechanic)) + 1 ||
+                  (t === 3 ? findAlt((g) => !seen(g.mechanic)) + 1 : 0)) - 1
+              : -1
+          : -1;
+      if (alt >= 0) div = true;
+      const [c] = rem.splice(alt >= 0 ? alt : 0, 1);
+      picked.push({
+        ...c,
+        recReason: ['resume', 'new_launch', 'affinity', div ? 'diverse_pair' : 'daily_rotation'][t],
+      });
     }
 
     return picked;
@@ -362,39 +279,27 @@ export const FootyDailyProgress = (() => {
   function getSnapshot(opts = {}) {
     const lang = resolveLocale(opts);
     const context = inferContext(opts);
-    const excludeGameId = opts.excludeGameId || '';
+    const { excludeGameId = '', games, statusByGameId, statsByGameId, targetDate } = opts;
     const leagueCtx = context === 'game' ? getActiveLeagueContext() : null;
-    const liveGames = (
-      Array.isArray(opts.games) && opts.games.length ? opts.games : GAMES_REGISTRY
-    ).filter(
+    const liveGames = (Array.isArray(games) && games.length ? games : GAMES_REGISTRY).filter(
       (g) =>
         g && g.status !== 'coming_soon' && (!leagueCtx?.modes || leagueCtx.modes.includes(g.id))
     );
-    const statusByGameId = opts.statusByGameId;
-    const statsByGameId = opts.statsByGameId;
-    const targetDate = opts.targetDate;
     const storageOpts = leagueCtx ? undefined : { dailyOnly: true };
 
     let completed = 0;
     const enriched = liveGames.map((game, originalIndex) => {
-      let todayStatus = readMapOrObj(statusByGameId, game.id);
-      let stats = readMapOrObj(statsByGameId, game.id);
+      let todayStatus = read(statusByGameId, game.id);
+      let stats = read(statsByGameId, game.id);
       if (!todayStatus || !stats) {
         try {
-          const storage = new FootyStorage(game.id, storageOpts);
-          if (!todayStatus && !stats && typeof storage.getLobbyState === 'function') {
-            const state = storage.getLobbyState();
-            todayStatus = state.todayStatus;
-            stats = state.stats;
-          } else {
-            if (!todayStatus) todayStatus = storage.getTodayStatus();
-            if (!stats && typeof storage.getStats === 'function') stats = storage.getStats();
-          }
+          const st = new FootyStorage(game.id, storageOpts);
+          const ls = !todayStatus && !stats && st.getLobbyState?.();
+          todayStatus ||= ls ? ls.todayStatus : st.getTodayStatus();
+          stats ||= ls ? ls.stats : st.getStats?.();
         } catch (_) {}
       }
-      const regEntry = REGISTRY_BY_ID.get(game.id);
-      const mechanic = game.mechanic || regEntry?.mechanic || 'player_search';
-      const friction = game.friction || regEntry?.friction || 'standard';
+      const regEntry = reg(game.id);
       const status = todayStatus?.status || 'unplayed';
       const fallbackTitle = game.defaultName || game.name || game.id || '';
       const title =
@@ -420,9 +325,9 @@ export const FootyDailyProgress = (() => {
         isNew: isNewGame(game, targetDate),
         isNewBoost: isNewGame(game, targetDate, 7),
         puzzleNum: getGamePuzzleNum(game, targetDate),
-        mechanic,
-        friction,
-        affinityScore: computeAffinityScore(stats),
+        mechanic: game.mechanic || regEntry?.mechanic || 'player_search',
+        friction: game.friction || regEntry?.friction || 'standard',
+        affinityScore: affinity(stats),
         originalIndex,
       };
     });
@@ -430,13 +335,14 @@ export const FootyDailyProgress = (() => {
     const total = enriched.length;
     const remaining = total - completed;
     const excludedEntry = excludeGameId
-      ? enriched.find((g) => g.id === excludeGameId) || REGISTRY_BY_ID.get(excludeGameId)
+      ? enriched.find((g) => g.id === excludeGameId) || reg(excludeGameId)
       : null;
-    const nextCandidates = selectNextCandidates(enriched, {
+    const nextCandidates = selectNextCandidates(
+      enriched,
       excludeGameId,
-      excludedMechanic: excludedEntry?.mechanic || '',
-      dayNum: resolveDayNumber(targetDate),
-    });
+      excludedEntry?.mechanic || '',
+      dayNumber(targetDate)
+    );
 
     return {
       completed,
