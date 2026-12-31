@@ -15354,7 +15354,7 @@
       const rawLabel = weekdayFmt
         ? weekdayFmt.format(new Date(Date.UTC(2024, 0, 1 + i))).replace(/\.$/, '')
         : fallbackWeekdays[i];
-      return `<div class="fa-cal-weekday" aria-hidden="true">${escapeStatsHtml(rawLabel)}</div>`;
+      return `<th scope="col" class="fa-cal-weekday">${escapeStatsHtml(rawLabel)}</th>`;
     }).join('');
 
     const playedSet = new Set(Array.isArray(lobbyData?.playedDates) ? lobbyData.playedDates : []);
@@ -15373,7 +15373,7 @@
     const cells = [];
 
     for (let i = 0; i < firstDow; i++) {
-      cells.push('<div class="fa-cal-cell is-pad" aria-hidden="true"></div>');
+      cells.push('<td class="fa-cal-pad" aria-hidden="true"></td>');
     }
 
     for (let day = 1; day <= daysInMonth; day++) {
@@ -15411,9 +15411,20 @@
             : '';
 
       cells.push(
-        `<div class="fa-cal-cell is-${state}${isToday ? ' is-today' : ''}" data-cal-date="${dateStr}" data-cal-state="${state}"${isToday ? ' data-cal-today="true"' : ''} role="gridcell" aria-label="${escapeStatsHtml(ariaLabel)}" title="${escapeStatsHtml(ariaLabel)}">` +
-          `<span class="fa-cal-day-num" aria-hidden="true">${day}</span>${iconHtml}</div>`
+        `<td class="fa-cal-td" data-cal-date="${dateStr}" data-cal-state="${state}"${isToday ? ' data-cal-today="true"' : ''} aria-label="${escapeStatsHtml(ariaLabel)}" title="${escapeStatsHtml(ariaLabel)}">` +
+          `<div class="fa-cal-cell is-${state}${isToday ? ' is-today' : ''}">` +
+          `<span class="fa-cal-day-num" aria-hidden="true">${day}</span>${iconHtml}</div></td>`
       );
+    }
+
+    const trailingPads = (7 - (cells.length % 7)) % 7;
+    for (let i = 0; i < trailingPads; i++) {
+      cells.push('<td class="fa-cal-pad" aria-hidden="true"></td>');
+    }
+
+    const rowsHtml = [];
+    for (let i = 0; i < cells.length; i += 7) {
+      rowsHtml.push(`<tr>${cells.slice(i, i + 7).join('')}</tr>`);
     }
 
     const hasMonthActivity = playedCount > 0 || frozenCount > 0 || repairedCount > 0;
@@ -15436,8 +15447,10 @@
       `<span class="fa-cal-sum-item is-repaired">${repairedCount} ${escapeStatsHtml(statusLabels.repaired)}</span>` +
       `</div></div>` +
       `<div class="fa-cal-grid-wrap">` +
-      `<div class="fa-cal-weekdays">${weekdaysHtml}</div>` +
-      `<div class="fa-cal-grid" id="stats-cal-grid" role="grid" aria-labelledby="stats-cal-month-title">${cells.join('')}</div>` +
+      `<table class="fa-cal-table" id="stats-cal-grid" aria-labelledby="stats-cal-month-title">` +
+      `<thead><tr>${weekdaysHtml}</tr></thead>` +
+      `<tbody>${rowsHtml.join('')}</tbody>` +
+      `</table>` +
       emptyHtml +
       `</div>` +
       `<div class="fa-cal-legend" aria-label="${escapeStatsHtml(statsT('stats_cal_aria', 'Monthly Streak Calendar'))}">` +
