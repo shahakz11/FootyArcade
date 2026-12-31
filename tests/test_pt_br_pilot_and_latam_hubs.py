@@ -108,7 +108,7 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
                 "/es/guias/trivia-futbol-2-jugadores/",
                 "/pt/guias/trivia-futebol-2-jogadores/",
             ),
-            ("/play/pass-and-play/", "/es/jugar/pasa-y-juega/", "/pt/jogar/pasa-e-joga/"),
+            ("/play/pass-and-play/", "/es/jugar/pasa-y-juega/", "/pt/jogar/passa-e-joga/"),
             ("/play/online-challenge/", "/es/jugar/reto-online/", "/pt/jogar/desafio-online/"),
             ("/play/practice/", "/es/jugar/practica/", "/pt/jogar/pratica/"),
             ("/answers/", "/es/respuestas/", "/pt/respostas/"),
@@ -1181,6 +1181,70 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
         self.assertEqual(
             broken_links, [], f"Broken internal links in pt/marketing.html: {broken_links}"
         )
+
+    def test_firebase_pt_jogar_and_world_cup_301_redirects(self):
+        firebase_cfg = json.loads((REPO_ROOT / "firebase.json").read_text(encoding="utf-8"))
+        redirects = firebase_cfg.get("hosting", {}).get("redirects", [])
+        redirect_map = {
+            r["source"]: (r["destination"], r["type"]) for r in redirects if "source" in r
+        }
+
+        expected_redirects = {
+            "/pt/jogar": "/pt/jogar/passa-e-joga/",
+            "/pt/jogar/": "/pt/jogar/passa-e-joga/",
+            "/pt/jogar/pasa-e-joga": "/pt/jogar/passa-e-joga/",
+            "/pt/jogar/pasa-e-joga/": "/pt/jogar/passa-e-joga/",
+            "/pt/ligas/world-cup": "/pt/ligas/copa-do-mundo/",
+            "/pt/ligas/world-cup/": "/pt/ligas/copa-do-mundo/",
+        }
+        pt_world_cup_modes = (
+            "artilheiros",
+            "cadeia-de-jogadores",
+            "companheiros",
+            "destino-da-transferencia",
+            "escalacao",
+            "isso-e-aquilo",
+            "jogou-com",
+            "mais-ou-menos",
+            "passaporte-fc",
+            "qualquer-um-menos",
+            "top-transferencias",
+        )
+        for mode in pt_world_cup_modes:
+            dest = f"/pt/ligas/copa-do-mundo/{mode}/"
+            expected_redirects[f"/pt/ligas/world-cup/{mode}"] = dest
+            expected_redirects[f"/pt/ligas/world-cup/{mode}/"] = dest
+
+        for src, expected_dest in expected_redirects.items():
+            self.assertIn(src, redirect_map, f"Missing firebase.json redirect for {src}")
+            actual_dest, status_code = redirect_map[src]
+            self.assertEqual(actual_dest, expected_dest, f"Wrong destination for {src}")
+            self.assertEqual(status_code, 301, f"Expected HTTP 301 redirect for {src}")
+
+        self.assertFalse(
+            (REPO_ROOT / "pt" / "jogar" / "pasa-e-joga").exists(),
+            "Legacy pt/jogar/pasa-e-joga directory should not exist",
+        )
+        self.assertTrue(
+            (REPO_ROOT / "pt" / "jogar" / "passa-e-joga" / "index.html").is_file(),
+            "Canonical pt/jogar/passa-e-joga/index.html must exist",
+        )
+
+    def test_pt_top_scorers_clube_table_header_and_en_es_parity(self):
+        pt_game_pages = sorted((REPO_ROOT / "pt" / "games").glob("top_scorers*.html"))
+        pt_league_pages = sorted((REPO_ROOT / "pt" / "ligas").glob("*/artilheiros/index.html"))
+        self.assertEqual(len(pt_game_pages), 8, "Expected 8 pt/games/top_scorers*.html pages")
+        self.assertEqual(
+            len(pt_league_pages), 8, "Expected 8 pt/ligas/*/artilheiros/index.html pages"
+        )
+        for page in pt_game_pages + pt_league_pages:
+            html_text = page.read_text(encoding="utf-8")
+            self.assertIn(">Clube</th>", html_text, f"{page} missing localized Clube header")
+            self.assertNotIn(">Club</th>", html_text, f"{page} leaked English Club header")
+
+        for rel in ("games/top_scorers.html", "es/games/top_scorers.html"):
+            html_text = (REPO_ROOT / rel).read_text(encoding="utf-8")
+            self.assertIn(">Club</th>", html_text, f"{rel} should keep Club header")
 
 
 if __name__ == "__main__":

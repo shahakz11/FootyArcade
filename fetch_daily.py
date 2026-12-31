@@ -122,7 +122,7 @@ ES_OUTPUT_DIR = os.path.join("es", "games")
 PT_OUTPUT_DIR = os.path.join("pt", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "208"
+ASSET_VERSION = "209"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1
@@ -4513,7 +4513,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         "guides/transfer-trivia-fact-check/": "pt/guias/verificacao-dados-transferencias/",
         "guides/daily-football-trivia-alternatives/": "pt/guias/alternativas-trivia-futebol-diaria/",
         "guides/2-player-football-trivia/": "pt/guias/trivia-futebol-2-jogadores/",
-        "play/pass-and-play/": "pt/jogar/pasa-e-joga/",
+        "play/pass-and-play/": "pt/jogar/passa-e-joga/",
         "play/online-challenge/": "pt/jogar/desafio-online/",
         "play/practice/": "pt/jogar/pratica/",
         "nations/": "pt/selecoes/",

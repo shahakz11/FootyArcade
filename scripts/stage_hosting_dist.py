@@ -2091,7 +2091,7 @@ def _verify_pt_pilot_and_latam_hubs(
             "/es/guias/trivia-futbol-2-jugadores/",
             "/pt/guias/trivia-futebol-2-jogadores/",
         ),
-        ("/play/pass-and-play/", "/es/jugar/pasa-y-juega/", "/pt/jogar/pasa-e-joga/"),
+        ("/play/pass-and-play/", "/es/jugar/pasa-y-juega/", "/pt/jogar/passa-e-joga/"),
         ("/play/online-challenge/", "/es/jugar/reto-online/", "/pt/jogar/desafio-online/"),
         ("/play/practice/", "/es/jugar/practica/", "/pt/jogar/pratica/"),
     ]
