@@ -501,20 +501,16 @@ export function FootyStorage(gameId, opts) {
     const streakHooks = runtimeState._st?.h,
       resolvedOutcome = outcome || (won ? 'win' : 'loss'),
       isDaily = !isPersistentPack && !archiveMode,
-      isRepair =
-        !isPersistentPack &&
-        archiveMode &&
-        Boolean(streakHooks?.y?.(gameId, puzzleNum, today, extra)),
+      isArchive = !isPersistentPack && archiveMode,
+      isRepair = isArchive && Boolean(streakHooks?.y?.(gameId, puzzleNum, today, extra)),
+      makeMilestoneOpts = (record, arcadeStreak, repairedYesterday) => ({
+        preSaveRecord: { gameId: scopedGameId, record, arcadeStreak },
+        repairedYesterday,
+      }),
+      isMilestoneRepair = (u) => u?.repaired && !u.alreadyCounted && u.current >= 3,
       preSaveMilestoneOpts =
         isDaily || isRepair
-          ? {
-              preSaveRecord: {
-                gameId: scopedGameId,
-                record: cloneMain(d),
-                arcadeStreak: streakHooks?.g?.() || null,
-              },
-              repairedYesterday: isRepair,
-            }
+          ? makeMilestoneOpts(cloneMain(d), streakHooks?.g?.() || null, isRepair)
           : null;
 
     let arcadeStreakUpdate = null;
@@ -560,8 +556,7 @@ export function FootyStorage(gameId, opts) {
         ? { ...extra, guessHistory: extra.guessHistory.slice(-40) }
         : extra
       : null;
-    const preSaveFallback =
-      !isPersistentPack && archiveMode && !streakHooks?.y ? cloneMain(d) : null;
+    const preSaveFallback = isArchive && !streakHooks?.y ? cloneMain(d) : null;
     d.history[histKey] = sanitizedExtra ? { ...sanitizedExtra, ...base } : base;
     save(d);
     if (isRepair) arcadeStreakUpdate = streakHooks?.r?.(today) || null;
@@ -569,28 +564,15 @@ export function FootyStorage(gameId, opts) {
       loadStreakCore().then((m) => {
         if (!m?.isYesterdayArchivePlay?.(gameId, puzzleNum, today, extra)) return;
         const preArcade = m.getArcadeStreakState?.() || null;
-        const upd = m.recordYesterdayRepair?.(today);
-        if (upd?.repaired && !upd.alreadyCounted && upd.current >= 3) {
+        if (isMilestoneRepair(m.recordYesterdayRepair?.(today))) {
           runMilestoneHook((mh) =>
-            mh.e?.(recordDate, {
-              preSaveRecord: {
-                gameId: scopedGameId,
-                record: preSaveFallback,
-                arcadeStreak: preArcade,
-              },
-              repairedYesterday: true,
-            })
+            mh.e?.(recordDate, makeMilestoneOpts(preSaveFallback, preArcade, true))
           );
         }
       });
     }
     const result = withActiveStreak(arcadeStreakUpdate?.repaired ? load() : d);
-    if (
-      isDaily ||
-      (arcadeStreakUpdate?.repaired &&
-        !arcadeStreakUpdate.alreadyCounted &&
-        arcadeStreakUpdate.current >= 3)
-    ) {
+    if (isDaily || isMilestoneRepair(arcadeStreakUpdate)) {
       const u = runMilestoneHook((m) => m.e?.(recordDate, preSaveMilestoneOpts));
       if (u?.length) result.newlyUnlockedMilestones = u;
     }
