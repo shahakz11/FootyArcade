@@ -3185,7 +3185,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
         def norm_rgb_var(val: str):
             return tuple(int(round(float(x))) for x in re.findall(r"[\d.]+", val)[:3])
 
-        # 1. Dark High Contrast Mode: --fa-accent-rgb switches to orange (245, 121, 58) on all audited routes
+        # 1. Dark High Contrast Mode: --fa-accent-rgb switches to orange (253, 186, 116) on all audited routes
         for route in (
             "/index.html",
             "/games/more_or_less.html",
@@ -3222,13 +3222,13 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                 )
                 self.assertEqual(
                     norm_rgb_var(vars_state["accent"]),
-                    (245, 121, 58),
-                    f"{route}: dark HC --fa-accent-rgb must be (245, 121, 58), got {vars_state['accent']}",
+                    (253, 186, 116),
+                    f"{route}: dark HC --fa-accent-rgb must be (253, 186, 116), got {vars_state['accent']}",
                 )
                 self.assertEqual(
                     norm_rgb_var(vars_state["correct"]),
-                    (245, 121, 58),
-                    f"{route}: dark HC --fa-correct-rgb must be (245, 121, 58), got {vars_state['correct']}",
+                    (253, 186, 116),
+                    f"{route}: dark HC --fa-correct-rgb must be (253, 186, 116), got {vars_state['correct']}",
                 )
                 self.assertEqual(
                     norm_rgb_var(vars_state["error"]),
@@ -3241,7 +3241,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
 
         # 2. More or Less controls, lives, outcome badges, and onboarding chips in dark & light HC
         for theme, expected_pos, expected_neg, surface_rgb in (
-            ("dark", (245, 121, 58), (56, 189, 248), (19, 19, 19)),
+            ("dark", (253, 186, 116), (56, 189, 248), (19, 19, 19)),
             ("light", (194, 65, 12), (3, 105, 161), (255, 255, 255)),
         ):
             ctx = self._new_context(
@@ -3351,6 +3351,117 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                 guard.assert_no_errors(f"/games/more_or_less.html ({theme} HC)")
             finally:
                 ctx.close()
+
+    def test_dark_high_contrast_accent_palette_and_core_routes_axe(self):
+        """WCAG 2.2 SC 1.4.3: All 12 Dark HC --fa-accent-<color> tokens meet >= 4.5:1 on #1e293b & #334155 and all 15 core routes pass axe color-contrast."""
+        browser, port = self._require_browser()
+        axe_path = self._require_axe_path()
+
+        with open(os.path.join(PROJECT_ROOT, "games.json"), encoding="utf-8") as fh:
+            games = json.load(fh)
+        game_routes = ["/" + g["link"].lstrip("/") for g in games]
+        core_routes = ["/", "/es/", "/pt/"] + game_routes
+        htp_init = "".join(
+            f"localStorage.setItem('{g['storageKey']}_htp_seen', '1');"
+            for g in games
+            if g.get("storageKey")
+        )
+
+        accent_colors = (
+            "cyan",
+            "green",
+            "amber",
+            "lime",
+            "fuchsia",
+            "sky",
+            "orange",
+            "emerald",
+            "purple",
+            "pink",
+            "teal",
+            "rose",
+        )
+        surface_card = hex_to_rgb("#1e293b")
+        surface_high = hex_to_rgb("#334155")
+
+        ctx = self._new_context(
+            browser,
+            viewport={"width": 1280, "height": 800},
+            service_workers="block",
+        )
+        try:
+            ctx.add_init_script(
+                "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                "localStorage.setItem('footy_consent', 'accepted');"
+                "localStorage.setItem('footy_v2_display_prefs', JSON.stringify({theme: 'dark', contrast: 'high'}));"
+                + htp_init
+            )
+            page, guard = self._open_guarded_page(ctx)
+
+            # 1. Verify all 12 --fa-accent-<color> tokens against #1e293b and #334155
+            page.goto(f"http://127.0.0.1:{port}/", wait_until="networkidle")
+            page.wait_for_timeout(150)
+            token_values = page.evaluate(
+                """(colors) => {
+                    const cs = getComputedStyle(document.documentElement);
+                    const out = {};
+                    for (const c of colors) {
+                        out[c] = cs.getPropertyValue(`--fa-accent-${c}`).trim();
+                    }
+                    return out;
+                }""",
+                list(accent_colors),
+            )
+            for color_name in accent_colors:
+                raw_hex = token_values.get(color_name, "")
+                self.assertTrue(
+                    raw_hex.startswith("#"),
+                    f"Dark HC --fa-accent-{color_name} must resolve to a hex color, got {raw_hex!r}",
+                )
+                fg_rgb = hex_to_rgb(raw_hex)
+                for surface_name, bg_rgb in (("#1e293b", surface_card), ("#334155", surface_high)):
+                    ratio = contrast_ratio(fg_rgb, bg_rgb)
+                    self.assertGreaterEqual(
+                        ratio,
+                        4.5,
+                        f"Dark HC --fa-accent-{color_name} ({raw_hex}) on {surface_name} "
+                        f"contrast {ratio:.2f}:1 < 4.5:1",
+                    )
+
+            # 2. Verify zero axe-core color-contrast violations across /, /es/, /pt/, and all 12 daily games
+            for route in core_routes:
+                guard.clear()
+                page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
+                page.wait_for_timeout(200)
+                page.evaluate(
+                    """() => {
+                        const modal = document.getElementById('how-to-play-modal');
+                        if (modal && !modal.classList.contains('hidden')) {
+                            const btn =
+                                document.getElementById('close-how-to-play-btn') ||
+                                document.getElementById('close-how-to-play-btn2') ||
+                                modal.querySelector('button');
+                            if (btn) btn.click();
+                        }
+                    }"""
+                )
+                page.add_script_tag(path=axe_path)
+                violations = page.evaluate(
+                    """async () => {
+                        const res = await axe.run(document, {
+                            runOnly: { type: 'rule', values: ['color-contrast'] }
+                        });
+                        return res.violations;
+                    }"""
+                )
+                self.assertEqual(
+                    len(violations),
+                    0,
+                    f"Dark HC axe color-contrast violations on {route}: {json.dumps(violations, indent=2)}",
+                )
+                guard.assert_no_errors(f"dark HC {route}")
+        finally:
+            ctx.close()
 
     def test_var_feedback_and_ios_pwa_overlays_contrast(self):
         """WCAG 2.2 SC 1.4.3, SC 1.4.11 & Failure F24: VAR modal states, transient feedback card, and iOS PWA sheet pass axe color-contrast and >=3:1 icon contrast across all 4 display modes."""

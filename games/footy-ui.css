@@ -635,24 +635,24 @@
 }
 :root[data-theme=dark][data-contrast=high] {
   --fa-accent-rgb:
-    245,
-    121,
-    58 !important;
+    253,
+    186,
+    116 !important;
   --fa-accent-glow: rgba(245, 121, 58, 0.28) !important;
   --fa-text-glow-color: rgba(245, 121, 58, 0.45) !important;
   --fa-correct-rgb:
-    245,
-    121,
-    58;
-  --fa-correct-hex: #f5793a;
+    253,
+    186,
+    116;
+  --fa-correct-hex: #fdba74;
   --fa-positive-rgb:
-    245,
-    121,
-    58;
+    253,
+    186,
+    116;
   --fa-positive-border-rgb:
-    245,
-    121,
-    58;
+    253,
+    186,
+    116;
   --fa-positive-text: #ffcfb3;
   --fa-negative-rgb:
     56,
