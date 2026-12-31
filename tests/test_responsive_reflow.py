@@ -474,6 +474,7 @@ class TestResponsiveReflow(unittest.TestCase):
                 browser = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-gpu"])
                 try:
                     routes = [
+                        "/games/club_connect.html",
                         "/games/linem_up.html",
                         "/es/games/linem_up.html",
                         "/games/more_or_less.html",
@@ -508,13 +509,14 @@ class TestResponsiveReflow(unittest.TestCase):
                             )
                         )
                         ctx = browser.new_context(
-                            viewport={"width": 320, "height": 640},
+                            viewport={"width": 320, "height": 667},
                             service_workers="block",
                         )
                         try:
                             install_external_route_blocker(ctx)
                             ctx.add_init_script(
                                 "localStorage.setItem('playmaker_cookie_consent', 'accepted');"
+                                "localStorage.setItem('footy_v2_club_connect_htp_seen', '1');"
                                 "localStorage.setItem('footy_v2_linem_up_htp_seen', '1');"
                                 "localStorage.setItem('footy_v2_player_chain_htp_seen', '1');"
                                 "localStorage.setItem('footy_v2_more_or_less_htp_seen', '1');"
@@ -551,10 +553,23 @@ class TestResponsiveReflow(unittest.TestCase):
 
                             menu_items = []
                             esc_restored = False
+                            menu_dom_info = None
+                            shift_tab_restored = False
+                            tab_exit_info = None
                             if not is_more_or_less:
                                 btn = page.locator("#fa-lives-actions-btn")
                                 btn.click()
                                 page.wait_for_selector("#fa-lives-actions-menu:not(.hidden)")
+                                menu_dom_info = page.evaluate(
+                                    """() => {
+                                        const btn = document.getElementById('fa-lives-actions-btn');
+                                        const menu = document.getElementById('fa-lives-actions-menu');
+                                        return {
+                                            parentId: menu?.parentElement?.id || '',
+                                            immediatelyAfterBtn: btn?.nextElementSibling === menu,
+                                        };
+                                    }"""
+                                )
                                 menu_items = page.evaluate(
                                     """() => Array.from(document.querySelectorAll('#fa-lives-actions-menu [role="menuitem"]')).map((el) => {
                                         const r = el.getBoundingClientRect();
@@ -570,6 +585,42 @@ class TestResponsiveReflow(unittest.TestCase):
                                 page.keyboard.press("Escape")
                                 esc_restored = page.evaluate(
                                     """() => document.activeElement?.id === 'fa-lives-actions-btn' && document.getElementById('fa-lives-actions-btn')?.getAttribute('aria-expanded') === 'false'"""
+                                )
+
+                                # Shift+Tab from first menuitem closes menu and restores focus to trigger
+                                btn.click()
+                                page.wait_for_selector("#fa-lives-actions-menu:not(.hidden)")
+                                page.keyboard.press("Shift+Tab")
+                                shift_tab_restored = page.evaluate(
+                                    """() => {
+                                        const menu = document.getElementById('fa-lives-actions-menu');
+                                        const trigger = document.getElementById('fa-lives-actions-btn');
+                                        return Boolean(
+                                            menu?.classList.contains('hidden') &&
+                                            trigger?.getAttribute('aria-expanded') === 'false' &&
+                                            document.activeElement === trigger
+                                        );
+                                    }"""
+                                )
+
+                                # Tab past last menuitem closes menu and focuses a control in <main> (not BODY)
+                                btn.click()
+                                page.wait_for_selector("#fa-lives-actions-menu:not(.hidden)")
+                                for _ in range(len(menu_items)):
+                                    page.keyboard.press("Tab")
+                                tab_exit_info = page.evaluate(
+                                    """() => {
+                                        const menu = document.getElementById('fa-lives-actions-menu');
+                                        const trigger = document.getElementById('fa-lives-actions-btn');
+                                        const active = document.activeElement;
+                                        return {
+                                            menuHidden: Boolean(menu?.classList.contains('hidden')),
+                                            ariaExpanded: trigger?.getAttribute('aria-expanded'),
+                                            activeTag: active?.tagName || '',
+                                            activeId: active?.id || '',
+                                            inMain: Boolean(active?.closest?.('main')),
+                                        };
+                                    }"""
                                 )
 
                             guard.assert_no_errors(route)
@@ -605,6 +656,37 @@ class TestResponsiveReflow(unittest.TestCase):
                             self.assertTrue(
                                 esc_restored,
                                 f"{route} Escape did not close #fa-lives-actions-menu and restore focus to #fa-lives-actions-btn",
+                            )
+                            self.assertEqual(
+                                menu_dom_info["parentId"],
+                                "fa-lives-bar",
+                                f"{route} #fa-lives-actions-menu must mount inside #fa-lives-bar (got {menu_dom_info})",
+                            )
+                            self.assertTrue(
+                                menu_dom_info["immediatelyAfterBtn"],
+                                f"{route} #fa-lives-actions-menu must immediately follow #fa-lives-actions-btn",
+                            )
+                            self.assertTrue(
+                                shift_tab_restored,
+                                f"{route} Shift+Tab from first menuitem did not close #fa-lives-actions-menu and restore focus to #fa-lives-actions-btn",
+                            )
+                            self.assertTrue(
+                                tab_exit_info["menuHidden"],
+                                f"{route} Tab past last menuitem did not close #fa-lives-actions-menu ({tab_exit_info})",
+                            )
+                            self.assertEqual(
+                                tab_exit_info["ariaExpanded"],
+                                "false",
+                                f"{route} Tab past last menuitem did not reset aria-expanded ({tab_exit_info})",
+                            )
+                            self.assertNotEqual(
+                                tab_exit_info["activeTag"],
+                                "BODY",
+                                f"{route} Tab past last menuitem dropped focus to BODY ({tab_exit_info})",
+                            )
+                            self.assertTrue(
+                                tab_exit_info["inMain"],
+                                f"{route} Tab past last menuitem did not focus a control inside <main> ({tab_exit_info})",
                             )
                         for cid in expected_control_ids:
                             self.assertIn(

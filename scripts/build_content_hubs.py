@@ -4923,7 +4923,7 @@ def render_how_to_play_guide(games, lang, date_modified=None):
             f"Para jugar a Playmaker elige cualquiera de los {mode_count} modos diarios, escribe nombres de "
             "futbolistas o clubes en el buscador con autocompletado y resuelve el tablero antes de "
             f"quedarte sin vidas ({club_connect_lives} vidas en Conexión de Clubes, {top_scorers_lives} en Máximos Goleadores, "
-            f"5 en los {five_life_count} modos estándar y {teammates_lives_lbl.lower()} en {teammates_name}). "
+            f"5 en los modos de 5 vidas y {teammates_lives_lbl.lower()} en {teammates_name}). "
             "Todos los juegos son gratuitos, sin registro, se reinician a las 00:00 "
             f"UTC e incluyen archivo de 7 días, además de apelación Revisar VAR en los {len(var_modes)} modos con VAR activo."
         )
@@ -4940,7 +4940,7 @@ def render_how_to_play_guide(games, lang, date_modified=None):
         faqs = [
             (
                 "¿Cuántas vidas tengo en cada modo de Playmaker?",
-                f"Dispones de {top_scorers_lives} vidas en Máximos Goleadores, {club_connect_lives} vidas en Conexión de Clubes, 5 vidas en {five_life_count} modos diarios ({five_life_list}), y {teammates_lives_lbl.lower()} en {teammates_name}.",
+                f"Dispones de {top_scorers_lives} vidas en Máximos Goleadores, {club_connect_lives} vidas en Conexión de Clubes, 5 vidas en los modos de 5 vidas ({five_life_list}), y {teammates_lives_lbl.lower()} en {teammates_name}.",
             ),
             (
                 "¿Cómo funciona la apelación al VAR en Playmaker?",
@@ -4974,7 +4974,7 @@ def render_how_to_play_guide(games, lang, date_modified=None):
         direct_answer = (
             f"Pick any of Playmaker's {mode_count} daily football and soccer trivia modes, type player or club "
             "names into the autocomplete search box, and solve the board before your lives run out "
-            f"({club_connect_lives} lives in Club Connect, {top_scorers_lives} lives in Top Scorers, 5 lives across {five_life_count} modes, "
+            f"({club_connect_lives} lives in Club Connect, {top_scorers_lives} lives in Top Scorers, 5 lives across the {five_life_count} standard modes, "
             f"plus {teammates_lives_lbl.lower()} in {teammates_name}). "
             "Every puzzle is free with zero sign-up, resets at 00:00 UTC, and includes a 7-day archive, "
             f"plus real-time Check VAR appeals across all {len(var_modes)} VAR-enabled modes."
@@ -4993,7 +4993,7 @@ def render_how_to_play_guide(games, lang, date_modified=None):
         faqs = [
             (
                 "How many lives do you get in each Playmaker mode?",
-                f"You get {top_scorers_lives} lives in Top Scorers, {club_connect_lives} lives in Club Connect, 5 lives in {five_life_count} daily modes ({five_life_list}), and {teammates_lives_lbl.lower()} in {teammates_name}.",
+                f"You get {top_scorers_lives} lives in Top Scorers, {club_connect_lives} lives in Club Connect, 5 lives in the {five_life_count} five-life modes ({five_life_list}), and {teammates_lives_lbl.lower()} in {teammates_name}.",
             ),
             (
                 "How does the VAR appeal system work?",

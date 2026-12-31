@@ -569,9 +569,9 @@ def compute_canonical_sitemap_counts(games, root_dir=None, build_date=None):
     play_modifier_urls = len(LLMS_FULL_PLAY_MODIFIER_HUBS) * 2
     guide_trivia_answers_urls = len(LLMS_FULL_GUIDES) * 2
     latam_hub_en_es_urls = 4  # Brasileirao & Copa Libertadores EN + ES
-    # PT-BR home (1) + 12 daily games + 8 League Mode hubs + 2 LatAm hubs + 7 Lusophone entity hubs
+    # PT-BR home (1) + live daily games + 8 League Mode hubs + 2 LatAm hubs + 7 Lusophone entity hubs
     # + /pt/ligas/, /pt/clubes/, /pt/selecoes/ (3) + 3 /pt/jogar/ hubs + 6 /pt/guias/ pages + 1 /pt/respostas/ hub + 95 flagship league-mode pages
-    pt_pilot_urls = 30 + 3 + 3 + 6 + 1 + len(CURATED_LEAGUE_MODE_ROUTES)
+    pt_pilot_urls = 18 + len(live_games) + 3 + 3 + 6 + 1 + len(CURATED_LEAGUE_MODE_ROUTES)
     core_urls = (
         home_urls
         + live_game_urls
@@ -2003,7 +2003,7 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
             f"- **Guias PT-BR:** {SITE_URL}/pt/guias/ | {SITE_URL}/pt/guias/jogos-wordle-futebol/ | {SITE_URL}/pt/guias/como-jogar/ | {SITE_URL}/pt/guias/verificacao-dados-transferencias/ | {SITE_URL}/pt/guias/alternativas-trivia-futebol-diaria/ | {SITE_URL}/pt/guias/trivia-futebol-2-jogadores/",
             f"- **Respostas de Ontem & Arquivo PT-BR:** {SITE_URL}/pt/respostas/",
             f"- **Seleções & Clubes Lusófonos (PT-BR):** {SITE_URL}/pt/clubes/ | {SITE_URL}/pt/selecoes/ | {SITE_URL}/pt/selecoes/brasil/ | {SITE_URL}/pt/selecoes/portugal/ | {SITE_URL}/pt/clubes/flamengo/ | {SITE_URL}/pt/clubes/palmeiras/ | {SITE_URL}/pt/clubes/benfica/ | {SITE_URL}/pt/clubes/porto/ | {SITE_URL}/pt/clubes/sporting-cp/",
-            f"- **12 Modos Diários PT-BR:** {SITE_URL}/pt/games/top_transfers.html | {SITE_URL}/pt/games/transfer_destination.html | {SITE_URL}/pt/games/top_scorers.html | {SITE_URL}/pt/games/club_connect.html | {SITE_URL}/pt/games/player_chain.html | {SITE_URL}/pt/games/played_with.html | {SITE_URL}/pt/games/passport_fc.html | {SITE_URL}/pt/games/this_and_that.html | {SITE_URL}/pt/games/anyone_but.html | {SITE_URL}/pt/games/linem_up.html | {SITE_URL}/pt/games/teammates.html | {SITE_URL}/pt/games/more_or_less.html",
+            f"- **{len(live_games)} Modos Diários PT-BR:** {' | '.join(f'{SITE_URL}/pt/games/{g["id"]}.html' for g in live_games)}",
             f"- **95 Pacotes Jogáveis Liga × Modo PT-BR:** {pt_league_mode_urls_str}",
             f"- **Suporte, Imprensa & Páginas Legais PT-BR:** {SITE_URL}/pt/about.html | {SITE_URL}/pt/contact.html | {SITE_URL}/pt/marketing.html | {SITE_URL}/pt/report-bug.html | {SITE_URL}/pt/privacy.html | {SITE_URL}/pt/terms.html",
             f"- **Cobertura de Dados Verificados:** Registros verificados do Transfermarkt até {freshness_pt} (Brasileirão Série A `BRA1`, Copa Libertadores `CLI`, clubes lusófonos e seleções Brasil/Portugal).",
@@ -2529,6 +2529,21 @@ def load_seo_metadata(root_dir=None, path=None, strict=False):
     return data
 
 
+def render_scrollable_table_wrapper(table_html, heading_id, extra_classes="", indent="    "):
+    """Wrap a data table in a keyboard-focusable accessible scroll region (WCAG 2.2 SC 2.1.1 / SC 2.4.7)."""
+    classes = "overflow-x-auto fa-scroll-region"
+    extra = str(extra_classes or "").strip()
+    if extra:
+        classes = f"{classes} {extra}"
+    escaped_classes = html_lib.escape(classes, quote=True)
+    escaped_id = html_lib.escape(str(heading_id), quote=True)
+    return (
+        f'{indent}<div class="{escaped_classes}" tabindex="0" role="region" aria-labelledby="{escaped_id}">\n'
+        f"{table_html}\n"
+        f"{indent}</div>"
+    )
+
+
 def render_game_quick_facts_table(game_cfg, lang="en", indent="            "):
     """
     Renders a static semantic 5-row quick-facts <table> grounded in games.json
@@ -2598,19 +2613,24 @@ def render_game_quick_facts_table(game_cfg, lang="en", indent="            "):
             ]
         )
 
+    table_html = "\n".join(
+        [
+            '        <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">',
+            '            <tbody class="divide-y divide-white/5">',
+            *row_lines,
+            "            </tbody>",
+            "        </table>",
+        ]
+    )
     raw = "\n".join(
         [
             '<section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">',
             '    <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">',
             f"        {_escape_text(heading)}",
             "    </h2>",
-            '    <div class="overflow-x-auto fa-scroll-region" tabindex="0" role="region" aria-labelledby="quick-facts-heading">',
-            '        <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">',
-            '            <tbody class="divide-y divide-white/5">',
-            *row_lines,
-            "            </tbody>",
-            "        </table>",
-            "    </div>",
+            render_scrollable_table_wrapper(
+                table_html, heading_id="quick-facts-heading", indent="    "
+            ),
             "</section>",
         ]
     )
@@ -3102,11 +3122,8 @@ def render_homepage_overview_table(games, lang="en", indent="        "):
             ]
         )
 
-    raw = "\n".join(
+    table_html = "\n".join(
         [
-            '<section class="space-y-4 min-w-0 max-w-full">',
-            f'    <h2 id="game-modes-overview-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_escape_text(heading)}</h2>',
-            '    <div class="glass-card rounded-2xl p-3 sm:p-6 overflow-x-auto max-w-full min-w-0">',
             '        <table aria-labelledby="game-modes-overview-heading" class="w-full text-left text-[11px] sm:text-sm font-mono text-on-surface-variant">',
             "            <thead>",
             '                <tr class="border-b border-white/10 text-on-background uppercase text-[10px] sm:text-[11px] tracking-wider">',
@@ -3120,7 +3137,18 @@ def render_homepage_overview_table(games, lang="en", indent="        "):
             *rows,
             "            </tbody>",
             "        </table>",
-            "    </div>",
+        ]
+    )
+    raw = "\n".join(
+        [
+            '<section class="space-y-4 min-w-0 max-w-full">',
+            f'    <h2 id="game-modes-overview-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_escape_text(heading)}</h2>',
+            render_scrollable_table_wrapper(
+                table_html,
+                heading_id="game-modes-overview-heading",
+                extra_classes="glass-card rounded-2xl p-3 sm:p-6 max-w-full min-w-0",
+                indent="    ",
+            ),
             "</section>",
         ]
     )
@@ -3354,6 +3382,21 @@ MODE_STRATEGY_GUIDE_REGISTRY = (
             ),
         },
     ),
+    (
+        "career_flight",
+        {
+            "en": (
+                "/guides/how-to-play/",
+                "Career Flight Guide",
+                "Career Flight Strategy Guide",
+            ),
+            "es": (
+                "/es/guias/como-jugar/",
+                "Guía Vuelo de Carrera",
+                "Guía de Estrategia Vuelo de Carrera",
+            ),
+        },
+    ),
 )
 
 MODE_STRATEGY_GUIDES = {
@@ -3395,7 +3438,14 @@ def get_footer_guide_links(lang="en"):
     mode_links = [
         (locales[lang_key][0], locales[lang_key][1]) for _, locales in MODE_STRATEGY_GUIDE_REGISTRY
     ]
-    return prefix + mode_links + suffix
+    seen_hrefs = set()
+    deduped = []
+    for href, label in prefix + mode_links + suffix:
+        if href in seen_hrefs:
+            continue
+        seen_hrefs.add(href)
+        deduped.append((href, label))
+    return deduped
 
 
 FOOTER_HUB_LINKS = {

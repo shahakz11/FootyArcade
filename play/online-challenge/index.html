@@ -82,7 +82,7 @@
             "Playmaker Soccer Trivia"
           ],
           "url": "https://playmaker.best/",
-          "description": "Independent free daily football trivia arcade with 12 browser game modes in English, Spanish, and Portuguese; fresh daily puzzles reset at 00:00 UTC, grounded in verified Transfermarkt records through June 2026.",
+          "description": "Independent free daily football trivia arcade with 13 browser game modes in English, Spanish, and Portuguese; fresh daily puzzles reset at 00:00 UTC, grounded in verified Transfermarkt records through June 2026.",
           "logo": {
             "@type": "ImageObject",
             "url": "https://playmaker.best/assets/logo.png",
@@ -164,7 +164,7 @@
           "@type": "ItemList",
           "@id": "https://playmaker.best/play/online-challenge/#itemlist",
           "name": "Online Football Trivia Challenge With Friends",
-          "numberOfItems": 12,
+          "numberOfItems": 13,
           "itemListElement": [
             {
               "@type": "ListItem",
@@ -237,6 +237,12 @@
               "position": 12,
               "name": "More or Less",
               "url": "https://playmaker.best/games/more_or_less.html?mode=open-challenge"
+            },
+            {
+              "@type": "ListItem",
+              "position": 13,
+              "name": "Career Flight",
+              "url": "https://playmaker.best/games/career_flight.html?mode=open-challenge"
             }
           ]
         },
@@ -335,7 +341,7 @@
                 <a href="/play/pass-and-play/" class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl border font-title text-xs sm:text-sm font-bold transition-all bg-white/5 text-on-surface-variant border-white/10 hover:border-white/25 hover:text-on-background">Local Pass &amp; Play</a>
                 <button type="button" id="fa-hub-tab-live" data-hub-tab="live" aria-pressed="false" class="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl border font-title text-xs sm:text-sm font-bold transition-all cursor-pointer bg-white/5 text-on-surface-variant border-white/10 hover:border-white/25 hover:text-on-background"><span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true"></span><span>Live 1v1 Room</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">LIVE</span></button>
                 <button type="button" id="fa-hub-tab-async" data-hub-tab="default" aria-pressed="true" class="min-h-[44px] px-4 py-2 rounded-xl border font-title text-xs sm:text-sm font-bold transition-all cursor-pointer bg-accent/20 text-accent border-accent/60 shadow-sm">Async Challenge</button>
-                <a href="/play/create/" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl border font-title text-xs sm:text-sm font-bold transition-all bg-white/5 text-on-surface-variant border-white/10 hover:border-accent/50 hover:text-accent">🧩 Create Puzzle</a>
+                <a href="/play/create/" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl border font-title text-xs sm:text-sm font-bold transition-all bg-white/5 text-on-surface-variant border-white/10 hover:border-white/25 hover:text-on-background">🧩 Create Puzzle</a>
             </div>
             <div id="fa-hub-live-join-card" class="glass-card rounded-2xl p-4 sm:p-5 border border-emerald-500/30 flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div class="space-y-1">
@@ -432,7 +438,7 @@
         })();
         </script>
         <section class="space-y-4" aria-labelledby="play-launcher-heading">
-            <h2 id="play-launcher-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">LAUNCH AN ONLINE CHALLENGE LINK INSTANTLY (12 MODES)</h2>
+            <h2 id="play-launcher-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">LAUNCH AN ONLINE CHALLENGE LINK INSTANTLY (13 MODES)</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <a href="/games/top_transfers.html?mode=open-challenge" rel="nofollow" data-play-card="1" data-default-href="/games/top_transfers.html?mode=open-challenge" data-live-href="/games/top_transfers.html?mode=live-1v1" data-default-tag="1V1 SEED" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
                     <div class="space-y-1.5">
@@ -602,6 +608,20 @@
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
+                <a href="/games/career_flight.html?mode=open-challenge" rel="nofollow" data-play-card="1" data-default-href="/games/career_flight.html?mode=open-challenge" data-live-href="/games/career_flight.html?mode=live-1v1" data-default-tag="1V1 SEED" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span data-play-card-tag="1" class="font-mono text-[10px] uppercase tracking-widest fa-accent-green">1V1 SEED</span>
+                            <span class="material-symbols-outlined text-[18px] fa-accent-green group-hover:translate-x-0.5 transition-transform" aria-hidden="true">flight_takeoff</span>
+                        </div>
+                        <h3 class="font-headline text-xl sm:text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">Career Flight</h3>
+                        <p class="text-xs text-on-surface-variant leading-relaxed line-clamp-2">Trace a mystery footballer&#x27;s chronological flight map across cities and countries and guess the hidden player within 5 lives.</p>
+                    </div>
+                    <div class="pt-2 border-t border-white/10 flex items-center justify-between font-mono text-[11px] uppercase tracking-wider text-accent">
+                        <span>PLAY NOW</span>
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
             </div>
         </section>
 
@@ -658,7 +678,7 @@
                             <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Available Modes</td>
                             <td class="py-3 px-4 text-on-surface-variant">12 turn-based modes</td>
                             <td class="py-3 px-4 text-on-surface-variant">12 turn-based modes</td>
-                            <td class="py-3 px-4 text-on-surface-variant">All 12 daily modes</td>
+                            <td class="py-3 px-4 text-on-surface-variant">All 13 daily modes</td>
                             <td class="py-3 pl-4 text-on-surface-variant">95 packs across 8 leagues</td>
                         </tr>
                         <tr class="hover:bg-white/5 transition-colors">

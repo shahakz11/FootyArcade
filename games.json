@@ -2567,7 +2567,7 @@
     "note": "Club coordinates across 290 clubs and 55 countries paired with verified paid permanent senior transfers updated to June 2026.",
     "name_es": "Vuelo de Carrera",
     "name_pt": "Voo de Carreira",
-    "title_es": "Mapa de Vuelos de Fútbol - Vuelo de Carrera | Playmaker",
+    "title_es": "Quiz de Rutas de Fútbol - Vuelo de Carrera | Playmaker",
     "description_es": "Sigue el mapa cronológico de vuelos y traslados de un futbolista misterioso por ciudades y países y adivina quién es con 5 vidas.",
     "link_es": "es/games/career_flight.html",
     "link_pt": "pt/games/career_flight.html",
@@ -2702,11 +2702,12 @@
         "articleBody": "Career Flight is a daily football and soccer geography deduction game by Playmaker where fans identify a hidden star from their chronological transfer flight path. Built on verified stadium coordinates across 290 clubs in 55 countries, each puzzle opens with the mystery footballer's first club move drawn on a lightweight inline SVG map showing city pins, country flags, travel mode, and cumulative kilometers flown or driven. You have 5 lives to guess the player using autocomplete search; each miss unlocks the next chronological leg, and optional season or transfer fee hints help crack tough journeys. Fresh puzzles reset daily at 00:00 UTC with a 7-day archive.",
         "databaseCoverage": "Verified coordinates for 290 football clubs across 55 countries paired with paid permanent senior transfers sourced from Transfermarkt, updated to June 2026.",
         "rulesSummary": "Trace a mystery footballer's chronological flight map and guess their identity within 5 lives.",
-        "rulesFormat": "Chronological SVG flight map with 1 leg revealed per miss, distance odometer, and season/fee hints"
+        "rulesFormat": "Chronological SVG flight map with 1 leg revealed per miss, distance odometer, and season/fee hints",
+        "title": "Football Flight Map Quiz - Career Flight | Playmaker"
       },
       "es": {
         "name": "Vuelo de Carrera",
-        "title": "Mapa de Vuelos de Fútbol - Vuelo de Carrera | Playmaker",
+        "title": "Quiz de Rutas de Fútbol - Vuelo de Carrera | Playmaker",
         "description": "Sigue el mapa cronológico de vuelos y traslados de un futbolista misterioso por ciudades y países y adivina quién es con 5 vidas.",
         "link": "es/games/career_flight.html",
         "note": "Coordenadas verificadas de 290 clubes en 55 países junto a traspasos sénior permanentes actualizados a junio de 2026.",
@@ -2757,7 +2758,46 @@
         "link": "pt/games/career_flight.html",
         "note": "Coordenadas verificadas de 290 clubes em 55 países com transferências definitivas pagas atualizadas até junho de 2026.",
         "freshnessDate": "junho de 2026",
-        "dataSource": "Transfermarkt & Atlas Geográfico de Clubes Playmaker"
+        "dataSource": "Transfermarkt & Atlas Geográfico de Clubes Playmaker",
+        "title": "Mapa de Voos do Futebol - Voo de Carreira | Playmaker",
+        "geoSummary": "Jogo diário de geografia do futebol: acompanhe o mapa cronológico de voos de um craque misterioso e adivinhe quem é em 5 vidas.",
+        "difficultyFormat": "Mapa SVG cronológico de voos com 1 trecho revelado por erro, odômetro de km e dicas de temporada e valor",
+        "howToSteps": [
+          {
+            "name": "Acompanhe o primeiro trecho",
+            "text": "Comece com a primeira transferência do jogador misterioso traçada no mapa-múndi com cidade, bandeira, modo de viagem e distância em km."
+          },
+          {
+            "name": "Adivinhe o jogador misterioso",
+            "text": "Use a busca com preenchimento automático para identificar o craque. Cada erro consome 1 das suas 5 vidas e revela o próximo trecho cronológico."
+          },
+          {
+            "name": "Ative dicas opcionais",
+            "text": "Revele dicas opcionais de Temporada ou Valor a qualquer momento para acertar antes de ficar sem vidas."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "O que é Voo de Carreira?",
+            "answer": "Voo de Carreira é um jogo diário de geografia e carreiras do Playmaker em que você acompanha a rota cronológica de transferências de um jogador misterioso no mapa."
+          },
+          {
+            "question": "Quantas vidas tenho em Voo de Carreira?",
+            "answer": "Você começa com 5 vidas e 1 trecho revelado. Cada palpite errado custa 1 vida e desbloqueia o próximo voo ou trajeto nacional."
+          },
+          {
+            "question": "Como as distâncias são calculadas no Voo de Carreira?",
+            "answer": "As distâncias entre cidades são calculadas em quilômetros via fórmula de Haversine. Transferências internacionais aparecem como arcos de voo e nacionais como trajetos rodoviários."
+          },
+          {
+            "question": "Posso jogar dias anteriores no Voo de Carreira?",
+            "answer": "Sim. Voo de Carreira conta com arquivo de 7 dias para jogar rotas diárias recentes."
+          }
+        ],
+        "articleBody": "Voo de Carreira é um jogo diário de geografia e carreiras do futebol no Playmaker em que você identifica um craque oculto a partir de sua rota cronológica de transferências. Com coordenadas verificadas de 290 clubes em 55 países, cada desafio começa com o primeiro trecho do jogador misterioso traçado em um mapa SVG leve com cidades, bandeiras, meio de transporte e quilômetros acumulados. Você tem 5 vidas para adivinhar o jogador na busca com preenchimento automático; cada erro libera o próximo trecho cronológico e dicas opcionais de temporada ou valor ajudam a resolver rotas difíceis. Novos desafios diários reiniciam às 00:00 UTC com arquivo de 7 dias.",
+        "databaseCoverage": "Coordenadas verificadas de 290 clubes de futebol em 55 países com transferências definitivas pagas do Transfermarkt, atualizadas até junho de 2026.",
+        "rulesSummary": "Acompanhe o mapa cronológico de voos de um craque misterioso e adivinhe quem é em 5 vidas.",
+        "rulesFormat": "Mapa SVG cronológico de voos com 1 trecho revelado por erro, odômetro de km e dicas de temporada e valor"
       }
     }
   }

@@ -2,931 +2,931 @@
   "version": 1,
   "routes": {
     "about.html": {
-      "sha256": "6dee4d21b498124fd8a393158062d282e6073476bb52d91bcf2de3ef459c3346",
+      "sha256": "2adddcad5e789a63383c8a5c4a268d2b45af42a4f0a63626e5ef75f86661eafd",
       "lastmod": "2026-12-31"
     },
     "awards/ballon-dor/index.html": {
-      "sha256": "e4bf65dd0cd18a26f6dec8ece724bf3efe11bc380004dd8d5d8b81241f2e7f0c",
+      "sha256": "9f33b32e5f77ea2602565f94627d13058762aee7b2aea5cc4305d711f3698cdd",
       "lastmod": "2026-12-31"
     },
     "awards/champions-league-winners/index.html": {
-      "sha256": "28be71676adbef2204435c2a5a2ac6ba5dcaabafefc61b4597d45fbfc42bad27",
+      "sha256": "7fc1175d6994b98e3f100666516555dab5c1f89ff07d57ab30d9ca0aca873bc0",
       "lastmod": "2026-12-31"
     },
     "awards/index.html": {
-      "sha256": "c2ddfc8ed8cbed4e6b402c68237591707510f9daa025b156875981d49462f3c6",
+      "sha256": "fa3558856951d91201e23ca4a459f9e5809a16addec7e80d35a8342074faaa7d",
       "lastmod": "2026-12-31"
     },
     "awards/world-cup-winners/index.html": {
-      "sha256": "1388a28caabebbfd6c022317b297e2ff8a3755239e90dfe84973601f796ad82b",
+      "sha256": "37011d9cf34650c9354c1dbc5be1b0d4d65b60c51d1def85d41c7caa77105269",
       "lastmod": "2026-12-31"
     },
     "clubs/ac-milan/index.html": {
-      "sha256": "699274808d1284d9ebcb2704dcd1b94e47b5787b02ce08e8cc521224f1412597",
+      "sha256": "f80011f72b87f6a5c7c2ffdff3127ad6d6261ba947083c4458e6959175765d37",
       "lastmod": "2026-12-31"
     },
     "clubs/ajax/index.html": {
-      "sha256": "73fc0418c91f9e50dfbd9474b9fd16230c048d440cc5978ed9bda620b19e73f5",
+      "sha256": "3cf7e6baa2f242db0c7106ea05e053dbccd293720c7862ce068b256a435d199c",
       "lastmod": "2026-12-31"
     },
     "clubs/arsenal/index.html": {
-      "sha256": "6b16b4ca6939b839ea37fe9dd54f1e680705894c0171b8e0af94a7805e117c6b",
+      "sha256": "f3bc098a164f38d5ee01f1d0fdccc2e4acb7c04184c6dca4b28ef10be3682fb7",
       "lastmod": "2026-12-31"
     },
     "clubs/as-monaco/index.html": {
-      "sha256": "82fed8399202624805c88644e2c508b77cfa4e2c05367d723c3ed20c42261f77",
+      "sha256": "36d002058ea6a7cf34053f152452f77d4cb2d58c0b4fb93a3d5bb9d4d2079777",
       "lastmod": "2026-12-31"
     },
     "clubs/aston-villa/index.html": {
-      "sha256": "b68111277ccb319ea260e917e63063e269e9302b698a46f538a4be3d72427830",
+      "sha256": "3991c88fe42d20d78298117e3052289652eb59c1d89a5fc023e744c119271015",
       "lastmod": "2026-12-31"
     },
     "clubs/atletico-madrid/index.html": {
-      "sha256": "6a25ce0938653ddd6215a73e087ea111d3dc2670f115dbfec198fbb0d934e4f2",
+      "sha256": "891b2f652b493ab6692afb63ed8c7a0f09ee8b340f314f914e6f5a496ac756cd",
       "lastmod": "2026-12-31"
     },
     "clubs/barcelona/index.html": {
-      "sha256": "df8209237547038790679a045d9c71f9c9a91b85438693fa57610dcd574991b3",
+      "sha256": "efc58a927bf3b6385279d9b78ff1a3f97b927469cb5753af97f785cf3bb76470",
       "lastmod": "2026-12-31"
     },
     "clubs/bayer-leverkusen/index.html": {
-      "sha256": "53688de67a13ccd09dbe7f048975003bde80795c81c841de4ae793d8caf39737",
+      "sha256": "25ac9b7218d5b14a66f63bcca6c77bb54976b03fc30d841f8a9ded8223ce20b8",
       "lastmod": "2026-12-31"
     },
     "clubs/bayern-munich/index.html": {
-      "sha256": "aef01f91454855ae929cba77cd46dec9c8bf46548c950cfc4ae028de06fa141a",
+      "sha256": "32ba2200be61f22206534a9d05b5f436c48f7a22e1bd78afbfbc62b9c58a4c56",
       "lastmod": "2026-12-31"
     },
     "clubs/benfica/index.html": {
-      "sha256": "1df486f5f6f91ca163fa8c24e54fc7c6754dc6e791f0c07076c4c888f1b74c8a",
+      "sha256": "fa2f6a4653eced9efdf529d7e5682afcadbf860c1c5dd60fd48b594708966d1e",
       "lastmod": "2026-12-31"
     },
     "clubs/borussia-dortmund/index.html": {
-      "sha256": "c906f25bfbd3d2ac6bf6239f169882b7c4cd7a784bb3a4f9b5a138e497818c15",
+      "sha256": "c60464438bfe2624d0434fb7890b5f7b31aef2d632959165a0f0af1df5185002",
       "lastmod": "2026-12-31"
     },
     "clubs/celtic/index.html": {
-      "sha256": "006c0dc94d22da492fa77977003cdfb99dd608246d74fedb419c9bea684a65a3",
+      "sha256": "c5a5102333f0432c0612bea7a5c97ce68971ecb4ced225a1d7688c726e769dc1",
       "lastmod": "2026-12-31"
     },
     "clubs/chelsea/index.html": {
-      "sha256": "155e033ea56f8acba23617d88e1bf49c03ccc16081173c2ab9e24123467e65c1",
+      "sha256": "9d37c752f1d07abfcda6630ddb8512f3ba9417200a30b601482e32e7a2a01a72",
       "lastmod": "2026-12-31"
     },
     "clubs/everton/index.html": {
-      "sha256": "bcf87e1b8db599dd0bafdfe726da1b1ac561401604f3db14fc467c966587dd99",
+      "sha256": "3e9b5f8c7cf574f4d4d8fa0bc01dad29dfe97f7bfd382ab5071fb1a506d35b2b",
       "lastmod": "2026-12-31"
     },
     "clubs/fiorentina/index.html": {
-      "sha256": "7fa4247a76620d1186181d674d6b8c7677932a1c1252328f1095d638937b3006",
+      "sha256": "fc40160ee2a309218836615561eff45086ff1d3201662095a3b8fbdb3a8828f3",
       "lastmod": "2026-12-31"
     },
     "clubs/flamengo/index.html": {
-      "sha256": "adecda15d162104cf72e97e83e68d2907f7eaa33a4ab587f09e91b528f044f15",
+      "sha256": "6464cab4737df599079b56bd3ad9ae1363a14b6cce68363b383140e493635edb",
       "lastmod": "2026-12-31"
     },
     "clubs/galatasaray/index.html": {
-      "sha256": "87f3d9082e3401f335590fdaa54f43023f12f3ae4aa8a85bf104f35bf163c107",
+      "sha256": "e822c591d109fdcc7a10176fa1ab27eea19c647b432a27ef0bd8a0b33f6e38c2",
       "lastmod": "2026-12-31"
     },
     "clubs/index.html": {
-      "sha256": "f24414180785f3abb4ff14029f6742f94059e8aad729b9c80a9e478030de9aa5",
+      "sha256": "fe75d30e64df66509df0e56ff3b7bfff50e3c218d4ba8cc0e52a9b929cc52240",
       "lastmod": "2026-12-31"
     },
     "clubs/inter-milan/index.html": {
-      "sha256": "a8f0a86e4d98fd399425a4d03e7370a2bfadd867a10a15eef3bf7aff1c1973bf",
+      "sha256": "98b5a01f91ecfc1ce716a2d4987f915c381c05002a24af8155c39510ab877f46",
       "lastmod": "2026-12-31"
     },
     "clubs/juventus/index.html": {
-      "sha256": "ee6f964692f9555d7109c35c29560b86a553c8e37e74760a412905db164bb3cb",
+      "sha256": "52f40091197eeb610544a4abbe8afa6352c2ce80cb6d2827d5a7b55a0e9aaae1",
       "lastmod": "2026-12-31"
     },
     "clubs/lazio/index.html": {
-      "sha256": "ab8797ab530915f0f7655383ed294d08a440d660403f2ac5ffcccc5f21893586",
+      "sha256": "e515862536efde3abcb379caf67f26ea168516870d240e1fbf4b1a0ac53f5fc1",
       "lastmod": "2026-12-31"
     },
     "clubs/liverpool/index.html": {
-      "sha256": "ec40e32292969587c9e4661bfc5accd4b50fe923e12f68dd286135f8bf98c522",
+      "sha256": "828cf94ba34931a1bee30be3810af215c42a20e852bac434ac6d7694051a224a",
       "lastmod": "2026-12-31"
     },
     "clubs/lyon/index.html": {
-      "sha256": "75c3a2ce1a6d2bd2a99d9ad0087c1ac0446a582c4a452944f5f88f692a84b9d2",
+      "sha256": "864d700130f6a967feff9d7cf7868abb7251915e575b3ef00233525e4b4e299b",
       "lastmod": "2026-12-31"
     },
     "clubs/manchester-city/index.html": {
-      "sha256": "90c34a63ad3aa2e7c12dc94eb3a23faec4da02b630ac858b24a02ce57ee47635",
+      "sha256": "875d1af2a95069b6d734a9fdd0106fafd030749a78e8078bf3c37a145759e088",
       "lastmod": "2026-12-31"
     },
     "clubs/manchester-united/index.html": {
-      "sha256": "e34b4a89e0baa2fb601689886b1abd4a451896dec4132d19cddfcbcf2531e6ab",
+      "sha256": "5f2222dc8c27ade137f69b38b14183c62c943fffa380d82f86f586f80388b6de",
       "lastmod": "2026-12-31"
     },
     "clubs/marseille/index.html": {
-      "sha256": "e4cfbc62dad709c0b82c0c2989bd8e6b304820f698eb0a97ce10c4326196a4ab",
+      "sha256": "8612b4e9a59b49cfaa3324a7bb3d41595d310d5a209c247884d75e93939ad2b0",
       "lastmod": "2026-12-31"
     },
     "clubs/napoli/index.html": {
-      "sha256": "0a83f9183863db829b9140e8d225d423a46def3f06a659f6688d17c4eb50d795",
+      "sha256": "abed2e937af74c473a76867a366beaa5b43f8d4a4ce3db71de665813b62b4761",
       "lastmod": "2026-12-31"
     },
     "clubs/newcastle-united/index.html": {
-      "sha256": "9cfc04b94ec313503ac6a9ec60475aa650c2d2cbc1d0f052d9078e57ab5b4404",
+      "sha256": "a8875235290d88d69e5321796f31aba6258b83679035748a85502583b5656f52",
       "lastmod": "2026-12-31"
     },
     "clubs/palmeiras/index.html": {
-      "sha256": "781c6a83b6f62f45796ad6cd988b9ed06847c0e97d58faba67b7dc67acb7adc0",
+      "sha256": "56a4ba99c758d0181a7c83b64eb21678bfcbef8cea790e59ef8782d7fa392bbe",
       "lastmod": "2026-12-31"
     },
     "clubs/paris-saint-germain/index.html": {
-      "sha256": "82365cd7d16a9d731aeb15394361224d453159bfadab3a863e690ed38a4b8c52",
+      "sha256": "2fe2e19961efb072fe4b6c239a8d4e7eee8e820df11799d4564ae9f1ec6fc5c1",
       "lastmod": "2026-12-31"
     },
     "clubs/porto/index.html": {
-      "sha256": "f9c0515e321e81554aae67f45ad5c7c07a430a4da9ebc74cd386895273bf8263",
+      "sha256": "4f3c665e6248d29e46761625dc7f59235888d4096c8a39b7da84eb8fb3848c66",
       "lastmod": "2026-12-31"
     },
     "clubs/psv-eindhoven/index.html": {
-      "sha256": "5097172a7835f8899ae37bdc107f624c7d747ec23da138055326bf7a998932df",
+      "sha256": "0552167ac0bd19c1df762b98ff1796070b78d77dec1b20965857225a7d8e5a3d",
       "lastmod": "2026-12-31"
     },
     "clubs/real-madrid/index.html": {
-      "sha256": "aca7f0f6e10b1dbfbd6d2bf4788ad95572f5f5cc36af0894623b3025971d874e",
+      "sha256": "39610be74ebc80d4f973c087280f9ec4419794f53df2a085bc4aca2ff4ba6859",
       "lastmod": "2026-12-31"
     },
     "clubs/river-plate/index.html": {
-      "sha256": "cecfe3ba3c0d94e87562c22d0d9af3ee339c93ab483c3fefdc8677bcee467e6c",
+      "sha256": "f39d6c1cc299579693c9a71419f5dc086009758724d8d105316e885a25a2d0df",
       "lastmod": "2026-12-31"
     },
     "clubs/roma/index.html": {
-      "sha256": "e75b6165850bbf4f82a41b3879bb677edd7decb65f3767d9e93c3348c28da1bf",
+      "sha256": "b45279570f93ffe7a91f4a12f930ccdf19fd59db2ede9760b546423925565a56",
       "lastmod": "2026-12-31"
     },
     "clubs/sevilla/index.html": {
-      "sha256": "b651379ca42b2a43ac79313aa66d0f3f27d247ed4bb9456be5ed5c17a75826e1",
+      "sha256": "9989fb77b5c7f263280f6c36a86839a64eb7b3bba6e933024212bede48c47919",
       "lastmod": "2026-12-31"
     },
     "clubs/sporting-cp/index.html": {
-      "sha256": "acacdf9960f797dc32558fd5f51712a0199d622851ae2e9657fcee04eeba3e76",
+      "sha256": "5d8a3d4131c56be4469ba56d2267812a20af318a5f6d07a41bc1d2016451eee3",
       "lastmod": "2026-12-31"
     },
     "clubs/tottenham-hotspur/index.html": {
-      "sha256": "1f93a82c4815d72f13d01638d87d776805b8a3e1b660b13e5493684c7a6c8643",
+      "sha256": "e8c7478105dd8a4e743b1ab40072694f8bbe3c331d0bd8d02c61972b217970cd",
       "lastmod": "2026-12-31"
     },
     "clubs/valencia/index.html": {
-      "sha256": "5399c4bdb2170d06be91e7d6d4c8f9f9d10ab1b59e8bd4abda64693d0fc3aea3",
+      "sha256": "d4c26462ec790feb72baa3738e72b4129ff17604aa4da50b6e95685220a56fa0",
       "lastmod": "2026-12-31"
     },
     "clubs/villarreal/index.html": {
-      "sha256": "3d733fc4ffdca23584eb843ac958038d32324109730dfc8debe1777a33e2b693",
+      "sha256": "df66f19af284b0fdc596d5a96e74fc173bd7866808ac2c9dc994f3918919e488",
       "lastmod": "2026-12-31"
     },
     "clubs/west-ham-united/index.html": {
-      "sha256": "2ef3b04178a8161cfefb7ea5388a6ad349e48a112164cdfce945f2d686b0f30e",
+      "sha256": "da0c1579662081468e332c8941f2137b3301e9a37e33ec5edf8348a685da5b0b",
       "lastmod": "2026-12-31"
     },
     "contact.html": {
-      "sha256": "5ba25d21e0e695080aebe88032503ea10f762c04d57cacbf3ff893cc59fb5ee7",
+      "sha256": "415f9225993dc921b986c5e3b8fa0f84f823b837eba89dbfe75f4727e7e5d5d9",
       "lastmod": "2026-12-31"
     },
     "es/about.html": {
-      "sha256": "82af753e8791561341084c1e8ee51c5985f6a7b642a5df847b8b22fd81b74546",
+      "sha256": "124ff051eec8e7e591d0aebd12b993babbad1d8353aabac49200f1f4bdb6090a",
       "lastmod": "2026-12-31"
     },
     "es/clubes/ac-milan/index.html": {
-      "sha256": "6426efb759239c2b4b65a78493f14308f3976c020c009712213ae88d72f4a228",
+      "sha256": "679640ab3b06358dbcca24be3b505eb56b8e2e2d7e4568da376682b58e112960",
       "lastmod": "2026-12-31"
     },
     "es/clubes/ajax/index.html": {
-      "sha256": "a49406c1830826bf6bd344d69b46d61d868bff3c3f10e499f9e5d3f1f2bac78c",
+      "sha256": "0e9eca481b3dae8f44079e91f67cd55c6584fc3405311856746e675046b00e40",
       "lastmod": "2026-12-31"
     },
     "es/clubes/arsenal/index.html": {
-      "sha256": "d6b18ae375f8ccb382254dcd266baec206c01c023541df8aa5874dcd6d50742d",
+      "sha256": "0ac706780e546fe378f1d789885d188a2b715034025a71330bfd74cceff4f10d",
       "lastmod": "2026-12-31"
     },
     "es/clubes/as-monaco/index.html": {
-      "sha256": "e2fa4dc14600e3a2bbe654fda38474399a061d1b8cef2dac4558adaa771916d1",
+      "sha256": "11c7004145620291efbfa3a2162c9ce78567e1b012460f3e40e577778a97c7fd",
       "lastmod": "2026-12-31"
     },
     "es/clubes/aston-villa/index.html": {
-      "sha256": "352588fabc08bead80e8e1ee48be9afabd73f92b848b9ed5bbd3631cf5fe5dc7",
+      "sha256": "b2f2ed68e2125f7a77ca1e823b96663decdef6681a9a29f5dba22e42ba5b3e80",
       "lastmod": "2026-12-31"
     },
     "es/clubes/atletico-madrid/index.html": {
-      "sha256": "b7dfe553ee2dd174f797e90aa0630c88605f494594843715e0dccad7f000b755",
+      "sha256": "cf0fbb7bedc287c93c166857101e352fcdd49fc8ce8476abbcb4c4d5e389fe25",
       "lastmod": "2026-12-31"
     },
     "es/clubes/barcelona/index.html": {
-      "sha256": "da3ebe87e6c791976c0555b5865f43c43ace33c062885841a48e68b203fb7331",
+      "sha256": "da5fef72773332a3cba7733aa4a76cad19ed95b3e8d9380a79c84fd295e281ba",
       "lastmod": "2026-12-31"
     },
     "es/clubes/bayer-leverkusen/index.html": {
-      "sha256": "9c2f19c882d70b6a56af564161513ea32bad62cb3cf86ca83d000e03770cf31e",
+      "sha256": "da671c9fdad942b4eb4cf98df34cbbb03ee04cecde54b2388e344642625b22bd",
       "lastmod": "2026-12-31"
     },
     "es/clubes/bayern-munich/index.html": {
-      "sha256": "0a7ace40ef4414d60f1e12c01ef18712f5ce7a94437e5e1d4a5f39ebfa92363c",
+      "sha256": "b949f961c3f11d46a9e6de7e1cc7387daaa5284fad4e322e9668f5a412596c59",
       "lastmod": "2026-12-31"
     },
     "es/clubes/benfica/index.html": {
-      "sha256": "54291e4d0fb3eb0230e208955c5ee5453145d90a393cb741f5c680d2f367ce8e",
+      "sha256": "7f807557ceeafe85040261bf45baf216d0e00dceb2003cabc9b9a6bf874fc3c2",
       "lastmod": "2026-12-31"
     },
     "es/clubes/borussia-dortmund/index.html": {
-      "sha256": "76b0254b2d005d682fc3750e1370ecdf401db8d48745159e8319dce1150f4d34",
+      "sha256": "b57270c30d9316e15cb2ec56ae707a3cca9acbc500c52fdcc3f6e7dfd7c2c8cc",
       "lastmod": "2026-12-31"
     },
     "es/clubes/celtic/index.html": {
-      "sha256": "d0fbf91efce5d20035e9070ad587c85b7e6144b76d1f05d8afaf45a49a49dc13",
+      "sha256": "a18bceeaebcb0ef62ab0f03ac7f8caffb745167efaca241e376ae655f8d1d62c",
       "lastmod": "2026-12-31"
     },
     "es/clubes/chelsea/index.html": {
-      "sha256": "da972e64b0f7f6625bd228b0e39436a4ac15273320a7de986777f79e3b851eb2",
+      "sha256": "e69fdc74bb9c05731bb54817771af34463ba27e69b69ec7fbbf157a038b346aa",
       "lastmod": "2026-12-31"
     },
     "es/clubes/everton/index.html": {
-      "sha256": "397e889abfbfb7f5b5c011237f7255472060a44a5af711f2bd374810f4149bba",
+      "sha256": "407695dd2dcf9715276c02a45f300e9d4bca09ec4b7da988741e32aefe30399f",
       "lastmod": "2026-12-31"
     },
     "es/clubes/fiorentina/index.html": {
-      "sha256": "cad48e30e8ef9c91a30fe3fd7863d5567862087beedfd24ce5b91b2aa3cdc9d0",
+      "sha256": "bec4b0acf52961ec15de4db0ee8585b9ca146f917c4734f6f818cc4fce2ca93d",
       "lastmod": "2026-12-31"
     },
     "es/clubes/flamengo/index.html": {
-      "sha256": "d3c28abe2b203972d8d8ddbeb493544ffd560b85f4c6f18940b4936699c8c433",
+      "sha256": "79188ae7219f73f1660f8ca3fdfafd2716b3dec904aa4da3a3d51cf70946b1bb",
       "lastmod": "2026-12-31"
     },
     "es/clubes/galatasaray/index.html": {
-      "sha256": "15c1c0ea1012c1e9240c211b369f4fe92f28114de29d77010e8c2dbd56f179cc",
+      "sha256": "0032bf0e9788b0929b3b2ec7c3ffe3d97a58ebdc1c434b20d52a610dbf43cc09",
       "lastmod": "2026-12-31"
     },
     "es/clubes/index.html": {
-      "sha256": "3a98b2ecf178f9f06336e154d15cc3d3919f65a9047e457121b97c2aec33a241",
+      "sha256": "0cf39ef6b5f88a458ae5ef1e04a6b11454206257915a9d9da950cd881e6b1592",
       "lastmod": "2026-12-31"
     },
     "es/clubes/inter-milan/index.html": {
-      "sha256": "86d31327a95696c146fc891a5068aa7972592a86dc0b0a4df0fbe4ff4a68e8bd",
+      "sha256": "7de73518bfb7c45e7f132ab2c645f0bbc20384c24ba0ed5725ec44f9e95bc250",
       "lastmod": "2026-12-31"
     },
     "es/clubes/juventus/index.html": {
-      "sha256": "495bfd3d614e2f899a78a2bef6b3b593acf684f8260568b64f18d0040364d3ad",
+      "sha256": "2215cd84b9b148b6f2639e81166565bf9a6bdcb71a2192f672b5307787ca0f12",
       "lastmod": "2026-12-31"
     },
     "es/clubes/lazio/index.html": {
-      "sha256": "4861259be01465c949b744e788679953e6e62af18e2f47c9c45c2c8021e9932e",
+      "sha256": "0ecb00ff1ce34fef5fe5e8fbfbd6a0f394fb1ccfb90d8576fdaacb7023df7155",
       "lastmod": "2026-12-31"
     },
     "es/clubes/liverpool/index.html": {
-      "sha256": "516d16b8c88b1087b19614f931208c775f41b6a53f8e877ca281d929edd37615",
+      "sha256": "53f1b13283ddf15923411759b4ccd1651033e2ca4738f8e2a1779f11adc0527a",
       "lastmod": "2026-12-31"
     },
     "es/clubes/lyon/index.html": {
-      "sha256": "9a522bf9d34188169005f4847aa866b9a547ce435b81924c65806300b0594971",
+      "sha256": "86376d26aaaae938c3f28a0579f13a5acfdfa51c2352cfc2177881f5f5363231",
       "lastmod": "2026-12-31"
     },
     "es/clubes/manchester-city/index.html": {
-      "sha256": "b6fa26bb568d39ad1763c6a6e3c86a7db2fdb48bad75071c5370d61e2b7baf41",
+      "sha256": "ebd709673257c16392ce2c0079c4e048275370f64af6e7b734bb3d042deb0276",
       "lastmod": "2026-12-31"
     },
     "es/clubes/manchester-united/index.html": {
-      "sha256": "c5882e1f4cf37c7b568949889fc2d8cbed4e4e87b15408c6d3705991e87a48d9",
+      "sha256": "9d10c724336b1195ddf02127bcf553f493c48959a12b2e9f3c6580e33207a19b",
       "lastmod": "2026-12-31"
     },
     "es/clubes/marseille/index.html": {
-      "sha256": "b491df5428d485e6ff273dd553e9a4d356e88294a48e09056a1f97f392a60e62",
+      "sha256": "4b86333f1045ce18999c7da797aca9ddda4e24f7285300041a3adcc6a9298536",
       "lastmod": "2026-12-31"
     },
     "es/clubes/napoli/index.html": {
-      "sha256": "386989b31381589c4f6980064df55e4a335128b34f9f4901df1575c34b8d5cb2",
+      "sha256": "9cd7350f2a3cff9ce0ad3c29d7d6d23e87f2e5a72ee139ecc97f0969a9d8498e",
       "lastmod": "2026-12-31"
     },
     "es/clubes/newcastle-united/index.html": {
-      "sha256": "ce3ded6fc202a96377ab61522aaf37480df06c4a2778a6a51f3f9b6d92d3b3f3",
+      "sha256": "c70988d621b456b42fd2794637d4c0f39c049abae5ee28e1f4bd5fc2f1f63a41",
       "lastmod": "2026-12-31"
     },
     "es/clubes/palmeiras/index.html": {
-      "sha256": "4bf80d226c519663b365057e164f63f951018841403428204f6186d33ccae58b",
+      "sha256": "e756c3b30c87316f3f08333af7313af05c8fd288efac3f90ddaa0f4f0ae05dab",
       "lastmod": "2026-12-31"
     },
     "es/clubes/paris-saint-germain/index.html": {
-      "sha256": "d96ef19cdc238c4d991027a1e1af5914c9de404bdb2aaf28e4f3e4f6867afb25",
+      "sha256": "0092b85b95f70e757baa0c529ed91533d1e07bd30c2780f85a5ca181aa4ddee2",
       "lastmod": "2026-12-31"
     },
     "es/clubes/porto/index.html": {
-      "sha256": "50e57c5abec23232630800a01599e33248f3e9f61223c9249f6d5fe16351c489",
+      "sha256": "4281b3e94acb4b161f811a3f9c47076309632a00f42662dcdd21d62af49afd34",
       "lastmod": "2026-12-31"
     },
     "es/clubes/psv-eindhoven/index.html": {
-      "sha256": "1e207c83e9c9fdeeedd9c1f77507a6ecb736cdeeec9b853b45941e3c643beaf2",
+      "sha256": "dbce766eeaff1889a108cc595d083767457da97df6fb8d984243863bf51aba26",
       "lastmod": "2026-12-31"
     },
     "es/clubes/real-madrid/index.html": {
-      "sha256": "6a0238ca7f43ac12d23dddc72d454e7b3d3ec52c3d022edfe2ba41fef21eb888",
+      "sha256": "a5307e5a307c28a9577b5779d2638ca6b95b7e0f0d129392d9cad116792cedfd",
       "lastmod": "2026-12-31"
     },
     "es/clubes/river-plate/index.html": {
-      "sha256": "8728d9f4a7f55b539391ada3aae353c2ec0ce2726a67611b8a17b3a1af236492",
+      "sha256": "c1f08310a18c8ad31d5b7e30cd24c771b81554ddbc270842d2846019c9f532b4",
       "lastmod": "2026-12-31"
     },
     "es/clubes/roma/index.html": {
-      "sha256": "acba47c357bdfa9ff6c83d54a8e85fafde230eca2d28cd7281c28d80fda51c82",
+      "sha256": "ebbf7629b07c57cf4bdbfbf4e4b8ca8f8a41c3b7dc749c15d772b327f53a26b1",
       "lastmod": "2026-12-31"
     },
     "es/clubes/sevilla/index.html": {
-      "sha256": "290839113464d343b417bb633e4d348162dcd5c1d3a2eb2d3357f9a58277ffb4",
+      "sha256": "cfdfff567a8b63b2d1505ef24ad057416ece5740bd89bb542127234fc7e22046",
       "lastmod": "2026-12-31"
     },
     "es/clubes/sporting-cp/index.html": {
-      "sha256": "accac77e80318726c6aa533420aac43edb936307c9e43327eeb8de3f22b66c42",
+      "sha256": "1f1e34ef4493a6a3b20707110dd6cf7c95c01c14be77a3a794c611aab35e764c",
       "lastmod": "2026-12-31"
     },
     "es/clubes/tottenham-hotspur/index.html": {
-      "sha256": "797f46694562979227105355256dcfa32c20c061c8c913df2752728c1f99beb4",
+      "sha256": "4a5737ae0ca951a36983406755e7a9d4aca840cb6d51a076633d7cae87bb96c2",
       "lastmod": "2026-12-31"
     },
     "es/clubes/valencia/index.html": {
-      "sha256": "098875da815d38925890d1a19b0caaabe80a1a345980c8537344402239425a9b",
+      "sha256": "ac310d12e1cf924755ed475cf8f59941407b8b92e49ae032c223ae058dd0f4fa",
       "lastmod": "2026-12-31"
     },
     "es/clubes/villarreal/index.html": {
-      "sha256": "780cef6bd1f719436d5dd1be84fffa4623032d72144e7e89e0244f89ce796686",
+      "sha256": "63e2878f9be53e5137fd207f9ce11f42e05f78a74301946e1524411a06709d21",
       "lastmod": "2026-12-31"
     },
     "es/clubes/west-ham-united/index.html": {
-      "sha256": "5df9975f205e41cc1da6e5eb91545a4004708b957289b629f126e554c038bcb2",
+      "sha256": "277ae15876208a4612e25c13903615a968a8ec8e775bb7452c9557bc5021c221",
       "lastmod": "2026-12-31"
     },
     "es/contact.html": {
-      "sha256": "57f6779e19fd7d7962aa99009f187a589917654fa77c73de186fd021d375a260",
+      "sha256": "f349fa5c8658dea69c18cab70664e5a0a893622cd8e58452d6027f997e68bb62",
       "lastmod": "2026-12-31"
     },
     "es/guias/alternativas-trivia-futbol-diaria/index.html": {
-      "sha256": "412e7227180bbb148c5e59a3a82bf273d5f75019ee799757bc8a5ccaf687587e",
+      "sha256": "e25605baabf08e999a4acb3b2e724de2c1d403bd94af157a5981ef17f872d8cb",
       "lastmod": "2026-12-31"
     },
     "es/guias/como-jugar/index.html": {
-      "sha256": "bf0b8560458d23bc04f51119809ceffca53efbdfdd2f80749d96ea3e05d253eb",
+      "sha256": "d7dad0d2168d2132966658afb535b97d390543ea14abfe7d652d7972bbd52257",
       "lastmod": "2026-12-31"
     },
     "es/guias/errores-trivia-futbol/index.html": {
-      "sha256": "796c11a803ae143ec39e456d2d63e31d0bdcffdd26ebc86706c6d894e3a921f4",
+      "sha256": "e6b7638b6c42698f923d7474eae5c7244c92e0e087f9ea20ec3a3684978102f8",
       "lastmod": "2026-12-31"
     },
     "es/guias/estrategia-cadena-de-jugadores/index.html": {
-      "sha256": "25cbf3befa1f43a8e75b718cbe71853d225c28ddc99e195a7482f355303c49fc",
+      "sha256": "f9bd39630733792833bfabf04de6a4cf088cb95181071d2aa7bc8f984473379f",
       "lastmod": "2026-12-31"
     },
     "es/guias/estrategia-companeros/index.html": {
-      "sha256": "3eb83dc78cc8183d924b1b1c6c460e5dad2b02e3d394f8f43422a33a3c748eee",
+      "sha256": "f875aacb87766c4b158c266cfe921585730c193ebbb8c8f292f3bf7477670b21",
       "lastmod": "2026-12-31"
     },
     "es/guias/estrategia-conexion-de-clubes/index.html": {
-      "sha256": "db1ba8e82935378b1885196d128e4dfc48ecabed16ee97fccece154fd37be850",
+      "sha256": "86611ff9d8b32b8280d2455a80e6e8f9a47d3dae6e12d3e949dfb7f26a12fff0",
       "lastmod": "2026-12-31"
     },
     "es/guias/estrategia-cualquiera-menos/index.html": {
-      "sha256": "a190ca0fb9f582bfdff87b933b9fd2a1c1643c468b2914a88d31482befc429f7",
+      "sha256": "b78e2c603df1821d119a4b77d21749285e8a90040add842335301d2deed26621",
       "lastmod": "2026-12-31"
     },
     "es/guias/estrategia-destino-de-fichaje/index.html": {
-      "sha256": "9d67b8802a90c3dd8ff3edd4d42e5e60df80b2fc443568dc279a2fd6c5ec7f60",
+      "sha256": "71c784b304ce62bc3d192ecc7b54f9654e980d8e8072e6098f18e50ef48b878e",
       "lastmod": "2026-12-31"
     },
     "es/guias/estrategia-esto-y-aquello/index.html": {
-      "sha256": "f3f3101a3b09588aa5f203f49bb3c40b353374015bedbc24ca34c1fe0b97c1d8",
+      "sha256": "d665df6f44b211e353d889b05fda28a5cd57ca4f50892fc9dad0a423a9ace82e",
       "lastmod": "2026-12-31"
     },
     "es/guias/estrategia-jugo-con/index.html": {
-      "sha256": "390b86887ac7334273e69fd2fb2fba32e1a315d1b803b8501b1e8524b0d7f57f",
+      "sha256": "2bacf5c2f1da345b7e7dbcfdda720b20b9907a10d2787140f2ed6076c52c9e0b",
       "lastmod": "2026-12-31"
     },
     "es/guias/estrategia-mas-o-menos/index.html": {
-      "sha256": "6ebdda204ab8ddb06bd7f1788fd45c9e9f628f79897524550632f766c5fd974c",
+      "sha256": "968667ead50da3cde0c87c5e76472a2a7ddf52d888695dde0aff78b02c87a3e6",
       "lastmod": "2026-12-31"
     },
     "es/guias/estrategia-maximos-goleadores/index.html": {
-      "sha256": "a348e5aaec1d9b4d63ba835e904f73c715adc3e2ed6f244a6af64a718828e760",
+      "sha256": "23a8cffbd96843e56dbd200d71b8855409e621313bd3de28663ff4be7a0e6a08",
       "lastmod": "2026-12-31"
     },
     "es/guias/estrategia-once-inicial/index.html": {
-      "sha256": "8ea9e06726b38e0462a992e7b20e8f5e5bec9cc539767fa05a0e7e792c079200",
+      "sha256": "2f1400de1bccb2d95e115d247e1ce615c02b52fcbe8a5fc36d5fd61186ad3250",
       "lastmod": "2026-12-31"
     },
     "es/guias/estrategia-pasaporte-fc/index.html": {
-      "sha256": "026a7a6409074d93a1ed5a51c002b258f2394739717e8723a16d83a5a9df9d90",
+      "sha256": "d084a4d1bafa41db00947ea8dffbb65d684f7a66b5c1b36fb746f1c09a2adfdb",
       "lastmod": "2026-12-31"
     },
     "es/guias/estrategia-top-fichajes/index.html": {
-      "sha256": "7fbaa2004cd3285e84f2ab57c3a78fa071bf257d0515e33e51d146c0de817de2",
+      "sha256": "008bfc2d1bb1ff4d4e213d89c0461f0b0c0afa4b803218432bea1de6d49d928b",
       "lastmod": "2026-12-31"
     },
     "es/guias/index.html": {
-      "sha256": "96e5c4ef2da0e14529a34214aa7980423828df2e895587bdb7958c6f908d3240",
+      "sha256": "a01ce664d424a69bd5af69245fd72df3022aff2309b5cf180f47628ce7d6d7f7",
       "lastmod": "2026-12-31"
     },
     "es/guias/juegos-wordle-futbol/index.html": {
-      "sha256": "9ef727eb96176ed205e1be6fbf4d28082bac30fd79feebd4cc5e9dd3b3f9ac05",
+      "sha256": "87d211d9631811342473eb23fc7e6ca7079fdd0275926378056396e8b2445b88",
       "lastmod": "2026-12-31"
     },
     "es/guias/trivia-futbol-2-jugadores/index.html": {
-      "sha256": "7c841513c7a23f37aa99eabd101eeed32f068c691820ada43bbf7ceaed655277",
+      "sha256": "dccfb57a98315d454be372d9a18b51e03ce4b0deb2ff4a912d823e5e859a3b71",
       "lastmod": "2026-12-31"
     },
     "es/guias/verificacion-datos-fichajes/index.html": {
-      "sha256": "d14fb8ce5d68660d871adb678ca4688c16f904ef89a39b61db3aa1f8e3ee01f5",
+      "sha256": "f286fdce9994f8c1a6ddaf3318d043005a1f8bd23758cd44c2594136c604daf4",
       "lastmod": "2026-12-31"
     },
     "es/jugar/pasa-y-juega/index.html": {
-      "sha256": "89c88a33ba3ed6718e0aa8e1661c6ac656bc1095b42d26e887f38608c8684bc9",
+      "sha256": "20b13cc8a19b797506af1c723a41916f40e7ccf8cf4b8a8151791d141b4ccc87",
       "lastmod": "2026-12-31"
     },
     "es/jugar/practica/index.html": {
-      "sha256": "2e11ad3fa2feec82dbc7ea6a62dc49a1f916df28227052d223c676de14c7fb2d",
+      "sha256": "456aa3c1b998d946e8ba6eb1beb4a4ecf2474647f18a9d66a1dfe80dc570fb77",
       "lastmod": "2026-12-31"
     },
     "es/jugar/reto-online/index.html": {
-      "sha256": "c16aaf60347ea61bdcb05ca8c19c5725583295be6f730e4294833343fc80e5fc",
+      "sha256": "0345e9933cc75103b85a89ca5021cedd8bef079f6e7b1719a283a23f64dc1cbb",
       "lastmod": "2026-12-31"
     },
     "es/ligas/brasileirao/cadena-de-jugadores/index.html": {
-      "sha256": "0a9792b2a60e64adc88789a03dc01eb060621175d021478b0427a1d38c7ab23f",
+      "sha256": "4c574a41451c36d644ade74899615405ce43710e7112ef6a8751d88d0aa315b5",
       "lastmod": "2026-12-31"
     },
     "es/ligas/brasileirao/companeros/index.html": {
-      "sha256": "020af60d2b649e74ef64244834feb18312c69298c8e245304b8e08b12157339a",
+      "sha256": "c951823f6e92595aba0bc34d359323e3235ca5270fa13db08056986b5bdf06ee",
       "lastmod": "2026-12-31"
     },
     "es/ligas/brasileirao/conexion-de-clubes/index.html": {
-      "sha256": "9ee3852403c0542529b08c5c2b57202ee14d85cc09d54788f28fb9b280941e16",
+      "sha256": "aaa5b0e79a4e3efda5d8991367a3d4c999e3d0d5adc252a7b3198aca83d048ad",
       "lastmod": "2026-12-31"
     },
     "es/ligas/brasileirao/cualquiera-menos/index.html": {
-      "sha256": "1cbb180e565114392065665e0c467c4a15c996e246384ee3afcd5bf9e9bf47e9",
+      "sha256": "e7974c7496c9d6c4dc290a889f5944f57422e8e170983c30f4c0ca4b3eb57134",
       "lastmod": "2026-12-31"
     },
     "es/ligas/brasileirao/destino-de-fichaje/index.html": {
-      "sha256": "6b9ea30b4ca3a79e785ee9de78175aba541247bc04cc7f1881488ce96f020144",
+      "sha256": "dcd84b3c191494b1bd693bc74c5f52b4aab7040d4df95e1f4d541008d8d2ed91",
       "lastmod": "2026-12-31"
     },
     "es/ligas/brasileirao/index.html": {
-      "sha256": "7d6b9e4f0c0168084b28ae0f62c1989eb942858e7fd0c6022852b4b2836bb42d",
+      "sha256": "3bbf0cf97d7c89efdc64538222ad1c387ed2fa13066573ab1ff96a28c8679c94",
       "lastmod": "2026-12-31"
     },
     "es/ligas/brasileirao/mas-o-menos/index.html": {
-      "sha256": "81a8180549f0606c5f79478dc3b87226dbf0a377fd7c88e47cb641923b578364",
+      "sha256": "e69378d7c118df8596246f55de6ecc1edf972e4d73486808c9506c1aa08da31f",
       "lastmod": "2026-12-31"
     },
     "es/ligas/brasileirao/top-fichajes/index.html": {
-      "sha256": "215dc36fae6ff89a23483cf51196347e7c69d6c77ce36f0aeeabd7c6f872d10b",
+      "sha256": "96689d3080fece77752fb7ecbbb334382300fdb3b96a4fd5e19e145d861c82dc",
       "lastmod": "2026-12-31"
     },
     "es/ligas/bundesliga/cadena-de-jugadores/index.html": {
-      "sha256": "32f0b1bbbbb20980b9738d014b179cca1325f53eedf202d82f9b7292466df5eb",
+      "sha256": "81fb823996616b6091e2e4fb69509454aad31f93fba80228451994d437d2fe4d",
       "lastmod": "2026-12-31"
     },
     "es/ligas/bundesliga/companeros/index.html": {
-      "sha256": "f7a4bb06743247cfe330d3d2532b38a3d16e4893432727d0f0837cc98a378a3f",
+      "sha256": "402dcff2e955a7c6af18fd110d3a6cfacb6ad5e40d3a62d59d8fcdca38582997",
       "lastmod": "2026-12-31"
     },
     "es/ligas/bundesliga/conexion-de-clubes/index.html": {
-      "sha256": "e030b67fcae38aaf392353e70c567cc45237cef855a65dd5bb654baa5c451f4b",
+      "sha256": "1b16198da3295bb5bdfcfedd57fdafc7c92979232659908bc6d693d5e1f8e119",
       "lastmod": "2026-12-31"
     },
     "es/ligas/bundesliga/cualquiera-menos/index.html": {
-      "sha256": "cc328dabc293b75d47311f903126f951f623501b52cb922add5b9db15d28a5c7",
+      "sha256": "995ff7ca5c0bc90195d4988c43913eda8979445996f83c70df073e1e8fa682ef",
       "lastmod": "2026-12-31"
     },
     "es/ligas/bundesliga/destino-de-fichaje/index.html": {
-      "sha256": "c03fcf162be8700ace8660cb86fbd952b3d7daf7bb74f2693f67de739569cc81",
+      "sha256": "201539de544e4140973e2b5e092df40727292d087aa70205a9915df955b55810",
       "lastmod": "2026-12-31"
     },
     "es/ligas/bundesliga/esto-y-aquello/index.html": {
-      "sha256": "c5e4fdf3adf1b08a7303b4019589ebb5e0d3f41a0c5b93c48a5c9160e28417a8",
+      "sha256": "f53fa7456682aa0ab9ef68c53c5e8974f5653db042634d3aac0d75e31451a5a5",
       "lastmod": "2026-12-31"
     },
     "es/ligas/bundesliga/index.html": {
-      "sha256": "599fd8589e517a7fd038f37ec094e2e7974ed24a10dbf942188b19e01c952dc7",
+      "sha256": "7ef1c1707850fe2eec7a077b450801371af846932e77fc9c530cef22a7f193b3",
       "lastmod": "2026-12-31"
     },
     "es/ligas/bundesliga/jugo-con/index.html": {
-      "sha256": "a05e84fbbc656bb27b7f75876893626164178a2917b0b21bd0ad50fc40bf610e",
+      "sha256": "dd015fa230fdb7ae333372becacf004f38588ab0bfa032c08b86fc2a9349bdc2",
       "lastmod": "2026-12-31"
     },
     "es/ligas/bundesliga/mas-o-menos/index.html": {
-      "sha256": "c309f5c38692d5648b481672fbce632b5eff1904ed60e7b879e2b36e49ebdcf5",
+      "sha256": "038f49ccd3eef96039e6ef025869429373633c9f05d2e5e644d9836bba1bee28",
       "lastmod": "2026-12-31"
     },
     "es/ligas/bundesliga/maximos-goleadores/index.html": {
-      "sha256": "41e123468aab248ad9ae71d267b330527a2a4c50bf749f56927591a5807338b9",
+      "sha256": "9ea8d5b77166299ef04ef0ce9e9657f5f1771c35b6a7e38118afaccc0de1d1de",
       "lastmod": "2026-12-31"
     },
     "es/ligas/bundesliga/once-inicial/index.html": {
-      "sha256": "03bc5f4ccfc86621b5cf542098ef118f16d5e4b15d66ed3c32245b1139727363",
+      "sha256": "0d73aa67ddecf4abf1603bba831914474dd097bbfe235bf9a579e9dda1e6a2bc",
       "lastmod": "2026-12-31"
     },
     "es/ligas/bundesliga/pasaporte-fc/index.html": {
-      "sha256": "a0878a8340fbc94e1d2466f018e5c427e82626c999716d5a7cfe92c7942fbeac",
+      "sha256": "45668eeef6b5f738c297af5ec11c06516c95c2c80a2a0824086ff0f45e8534db",
       "lastmod": "2026-12-31"
     },
     "es/ligas/bundesliga/top-fichajes/index.html": {
-      "sha256": "593f471eef947ca32b37996000255e5bcb0f3f5428acc0ce65a68786af7be497",
+      "sha256": "fcb419d9ac6e73c164a3015286e4c5af6d671b1d0bbe15921ab32822bc4e9162",
       "lastmod": "2026-12-31"
     },
     "es/ligas/champions-league/cadena-de-jugadores/index.html": {
-      "sha256": "24d30c1c2b7a9623c0849b9a245c742c4dc2ca45a64bba9ddc3a273c11310568",
+      "sha256": "161de357eb7a43c0ef6494adfcd0c78f28a155bdb95d2176c62d89adb28f75a5",
       "lastmod": "2026-12-31"
     },
     "es/ligas/champions-league/companeros/index.html": {
-      "sha256": "648edb6c45412ac8c730e179a517e3cf0e5b8450268ecceac4aafcfc8285bc06",
+      "sha256": "0e591dbf39fc64b4ba01283c87a4d0b0fb8537958c34d604791887ad0c54113e",
       "lastmod": "2026-12-31"
     },
     "es/ligas/champions-league/conexion-de-clubes/index.html": {
-      "sha256": "7c2dbe07e3a1854c99c6ab2c814b07324747c13cb9744fdc83ea8c54998c6d7a",
+      "sha256": "941532e4ea1b4f13624299d4411149ad750d2d5290c629b833f024d1821d9ff9",
       "lastmod": "2026-12-31"
     },
     "es/ligas/champions-league/cualquiera-menos/index.html": {
-      "sha256": "8cad2a910cc7e834e2160929ac39fd06b689a48a208fe72ce93c9c20376a46d6",
+      "sha256": "77dea0b5089f4b00fc4ddda5276885021feef34510cfe7deae9e9a8f5d4f391d",
       "lastmod": "2026-12-31"
     },
     "es/ligas/champions-league/destino-de-fichaje/index.html": {
-      "sha256": "811d3b4af882f258ea7c250adf929898f6a004015132dfbf19549f682447fb9c",
+      "sha256": "eb0beac33f4b4d4ad2e5d5d7bc1bd964072aa0ed58a75105162e0e8d2e917c26",
       "lastmod": "2026-12-31"
     },
     "es/ligas/champions-league/esto-y-aquello/index.html": {
-      "sha256": "8b9637c4b9e8f6b214b541bd33d8893ea07ceb5f0d2ac8c5bec467dd5ba51494",
+      "sha256": "39af78d22fefdae77a53713e57e7107d493a18877de100bbe48594203bc1296d",
       "lastmod": "2026-12-31"
     },
     "es/ligas/champions-league/index.html": {
-      "sha256": "1ca93be0ef245473e0bec9843ced63351a00f717805a8dce18197c7723722fee",
+      "sha256": "274c75385aa6400266f0537098470a34baf905033f9f71b2d9da354d72393ce6",
       "lastmod": "2026-12-31"
     },
     "es/ligas/champions-league/jugo-con/index.html": {
-      "sha256": "31c97708adae14af3805b513afe7b45acd5e3ebd00daabf7fb6e7e8523ee4f69",
+      "sha256": "1ff8189f944a5b626dec4fb280785fd9bef2d646086c7a77ef6864c93bd5c49a",
       "lastmod": "2026-12-31"
     },
     "es/ligas/champions-league/mas-o-menos/index.html": {
-      "sha256": "eefd7178b843a91dd614ab72d212eb30bf0f25cd84d1c13b534c89d1ca471ca4",
+      "sha256": "61191878abab66283be9185dfac410c40a5ece2e3c6065ca0c9a7f73f0fe0db2",
       "lastmod": "2026-12-31"
     },
     "es/ligas/champions-league/maximos-goleadores/index.html": {
-      "sha256": "2fad34790ca35996f7c902ee98fa27fc6810a9ddad0edff509302c01a36600f5",
+      "sha256": "abc9b5d528460437d1b69a2173b87fa636363951ee41b95541332d8f5160217d",
       "lastmod": "2026-12-31"
     },
     "es/ligas/champions-league/once-inicial/index.html": {
-      "sha256": "d850a786a751e4fcc8ca2b40880494df6188386c513cc4e22388484b90050f24",
+      "sha256": "37fdd1181570c9bd67f60cab37e077de772424b64b59a7813ce0aa6acc786c90",
       "lastmod": "2026-12-31"
     },
     "es/ligas/champions-league/pasaporte-fc/index.html": {
-      "sha256": "6ae16e6cbab88daa75c9de88678280994e289f09f196b9bfdfa566a69023f0f5",
+      "sha256": "90aec85351150bc6bddf00f49b1131a97559ec3099c4aa64e9d12f6c3cfb9a41",
       "lastmod": "2026-12-31"
     },
     "es/ligas/champions-league/top-fichajes/index.html": {
-      "sha256": "4d5185c4b22297cac09ff01296c79955809a9bf7cc2b19b30970e0cb414ec05d",
+      "sha256": "a5635af8011c5a66fff9da39a4c95e465fb5231aa6b26d339e2e75121b1dc616",
       "lastmod": "2026-12-31"
     },
     "es/ligas/copa-libertadores/cadena-de-jugadores/index.html": {
-      "sha256": "c1a5e62e1dd5b17d0b862712552318d00616ab83c5e9d892d25cc0c568e3431b",
+      "sha256": "3297988bcfd3199e40a0f5e472497b72415bc742b3510a85d2ac061adf53d833",
       "lastmod": "2026-12-31"
     },
     "es/ligas/copa-libertadores/companeros/index.html": {
-      "sha256": "b831da3b8955656cd7f856e0f671e28f2fb791d88fcbf22e6a0ccbfc79f5a329",
+      "sha256": "533cf853e68fa37b01c0c349aaa0f55788aff677b8d043701fffff6c11bdb246",
       "lastmod": "2026-12-31"
     },
     "es/ligas/copa-libertadores/conexion-de-clubes/index.html": {
-      "sha256": "f3e03a74d3509d3d5852750ba7306f005d2db8e9b1b42862d1366c7f3aad0bc1",
+      "sha256": "ac388774003b2a53ed34923010dc3b71e791e24e691e655c5cc39c05e4b818dc",
       "lastmod": "2026-12-31"
     },
     "es/ligas/copa-libertadores/cualquiera-menos/index.html": {
-      "sha256": "f6265611787b93750b321725f5d8cab171001b86b6756191249b99c2c90caef0",
+      "sha256": "000b2dbb899fc2a9bfd4d44742ff41f27810579a14e1bf2ddbedf4c224dc7b49",
       "lastmod": "2026-12-31"
     },
     "es/ligas/copa-libertadores/destino-de-fichaje/index.html": {
-      "sha256": "f783f78a9ff8e2b007a8e26aeba8ed4e5127479a481d05069062681ffa6b2b0b",
+      "sha256": "50913ba1357b9d587bfefe493f6e9b47dae424d7cc30bba36b05b71791be616b",
       "lastmod": "2026-12-31"
     },
     "es/ligas/copa-libertadores/index.html": {
-      "sha256": "b1ee7da71e05e9d5e185c91aabbe1c6465a480a7612827ba0419993350a5f0e3",
+      "sha256": "956da976dc9e697875e9b8f7c60c981bb7da7cb1f9f5fc67aee0187ec448cf84",
       "lastmod": "2026-12-31"
     },
     "es/ligas/copa-libertadores/mas-o-menos/index.html": {
-      "sha256": "7c635a201892fc1d6f1edfe76c4636273448d61adba07d82b99c1b3d825e3b60",
+      "sha256": "0dc6f0e833d1e2d726adb56aeb66ad90673755bdde4c94e6d99c53ce3c89bbed",
       "lastmod": "2026-12-31"
     },
     "es/ligas/copa-libertadores/top-fichajes/index.html": {
-      "sha256": "ecb817c75199a4abc76bd85b7edcfea88e92856aad63ab3394359108fbd61491",
+      "sha256": "02574eaafea382aa3e2ab537d29ed982c5ceab485d7032c88d78864f04bd4e36",
       "lastmod": "2026-12-31"
     },
     "es/ligas/europa-league/cadena-de-jugadores/index.html": {
-      "sha256": "4079143a4b411c5130ffd2dae4dac09aa4dccd250c1a4c872fa6f5a0181b97b1",
+      "sha256": "6ab6421935f0f98276a102301af8961b914251619afa2f3610ffcf2cf9ef2fb3",
       "lastmod": "2026-12-31"
     },
     "es/ligas/europa-league/companeros/index.html": {
-      "sha256": "33689dd8160ad1ead9a083fd27d73a59239477e439d06c733e0cfa7fafc95d0d",
+      "sha256": "c871c34884af8e521b7984158752b7337408a1183128c11b06316bcf38e53173",
       "lastmod": "2026-12-31"
     },
     "es/ligas/europa-league/conexion-de-clubes/index.html": {
-      "sha256": "e439c641687bf9ca3615b166a444b150cd195a9d88f68a5e4778733f44e15b41",
+      "sha256": "2dce85f766d155bebadfe1026f3b994464e462bb05f3624942ce0c1a3504dd9a",
       "lastmod": "2026-12-31"
     },
     "es/ligas/europa-league/cualquiera-menos/index.html": {
-      "sha256": "2e2488ba893b549bbc480e0ff06aef77538fe3b5cae5369d04ee145811afeb49",
+      "sha256": "7b2813033ee09ec6235e1e894554fbf6ab63f283106d4f044f9714b9860b6a7e",
       "lastmod": "2026-12-31"
     },
     "es/ligas/europa-league/destino-de-fichaje/index.html": {
-      "sha256": "912614d8c87b81860c13fd663c176f313e2c32e7fe731d3b49924b2fbea276ce",
+      "sha256": "397a0ab05f4fb2cf7bab8fcb165afbbc3c6f08c5b9a55e2e2ff12e1699796bab",
       "lastmod": "2026-12-31"
     },
     "es/ligas/europa-league/esto-y-aquello/index.html": {
-      "sha256": "462d8ccfaa5726074bfd4ecadc2d51c95f71edaf15b2406e6c81729a79121415",
+      "sha256": "47c28ac8ad8d5d15cf2b6a9b54ad6d1b93ffa96ccbb99f3e9ea43e773f4229b9",
       "lastmod": "2026-12-31"
     },
     "es/ligas/europa-league/index.html": {
-      "sha256": "207aa8c3d8a75fcb86be338ea5e600816c97beca054bd06111aee1eda68987c0",
+      "sha256": "1969c5d183fab435067a202cdc3537aa81ff899cc3917161b4fed8adaaa3f921",
       "lastmod": "2026-12-31"
     },
     "es/ligas/europa-league/jugo-con/index.html": {
-      "sha256": "57569af22ac9d8c005d4f32b5c418168fe588627c4c043af66ef41b46c9c676c",
+      "sha256": "a75c5ae67bf0190b3ea57e3abd1f3531176eb373bb943675672a7e1f1ed5f53c",
       "lastmod": "2026-12-31"
     },
     "es/ligas/europa-league/mas-o-menos/index.html": {
-      "sha256": "6a5c0d45df95231eb5e7f59c639bccaedbd09bbae100a63ec86d22242e6c9fb0",
+      "sha256": "7791a28ba7b3a1957ff442e4e6410faf77c01bcb494a4826d0c135c0aa7d3261",
       "lastmod": "2026-12-31"
     },
     "es/ligas/europa-league/maximos-goleadores/index.html": {
-      "sha256": "76cded8969e27d2d7e4c2dd18069931c79c1aa067d3e587614d237ec2068b5fd",
+      "sha256": "916a20d49774b7900f950a7f70891b24dad4c9cdaa2b2982b209e611bcf2e47e",
       "lastmod": "2026-12-31"
     },
     "es/ligas/europa-league/once-inicial/index.html": {
-      "sha256": "0bd3820eaa9595ebaba6b61700f06dbd77fce2bdb512236d0fcbee8874fce672",
+      "sha256": "bc80cbf6ac8dc4f9bda1cf62d172145033842210ea0971205cac8b3ea93cc028",
       "lastmod": "2026-12-31"
     },
     "es/ligas/europa-league/pasaporte-fc/index.html": {
-      "sha256": "41dc07d6aa16b0958671a5ac3ee59fca55089520dc0fa3d3ce0a211c01f40290",
+      "sha256": "b31da4a3e9453569d4b55e57aa734cde99e3dfbef8297e337d5fafcd8c069b44",
       "lastmod": "2026-12-31"
     },
     "es/ligas/europa-league/top-fichajes/index.html": {
-      "sha256": "601d226fca39d9b028b98c2afc03ce0d38c859cf74bc439fe63b1b4409d8c358",
+      "sha256": "0e49dc1880bc473cb981f9654a58d99b517e1370e7844be95dc4a81732ed004b",
       "lastmod": "2026-12-31"
     },
     "es/ligas/index.html": {
-      "sha256": "2b5b1d8218209c6f627033c3531053e619f574b5d75d29c71c040f13a2064d64",
+      "sha256": "c9af5f90f860716a6ab29cbcd4392d34ca86afe5269ccbf057c65942c7e6cb8b",
       "lastmod": "2026-12-31"
     },
     "es/ligas/la-liga/cadena-de-jugadores/index.html": {
-      "sha256": "592569540e9b6883d0749cdbf9dc44ecf83829931f41a6f80f28b4e922d10bd5",
+      "sha256": "897d17f66a6ac356899132b7fb4dc92a4ce1a4763bafb4d2a240beee46e25d85",
       "lastmod": "2026-12-31"
     },
     "es/ligas/la-liga/companeros/index.html": {
-      "sha256": "6d6c1a8371b817436cd96243b46a0a3b2b5c31eac839c5bde81e5ce1aeb36c74",
+      "sha256": "975a1af307ea6c88d659ed3b6ae98bfe92ce3ceb9da5af1f1975d10bfbec9627",
       "lastmod": "2026-12-31"
     },
     "es/ligas/la-liga/conexion-de-clubes/index.html": {
-      "sha256": "9cfeb7b191b311625f2aa407400ff058f200c49c88b8f6121d94ebdf8f49c2ad",
+      "sha256": "8f93157986dd8c107087430b013a8c3628f7b82df36adc38600307886511318f",
       "lastmod": "2026-12-31"
     },
     "es/ligas/la-liga/cualquiera-menos/index.html": {
-      "sha256": "fdb81867964d6eebd2e6c37bd700eeaff6b3cfac6a3f043155e737a34ae6dc42",
+      "sha256": "4b73e962fc18362e61f1efbb2bbfc4f40462f106aebe629f289628d16e9ad379",
       "lastmod": "2026-12-31"
     },
     "es/ligas/la-liga/destino-de-fichaje/index.html": {
-      "sha256": "1c38f5410cca25505af17e11e7ac81bfca38d155d0baec47b5548ea8ae61f2ab",
+      "sha256": "a8a3b171782428a85cc1dc73720b11c55ff94f8fa3f614959138b4e4f9a7a29e",
       "lastmod": "2026-12-31"
     },
     "es/ligas/la-liga/esto-y-aquello/index.html": {
-      "sha256": "301795e69f9544343f41d40e7f51a4c3d9f321b9be40acc598967ad646145e74",
+      "sha256": "094224b3ca9325362b1b31cb58c32514a7507ab1246a0827d70bfc8b87b791ff",
       "lastmod": "2026-12-31"
     },
     "es/ligas/la-liga/index.html": {
-      "sha256": "c6f6ccb1ff3b7b5cc0f06da141efa69044a9bacc4b8e232ed2504572905981e5",
+      "sha256": "4f9f05fac1fece433066e71f7474711783df8149e7af35b19614585cfbead805",
       "lastmod": "2026-12-31"
     },
     "es/ligas/la-liga/jugo-con/index.html": {
-      "sha256": "1efd7f2ca37954bf0ae912915d58267d3919c359a189ec0f02332a78c6c8f6d9",
+      "sha256": "b777f3ed91cf6d7fd1e6f901f3ee322b8b22f93cc92c9f363a475c36da2121c5",
       "lastmod": "2026-12-31"
     },
     "es/ligas/la-liga/mas-o-menos/index.html": {
-      "sha256": "66c5a14b8628a6f03164d0150f8ade180c7c10e7e1924d7c6d3671cb518caafe",
+      "sha256": "f07ef6678f32cd27f811cf62af84b6d4ea4b79c580fae0d0a087c36408b5d9b4",
       "lastmod": "2026-12-31"
     },
     "es/ligas/la-liga/maximos-goleadores/index.html": {
-      "sha256": "ab8c0865c4ef3d81b559b3e13564c275954b57cba25bf31cacccca0a019c3c54",
+      "sha256": "754cece508fd2b1c55c6314cd673ff8ecc4b075ca2cc93988d398feca6f96e2c",
       "lastmod": "2026-12-31"
     },
     "es/ligas/la-liga/once-inicial/index.html": {
-      "sha256": "138b85668a02858798c97df6a49e47584e8668b95f386e9d71ea8214172e627e",
+      "sha256": "838a4dac9c6a50ce22c8bd0261c39f7a8ec015289277a0fe58e66ef804cb3303",
       "lastmod": "2026-12-31"
     },
     "es/ligas/la-liga/pasaporte-fc/index.html": {
-      "sha256": "8d0de502335e595389760f89579eeb33f9a1dfdf12d5a72c6ea1e578d557e191",
+      "sha256": "26426edcb65b4b9cc91e161b56dbbaf4988222c7f668973443852aab54bd4595",
       "lastmod": "2026-12-31"
     },
     "es/ligas/la-liga/top-fichajes/index.html": {
-      "sha256": "b76ecfba18e7f4ad339bc5a8146c815f3c22e2c4b18c3cc0e75518c803687c93",
+      "sha256": "de569df0bc8aa047d98c6f12c689c22d3f76629b349b38bf9a99af86e3cc34de",
       "lastmod": "2026-12-31"
     },
     "es/ligas/ligue-1/cadena-de-jugadores/index.html": {
-      "sha256": "9a7a918a2044868d97a2a7460610d96c13d9d1e9c37a4803b53495a335a516cc",
+      "sha256": "9997b80385502a93158d3f80bcc1b8de880d56b400545abda3221e782a5ca6a4",
       "lastmod": "2026-12-31"
     },
     "es/ligas/ligue-1/companeros/index.html": {
-      "sha256": "5ead697041da37e01f856b20cb8f7df5e56aa22ace02e2a33dfcf27749d4fba4",
+      "sha256": "bdcfb9cf1ce9cb44d997b66c060daa9c0c8da018c3cf59efb09264a5560db0c6",
       "lastmod": "2026-12-31"
     },
     "es/ligas/ligue-1/conexion-de-clubes/index.html": {
-      "sha256": "5de8e41684eec24f4944cb47831614de970a7f4a15049206a7a998c16d29b8cf",
+      "sha256": "d5d269644e69ed9dca6c37f650731d23e7b270b21d8a98df3bd5a05b2924173f",
       "lastmod": "2026-12-31"
     },
     "es/ligas/ligue-1/cualquiera-menos/index.html": {
-      "sha256": "ae735884a55e918d46702dac6aa15e55c1ac3ef5086f5d0a49c820f91a092cf4",
+      "sha256": "d7a90cbca6f586ae2715a2dc0c775213e59c4f1649a0d699563592adafe6e776",
       "lastmod": "2026-12-31"
     },
     "es/ligas/ligue-1/destino-de-fichaje/index.html": {
-      "sha256": "67e18549bb40b8e4cbde0edc5b6419326534ca2422e35e1c433ff70cf2a4017b",
+      "sha256": "6f9ed0e24f1f2c1fc25eb7014c1b8052a9771fac316279afb9fae211e3bac244",
       "lastmod": "2026-12-31"
     },
     "es/ligas/ligue-1/esto-y-aquello/index.html": {
-      "sha256": "ae3d5d221c8bf7a6617c263ab1ad8c15b8d6c7706bdd30efb0d8f27100dcfe54",
+      "sha256": "e9d996342fb77bccc032090fccf66b201b05c4490e68984dd223e54b533e120a",
       "lastmod": "2026-12-31"
     },
     "es/ligas/ligue-1/index.html": {
-      "sha256": "3be674d0363b5e2b68e23640608e5271b21e2cfaf2a33f6370f20826a2db104a",
+      "sha256": "53493eced3c9ff781443513fc7f073b0b80e40c07f765e261ad80c58716b414f",
       "lastmod": "2026-12-31"
     },
     "es/ligas/ligue-1/jugo-con/index.html": {
-      "sha256": "0f9dd7aa4fe3dbd38d68952b39e5b0700a9f2c611f9a9304b0eb78563be61f67",
+      "sha256": "627dbdd0e9fc16a19cf255fe34195bd940f10dd511b060e7cb434bcab15d953b",
       "lastmod": "2026-12-31"
     },
     "es/ligas/ligue-1/mas-o-menos/index.html": {
-      "sha256": "81542b5e321bb9c0277512143930ffbf01a402622e6be75a21294dc03489a814",
+      "sha256": "feae7556884c8a6d02735f7b4e75781f946849f84f1ced8dd902ef001ab95bec",
       "lastmod": "2026-12-31"
     },
     "es/ligas/ligue-1/maximos-goleadores/index.html": {
-      "sha256": "038acc5418d71caac56d03852d65eeb36e4fce910f957e54c457e6dd024ef41e",
+      "sha256": "a9ce436b85663deb0e336fd55062c757048ec046691d0d952e31c33b99554449",
       "lastmod": "2026-12-31"
     },
     "es/ligas/ligue-1/once-inicial/index.html": {
-      "sha256": "b3ecc1f52856c449464228e6bb666b5037f6d82ee0d6248fc73ec34937f2e92c",
+      "sha256": "9835d209e4b3cf0c0668e24f0d6e2adf13fbb4254b299eefad04453387c92742",
       "lastmod": "2026-12-31"
     },
     "es/ligas/ligue-1/pasaporte-fc/index.html": {
-      "sha256": "119f661fb67372f61d267c7ad8e568b1736bd4ead76698ea1a3ad73a6ee3f8ce",
+      "sha256": "ecaaf6e88786a9f87e983e75efb38f83ea2d5e2377bde2eb486a96dd0c4ecfd1",
       "lastmod": "2026-12-31"
     },
     "es/ligas/ligue-1/top-fichajes/index.html": {
-      "sha256": "f8064dd80ef658fe7f0daeeea54b98c2f0cf80b7bce5beef4e7bf83a67d6e1fc",
+      "sha256": "df6437b5e0041a81c8869693fa7d4b2137c90b15c6f07f44cbd62c7941d315c9",
       "lastmod": "2026-12-31"
     },
     "es/ligas/mundial/cadena-de-jugadores/index.html": {
-      "sha256": "2e85d80b0462b67a17bb8848a2e67cff446da2b54621c0970c3b8b14e553e09e",
+      "sha256": "50e06242ddfbba8bbd53690aa78db25119dbd39ceba8f45a429d5441f4981d56",
       "lastmod": "2026-12-31"
     },
     "es/ligas/mundial/companeros/index.html": {
-      "sha256": "5bd253926b7d853456bfdc66d774056a22909e12a044ec68ffd3b08470e6d9cb",
+      "sha256": "68b9a2c28ff5f6c1361c73ddb474881f91eb9a0f654d491b63b22dde385c0a26",
       "lastmod": "2026-12-31"
     },
     "es/ligas/mundial/cualquiera-menos/index.html": {
-      "sha256": "6447b86ae0050d0ca7791d242c993d028a260fc1fce1466420b2976ad8d1130f",
+      "sha256": "231c12ab23116d4c39b2767375a9cc65bd253e2e579023fdca22e0cdb826da6f",
       "lastmod": "2026-12-31"
     },
     "es/ligas/mundial/destino-de-fichaje/index.html": {
-      "sha256": "0e78586db83eb2ae0cb6fe2ba258dde636433e27ec8157d5d1a651c95c75d153",
+      "sha256": "87c98d2af30e139401328aaa3d0e21568966bd3f7b1393b870e00d211b58467e",
       "lastmod": "2026-12-31"
     },
     "es/ligas/mundial/esto-y-aquello/index.html": {
-      "sha256": "289846146018a62ace86f83fb7b35f1c8eec0d897f6934f373192c2b630d13af",
+      "sha256": "404a78a7028bbfd2655d1095c98aede78b1f5dbec90386ebc29c269856d8a3fb",
       "lastmod": "2026-12-31"
     },
     "es/ligas/mundial/index.html": {
-      "sha256": "fccb6b3c5e5479ae18682b2f2b65be7ba08302da66084eb11485798d4c68af3d",
+      "sha256": "93d53c20fc48376f66ea72f07c2c4ada6e233e0181a12ad6a683022a4e2325fe",
       "lastmod": "2026-12-31"
     },
     "es/ligas/mundial/jugo-con/index.html": {
-      "sha256": "3cf9480c7a28b6e57d24b164630a49aa4dc6c2259f0af06b0d52f1568f35be2b",
+      "sha256": "4d57337e4f208b13fdce6709b725437f07de93424173945d18b5f8b4e5b7e10c",
       "lastmod": "2026-12-31"
     },
     "es/ligas/mundial/mas-o-menos/index.html": {
-      "sha256": "59a80384b69bb286595edea6486e5e41a2488a2f6c76b30df1e1ba05abaa0ead",
+      "sha256": "e04b38e9855542770d81300a8680f9439dd8af80dce05fa5b334232ef24f9d14",
       "lastmod": "2026-12-31"
     },
     "es/ligas/mundial/maximos-goleadores/index.html": {
-      "sha256": "fd26989ea47c771b8dcc1ee956e640be507bab268c6d98d6def78b23cbf4e85b",
+      "sha256": "91268ba34a787a443acbdbda53ab3f38efc0fb446d275ddc661f184c691f9e0f",
       "lastmod": "2026-12-31"
     },
     "es/ligas/mundial/once-inicial/index.html": {
-      "sha256": "c1aea63193ac49bb1e49d6e6ce2a37bc826901df47e61039524df633bccdb796",
+      "sha256": "27b00c2f3853a592cfa16b475fda245a717614efd1f8245e966edbfbfce1099e",
       "lastmod": "2026-12-31"
     },
     "es/ligas/mundial/pasaporte-fc/index.html": {
-      "sha256": "27ee037f5927660f422b1b4a6a4b0854b6c3c1f9819bff91549e51b402be482d",
+      "sha256": "7967472e49868f1b939adb89b4f56be6b9c91cefa6fc2163f6445c5ee1669ee9",
       "lastmod": "2026-12-31"
     },
     "es/ligas/mundial/top-fichajes/index.html": {
-      "sha256": "d84a73be5bacc96804b09bbd6683a044c618e8f7d612ccb56609cbfba3059d9c",
+      "sha256": "84bea04bf8146c59f0c5ac496a210fef24a2299902496efba4c2662d55e4505a",
       "lastmod": "2026-12-31"
     },
     "es/ligas/premier-league/cadena-de-jugadores/index.html": {
-      "sha256": "c2031c7176d6919e6b75df144a15e36ee4bb7c89208e7b08483e3f1014583b11",
+      "sha256": "e9cf824045362205ddc6456b9c61c0b213da303fb31c4e1df59aa57676dc470e",
       "lastmod": "2026-12-31"
     },
     "es/ligas/premier-league/companeros/index.html": {
-      "sha256": "d23508ff77589bad169c678e24625d04e92ed70c687e0b1f57bea5a2024254e3",
+      "sha256": "9fea5db3b5733ee49828ed904ec739b4b4ba1266c2fe7a796c6c4eda02759474",
       "lastmod": "2026-12-31"
     },
     "es/ligas/premier-league/conexion-de-clubes/index.html": {
-      "sha256": "9273635a9bf4deefbbbbe73b6fe6ba8933f733d3be0692d377273156a3689c47",
+      "sha256": "0e5de6d48815971f308f553886f2877b7467827d68c9533ce3eb4dbdf4e144da",
       "lastmod": "2026-12-31"
     },
     "es/ligas/premier-league/cualquiera-menos/index.html": {
-      "sha256": "f04ae1f7ad7bdc7cb85ad023e615f2a38c7b3f389442b7f2e582c9648dfefbcf",
+      "sha256": "c1aecd4e116a4d2a08770dcb0a3792475efe646bece3dcf24a855a5637df6404",
       "lastmod": "2026-12-31"
     },
     "es/ligas/premier-league/destino-de-fichaje/index.html": {
-      "sha256": "42e59e642ce33bb2470b4ee6622a8ce94b178ca242c4647ccce6d9ac68a1694a",
+      "sha256": "a0281f0a99a892d6aa1c023ff90e84ffe2058cff6662764dfdb3e40987a72c60",
       "lastmod": "2026-12-31"
     },
     "es/ligas/premier-league/esto-y-aquello/index.html": {
-      "sha256": "ea5b43c801062eec2d3c36c3d2bfb443a9469f8750a4885c1d7636118a178d32",
+      "sha256": "9eb481537274880edddad65ba0f40496e2e69486458402365cc6051c37f2d466",
       "lastmod": "2026-12-31"
     },
     "es/ligas/premier-league/index.html": {
-      "sha256": "552e62cc97eda456a0792aa7aa82e6d8dcc38d20e31805e951cc2b3f4302f74d",
+      "sha256": "dbc94b14f1b5cd4349786e1e58119ce702e782b1feaa8b7bd0472220dd78cdfc",
       "lastmod": "2026-12-31"
     },
     "es/ligas/premier-league/jugo-con/index.html": {
-      "sha256": "dd87dda6eeeb0e502690e5ca11a3748234c9991e920c6934665009bd3dac20bf",
+      "sha256": "0ec3e111b07ef5492391b3610d13a88cf24b9f80e90ae741573a7edc379bbed4",
       "lastmod": "2026-12-31"
     },
     "es/ligas/premier-league/mas-o-menos/index.html": {
-      "sha256": "d1d3cd6ba9ce8483d168990c4464698230a393527c100be26a80e5a28550851a",
+      "sha256": "ea5173c18580afdd27bbea595e81c2cdff9e6cc7e791ba16670407b74559b134",
       "lastmod": "2026-12-31"
     },
     "es/ligas/premier-league/maximos-goleadores/index.html": {
-      "sha256": "86f0d0b2c66e8430441b830ead31900f396c5788d9f46434b8aace84efa78608",
+      "sha256": "b356ceefdf6fe74f5d31c4f8128a57526d58f0fcdc4656872d5eaf8b20b0c515",
       "lastmod": "2026-12-31"
     },
     "es/ligas/premier-league/once-inicial/index.html": {
-      "sha256": "492e58fa43d26adf7f29035382ceb5cf4f628260ae6ca4874d8e592d90a87113",
+      "sha256": "fafebee8b0cc1c146f9576dc7c9373baa9a43d9f3fd548caaea2021d1036dbcf",
       "lastmod": "2026-12-31"
     },
     "es/ligas/premier-league/pasaporte-fc/index.html": {
-      "sha256": "709926539ff9917ac721e87060eeb5afdb9113dbb23fee810e0f6737d28d9ed6",
+      "sha256": "9daa73be4af2b025da1783f4e97279b869e03861dea80c98e7b2ff3dc27878a5",
       "lastmod": "2026-12-31"
     },
     "es/ligas/premier-league/top-fichajes/index.html": {
-      "sha256": "40ce783e97195edf49aed5b3c754965fa86d3fc0f1be67b58f3f2671f3eee14a",
+      "sha256": "ec26501368d7b7bec9bf732000e7ac4a42b5509367ead2ca1c13525a8ad14c70",
       "lastmod": "2026-12-31"
     },
     "es/ligas/serie-a/cadena-de-jugadores/index.html": {
-      "sha256": "3bd95e5f4700d429ad4f214c6e4156f00e0133a17a53171135bbae5189979bde",
+      "sha256": "60c273f213c845b08b164b0b54bf0a788f65e29e10129a1afbada0112db55f9c",
       "lastmod": "2026-12-31"
     },
     "es/ligas/serie-a/companeros/index.html": {
-      "sha256": "06989c1b216f40e0c74a6aeba3efdaca66111170f4af908e5c348b93fa96fcb0",
+      "sha256": "f82fbac2c897f879e218ad97dda14163dc0983a1019a07c984c5f52718205752",
       "lastmod": "2026-12-31"
     },
     "es/ligas/serie-a/conexion-de-clubes/index.html": {
-      "sha256": "1eea02d896a50b4f95a27c5e0242a46a942b57695154b3c4b986328bf561708e",
+      "sha256": "38256824152fc7d10517a375ddcc02374d7e119b9b41356cd812fb8ddeff12ef",
       "lastmod": "2026-12-31"
     },
     "es/ligas/serie-a/cualquiera-menos/index.html": {
-      "sha256": "d34ebc34bd7aa459311783f689771b9773b273e9458ea8f4eacf06ca8611d7da",
+      "sha256": "ff7e309482b13716dbc5319aecc599a630c9864d261f56e7414c239c945398a1",
       "lastmod": "2026-12-31"
     },
     "es/ligas/serie-a/destino-de-fichaje/index.html": {
-      "sha256": "44e3d458adb8ad0090989460478f97a27ac8dd655a424f803d19128aa7ab75db",
+      "sha256": "ac2f0e8b791ffef385d1ff4480bc6ed3f15ba6d43d9768e838ed18fd5f17f920",
       "lastmod": "2026-12-31"
     },
     "es/ligas/serie-a/esto-y-aquello/index.html": {
-      "sha256": "6d933553614488ebff4ddda0bf26963e9049cc8519b921b0a8dae32e2fb55e85",
+      "sha256": "3c44933af95e40bfba98db697c9711dc1239218b739f8633e368aed0cea35e58",
       "lastmod": "2026-12-31"
     },
     "es/ligas/serie-a/index.html": {
-      "sha256": "b7f115ff7153f6a2a6026eb79ba463962adaa2bc65c946de592951edfed3da76",
+      "sha256": "af63ed32d7327358075718418666a232328126456756e985efa5bef407776be4",
       "lastmod": "2026-12-31"
     },
     "es/ligas/serie-a/jugo-con/index.html": {
-      "sha256": "6ad34badee47093e69cf817822aad7f994065cc616ce64f930536d3f5074c036",
+      "sha256": "5db30b5d8d8643fc7e8a8d49fd9dda5902604fa8599e24fec633ca85ba239aed",
       "lastmod": "2026-12-31"
     },
     "es/ligas/serie-a/mas-o-menos/index.html": {
-      "sha256": "c2131b40382bd5364963ebe95936a97b751a31435acaee1cd49d915b145dd09a",
+      "sha256": "6f95cb1e13c0d37144d349d499e8bfcf57421a0743f5ad81b058c5aef6358063",
       "lastmod": "2026-12-31"
     },
     "es/ligas/serie-a/maximos-goleadores/index.html": {
-      "sha256": "bcb8e73ca7c4d97287ab0e31aa51b02e5e6c53ff2be691e31a4650c93b9cc40e",
+      "sha256": "90666e0a733958ec707703fa064c96b947f803b5fdbfc67ba86df7735485de5d",
       "lastmod": "2026-12-31"
     },
     "es/ligas/serie-a/once-inicial/index.html": {
-      "sha256": "a445aaa34961de9d3729554ae66c0a6f950d21c18e943ed4acb3c1d5b65a6d3e",
+      "sha256": "1ebb27e296268ddf69bc3c3c903206162d90866a1353542d728ad925f1cc433f",
       "lastmod": "2026-12-31"
     },
     "es/ligas/serie-a/pasaporte-fc/index.html": {
-      "sha256": "a85ae75e89e24c94ea0a0c704763d60453dca2fa7b41953655cda43b475b6b47",
+      "sha256": "f5fa2a7abe11d91c18fdb99eddc4c874e1f9538c34c360db7cbd189e92c87b33",
       "lastmod": "2026-12-31"
     },
     "es/ligas/serie-a/top-fichajes/index.html": {
-      "sha256": "2ef8a518eaf71adceebd35842090f0a945f3b89e69b9bff45f6703688db19cde",
+      "sha256": "708e0c7c5ae36f51cf91cfc3fe3868b3da2173b1807421b26b4651c1fae3c74c",
       "lastmod": "2026-12-31"
     },
     "es/marketing.html": {
@@ -934,659 +934,659 @@
       "lastmod": "2026-12-30"
     },
     "es/premios/balon-de-oro/index.html": {
-      "sha256": "2bf86919e5d5b0a3864f863f58da5b92bf3634c082871ebb2d95c88aa441cc6f",
+      "sha256": "45b2ca6494a75080a80b7e582807bfc94864ae7aa3f0cbf70bf2129a42956868",
       "lastmod": "2026-12-31"
     },
     "es/premios/ganadores-champions-league/index.html": {
-      "sha256": "c1dc16bc6ae199407730de9fd94a6bb1ec349053e0811e862e15b7cc1a3a8c9d",
+      "sha256": "469db3957da39b1bf2ee718967cc16dfc064757116d4349ac9905ebe340e58e3",
       "lastmod": "2026-12-31"
     },
     "es/premios/ganadores-mundial/index.html": {
-      "sha256": "5d2545e3b1c4064d6b98a7d93fd98e1b94de397b57e6d987a2031310dd77fc3c",
+      "sha256": "8c7719c21b0491c5372c4a46a676349fd048927c44eb3ddfcafa8882be1e99e2",
       "lastmod": "2026-12-31"
     },
     "es/premios/index.html": {
-      "sha256": "4d45b2dd764e1ef15c494f9fec6ed634b9fe3ad7140ef435e010c2b6aa4aed75",
+      "sha256": "3935ecc51bc99219db6fae35373630691bb4d87aac56098b5b002b3c1ef036ff",
       "lastmod": "2026-12-31"
     },
     "es/privacy.html": {
-      "sha256": "1ba64c1cdf7afc2fbe595b2247da43b62de0c9c0204ade345da91ad9d09c4bc1",
+      "sha256": "b76873b4f166d3ca5ebdd9d46011a71bcaeb705fa79169149a592d491029fbb1",
       "lastmod": "2026-12-31"
     },
     "es/report-bug.html": {
-      "sha256": "3e562fae754383da5fb2ff5145e7831ccb1c57bd3e326cc4222ce0ed1f0033d9",
+      "sha256": "8b5292988728f425110d1fd74d803fbcc4ebd14eb897bcf6fbb2bb6fce57e897",
       "lastmod": "2026-12-31"
     },
     "es/selecciones/alemania/index.html": {
-      "sha256": "2392f46cc27fe599692147e01a41de2a96ab5b19b355e923f43a3832410e67a4",
+      "sha256": "1311592a9ed0c3746116df94c78f05eb2ea35ca24e8428db83b178b18b19ee14",
       "lastmod": "2026-12-31"
     },
     "es/selecciones/argentina/index.html": {
-      "sha256": "0f361f4bbd762d41661e07f1ca1b81cef68401def160a26cbb681adda8f5c91f",
+      "sha256": "cf81fe7be95413c6be11f7391d444384d2cf217ce2d13df85c71981f4df13658",
       "lastmod": "2026-12-31"
     },
     "es/selecciones/belgica/index.html": {
-      "sha256": "6b7fc60de842daf4f4664e0096ec66b8f6687e0cbd77cc8b852a2021cbb09078",
+      "sha256": "92ba7d68ca15ef54517cfb70b15337848d245adefa4d5b8dbf36bd8d2eec3f07",
       "lastmod": "2026-12-31"
     },
     "es/selecciones/brasil/index.html": {
-      "sha256": "08e190820ce46040c7caa5e4ea39e9677ef3fec2f6f3bab9e20dbf099871f1d3",
+      "sha256": "cc921f6250812f49a595c36f83245c57dfb3c1a2f4b1a54467c64742a79ffd1d",
       "lastmod": "2026-12-31"
     },
     "es/selecciones/colombia/index.html": {
-      "sha256": "724213f9bd15b8155de6e7161044669c63004c28065d8d9dc49df19f3104eaab",
+      "sha256": "0522cc66e3d16b1d2d338c744a36af5febac69f4d6c10ab38dfdaef0321ce9f8",
       "lastmod": "2026-12-31"
     },
     "es/selecciones/croacia/index.html": {
-      "sha256": "adc02799620ba08f58db4fe28413e066e6ed14ae2d70d2dd747e84bc750cdc86",
+      "sha256": "508a92c1bec2b3247077ac911977163fb96cc7bf15efb7592cbfad4546ae0b25",
       "lastmod": "2026-12-31"
     },
     "es/selecciones/espana/index.html": {
-      "sha256": "d5ce402d529a62514cf90a81e88e70a992520b0de8ca34a1f46f4241e1997e43",
+      "sha256": "4dfae9ed239c091c563bab2c4c4dcd7840cbd770e5b9213ed55f3265c61b804c",
       "lastmod": "2026-12-31"
     },
     "es/selecciones/estados-unidos/index.html": {
-      "sha256": "b60c375b1da3850cafbd0ac9c2a8e38c18a06cf623f2389e262c5caa685965d7",
+      "sha256": "7c35f2179838bbd70537413af664aca1a0e1c26f4ec270d13ce8a734daa55cfa",
       "lastmod": "2026-12-31"
     },
     "es/selecciones/francia/index.html": {
-      "sha256": "69a2aefe4d2901f74ff34adfc744555a570d5a4c6286a2ba730dd53e0fa22189",
+      "sha256": "fab42591c2e9a65bf9b95ca94d0beecfdd00a1f12e30cba2df72d279787e052e",
       "lastmod": "2026-12-31"
     },
     "es/selecciones/index.html": {
-      "sha256": "299137ad08a7f8efd8f3c5c835a99a6f0988bad5d610c41da2d93db203c39c42",
+      "sha256": "0108784b37fa0335c01db2e8af38ec643cc37fd2dcc0b0b5400f457d93583b47",
       "lastmod": "2026-12-31"
     },
     "es/selecciones/inglaterra/index.html": {
-      "sha256": "acfc70eaf72dca95e4db4b4794993149e999bb93ca0de861c01506cad5a5d4f6",
+      "sha256": "fb51dcc8b1e9cb17de4ca8ce1c3058888b3cfce46b85a85ebf4714c17d5fc59d",
       "lastmod": "2026-12-31"
     },
     "es/selecciones/italia/index.html": {
-      "sha256": "abce3cb2150a024235c467a80b897d0074f13768b04209450ac436d85ce17369",
+      "sha256": "ebd121d8223af6e69fb4cd42a59b874747bc28c47e16de4bd5a7e5433e8a6132",
       "lastmod": "2026-12-31"
     },
     "es/selecciones/marruecos/index.html": {
-      "sha256": "b7832081fe5634e34444b899082be0ceccde9e442a586a8e2e988f06c8368117",
+      "sha256": "e0a353aba0dc8aefb447d077ccf0e8ef34b56dc479a20bb5ee6279b025d25f89",
       "lastmod": "2026-12-31"
     },
     "es/selecciones/mexico/index.html": {
-      "sha256": "16d45c28e30c3ab2ff12d6d0849f2a2d098e8274a20bfbc98519815d4d69bc7c",
+      "sha256": "f24c0c08e9333640d89037a6aa1a975b21c9612092d02a8e088159293922a937",
       "lastmod": "2026-12-31"
     },
     "es/selecciones/paises-bajos/index.html": {
-      "sha256": "7356773f083642715d6a626a5efbed126df16b32b39270ce077f1d07cb0cc5e2",
+      "sha256": "b28fff9bff6d941c468392514ab74096fa842c9e3fc7e038517af137caf3321b",
       "lastmod": "2026-12-31"
     },
     "es/selecciones/portugal/index.html": {
-      "sha256": "2eae9be41fdd602f6c04e5cbf1b3f216e9cf564ab7863c9baf5560beeb57aba2",
+      "sha256": "1762b27a4a2bce706270604445796762f072d0520ebf48c2d9eef0f9ce5edfe4",
       "lastmod": "2026-12-31"
     },
     "es/selecciones/uruguay/index.html": {
-      "sha256": "5f2ad24684ca070eed9589358470540b83a60296ea21db1e6de93c9e328fb193",
+      "sha256": "a0a944b601bd1dbccc8fc7fc29ebbdbb86c995e2fea5131d911d0860f9e2b311",
       "lastmod": "2026-12-31"
     },
     "es/terms.html": {
-      "sha256": "274f11792d89a3b13100a126f8d43f680654c156c000173a71d0676371681e06",
+      "sha256": "62ac81abe2e750ccd2f11c213bc03d2fa180b58b8092f2e6fb531fb694f7716f",
       "lastmod": "2026-12-31"
     },
     "es/trivia/index.html": {
-      "sha256": "de64e8d30df0b0d6865fab4fab5412a43881d392dbd444688a2a7079d87a8f56",
+      "sha256": "572fff00b4eee77aadd0adc505dbd44a0abf6b35f7086af00fe8c648fc4d9d6d",
       "lastmod": "2026-12-31"
     },
     "guides/2-player-football-trivia/index.html": {
-      "sha256": "bf9a8d11be5a37c4695e6781cd209dfb50926b7953ba4a18b1ab2ab87ca78ab4",
+      "sha256": "bb2b41f8550547b687b934130cd46aa998470e830e554fdb531c5c2f738e3577",
       "lastmod": "2026-12-31"
     },
     "guides/anyone-but-strategy/index.html": {
-      "sha256": "f3cde97c84384081ae6e7f58b85491b2820f0d6f50836c69cd67805892617265",
+      "sha256": "a28ddfd0dea550c8bb1dada79a76a580adacc76c1e54626721261fa42fefb7cc",
       "lastmod": "2026-12-31"
     },
     "guides/club-connect-strategy/index.html": {
-      "sha256": "7c94b9bb753aca3d61d20e1fe1230ca562af82de2d1335ef67572ea6c912b01b",
+      "sha256": "1b684ed2bdb070ad0d59bcbafd567c29752e6a0de401394ddd4aa050d25ceb5a",
       "lastmod": "2026-12-31"
     },
     "guides/daily-football-trivia-alternatives/index.html": {
-      "sha256": "94566fa97db7b990cd5b960faebd7baea7aae5c117f176f0ccda6b0c0ff6efbe",
+      "sha256": "4b296dc4cd0a0d629f39137f095470cb786246dbd8a855a2ae826dbdb69388e5",
       "lastmod": "2026-12-31"
     },
     "guides/football-trivia-mistakes/index.html": {
-      "sha256": "c921243c04faf33b7bb31cad78058699d9500e4e325005089f9fcdc53e056bee",
+      "sha256": "b466343194b55114ee28fc651c5c3de73ebeadee222f941daf683cf9dcaf6f00",
       "lastmod": "2026-12-31"
     },
     "guides/football-wordle-games/index.html": {
-      "sha256": "454366df9831f6f3bfc488a487ba3c48c91dbc2931f68c43c44bce99566a2e99",
+      "sha256": "c1dd4e767d187b5132b1ea584ffd379dff08e1c747f2dfbe0d1131816b0f9768",
       "lastmod": "2026-12-31"
     },
     "guides/how-to-play/index.html": {
-      "sha256": "5c4dd0b4b3fee920c0b47f460073e6cf471ccb7be51d0f21ee2bcb79e3ef6fac",
+      "sha256": "a952f13052e7c3d57ce661e0d4f2976dacb7aa277b30b012c2e269eff715babe",
       "lastmod": "2026-12-31"
     },
     "guides/index.html": {
-      "sha256": "3f7014d0c60898a48770eb1e48d1034b7943ef69d6b2ea8f13e49f1941e6d61a",
+      "sha256": "12a7d7ed869f01c7c69bfdfe7d06786ef6a7b03c7852038a1836a1c5054d1c9a",
       "lastmod": "2026-12-31"
     },
     "guides/linem-up-strategy/index.html": {
-      "sha256": "8650c2d875eff130e516eb94f94dc9a94305265a821693c51761f3c159cc55d0",
+      "sha256": "ad9a5e88aa15501683d633978042156bf58f9d501d3750ad2a29f8a5a3923332",
       "lastmod": "2026-12-31"
     },
     "guides/more-or-less-strategy/index.html": {
-      "sha256": "8d989af1d81e1698b9a1a0e5bcc1b04565a14700ba5a18400325461297be1e4a",
+      "sha256": "e25d288aa3754d35d17897669cc182e68905ba90b0f1c6d60267c5b36c6e4f13",
       "lastmod": "2026-12-31"
     },
     "guides/passport-fc-strategy/index.html": {
-      "sha256": "636f69e505e813123801fd855ae7561e96676ddfd46e1bf79b930240fad0e058",
+      "sha256": "1dbda8191854b19d5fe58ced712fed80a1920b2f146e6600aacb087959d1eb58",
       "lastmod": "2026-12-31"
     },
     "guides/played-with-strategy/index.html": {
-      "sha256": "8de0f21edd15be5a5b854f9fbdd21c09f237f946b9ec9ad7da0e9b5e11cb90d8",
+      "sha256": "82676e5d4b45b9e80256f58cacbdd175e328caf58c89eb5d550bb0c0d033ca65",
       "lastmod": "2026-12-31"
     },
     "guides/player-chain-strategy/index.html": {
-      "sha256": "2ab4d4a405a675544331b202fbd455a0f65ce694e9d69f672185ed75981d70d7",
+      "sha256": "9120377e80b064d6edaf27bdd41b92368157440cd5c6c28c27afe13bcd655ad4",
       "lastmod": "2026-12-31"
     },
     "guides/teammates-strategy/index.html": {
-      "sha256": "4e4ea7f5ff6ab263425ee4d59f8a6fa51bbc1a4742b4c918658b97c91e7b3d3a",
+      "sha256": "3192927a0bc19e00076a7c1098a8a9133b1235b0f906da891d9702eba08755a5",
       "lastmod": "2026-12-31"
     },
     "guides/this-and-that-strategy/index.html": {
-      "sha256": "6ed2b51e52f445a4287d5c7579bd3a8827b1621d08ca52f04a93acaaed461ff9",
+      "sha256": "9dfae2ef62de1be36ee5a01560cbeb7c02658fc07b9b293cfb3ad8a3c2ca7ac7",
       "lastmod": "2026-12-31"
     },
     "guides/top-scorers-strategy/index.html": {
-      "sha256": "412ee0ace925dda7eb6ea773e97417d11910561792dd63bbf9f83e3172700205",
+      "sha256": "f706ac355b9005053deef96206d9672c50523b66faff2c613492d70e349835a0",
       "lastmod": "2026-12-31"
     },
     "guides/top-transfers-strategy/index.html": {
-      "sha256": "50e94eef0dee6f3231335884d280d31d9ed25a5c30ba8563753232bec0890a36",
+      "sha256": "ab0084091f8560353117c2362ef01651d761e99ec514997dfb5160ef3008d4ca",
       "lastmod": "2026-12-31"
     },
     "guides/transfer-destination-strategy/index.html": {
-      "sha256": "5f97134e2bb2cf5596c046d36184e6ca5f91b28f9869ec81c87ccb2c302397ab",
+      "sha256": "8554ee25db6d05798e8d0b2ad6fe7120a301a5bf32a47b6f04cd88c7c6028970",
       "lastmod": "2026-12-31"
     },
     "guides/transfer-trivia-fact-check/index.html": {
-      "sha256": "14100d629ce55cf2727336f12eb6eb29898281b0f17fded7870bfde2f7474663",
+      "sha256": "87f94d80e0ec38b13247be0055188a469d98e1b0a8990683dd403ba3d575f92a",
       "lastmod": "2026-12-31"
     },
     "leagues/brasileirao/anyone-but/index.html": {
-      "sha256": "3ae831d9eb8c43b399389089ce69fd9bd03cf3ac3c45da9c47cbcb99563bac03",
+      "sha256": "d75f4f90be3e6dbe7d61ce38b6595ce34f49bfdace284864adfe8acdef016fb8",
       "lastmod": "2026-12-31"
     },
     "leagues/brasileirao/club-connect/index.html": {
-      "sha256": "f1b2a8c3552497a5ed34de64e03deade37f2a65e105a76ac9b25f812528bef0a",
+      "sha256": "4bdcacb28e9335a8314af897f909079e6d27c42e69336d74d990f5fdf2ff7794",
       "lastmod": "2026-12-31"
     },
     "leagues/brasileirao/index.html": {
-      "sha256": "c8cfefd8c9e286a28201a02b713dceedc491e1016cbfb2acce0b59b527072467",
+      "sha256": "6a243bc82053196186d477920db0c89829d130269c555b32a9256864d8fde3ea",
       "lastmod": "2026-12-31"
     },
     "leagues/brasileirao/more-or-less/index.html": {
-      "sha256": "ebab3a61f2ca5c5667d386b599114be3b780cfcbd739cbdcf2ee98a1321df82c",
+      "sha256": "37090f620c7aa6832bafa1a858726c3f4be2e68ba96fecbffb18844334a8b135",
       "lastmod": "2026-12-31"
     },
     "leagues/brasileirao/player-chain/index.html": {
-      "sha256": "80ea5185647e7006fa4ae11a289ae1a6a43a09eae415a98d69928a7cc74830ca",
+      "sha256": "ed62083b60b233f7242eb0910b08a9f4bdc378c3e09293248f6ad890dd766cc7",
       "lastmod": "2026-12-31"
     },
     "leagues/brasileirao/teammates/index.html": {
-      "sha256": "d421034782ab2333af4f38521b2cd94d672a77b873fdc38c96b39e11e0b9c0d3",
+      "sha256": "3681c5cdd3ae61af9d29b3d9d70a9ca364d7ab8c92041104fdfe70347c87a318",
       "lastmod": "2026-12-31"
     },
     "leagues/brasileirao/top-transfers/index.html": {
-      "sha256": "b2ffad63d1e2c54fea70b27f5c24dc8ea8767cdf9a56e8280a25a23646a77b1f",
+      "sha256": "40186abc0ec4629e5ea02864c7a547671961a9c2b3da4b892024b419ccb6c073",
       "lastmod": "2026-12-31"
     },
     "leagues/brasileirao/transfer-destination/index.html": {
-      "sha256": "9278306485533124ad0876f4c6b80dd74bb00aba9a98e4ec5f51c16a211696b9",
+      "sha256": "ec51407d90b31b7e142ae1e698c4fa38eab5b950ae4564b0ce26fba9e4e67dd0",
       "lastmod": "2026-12-31"
     },
     "leagues/bundesliga/anyone-but/index.html": {
-      "sha256": "0209fd2ff00b50d0b44061b32e22e9832deddddb3430c6080d78347b1fcff083",
+      "sha256": "a1d90840e039f46cd8afe29325c54974fc2ceb0b8e86698732bd9a918790bbbf",
       "lastmod": "2026-12-31"
     },
     "leagues/bundesliga/club-connect/index.html": {
-      "sha256": "563b6f4820d6f2f1bbcfa927ec544440c9b1c71d30a9c937eeb817904b475583",
+      "sha256": "019f74f23cc97eb5cc956a9cca9ef2f62d0ab63792e7e1fc8750cafc856ebf79",
       "lastmod": "2026-12-31"
     },
     "leagues/bundesliga/index.html": {
-      "sha256": "2a04f2b570946db058464e99a8b6c4924aff6b02afa94c409de47cf123a25785",
+      "sha256": "d2ca48e6d96669e7854bfbb05f39700e283b16fbf2ff721e3ac12d99ac0af6ac",
       "lastmod": "2026-12-31"
     },
     "leagues/bundesliga/linem-up/index.html": {
-      "sha256": "a8a0a9334e3f9bc6897d78fc0d2fde5e4fc0a1ba51012e2e62da104459d65118",
+      "sha256": "67cd02dc44c96d518c42c3c26fa1e2631901504e0a27a2a9f96c2d720fa9eaf6",
       "lastmod": "2026-12-31"
     },
     "leagues/bundesliga/more-or-less/index.html": {
-      "sha256": "6e0a6c86cd2949202fcd46eb276c62db16dd2d191a64cfc9a399344f46404c46",
+      "sha256": "a1e0010a6195fd2dc690f99e9517130ddd4ed85cab1f71bf9c33a600834f4880",
       "lastmod": "2026-12-31"
     },
     "leagues/bundesliga/passport-fc/index.html": {
-      "sha256": "744487a1ce7ddf6463376e0c3f24b2f32715e7e835d7dc8f93a6b9ff65a53a88",
+      "sha256": "1ded5f6a4e8b19f89577e65da43ada6508a93672575585bf8d7e3bfbdee97ec9",
       "lastmod": "2026-12-31"
     },
     "leagues/bundesliga/played-with/index.html": {
-      "sha256": "5651989c8a98368bc1ee102fb80e22fade7fceb56be63c7b082bb494402c658a",
+      "sha256": "5869d348f6498b8228ab154dcea30fde441bb57be93e8cb2669d9a01507a28e7",
       "lastmod": "2026-12-31"
     },
     "leagues/bundesliga/player-chain/index.html": {
-      "sha256": "faf712dc1173d659efb1af151a669a95ee590e6d433d499d08d65c832cc020d5",
+      "sha256": "8b6b883b710ee7b384892a03819ee4cec289254d0b874ce5c291f4639cadacfa",
       "lastmod": "2026-12-31"
     },
     "leagues/bundesliga/teammates/index.html": {
-      "sha256": "8bb6770352e962948ea288008ba8c4890df6eaf028c7681bd351c4e10c34351d",
+      "sha256": "31ec23c76707ff74a2125c4c43de24ba3b66e2131eddb84fb0cc53aad0adcb4b",
       "lastmod": "2026-12-31"
     },
     "leagues/bundesliga/this-and-that/index.html": {
-      "sha256": "dd50571de0d3b6c939f2dba44ea398c9e4d773ad69482b1812c7c42046ecc278",
+      "sha256": "aeda7aa757ae90735b0fad65f49cea687c795b17eea04e5bc2c534790c82107c",
       "lastmod": "2026-12-31"
     },
     "leagues/bundesliga/top-scorers/index.html": {
-      "sha256": "9df831bccb454d9dc97c87203b9db1a6813f41f3390ca2ee8b410c4de6d30b6b",
+      "sha256": "81ca1543e46425b54f56047ed0ad9498cb7866d81104a27b34bdebcdf92a7f04",
       "lastmod": "2026-12-31"
     },
     "leagues/bundesliga/top-transfers/index.html": {
-      "sha256": "284360e912a6a8eaac0f90ede15f09a7e9e9889288f8d060727bbccf72b3a329",
+      "sha256": "997c027536a6f2da82ec734d237cf9916ad9e5cd2f29d0b9f5e4ad3f0fe76c52",
       "lastmod": "2026-12-31"
     },
     "leagues/bundesliga/transfer-destination/index.html": {
-      "sha256": "ad0d7665145fbe3c84be94badb9421b7eaf7da5474f8071222cb668b3c18f21a",
+      "sha256": "64e91fc343252eb9ed9d40580a47393a19c0706c9d654ef977e8661a2a9ba12f",
       "lastmod": "2026-12-31"
     },
     "leagues/champions-league/anyone-but/index.html": {
-      "sha256": "a96afb56a50696bcc8af0c256872ef921d741bd1507dabc0106fb0c6c11b52fa",
+      "sha256": "a1ac1cf99295531eb9aa471131fdf0207e9a980f703e53491868baa57e8a5444",
       "lastmod": "2026-12-31"
     },
     "leagues/champions-league/club-connect/index.html": {
-      "sha256": "9c346dc3e6eb91f12ae07caa9472f9da36cd2bbd5517368982df6ac2e7614db9",
+      "sha256": "846a68e476bd10b92d72b7682e7df5474eb3c81c4782d19ff2b5def6e58a31d9",
       "lastmod": "2026-12-31"
     },
     "leagues/champions-league/index.html": {
-      "sha256": "bc2de9556e520315c9361c394ebafff963bb0430903816cb09acacc875d88191",
+      "sha256": "f8aa37daed3848a15e2a325af1fc78dd1d4e1feaaa3f2dbe0d798dbc6b0a8087",
       "lastmod": "2026-12-31"
     },
     "leagues/champions-league/linem-up/index.html": {
-      "sha256": "b81748f00cf4d6a5aee0f03368b74611cb666158de6e3d6067aa889ea1af672b",
+      "sha256": "0d6ece3b08825140702988c5b8e950edd0d72fbf7d1ef202b4ac51c98e5f421c",
       "lastmod": "2026-12-31"
     },
     "leagues/champions-league/more-or-less/index.html": {
-      "sha256": "99ccead5343339103b1fdfd8b04abe6e0489d75e1f0dca17911f122f494aac8f",
+      "sha256": "1487924429b5a5220557f3e86f8e6515fd0d7c94669e8d4b4188116cdc3afb84",
       "lastmod": "2026-12-31"
     },
     "leagues/champions-league/passport-fc/index.html": {
-      "sha256": "1821d801f1f6b48b7c412e7dd3c7b8dc4a893b01445336f9808e1834aa804ecb",
+      "sha256": "705dfdb8d10af5948b70aab4ef4c549b39e911e9b518b2e6b55e55ccbfb86ed8",
       "lastmod": "2026-12-31"
     },
     "leagues/champions-league/played-with/index.html": {
-      "sha256": "961f40646b833bf77d291a611f98a060d741610fa00300d61069ebfb27adb5c5",
+      "sha256": "bcc3c2ee2d97a41f4fe5c293df4b90859a92683f2860be9abb3fdd30a00cbb45",
       "lastmod": "2026-12-31"
     },
     "leagues/champions-league/player-chain/index.html": {
-      "sha256": "6c6a9547eac71d8ccc634f793146553a9a26425ae638702c58a4ec70e93a3b8c",
+      "sha256": "0b7b803caaedb1e003e121a6538a6770feaf4627d1a3e272a8ddc74048301b69",
       "lastmod": "2026-12-31"
     },
     "leagues/champions-league/teammates/index.html": {
-      "sha256": "48e19d329dad341a8eff8cbbcd31b15d39003c30654578d6bce756e103daab6a",
+      "sha256": "1a8ef3a43633cdeecba91dbb103c1f3a1df711691d66cda9fecf1f20fe6444e8",
       "lastmod": "2026-12-31"
     },
     "leagues/champions-league/this-and-that/index.html": {
-      "sha256": "53d761fe4d1cb8e7870fefc11b0221b31060945bb9ad1d45a89e33965ed4c8b7",
+      "sha256": "2d7803e170c5cafd70c1ac6d7438b034572ef4afa2bb5592b815e803d8a37421",
       "lastmod": "2026-12-31"
     },
     "leagues/champions-league/top-scorers/index.html": {
-      "sha256": "3c8a3adceb8193fa289a69fdf4243ec8aed66d956b5ce7aaee51092db9bbfc3b",
+      "sha256": "abed0b65988052410b4cd3e7dc088602bf87d23586ab359d50e833b419d8b5ba",
       "lastmod": "2026-12-31"
     },
     "leagues/champions-league/top-transfers/index.html": {
-      "sha256": "855e27e09c5b0a3e32e8cb923368b1f9d86b5a0034fbd26784d812cf88c76381",
+      "sha256": "2cee4535d5acf277979ca50bdd4d7d525c6a82e2d37f60ec16a71f813bf40169",
       "lastmod": "2026-12-31"
     },
     "leagues/champions-league/transfer-destination/index.html": {
-      "sha256": "4956bbd3f581933a050c0be385406e61bdcfa8836ea89aa3ed9d82c74fadfb25",
+      "sha256": "bb8ed375b7a5d8db030c379ef3177b21f542d31c6e99a1b29df4f46c5c2e23c1",
       "lastmod": "2026-12-31"
     },
     "leagues/copa-libertadores/anyone-but/index.html": {
-      "sha256": "d13a7669afec242e1d86f63d315b8502fafed4fce93806d92f7fd2ebe838de6c",
+      "sha256": "4311ac1642d13d3bdecc74fa6d0e809c1c595e0e47f73eecd4a23b221374c228",
       "lastmod": "2026-12-31"
     },
     "leagues/copa-libertadores/club-connect/index.html": {
-      "sha256": "0d4f77c1afdd35cff68667291efc223729680ad406ff440dfb3c3f26748cc2e9",
+      "sha256": "a70180b2df43125f5fb041547a9d568fff3a3ed38f65fcd7a16250197e06121c",
       "lastmod": "2026-12-31"
     },
     "leagues/copa-libertadores/index.html": {
-      "sha256": "4c803203f4c6236a8e33d45c66620fe573584b9c4ff35d9b240a2a2a9937e1a3",
+      "sha256": "899790eebb58bbed5254d4e4e300bfd4cfcf6f479eeff156539071453d1490dc",
       "lastmod": "2026-12-31"
     },
     "leagues/copa-libertadores/more-or-less/index.html": {
-      "sha256": "e69b6070baa45adf07bbdb1293a4fe49e21e761b6a12f26869a5b029b45351cf",
+      "sha256": "d8d1aec889ff79d0da4f9c68bdbe2701609a7d2193ac8d1c3f5d10b4d808d024",
       "lastmod": "2026-12-31"
     },
     "leagues/copa-libertadores/player-chain/index.html": {
-      "sha256": "d22d70c8bb8f8b5f3c7127ebc06c5d6f7ce918164c07a1592f83fc9a2aafe974",
+      "sha256": "f95de9d316cb9e61c97e0bcee6d6ac25f8ad0abab22fc16f755c2d66422dc8d9",
       "lastmod": "2026-12-31"
     },
     "leagues/copa-libertadores/teammates/index.html": {
-      "sha256": "bdcb0e6c9ad33920f420156eaff9c64834c9d230c5744e9e0b8295a733b19ef4",
+      "sha256": "f326c40e9e878d157d59fd35495fb26adeaaac6387f9f42bf4b82f57a762e36b",
       "lastmod": "2026-12-31"
     },
     "leagues/copa-libertadores/top-transfers/index.html": {
-      "sha256": "c2318656d5de7e142aee9a6eccb68085cd81b48dad5441d463853a4e2b1d9594",
+      "sha256": "ad8bc3217daf81b98567c7792978ed893b75cbb83a7033a733e041efb27f5007",
       "lastmod": "2026-12-31"
     },
     "leagues/copa-libertadores/transfer-destination/index.html": {
-      "sha256": "70d6b08287f3ac6f00ca3bb384af42be6ebd3a0841c7b4ed425b260dba374322",
+      "sha256": "fc15cd01fc372812fc5c7fd44f528682472fe6a8db6089fee90aaf0e3aa48ac9",
       "lastmod": "2026-12-31"
     },
     "leagues/europa-league/anyone-but/index.html": {
-      "sha256": "c3382907e128d97aff436706b2dd9d62ed824307a025afe2f7278280f495acf6",
+      "sha256": "28dc0d8979bd96239e34142693b7fcc768cc7d080670a24e2bdd78af129dbbdf",
       "lastmod": "2026-12-31"
     },
     "leagues/europa-league/club-connect/index.html": {
-      "sha256": "84a38d230063a68ae4a64f408f72af2906b4af889a21a3f5d3c8c5de52aa562a",
+      "sha256": "875d5b9b9f29c03c8b86c7ed2b34571bc8a517f5958f9f43944e956010cb2f8f",
       "lastmod": "2026-12-31"
     },
     "leagues/europa-league/index.html": {
-      "sha256": "707d3c6959a91d86f5426ed973917297ac3cd9a5097a717abf3b3f78785431b7",
+      "sha256": "f54691c958cbd24050765b97e33cd1abcd46618e62a688f23f5e23488c3940dd",
       "lastmod": "2026-12-31"
     },
     "leagues/europa-league/linem-up/index.html": {
-      "sha256": "7cfc052882a043b395f6a580220de5e2f0fdb473a50bbb1695e9deb4541a84f2",
+      "sha256": "2bf12464bb34f7249320b570ddc876ba0f958e783ca9b9197be0bb6b47bffb8e",
       "lastmod": "2026-12-31"
     },
     "leagues/europa-league/more-or-less/index.html": {
-      "sha256": "3c451149be1fb110d70a64231527ecbb71b0f89f2be38311b8b039f71799a738",
+      "sha256": "23619209ccbb7af9b89564b729dec88c91ef34ffb16a91a2401e3b1d6aa1335f",
       "lastmod": "2026-12-31"
     },
     "leagues/europa-league/passport-fc/index.html": {
-      "sha256": "adc5473030f655b11a1793ad1d3e6933997e1553a2a37bc0a03432d77cae8a7b",
+      "sha256": "54fdf6e94e8bdc7286a237da07dc0c6a641845582977003e6757f87cfffde928",
       "lastmod": "2026-12-31"
     },
     "leagues/europa-league/played-with/index.html": {
-      "sha256": "75c3a38571a78d0a9ac073cac8dfc9da8bddacab66df2f46e12b1c194e092618",
+      "sha256": "9ea4a0f8665f1eac935961cb3be89ce864b861fc670c85e6f99c5077a21b5b69",
       "lastmod": "2026-12-31"
     },
     "leagues/europa-league/player-chain/index.html": {
-      "sha256": "059529bf3cfbc14aa291f80e028eca9b9ad37fbcd06568f40a2ed9b96e64816a",
+      "sha256": "776901e6ba743d20279f75c4949e8328af708acf98d114a9c37bec6b967f509a",
       "lastmod": "2026-12-31"
     },
     "leagues/europa-league/teammates/index.html": {
-      "sha256": "e759bc6f2a162c2ffab175db6f488fb3c3c26047158f7df9276f1c0141e38c65",
+      "sha256": "a7a510502354a64c63e80a6321008ef74e0549374fd32e662ce8ba5a3f42710b",
       "lastmod": "2026-12-31"
     },
     "leagues/europa-league/this-and-that/index.html": {
-      "sha256": "73adffd528f1a7925186f54da5cd617b59428a4422f5ce58cdeed44d2e521d7f",
+      "sha256": "7ea369d470e950e5507865f5721480dbf87c83d77ece77c8caf073c3c3e8cd25",
       "lastmod": "2026-12-31"
     },
     "leagues/europa-league/top-scorers/index.html": {
-      "sha256": "0231babaf9ed7d246fc7f7de97c63548952eacb354a536bf9d7521999c4a2f36",
+      "sha256": "ba99ccfed98d5c95f95c805c25ec32c68223466f3b644443644990c65040aeb3",
       "lastmod": "2026-12-31"
     },
     "leagues/europa-league/top-transfers/index.html": {
-      "sha256": "16f25d8c4c18db08a249248432e64d8e84186f4c23e9e47ddaa437b6dfc5542a",
+      "sha256": "14298190bf24e094054d1f5c1494afd6eac61ac46c09d5bbea385b043da5ac78",
       "lastmod": "2026-12-31"
     },
     "leagues/europa-league/transfer-destination/index.html": {
-      "sha256": "86a6dd626c4c0c04bb026588024ddc3db9da7d6f25c1b4b36f00cb6ed8305518",
+      "sha256": "1c923d00d9a4be6ea07d6f0dab349e9e14d96d9a9f6b61489a44148b85239efa",
       "lastmod": "2026-12-31"
     },
     "leagues/index.html": {
-      "sha256": "4d099739b37ed277bfc50362fd53f1abe96b0eb6b42cbbd93339f82b3a400c40",
+      "sha256": "e238da35d8801e61b9b43edcf597b925e5e5899167b5994a4c19a8cd7890e1de",
       "lastmod": "2026-12-31"
     },
     "leagues/la-liga/anyone-but/index.html": {
-      "sha256": "ea862442c93af660eee8f73c38e6c4c14c050915fa6450780fee68228e37c2e2",
+      "sha256": "6eb76f7c088ec549548eac4727074a3f8102789a46c4ecd891e44f1804b354b7",
       "lastmod": "2026-12-31"
     },
     "leagues/la-liga/club-connect/index.html": {
-      "sha256": "e19d04df0e39d77f32ea57e9cc9f298ae8df7d4a25a40cc4853e89cc83e8f08e",
+      "sha256": "1c7fae8163f94ef7ad5684dceabd1744f67e4b5e612aa12e1d3abd4ae19cf6dd",
       "lastmod": "2026-12-31"
     },
     "leagues/la-liga/index.html": {
-      "sha256": "9e0063db9c6be1246532ef0bc80b7c880243c81789eb2a74bd7d13248b644c31",
+      "sha256": "91df2f12ac447fed5c98b9e11e83c93034ff4f7cd60948ef9e9ca4f3033cef18",
       "lastmod": "2026-12-31"
     },
     "leagues/la-liga/linem-up/index.html": {
-      "sha256": "002488b0fb1d8ba163096b492e0b86a44da7ad29f1d227f7bcc63c0cb8ec358b",
+      "sha256": "b67751ebbe38d845f52500b98618e1d490c91488560f566d20ff322a9a4dd5e5",
       "lastmod": "2026-12-31"
     },
     "leagues/la-liga/more-or-less/index.html": {
-      "sha256": "de954ecd2e1172734929b11030089da985d015272411542ac958955ffa9099a2",
+      "sha256": "3b4b39d3bef17a237840593b1f26676e1f7c0177d347acb87f7f2b5ee77e197d",
       "lastmod": "2026-12-31"
     },
     "leagues/la-liga/passport-fc/index.html": {
-      "sha256": "d9ca9d5e662c89580d5ca303363460a190f271204b8d2cd6b43ce5fdf38c7648",
+      "sha256": "39d4e8e488f35cb090cd992552ced4fe9af56e265e9f7a1f4f3ca24cbd956388",
       "lastmod": "2026-12-31"
     },
     "leagues/la-liga/played-with/index.html": {
-      "sha256": "4994e356e6d5af90ed735672bf423e13a1301dae190bdfb2a89ec7f10dfda373",
+      "sha256": "ab5dfa328f3a74536f44c21e304a4c791fb4f3eb31ae56f6ff7ac372e99f0543",
       "lastmod": "2026-12-31"
     },
     "leagues/la-liga/player-chain/index.html": {
-      "sha256": "b1471e14ddd1f4f7d1cb10661f6e1d27c5b1fcea80a7d19ac35f8ae605ddc989",
+      "sha256": "a1e4c46ee4f1b6de57a5da90de414c1bbe0d277b9bd37d1773826e82cc4e2c0b",
       "lastmod": "2026-12-31"
     },
     "leagues/la-liga/teammates/index.html": {
-      "sha256": "a83173e7eead236eadadf2c0dec3ee6a20adcb4e5964a889cfbab07785999c85",
+      "sha256": "b3d95e09cb5699bd48460f34a532e1c3c6452f96a4da4f308d9389ff10a51c40",
       "lastmod": "2026-12-31"
     },
     "leagues/la-liga/this-and-that/index.html": {
-      "sha256": "0c57a5ed6ab42db9578cc0f9b9ca9efaec5975ed7a67ff2eae209a568280c124",
+      "sha256": "b7c4a21816c423638805073ca7576557d9e83f18b5641edd575e9a65a70cdb5c",
       "lastmod": "2026-12-31"
     },
     "leagues/la-liga/top-scorers/index.html": {
-      "sha256": "385db7cfde9fed67b9338a128b88e9ff4da28d4a7ac807092e301400a5712c54",
+      "sha256": "1eb15fe014287e68cb703b161779370760ea65f9a678cb085e0352a94822414b",
       "lastmod": "2026-12-31"
     },
     "leagues/la-liga/top-transfers/index.html": {
-      "sha256": "9a9adcbfd1d30cdd9dffd9a20d42ba5fafbc0e8e4506a888d43a3eac062a52f2",
+      "sha256": "5c755b2119ad5a0a30b9350c3a42c7162d16f6d1139e9dcb940a88c97bccb0af",
       "lastmod": "2026-12-31"
     },
     "leagues/la-liga/transfer-destination/index.html": {
-      "sha256": "b75fe1845f9e5799c11a22dd33d019d98ef78d6a3457144637582baa45413e67",
+      "sha256": "e42d8b5fd5a4c2cb1529cc52eb53cbc0cee7c1210518ff6502a73cc6e3ece51e",
       "lastmod": "2026-12-31"
     },
     "leagues/ligue-1/anyone-but/index.html": {
-      "sha256": "cc5718983eecd813f1bec3d8de31d068841257eafec28687335460d8d579de91",
+      "sha256": "6d66c48d313720ca395edbbf703f6fd0e3eec343f00800975c690cad04fa1f7c",
       "lastmod": "2026-12-31"
     },
     "leagues/ligue-1/club-connect/index.html": {
-      "sha256": "a95081fcb02172fce0b35fc43b6ccd9ab6a8a823f0e0dc8e7a099166ca51338d",
+      "sha256": "d82d03329e7d8645da8fc304aa1d1fdbca67e0c3b34f9457c70043b95f73321d",
       "lastmod": "2026-12-31"
     },
     "leagues/ligue-1/index.html": {
-      "sha256": "2c89e0e11a464071edb432ea032524a1f36eb633f542a9b3bb66a147c34f18f7",
+      "sha256": "d0bf96dd2e465b540fef2d0b43ad8be8b72c65fa6d3cb51ae1bfc7563bf6df24",
       "lastmod": "2026-12-31"
     },
     "leagues/ligue-1/linem-up/index.html": {
-      "sha256": "f96bd7c8c298fd8d101670020a5880a9d65c42e54dcd06b1e1eead6551a7d098",
+      "sha256": "af78d79ffd5c615010a5bc125688f3ee051118e2c5801626ff351b2f754daddc",
       "lastmod": "2026-12-31"
     },
     "leagues/ligue-1/more-or-less/index.html": {
-      "sha256": "e9c98233a9bbe8ca2f2430a2127d9a0a02399c59c39f1d9aa0f4049f2aef4830",
+      "sha256": "ccc410e1409c55b8ee9c277f2bd9bbc98c639fe176878ba90b6e6198406aa3e3",
       "lastmod": "2026-12-31"
     },
     "leagues/ligue-1/passport-fc/index.html": {
-      "sha256": "3608536c2736a74453b4e2e244628285c39c4e6abdc8e2f4043c2f9ae0a6955b",
+      "sha256": "05200ffdc41c7177cd36504ad0c195ffb0fe6b6651e23a789499ec917bb4f76e",
       "lastmod": "2026-12-31"
     },
     "leagues/ligue-1/played-with/index.html": {
-      "sha256": "96354b9b8f1d0ed30f9c41f3adddeecd0fa202682e71a70df17550212a1e9db5",
+      "sha256": "b2203c4272cb870dbd95210a04df0df397ec0b9a5692fb03548b81083a08b124",
       "lastmod": "2026-12-31"
     },
     "leagues/ligue-1/player-chain/index.html": {
-      "sha256": "44ff54aa9303ba56f2e44e0ec9a36c8a05c2228b983629c17331c2a433c07c81",
+      "sha256": "57601286853b05cedc674699037f53140d1684a903ab38ebcd38eacc0f741225",
       "lastmod": "2026-12-31"
     },
     "leagues/ligue-1/teammates/index.html": {
-      "sha256": "888f0c9d384f4a209082b2582d2e9bb4f6d84ac502a4876ff6da04e695c28098",
+      "sha256": "8fca2edd4f750e7ada225b27cc29ad0978a8811027a6b7726063dd8d14dce986",
       "lastmod": "2026-12-31"
     },
     "leagues/ligue-1/this-and-that/index.html": {
-      "sha256": "ee694b1636b2660311ffd8ba261ff0c8c3b27d0309a079160476413c932a9a5c",
+      "sha256": "8be0dbf57a28c9e74579ef2a6e7c022a0e3fa06fc30c61cd87c7b02fec13f50e",
       "lastmod": "2026-12-31"
     },
     "leagues/ligue-1/top-scorers/index.html": {
-      "sha256": "45bd6564d3fa23807fd3c9421a9fb1deb8bce95e31f87d9ac3cc59fe08dc4170",
+      "sha256": "b9b2a099c43f5f2d39e61945110ed53fbc1897a28b36781ea70d7d45cf342055",
       "lastmod": "2026-12-31"
     },
     "leagues/ligue-1/top-transfers/index.html": {
-      "sha256": "ea24412654f4d5059a7354958907b7a0b0a150da15aeac1a1e811da1178a8eae",
+      "sha256": "d338594c29fdf3930b9f4c80acff2aa67c1f87056721e4330074e9d6adbcc909",
       "lastmod": "2026-12-31"
     },
     "leagues/ligue-1/transfer-destination/index.html": {
-      "sha256": "f8930d8b0788f9957aadf24882e2333b2328c8b42f80f97ffb52bc910fdd167a",
+      "sha256": "128ef5757af3c691d6bdbc08a259d120e493a93f96d9c0ced9cb76d33f31faab",
       "lastmod": "2026-12-31"
     },
     "leagues/premier-league/anyone-but/index.html": {
-      "sha256": "b130b65052f33b2dfbd32509fca89ec85448240e25bf4b072b5a4de175abab70",
+      "sha256": "4fabaa74315cd16b729122fa8992c1a1ecdba1317b54fdae383c6b30b4564e65",
       "lastmod": "2026-12-31"
     },
     "leagues/premier-league/club-connect/index.html": {
-      "sha256": "5e5ab4ac3ebeb0efad064437797c92b74cda9724401305716fb5b716c0f22ce0",
+      "sha256": "bdba31b2e435ea2ba569a2930dda0b8d260d2e8c3e282b554432310b4267f5e4",
       "lastmod": "2026-12-31"
     },
     "leagues/premier-league/index.html": {
-      "sha256": "97d5708720d4bfa26458a8d88f7f2f39dbb1ed858b2f8104b882fc9e00df5be3",
+      "sha256": "c303411f93ab17bc2b12bb91a8a77d002e78de2001f858a81c1b1c7ca9d06a18",
       "lastmod": "2026-12-31"
     },
     "leagues/premier-league/linem-up/index.html": {
-      "sha256": "b47a1fe6810ddbfe902725a5bb0159b8ca2dec21b8685cb348a3241a74753394",
+      "sha256": "b8574953c0bd27a3f3a65e54032244acc350fa82ca70d5646d976a8387902378",
       "lastmod": "2026-12-31"
     },
     "leagues/premier-league/more-or-less/index.html": {
-      "sha256": "4465237d7bcde6ee05b512bff0624e85e93a5de178703a8147657811ea5f9a6e",
+      "sha256": "7b25eb0cac63a9e5de7498fe239431a07ec402a40e542786f3f9cc939c79ec21",
       "lastmod": "2026-12-31"
     },
     "leagues/premier-league/passport-fc/index.html": {
-      "sha256": "95de9213a63db0a00d2232ca92ddfff5b9679993c2c91d96f8d233d33d82949a",
+      "sha256": "b21ba19c19a0e1cbac2675db41c6d0c65622abec17e954c98b727805d98ff593",
       "lastmod": "2026-12-31"
     },
     "leagues/premier-league/played-with/index.html": {
-      "sha256": "96634ae13369a14c0328e1e74472a30a455710d01fa133cc945881adc70a5c8d",
+      "sha256": "3abe74d4a2bfdbac23b6e3157538254b9cb20d6174e5c3d6a17fd036616ed706",
       "lastmod": "2026-12-31"
     },
     "leagues/premier-league/player-chain/index.html": {
-      "sha256": "9e3dc349326c26d861c740f34e50b2e75e60939df318209932ccdaf7ebf097a4",
+      "sha256": "4cace4d6da725c271561a37b91c4d493759ead669e2fc05846266479eb3e3cfa",
       "lastmod": "2026-12-31"
     },
     "leagues/premier-league/teammates/index.html": {
-      "sha256": "f1dcdbc687534aabc6ce0687a83be272139f38583ccadf7375a5863611392701",
+      "sha256": "a3c5e629a27b929ee55edf7951b44b9cb7fb3b2f1208747081619c9f9ddf8d42",
       "lastmod": "2026-12-31"
     },
     "leagues/premier-league/this-and-that/index.html": {
-      "sha256": "f045130acbd0fa6cd9f03e300b83733c76b4b64de7f907e42e091afa25ed74de",
+      "sha256": "2de5860fc840d2c4bfdc33ce54dbead27b573ae98ba38275e86696a9e40e2667",
       "lastmod": "2026-12-31"
     },
     "leagues/premier-league/top-scorers/index.html": {
-      "sha256": "9c2b72fedc15b96224631247403f0a4adfe2d09bb9bb7cb26dad155d7f991cca",
+      "sha256": "4d7fa6b8c1f0cb4191067f1559297390dad261a47e9f48c2267302118a4d30cc",
       "lastmod": "2026-12-31"
     },
     "leagues/premier-league/top-transfers/index.html": {
-      "sha256": "c7404f6b7a8a514d8e989b0a11c016902a0133863da075ab41e0813e59bbb18a",
+      "sha256": "6698c1b1c7d63a601fb1549fef16b0b9f385300bccb2826558880ab2f649f94f",
       "lastmod": "2026-12-31"
     },
     "leagues/premier-league/transfer-destination/index.html": {
-      "sha256": "5c5d145b13e963d2b03dae9a4d26946874e84df9a94203f60218866cd059d9b0",
+      "sha256": "b56ef3266a75f84c20883d6732d4793640d0fdf9dcc6d5951ed9eaebbd566c75",
       "lastmod": "2026-12-31"
     },
     "leagues/serie-a/anyone-but/index.html": {
-      "sha256": "633c79529bc8d7687b186461cb73cdb3b44bb0f1fe385b450db6913bc7f147b0",
+      "sha256": "1d3a2d20627dff5533b5cb020a1a0fd589b42778b724af9b3d3bcc38c0500a6b",
       "lastmod": "2026-12-31"
     },
     "leagues/serie-a/club-connect/index.html": {
-      "sha256": "c5e59bd1e360335b2aa4f014990844f363c45acab213449e0ba3a18e4ba46baf",
+      "sha256": "e49162bea26c1afc35e6a983d572b5fc6b45531bc65b4db8d562ff2f8bce08b7",
       "lastmod": "2026-12-31"
     },
     "leagues/serie-a/index.html": {
-      "sha256": "11e5bb2591bb0982af09c0af01fb232ecf239f7ad84fdccc9fbb0827518540d9",
+      "sha256": "aeec087d13a084f8224c5ea172726f5d7aca19cc66972b71f568b8d6529d8261",
       "lastmod": "2026-12-31"
     },
     "leagues/serie-a/linem-up/index.html": {
-      "sha256": "45fc02f357f3caeb60e9945dcc772b54cf9af80f3237a5e24431a06133fe07ff",
+      "sha256": "9e0e8732c8a9350e4d895b2cf07c4af889ff99e9db2630f3b5d9698b1d248f77",
       "lastmod": "2026-12-31"
     },
     "leagues/serie-a/more-or-less/index.html": {
-      "sha256": "3b4e6afe4a1bdc1566c54d3b928a2036e74c860c12338e049f67cfa3059a1e7f",
+      "sha256": "64f0258c20973c2197d799ef83e99632c3119214ecb239e251a047267590a9b9",
       "lastmod": "2026-12-31"
     },
     "leagues/serie-a/passport-fc/index.html": {
-      "sha256": "8b692fe4dc6946e2e21f06e9091596ee6f26016fd141734e2404eee4c6a28854",
+      "sha256": "aef2d9edc5ec62292f5cc789acd9bd7fcb5aec1e86bca055fdf5ea92139f7ab3",
       "lastmod": "2026-12-31"
     },
     "leagues/serie-a/played-with/index.html": {
-      "sha256": "e7a1af92269e6404442059ec72e19561fb30ccaa4595882fd21a6429d5b9c3ce",
+      "sha256": "1323824a4a745cc161e314372b41ce93105fd06fba6cffabebbb3b661f1ba9bc",
       "lastmod": "2026-12-31"
     },
     "leagues/serie-a/player-chain/index.html": {
-      "sha256": "e32fb6a25df0a6778b9c2f71bf31ece5d28f2e3933438d586bd65ee386039562",
+      "sha256": "4d4b4714a88a75164cbffcd33e19a17a426a210abaa570c852962e0d532c906f",
       "lastmod": "2026-12-31"
     },
     "leagues/serie-a/teammates/index.html": {
-      "sha256": "d106b597ba5c2046b25662cc7b4ad5eef87ebfe1cb9765869148996c3cb69099",
+      "sha256": "684e44aead795b02f2391944bca0e32dbc2d79e2f66492bb6e8de92e32eb2217",
       "lastmod": "2026-12-31"
     },
     "leagues/serie-a/this-and-that/index.html": {
-      "sha256": "f4fff1459de04a9e0d4643b3b7de5d3d7cf730500949467071fb9f0d9fbc07ec",
+      "sha256": "9df55fee38f9b8013f347f86472fe053f8968c9d5e5003487f6686e0592145d9",
       "lastmod": "2026-12-31"
     },
     "leagues/serie-a/top-scorers/index.html": {
-      "sha256": "ddc9b587d3d9d8f528d34b3b4b07911f09d1da023eab8ce95ed641867d903ef8",
+      "sha256": "512bae56d264bb48f4e8fb9a27853d8f057d928a76e561cc6cbc635b5bc5d035",
       "lastmod": "2026-12-31"
     },
     "leagues/serie-a/top-transfers/index.html": {
-      "sha256": "ad720099a2f485719e655531e5649f570b335f54016ea1afd22788ad53fd83d2",
+      "sha256": "6e2b2eeab202416014049dd6e01701a7335345df037dbeed00913f4c78ed97a2",
       "lastmod": "2026-12-31"
     },
     "leagues/serie-a/transfer-destination/index.html": {
-      "sha256": "2b15b1ddcc4ac9d7da9c7cee5d1a4c334092621796556097afccc64b0182bb93",
+      "sha256": "5293df29a4ae596d8322714a819c0a7a787c648176784b3e0a0bfaf66983e492",
       "lastmod": "2026-12-31"
     },
     "leagues/world-cup/anyone-but/index.html": {
-      "sha256": "6517c6d81c818a7bb9e99452b955640e92e623ab7137bff481fa8b9ac2889af5",
+      "sha256": "39e3736cc4db92a7c8c21de8bda65588f3b1d041bebf98bfd2c7e65c31e52d7b",
       "lastmod": "2026-12-31"
     },
     "leagues/world-cup/index.html": {
-      "sha256": "dbb8242daa1eb766567f16eb4c96be53eb797248306cd4ab1a519c0dea873bf3",
+      "sha256": "e81fa648646c1d789ab59b835d2d600dfd2263b7891ce3f670684f7a02a6484d",
       "lastmod": "2026-12-31"
     },
     "leagues/world-cup/linem-up/index.html": {
-      "sha256": "cc71c93c23317a681a89afca66f1b768e5ce55e3a46bba048f1785c46d56792d",
+      "sha256": "c1125fc6328fc430f77acaa09c63aaaafa86ad937625ab69dd0af323c14ab499",
       "lastmod": "2026-12-31"
     },
     "leagues/world-cup/more-or-less/index.html": {
-      "sha256": "e4a089029d939b16b8c3859ec96c129a9037295783287f9684e5b638df93ce95",
+      "sha256": "4916ade80b891d6d34144414a2ea65bee1c4dcd3a6243d5d3cbc46fa929c9f2c",
       "lastmod": "2026-12-31"
     },
     "leagues/world-cup/passport-fc/index.html": {
-      "sha256": "5b397f5c66dc50f0d7c8a5374b54970d92bb57d45c8c892d0827fcbbe834aa27",
+      "sha256": "50ecc25224f3a78e2725d7868ffd4641632afea171da93cdda43768d0c44ee9e",
       "lastmod": "2026-12-31"
     },
     "leagues/world-cup/played-with/index.html": {
-      "sha256": "1e166193798106c5c4a0489f01a9eaf3849c4940b6aca27681321035deec8af0",
+      "sha256": "4f897ca986127f4999116b0e3908ec34ef7e2c2e12723621d458ec4ffae56ecb",
       "lastmod": "2026-12-31"
     },
     "leagues/world-cup/player-chain/index.html": {
-      "sha256": "334a378b8f4861de6e953aab015b01aa5967e6383ead8485b84aaabc850b5323",
+      "sha256": "42270899d7f2e0fdd60ed5d6b0c477cd4aa66667641ccc483bce2512047a093d",
       "lastmod": "2026-12-31"
     },
     "leagues/world-cup/teammates/index.html": {
-      "sha256": "0d9689438f57b07ff574cd0f95449cd123599f1ec66a13564c95c6bea0da8842",
+      "sha256": "fc6924a129ac6bc893325049e246697b9da7b8c33c20fa2e7836259ec10f9ef3",
       "lastmod": "2026-12-31"
     },
     "leagues/world-cup/this-and-that/index.html": {
-      "sha256": "5096949ff7f53fdeac9b2db090073ca5cc6952e1cffbaf33148cc23b3c63eaa7",
+      "sha256": "96cea8db4901416e62e2f78addee365ac4b7068f8e872ab8a8449231ac6c038e",
       "lastmod": "2026-12-31"
     },
     "leagues/world-cup/top-scorers/index.html": {
-      "sha256": "38b721f533770e868c9b45fe827e8c7d95a1f9a86bbc3e3c8738f6cfb15fa703",
+      "sha256": "7eb49af4805441fe992d2b921808b58cd92614fd2662b012fafd2f3f8641050d",
       "lastmod": "2026-12-31"
     },
     "leagues/world-cup/top-transfers/index.html": {
-      "sha256": "871216af175d877561b07124caa81951e9b31ed08f5dec0e8481dbdc843f54cc",
+      "sha256": "776aa8d94d6ef712822110f1f17517d45015dd56cedfe878a00eadb38f92a746",
       "lastmod": "2026-12-31"
     },
     "leagues/world-cup/transfer-destination/index.html": {
-      "sha256": "78cff687d9d2db699c9eba3cd4f843037cdc20106114fb229416df9be8d7ed4d",
+      "sha256": "e92593e8f853de0a6f94653e49db021c70248adb35760d4b03edf3461fb9580a",
       "lastmod": "2026-12-31"
     },
     "marketing.html": {
@@ -1594,635 +1594,635 @@
       "lastmod": "2026-12-30"
     },
     "nations/argentina/index.html": {
-      "sha256": "e55a69cec303afc244c3178750eb49ee5ec77bac0e9db61998ec6687adf753b5",
+      "sha256": "be87de9575ecb62626139f76bd87af77357da7b17db3bdec2f10b045668c3600",
       "lastmod": "2026-12-31"
     },
     "nations/belgium/index.html": {
-      "sha256": "8a2b777e310ea12602355588301634ec2c4f8758bf9575798a238d5a311ccc29",
+      "sha256": "809e042a1850eb7e332125d009250ca523b73e644210b4c4dc4d9ed19cfb3355",
       "lastmod": "2026-12-31"
     },
     "nations/brazil/index.html": {
-      "sha256": "cf488cfd6cb228e79972879beac752db4427c50e88882df59cd4a02d7e9d91bd",
+      "sha256": "041c1bcc8acde4860d889eb474a6910683ca75f08fd3d1b8267d32cbdc5f9df2",
       "lastmod": "2026-12-31"
     },
     "nations/colombia/index.html": {
-      "sha256": "ed03223db9d0415333a4290d30765723569135962d9112917e90092a7b15f537",
+      "sha256": "217e4b696280becb22b2c7b1f3ce687ea2c1eadf834fd76894c4af942a5e2e63",
       "lastmod": "2026-12-31"
     },
     "nations/croatia/index.html": {
-      "sha256": "323e94e92cc8fb8fc3ce31e9df2689d3b806a4c3c7952b210d0773b12fd571d6",
+      "sha256": "7e4b67c75b04b3df99f695def72b718cbbb2cb776b4320b40b36d5140f482de3",
       "lastmod": "2026-12-31"
     },
     "nations/england/index.html": {
-      "sha256": "9a45a8ae05d4d6bf17d13627daaf23d3790e375aa631493e56d9687dd1b4f842",
+      "sha256": "b0812007cf0612a10f08a89556e46267fcd7acaa82e8a3a6becc4f1439b9a0f6",
       "lastmod": "2026-12-31"
     },
     "nations/france/index.html": {
-      "sha256": "fe2639264fa78b59b4698b855f9b921d539ee46b007618cbcfe26c295a853750",
+      "sha256": "74746e38d4b51ee997b0a3d8b82eecc1f11f1de9164712ee077ee7f97545c028",
       "lastmod": "2026-12-31"
     },
     "nations/germany/index.html": {
-      "sha256": "cb882eca3897323c5c6c0beb3fce07dfdcf607d82a6d9bd60af97d8dec1eec68",
+      "sha256": "f0c0accf7b53a4891f3dce59b22b976b3137d6ec1c365b4e61af313a4db13082",
       "lastmod": "2026-12-31"
     },
     "nations/index.html": {
-      "sha256": "fe5e4904549aa6baf21c7c1f0666e8d1f0f771264be226bd06b8eecf9575d0ce",
+      "sha256": "fb39ba1591b5e9fd5d5af6981e37e51bd41cfb1374b01a1a491eea9ff0ee89f5",
       "lastmod": "2026-12-31"
     },
     "nations/italy/index.html": {
-      "sha256": "12509e280b1b139f493f32808e231d4aa71c6b747fe80274d2318cdf2fcfab93",
+      "sha256": "80ea4df4d4425d1238f5eb343c977123da243e29fdbf8145a831125a2ed1e0b3",
       "lastmod": "2026-12-31"
     },
     "nations/mexico/index.html": {
-      "sha256": "6804a70d803cbcd72ecddf63039ea3b4d8a2d8a46da45ed14888e00201751284",
+      "sha256": "554e52ecffdb77c4f5a2acbb0d5e859786e42c4e99576b83b9a48fa600265fc1",
       "lastmod": "2026-12-31"
     },
     "nations/morocco/index.html": {
-      "sha256": "2a8fcdc6257d512cf5ab92202510743c8dd04aef6a50c123aa6a26c56f151a23",
+      "sha256": "93531cf1077bf063f606a70c161230b01abfe15140d4c481c8c0c55346efb3af",
       "lastmod": "2026-12-31"
     },
     "nations/netherlands/index.html": {
-      "sha256": "06d85cd7c1865b76cde5b33782cdf2bce376efae66234f5eb7688f0de7809072",
+      "sha256": "cb1dde8550956d73066aa8a4267875714060d9bcf7fcd724692ea1a132439d71",
       "lastmod": "2026-12-31"
     },
     "nations/portugal/index.html": {
-      "sha256": "7ef2c516ed15b653349fa8cb23d813ed518a75ba5deb39241d94eae3c5f6d981",
+      "sha256": "c64f83c80adfb242cba3c297d871e8afdd37888ca1c84f88b6afae67ef78c028",
       "lastmod": "2026-12-31"
     },
     "nations/spain/index.html": {
-      "sha256": "99f1b828e620e5587a32083a1b2c691e069ce40e2353e9e56058755bea9b7114",
+      "sha256": "951a052551b6e08b7f073f7d0e91eaad19428826b1b73d3862f6e3e693588a19",
       "lastmod": "2026-12-31"
     },
     "nations/uruguay/index.html": {
-      "sha256": "c4063e594ef753fa0e5be2ac509764996125b418ae2ed6348e22605ae230ec56",
+      "sha256": "2d7e746b0d091af96de848fd6def57aba164c593ec1b857f346a8a848097f2d6",
       "lastmod": "2026-12-31"
     },
     "nations/usa/index.html": {
-      "sha256": "88bb9eb7eb0496fd531a048e5a8f58aceea228a8fdf7fdedb151ae8ca2f3808f",
+      "sha256": "f0c23df3e8f2a7a1de6f01c531a21d5a037ee06f7fc6aa480e6640d15344868b",
       "lastmod": "2026-12-31"
     },
     "play/online-challenge/index.html": {
-      "sha256": "c6b8fea3eb81e6fd983bcfe8cb1281a3267d2783fd33827aea7986ce3b5f4013",
+      "sha256": "5f7419d5da6c12a0d5d317440936cdf651a6136a2138c387678b36cf441697c5",
       "lastmod": "2026-12-31"
     },
     "play/pass-and-play/index.html": {
-      "sha256": "b8f78ef8341ad7830cb7437a88a0f95a0e01aaff95cae1139cd369a3671c97dc",
+      "sha256": "a5f926520a74ff6a4f00f3000134183648e7f3f2bdb2483a3f22589d36fb511f",
       "lastmod": "2026-12-31"
     },
     "play/practice/index.html": {
-      "sha256": "460b51106818faa5dc2f9f149b3a8def42c8bac32900a478805366deecab2e71",
+      "sha256": "afac71b31d00644ad5be637a26060be7ec864c28917347b9bf4e35d8b3966e90",
       "lastmod": "2026-12-31"
     },
     "privacy.html": {
-      "sha256": "0b8af4efe6a818f0a9f0894d439bb8829fd5e2d230494a05e7dbe1d9f58fb21e",
+      "sha256": "f92af581ef2d88ff5b7ff4310be72c161aabed326ce051ce266344d71e871aa2",
       "lastmod": "2026-12-31"
     },
     "pt/about.html": {
-      "sha256": "2352172795231dc5edef3a751c5e7fb2a2cc801b0c6b606fcd278710e7c11e5f",
+      "sha256": "4d8b356b27568c5397c6de52693836b9c3863dc448ff77d07da252374e78dd61",
       "lastmod": "2026-12-31"
     },
     "pt/clubes/benfica/index.html": {
-      "sha256": "8b03d768ca746332ca8c1521248bafb64a0f396a1857e5ed99c90128da6da0a8",
+      "sha256": "49b4d2edbfcbc02f501c0eced82b23b42f18c294ce8223455397cf764ebe592c",
       "lastmod": "2026-12-31"
     },
     "pt/clubes/flamengo/index.html": {
-      "sha256": "37b1b65bca87270e520cb2ee4895b17772a5c7168df9428da287529fa527b6f2",
+      "sha256": "c7db8d54817a1722e5074fa9277ca19de1f5fa575293d52b9673a3b4173aa94f",
       "lastmod": "2026-12-31"
     },
     "pt/clubes/index.html": {
-      "sha256": "c5346bd461c2cb1981fd65c696725f1e0178242cc63ddb91de432c5625279d82",
+      "sha256": "d5acacfa949bc23fa5ee75e977319222914cffd506407ba7ef08748c563e62e1",
       "lastmod": "2026-12-31"
     },
     "pt/clubes/palmeiras/index.html": {
-      "sha256": "81480e08063b50b46edac2f398da98f423c862c9f7bfb93a9b4eeb0a0c7215ca",
+      "sha256": "a8225516b89e577e747775253bac153ecae82e85af69473e623ca8a490968cd4",
       "lastmod": "2026-12-31"
     },
     "pt/clubes/porto/index.html": {
-      "sha256": "3bf30874e595d4c1c1d09f133c977754f0474f5e31b67b45d0f46e24e078a2d0",
+      "sha256": "f8207edb8ab906bd5a6bbaaf9344340d53dccc7fe000b75eb988924974cc78ad",
       "lastmod": "2026-12-31"
     },
     "pt/clubes/sporting-cp/index.html": {
-      "sha256": "35cf2660a0a750e912476688a92f6975d821c3e4a29ea163dbe7f6e4b82a8a85",
+      "sha256": "b903d8056850c8e7ea8f112a5106c922296ac8c90e5a0b6edae6c29e855e78d3",
       "lastmod": "2026-12-31"
     },
     "pt/contact.html": {
-      "sha256": "33590b6cbb1bfa0a6891c8f85eb7a2d4efba5b5fe26ab829b43bdee9e9a978af",
+      "sha256": "1a42b9877e4d62fbedc2a6a11a4ed9b728b6d0bcafc811d79eac7681172d4c8c",
       "lastmod": "2026-12-31"
     },
     "pt/guias/alternativas-trivia-futebol-diaria/index.html": {
-      "sha256": "ac8e339563e14ec79bb0826a1a3a7e3b779ea722cd800a5be11369f8a64bb099",
+      "sha256": "0f2b16a7b26e9b4598e7db4ed59752b2f6a398f11ff84aeba9fd2d5cd9ae4d47",
       "lastmod": "2026-12-31"
     },
     "pt/guias/como-jogar/index.html": {
-      "sha256": "cbee30c91e58ba6c085958dfc865030fd491dfcc6d956d168247c731e6234120",
+      "sha256": "1c5d19ce36dbeca718db6a5e28a0470f9ebd7bc375d879d0e2e65bb6a74fed26",
       "lastmod": "2026-12-31"
     },
     "pt/guias/index.html": {
-      "sha256": "62cf2ffcf5af7a583f5dab0391370a114ddb09fd5cc00c100cdb0a01b6e79ebc",
+      "sha256": "9138a7e8aeba5374aaf4177d0c4855d443351a6ad82ecb3c71598d79121ee073",
       "lastmod": "2026-12-31"
     },
     "pt/guias/jogos-wordle-futebol/index.html": {
-      "sha256": "def8765bec7eebbaf7931a3afdc1055216ca012b35152bef157112446eea42b8",
+      "sha256": "beb04c42de6ecb462957698657c85c20205929a9e69ecf9410f5b33e7d35be69",
       "lastmod": "2026-12-31"
     },
     "pt/guias/trivia-futebol-2-jogadores/index.html": {
-      "sha256": "7a435fa598e645be925f92c7034197a0ab1b48c47da1eaf65b8c0b448d357496",
+      "sha256": "b097299e02f385b017b5818c56f8c35439dfe3735c4d09c47e4c01cbcc637dfa",
       "lastmod": "2026-12-31"
     },
     "pt/guias/verificacao-dados-transferencias/index.html": {
-      "sha256": "aed936074e2415b9dd1b969c3fd826690a1af83f1917a9cd86b85ac550061bf4",
+      "sha256": "9a0d5e4bca907b98dfe9ae1be2dd768d8cb6bb72cce92610dd63fd08d2944c50",
       "lastmod": "2026-12-31"
     },
     "pt/jogar/desafio-online/index.html": {
-      "sha256": "bdbf3e246d0145013b1ce7ed3ebbfb101bf5ab8ec0f28b72753d6c8c50fbc2c9",
+      "sha256": "4a9bbb084b997149ca5c18d7baaa396d84820e195d131ae5f17145f38ffa7a35",
       "lastmod": "2026-12-31"
     },
     "pt/jogar/passa-e-joga/index.html": {
-      "sha256": "1b6dfb2bb052c05f9314d3919c4f49f61a0a4ac3808e56b5ce45ab52b787f506",
+      "sha256": "2dedebb1c48de05c052859529aa26b800b19efd0322705faa21423657ed6fbe8",
       "lastmod": "2026-12-31"
     },
     "pt/jogar/pratica/index.html": {
-      "sha256": "6f5e3536198a1e3e3efb10cce6050ce6d3322a8b285a5fbae6ee47cb826b237b",
+      "sha256": "e9c9035689cede262d22cbdd3b41c9b6f3fd80968d631be73f55eaac1fe0b0ee",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/brasileirao/cadeia-de-jogadores/index.html": {
-      "sha256": "b8c323c3e13e8e2eda9d1ab85fa286e48df812b250088674c6e1a3ad1af6638f",
+      "sha256": "c8aaec7ac2ddbe21855d323ffbd22e60f6e677b812950f03f388f435f6604156",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/brasileirao/companheiros/index.html": {
-      "sha256": "66943389b67cd5d186988e68be6b5a280cd7176cc727e4d915cad38ec5631e43",
+      "sha256": "68476ae01d36de3f0fe7da528cd42995b88a38fcff691ce71b1161fda946843d",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/brasileirao/conexao-de-clubes/index.html": {
-      "sha256": "ed3aafe9ef17c71518055f627f34e94d613da88a994805058df9c9a7167ec7f7",
+      "sha256": "ec1cea75716ab653a880a134e4c1f407c7e5cf58574162bc845452e0c06d1104",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/brasileirao/destino-da-transferencia/index.html": {
-      "sha256": "f7dc102c24179e44e2bbc25f91d9279f0f6248640a98f73b941265d9d99220c8",
+      "sha256": "c8bd905637ebd44389364e2155f8965ad8d77907f662143d4f330e1df3641d83",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/brasileirao/index.html": {
-      "sha256": "cb707a9440f9f9b0beaf52ffcbb5be0a4eb5b54a378a857751b4e23b4727626d",
+      "sha256": "71a94697318dd4bbb9842bd0ab521e69c257f0d1629ef2a25627ae924be7179a",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/brasileirao/mais-ou-menos/index.html": {
-      "sha256": "507c29d14a7ec2eeded9af2a6c36a5986536ad99b255232824817ba7beaac533",
+      "sha256": "05f560b9b7700a06e6bbf12eefbc8ee48bc047642cf326904d8263b4b5c7e8cd",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/brasileirao/qualquer-um-menos/index.html": {
-      "sha256": "32927740abed3ee26f8701db211b35cbfd1227fe91548db8a52e0ac3e59f0dc8",
+      "sha256": "9586799c80ee95fae049e6ea356158617cad2e02e0bbb5317e5c26742e77bf49",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/brasileirao/top-transferencias/index.html": {
-      "sha256": "8be0d8412a62b0e7161f8a7cec678cca466afd27c5bff152f4bbc52b3f249b4e",
+      "sha256": "1d180dbf6b2166beaac17cd4bb73c7a3fe93ef9cda0a1cf77a1ae5bb913707a0",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/bundesliga/artilheiros/index.html": {
-      "sha256": "4fbc18690c9c804235c3c759b20e1d5f3fa0953518365fa2143269b379bb2b2b",
+      "sha256": "a33492aa85418a43c52d39706df5a0f5849902a7661e4412731be558a5c069ef",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/bundesliga/cadeia-de-jogadores/index.html": {
-      "sha256": "c5b4dc27d7b28793c53c1cf33cf996c2f5f976084b4a49dff4f12ae10366b29c",
+      "sha256": "5d65df5cd770f79e3d4f00212f4aced5a3ea0f44f5f15624169d0c9019863296",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/bundesliga/companheiros/index.html": {
-      "sha256": "6ddde0400b1b33fba64155c492a27db5e5c2fda3783f1d696e938a7a39e0398c",
+      "sha256": "24f54cc0ed472902fa7c14f672b47f94b9dcd83278072282eb49ac572b036327",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/bundesliga/conexao-de-clubes/index.html": {
-      "sha256": "eb9f50a902ce6d51bbfe9459535e62bc672c73ca8eceaa977804f775e9523694",
+      "sha256": "44bb7c1d1bb9c1f86a04e67f11a1379b6ec261ac5e68efeaf6edb37388b68294",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/bundesliga/destino-da-transferencia/index.html": {
-      "sha256": "7e09af131b3e2d2038454739da119a7e2b3889f3c60747ab8cb23e9d2fa8e013",
+      "sha256": "d0993f940af16eb0a3314541a6244e9eaea76fd5d4bc449d84cde2ff4f1ef061",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/bundesliga/escalacao/index.html": {
-      "sha256": "e6dfcabf113280a061137048ca0575d9ef374bd4eaf011377ec7cfd3ec276ffb",
+      "sha256": "57c193bf8fe575d1ce970e94fc2b6cd6db9939ed0e283af5060d8987e436613d",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/bundesliga/index.html": {
-      "sha256": "d1602b7463712980ff17f582ea4e8631b79cb0160bb8c3efe6bc110accd5fcc4",
+      "sha256": "864d9ed604eb0d69ed47ce5dd3963777372793b747c17715fe03076c002d59e5",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/bundesliga/isso-e-aquilo/index.html": {
-      "sha256": "e4a9a3cd6b4cac84c7ff89bde7c617c6b6b2b33c456c6dc5693a27480c81ff72",
+      "sha256": "d262489fcb23dc68a533c6face1d9ffcf6652fb30348d20b3d2f91fe2dcf03a4",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/bundesliga/jogou-com/index.html": {
-      "sha256": "4624801f0d6edf2ab9a9af6889554bdb1636aeea668d28536a22a1398c9be1e1",
+      "sha256": "5945d9c573ad4af8ba5fb5765669bb2717ca7dba2bcdfaf51c76720052045b0f",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/bundesliga/mais-ou-menos/index.html": {
-      "sha256": "2754ad224822ec362e35631bc809d6ec914056f63a1995f3790f7984f1c66021",
+      "sha256": "8380334830a6d9d8a56fd0efab9637fd5ece94968a67222d087812c9e82c19ab",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/bundesliga/passaporte-fc/index.html": {
-      "sha256": "ee65375850147b4aa9d5529c2ff67a34a85c80760c347d282fbdd571ec28e8c2",
+      "sha256": "bd3283ce44e4478fd363009bc747c113e30780d675195f6f85ef6b653378cc5e",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/bundesliga/qualquer-um-menos/index.html": {
-      "sha256": "d8101050b0548e3a9563e2b2eebe325ac6e1bd036ccbb1d40d128ba86cb6f934",
+      "sha256": "af743ca98157debcc5d29fa3af148979893759e3931718babc9a121ebfa18805",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/bundesliga/top-transferencias/index.html": {
-      "sha256": "62c83a121bd193821c7b7ecf4cbc18c8bded247d18454572eacb3524ab8afb54",
+      "sha256": "7ce968967e8dee4f719b379ea62b8229035c78aa00de7a4525ca4ed81bc7a6d7",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/champions-league/artilheiros/index.html": {
-      "sha256": "bc0a612a38dd7c69b08e37b1e95868ffff37b9d5c6dd19d2bc6fd19863de9028",
+      "sha256": "3ebdf3bc715bce3ba1400a2954b25cc139a14699e0090d96b0aaabc1720c8f0f",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/champions-league/cadeia-de-jogadores/index.html": {
-      "sha256": "ca5f3f23d1c918fe5ee4b3fc860e621cf136ec0fe6a3b8420e3114c78ddc48ac",
+      "sha256": "8561fbe6ade0713d3ea0bb59a44cdbf276c35a6e6eb6188d6ad10de9c6eb0a2a",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/champions-league/companheiros/index.html": {
-      "sha256": "1688015ea67da9f473445bec83bafa0d3ec30d9f46e5d2aaf0f83401f2613a0b",
+      "sha256": "7a19206806e3cf880137a96c7ba6f212fb5167c683665cffd9e5d19376a12b7e",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/champions-league/conexao-de-clubes/index.html": {
-      "sha256": "9cd5b277a28a04a857252c523e6d04fb0abb1d71ac97a991a1b5c52e8050ad2e",
+      "sha256": "5591cf7188948f901d5b25b39a4596a718962aaa67f89217a24caa19f984b9a7",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/champions-league/destino-da-transferencia/index.html": {
-      "sha256": "e18222f9e0cc8a68e3d0f688992a5f89bace0f7b686d0a258e69061710be9655",
+      "sha256": "a6c717f786e77aaa655d0bee827033ac7b72b84daaae3180bb54f55d67394f0a",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/champions-league/escalacao/index.html": {
-      "sha256": "9e3368999e279b506a0d5088784ebc4a754ff0729b37cdd701e3c3153ef6e7bf",
+      "sha256": "5da88b0e5988febe2f513db6323737d97a63947d80a1867f6ebed2ae21bbbbf1",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/champions-league/index.html": {
-      "sha256": "eb24b222934485b2c2a6569293388f5462cadb85e2a676ed561073d1e230a515",
+      "sha256": "6f253945915d75b75a13ec4ff386dacf684de17b690f80513aa5419fb5d15586",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/champions-league/isso-e-aquilo/index.html": {
-      "sha256": "a0ca979504e8ed96dcf1b58d13e01137119ec0c22af1a786347a2cf05844b2ce",
+      "sha256": "d3f3a8846cf1391b05b45ee5a22185afd23500cb414e63436b4af77c2ae9b081",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/champions-league/jogou-com/index.html": {
-      "sha256": "86051cc64fa835c2a0ba32dbc641351accf5ac40f9628fa1d3b095007817ee11",
+      "sha256": "d4a3cae9b5f427409bc0011dda239a47099d92abe7c5befba647a6a3671d8494",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/champions-league/mais-ou-menos/index.html": {
-      "sha256": "51e66020503f143e9168f69ca06a128591916c6b82747be0a7727b412abf0f7e",
+      "sha256": "895110fd2fd9b8e5cf9f4d7b86b19b5824dc6f66323650286ea2a8c38180fa18",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/champions-league/passaporte-fc/index.html": {
-      "sha256": "f4937deda8b1c21cdbad1e8656328000c2a24cb28929c9c116201a3487c46356",
+      "sha256": "4996d65444b6780296990f501d0015267b9b49d0e46f600baf49b54bf75db9f7",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/champions-league/qualquer-um-menos/index.html": {
-      "sha256": "a0b4c6087abfc4e2fd838f0a05b00283d94245c41d2acc4ffd6b09dd95da84e7",
+      "sha256": "1e80bc489c39357794e60e790a3a70113dd982762f9e79a2bd697e37b565a841",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/champions-league/top-transferencias/index.html": {
-      "sha256": "cd54d0c5c6a6fc4e9420561c4a7e6a74b5531f308228a76cd8f6a242283ad59a",
+      "sha256": "29540cfc3e0b74631b642dbfd2b0decf5ae8536963b7a5fa9a4f5e198fbf5497",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/copa-do-mundo/artilheiros/index.html": {
-      "sha256": "13623275fb6a609a39e1d64c3de1f7021e493a13735ae615d047de15e7adc189",
+      "sha256": "47ca8dcfc181fb751484256c770e253f1c103659aa86c4d2ef46675d8360170b",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/copa-do-mundo/cadeia-de-jogadores/index.html": {
-      "sha256": "7c4067dd24c96bb6e6b8f138c9add6b9df105e57146e7c41fc5396c1a333a110",
+      "sha256": "f3dfc750b8308021f620ea25476cf4de9b4085a4ac839a8be57f91c20ea60ed3",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/copa-do-mundo/companheiros/index.html": {
-      "sha256": "ca0badc8eb767616b4b75695a02d497fdc0c7fecaa0a372f02f61c96bda71eb6",
+      "sha256": "ca92c3dfbb8bc2866b4c40b2feef66c65faa19fb672ab085e64ec013a8aac7a4",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/copa-do-mundo/destino-da-transferencia/index.html": {
-      "sha256": "a823fb654398eb810ac7b6267c9686c41a6e1ae0cd131d647a45ecaf6adfccc6",
+      "sha256": "eec21fe2e23511ac540897e02f7766c8f4ea201c9b8cca0a2c2474dc28db8167",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/copa-do-mundo/escalacao/index.html": {
-      "sha256": "c7860e870b4dd6060f7bd2908f826e7ba1866d3f60c6129954bcbcdbbb4c4fa4",
+      "sha256": "762242c40e532a9c485e17dabfdbf2738fa46ec58446726bde62fff7192f0938",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/copa-do-mundo/index.html": {
-      "sha256": "89d83f3c245c0027127d4ee803a969151cb8f703ee38e7dc469bfab326cdcee9",
+      "sha256": "095001d386ab1c68a2c425243324b4b956e832ee1c0d1d382600b1f1cf7d7e38",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/copa-do-mundo/isso-e-aquilo/index.html": {
-      "sha256": "5f39c44a7187c44210663ccaa58398f02f5e38a967cf96a8bf3a150b4c74a64d",
+      "sha256": "c74b044e2332f0a922b25055159e985e2c93decaaf6e5cf7dcf2c10641340429",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/copa-do-mundo/jogou-com/index.html": {
-      "sha256": "234cc54bc051e1c69d2e90bceff971ba95a4e8c7e7473a8f946961d48e318c92",
+      "sha256": "975cdcd5964e2e13de14fb7780b329d45c2155f3faef48f26cb84c770ddedf20",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/copa-do-mundo/mais-ou-menos/index.html": {
-      "sha256": "d6278052e2cc7a65912b4c553a0b6b9bdcf1a3384464d5a7dcf4d3c556a90156",
+      "sha256": "9fa4943631e1c85ba42cbfe6f99739787c126dccaca7537bef6e6a594336dbe2",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/copa-do-mundo/passaporte-fc/index.html": {
-      "sha256": "74841230678a5b728404c9d8561d7faa3319210fbb279df26234ead69caebd23",
+      "sha256": "7a1fdcc51c5db4573c0c3ee6568f6285b3ee78eab3e31fc4dbf8a1500b18fa33",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/copa-do-mundo/qualquer-um-menos/index.html": {
-      "sha256": "bc62f7f7860e4fd77afaf37f819b9f77e23b9478887ca93f44bd612856437ab6",
+      "sha256": "f7e19f1287632d523c1b293f1beeced05bbc9c928151ab80a0075b0cb275fad2",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/copa-do-mundo/top-transferencias/index.html": {
-      "sha256": "a982992369e155870467f5ea07ff64bc745d9a52b4a88a1c4b8f1a7a78222529",
+      "sha256": "f55b79aebcb28ae86bfcd6d396779e0653506f0a14887449538cdb42e6cbe1d6",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/copa-libertadores/cadeia-de-jogadores/index.html": {
-      "sha256": "ddd91e109aa7139c2b050c15bc14862bb6bd624fa9844abe545cf904a65887c9",
+      "sha256": "6ecea816b1381db1f18c036a2a220cea89b784c8b98f256df1aeb3cd95547653",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/copa-libertadores/companheiros/index.html": {
-      "sha256": "1cfe0f495ccb1dadb71f3d06e00acf0273e441d80925eebf82f9900e4658837d",
+      "sha256": "b075357672df43092dc64c57679187cc3edee99138cfffd0764e7d1dfd561df3",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/copa-libertadores/conexao-de-clubes/index.html": {
-      "sha256": "c74d419435c0f2b8fbb04c840fefbfac496afb2d9c077d0cb4c35c0c99d75aa9",
+      "sha256": "9fb399a5d3d6f49b24a4c151214c7710af934adc7b5c70cf8f08ccd0838624a5",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/copa-libertadores/destino-da-transferencia/index.html": {
-      "sha256": "cb6f387f1688cedb249b22d57260c823227da6ee22463e02d0e21f5297ce0aa3",
+      "sha256": "9601bb1f40bd936d4c9870fcf196a55d0eb4f585e0582a5cb0ff770716b2f4e0",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/copa-libertadores/index.html": {
-      "sha256": "fb566d4981942707b0eef93b861f0981617b3eea207ca30369cf0e033cce0417",
+      "sha256": "c4bbb8030f73fa50d8e49850efc93d240d12c803b1203ec94bf82546546b098c",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/copa-libertadores/mais-ou-menos/index.html": {
-      "sha256": "621e4f31b8c8992adb0c3aadaa12d09845318b917a3067fccce930dcf34bf3a6",
+      "sha256": "7b17826c626399c121d5bc158569da24209cdf5e45095a156b80ce9fdeb95303",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/copa-libertadores/qualquer-um-menos/index.html": {
-      "sha256": "2a21d14e7c185027022d689815261567d7799538ec745816f35bd48b3f0aa0bf",
+      "sha256": "41fb233105d6694148258ab94571ee9f4f766cb15b71ba75535f9a3fb33db8be",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/copa-libertadores/top-transferencias/index.html": {
-      "sha256": "6dc28f0c7196b790f97eb82794788c76646e84185b847331c1247882a8a4e4cc",
+      "sha256": "ecc46d325862cf4cb05106dd802596955d6ae91138be947af007419ba7ae2776",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/europa-league/artilheiros/index.html": {
-      "sha256": "5a47675de870eb45d68732666baa79239de9b05195419b935a5c89fd078e5723",
+      "sha256": "6d48e3974614a6acf5598d6e379e237e31fde11b57abb9cb8a45e211f44225dc",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/europa-league/cadeia-de-jogadores/index.html": {
-      "sha256": "ab976fadf4026ac02f1c5c48c0071713b9aacdcb6087bd931bd62c10ebb746e8",
+      "sha256": "029a5f640e30d45739d128720c8cc0234aed005f451e211f58426108229b5405",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/europa-league/companheiros/index.html": {
-      "sha256": "13febca4c7a6f77fdd2ff94313b741542109b726514099c06eb325168e71f6df",
+      "sha256": "8a2ff59fbd569a0e155cd63f4fe304c0a4e707ada53f330b872441919758c7ce",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/europa-league/conexao-de-clubes/index.html": {
-      "sha256": "a93a43ff784e2a0dc9521803677c3e1a8f024a96adaba66a1b833288c796af80",
+      "sha256": "c14d062197a01635631acee8b2cb19b11b5c9742cb02b73c186a452875d0e454",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/europa-league/destino-da-transferencia/index.html": {
-      "sha256": "a09aeb2c1837a895d2cb6b18e006ba66f52c28e61bf198c38bded2a2dacfe45e",
+      "sha256": "18ff568b21588a93f431b2c2280ca0452b1a2223447046456dfc7ce885a50fec",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/europa-league/escalacao/index.html": {
-      "sha256": "b74899503b5215dcecc01aee91c5020c2a33cccdd2b63d91ee3f9de64ee0f145",
+      "sha256": "79f446c901679f3746a0dc678701257573d60fe7ffd8c162e78763be362be325",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/europa-league/index.html": {
-      "sha256": "5d80484b2e7bf11ec9d9d0b4ffdd4924f91aaacefc572ad2680d9cbc80970447",
+      "sha256": "1a4b9a87ec1d5a3ab473b3ef488ac8bf7b909a6220cd4cf689c6959d04c7e5e1",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/europa-league/isso-e-aquilo/index.html": {
-      "sha256": "6d3c4658cfaef95f702cea96ed0b8ad1954d213646468c3468bb1557ae907ef8",
+      "sha256": "3d66a5047532d7fc8e1bf17b16d9708d935100ea15a74bdda99352502d1dde02",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/europa-league/jogou-com/index.html": {
-      "sha256": "a40ff377d8f868cb4f19652f51d55e740623a4e52c4334ab8023a79db5dca8e8",
+      "sha256": "fffe7cc2e4b0c82b154fcbd5b1197b64c76d53894d046f77a15a80134590cf96",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/europa-league/mais-ou-menos/index.html": {
-      "sha256": "8605856fca404e2c4ad25877fce88a0794e16d26a2df09c6f695fcccd9c774df",
+      "sha256": "328b41c2052b0e4762f208bdb9bed3d5119b0914a7357749104a3f80c0389b4b",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/europa-league/passaporte-fc/index.html": {
-      "sha256": "ca169ccc789b7c43d6a7b056f7edf32bc64dd5431a826ce184b1194c872754fc",
+      "sha256": "94b4ac185edf4d99968543d83d7a6c447b5733ac0099598eaf3260efe9c5aff3",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/europa-league/qualquer-um-menos/index.html": {
-      "sha256": "31f117f8559034473a788d4f2282539a9863046c996d016987fdbaf7fd7394d0",
+      "sha256": "d766620e9f3088e30e4df15d96a49c8031a8317747a3268abdf4e64fb091f0c9",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/europa-league/top-transferencias/index.html": {
-      "sha256": "0ca7729074a22d5e0ececaaedf7eb06fea2b812015a5e96100f41c3537c327f6",
+      "sha256": "219f21db597f9db163dfe4c92598503c9c26cbf655a509cef0f0cdb53ea34597",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/index.html": {
-      "sha256": "bf4f92c6ed6dc81d6a766de9eb134b5de618094d001cd3a2a357f973ec9a27a7",
+      "sha256": "d0d6516fc2a276f70d879ff3059bcc87b4d2e368de9b1c24a15acfac8ae6d467",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/la-liga/artilheiros/index.html": {
-      "sha256": "94ee43204fc84f0916971639ba0fa9f3f82c16a44b1beb49286a73013c7c26d7",
+      "sha256": "184ed588b36d673e7fbc9d949c4b1bd5214c98f2876ec7a7dc3cc1a05325d77b",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/la-liga/cadeia-de-jogadores/index.html": {
-      "sha256": "e7868b9d9629d6b71aedb34ea0181bfb652ceac808e927ad5dcfb0e9b9e33fcb",
+      "sha256": "9c5c59e54f2c4f9154b83dd8b33cc8c3dcad80f7b8f486114f679fb0cafccf1b",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/la-liga/companheiros/index.html": {
-      "sha256": "2ab4985530eb3877dc19fde280182cf2f0d70171134fd72be049973580f95303",
+      "sha256": "d9c0a8e1e961305489c6e35dc71f7c29318af3b4755e26cba7cdadce9a3285b1",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/la-liga/conexao-de-clubes/index.html": {
-      "sha256": "be80dbfb62d71d67b13e9c8a86a140afad8c9ac585d84307d00e5f1f024aaea6",
+      "sha256": "09e2a62baae8599d3a91bbe44b6df85ba21dee05722d35e898e2efa52c25ad69",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/la-liga/destino-da-transferencia/index.html": {
-      "sha256": "644ce826a933a312af5a803b19265f8e3a84353ece2b06368a9432a8830eb7e3",
+      "sha256": "8af5dcffe49008748d968c4cc8d87110d83452f2f42ddbecbc2d7089f80b8e5c",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/la-liga/escalacao/index.html": {
-      "sha256": "c0a157b5e767c28b769e4406d6d6c52682d8ddff5dad9363767c45ae262528dc",
+      "sha256": "9c0091040b475dacbfe8212bd056d85090827d3cf2ba559950ec840eac957047",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/la-liga/index.html": {
-      "sha256": "a8cdf761d14ec23f5fe4dd91b2929206b97271958c71472bc4bdc9e99e9fbfef",
+      "sha256": "9741e8c200251b979be2157a84c826f489e831a212186e060a495265c2c109ce",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/la-liga/isso-e-aquilo/index.html": {
-      "sha256": "19c24ff453c6e2e2f0a9407d2f0d1d460498598c4f84cfb791308b37b0b04bc4",
+      "sha256": "f82653da17d9eeec7b2037ed2169dde6e9fd638700551629cf975b43c62b373f",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/la-liga/jogou-com/index.html": {
-      "sha256": "f6972763c2e4539248b21bd29860c302b73462f25ce389a13fe6415b61e198a2",
+      "sha256": "bd02815fb65b941425075873353bdb6a4184578e1a545461473821eeac65480f",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/la-liga/mais-ou-menos/index.html": {
-      "sha256": "0e6f812a3e4477b6a6eda78ac2082830624de1ab422685d277e1df04cc9a1385",
+      "sha256": "84b5d2a96e27038c670ec41705cbcb1d3098d76ad1c33c9808561a6cf78ee91a",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/la-liga/passaporte-fc/index.html": {
-      "sha256": "2969f379b777a5a116d7ce011daee0df64b7091ec86ea888132668b489b61b5f",
+      "sha256": "42c5ea6647716bf8cca27cc3d1ec15694055c75ce200ea1c00a4f04b92302c4f",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/la-liga/qualquer-um-menos/index.html": {
-      "sha256": "ae732231c379c01a18913c1d80b3123998e454bba57629b2f55bdd6b46d7b5ae",
+      "sha256": "3c0dfe2fac69660404e3cc32aebf2e76df366ba7e03576a7e0c61dc17ab144fc",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/la-liga/top-transferencias/index.html": {
-      "sha256": "1d908ce95d6b13b90f01cb3bede8a6c0cd4d61ce9f349b717eb5e226de7fa238",
+      "sha256": "2f19ea7c2f44bf3a78468e67e4d360170af512ea190ff86bd0c67a413044a474",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/ligue-1/artilheiros/index.html": {
-      "sha256": "f03a4d7c2127ddd2e3d5e7a043efb61241864be1002f3c09456f22698d9159c2",
+      "sha256": "aec968a6fcec6f7899abf31215a20f4056dc20ee0a1204e93575c31d23b2a5b0",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/ligue-1/cadeia-de-jogadores/index.html": {
-      "sha256": "74eaa2b8819a4ab8a3d3539d301701c1f91978bc509c3f9dcadb1d87e4528752",
+      "sha256": "95c69e11976d7acd9323de8949c10c11744eb68b3202d9173a891353be2e28f2",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/ligue-1/companheiros/index.html": {
-      "sha256": "17f346ce96c057868f1e2874b065ee77188f1f0c526fb352e9785ba30ef3b506",
+      "sha256": "a6b4972f7ba73d566faa2e8a915f0c95f0be8a95f525961b6db1f45fb368c44c",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/ligue-1/conexao-de-clubes/index.html": {
-      "sha256": "6d2ba6e8bda817efa1b676ebabd5932ffab7a68889a741698b97ae02a9eecdec",
+      "sha256": "70ce351868acaf7abb40b00762fac7b41e31d4e20429349db596d1ca513a6c6c",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/ligue-1/destino-da-transferencia/index.html": {
-      "sha256": "60e614ce5213b7188a25ddc70619fde73083267a873b2d5d80707b7bc2ce578c",
+      "sha256": "51ebd0eb596b2649932f8b49f4e4c7322049615c536a1219e183aaa07de60a2c",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/ligue-1/escalacao/index.html": {
-      "sha256": "a0c201e6fee56bdd02e1148046d8791104dbfc6893702bd39e57d88c3e193d85",
+      "sha256": "0af17e88df9df1dc9f093211e95f82e2e64e7587dedc55aeb6ad719deb77ff1c",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/ligue-1/index.html": {
-      "sha256": "76f003c82d1caa1ad33de178b23e5193e21e16e07d690db74e7c72141508df77",
+      "sha256": "9724123d34d43679e2ed5fde725b80a0639f5e519b3cebded0984a13e50955a2",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/ligue-1/isso-e-aquilo/index.html": {
-      "sha256": "e3551450b7e094c8dd2c7b993ba153d3d491f8788b718685b7e399b3308a4e73",
+      "sha256": "4be2b8c54d0abbeb5e11bd49e3b8aed798aa3aacb92f306373f5786db00c5ba7",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/ligue-1/jogou-com/index.html": {
-      "sha256": "5a34ac707b30ae452e1b8c9356a4aa8e3511486583312e63c3f60bd210a4ac5e",
+      "sha256": "e5d223ab8ff41463c79567ba86fe4cf8e9f6572a21d418c49cfed768e496cd42",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/ligue-1/mais-ou-menos/index.html": {
-      "sha256": "bef077d32aa0ae5237d7da37c9bf32b51180cd08c3e921f902412896879469c6",
+      "sha256": "2122ea93abd853e84f6a2cd134da8f3683dd5ab427cc05149f1fd1f3f1b23456",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/ligue-1/passaporte-fc/index.html": {
-      "sha256": "978dd180111db4eb6981714ee7f87e9677b93c2ddc7695bbd7650e2eb57390c9",
+      "sha256": "ca90833ce565306c9dfe98b7b178ba2e218a1bbef7ba2c3ad5dd8d3cb2e892f4",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/ligue-1/qualquer-um-menos/index.html": {
-      "sha256": "0a6b27dd741f1e5263de0cd21ec2a71b8e48feb0c07f96caf48776e6b9326e9d",
+      "sha256": "698a620f6e3202cb404abbf9bfc7e6408939642865e8364af55d07a1981ea34e",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/ligue-1/top-transferencias/index.html": {
-      "sha256": "2d18f3a372c4f6b594c54eeb48ce80370d2c4a3804533a5b6d12a66e2762d27f",
+      "sha256": "2a8b9fc0127b74e9f8b354ecf69fcc6dd17e117654951b557b8a6822005d5ac0",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/premier-league/artilheiros/index.html": {
-      "sha256": "c24ded2121ef7551b4e2641ced1144edea2cc50c3ee3a23d9a9ee60b6457a4e1",
+      "sha256": "8040fb40fa951598d5b08a3a4a4ea2206571b9abf95ca1084b806bd3096b3bdd",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/premier-league/cadeia-de-jogadores/index.html": {
-      "sha256": "8f8173f98ab6ac42a8225a3c2cdec64fe9789e033bf6781faf187d536d325c5f",
+      "sha256": "0fb9f06b7a892808cad66a3161d3c906fdf6289924483dafafef17374190c0af",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/premier-league/companheiros/index.html": {
-      "sha256": "994003f0466eace64789921f32ec4c4582f579d04459fbed0fa83a02a1b74eb3",
+      "sha256": "2a1ed0869aede9b8c238fc256837664d6e2836d3edd823f4631388efe2ce0b05",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/premier-league/conexao-de-clubes/index.html": {
-      "sha256": "734669be84c6ba53ab5e08b8c8f97f52addfccc1dd042f970f329d4cc484f442",
+      "sha256": "7d8d4cb54da1e739d840d8f1aa6c4d6507802f1afd4a28fe7cfe41fc50eb5d1a",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/premier-league/destino-da-transferencia/index.html": {
-      "sha256": "17633326d80b6752ca5cff9adefdd26b66dae951c750c6a107e7d36148001545",
+      "sha256": "c7175358acfc6ee1b8fa8cf74668885d842e06bf8e14018ce59531a203b86c82",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/premier-league/escalacao/index.html": {
-      "sha256": "ba8ffd67f24efe612341fa3a7ad0660341874b5c76131f9cf6c38e5939165974",
+      "sha256": "e00d4719eddc5c37db55dbb42e59cc041c6e80abdab586d9559b5fdd2ec0435d",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/premier-league/index.html": {
-      "sha256": "ebc0b9582c650d27630c677115bf09127167d52f281d08e153d14625877b27c5",
+      "sha256": "15273e75c773530cb8d0776d24afd72d17619d87322657bc63a50199dfb77c2c",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/premier-league/isso-e-aquilo/index.html": {
-      "sha256": "7e85158b6136e1bfe3a50cf0a8cbbc853e88dc69e3b5bb96f09ff1fe37a8840b",
+      "sha256": "dfb6c56effaedc41532d09c79b5138594a8b2748c3308bf93c0b1b1df0b2b830",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/premier-league/jogou-com/index.html": {
-      "sha256": "4edbc307af9d3955bb33d75a13eea40ebac7ef1b307075c2cf7664d443dd2c02",
+      "sha256": "6ff996c82850de3109f72071e540a0ffb17d8c041fa672b6257b527950a9e7e2",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/premier-league/mais-ou-menos/index.html": {
-      "sha256": "e370b975a06e8fb68271f89ea21820a7826a62453c246351e27eedcb842ec1e1",
+      "sha256": "3380e0eae217566ea62ec41461f9c4e4fc8ecd93a70f22398e02e42cb171de28",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/premier-league/passaporte-fc/index.html": {
-      "sha256": "b7adc529deb4cb212b49c4d81e211af8ae39592427d3f56f3c7946fc4ca801ae",
+      "sha256": "d6a5e2e50b2ef35b189d6c765e2d1ab363c829a4ac4a713080878a1d8ff27025",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/premier-league/qualquer-um-menos/index.html": {
-      "sha256": "70d56fef65b9a176ed4a8bd6c5b5fbbb529b9876545712ed679f9e9efd8cf388",
+      "sha256": "39b1636d08bfe5bc218036a047bf9ad86a2e8c5b47367089a84f4902a3331ab7",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/premier-league/top-transferencias/index.html": {
-      "sha256": "2bcbd10d30d24a4e407a20ac2b99491f5623bd778050fde5d4444ee664a89556",
+      "sha256": "3182eab71aee2d28ab25ef765f2bf5bdc80bd77f972e7a022e98304929d6876f",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/serie-a/artilheiros/index.html": {
-      "sha256": "78f3a725443c9b32876c19cac9c688ecfc3dd47e90846e8a49f7ebfaf1337674",
+      "sha256": "419b38ad4ffe2a94ee4d0ebfb60918d765afa501a225967a52273f1f1b486fa3",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/serie-a/cadeia-de-jogadores/index.html": {
-      "sha256": "7954ba0bda96d63c2d3663257bc023d8295b7015fd535117ac45f2d0a17110ec",
+      "sha256": "75f28753e8ee9bddbfa3eca4988f87f4e962395f5295ea96d65e439d27fb1b4a",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/serie-a/companheiros/index.html": {
-      "sha256": "e523e26c081d195361e42e0e249511f68aec951ede2a366903ffa44f33b854b3",
+      "sha256": "139900a59a832bbe26f8c4d9cd104688e41316be597a7bfa18fd2cca38e46589",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/serie-a/conexao-de-clubes/index.html": {
-      "sha256": "d38d8ab9d7a452cccbd1e49b20b3f341116ac0dabcf4b779f3a8b3df39a9d76f",
+      "sha256": "a4df29b8e0db665f11c36a92d973bf5ed504754265548e325641fc854baf84ec",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/serie-a/destino-da-transferencia/index.html": {
-      "sha256": "0e1d54ecf783cc3fa0598666e87baaa5f890e4b41d0e570a98c0948e6c5e33d5",
+      "sha256": "88d2d0d76494bd3265b774e3dd68ed18647379136365ad2467fb5ec76159cfba",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/serie-a/escalacao/index.html": {
-      "sha256": "a9fb71d43cf3ec4e2fea1d61a8ebc1e0bb7748c591560d261739dff73fac1a80",
+      "sha256": "62d48a0d80c09c535332e49df6b9e08f9e2e6ad8c53ea34507a6c28f44d17ac5",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/serie-a/index.html": {
-      "sha256": "9e8f09a5d0245459e0cd8b0b8f7d06588a8fc6bc0c12727c270904c0a0464580",
+      "sha256": "d3ca8715bb6875b382a26695ae70ac500b78a059dcb5881e290fe5bfcff2efb6",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/serie-a/isso-e-aquilo/index.html": {
-      "sha256": "73ced23b190d6a12d3a0ffb1ed81cecaae7334aa0f964a6b22964bd7967006c9",
+      "sha256": "22aa5457ebe63abe288740c554ee7619256cf746bab098761258bf0430fd6205",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/serie-a/jogou-com/index.html": {
-      "sha256": "98c93a597040beb7b31bdbf1ce8d2b14eab75349a66b0faeba31db3e830cad7e",
+      "sha256": "47a0e70b0699cf22fe99ebd595f8112a04e5dd76316575f9c16e4d7b7b66dd9f",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/serie-a/mais-ou-menos/index.html": {
-      "sha256": "656142ad27ed6112ff94df4a1819e260b7b66e42d6fa0a0744591f2ee09292bc",
+      "sha256": "8d9965375983e4f59793f8b43c6240e3401c57cf651b8b2e77cada31378b0fb0",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/serie-a/passaporte-fc/index.html": {
-      "sha256": "ffba21c80fc97e6fe2b4e14534946e323a8881398ed739b183c2b0e5583c8ca8",
+      "sha256": "36d326d51906610d7d9b544a69b277057a509cae029bb790fc3634c7f71797c4",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/serie-a/qualquer-um-menos/index.html": {
-      "sha256": "948497c2b97cbae4aacb6fc267efc7fbc46e7f2c99e1180643b2d6a0e27452e2",
+      "sha256": "00f4b0627efd53284dfc2fe5cff6c3e93b9a289bfe171e29b0652820cc536d05",
       "lastmod": "2026-12-31"
     },
     "pt/ligas/serie-a/top-transferencias/index.html": {
-      "sha256": "88c508ea9bc49007efe68fcc6539e58dbfe45b5640638d1cbf567c6d7f0e2463",
+      "sha256": "788be532be1fad06b6f76b826db6bb992fd2ac259021921cb9ad5d462d8279b3",
       "lastmod": "2026-12-31"
     },
     "pt/marketing.html": {
@@ -2230,39 +2230,39 @@
       "lastmod": "2026-12-30"
     },
     "pt/privacy.html": {
-      "sha256": "0bc9c71ac5a9d37dc23199cbaaa2a31503507914cffb5481a4ce53731bdabbe0",
+      "sha256": "a48cd807e275fb9ab90e2fbe4a981eb1c4b774f04193c81a7dc28ff5e48e0dab",
       "lastmod": "2026-12-31"
     },
     "pt/report-bug.html": {
-      "sha256": "9a4de2ef690077576adfd48bd89811fa4ddbdd557184c8de5481556abbbee77d",
+      "sha256": "4c70ace676638f928366ccc234f92733818ec965053a730a3691c51bb7305a7e",
       "lastmod": "2026-12-31"
     },
     "pt/selecoes/brasil/index.html": {
-      "sha256": "218bcd5f7a50e365155f0c5158c5e7a212064c3b8ca4e56d7a3f0bed6ae8d177",
+      "sha256": "42d039876384a8b391a3090fa7d408cd24f16a5e9e668e147b9fd245aefd2b18",
       "lastmod": "2026-12-31"
     },
     "pt/selecoes/index.html": {
-      "sha256": "d94c0c2e5696acc6384edd5d569d7f30cf5d908ecb430abf448ca2075e9c97c3",
+      "sha256": "5fff0ab8aafc51c8a017f0dc98982b3ab817579d2a71f391b23a518e9463cfc7",
       "lastmod": "2026-12-31"
     },
     "pt/selecoes/portugal/index.html": {
-      "sha256": "210a0f42196ee9957a0aa5345fae666a06ac229ab5272ef44f219ee4af525a9e",
+      "sha256": "be77525fcb333bc677ab25a2a515a19d9480b7e667a50c62869c37304a75a126",
       "lastmod": "2026-12-31"
     },
     "pt/terms.html": {
-      "sha256": "9a7c4e264d419e56ffd1710aa5fd04c6c4bb214da24157bcfecf59dbb0374347",
+      "sha256": "7a3149cdc649f844ac409bec1259c17e5c343288da47242dd0e083efc50a506b",
       "lastmod": "2026-12-31"
     },
     "report-bug.html": {
-      "sha256": "ff1a3498a861aaab7ef9baf8470690a8f4635eb914ed67c4718d05d2e0092b2a",
+      "sha256": "e0b12f39878641ae051a7edba5cb49219eccd765ef03d0be0a7dc1c00286b250",
       "lastmod": "2026-12-31"
     },
     "terms.html": {
-      "sha256": "eacb9a45cc8b60f1f03f1a49cefb23de8626920c1f7b84b89e311acbdd7c241e",
+      "sha256": "8d4311ae09aa8b30664e4a93ab9647a78e7df66503b8543190d970a7b861c169",
       "lastmod": "2026-12-31"
     },
     "trivia/index.html": {
-      "sha256": "8f99082079fa56aab540f4fa029538d3f9b1a795de7a84c00df2aaecefdc7034",
+      "sha256": "1e8fccaf0e607c781a05085ee071a14d8f9bd828cdb3e8cc8b877ee10ebf2142",
       "lastmod": "2026-12-31"
     }
   }

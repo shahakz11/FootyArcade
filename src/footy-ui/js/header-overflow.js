@@ -279,7 +279,7 @@ function mountLivesBarActionsMenu() {
   _hoAttr(menu, 'aria-label', actionsLabel);
 
   livesBar.appendChild(btn);
-  (document.body || livesBar).appendChild(menu);
+  livesBar.appendChild(menu);
   _hoAttr(btn, 'aria-controls', menuId);
 
   let isOpen = false;
@@ -363,6 +363,11 @@ function mountLivesBarActionsMenu() {
     const n = items.length;
     const idx = items.indexOf(document.activeElement);
     if (e.key === 'Escape') {
+      e.preventDefault();
+      close(true);
+      return;
+    }
+    if (e.key === 'Tab' && e.shiftKey && idx === 0) {
       e.preventDefault();
       close(true);
       return;

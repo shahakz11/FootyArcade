@@ -912,13 +912,13 @@ class TestDailyLeaderboardE2E(PlaywrightE2ETestCase):
                 "lang": "en",
                 "game_route": "/games/top_transfers.html",
                 "lobby_route": "/",
-                "error_text": "Could not load global standings right now.",
+                "error_text": "Could not save your score right now. Check your connection and try again.",
             },
             {
                 "lang": "es",
                 "game_route": "/es/games/top_transfers.html",
                 "lobby_route": "/es/",
-                "error_text": "No se pudo cargar la clasificación global ahora mismo.",
+                "error_text": "No se pudo guardar tu puntuación ahora mismo. Comprueba tu conexión e inténtalo de nuevo.",
             },
         ]
 
@@ -1425,6 +1425,165 @@ class TestDailyLeaderboardE2E(PlaywrightE2ETestCase):
                 modal.wait_for(state="hidden", timeout=5000)
 
                 self.assert_no_page_errors(guard, context=f"modal a11y {lang} {theme} {viewport}")
+
+    def test_mobile_homepage_scroll_regions_keyboard_and_axe(self) -> None:
+        """Mobile (375x812) homepage scroll regions accept focus, scroll via ArrowRight, and pass axe scrollable-region-focusable."""
+        axe_path_env = os.environ.get("AXE_CORE_PATH", "")
+        axe_path = (
+            Path(axe_path_env)
+            if axe_path_env
+            else (
+                Path(__file__).resolve().parent.parent / "node_modules" / "axe-core" / "axe.min.js"
+            )
+        )
+        axe_src = axe_path.read_text(encoding="utf-8") if axe_path.is_file() else ""
+
+        viewport = {"width": 375, "height": 812}
+        routes = [("/", "en"), ("/es/", "es"), ("/pt/", "pt")]
+        themes = [
+            ("light", None, "light"),
+            ("dark", None, "dark"),
+            ("dark", "high", "dark-high-contrast"),
+        ]
+
+        for route, lang in routes:
+            for theme, contrast, theme_label in themes:
+                with self.subTest(route=route, lang=lang, theme=theme_label):
+                    backend = _MockLeaderboardBackend()
+                    contrast_init = (
+                        "localStorage.setItem('footy_contrast', 'high');"
+                        if contrast == "high"
+                        else "localStorage.removeItem('footy_contrast');"
+                    )
+                    page, guard = self._open_page_with_backend(
+                        backend,
+                        viewport=viewport,
+                        extra_init_script=(
+                            f"localStorage.setItem('footy_theme', {theme!r});{contrast_init}"
+                        ),
+                    )
+                    page.goto(self.url_for(route), wait_until="domcontentloaded")
+                    page.evaluate(
+                        """([t, c]) => {
+                            document.documentElement.setAttribute('data-theme', t);
+                            if (c) {
+                                document.documentElement.setAttribute('data-contrast', c);
+                                document.documentElement.classList.add('high-contrast');
+                            } else {
+                                document.documentElement.removeAttribute('data-contrast');
+                                document.documentElement.classList.remove('high-contrast');
+                            }
+                        }""",
+                        [theme, contrast],
+                    )
+
+                    # 1. All-Time leaderboard preview table wrapper
+                    page.locator("#fa-daily-leaderboard-section").scroll_into_view_if_needed()
+                    page.locator("#fa-lb-preview-table-wrap").wait_for(
+                        state="visible", timeout=10000
+                    )
+                    page.locator("#fa-lb-tab-all-time").click()
+                    page.wait_for_function(
+                        """() => {
+                            const tab = document.getElementById('fa-lb-tab-all-time');
+                            const wrap = document.getElementById('fa-lb-preview-table-wrap');
+                            return tab?.getAttribute('aria-selected') === 'true'
+                                && wrap && !wrap.classList.contains('hidden')
+                                && wrap.querySelectorAll('tbody tr').length > 0;
+                        }""",
+                        timeout=10000,
+                    )
+
+                    lb_info = page.evaluate(
+                        """() => {
+                            const el = document.getElementById('fa-lb-preview-table-wrap');
+                            return {
+                                hasClass: el?.classList.contains('fa-scroll-region') || false,
+                                tabIndex: el?.getAttribute('tabindex'),
+                                role: el?.getAttribute('role'),
+                                labelledBy: el?.getAttribute('aria-labelledby'),
+                                scrollWidth: el?.scrollWidth || 0,
+                                clientWidth: el?.clientWidth || 0,
+                            };
+                        }"""
+                    )
+                    self.assertTrue(lb_info["hasClass"])
+                    self.assertEqual(lb_info["tabIndex"], "0")
+                    self.assertEqual(lb_info["role"], "region")
+                    self.assertEqual(lb_info["labelledBy"], "fa-lb-title")
+                    self.assertGreater(lb_info["scrollWidth"], lb_info["clientWidth"])
+
+                    page.locator("#fa-lb-preview-table-wrap").focus()
+                    self.assertEqual(
+                        page.evaluate("() => document.activeElement?.id"),
+                        "fa-lb-preview-table-wrap",
+                    )
+                    page.keyboard.press("ArrowRight")
+                    page.wait_for_function(
+                        "() => document.getElementById('fa-lb-preview-table-wrap').scrollLeft > 0",
+                        timeout=3000,
+                    )
+
+                    # 2. Homepage game modes overview table wrapper
+                    overview_section = page.locator("#game-modes-overview-heading").locator(
+                        "xpath=ancestor::section[1]"
+                    )
+                    overview_section.scroll_into_view_if_needed()
+                    overview_wrap = overview_section.locator("div.overflow-x-auto")
+
+                    ov_info = overview_wrap.evaluate(
+                        """(el) => ({
+                            hasClass: el.classList.contains('fa-scroll-region'),
+                            tabIndex: el.getAttribute('tabindex'),
+                            role: el.getAttribute('role'),
+                            labelledBy: el.getAttribute('aria-labelledby'),
+                            scrollWidth: el.scrollWidth,
+                            clientWidth: el.clientWidth,
+                        })"""
+                    )
+                    self.assertTrue(ov_info["hasClass"])
+                    self.assertEqual(ov_info["tabIndex"], "0")
+                    self.assertEqual(ov_info["role"], "region")
+                    self.assertEqual(ov_info["labelledBy"], "game-modes-overview-heading")
+                    self.assertGreater(ov_info["scrollWidth"], ov_info["clientWidth"])
+
+                    overview_wrap.focus()
+                    self.assertTrue(overview_wrap.evaluate("(el) => document.activeElement === el"))
+                    page.keyboard.press("ArrowRight")
+                    page.wait_for_function(
+                        """() => {
+                            const h = document.getElementById('game-modes-overview-heading');
+                            const wrap = h?.closest('section')?.querySelector('div.overflow-x-auto');
+                            return Boolean(wrap && wrap.scrollLeft > 0);
+                        }""",
+                        timeout=3000,
+                    )
+
+                    # 3. axe-core scrollable-region-focusable audit on both regions
+                    if axe_src:
+                        page.add_script_tag(content=axe_src)
+                        violations = page.evaluate(
+                            """async () => {
+                                const h = document.getElementById('game-modes-overview-heading');
+                                const ovSection = h?.closest('section');
+                                const lbRes = await axe.run('#fa-lb-preview-table-wrap', {
+                                    runOnly: { type: 'rule', values: ['scrollable-region-focusable'] }
+                                });
+                                const ovRes = await axe.run(ovSection, {
+                                    runOnly: { type: 'rule', values: ['scrollable-region-focusable'] }
+                                });
+                                return [...lbRes.violations, ...ovRes.violations];
+                            }"""
+                        )
+                        self.assertEqual(
+                            violations,
+                            [],
+                            f"axe-core scrollable-region-focusable violations ({lang} {theme_label}): {violations}",
+                        )
+
+                    self.assert_no_page_errors(
+                        guard, context=f"mobile scroll regions {lang} {theme_label}"
+                    )
 
     def test_keyboard_tablist_navigation_en_and_es(self) -> None:
         """ArrowRight, ArrowLeft, Home, and End switch tabs, roving tabindex, and tabpanel aria-labelledby."""
@@ -2983,6 +3142,143 @@ Object.defineProperty(navigator, 'clipboard', {
                 )
                 self.assertIn(expected_synced, lb_card.inner_text())
                 self.assert_no_page_errors(guard, context=f"offline sync queue {route}")
+
+    def test_private_league_action_specific_errors_and_deeplink_retry_en_and_es(self) -> None:
+        """Create, Join, Leave, Private Standings, and Deep-Link Preview show action-specific EN/ES errors and Retry recovery."""
+        cases = [
+            {
+                "lang": "en",
+                "route": "/",
+                "global_error": "Could not load global standings right now.",
+                "create_error": "Could not create your private league right now. Check your connection and try again.",
+                "join_error": "Could not join this league right now. Check your connection and try again.",
+                "leave_error": "Could not leave this league right now. Please try again.",
+                "private_standings_error": "Could not load league standings right now.",
+                "preview_error": "Could not load this league invite right now. Check your connection and try again.",
+                "retry_label": "Retry",
+            },
+            {
+                "lang": "es",
+                "route": "/es/",
+                "global_error": "No se pudo cargar la clasificación global ahora mismo.",
+                "create_error": "No se pudo crear tu liga privada ahora mismo. Comprueba tu conexión e inténtalo de nuevo.",
+                "join_error": "No se pudo unir a esta liga ahora mismo. Comprueba tu conexión e inténtalo de nuevo.",
+                "leave_error": "No se pudo salir de esta liga ahora mismo. Inténtalo de nuevo.",
+                "private_standings_error": "No se pudo cargar la clasificación de esta liga ahora mismo.",
+                "preview_error": "No se pudo cargar esta invitación de liga ahora mismo. Comprueba tu conexión e inténtalo de nuevo.",
+                "retry_label": "Reintentar",
+            },
+        ]
+
+        for case in cases:
+            with self.subTest(lang=case["lang"]):
+                backend = _MockLeaderboardBackend()
+                backend.add_league("ERR500", "Sunday XI", member_count=4)
+                backend.post_status = 500
+                page, guard = self._open_page_with_backend(
+                    backend,
+                    allowed_console_errors=[_HTTP_500_CONSOLE_PATTERN],
+                )
+
+                # 1. Create League & Join League HTTP 500 errors
+                page.goto(self.url_for(case["route"]), wait_until="domcontentloaded")
+                page.wait_for_function(
+                    "() => Boolean(window.FootyUI && window.FootyUI.openDailyLeaderboardModal)",
+                    timeout=10000,
+                )
+                page.evaluate("() => window.FootyUI.openDailyLeaderboardModal({ view: 'manage' })")
+                page.locator("#fa-lb-create-league-form").wait_for(state="visible", timeout=10000)
+
+                page.locator("#fa-lb-create-name").fill("Weekend XI")
+                page.locator("#fa-lb-create-nick").fill("Tester")
+                page.locator("#fa-lb-create-league-form button[type='submit']").click()
+                create_fb = page.locator("#fa-lb-create-feedback.is-error")
+                create_fb.wait_for(state="visible", timeout=10000)
+                self.assertIn(case["create_error"], create_fb.inner_text())
+                self.assertNotIn(case["global_error"], create_fb.inner_text())
+
+                page.locator("#fa-lb-join-code").fill("ERR500")
+                page.locator("#fa-lb-join-nick").fill("Tester")
+                page.locator("#fa-lb-join-league-form button[type='submit']").click()
+                join_fb = page.locator("#fa-lb-join-feedback.is-error")
+                join_fb.wait_for(state="visible", timeout=10000)
+                self.assertIn(case["join_error"], join_fb.inner_text())
+                self.assertNotIn(case["global_error"], join_fb.inner_text())
+
+                # 2. Private Standings load failure & Leave League HTTP 500 error
+                page.evaluate(
+                    """() => {
+                        localStorage.setItem(
+                            'fa_private_leagues_v1',
+                            JSON.stringify([{ code: 'ERR500', name: 'Sunday XI', joinedAt: Date.now() }])
+                        );
+                        window.FootyUI.openDailyLeaderboardModal({ view: 'standings' });
+                    }"""
+                )
+                scope_pill = page.locator('#fa-lb-modal-scope-bar [data-lb-scope="ERR500"]')
+                scope_pill.wait_for(state="visible", timeout=5000)
+                backend.get_failures_remaining = 5
+                backend.get_failure_http_status = 500
+                scope_pill.click()
+                modal_err = page.locator("#fa-lb-modal-body .fa-lb-status-text--error")
+                modal_err.wait_for(state="visible", timeout=10000)
+                backend.get_failures_remaining = 0
+                self.assertIn(case["private_standings_error"], modal_err.inner_text())
+                self.assertNotIn(case["global_error"], modal_err.inner_text())
+
+                # Trigger Leave League -> confirm -> HTTP 500
+                page.locator('[data-lb-action="prompt-leave-league"]').click()
+                confirm_leave_btn = page.locator('[data-lb-action="confirm-leave-league"]')
+                confirm_leave_btn.wait_for(state="visible", timeout=5000)
+                confirm_leave_btn.click()
+                leave_fb = page.locator(".fa-lb-invite-feedback.fa-lb-invite-feedback--error")
+                leave_fb.wait_for(state="visible", timeout=10000)
+                self.assertIn(case["leave_error"], leave_fb.inner_text())
+                self.assertNotIn(case["global_error"], leave_fb.inner_text())
+
+                # 3. Invite Deep-Link preview HTTP 500 -> action-specific copy + Retry recovery
+                dl_backend = _MockLeaderboardBackend()
+                dl_backend.add_league("ERR500", "Sunday XI", member_count=4)
+                dl_backend.get_failures_remaining = 99
+                dl_backend.get_failure_http_status = 500
+                dl_page, dl_guard = self._open_page_with_backend(
+                    dl_backend,
+                    allowed_console_errors=[_HTTP_500_CONSOLE_PATTERN],
+                )
+                dl_page.goto(
+                    self.url_for(f"{case['route']}?league=ERR500"),
+                    wait_until="domcontentloaded",
+                )
+                dl_card = dl_page.locator(".fa-lb-deeplink-card")
+                dl_card.wait_for(state="visible", timeout=10000)
+                dl_err = dl_page.locator("#fa-lb-deeplink-preview-error .fa-lb-status-text--error")
+                dl_err.wait_for(state="visible", timeout=10000)
+                self.assertIn(case["preview_error"], dl_err.inner_text())
+                self.assertNotIn(case["global_error"], dl_err.inner_text())
+
+                retry_btn = dl_page.locator('[data-lb-action="retry-deeplink-preview"]')
+                retry_btn.wait_for(state="visible", timeout=5000)
+                self.assertEqual(retry_btn.inner_text().strip(), case["retry_label"])
+                self.assertEqual(dl_card.locator('[data-lb-action="back-to-standings"]').count(), 1)
+
+                # Click Retry -> backend succeeds -> error clears and league name renders
+                dl_backend.get_failures_remaining = 0
+                retry_btn.click()
+                dl_page.wait_for_function(
+                    """() => {
+                        const h = document.querySelector('#fa-lb-deeplink-join-form .fa-lb-manage-title');
+                        const errSlot = document.getElementById('fa-lb-deeplink-preview-error');
+                        return Boolean(
+                            h &&
+                            h.textContent.includes('Sunday XI') &&
+                            errSlot &&
+                            errSlot.classList.contains('hidden')
+                        );
+                    }""",
+                    timeout=10000,
+                )
+                self.assert_no_page_errors(guard, context=f"private league errors {case['lang']}")
+                self.assert_no_page_errors(dl_guard, context=f"deeplink retry {case['lang']}")
 
 
 if __name__ == "__main__":

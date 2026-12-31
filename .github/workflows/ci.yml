@@ -45,6 +45,7 @@ jobs:
             tests/test_broll_manager.py \
             tests/test_canonical_builders_and_verifier.py \
             tests/test_career_db_backfill_and_parity.py \
+            tests/test_career_flight_web_game.py \
             tests/test_ci_state_sync.py \
             tests/test_clasp_deploy_utils.py \
             tests/test_conmebol_league_pages_and_pt_geo_parity.py \
@@ -359,6 +360,7 @@ jobs:
             upload_visual_artifacts: false
             unittest_targets: >-
               tests/test_hint_focus_preservation.py
+              tests/test_custom_studio_accessibility.py
               tests/test_text_spacing.py
               tests/test_responsive_reflow.py
               tests/test_focus_indicator_accessibility.py

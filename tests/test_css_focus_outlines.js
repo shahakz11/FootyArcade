@@ -20,6 +20,8 @@ const ROOT = path.resolve(__dirname, '..');
 const CSS_DIR = path.join(ROOT, 'src', 'footy-ui', 'css');
 const BUILT_CSS = path.join(ROOT, 'games', 'footy-ui.css');
 const BUILT_DEFERRED_CSS = path.join(ROOT, 'games', 'footy-ui-deferred.css');
+const CUSTOM_STUDIO_SRC_CSS = path.join(ROOT, 'src', 'footy-custom-studio.css');
+const CUSTOM_STUDIO_MIN_CSS = path.join(ROOT, 'games', 'footy-custom-studio.min.css');
 const OUTLINE_SUPPRESSION_RE = /\boutline\s*:\s*(?:none|0)(?:\s*!important)?\s*(?:;|\}|$)/i;
 
 function stripCssCommentsPreservingLines(css) {
@@ -51,7 +53,7 @@ const cssFiles = fs
   .map((name) => path.join(CSS_DIR, name));
 
 assert.ok(cssFiles.length > 0, 'Expected CSS files in src/footy-ui/css/');
-cssFiles.push(BUILT_CSS, BUILT_DEFERRED_CSS);
+cssFiles.push(BUILT_CSS, BUILT_DEFERRED_CSS, CUSTOM_STUDIO_SRC_CSS, CUSTOM_STUDIO_MIN_CSS);
 
 const allViolations = [];
 for (const filePath of cssFiles) {
@@ -89,6 +91,26 @@ assert.ok(
 assert.ok(
   forcedColorsMatch[1].includes('textarea.fa-manual-copy-textarea:focus-visible'),
   '@media (forced-colors: active) in src/footy-ui/css/accessibility-and-reflow.css must include textarea.fa-manual-copy-textarea:focus-visible'
+);
+
+// 4. Verify .cps-input:focus-visible and @media (forced-colors: active) in src/footy-custom-studio.css
+const customStudioCss = stripCssCommentsPreservingLines(
+  fs.readFileSync(CUSTOM_STUDIO_SRC_CSS, 'utf8')
+);
+assert.ok(
+  customStudioCss.includes('.cps-input:focus-visible'),
+  'src/footy-custom-studio.css must include .cps-input:focus-visible'
+);
+const studioForcedColorsMatch = customStudioCss.match(
+  /@media\s*\(forced-colors:\s*active\)\s*\{([\s\S]*?)\n\}/
+);
+assert.ok(
+  studioForcedColorsMatch,
+  'src/footy-custom-studio.css must declare @media (forced-colors: active)'
+);
+assert.ok(
+  studioForcedColorsMatch[1].includes('.cps-input:focus-visible'),
+  '@media (forced-colors: active) in src/footy-custom-studio.css must include .cps-input:focus-visible'
 );
 
 console.log(

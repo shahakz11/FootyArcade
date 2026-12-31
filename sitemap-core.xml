@@ -132,6 +132,16 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/games/more_or_less.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/more_or_less.html"/>
   </url>
+  <url>
+    <loc>https://playmaker.best/games/career_flight.html</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/career_flight.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/career_flight.html"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/games/career_flight.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/career_flight.html"/>
+  </url>
 
   <!-- English League Hubs & Evergreen Guides -->
   <url>
@@ -2258,6 +2268,16 @@
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/more_or_less.html"/>
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/games/more_or_less.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/more_or_less.html"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/games/career_flight.html</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/career_flight.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/career_flight.html"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/games/career_flight.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/career_flight.html"/>
   </url>
 
   <!-- Spanish League Hubs & Evergreen Guides -->
@@ -4387,6 +4407,16 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/more_or_less.html"/>
   </url>
   <url>
+    <loc>https://playmaker.best/pt/games/career_flight.html</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/career_flight.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/career_flight.html"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/games/career_flight.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/career_flight.html"/>
+  </url>
+  <url>
     <loc>https://playmaker.best/pt/ligas/</loc>
     <lastmod>2026-12-31</lastmod>
     <changefreq>weekly</changefreq>
@@ -5957,35 +5987,5 @@
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/terms.html"/>
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/terms.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/terms.html"/>
-  </url>
-  <url>
-    <loc>https://playmaker.best/games/career_flight.html</loc>
-    <lastmod>2026-12-31</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.9</priority>
-    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/career_flight.html"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/career_flight.html"/>
-    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/games/career_flight.html"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/career_flight.html"/>
-  </url>
-  <url>
-    <loc>https://playmaker.best/es/games/career_flight.html</loc>
-    <lastmod>2026-12-31</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.9</priority>
-    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/career_flight.html"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/career_flight.html"/>
-    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/games/career_flight.html"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/career_flight.html"/>
-  </url>
-  <url>
-    <loc>https://playmaker.best/pt/games/career_flight.html</loc>
-    <lastmod>2026-12-31</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.9</priority>
-    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/career_flight.html"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/career_flight.html"/>
-    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/games/career_flight.html"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/career_flight.html"/>
   </url>
 </urlset>

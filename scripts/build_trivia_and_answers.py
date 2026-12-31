@@ -2167,8 +2167,8 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
     else:
         title = f"Daily Answers Today & Yesterday ({yest_str}) | Playmaker"
         description = (
-            f"Looking for Playmaker daily answers today? Today's live boards stay spoiler-free until "
-            f"00:00 UTC—check yesterday's ({yest_str}) solutions and guides."
+            f"Looking for Playmaker's {mode_count} daily answers today? Today's live boards stay "
+            f"spoiler-free until 00:00 UTC—check yesterday's ({yest_str}) solutions."
         )
         h1 = "YESTERDAY'S PLAYMAKER ANSWERS"
         hero_sub = (

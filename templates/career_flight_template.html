@@ -66,26 +66,10 @@
     <script data-footy-route-prefetch></script>
 
     <style>
-        /* Career Flight Editorial Sky accent tokens (light & dark) */
+        /* Career Flight Editorial Sky accent tokens (light default & dark) */
         :root {
             --fa-accent-rgb: 56, 189, 248;
             --fa-accent-glow: rgba(56, 189, 248, 0.26);
-            --cf-ocean-bg: #0c1929;
-            --cf-ocean-bg-2: #0f2238;
-            --cf-land-fill: #1e293b;
-            --cf-land-stroke: #475569;
-            --cf-grid-stroke: rgba(148, 163, 184, 0.12);
-            --cf-arc-flight: #38bdf8;
-            --cf-arc-drive: #fbbf24;
-            --cf-pin-fill: #e2e8f0;
-            --cf-pin-active: #38bdf8;
-            --cf-label-bg: rgba(15, 23, 42, 0.92);
-            --cf-label-text: #f8fafc;
-            --cf-label-border: rgba(148, 163, 184, 0.28);
-        }
-        :root[data-theme="light"] {
-            --fa-accent-rgb: 2, 132, 199;
-            --fa-accent-glow: rgba(2, 132, 199, 0.22);
             --cf-ocean-bg: #e0f2fe;
             --cf-ocean-bg-2: #f0f9ff;
             --cf-land-fill: #ffffff;
@@ -98,6 +82,20 @@
             --cf-label-bg: rgba(255, 255, 255, 0.94);
             --cf-label-text: #0f172a;
             --cf-label-border: rgba(15, 23, 42, 0.14);
+        }
+        :root[data-theme="dark"] {
+            --cf-ocean-bg: #0c1929;
+            --cf-ocean-bg-2: #0f2238;
+            --cf-land-fill: #1e293b;
+            --cf-land-stroke: #475569;
+            --cf-grid-stroke: rgba(148, 163, 184, 0.12);
+            --cf-arc-flight: #38bdf8;
+            --cf-arc-drive: #fbbf24;
+            --cf-pin-fill: #e2e8f0;
+            --cf-pin-active: #38bdf8;
+            --cf-label-bg: rgba(15, 23, 42, 0.92);
+            --cf-label-text: #f8fafc;
+            --cf-label-border: rgba(148, 163, 184, 0.28);
         }
 
         .cf-map-shell {
@@ -398,6 +396,7 @@
                 </p>
                 <div class="fa-geo-meta border-t border-white/5 pt-3 px-3 py-2.5 rounded-xl space-y-2 text-xs font-mono text-on-surface-variant">
                     <p><strong>Database Coverage:</strong> Verified coordinates for 290 football clubs across 55 countries paired with paid permanent senior transfers sourced from Transfermarkt, updated to June 2026.</p>
+                    <p><strong>Issue Reporting:</strong> Fixed-answer puzzles do not use automated VAR appeals; use the in-game Report Issue button or /report-bug to flag data errors.</p>
                 </div>
             </article>
 <!-- GEO:ARTICLE_END -->
@@ -432,6 +431,75 @@
                             </tr>
                         </tbody>
                     </table>
+                </div>
+            </section>
+            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
+                <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                    How to Play Career Flight
+                </h2>
+                <ol class="space-y-4">
+                    <li class="flex items-start gap-3">
+                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">01</span>
+                        <div class="min-w-0">
+                            <h3 class="font-title text-sm font-bold text-on-background">Inspect the Opening Flight Leg</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Start with the mystery footballer's first chronological club move plotted on the inline SVG map with city pins, country flags, and kilometers traveled.</p>
+                        </div>
+                    </li>
+                    <li class="flex items-start gap-3">
+                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">02</span>
+                        <div class="min-w-0">
+                            <h3 class="font-title text-sm font-bold text-on-background">Guess the Mystery Footballer</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Type and select a player from the autocomplete search before losing your 5 lives. Each wrong guess deducts 1 life and unlocks the next flight or domestic drive leg.</p>
+                        </div>
+                    </li>
+                    <li class="flex items-start gap-3">
+                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">03</span>
+                        <div class="min-w-0">
+                            <h3 class="font-title text-sm font-bold text-on-background">Use Season or Fee Hints &amp; Share Your Route</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Toggle optional season or transfer fee hints without spoiling the identity, then copy your spoiler-free emoji route card after solving.</p>
+                        </div>
+                    </li>
+                </ol>
+            </section>
+            <section class="space-y-4" aria-labelledby="faq-heading">
+                <h2 id="faq-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">FREQUENTLY ASKED QUESTIONS</h2>
+                <div class="space-y-3">
+                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors" open>
+                        <summary class="min-h-[44px] flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+                            <span>What is Career Flight?</span>
+                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+                        </summary>
+                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+                            <p>Career Flight is a free daily football geography quiz by Playmaker where you deduce a hidden footballer from their chronological transfer flight path on an interactive SVG map.</p>
+                        </div>
+                    </details>
+                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
+                        <summary class="min-h-[44px] flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+                            <span>How is Career Flight different from Transfer Destination?</span>
+                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+                        </summary>
+                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+                            <p>Transfer Destination reveals the player upfront and asks you to name their previous clubs in reverse order. Career Flight hides the player's identity and plots their chronological flight route on a map so you deduce who made the journey.</p>
+                        </div>
+                    </details>
+                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
+                        <summary class="min-h-[44px] flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+                            <span>How many lives do I get in Career Flight?</span>
+                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+                        </summary>
+                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+                            <p>You start with 5 lives and 1 flight leg revealed. Each wrong guess deducts 1 life and animates the next chronological transfer leg with updated distance on the odometer.</p>
+                        </div>
+                    </details>
+                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
+                        <summary class="min-h-[44px] flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+                            <span>What hints are available in Career Flight?</span>
+                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+                        </summary>
+                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+                            <p>You can optionally toggle transfer season and transfer fee hints at any time to narrow down the mystery player without spoiling their name.</p>
+                        </div>
+                    </details>
                 </div>
             </section>
 <!-- GEO:HOWTO_FAQ_END -->
