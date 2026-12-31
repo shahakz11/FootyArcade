@@ -3,16 +3,6 @@
         xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <!-- English Rolling 90-Day Dated Answer Archives -->
   <url>
-    <loc>https://playmaker.best/answers/2026-12-30/</loc>
-    <lastmod>2026-12-30</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.75</priority>
-    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/answers/2026-12-30/"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/respuestas/2026-12-30/"/>
-    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/respostas/2026-12-30/"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/answers/2026-12-30/"/>
-  </url>
-  <url>
     <loc>https://playmaker.best/answers/2026-12-29/</loc>
     <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
@@ -902,18 +892,18 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/respostas/2026-10-02/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/answers/2026-10-02/"/>
   </url>
-
-  <!-- Spanish Rolling 90-Day Dated Answer Archives -->
   <url>
-    <loc>https://playmaker.best/es/respuestas/2026-12-30/</loc>
-    <lastmod>2026-12-30</lastmod>
+    <loc>https://playmaker.best/answers/2026-10-01/</loc>
+    <lastmod>2026-10-01</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.75</priority>
-    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/answers/2026-12-30/"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/respuestas/2026-12-30/"/>
-    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/respostas/2026-12-30/"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/answers/2026-12-30/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/answers/2026-10-01/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/respuestas/2026-10-01/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/respostas/2026-10-01/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/answers/2026-10-01/"/>
   </url>
+
+  <!-- Spanish Rolling 90-Day Dated Answer Archives -->
   <url>
     <loc>https://playmaker.best/es/respuestas/2026-12-29/</loc>
     <lastmod>2026-12-29</lastmod>
@@ -1804,18 +1794,18 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/respostas/2026-10-02/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/answers/2026-10-02/"/>
   </url>
-
-  <!-- Portuguese (PT-BR) Rolling 90-Day Dated Answer Archives -->
   <url>
-    <loc>https://playmaker.best/pt/respostas/2026-12-30/</loc>
-    <lastmod>2026-12-30</lastmod>
+    <loc>https://playmaker.best/es/respuestas/2026-10-01/</loc>
+    <lastmod>2026-10-01</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.75</priority>
-    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/answers/2026-12-30/"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/respuestas/2026-12-30/"/>
-    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/respostas/2026-12-30/"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/answers/2026-12-30/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/answers/2026-10-01/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/respuestas/2026-10-01/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/respostas/2026-10-01/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/answers/2026-10-01/"/>
   </url>
+
+  <!-- Portuguese (PT-BR) Rolling 90-Day Dated Answer Archives -->
   <url>
     <loc>https://playmaker.best/pt/respostas/2026-12-29/</loc>
     <lastmod>2026-12-29</lastmod>
@@ -2705,5 +2695,15 @@
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/respuestas/2026-10-02/"/>
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/respostas/2026-10-02/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/answers/2026-10-02/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/respostas/2026-10-01/</loc>
+    <lastmod>2026-10-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.75</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/answers/2026-10-01/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/respuestas/2026-10-01/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/respostas/2026-10-01/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/answers/2026-10-01/"/>
   </url>
 </urlset>
