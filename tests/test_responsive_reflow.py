@@ -496,6 +496,17 @@ class TestResponsiveReflow(unittest.TestCase):
                     )
 
                     for route in routes:
+                        is_more_or_less = "more_or_less" in route
+                        expected_control_ids = (
+                            control_ids
+                            if is_more_or_less
+                            else (
+                                "fa-lives-actions-btn",
+                                "nav-back-btn",
+                                "puzzle-badge",
+                                "nav-front-btn",
+                            )
+                        )
                         ctx = browser.new_context(
                             viewport={"width": 320, "height": 640},
                             service_workers="block",
@@ -504,10 +515,15 @@ class TestResponsiveReflow(unittest.TestCase):
                             install_external_route_blocker(ctx)
                             ctx.add_init_script(
                                 "localStorage.setItem('playmaker_cookie_consent', 'accepted');"
+                                "localStorage.setItem('footy_v2_linem_up_htp_seen', '1');"
+                                "localStorage.setItem('footy_v2_player_chain_htp_seen', '1');"
+                                "localStorage.setItem('footy_v2_more_or_less_htp_seen', '1');"
                             )
                             page, guard = open_guarded_page(ctx)
                             page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
-                            page.wait_for_selector("#fa-oc-lobby-btn")
+                            page.wait_for_selector(
+                                "#fa-oc-lobby-btn" if is_more_or_less else "#fa-lives-actions-btn"
+                            )
 
                             metrics = page.evaluate(
                                 """(ids) => {
@@ -523,13 +539,39 @@ class TestResponsiveReflow(unittest.TestCase):
                                             height: r.height,
                                         };
                                     }
+                                    const lb = document.getElementById('fa-lives-bar');
                                     return {
                                         scrollWidth: document.documentElement.scrollWidth,
+                                        livesBarHeight: lb ? lb.getBoundingClientRect().height : null,
                                         controls,
                                     };
                                 }""",
-                                list(control_ids),
+                                list(expected_control_ids),
                             )
+
+                            menu_items = []
+                            esc_restored = False
+                            if not is_more_or_less:
+                                btn = page.locator("#fa-lives-actions-btn")
+                                btn.click()
+                                page.wait_for_selector("#fa-lives-actions-menu:not(.hidden)")
+                                menu_items = page.evaluate(
+                                    """() => Array.from(document.querySelectorAll('#fa-lives-actions-menu [role="menuitem"]')).map((el) => {
+                                        const r = el.getBoundingClientRect();
+                                        return {
+                                            sourceId: el.getAttribute('data-source-id') || '',
+                                            left: r.left,
+                                            right: r.right,
+                                            width: r.width,
+                                            height: r.height,
+                                        };
+                                    })"""
+                                )
+                                page.keyboard.press("Escape")
+                                esc_restored = page.evaluate(
+                                    """() => document.activeElement?.id === 'fa-lives-actions-btn' && document.getElementById('fa-lives-actions-btn')?.getAttribute('aria-expanded') === 'false'"""
+                                )
+
                             guard.assert_no_errors(route)
                         finally:
                             ctx.close()
@@ -539,19 +581,39 @@ class TestResponsiveReflow(unittest.TestCase):
                             320,
                             f"{route} overflows 320px viewport (scrollWidth={metrics['scrollWidth']})",
                         )
-                        compact_lives_bar_ids = (
-                            {"fa-oc-lobby-btn", "pnp-trigger-btn", "give-up-btn"}
-                            if "more_or_less" not in route
-                            else set()
-                        )
-                        for cid in control_ids:
+                        if not is_more_or_less:
+                            self.assertIsNotNone(metrics["livesBarHeight"])
+                            self.assertLessEqual(
+                                metrics["livesBarHeight"],
+                                48.0,
+                                f"{route} #fa-lives-bar exceeds 48px single-row cap ({metrics['livesBarHeight']}px)",
+                            )
+                            source_ids = {item["sourceId"] for item in menu_items}
+                            self.assertTrue(
+                                {"pnp-trigger-btn", "give-up-btn"}.issubset(source_ids),
+                                f"{route} #fa-lives-actions-menu missing expected secondary actions: {source_ids}",
+                            )
+                            self.assertTrue(
+                                "fa-oc-lobby-btn" in source_ids
+                                or "fa-open-challenge-btn" in source_ids,
+                                f"{route} #fa-lives-actions-menu missing Open Challenge action: {source_ids}",
+                            )
+                            for item in menu_items:
+                                self.assertGreaterEqual(item["height"], 44.0)
+                                self.assertGreaterEqual(item["left"], 0.0)
+                                self.assertLessEqual(item["right"], 320.0)
+                            self.assertTrue(
+                                esc_restored,
+                                f"{route} Escape did not close #fa-lives-actions-menu and restore focus to #fa-lives-actions-btn",
+                            )
+                        for cid in expected_control_ids:
                             self.assertIn(
                                 cid,
                                 metrics["controls"],
                                 f"{route} missing visible #{cid} at 320x640",
                             )
                             box = metrics["controls"][cid]
-                            min_height = 32.0 if cid in compact_lives_bar_ids else 44.0
+                            min_height = 44.0
                             self.assertGreaterEqual(
                                 box["left"],
                                 0.0,

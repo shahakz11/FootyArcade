@@ -429,10 +429,10 @@ console.log('PASS');
             r"@media\s*\(max-width:\s*640px\),\s*\(pointer:\s*coarse\)\s*\{[\s\S]*?#puzzle-badge:not\(\.hidden\)\s*\{[^}]*min-height:\s*44px",
         )
 
-        # Club Connect player cards and hint buttons adjust for 44px mobile target without clipping
+        # Club Connect player cards and hint buttons adjust for compact mobile fold & 44px target without clipping
         self.assertRegex(
             css,
-            r"@media\s*\(max-width:\s*640px\),\s*\(pointer:\s*coarse\)\s*\{[\s\S]*?#cards-grid\s+\.player-card\s*\{[^}]*min-height:\s*150px",
+            r"@media\s*\(max-width:\s*640px\),\s*\(pointer:\s*coarse\)\s*\{[\s\S]*?#cards-grid\s+\.player-card\s*\{[^}]*min-height:\s*96px",
         )
         self.assertRegex(
             css,

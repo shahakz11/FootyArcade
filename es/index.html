@@ -47,20 +47,20 @@
     <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(()=>{const o=window,n=o.document,r=(e,t,a)=>e?.setAttribute?.(t,a);let s="light",h,c;try{const e=a=>localStorage.getItem(a);try{const a=JSON.parse(e("footy_v2_display_prefs")||"0");a?.theme==="dark"&&(s="dark"),h=a?.contrast==="high"}catch{}const t=e("playmaker_cookie_consent");c=t?t==="granted":e("footy_consent")==="accepted"}catch{}const i=n?.documentElement;if(i&&(r(i,"data-theme",s),r(i,"data-contrast",h?"high":"default"),i.classList?.[s==="dark"?"add":"remove"]("dark")),n?.querySelector){let e=n.querySelector('meta[name="theme-color"]');!e&&n.head&&n.createElement&&(e=n.createElement("meta"),r(e,"name","theme-color"),n.head.appendChild(e)),r(e,"content",s==="dark"?"#0f172a":"#f8fafc")}const l=c?"granted":"denied",u={ad_storage:l,ad_user_data:l,ad_personalization:l,analytics_storage:"denied",...!c&&{wait_for_update:500}};c&&(u.analytics_storage=l),gtag("consent","default",u),gtag("js",new Date);let p="";try{const e=new URL(o.location.href);e.pathname=e.pathname.replace(/\/index\.html$/i,"/");const t=/^(?:(?:premier|champions|europa)-league|la-liga|serie-a|bundesliga|ligue-1|world-cup|mundial|copa-do-mundo|copa-libertadores|brasileirao)$/i,a=(m,w)=>{if(!m.includes("="))return m;const d=new URLSearchParams(m);if(w&&d.has("c"))return"";for(const[f,g]of[...d])(/^(?:c|(?:fb|g|tt|tw)clid|msclkid)$/i.test(f)||f==="league"&&!t.test(g.trim()))&&d.delete(f,g);return""+d};e.search&&(e.search=a(e.search.slice(1))),e.hash&&(e.hash=a(e.hash.slice(1),1)),p=""+e}catch{}if(gtag("config","G-8BC1041NX3",...p?[{page_location:p}]:[]),o.addEventListener){const e=o.__faPwaBuffer={prompt:null,installed:!1,onPrompt:t=>{t.preventDefault(),e.prompt=t},onInstalled:()=>{e.installed=!0,e.prompt=null}};o.addEventListener("beforeinstallprompt",e.onPrompt),o.addEventListener("appinstalled",e.onInstalled)}})();</script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700-italic.woff2?v=203"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700.woff2?v=203"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-400.woff2?v=203"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-700.woff2?v=203"/>
-    <link rel="stylesheet" href="../games/tailwind.min.css?v=203"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=203"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700-italic.woff2?v=204"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700.woff2?v=204"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-400.woff2?v=204"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-700.woff2?v=204"/>
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=204"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=204"/>
     <link rel="modulepreload" href="../games/chunks/chunk-JVO7OBJG.js"/>
     <link rel="modulepreload" href="../games/chunks/chunk-QPGREXFE.js"/>
-    <link rel="stylesheet" href="../games/footy-lobby-critical.min.css?v=203"/>
-    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=203" media="print" onload="this.media='all'"/>
-    <link rel="stylesheet" href="../games/footy-lobby-deferred.min.css?v=203" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/footy-lobby-critical.min.css?v=204"/>
+    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=204" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/footy-lobby-deferred.min.css?v=204" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=203"/>
-        <link rel="stylesheet" href="../games/footy-lobby-deferred.min.css?v=203"/>
+        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=204"/>
+        <link rel="stylesheet" href="../games/footy-lobby-deferred.min.css?v=204"/>
     </noscript>
     <style>
         :root { --fa-accent-rgb: 5,150,105; } :root[data-theme="dark"] { --fa-accent-rgb: 52,211,153; --fa-text-glow-color: rgba(52,211,153,0.28); }
@@ -118,7 +118,7 @@
           },
           "description": "Playmaker es un juego de fútbol y trivia diaria gratis en navegador sin registro: 12 modos de fichajes, alineaciones y goleadores. Juega ya.",
           "datePublished": "2026-06-01",
-          "dateModified": "2026-12-30"
+          "dateModified": "2026-12-31"
         },
         {
           "@type": "WebApplication",
@@ -371,15 +371,7 @@
             </p>
         </section>
 
-        <!-- MATCHDAY_BANNER_START -->
-        <section id="fa-matchday-banner" class="fa-matchday-banner" role="region" aria-label="Especial de jornada de hoy" data-matchday-games="transfer_destination,player_chain,played_with,this_and_that,anyone_but,linem_up,teammates,more_or_less">
-            <div class="fa-matchday-banner-left">
-                <span class="fa-matchday-banner-hook">⚔️ ¡ESPECIAL DE JORNADA DE LA PREMIER!</span>
-                <span class="fa-matchday-banner-clash">Aston Villa vs Liverpool</span>
-            </div>
-            <span class="fa-matchday-banner-comp">Premier League</span>
-        </section>
-        <!-- MATCHDAY_BANNER_END -->
+        <!-- MATCHDAY_BANNER_START --><!-- MATCHDAY_BANNER_END -->
 
         <!-- Daily Progress Strip (populated by FootyLobby + FootyDailyProgress) -->
         <section id="fa-daily-progress-strip" class="fa-daily-strip" aria-label="Progreso diario de hoy">
@@ -1048,9 +1040,9 @@
 <!-- GEO:HOME_FOOTER_LINKS_END -->
     </footer>
 
-    <script defer src="../games/footy-i18n.es.min.js?v=203"></script>
-    <script type="module" src="../games/footy-shell.min.js?v=203"></script>
-    <script src="../games/footy-lobby.min.js?v=203"></script>
+    <script defer src="../games/footy-i18n.es.min.js?v=204"></script>
+    <script type="module" src="../games/footy-shell.min.js?v=204"></script>
+    <script src="../games/footy-lobby.min.js?v=204"></script>
     <script>
         if (typeof FootyLobby !== 'undefined' && typeof FootyLobby.init === 'function') {
             FootyLobby.init({
