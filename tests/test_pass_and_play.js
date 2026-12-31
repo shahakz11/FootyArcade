@@ -6036,17 +6036,21 @@ async function runTests() {
         readJsonStorage: () => null,
         writeJsonStorage: () => {},
         removeStorageKey: () => {},
-        createPersistenceLifecycle: (cfg) => ({
-          save: () => {},
-          restore: () => {},
-          checkPlayed: () => {
+        createPersistenceLifecycle: (cfg) => {
+          const checkPlayed = () => {
             if (tmSavedResult && typeof cfg.onAlreadyPlayed === 'function') {
               cfg.onAlreadyPlayed(tmSavedResult, { isRestore: true, completedSnapshot: null });
               return true;
             }
             return false;
-          },
-        }),
+          };
+          return {
+            save: () => {},
+            restore: () => {},
+            checkPlayed,
+            hydrate: () => checkPlayed(),
+          };
+        },
         onMatchEnd: () => {},
       },
       FootyUI: new Proxy(
@@ -6305,17 +6309,21 @@ async function runTests() {
         readJsonStorage: () => null,
         writeJsonStorage: () => {},
         removeStorageKey: () => {},
-        createPersistenceLifecycle: (cfg) => ({
-          save: () => {},
-          restore: () => {},
-          checkPlayed: () => {
+        createPersistenceLifecycle: (cfg) => {
+          const checkPlayed = () => {
             if (molSavedResult && typeof cfg.onAlreadyPlayed === 'function') {
               cfg.onAlreadyPlayed(molSavedResult, { isRestore: true, completedSnapshot: null });
               return true;
             }
             return false;
-          },
-        }),
+          };
+          return {
+            save: () => {},
+            restore: () => {},
+            checkPlayed,
+            hydrate: () => checkPlayed(),
+          };
+        },
         onMatchEnd: () => {},
       },
       FootyUI: new Proxy(
