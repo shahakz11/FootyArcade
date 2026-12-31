@@ -85,7 +85,7 @@ const EXPECTED_DEFERRED_CSS_PARTIALS = [
   'support-status.css',
 ];
 
-const EXPECTED_LOBBY_DEFERRED_CSS_PARTIALS = ['lobby-secondary.css'];
+const EXPECTED_LOBBY_DEFERRED_CSS_PARTIALS = ['lobby-secondary.css', 'leaderboard-shell.css'];
 
 const EXPECTED_GAMEPLAY_DEFERRED_CSS_PARTIALS = ['dropdown.css', 'gameplay.css'];
 

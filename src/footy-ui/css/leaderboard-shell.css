@@ -1,0 +1,211 @@
+/* ── Static Pre-Hydration Daily & Weekly Leaderboard Shell ── */
+.fa-lb-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+.fa-lb-card:hover {
+  transform: none;
+}
+.fa-lb-header {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+}
+@media (min-width: 640px) {
+  .fa-lb-header {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+.fa-lb-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.fa-lb-title {
+  margin: 0;
+  font-family: var(--fa-font-display, 'Barlow Condensed', 'Plus Jakarta Sans', sans-serif);
+  font-size: 1.75rem;
+  line-height: 1.1;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  color: var(--fa-text-strong, #f8fafc);
+}
+.fa-lb-subtitle {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  color: var(--fa-text-muted, #94a3b8);
+}
+
+/* Segmented Daily / Weekly / All-Time Tabs */
+.fa-lb-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  max-width: 100%;
+  padding: 4px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.05);
+  border: 1px solid var(--fa-border-default, rgba(255, 255, 255, 0.1));
+  align-self: flex-start;
+  flex-shrink: 0;
+}
+.fa-lb-tab {
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--fa-text-muted, #94a3b8);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+.fa-lb-tab:hover {
+  color: var(--fa-text-strong, #f8fafc);
+}
+.fa-lb-tab.is-active {
+  background: #15803d;
+  color: #ffffff;
+}
+.fa-lb-tab.hidden,
+.fa-lb-tab[hidden] {
+  display: none;
+}
+
+/* Private League Scope Switcher */
+.fa-lb-scope-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.fa-lb-scope-pill {
+  min-height: 34px;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  border: 1px solid rgba(15, 23, 42, 0.16);
+  background: rgba(15, 23, 42, 0.05);
+  color: #334155;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
+}
+.fa-lb-scope-pill:hover {
+  color: var(--fa-text-strong, #f8fafc);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+.fa-lb-scope-pill.is-active {
+  background: #15803d;
+  border-color: #15803d;
+  color: #ffffff;
+  font-weight: 700;
+}
+.fa-lb-scope-pill--add {
+  margin-left: auto;
+  border-color: rgba(21, 128, 61, 0.45);
+  color: #15803d;
+  background: rgba(21, 128, 61, 0.08);
+}
+.fa-lb-scope-pill--add:hover {
+  background: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.18);
+  border-color: var(--fa-correct-hex, #b2f700);
+  color: var(--fa-correct-hex, #b2f700);
+}
+.fa-lb-scope-pill--add.is-active {
+  background: #15803d;
+  border-color: #15803d;
+  color: #ffffff;
+}
+
+/* Status & Pre-Hydration Containers */
+.fa-lb-table-wrap.hidden {
+  display: none;
+}
+.fa-lb-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1.5rem 1rem;
+  text-align: center;
+}
+.fa-lb-status.hidden {
+  display: none;
+}
+.fa-lb-status-text {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--fa-text-muted, #94a3b8);
+}
+.fa-lb-personal-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 0.95rem 1rem;
+  border-radius: 12px;
+  background: rgba(241, 245, 249, 0.95);
+  border: 1px solid rgba(var(--fa-accent-rgb, 4, 120, 87), 0.45);
+  box-shadow: 0 0 20px rgba(var(--fa-accent-rgb, 4, 120, 87), 0.1);
+}
+
+/* Mobile & Coarse-Pointer Touch Targets */
+@media (max-width: 640px), (pointer: coarse) {
+  .fa-lb-tab,
+  .fa-lb-scope-pill {
+    min-height: 44px;
+  }
+  .fa-lb-scope-pill--add {
+    margin-left: 0;
+  }
+}
+@media (max-width: 480px) {
+  .fa-lb-tab {
+    min-height: 44px;
+    padding: 6px 10px;
+    font-size: 0.74rem;
+  }
+}
+
+/* Dark Theme Overrides (Light Theme is Default) */
+:root[data-theme='dark'] .fa-lb-tabs {
+  background: rgba(0, 0, 0, 0.45);
+}
+:root[data-theme='dark'] .fa-lb-tab.is-active {
+  background: var(--fa-correct-hex, #b2f700);
+  color: #131f00;
+}
+:root[data-theme='dark'] .fa-lb-scope-pill {
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--fa-text-muted, #94a3b8);
+  border-color: var(--fa-border-default, rgba(255, 255, 255, 0.14));
+}
+:root[data-theme='dark'] .fa-lb-scope-pill.is-active,
+:root[data-theme='dark'] .fa-lb-scope-pill--add.is-active {
+  background: var(--fa-correct-hex, #b2f700);
+  border-color: var(--fa-correct-hex, #b2f700);
+  color: #131f00;
+}
+:root[data-theme='dark'] .fa-lb-scope-pill--add {
+  color: var(--fa-correct-hex, #b2f700);
+  border-color: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.45);
+  background: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.08);
+}
+:root[data-theme='dark'] .fa-lb-personal-bar {
+  background: rgba(15, 19, 24, 0.85);
+}
