@@ -298,6 +298,86 @@ FootyUI.bootGamePermalink(
       exitToSolo,
     };
 
+    const NON_MODAL_OVERLAY_IDS = new Set(['fa-toast-container', 'fa-cookie-consent-banner']);
+    const LEGACY_MODAL_IDS = [
+      'how-to-play-modal',
+      'result-modal',
+      'fa-pnp-setup-modal',
+      'fa-pnp-result-modal',
+      'fa-confirm-modal',
+      'fa-settings-modal',
+      'stats-modal',
+      'fa-open-challenge-modal',
+      'fa-feedback-modal',
+      'fa-daily-leaderboard-modal',
+    ];
+
+    function isDialogElementVisible(el) {
+      if (!el) return false;
+      const footyDialog =
+        (typeof window !== 'undefined' && window.FootyUI?.FootyDialog) ||
+        (typeof FootyUI !== 'undefined' && FootyUI?.FootyDialog);
+      const boundary = typeof document !== 'undefined' ? document.body || null : null;
+      if (typeof footyDialog?.isElementVisible === 'function') {
+        return Boolean(footyDialog.isElementVisible(el, boundary));
+      }
+      let cur = el;
+      while (cur && cur !== boundary) {
+        const hasHiddenAttr =
+          typeof cur.hasAttribute === 'function'
+            ? cur.hasAttribute('hidden')
+            : cur.getAttribute?.('hidden') !== null && cur.getAttribute?.('hidden') !== undefined;
+        if (
+          cur.classList?.contains?.('hidden') ||
+          hasHiddenAttr ||
+          cur.hidden === true ||
+          cur.getAttribute?.('aria-hidden') === 'true' ||
+          cur.style?.display === 'none' ||
+          cur.style?.visibility === 'hidden'
+        ) {
+          return false;
+        }
+        if (
+          typeof window !== 'undefined' &&
+          typeof window.getComputedStyle === 'function' &&
+          typeof HTMLElement !== 'undefined' &&
+          cur instanceof HTMLElement
+        ) {
+          const cs = window.getComputedStyle(cur);
+          if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
+        }
+        cur = cur.parentNode;
+      }
+      return true;
+    }
+
+    function isAnyModalOpen() {
+      if (typeof window !== 'undefined' && window.FootyUI?.FootyDialog?.isOpen?.()) return true;
+      if (typeof FootyUI !== 'undefined' && FootyUI?.FootyDialog?.isOpen?.()) return true;
+      if (typeof document === 'undefined') return false;
+      if (typeof document.querySelectorAll === 'function') {
+        const dialogs = document.querySelectorAll(
+          '[role="dialog"][aria-modal="true"], [aria-modal="true"], [role="dialog"]'
+        );
+        for (const el of dialogs) {
+          if (
+            !el ||
+            NON_MODAL_OVERLAY_IDS.has(el.id) ||
+            el.closest?.('#fa-toast-container, #fa-cookie-consent-banner')
+          ) {
+            continue;
+          }
+          if (isDialogElementVisible(el)) return true;
+        }
+      }
+      if (isDialogElementVisible(document.getElementById('fa-pnp-result-modal'))) return true;
+      for (const id of LEGACY_MODAL_IDS) {
+        const el = document.getElementById(id);
+        if (el && isDialogElementVisible(el)) return true;
+      }
+      return false;
+    }
+
     function setupEvents() {
       document.getElementById('btn-more').addEventListener('click', () => handleGuess('more'));
       document.getElementById('btn-less').addEventListener('click', () => handleGuess('less'));
@@ -326,31 +406,28 @@ FootyUI.bootGamePermalink(
         },
       });
 
-      document.addEventListener('keydown', (e) => {
-        if (gameOver || isRevealing) return;
-        if (e.metaKey || e.ctrlKey || e.altKey) return;
-        const tag = (e.target && e.target.tagName) || '';
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-        const htpModal = document.getElementById('how-to-play-modal');
-        const resModal = document.getElementById('result-modal');
-        const pnpSetup = document.getElementById('fa-pnp-setup-modal');
-        const pnpEnd = document.getElementById('fa-pnp-result-modal');
-        if (
-          (htpModal && !htpModal.classList.contains('hidden')) ||
-          (resModal && !resModal.classList.contains('hidden')) ||
-          pnpSetup ||
-          pnpEnd
-        ) {
-          return;
-        }
-        if (e.key === 'ArrowUp' || e.key === 'm' || e.key === 'M') {
-          e.preventDefault();
-          handleGuess('more');
-        } else if (e.key === 'ArrowDown' || e.key === 'l' || e.key === 'L') {
-          e.preventDefault();
-          handleGuess('less');
-        }
-      });
+      const guessPanel = document.getElementById('fa-guess-panel');
+      if (guessPanel) {
+        guessPanel.addEventListener('keydown', (e) => {
+          if (gameOver || isRevealing) return;
+          if (e.metaKey || e.ctrlKey || e.altKey) return;
+          const isInsideGuessPanel =
+            e.target &&
+            (e.target === guessPanel ||
+              (typeof guessPanel.contains === 'function' && guessPanel.contains(e.target)));
+          if (!isInsideGuessPanel) return;
+          const tag = (e.target && e.target.tagName) || '';
+          if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+          if (isAnyModalOpen()) return;
+          if (e.key === 'ArrowUp' || e.key === 'm' || e.key === 'M') {
+            e.preventDefault();
+            handleGuess('more');
+          } else if (e.key === 'ArrowDown' || e.key === 'l' || e.key === 'L') {
+            e.preventDefault();
+            handleGuess('less');
+          }
+        });
+      }
     }
 
     function initUI() {
@@ -387,7 +464,10 @@ FootyUI.bootGamePermalink(
       if (lessLbl) lessLbl.textContent = tr('mol_less_btn', 'LESS');
       const kbdHint = document.getElementById('kbd-hint');
       if (kbdHint)
-        kbdHint.textContent = tr('mol_kbd_hint', 'Keyboard: ↑ / M for More · ↓ / L for Less');
+        kbdHint.textContent = tr(
+          'mol_kbd_hint',
+          'When focused on More/Less: ↑ / M for More · ↓ / L for Less'
+        );
       const livesLbl = document.getElementById('lives-label');
       if (livesLbl) livesLbl.textContent = `${tr('lives', 'Lives')}:`;
       const giveUpLbl = document.getElementById('give-up-btn-label');
@@ -568,7 +648,11 @@ FootyUI.bootGamePermalink(
 
       setControlsDisabled(false);
 
-      if (animateSlide && !gameOver) {
+      if (
+        animateSlide &&
+        !gameOver &&
+        !(typeof window !== 'undefined' && window.FootyUI?.FootyDialog?.isOpen?.())
+      ) {
         const focusTargetId = pendingFocusButtonId || 'btn-more';
         pendingFocusButtonId = null;
         const activeEl = document.activeElement;
