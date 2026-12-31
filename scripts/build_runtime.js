@@ -60,6 +60,7 @@ const FOOTY_UI_JS_MODULES = [
   'share.js',
   'var.js',
   'modal.js',
+  'shortcuts.js',
   'runtime-bootstrap.js',
   'gameplay-boot.js',
   'index-compat.js',
