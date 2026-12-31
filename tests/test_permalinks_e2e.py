@@ -1015,10 +1015,9 @@ class TestPermalinksE2E(unittest.TestCase):
         yesterday_date = _get_puzzle_utc_date("played_with", yesterday_num)
         two_days_ago = (date.fromisoformat(today_date) - timedelta(days=2)).isoformat()
 
-        disk_json = REPO_ROOT / "games" / "puzzles" / "played_with" / f"p{yesterday_num}.json"
-        if disk_json.is_file():
-            payload = json.loads(disk_json.read_text(encoding="utf-8"))
-            game_data = payload.get("data", payload)
+        disk_puzzle = REPO_ROOT / f"games/puzzles/played_with/p{yesterday_num}.json"
+        if disk_puzzle.is_file():
+            game_data = json.loads(disk_puzzle.read_text(encoding="utf-8")).get("data")
         else:
             game_data, _ = fetch_daily.GAME_LOADERS["played_with"](yesterday_num)
         self.assertIsNotNone(game_data, f"Expected puzzle data for played_with #{yesterday_num}")
