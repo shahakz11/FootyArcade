@@ -249,6 +249,10 @@ console.log(
   delete sandbox.window.FootyI18n.TRANSLATIONS.en.puzzle_badge_current;
   delete sandbox.window.FootyI18n.TRANSLATIONS.es.puzzle_badge_current;
 
+  vm.runInContext(
+    fs.readFileSync(path.join(ROOT, 'games', 'footy-engine-kit.js'), 'utf8'),
+    sandbox
+  );
   vm.runInContext(TOP10_SRC, sandbox);
   sandbox.window.FootyTop10.init({
     gameId: 'top_transfers',
