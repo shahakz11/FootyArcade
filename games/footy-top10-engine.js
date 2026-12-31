@@ -636,9 +636,8 @@
           (typeof FootyUI !== 'undefined' && FootyUI.getLocale?.()) ||
           (typeof FootyI18n !== 'undefined' && FootyI18n.getLang?.()) ||
           'en';
-        FootyUI.toast(tr('toast_hint_revealed', 'Hint revealed! 💡'), 'info', {
-          silentAnnounce: true,
-        });
+        const hintToastMsg = tr('toast_hint_revealed', 'Hint revealed! 💡');
+        FootyUI.toast(hintToastMsg, 'info', { silentAnnounce: true });
         const parts = item && config.getHintAnnouncementParts?.(item, lang === 'es');
         if (Array.isArray(parts)) FootyUI.announceHint(parts);
         if (!isPnp()) {
