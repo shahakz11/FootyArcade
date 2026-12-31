@@ -1426,6 +1426,165 @@ class TestDailyLeaderboardE2E(PlaywrightE2ETestCase):
 
                 self.assert_no_page_errors(guard, context=f"modal a11y {lang} {theme} {viewport}")
 
+    def test_mobile_homepage_scroll_regions_keyboard_and_axe(self) -> None:
+        """Mobile (375x812) homepage scroll regions accept focus, scroll via ArrowRight, and pass axe scrollable-region-focusable."""
+        axe_path_env = os.environ.get("AXE_CORE_PATH", "")
+        axe_path = (
+            Path(axe_path_env)
+            if axe_path_env
+            else (
+                Path(__file__).resolve().parent.parent / "node_modules" / "axe-core" / "axe.min.js"
+            )
+        )
+        axe_src = axe_path.read_text(encoding="utf-8") if axe_path.is_file() else ""
+
+        viewport = {"width": 375, "height": 812}
+        routes = [("/", "en"), ("/es/", "es"), ("/pt/", "pt")]
+        themes = [
+            ("light", None, "light"),
+            ("dark", None, "dark"),
+            ("dark", "high", "dark-high-contrast"),
+        ]
+
+        for route, lang in routes:
+            for theme, contrast, theme_label in themes:
+                with self.subTest(route=route, lang=lang, theme=theme_label):
+                    backend = _MockLeaderboardBackend()
+                    contrast_init = (
+                        "localStorage.setItem('footy_contrast', 'high');"
+                        if contrast == "high"
+                        else "localStorage.removeItem('footy_contrast');"
+                    )
+                    page, guard = self._open_page_with_backend(
+                        backend,
+                        viewport=viewport,
+                        extra_init_script=(
+                            f"localStorage.setItem('footy_theme', {theme!r});{contrast_init}"
+                        ),
+                    )
+                    page.goto(self.url_for(route), wait_until="domcontentloaded")
+                    page.evaluate(
+                        """([t, c]) => {
+                            document.documentElement.setAttribute('data-theme', t);
+                            if (c) {
+                                document.documentElement.setAttribute('data-contrast', c);
+                                document.documentElement.classList.add('high-contrast');
+                            } else {
+                                document.documentElement.removeAttribute('data-contrast');
+                                document.documentElement.classList.remove('high-contrast');
+                            }
+                        }""",
+                        [theme, contrast],
+                    )
+
+                    # 1. All-Time leaderboard preview table wrapper
+                    page.locator("#fa-daily-leaderboard-section").scroll_into_view_if_needed()
+                    page.locator("#fa-lb-preview-table-wrap").wait_for(
+                        state="visible", timeout=10000
+                    )
+                    page.locator("#fa-lb-tab-all-time").click()
+                    page.wait_for_function(
+                        """() => {
+                            const tab = document.getElementById('fa-lb-tab-all-time');
+                            const wrap = document.getElementById('fa-lb-preview-table-wrap');
+                            return tab?.getAttribute('aria-selected') === 'true'
+                                && wrap && !wrap.classList.contains('hidden')
+                                && wrap.querySelectorAll('tbody tr').length > 0;
+                        }""",
+                        timeout=10000,
+                    )
+
+                    lb_info = page.evaluate(
+                        """() => {
+                            const el = document.getElementById('fa-lb-preview-table-wrap');
+                            return {
+                                hasClass: el?.classList.contains('fa-scroll-region') || false,
+                                tabIndex: el?.getAttribute('tabindex'),
+                                role: el?.getAttribute('role'),
+                                labelledBy: el?.getAttribute('aria-labelledby'),
+                                scrollWidth: el?.scrollWidth || 0,
+                                clientWidth: el?.clientWidth || 0,
+                            };
+                        }"""
+                    )
+                    self.assertTrue(lb_info["hasClass"])
+                    self.assertEqual(lb_info["tabIndex"], "0")
+                    self.assertEqual(lb_info["role"], "region")
+                    self.assertEqual(lb_info["labelledBy"], "fa-lb-title")
+                    self.assertGreater(lb_info["scrollWidth"], lb_info["clientWidth"])
+
+                    page.locator("#fa-lb-preview-table-wrap").focus()
+                    self.assertEqual(
+                        page.evaluate("() => document.activeElement?.id"),
+                        "fa-lb-preview-table-wrap",
+                    )
+                    page.keyboard.press("ArrowRight")
+                    page.wait_for_function(
+                        "() => document.getElementById('fa-lb-preview-table-wrap').scrollLeft > 0",
+                        timeout=3000,
+                    )
+
+                    # 2. Homepage game modes overview table wrapper
+                    overview_section = page.locator("#game-modes-overview-heading").locator(
+                        "xpath=ancestor::section[1]"
+                    )
+                    overview_section.scroll_into_view_if_needed()
+                    overview_wrap = overview_section.locator("div.overflow-x-auto")
+
+                    ov_info = overview_wrap.evaluate(
+                        """(el) => ({
+                            hasClass: el.classList.contains('fa-scroll-region'),
+                            tabIndex: el.getAttribute('tabindex'),
+                            role: el.getAttribute('role'),
+                            labelledBy: el.getAttribute('aria-labelledby'),
+                            scrollWidth: el.scrollWidth,
+                            clientWidth: el.clientWidth,
+                        })"""
+                    )
+                    self.assertTrue(ov_info["hasClass"])
+                    self.assertEqual(ov_info["tabIndex"], "0")
+                    self.assertEqual(ov_info["role"], "region")
+                    self.assertEqual(ov_info["labelledBy"], "game-modes-overview-heading")
+                    self.assertGreater(ov_info["scrollWidth"], ov_info["clientWidth"])
+
+                    overview_wrap.focus()
+                    self.assertTrue(overview_wrap.evaluate("(el) => document.activeElement === el"))
+                    page.keyboard.press("ArrowRight")
+                    page.wait_for_function(
+                        """() => {
+                            const h = document.getElementById('game-modes-overview-heading');
+                            const wrap = h?.closest('section')?.querySelector('div.overflow-x-auto');
+                            return Boolean(wrap && wrap.scrollLeft > 0);
+                        }""",
+                        timeout=3000,
+                    )
+
+                    # 3. axe-core scrollable-region-focusable audit on both regions
+                    if axe_src:
+                        page.add_script_tag(content=axe_src)
+                        violations = page.evaluate(
+                            """async () => {
+                                const h = document.getElementById('game-modes-overview-heading');
+                                const ovSection = h?.closest('section');
+                                const lbRes = await axe.run('#fa-lb-preview-table-wrap', {
+                                    runOnly: { type: 'rule', values: ['scrollable-region-focusable'] }
+                                });
+                                const ovRes = await axe.run(ovSection, {
+                                    runOnly: { type: 'rule', values: ['scrollable-region-focusable'] }
+                                });
+                                return [...lbRes.violations, ...ovRes.violations];
+                            }"""
+                        )
+                        self.assertEqual(
+                            violations,
+                            [],
+                            f"axe-core scrollable-region-focusable violations ({lang} {theme_label}): {violations}",
+                        )
+
+                    self.assert_no_page_errors(
+                        guard, context=f"mobile scroll regions {lang} {theme_label}"
+                    )
+
     def test_keyboard_tablist_navigation_en_and_es(self) -> None:
         """ArrowRight, ArrowLeft, Home, and End switch tabs, roving tabindex, and tabpanel aria-labelledby."""
         cases = [

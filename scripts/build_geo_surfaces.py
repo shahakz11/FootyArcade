@@ -2514,6 +2514,21 @@ def load_seo_metadata(root_dir=None, path=None, strict=False):
     return data
 
 
+def render_scrollable_table_wrapper(table_html, heading_id, extra_classes="", indent="    "):
+    """Wrap a data table in a keyboard-focusable accessible scroll region (WCAG 2.2 SC 2.1.1 / SC 2.4.7)."""
+    classes = "overflow-x-auto fa-scroll-region"
+    extra = str(extra_classes or "").strip()
+    if extra:
+        classes = f"{classes} {extra}"
+    escaped_classes = html_lib.escape(classes, quote=True)
+    escaped_id = html_lib.escape(str(heading_id), quote=True)
+    return (
+        f'{indent}<div class="{escaped_classes}" tabindex="0" role="region" aria-labelledby="{escaped_id}">\n'
+        f"{table_html}\n"
+        f"{indent}</div>"
+    )
+
+
 def render_game_quick_facts_table(game_cfg, lang="en", indent="            "):
     """
     Renders a static semantic 5-row quick-facts <table> grounded in games.json
@@ -2583,19 +2598,24 @@ def render_game_quick_facts_table(game_cfg, lang="en", indent="            "):
             ]
         )
 
+    table_html = "\n".join(
+        [
+            '        <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">',
+            '            <tbody class="divide-y divide-white/5">',
+            *row_lines,
+            "            </tbody>",
+            "        </table>",
+        ]
+    )
     raw = "\n".join(
         [
             '<section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">',
             '    <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">',
             f"        {_escape_text(heading)}",
             "    </h2>",
-            '    <div class="overflow-x-auto fa-scroll-region" tabindex="0" role="region" aria-labelledby="quick-facts-heading">',
-            '        <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">',
-            '            <tbody class="divide-y divide-white/5">',
-            *row_lines,
-            "            </tbody>",
-            "        </table>",
-            "    </div>",
+            render_scrollable_table_wrapper(
+                table_html, heading_id="quick-facts-heading", indent="    "
+            ),
             "</section>",
         ]
     )
@@ -3087,11 +3107,8 @@ def render_homepage_overview_table(games, lang="en", indent="        "):
             ]
         )
 
-    raw = "\n".join(
+    table_html = "\n".join(
         [
-            '<section class="space-y-4 min-w-0 max-w-full">',
-            f'    <h2 id="game-modes-overview-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_escape_text(heading)}</h2>',
-            '    <div class="glass-card rounded-2xl p-3 sm:p-6 overflow-x-auto max-w-full min-w-0">',
             '        <table aria-labelledby="game-modes-overview-heading" class="w-full text-left text-[11px] sm:text-sm font-mono text-on-surface-variant">',
             "            <thead>",
             '                <tr class="border-b border-white/10 text-on-background uppercase text-[10px] sm:text-[11px] tracking-wider">',
@@ -3105,7 +3122,18 @@ def render_homepage_overview_table(games, lang="en", indent="        "):
             *rows,
             "            </tbody>",
             "        </table>",
-            "    </div>",
+        ]
+    )
+    raw = "\n".join(
+        [
+            '<section class="space-y-4 min-w-0 max-w-full">',
+            f'    <h2 id="game-modes-overview-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_escape_text(heading)}</h2>',
+            render_scrollable_table_wrapper(
+                table_html,
+                heading_id="game-modes-overview-heading",
+                extra_classes="glass-card rounded-2xl p-3 sm:p-6 max-w-full min-w-0",
+                indent="    ",
+            ),
             "</section>",
         ]
     )
