@@ -565,28 +565,28 @@
 
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
+    'chunk-3DAXBHTS.js',
+    'chunk-4HUASBSM.js',
     'chunk-D5AEM6ST.js',
     'chunk-DCEJN4H3.js',
     'chunk-FYQNKMTW.js',
     'chunk-IMZXLOYB.js',
     'chunk-IRD4DWI6.js',
     'chunk-J344KZ37.js',
-    'chunk-M37USTPV.js',
     'chunk-NLHJEVGG.js',
     'chunk-NWOGPJ3Z.js',
     'chunk-OS7GAGEE.js',
-    'chunk-SCPMPN7Z.js',
+    'chunk-QQ2XKAHV.js',
     'chunk-X5PMZB7M.js',
-    'chunk-Y7WYPK3O.js',
     'chunk-Z3KVLYXU.js',
-    'daily-scorecard-share-PD5CJJXJ.js',
-    'modal-PMZQ64NL.js',
+    'daily-scorecard-share-3VBZGJFF.js',
+    'modal-4SCJQC4O.js',
     'onboarding-OD7VJ4SB.js',
     'pwa-JFTTX3BY.js',
-    'settings-7QFFU66X.js',
+    'settings-76JSJB72.js',
     'share-345JCRZU.js',
     'shell-i18n-SNJHIF5W.js',
-    'stats-MOGI4GS4.js',
+    'stats-TQ372EOV.js',
     'var-WQQ76FZG.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
@@ -1841,7 +1841,7 @@
       : '';
     const streakPillHtml =
       displayStreak > 0
-        ? `<span id="fa-hub-arcade-streak-pill" class="fa-daily-strip-streak${streakTierCls}"${streakTierAttr}>${streakFlameHtml}${streakBaseText}${streakGraceSuffix}</span>`
+        ? `<button id="fa-hub-arcade-streak-pill" type="button" class="fa-daily-strip-streak${streakTierCls}"${streakTierAttr} data-action="open-lobby-stats" data-view="calendar" data-entry-source="lobby_streak_pill">${streakFlameHtml}${streakBaseText}${streakGraceSuffix}</button>`
         : '';
 
     const badgeDefaultText = tr('lobby_trophy_shelf', 'Trophy Shelf', null, lang);
@@ -1976,6 +1976,15 @@
       ui()?.openStatsModal?.('lobby', badgesChipEl, {
         view: 'trophies',
         entrySource: 'lobby_badges_chip',
+      });
+    });
+    const streakPillEl = findEl('fa-hub-arcade-streak-pill');
+    streakPillEl?.addEventListener?.('click', (e) => {
+      e?.preventDefault?.();
+      e?.stopPropagation?.();
+      ui()?.openStatsModal?.('lobby', streakPillEl, {
+        view: 'calendar',
+        entrySource: 'lobby_streak_pill',
       });
     });
     bindRemindCta(

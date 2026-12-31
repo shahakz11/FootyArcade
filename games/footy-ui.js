@@ -7110,6 +7110,7 @@
       bestArcadeStreak,
       freezes: state.freezes,
       maxFreezes: MAX_STREAK_FREEZES,
+      playedDates: sortedPlayed,
       frozenDates: [...frozenSet].sort(),
       repairedDates: [...state.repairedDates],
       lastPlayedDate: sortedPlayed[sortedPlayed.length - 1] || state.lastPlayedDate || null,
@@ -18677,6 +18678,13 @@
   // Shared Runtime Statistics Modal (#stats-btn & #stats-modal)
 
   const _STATS_ICON_ARROW_BACK = 'M19 12H5m7 7-7-7 7-7';
+  const _STATS_ICON_CHEVRON_LEFT = 'M15 18l-6-6 6-6';
+  const _STATS_ICON_CHEVRON_RIGHT = 'M9 18l6-6-6-6';
+  const _STATS_ICON_WRENCH =
+    'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z';
+  const _STATS_ICON_SNOWFLAKE = 'M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07';
+  const _UTC_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+  const _LOBBY_VIEWS = ['overview', 'calendar', 'trophies'];
 
   // ────────────────────────────────────────────────────────
   // Shared Runtime Statistics Modal (#stats-btn & #stats-modal)
@@ -18899,6 +18907,10 @@
           })
         : null;
 
+    const todayDate = _UTC_DATE_RE.test(String(referenceDate || ''))
+      ? String(referenceDate)
+      : todayStr();
+
     return {
       totalPlayed,
       totalWon,
@@ -18909,6 +18921,10 @@
       bestArcadeStreak,
       streakFreezes: streakMetrics.freezes,
       maxStreakFreezes: streakMetrics.maxFreezes,
+      playedDates: Array.isArray(streakMetrics.playedDates) ? streakMetrics.playedDates : [],
+      frozenDates: Array.isArray(streakMetrics.frozenDates) ? streakMetrics.frozenDates : [],
+      repairedDates: Array.isArray(streakMetrics.repairedDates) ? streakMetrics.repairedDates : [],
+      todayDate,
       isStreakAtRisk,
       streakRiskTier,
       comebackStatus,
@@ -19191,9 +19207,186 @@
     return `<div class="fa-trophy-grid" id="stats-trophy-grid">${cardsHtml}</div>`;
   }
 
+  function getCalendarMonthBounds(lobbyData) {
+    const todayDate = _UTC_DATE_RE.test(String(lobbyData?.todayDate || ''))
+      ? String(lobbyData.todayDate)
+      : todayStr();
+    const tm = _UTC_DATE_RE.exec(todayDate);
+    const maxYear = tm ? Number(tm[1]) : new Date().getUTCFullYear();
+    const maxMonth = tm ? Number(tm[2]) - 1 : new Date().getUTCMonth();
+    const maxTotal = maxYear * 12 + maxMonth;
+    const twelveBackTotal = maxTotal - 12;
+
+    let earliestDate = null;
+    for (const list of [lobbyData?.playedDates, lobbyData?.frozenDates, lobbyData?.repairedDates]) {
+      if (!Array.isArray(list)) continue;
+      for (const d of list) {
+        if (_UTC_DATE_RE.test(String(d || '')) && (!earliestDate || d < earliestDate)) {
+          earliestDate = d;
+        }
+      }
+    }
+    let minTotal = twelveBackTotal;
+    if (earliestDate) {
+      const em = _UTC_DATE_RE.exec(earliestDate);
+      if (em) {
+        const earliestTotal = Number(em[1]) * 12 + (Number(em[2]) - 1);
+        minTotal = Math.min(earliestTotal, twelveBackTotal);
+      }
+    }
+    return { todayDate, maxYear, maxMonth, maxTotal, minTotal };
+  }
+
+  function renderStreakCalendarHtml(lobbyData, year, monthIndex, lang) {
+    const bounds = getCalendarMonthBounds(lobbyData);
+    const rawTotal = year * 12 + monthIndex;
+    const currentTotal = Math.max(bounds.minTotal, Math.min(bounds.maxTotal, rawTotal));
+    const viewYear = Math.floor(currentTotal / 12);
+    const viewMonth = currentTotal - viewYear * 12;
+    const canPrev = currentTotal > bounds.minTotal;
+    const canNext = currentTotal < bounds.maxTotal;
+    const intlLocale = lang === 'es' ? 'es' : lang === 'pt' ? 'pt-BR' : 'en-US';
+
+    const prevAria = statsT('stats_cal_prev', 'Previous month');
+    const nextAria = statsT('stats_cal_next', 'Next month');
+    const statusLabels = {
+      played: statsT('stats_cal_played', 'Played'),
+      frozen: statsT('stats_cal_frozen', 'Frozen'),
+      repaired: statsT('stats_cal_repaired', 'Repaired'),
+      missed: statsT('stats_cal_missed', 'Missed'),
+      future: statsT('stats_cal_future', 'Upcoming'),
+    };
+    const todayLabel = statsT('stats_cal_today', 'Today');
+    const emptyMonthLabel = statsT(
+      'stats_cal_empty',
+      'No streak activity recorded this month yet.'
+    );
+
+    let monthTitle = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}`;
+    try {
+      monthTitle = new Intl.DateTimeFormat(intlLocale, {
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }).format(new Date(Date.UTC(viewYear, viewMonth, 1)));
+    } catch (_) {}
+
+    let weekdayFmt = null;
+    let fullDateFmt = null;
+    try {
+      weekdayFmt = new Intl.DateTimeFormat(intlLocale, { weekday: 'short', timeZone: 'UTC' });
+      fullDateFmt = new Intl.DateTimeFormat(intlLocale, {
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric',
+        timeZone: 'UTC',
+      });
+    } catch (_) {}
+
+    const fallbackWeekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const weekdaysHtml = Array.from({ length: 7 }, (_, i) => {
+      const rawLabel = weekdayFmt
+        ? weekdayFmt.format(new Date(Date.UTC(2024, 0, 1 + i))).replace(/\.$/, '')
+        : fallbackWeekdays[i];
+      return `<div class="fa-cal-weekday" aria-hidden="true">${escapeStatsHtml(rawLabel)}</div>`;
+    }).join('');
+
+    const playedSet = new Set(Array.isArray(lobbyData?.playedDates) ? lobbyData.playedDates : []);
+    const frozenSet = new Set(Array.isArray(lobbyData?.frozenDates) ? lobbyData.frozenDates : []);
+    const repairedSet = new Set(
+      Array.isArray(lobbyData?.repairedDates) ? lobbyData.repairedDates : []
+    );
+
+    const firstDow = (new Date(Date.UTC(viewYear, viewMonth, 1)).getUTCDay() + 6) % 7;
+    const daysInMonth = new Date(Date.UTC(viewYear, viewMonth + 1, 0)).getUTCDate();
+    const mm = String(viewMonth + 1).padStart(2, '0');
+
+    let playedCount = 0;
+    let frozenCount = 0;
+    let repairedCount = 0;
+    const cells = [];
+
+    for (let i = 0; i < firstDow; i++) {
+      cells.push('<div class="fa-cal-cell is-pad" aria-hidden="true"></div>');
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const dd = String(day).padStart(2, '0');
+      const dateStr = `${viewYear}-${mm}-${dd}`;
+      const isToday = dateStr === bounds.todayDate;
+      let state;
+      if (dateStr > bounds.todayDate) {
+        state = 'future';
+      } else if (repairedSet.has(dateStr)) {
+        state = 'repaired';
+        repairedCount++;
+      } else if (playedSet.has(dateStr)) {
+        state = 'played';
+        playedCount++;
+      } else if (frozenSet.has(dateStr)) {
+        state = 'frozen';
+        frozenCount++;
+      } else {
+        state = 'missed';
+      }
+
+      const fullDateText = fullDateFmt
+        ? fullDateFmt.format(new Date(Date.UTC(viewYear, viewMonth, day)))
+        : dateStr;
+      const statusText = statusLabels[state];
+      const ariaLabel = isToday
+        ? `${fullDateText}, ${todayLabel}, ${statusText}`
+        : `${fullDateText}, ${statusText}`;
+      const iconHtml =
+        state === 'repaired'
+          ? `<span class="fa-cal-cell-icon" aria-hidden="true">${statsSvg(10, 2.4, _STATS_ICON_WRENCH)}</span>`
+          : state === 'frozen'
+            ? `<span class="fa-cal-cell-icon" aria-hidden="true">${statsSvg(10, 2.4, _STATS_ICON_SNOWFLAKE)}</span>`
+            : '';
+
+      cells.push(
+        `<div class="fa-cal-cell is-${state}${isToday ? ' is-today' : ''}" data-cal-date="${dateStr}" data-cal-state="${state}"${isToday ? ' data-cal-today="true"' : ''} role="gridcell" aria-label="${escapeStatsHtml(ariaLabel)}" title="${escapeStatsHtml(ariaLabel)}">` +
+          `<span class="fa-cal-day-num" aria-hidden="true">${day}</span>${iconHtml}</div>`
+      );
+    }
+
+    const hasMonthActivity = playedCount > 0 || frozenCount > 0 || repairedCount > 0;
+    const emptyHtml = !hasMonthActivity
+      ? `<p id="stats-cal-empty" class="fa-cal-empty">${escapeStatsHtml(emptyMonthLabel)}</p>`
+      : '';
+
+    return (
+      `<div class="fa-cal-header">` +
+      `<div class="fa-cal-nav">` +
+      `<button id="stats-cal-prev" type="button" class="fa-cal-nav-btn" aria-label="${escapeStatsHtml(prevAria)}"${canPrev ? '' : ' disabled'}>${statsSvg(16, 2.2, _STATS_ICON_CHEVRON_LEFT)}</button>` +
+      `<h3 id="stats-cal-month-title" class="font-headline fa-cal-month-title" data-cal-year="${viewYear}" data-cal-month="${viewMonth}">${escapeStatsHtml(monthTitle)}</h3>` +
+      `<button id="stats-cal-next" type="button" class="fa-cal-nav-btn" aria-label="${escapeStatsHtml(nextAria)}"${canNext ? '' : ' disabled'}>${statsSvg(16, 2.2, _STATS_ICON_CHEVRON_RIGHT)}</button>` +
+      `</div>` +
+      `<div class="fa-cal-summary" id="stats-cal-summary">` +
+      `<span class="fa-cal-sum-item is-played">${playedCount} ${escapeStatsHtml(statusLabels.played)}</span>` +
+      `<span class="fa-cal-sum-dot" aria-hidden="true">·</span>` +
+      `<span class="fa-cal-sum-item is-frozen">${frozenCount} ${escapeStatsHtml(statusLabels.frozen)}</span>` +
+      `<span class="fa-cal-sum-dot" aria-hidden="true">·</span>` +
+      `<span class="fa-cal-sum-item is-repaired">${repairedCount} ${escapeStatsHtml(statusLabels.repaired)}</span>` +
+      `</div></div>` +
+      `<div class="fa-cal-grid-wrap">` +
+      `<div class="fa-cal-weekdays">${weekdaysHtml}</div>` +
+      `<div class="fa-cal-grid" id="stats-cal-grid" role="grid" aria-labelledby="stats-cal-month-title">${cells.join('')}</div>` +
+      emptyHtml +
+      `</div>` +
+      `<div class="fa-cal-legend" aria-label="${escapeStatsHtml(statsT('stats_cal_aria', 'Monthly Streak Calendar'))}">` +
+      `<span class="fa-cal-legend-item"><span class="fa-cal-swatch is-played" aria-hidden="true"></span><span>${escapeStatsHtml(statusLabels.played)}</span></span>` +
+      `<span class="fa-cal-legend-item"><span class="fa-cal-swatch is-frozen" aria-hidden="true">${statsSvg(9, 2.4, _STATS_ICON_SNOWFLAKE)}</span><span>${escapeStatsHtml(statusLabels.frozen)}</span></span>` +
+      `<span class="fa-cal-legend-item"><span class="fa-cal-swatch is-repaired" aria-hidden="true">${statsSvg(9, 2.4, _STATS_ICON_WRENCH)}</span><span>${escapeStatsHtml(statusLabels.repaired)}</span></span>` +
+      `<span class="fa-cal-legend-item"><span class="fa-cal-swatch is-missed" aria-hidden="true"></span><span>${escapeStatsHtml(statusLabels.missed)}</span></span>` +
+      `<span class="fa-cal-legend-item"><span class="fa-cal-swatch is-played is-today" aria-hidden="true"></span><span>${escapeStatsHtml(todayLabel)}</span></span>` +
+      `</div>`
+    );
+  }
+
   function openLobbyStatsModal(triggerEl, opts = {}) {
     const lang = getLocale();
-    const lobbyData = computeLobbyStatsData();
+    const lobbyData = computeLobbyStatsData(opts?.referenceDate);
     const trophyData = getTrophyShelfData({ lang });
     const chipVal = document.querySelector?.('#fa-hub-badges-chip .fa-badges-chip-count');
     if (chipVal) {
@@ -19201,7 +19394,9 @@
         count: trophyData.unlockedCount,
       });
     }
-    const initialView = opts?.view === 'trophies' ? 'trophies' : 'overview';
+    const initialView =
+      opts?.view === 'trophies' ? 'trophies' : opts?.view === 'calendar' ? 'calendar' : 'overview';
+    const calBounds = getCalendarMonthBounds(lobbyData);
     const defaultSelectedId =
       lobbyData.totalPlayed > 0
         ? (lobbyData.games.find((g) => g.data.played > 0) || lobbyData.games[0])?.id || null
@@ -19211,6 +19406,8 @@
       lobbyData,
       trophyData,
       activeView: initialView,
+      calendarYear: calBounds.maxYear,
+      calendarMonth: calBounds.maxMonth,
       selectedGameId: defaultSelectedId,
       isDrillDown: false,
       lang,
@@ -19483,6 +19680,8 @@
       ? 'aria-labelledby="stats-lobby-detail-title"'
       : `aria-label="${escapeStatsHtml(detailFallbackLabel)}"`;
     const overviewTabLabel = statsT('m_ov', 'Overview');
+    const calendarTabLabel = statsT('stats_tab_calendar', 'Calendar');
+    const calendarAriaLabel = statsT('stats_cal_aria', 'Monthly Streak Calendar');
     const trophyTabLabel = statsT('m_tr', 'Trophy Shelf');
     const tabsAria = statsT('stats_title', 'Statistics');
     const badgesCountLabel = statsT(
@@ -19490,26 +19689,36 @@
       { unlocked: trophyData.unlockedCount, total: trophyData.totalCount },
       `${trophyData.unlockedCount} / ${trophyData.totalCount} Badges Unlocked`
     );
+    const isOverviewInitial = initialView === 'overview';
+    const isCalendarInitial = initialView === 'calendar';
     const isTrophyInitial = initialView === 'trophies';
+    const calendarHtml = renderStreakCalendarHtml(
+      lobbyData,
+      lobbyModalState.calendarYear,
+      lobbyModalState.calendarMonth,
+      lang
+    );
     const trophyShelfHtml = renderTrophyShelfHtml(trophyData);
 
     modal.innerHTML =
-      `<section class="fa-modal-card fa-stats-card fa-stats-card--lobby${emptyCardCls}${isTrophyInitial ? ' is-trophy-view' : ''}" data-stats-game="lobby" data-lobby-view="${initialView}">` +
+      `<section class="fa-modal-card fa-stats-card fa-stats-card--lobby${emptyCardCls}${isTrophyInitial ? ' is-trophy-view' : ''}${isCalendarInitial ? ' is-calendar-view' : ''}" data-stats-game="lobby" data-lobby-view="${initialView}">` +
       `<div class="fa-stats-header fa-lobby-stats-header"><div><h2 id="stats-modal-title" class="font-headline fa-stats-title">${escapeStatsHtml(title)}</h2>` +
       `<p class="fa-stats-subtitle">${escapeStatsHtml(subtitle)}</p></div>` +
       `<div class="fa-lobby-header-controls">` +
       `<div class="fa-lobby-view-tabs" role="tablist" aria-label="${escapeStatsHtml(tabsAria)}">` +
-      `<button id="stats-tab-overview" type="button" role="tab" aria-selected="${isTrophyInitial ? 'false' : 'true'}" aria-controls="stats-lobby-body" class="fa-lobby-view-tab${isTrophyInitial ? '' : ' is-active'}" data-lobby-tab="overview">${escapeStatsHtml(overviewTabLabel)}</button>` +
+      `<button id="stats-tab-overview" type="button" role="tab" aria-selected="${isOverviewInitial ? 'true' : 'false'}" aria-controls="stats-lobby-body" class="fa-lobby-view-tab${isOverviewInitial ? ' is-active' : ''}" data-lobby-tab="overview">${escapeStatsHtml(overviewTabLabel)}</button>` +
+      `<button id="stats-tab-calendar" type="button" role="tab" aria-selected="${isCalendarInitial ? 'true' : 'false'}" aria-controls="stats-streak-calendar" class="fa-lobby-view-tab${isCalendarInitial ? ' is-active' : ''}" data-lobby-tab="calendar">${escapeStatsHtml(calendarTabLabel)}</button>` +
       `<button id="stats-tab-trophies" type="button" role="tab" aria-selected="${isTrophyInitial ? 'true' : 'false'}" aria-controls="stats-trophy-shelf" class="fa-lobby-view-tab${isTrophyInitial ? ' is-active' : ''}" data-lobby-tab="trophies">${escapeStatsHtml(trophyTabLabel)}</button>` +
       `</div>` +
       `<button id="stats-close-btn" type="button" class="fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${statsSvg(20, 2, ICON_CLOSE)}</button></div></div>` +
       riskBannerHtml +
       `<div class="fa-stats-strip fa-lobby-stats-strip fa-lobby-stats-strip--5" role="group" aria-label="${escapeStatsHtml(title)}">${summaryHtml}` +
       `<div class="fa-lobby-badges-summary-row"><span id="stats-badges-count-pill" class="fa-lobby-badges-count-pill">${escapeStatsHtml(badgesCountLabel)}</span></div></div>` +
-      `<div class="fa-lobby-stats-body${isTrophyInitial ? ' hidden' : ''}" id="stats-lobby-body" role="tabpanel" aria-labelledby="stats-tab-overview">` +
+      `<div class="fa-lobby-stats-body${isOverviewInitial ? '' : ' hidden'}" id="stats-lobby-body" role="tabpanel" aria-labelledby="stats-tab-overview">` +
       `<div class="fa-lobby-stats-list" id="stats-lobby-list" role="region" aria-label="${escapeStatsHtml(subtitle)}">${rowsHtml}</div>` +
       `<div class="fa-lobby-stats-detail" id="stats-lobby-detail" role="region" ${initialDetailNameAttr}>${initialDetailHtml}</div>` +
       `</div>` +
+      `<div class="fa-streak-calendar${isCalendarInitial ? '' : ' hidden'}" id="stats-streak-calendar" role="tabpanel" aria-labelledby="stats-tab-calendar" aria-label="${escapeStatsHtml(calendarAriaLabel)}">${calendarHtml}</div>` +
       `<div class="fa-trophy-shelf${isTrophyInitial ? '' : ' hidden'}" id="stats-trophy-shelf" role="tabpanel" aria-labelledby="stats-tab-trophies">${trophyShelfHtml}</div>` +
       `<footer class="fa-stats-footer fa-lobby-stats-footer" id="stats-modal-footer">` +
       `<div class="fa-lobby-countdown-wrap"><span class="fa-lobby-countdown-dot" aria-hidden="true"></span>` +
@@ -19654,37 +19863,98 @@
       });
     });
 
+    const setCalendarMonth = (nextYear, nextMonth) => {
+      if (!lobbyModalState) return;
+      const bounds = getCalendarMonthBounds(lobbyModalState.lobbyData);
+      const clamped = Math.max(
+        bounds.minTotal,
+        Math.min(bounds.maxTotal, nextYear * 12 + nextMonth)
+      );
+      lobbyModalState.calendarYear = Math.floor(clamped / 12);
+      lobbyModalState.calendarMonth = clamped - lobbyModalState.calendarYear * 12;
+      const calPanel =
+        $id('stats-streak-calendar') || modal.querySelector?.('#stats-streak-calendar');
+      if (calPanel) {
+        calPanel.innerHTML = renderStreakCalendarHtml(
+          lobbyModalState.lobbyData,
+          lobbyModalState.calendarYear,
+          lobbyModalState.calendarMonth,
+          lobbyModalState.lang
+        );
+      }
+    };
+
     const setLobbyView = (nextView) => {
       if (!lobbyModalState) return;
-      const view = nextView === 'trophies' ? 'trophies' : 'overview';
+      const view =
+        nextView === 'trophies' ? 'trophies' : nextView === 'calendar' ? 'calendar' : 'overview';
       lobbyModalState.activeView = view;
       const card = modal.querySelector('.fa-stats-card--lobby');
       card?.setAttribute?.('data-lobby-view', view);
       card?.classList?.toggle?.('is-trophy-view', view === 'trophies');
+      card?.classList?.toggle?.('is-calendar-view', view === 'calendar');
       const overviewBtn = modal.querySelector('#stats-tab-overview');
+      const calendarBtn = modal.querySelector('#stats-tab-calendar');
       const trophyBtn = modal.querySelector('#stats-tab-trophies');
       overviewBtn?.classList?.toggle?.('is-active', view === 'overview');
       overviewBtn?.setAttribute?.('aria-selected', view === 'overview' ? 'true' : 'false');
+      calendarBtn?.classList?.toggle?.('is-active', view === 'calendar');
+      calendarBtn?.setAttribute?.('aria-selected', view === 'calendar' ? 'true' : 'false');
       trophyBtn?.classList?.toggle?.('is-active', view === 'trophies');
       trophyBtn?.setAttribute?.('aria-selected', view === 'trophies' ? 'true' : 'false');
       const overviewPanel = $id('stats-lobby-body') || modal.querySelector?.('#stats-lobby-body');
+      const calendarPanel =
+        $id('stats-streak-calendar') || modal.querySelector?.('#stats-streak-calendar');
       const trophyPanel = $id('stats-trophy-shelf') || modal.querySelector?.('#stats-trophy-shelf');
       overviewPanel?.classList?.toggle?.('hidden', view !== 'overview');
+      calendarPanel?.classList?.toggle?.('hidden', view !== 'calendar');
       trophyPanel?.classList?.toggle?.('hidden', view !== 'trophies');
       trackEvent('stats_modal_view_switch', { game_id: 'lobby', target: view });
     };
 
     const tabOverviewBtn = modal.querySelector('#stats-tab-overview');
+    const tabCalendarBtn = modal.querySelector('#stats-tab-calendar');
     const tabTrophiesBtn = modal.querySelector('#stats-tab-trophies');
+    const tabBtnByView = {
+      overview: tabOverviewBtn,
+      calendar: tabCalendarBtn,
+      trophies: tabTrophiesBtn,
+    };
     tabOverviewBtn?.addEventListener('click', () => setLobbyView('overview'));
+    tabCalendarBtn?.addEventListener('click', () => setLobbyView('calendar'));
     tabTrophiesBtn?.addEventListener('click', () => setLobbyView('trophies'));
     const tablistEl = modal.querySelector('.fa-lobby-view-tabs');
     tablistEl?.addEventListener?.('keydown', (e) => {
-      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      const idx = Math.max(0, _LOBBY_VIEWS.indexOf(lobbyModalState?.activeView || 'overview'));
+      let nextIdx = -1;
+      if (e.key === 'ArrowRight') nextIdx = (idx + 1) % _LOBBY_VIEWS.length;
+      else if (e.key === 'ArrowLeft')
+        nextIdx = (idx - 1 + _LOBBY_VIEWS.length) % _LOBBY_VIEWS.length;
+      else if (e.key === 'Home') nextIdx = 0;
+      else if (e.key === 'End') nextIdx = _LOBBY_VIEWS.length - 1;
+      if (nextIdx >= 0) {
         e.preventDefault?.();
-        const targetView = lobbyModalState?.activeView === 'trophies' ? 'overview' : 'trophies';
+        const targetView = _LOBBY_VIEWS[nextIdx];
         setLobbyView(targetView);
-        (targetView === 'trophies' ? tabTrophiesBtn : tabOverviewBtn)?.focus?.();
+        tabBtnByView[targetView]?.focus?.();
+      }
+    });
+
+    const calPanelEl =
+      $id('stats-streak-calendar') || modal.querySelector?.('#stats-streak-calendar');
+    calPanelEl?.addEventListener?.('click', (e) => {
+      const navBtn = e?.target?.closest?.('#stats-cal-prev, #stats-cal-next');
+      if (!navBtn || navBtn.disabled || !lobbyModalState) return;
+      const isPrev = navBtn.id === 'stats-cal-prev';
+      setCalendarMonth(
+        lobbyModalState.calendarYear,
+        lobbyModalState.calendarMonth + (isPrev ? -1 : 1)
+      );
+      const refreshedBtn = calPanelEl.querySelector?.(`#${navBtn.id}`);
+      if (refreshedBtn && !refreshedBtn.disabled) {
+        refreshedBtn.focus?.();
+      } else {
+        calPanelEl.querySelector?.(isPrev ? '#stats-cal-next' : '#stats-cal-prev')?.focus?.();
       }
     });
 
@@ -19720,6 +19990,7 @@
     modal._faLobbySelectGame = selectGame;
     modal._faLobbyReturnToOverview = returnToOverview;
     modal._faLobbySetView = setLobbyView;
+    modal._faLobbySetCalendarMonth = setCalendarMonth;
 
     stopStatsCountdown();
     stopStatsCountdownFn = FootyDailyProgress.startUtcCountdown(
