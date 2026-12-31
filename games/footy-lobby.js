@@ -567,26 +567,26 @@
   const DAILY_PACK_LAZY_CHUNKS = [
     'chunk-4VUJRSKR.js',
     'chunk-5L7AQDX6.js',
-    'chunk-AQI2AGQH.js',
     'chunk-D5AEM6ST.js',
+    'chunk-DQ3JI457.js',
     'chunk-FYQNKMTW.js',
-    'chunk-GVHTQQMJ.js',
     'chunk-HWOR4PN5.js',
     'chunk-IRD4DWI6.js',
     'chunk-J344KZ37.js',
     'chunk-NLHJEVGG.js',
     'chunk-NWOGPJ3Z.js',
     'chunk-OS7GAGEE.js',
+    'chunk-VSYWJCGB.js',
+    'chunk-WXI75EKM.js',
     'chunk-X5PMZB7M.js',
-    'chunk-XUVH6R5P.js',
-    'daily-scorecard-share-XWMJKIKA.js',
-    'modal-Q7764YBP.js',
+    'daily-scorecard-share-HV2YNWPD.js',
+    'modal-LCMNTIFK.js',
     'onboarding-2E756EYS.js',
     'pwa-CMDP4GTS.js',
-    'settings-UOZ3IUPL.js',
+    'settings-HC3Z6EXU.js',
     'share-JNTN7CQN.js',
     'shell-i18n-ONUD3K6R.js',
-    'stats-S3UHMCES.js',
+    'stats-FNNDLPEY.js',
     'var-3LCBPALT.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
@@ -1841,7 +1841,7 @@
       : '';
     const streakPillHtml =
       displayStreak > 0
-        ? `<span id="fa-hub-arcade-streak-pill" class="fa-daily-strip-streak${streakTierCls}"${streakTierAttr}>${streakFlameHtml}${streakBaseText}${streakGraceSuffix}</span>`
+        ? `<button id="fa-hub-arcade-streak-pill" type="button" class="fa-daily-strip-streak${streakTierCls}"${streakTierAttr} data-action="open-lobby-stats" data-view="calendar" data-entry-source="lobby_streak_pill">${streakFlameHtml}${streakBaseText}${streakGraceSuffix}</button>`
         : '';
 
     const badgeDefaultText = tr('lobby_trophy_shelf', 'Trophy Shelf', null, lang);
@@ -1976,6 +1976,15 @@
       ui()?.openStatsModal?.('lobby', badgesChipEl, {
         view: 'trophies',
         entrySource: 'lobby_badges_chip',
+      });
+    });
+    const streakPillEl = findEl('fa-hub-arcade-streak-pill');
+    streakPillEl?.addEventListener?.('click', (e) => {
+      e?.preventDefault?.();
+      e?.stopPropagation?.();
+      ui()?.openStatsModal?.('lobby', streakPillEl, {
+        view: 'calendar',
+        entrySource: 'lobby_streak_pill',
       });
     });
     bindRemindCta(
