@@ -1136,6 +1136,37 @@ html[data-contrast=high] .fa-oc-lobby-btn {
   justify-content: center;
   flex-shrink: 0;
 }
+#how-to-play-btn.fa-htp-cue-active {
+  position: relative;
+}
+.fa-htp-cue-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: rgb(var(--fa-accent-rgb));
+  box-shadow: 0 0 0 2px rgb(var(--fa-bg-rgb));
+  pointer-events: none;
+  animation: fa-htp-cue-pulse 2s ease-in-out 2;
+}
+@media (max-width: 639px) {
+  .fa-htp-cue-dot {
+    top: 9px;
+    right: 9px;
+  }
+}
+@keyframes fa-htp-cue-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.25);
+    opacity: 0.78;
+  }
+}
 .fa-nav-status-dot {
   display: inline-block;
   width: 6px;
@@ -1917,6 +1948,7 @@ footer div:has(> .fa-social-link) {
   }
   .shimmer,
   .fa-skeleton,
+  .fa-htp-cue-dot,
   .fa-modal-card.is-partial #modal-icon,
   .fa-var-rec-dot,
   .fa-var-pulse-bar-fill,

@@ -74,6 +74,7 @@ import {
 import { initPwaBoot } from './pwa-prompt-buffer.js';
 import {
   bindGameStartListeners,
+  clearHowToPlayCue,
   createAutoInitHowToPlay,
   createAutoInitChallenge,
   mountOpenChallengeTrigger,
@@ -171,36 +172,11 @@ function FootyModal(cfg) {
   };
 }
 
-const GAME_ID_SET = new Set(GAMES_REGISTRY.map((g) => g.id));
-
 const resolveGameIdLight = (id = getActiveGameMetadata()?.gameId) =>
-  GAME_ID_SET.has(id) ? id : '';
+  GAMES_REGISTRY.some((g) => g.id === id) ? id : '';
 
-function shouldAutoOpenHowToPlayLight(id) {
-  try {
-    const ls = localStorage;
-    const pre = `footy_v2_${id}_`;
-    if (!GAME_ID_SET.has(id) || ls.getItem(`${pre}htp_seen`)) return false;
-    const keys = (o) => Object.keys(o || {}).length;
-    const rec = (o) => o?.played > 0 || keys(o?.history);
-    const getJ = (k) => JSON.parse(ls.getItem(k) || 0);
-    const st = new FootyStorage(id);
-    return !(
-      rec(st.getStats()) ||
-      st.hasInProgressToday?.() ||
-      keys(getJ(`${pre}inprogress_bit`)) ||
-      (id === 'teammates' && rec(getJ(id)))
-    );
-  } catch (_) {
-    return false;
-  }
-}
-
-const autoInitHowToPlay = createAutoInitHowToPlay(
-  resolveGameIdLight,
-  shouldAutoOpenHowToPlayLight,
-  (m) =>
-    m.dataset?.htp ? m._faScheduleAutoOpen?.() : _runLazy(loadOnboarding, (o) => o.initHowToPlay())
+const autoInitHowToPlay = createAutoInitHowToPlay(() =>
+  _runLazy(loadHeaderOverflow, (m) => m.syncHowToPlayCue(resolveGameIdLight()))
 );
 
 const autoInitChallenge = createAutoInitChallenge(
@@ -256,6 +232,7 @@ bootstrapFootyRuntime(
     getVarState: () => varState,
     resetVarState,
     trackGuess: (p) => {
+      clearHowToPlayCue('', 0, 1);
       const ok = p?.isCorrect;
       if (!p?.isDuplicate && !isPassAndPlayActive()) {
         if (ok) playSfx('correct');
@@ -287,7 +264,7 @@ bootstrapFootyRuntime(
     dedupePlayers,
     ONBOARDING_REGISTRY,
     resolveOnboardingGameId: resolveGameIdLight,
-    shouldAutoOpenHowToPlay: shouldAutoOpenHowToPlayLight,
+    shouldAutoOpenHowToPlay: () => false,
     autoInitHowToPlay,
     autoInitChallenge,
     initDisplaySettings: mountSettingsTrigger,
@@ -348,8 +325,10 @@ bootstrapFootyRuntime(
       if (!el) return;
       const id = el.id;
       const action = el.getAttribute?.('data-action');
-      if (id === 'how-to-play-btn')
+      if (id === 'how-to-play-btn') {
+        clearHowToPlayCue(resolveGameIdLight());
         return _openLazy(loadOnboarding, (m) => m.openHowToPlay(el, 'header_btn'));
+      }
       if (id !== 'fa-feedback-btn') e.preventDefault?.();
       const isTrophy = action === 'open-trophy-shelf';
       const isLobbyBtn = id === 'lobby-stats-btn';

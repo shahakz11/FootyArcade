@@ -9,7 +9,9 @@ import {
   normalizeLocale,
   _tKey,
   createHeaderIconBtn,
+  isPendingLeagueLoad,
 } from './core.js';
+import { GAMES_REGISTRY } from './registry.js';
 import { trackEvent } from './analytics.js';
 import { runtimeState } from './state.js';
 
@@ -457,6 +459,77 @@ function scheduleModalPrefetch() {
   evs.forEach((ev) =>
     document.addEventListener(ev, onFirstInteract, { capture: true, passive: true })
   );
+}
+
+const _HTP_SEARCH_RE =
+  /[?&](?:oc(?:_rematch=1\b|=)|room=[A-Za-z0-9-]{4,12}\b|mode=(?:open-challenge|pass-and-play|live-1v1)\b)/;
+const _htpRm = (n) => (n?.remove ? n.remove() : n?.parentNode?.removeChild?.(n));
+const _htpKeys = (o) => Object.keys(o || {}).length;
+const _htpRec = (o) => o?.played > 0 || _htpKeys(o?.history);
+const _htpJson = (ls, k) => {
+  try {
+    return JSON.parse(ls.getItem(k) || 0);
+  } catch (_) {}
+};
+
+function _hasHtpSignal(g, fallback) {
+  try {
+    const win = g || window;
+    const { hash = '', search = '' } = win.location || {};
+    if (_HTP_SEARCH_RE.test(search) || /[#&]oc=/.test(hash)) return true;
+    const ss = win.sessionStorage;
+    if (ss?.length >= 0 && ss.key) {
+      for (let i = 0; i < ss.length; i++) if (/^fa_oc_scope_/.test(ss.key(i) || '')) return true;
+    } else if (ss && fallback?.(/^fa_oc_scope_/)) {
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
+function _hasHtpHistory(g) {
+  try {
+    const ls = g?.localStorage || localStorage;
+    return (
+      !ls?.getItem ||
+      _htpRec(_htpJson(ls, 'teammates')) ||
+      [{ id: 'arcade' }, ...GAMES_REGISTRY].some(({ id }) => {
+        const p = `footy_v2_${id}`;
+        return (
+          ls.getItem(`${p}_htp_seen`) ||
+          _htpRec(_htpJson(ls, p)) ||
+          _htpKeys(_htpJson(ls, `${p}_inprogress`)) ||
+          _htpKeys(_htpJson(ls, `${p}_inprogress_bit`))
+        );
+      })
+    );
+  } catch (_) {
+    return true;
+  }
+}
+
+export function syncHowToPlayCue(gameId = '', globalObj, fallbackSignal) {
+  const btn = $id('how-to-play-btn');
+  if (!btn) return false;
+  const show = !(
+    (gameId && isPendingLeagueLoad(gameId)) ||
+    _hasHtpSignal(globalObj, fallbackSignal) ||
+    _hasHtpHistory(globalObj)
+  );
+  btn.classList?.toggle?.('fa-htp-cue-active', show);
+  let dot = btn.querySelector?.('.fa-htp-cue-dot');
+  if (!show) {
+    _htpRm(dot);
+    return false;
+  }
+  if (!dot) {
+    dot = $el('span');
+    dot.className = 'fa-htp-cue-dot';
+    dot.classList?.add?.('fa-htp-cue-dot');
+    dot.setAttribute?.('aria-hidden', 'true');
+    btn.appendChild?.(dot);
+  }
+  return true;
 }
 
 export const _mo = () => (

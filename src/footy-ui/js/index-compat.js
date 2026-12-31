@@ -3,7 +3,7 @@
 
 import { formatSolveTime, isPendingLeagueLoad } from './core.js';
 import { fetchGasJson, pruneOverrideCache, syncPuzzleOverridesImpl } from './gas-client.js';
-import { mountHeaderOverflowMenu } from './header-overflow.js';
+import { mountHeaderOverflowMenu, syncHowToPlayCue } from './header-overflow.js';
 import { runtimeState, varState, resetVarState } from './state.js';
 import {
   normalizeStr,
@@ -164,6 +164,7 @@ import { FootyShortcuts } from './shortcuts.js';
 import { bootstrapFootyRuntime } from './runtime-bootstrap.js';
 import {
   bindGameStartListeners,
+  clearHowToPlayCue,
   createAutoInitHowToPlay,
   createAutoInitChallenge,
   mountOpenChallengeTrigger,
@@ -176,12 +177,8 @@ function initFootyUIRuntime(global) {
       (prefixRe.test('fa_challenge_') && getActiveChallenge()) ||
       (prefixRe.test('fa_oc_scope_') && getActiveOpenChallenge())
     );
-  const autoInitHowToPlay = createAutoInitHowToPlay(
-    resolveOnboardingGameId,
-    shouldAutoOpenHowToPlay,
-    () => global.FootyUI?.initHowToPlay?.(),
-    global,
-    fallbackSignal
+  const autoInitHowToPlay = createAutoInitHowToPlay(() =>
+    syncHowToPlayCue(resolveOnboardingGameId(), global, fallbackSignal)
   );
   const autoInitChallenge = createAutoInitChallenge(
     () => {
@@ -274,6 +271,7 @@ function initFootyUIRuntime(global) {
       resetVarState,
       trackOutreachReferralLanding,
       trackGuess: (params) => {
+        clearHowToPlayCue('', 0, 1);
         if (!params?.isDuplicate && !isPassAndPlayActive()) {
           if (params?.isCorrect) playSfx('correct');
           else if (params?.isCorrect === false && !runtimeState.activeLivesController)
@@ -389,6 +387,7 @@ function initFootyUIRuntime(global) {
     () => initPWAInstall(true),
     (daily) => {
       initHowToPlay();
+      autoInitHowToPlay();
       initStatsModal();
       mountOpenChallengeTrigger(daily, getActiveGameMetadata().gameId, openOpenChallengeModal);
       initDisplaySettings();
