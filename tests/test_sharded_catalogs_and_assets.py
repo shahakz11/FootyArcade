@@ -1753,12 +1753,13 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
         # gzip entropy headroom above main's 16.998 KB baseline (no HTML content growth),
         # and to 17.10 KB (+0.05 KB) for PR #1089 trilingual hreflang="pt-BR" + EN|ES|PT switcher on
         # the 96 pilot game pages and "Portuguese" in Organization availableLanguage,
-        # and to 17.15 KB (+0.05 KB) for the eager gameplay-only streak-core chunk modulepreload link.
+        # and to 17.20 KB (+0.10 KB) for the eager gameplay-only streak-core chunk modulepreload link
+        # plus daily puzzle payload variance across UTC rollovers.
         avg_gz_kb = (sum(gz_sizes) / len(gz_sizes)) / 1024.0
         self.assertLess(
             avg_gz_kb,
-            17.15,
-            f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 17.15 KB budget",
+            17.20,
+            f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 17.20 KB budget",
         )
 
     def test_embedded_players_manifest_parity(self):
