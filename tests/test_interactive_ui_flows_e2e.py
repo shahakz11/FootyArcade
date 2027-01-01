@@ -3290,6 +3290,105 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
 
         self.assert_no_page_errors(guard, "top_transfers legacy target spoiler sanitization")
 
+    def test_club_connect_solo_win_reveal_keeps_cards_visible_on_wrapper(self):
+        """Winning Solo Daily Club Connect animates #card-wrapper-* and preserves rotateY(180deg) on #card-revealed-*."""
+        page, guard = self.open_isolated_page(
+            viewport=MOBILE_VIEWPORT,
+            reduced_motion="no-preference",
+        )
+        page.context.add_init_script(_INIT_SUPPRESS_MODALS_SCRIPT)
+        page.goto(self.url_for("/games/club_connect.html"), wait_until="networkidle")
+
+        correct_club = page.evaluate(
+            "() => (typeof DAILY_CLUBCONNECT_GAME !== 'undefined' && DAILY_CLUBCONNECT_GAME.club) || ''"
+        )
+        self.assertTrue(correct_club, "DAILY_CLUBCONNECT_GAME.club must be populated")
+
+        page.locator("#guess-input").fill(correct_club)
+        page.locator("#submit-btn").click()
+
+        page.locator("#result-modal").wait_for(state="visible", timeout=10000)
+        page.wait_for_function(
+            """() => {
+                for (let i = 0; i < 5; i++) {
+                    const wrapper = document.getElementById(`card-wrapper-${i}`);
+                    const inner = document.getElementById(`card-inner-${i}`);
+                    const revealed = document.getElementById(`card-revealed-${i}`);
+                    if (!wrapper || !inner || !revealed) return false;
+                    if (!wrapper.classList.contains('fa-reveal-hero')) return false;
+                    if (!inner.classList.contains('flipped')) return false;
+                    if (!revealed.classList.contains('answer-revealed')) return false;
+                    const anims = typeof wrapper.getAnimations === 'function' ? wrapper.getAnimations() : [];
+                    if (anims.some((a) => a.playState === 'running')) return false;
+                    if (parseFloat(getComputedStyle(wrapper).opacity) < 0.99) return false;
+                }
+                return true;
+            }""",
+            timeout=10000,
+        )
+
+        page.keyboard.press("Escape")
+        page.locator("#result-modal").wait_for(state="hidden", timeout=5000)
+
+        card_states = page.evaluate(
+            """() => {
+                const states = [];
+                for (let i = 0; i < 5; i++) {
+                    const wrapper = document.getElementById(`card-wrapper-${i}`);
+                    const revealed = document.getElementById(`card-revealed-${i}`);
+                    const rect = revealed.getBoundingClientRect();
+                    const revStyle = getComputedStyle(revealed);
+                    const wrapStyle = getComputedStyle(wrapper);
+                    states.push({
+                        index: i,
+                        wrapperHasHero: wrapper.classList.contains('fa-reveal-hero'),
+                        wrapperOpacity: parseFloat(wrapStyle.opacity),
+                        revealedHasHero: revealed.classList.contains('fa-reveal-hero'),
+                        revealedHasAnswer: revealed.classList.contains('answer-revealed'),
+                        revealedTransform: revStyle.transform,
+                        revealedVisibility: revStyle.visibility,
+                        revealedOpacity: parseFloat(revStyle.opacity),
+                        width: rect.width,
+                        height: rect.height,
+                    });
+                }
+                return states;
+            }"""
+        )
+
+        self.assertEqual(len(card_states), 5)
+        for state in card_states:
+            idx = state["index"]
+            self.assertTrue(
+                state["wrapperHasHero"],
+                f"#card-wrapper-{idx} must carry .fa-reveal-hero on fresh Solo Daily win",
+            )
+            self.assertAlmostEqual(
+                state["wrapperOpacity"],
+                1.0,
+                places=2,
+                msg=f"#card-wrapper-{idx} must settle at opacity 1",
+            )
+            self.assertFalse(
+                state["revealedHasHero"],
+                f"#card-revealed-{idx} must not carry .fa-reveal-hero (breaks 3D backface transform)",
+            )
+            self.assertTrue(
+                state["revealedHasAnswer"],
+                f"#card-revealed-{idx} must retain .answer-revealed",
+            )
+            self.assertEqual(
+                state["revealedTransform"],
+                "matrix3d(-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1)",
+                f"#card-revealed-{idx} must preserve rotateY(180deg) 3D transform",
+            )
+            self.assertEqual(state["revealedVisibility"], "visible")
+            self.assertGreater(state["revealedOpacity"], 0.99)
+            self.assertGreater(state["width"], 0)
+            self.assertGreater(state["height"], 0)
+
+        self.assert_no_page_errors(guard, "club_connect solo daily win reveal")
+
 
 if __name__ == "__main__":
     unittest.main()
