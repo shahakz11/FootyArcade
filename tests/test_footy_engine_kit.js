@@ -8,32 +8,64 @@ const vm = require('vm');
 const ROOT = path.resolve(__dirname, '..');
 const KIT_PATH = path.join(ROOT, 'games', 'footy-engine-kit.js');
 const I18N_PATH = path.join(ROOT, 'games', 'footy-i18n.js');
+const UI_PATH = path.join(ROOT, 'games', 'footy-ui.js');
 
 function loadKit(overrides = {}) {
   const listeners = {};
   const doc = {
     readyState: overrides.readyState || 'loading',
-    documentElement: { lang: overrides.lang || 'en' },
+    documentElement: {
+      lang: overrides.lang || 'en',
+      setAttribute() {},
+      classList: { add() {}, remove() {}, toggle() {} },
+    },
+    body: { appendChild() {}, classList: { add() {}, remove() {}, toggle() {} } },
+    head: { appendChild() {} },
     addEventListener(type, fn) {
       (listeners[type] = listeners[type] || []).push(fn);
     },
     getElementById(id) {
       return (overrides.elements && overrides.elements[id]) || null;
     },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    createElement: () => ({
+      style: {},
+      classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+      setAttribute() {},
+      appendChild() {},
+      remove() {},
+      querySelector: () => null,
+    }),
     ...overrides.document,
   };
 
   const sandbox = {
     console,
     document: doc,
+    navigator: { language: overrides.lang || 'en', userAgent: 'node' },
     localStorage: overrides.localStorage || {
       getItem: () => null,
       setItem: () => {},
       removeItem: () => {},
     },
-    location: overrides.location || { pathname: '/games/anyone_but.html', search: '' },
+    sessionStorage: {
+      getItem: () => null,
+      setItem: () => {},
+      removeItem: () => {},
+    },
+    location: overrides.location || {
+      pathname: '/games/anyone_but.html',
+      search: '',
+      href: 'https://footyarcade.com/games/anyone_but.html',
+    },
     URLSearchParams,
-    FootyUI: overrides.FootyUI,
+    addEventListener() {},
+    removeEventListener() {},
+    matchMedia: () => ({ matches: false, addEventListener() {}, addListener() {} }),
+    setTimeout,
+    clearTimeout,
+    ...(overrides.loadRealUI ? null : { FootyUI: overrides.FootyUI }),
     FootyI18n: overrides.FootyI18n,
     ...overrides.globals,
   };
@@ -42,6 +74,12 @@ function loadKit(overrides = {}) {
   vm.createContext(sandbox);
   if (overrides.loadRealI18n) {
     vm.runInContext(fs.readFileSync(I18N_PATH, 'utf8'), sandbox);
+  }
+  if (overrides.loadRealUI) {
+    vm.runInContext(fs.readFileSync(UI_PATH, 'utf8'), sandbox);
+    if (overrides.FootyUI) {
+      Object.assign(sandbox.FootyUI, overrides.FootyUI);
+    }
   }
   vm.runInContext(fs.readFileSync(KIT_PATH, 'utf8'), sandbox);
   return {
@@ -151,7 +189,7 @@ for (const lang of ['en', 'es', 'pt']) {
   let isGameOver = false;
   let hintTriggered = 0;
   const trackedEvents = [];
-  const { kit } = loadKit({
+  const { kit, sandbox } = loadKit({
     lang,
     location: {
       pathname:
@@ -163,10 +201,11 @@ for (const lang of ['en', 'es', 'pt']) {
       search: '',
     },
     loadRealI18n: true,
+    loadRealUI: true,
     elements: { 'give-up-btn': btn },
     FootyUI: {
       confirm(opts) {
-        confirmOpts = opts;
+        confirmOpts = sandbox.FootyUI.FootyModal.resolveGiveUpRescueOptions(opts);
       },
       trackEvent(name, params) {
         trackedEvents.push({ name, params });
@@ -262,17 +301,18 @@ for (const lang of ['en', 'es', 'pt']) {
   let confirmOpts = null;
   let pnpActive = false;
   let isBit = false;
-  const { kit } = loadKit({
+  const { kit, sandbox } = loadKit({
     lang: 'en',
     location: { pathname: '/games/top_transfers.html', search: '' },
     loadRealI18n: true,
+    loadRealUI: true,
     elements: { 'give-up-btn': btn },
     globals: {
       FootyPassAndPlay: { isActive: () => pnpActive },
     },
     FootyUI: {
       confirm(opts) {
-        confirmOpts = opts;
+        confirmOpts = sandbox.FootyUI.FootyModal.resolveGiveUpRescueOptions(opts);
       },
       FootyDailyProgress: {
         getSnapshot: () => ({

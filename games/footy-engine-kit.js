@@ -185,208 +185,26 @@
    * @param {Function} opts.onConfirm - Callback executed when the player confirms surrender.
    * @returns {Function} Handler function attached to the button (can also be invoked directly).
    */
-  const PARTIAL_SURRENDER_GAMES = new Set([
-    'this_and_that',
-    'top_transfers',
-    'top_scorers',
-    'passport_fc',
-    'transfer_destination',
-    'linem_up',
-    'anyone_but',
-    'player_chain',
-    'teammates',
-  ]);
-
-  function resolveGiveUpGameId(cfg) {
-    if (isStr(cfg.gameId) && cfg.gameId) return cfg.gameId;
-    const metaId = window.FootyUI?.getActiveGameMetadata?.()?.gameId;
-    if (isStr(metaId) && metaId) return metaId;
-    const m = /\/games\/([a-z0-9_]+?)(?:_(?:p|d)\d+)?\.html$/i.exec(
-      String(window.location?.pathname || '')
-    );
-    return m ? m[1] : '';
-  }
-
-  function isArchiveGiveUp(cfg) {
-    const v = isFn(cfg.isBackInTime) ? cfg.isBackInTime() : cfg.isBackInTime;
-    return Boolean(
-      v ||
-      window.IS_BACK_IN_TIME ||
-      /_(?:p|d)\d+\.html$/i.test(String(window.location?.pathname || ''))
-    );
-  }
-
-  function readGiveUpScore(cfg) {
-    if (isFn(cfg.getScore)) {
-      const v = Number(cfg.getScore());
-      return Number.isFinite(v) ? v : 0;
-    }
-    const el = $('score-counter') || $('current-score');
-    const m = el ? /^\s*(\d+)/.exec(String(el.textContent || '')) : null;
-    return m ? parseInt(m[1], 10) || 0 : 0;
-  }
-
-  function readGiveUpStreak(cfg, gameId) {
-    try {
-      const store =
-        cfg.storage ||
-        (gameId && isFn(window.FootyUI?.FootyStorage)
-          ? new window.FootyUI.FootyStorage(gameId)
-          : null);
-      const stats = store?.getStats?.();
-      return stats && isNum(stats.streak) && stats.streak > 0 ? stats.streak : 0;
-    } catch (_) {
-      return 0;
-    }
-  }
-
-  function resolveGiveUpHintCallback(cfg) {
-    if (isFn(cfg.getHintAction)) {
-      const fn = cfg.getHintAction();
-      return isFn(fn) ? fn : null;
-    }
-    if (!hasDom() || !isFn(document.querySelectorAll)) return null;
-    const sels = ['#hint-btn', '#hint-nat-btn', 'button[id^="hint-btn-"]', '.slot-hint-btn'];
-    for (let i = 0; i < sels.length; i++) {
-      const nodes = document.querySelectorAll(sels[i]);
-      for (let j = 0; j < nodes.length; j++) {
-        const btn = nodes[j];
-        if (
-          btn &&
-          !btn.disabled &&
-          !btn.hasAttribute?.('disabled') &&
-          !btn.classList?.contains('hidden') &&
-          btn.style?.display !== 'none'
-        ) {
-          return () => btn.click();
-        }
-      }
-    }
-    return null;
-  }
-
-  function resolveGiveUpSwitchMode(gameId, lang) {
-    const dp = window.FootyUI?.FootyDailyProgress || window.FootyDailyProgress;
-    if (!dp || !isFn(dp.resolveGameUrl)) return null;
-    const snap = isFn(dp.getSnapshot) ? dp.getSnapshot({ excludeGameId: gameId, lang }) : null;
-    const games = isArr(snap?.games) ? snap.games : [];
-    const preferred = ['more_or_less', 'played_with', 'club_connect'];
-    let target = null;
-    for (let i = 0; i < preferred.length; i++) {
-      const id = preferred[i];
-      if (id === gameId) continue;
-      const match = games.find((item) => item && item.id === id && !item.isCompleted);
-      if (match) {
-        target = match;
-        break;
-      }
-    }
-    if (!target && snap?.nextGame && snap.nextGame.id !== gameId) {
-      target = snap.nextGame;
-    }
-    if (!target) return null;
-    const href = dp.resolveGameUrl(target, { context: 'game', lang });
-    if (!href || href === '#') return null;
-    return {
-      targetId: target.id,
-      href,
-      label: loc('top10_give_up_switch_btn', 'TRY {game} INSTEAD', {
-        game: target.title || target.id,
-      }),
-    };
-  }
-
   function bindGiveUpButton(opts) {
     const cfg = opts || {};
     const g = (k, s, def) =>
       loc(cfg[`${k}Key`] || `top10_give_up_${s}`, cfg[`${k}Fallback`] || def);
     const handler = () => {
       if (cfg.isGameOver?.() || (cfg.canGiveUp && !cfg.canGiveUp())) return;
-      const pnpActive = Boolean(window.FootyPassAndPlay?.isActive?.());
-      const gameId = resolveGiveUpGameId(cfg);
-      const suppressSoloExtras =
-        pnpActive || isArchiveGiveUp(cfg) || isReplayMode(gameId) || isCustomPuzzleActive();
-      const lang = getLocale();
-      const activeStreak = suppressSoloExtras ? 0 : readGiveUpStreak(cfg, gameId);
-      const currentScore = readGiveUpScore(cfg);
-      const canProtectPartial = currentScore > 0 && PARTIAL_SURRENDER_GAMES.has(gameId);
-
-      let streakNote = null;
-      if (!suppressSoloExtras) {
-        if (activeStreak > 0 && canProtectPartial) {
-          streakNote = {
-            tone: 'safe',
-            text: loc(
-              'top10_give_up_streak_safe',
-              'Your {streak}-day streak stays safe with partial credit.',
-              { streak: activeStreak }
-            ),
-          };
-        } else if (activeStreak > 0) {
-          streakNote = {
-            tone: 'warn',
-            text: loc(
-              'top10_give_up_streak_warn',
-              'Giving up now records a loss and resets your {streak}-day streak.',
-              { streak: activeStreak }
-            ),
-          };
-        } else if (canProtectPartial) {
-          streakNote = {
-            tone: 'safe',
-            text: loc(
-              'top10_give_up_partial_credit',
-              'Your progress counts as a partial finish and keeps your streak alive.'
-            ),
-          };
-        } else {
-          streakNote = {
-            tone: 'warn',
-            text: loc('top10_give_up_zero_warn', 'Giving up with 0 progress records a loss.'),
-          };
-        }
-      }
-
-      const hintCb = resolveGiveUpHintCallback(cfg);
-      const rescueAction = hintCb
-        ? {
-            label: loc('top10_give_up_hint_btn', 'USE A HINT INSTEAD'),
-            onClick: () => {
-              window.FootyUI?.trackEvent?.('give_up_rescue_hint', {
-                from_game: gameId || 'unknown',
-                surface: 'give_up_modal',
-                streak: activeStreak,
-              });
-              hintCb();
-            },
-          }
-        : null;
-
-      const sw = suppressSoloExtras ? null : resolveGiveUpSwitchMode(gameId, lang);
-      const switchModeAction = sw
-        ? {
-            label: sw.label,
-            href: sw.href,
-            onClick: () => {
-              window.FootyUI?.trackEvent?.('give_up_rescue_switch', {
-                from_game: gameId || 'unknown',
-                to_game: sw.targetId,
-                surface: 'give_up_modal',
-                streak: activeStreak,
-                useBeacon: true,
-              });
-            },
-          }
-        : null;
-
       FootyUI.confirm({
         title: g('title', 'title', 'GIVE UP?'),
         message: g('message', 'msg', 'Are you sure you want to give up and reveal all answers?'),
         confirmText: g('confirm', 'confirm', 'GIVE UP'),
         cancelText: g('cancel', 'cancel', 'KEEP PLAYING'),
-        ...(streakNote ? { streakNote } : null),
-        ...(rescueAction ? { rescueAction } : null),
-        ...(switchModeAction ? { switchModeAction } : null),
+        giveUpRescue: {
+          gameId: cfg.gameId,
+          storage: cfg.storage,
+          isBackInTime: cfg.isBackInTime,
+          getScore: cfg.getScore,
+          getHintAction: cfg.getHintAction,
+          isReplay: isReplayMode,
+          isCustom: isCustomPuzzleActive,
+        },
         onConfirm: () => cfg.onConfirm?.(),
       });
     };
