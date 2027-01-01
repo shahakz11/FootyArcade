@@ -10898,11 +10898,10 @@ function clearBounceCircuitBreakerCooldown(options) {
   }
 
   // Re-evaluate read-only to refresh Outreach Status tab and clear alert dedup if fully healthy
-  let postResetBreaker = null;
   try {
     const ss = opts.ss || getTargetSpreadsheet();
     if (ss && typeof ss.getSheetByName === 'function') {
-      postResetBreaker = evaluateBounceCircuitBreaker(ss, 0, null, { readOnly: true });
+      const postResetBreaker = evaluateBounceCircuitBreaker(ss, 0, null, { readOnly: true });
       if (postResetBreaker && !postResetBreaker.tripped) {
         try {
           const props = PropertiesService.getScriptProperties();
@@ -13849,7 +13848,7 @@ function maybeHandleBounceBreakerOwnerAlert_(circuitBreaker) {
   if (!circuitBreaker || typeof circuitBreaker !== 'object') {
     return { sent: false, reason: 'no_breaker' };
   }
-  let props = null;
+  let props;
   try {
     props = PropertiesService.getScriptProperties();
   } catch (err) {
@@ -13871,7 +13870,7 @@ function maybeHandleBounceBreakerOwnerAlert_(circuitBreaker) {
     return { sent: false, reason: 'healthy' };
   }
 
-  let alreadySentAt = null;
+  let alreadySentAt;
   try {
     alreadySentAt =
       props && typeof props.getProperty === 'function'
