@@ -11,7 +11,13 @@
  */
 
 const GITHUB_API_BASE = 'https://api.github.com';
-const DISPATCH_TIMEOUT_MS = 12000;
+const DISPATCH_TIMEOUT_MS = 8000;
+const RUN_LOOKUP_TIMEOUT_MS = 5000;
+const DISPATCH_MAX_ATTEMPTS = 3;
+const DISPATCH_RETRY_BASE_DELAY_MS = 500;
+const DISPATCH_RETRY_MAX_DELAY_MS = 2000;
+const DEFAULT_DEDUPE_WINDOW_SECONDS = 1800;
+const ACTIVE_RUN_STATUSES = new Set(['queued', 'in_progress']);
 const PROBE_TIMEOUT_MS = 10000;
 const MAX_PROBE_BODY_CHARS = 4096;
 const ALERT_WATCHDOG_WORKFLOW = 'ops_watchdog.yml';
@@ -191,7 +197,156 @@ async function readBoundedText(response, maxChars = MAX_PROBE_BODY_CHARS) {
   return out.slice(0, maxChars);
 }
 
-export async function dispatchGitHubWorkflow(job, env, fetchImpl = fetch) {
+function defaultSleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isRetryableStatus(status) {
+  return status === 429 || (status >= 500 && status <= 599);
+}
+
+function computeRetryDelayMs(attempt, baseDelayMs, maxDelayMs, retryAfterHeader = null) {
+  const expDelay = Math.min(maxDelayMs, baseDelayMs * 2 ** (attempt - 1));
+  if (retryAfterHeader) {
+    const parsedSec = Number.parseFloat(String(retryAfterHeader).trim());
+    if (Number.isFinite(parsedSec) && parsedSec > 0) {
+      const retryAfterMs = Math.min(maxDelayMs, Math.round(parsedSec * 1000));
+      return Math.max(expDelay, retryAfterMs);
+    }
+  }
+  return expDelay;
+}
+
+function isMatchingWorkflowRun(run, job) {
+  if (!run || typeof run !== 'object') return false;
+  // Ignore pull_request dry-run checks (e.g. deploy.yml PR verification)
+  if (run.event && run.event === 'pull_request') return false;
+  // Ignore cancelled completed runs so they do not suppress a legitimate dispatch
+  if (run.status === 'completed' && run.conclusion === 'cancelled') return false;
+  // If both run.head_branch and job.body.ref are set, require them to match
+  const expectedRef = job?.body?.ref;
+  if (run.head_branch && expectedRef && run.head_branch !== expectedRef) return false;
+  return true;
+}
+
+async function checkRecentWorkflowRun(job, owner, repo, token, fetchImpl, options = {}) {
+  const dedupeWindowSeconds =
+    options.dedupeWindowSeconds !== undefined
+      ? options.dedupeWindowSeconds
+      : job?.dedupeWindowSeconds !== undefined
+        ? job.dedupeWindowSeconds
+        : DEFAULT_DEDUPE_WINDOW_SECONDS;
+
+  if (!Number.isFinite(dedupeWindowSeconds) || dedupeWindowSeconds <= 0) {
+    return { skip: false };
+  }
+
+  const nowMs = Number.isFinite(options.nowMs) ? options.nowMs : Date.now();
+  const lookupTimeoutMs = parsePositiveInt(options.lookupTimeoutMs, RUN_LOOKUP_TIMEOUT_MS);
+  const url = `${GITHUB_API_BASE}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows/${encodeURIComponent(job.workflow)}/runs?per_page=5`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), lookupTimeoutMs);
+
+  try {
+    const res = await fetchImpl(url, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'playmaker-ops-cron/1.0',
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+      signal: controller.signal,
+    });
+
+    if (res.status === 204) {
+      if (res.body && typeof res.body.cancel === 'function') {
+        await res.body.cancel().catch(() => {});
+      }
+      return { skip: false };
+    }
+
+    if (res.status < 200 || res.status >= 300) {
+      const errSnippet = (await readBoundedText(res, 300)).trim();
+      console.warn(
+        JSON.stringify({
+          event: 'ops_cron_dedupe_lookup_warning',
+          id: job.id,
+          workflow: job.workflow,
+          status: res.status,
+          error: errSnippet || `http_${res.status}`,
+          action: 'fail_open',
+        })
+      );
+      return { skip: false, lookupFailed: true };
+    }
+
+    const bodyText = await readBoundedText(res, 32768);
+    let parsed;
+    try {
+      parsed = JSON.parse(bodyText);
+    } catch {
+      console.warn(
+        JSON.stringify({
+          event: 'ops_cron_dedupe_lookup_warning',
+          id: job.id,
+          workflow: job.workflow,
+          status: res.status,
+          error: 'invalid_json',
+          action: 'fail_open',
+        })
+      );
+      return { skip: false, lookupFailed: true };
+    }
+
+    const runs = Array.isArray(parsed?.workflow_runs) ? parsed.workflow_runs : [];
+    const dedupeWindowMs = dedupeWindowSeconds * 1000;
+
+    for (const run of runs) {
+      if (!isMatchingWorkflowRun(run, job)) continue;
+      if (ACTIVE_RUN_STATUSES.has(String(run.status || '').toLowerCase())) {
+        return {
+          skip: true,
+          reason: `in_flight_${String(run.status).toLowerCase()}`,
+          runId: run.id ?? null,
+          runStatus: run.status,
+        };
+      }
+    }
+
+    for (const run of runs) {
+      if (!isMatchingWorkflowRun(run, job)) continue;
+      const ts = run.run_started_at || run.created_at;
+      const runMs = ts ? Date.parse(ts) : Number.NaN;
+      if (Number.isFinite(runMs) && runMs <= nowMs + 60000 && nowMs - runMs <= dedupeWindowMs) {
+        return {
+          skip: true,
+          reason: 'recent_run_within_dedupe_window',
+          runId: run.id ?? null,
+          runStatus: run.status || null,
+        };
+      }
+    }
+
+    return { skip: false };
+  } catch (err) {
+    console.warn(
+      JSON.stringify({
+        event: 'ops_cron_dedupe_lookup_warning',
+        id: job.id,
+        workflow: job.workflow,
+        status: 0,
+        error: err && err.name === 'AbortError' ? 'timeout' : String(err?.message || err),
+        action: 'fail_open',
+      })
+    );
+    return { skip: false, lookupFailed: true };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function dispatchGitHubWorkflow(job, env, fetchImpl = fetch, options = {}) {
   const token = String(env?.GITHUB_DISPATCH_TOKEN || '').trim();
   const owner = String(env?.GITHUB_OWNER || 'shahakz11').trim();
   const repo = String(env?.GITHUB_REPO || 'FootyArcade').trim();
@@ -207,57 +362,129 @@ export async function dispatchGitHubWorkflow(job, env, fetchImpl = fetch) {
     };
   }
 
-  const url = `${GITHUB_API_BASE}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows/${encodeURIComponent(job.workflow)}/dispatches`;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), DISPATCH_TIMEOUT_MS);
-  const startMs = Date.now();
-  try {
-    const res = await fetchImpl(url, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/vnd.github+json',
-        'Content-Type': 'application/json',
-        'User-Agent': 'playmaker-ops-cron/1.0',
-        'X-GitHub-Api-Version': '2022-11-28',
-      },
-      body: JSON.stringify(job.body || { ref: 'main' }),
-      signal: controller.signal,
+  const dedupeWindowSeconds =
+    options.dedupeWindowSeconds !== undefined
+      ? options.dedupeWindowSeconds
+      : job?.dedupeWindowSeconds !== undefined
+        ? job.dedupeWindowSeconds
+        : parsePositiveInt(env?.DISPATCH_DEDUPE_WINDOW_SECONDS, DEFAULT_DEDUPE_WINDOW_SECONDS);
+
+  if (!options.skipDedupe && dedupeWindowSeconds > 0) {
+    const dedupe = await checkRecentWorkflowRun(job, owner, repo, token, fetchImpl, {
+      ...options,
+      dedupeWindowSeconds,
     });
-    const latencyMs = Date.now() - startMs;
-    if (res.status === 204 || (res.status >= 200 && res.status < 300)) {
-      if (res.body && typeof res.body.cancel === 'function') {
-        await res.body.cancel().catch(() => {});
-      }
-      return {
+    if (dedupe.skip) {
+      const skippedResult = {
         ok: true,
-        status: res.status,
-        latencyMs,
+        skipped: true,
+        reason: dedupe.reason,
+        status: 0,
         id: job.id,
         workflow: job.workflow,
+        existingRunId: dedupe.runId,
+        existingRunStatus: dedupe.runStatus,
       };
+      console.log(JSON.stringify(skippedResult));
+      return skippedResult;
     }
-    const errSnippet = (await readBoundedText(res, 500)).trim();
-    return {
-      ok: false,
-      status: res.status,
-      latencyMs,
-      id: job.id,
-      workflow: job.workflow,
-      error: errSnippet || `http_${res.status}`,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      status: 0,
-      latencyMs: Date.now() - startMs,
-      id: job.id,
-      workflow: job.workflow,
-      error: err && err.name === 'AbortError' ? 'timeout' : String(err?.message || err),
-    };
-  } finally {
-    clearTimeout(timer);
   }
+
+  const url = `${GITHUB_API_BASE}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows/${encodeURIComponent(job.workflow)}/dispatches`;
+  const maxAttempts = parsePositiveInt(options.maxAttempts, DISPATCH_MAX_ATTEMPTS);
+  const timeoutMs = parsePositiveInt(options.timeoutMs, DISPATCH_TIMEOUT_MS);
+  const baseDelayMs =
+    Number.isFinite(options.baseDelayMs) && options.baseDelayMs >= 0
+      ? options.baseDelayMs
+      : DISPATCH_RETRY_BASE_DELAY_MS;
+  const maxDelayMs =
+    Number.isFinite(options.maxDelayMs) && options.maxDelayMs >= 0
+      ? options.maxDelayMs
+      : DISPATCH_RETRY_MAX_DELAY_MS;
+  const sleepImpl = typeof options.sleepImpl === 'function' ? options.sleepImpl : defaultSleep;
+
+  const totalStartMs = Date.now();
+  let lastResult = null;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let retryDelayMs;
+
+    try {
+      const res = await fetchImpl(url, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/vnd.github+json',
+          'Content-Type': 'application/json',
+          'User-Agent': 'playmaker-ops-cron/1.0',
+          'X-GitHub-Api-Version': '2022-11-28',
+        },
+        body: JSON.stringify(job.body || { ref: 'main' }),
+        signal: controller.signal,
+      });
+      const latencyMs = Date.now() - totalStartMs;
+      if (res.status === 204 || (res.status >= 200 && res.status < 300)) {
+        if (res.body && typeof res.body.cancel === 'function') {
+          await res.body.cancel().catch(() => {});
+        }
+        return {
+          ok: true,
+          status: res.status,
+          latencyMs,
+          attempts: attempt,
+          id: job.id,
+          workflow: job.workflow,
+        };
+      }
+
+      const errSnippet = (await readBoundedText(res, 500)).trim();
+      lastResult = {
+        ok: false,
+        status: res.status,
+        latencyMs,
+        attempts: attempt,
+        id: job.id,
+        workflow: job.workflow,
+        error: errSnippet || `http_${res.status}`,
+      };
+
+      if (!isRetryableStatus(res.status) || attempt >= maxAttempts) {
+        return lastResult;
+      }
+
+      const retryAfter =
+        res.headers && typeof res.headers.get === 'function'
+          ? res.headers.get('Retry-After')
+          : null;
+      retryDelayMs = computeRetryDelayMs(attempt, baseDelayMs, maxDelayMs, retryAfter);
+    } catch (err) {
+      const latencyMs = Date.now() - totalStartMs;
+      lastResult = {
+        ok: false,
+        status: 0,
+        latencyMs,
+        attempts: attempt,
+        id: job.id,
+        workflow: job.workflow,
+        error: err && err.name === 'AbortError' ? 'timeout' : String(err?.message || err),
+      };
+
+      if (attempt >= maxAttempts) {
+        return lastResult;
+      }
+      retryDelayMs = computeRetryDelayMs(attempt, baseDelayMs, maxDelayMs);
+    } finally {
+      clearTimeout(timer);
+    }
+
+    if (retryDelayMs !== null) {
+      await sleepImpl(retryDelayMs);
+    }
+  }
+
+  return lastResult;
 }
 
 async function runSingleProbe(spec, fetchImpl = fetch) {
@@ -539,7 +766,7 @@ async function maybeDispatchWatchdogAlert(signature, nowMs, env, fetchImpl) {
   };
 
   try {
-    const res = await dispatchGitHubWorkflow(alertJob, env, fetchImpl);
+    const res = await dispatchGitHubWorkflow(alertJob, env, fetchImpl, { skipDedupe: true });
     if (res.ok) {
       await recordAlertCooldown(signature, cooldownSeconds, nowMs);
       return {
@@ -579,7 +806,9 @@ export async function runScheduledTick(scheduledDate, env, fetchImpl = fetch) {
   const dueJobs = isFlagEnabled(env?.DISPATCH_ENABLED, true) ? resolveDueJobs(now) : [];
 
   const [dispatches, probeReport] = await Promise.all([
-    Promise.all(dueJobs.map((job) => dispatchGitHubWorkflow(job, env, fetchImpl))),
+    Promise.all(
+      dueJobs.map((job) => dispatchGitHubWorkflow(job, env, fetchImpl, { nowMs: now.getTime() }))
+    ),
     isFlagEnabled(env?.PROBES_ENABLED, true)
       ? runSyntheticProbes(env, fetchImpl)
       : Promise.resolve({ ok: true, criticalOk: true, checkedAt: now.toISOString(), probes: [] }),

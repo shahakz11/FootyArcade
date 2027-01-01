@@ -859,6 +859,72 @@ def deploy_via_cronjob_api(api_key, github_token, *, force: bool = False) -> boo
     return True
 
 
+def disable_via_cronjob_api(api_key: str) -> bool:
+    """Set enabled=false on all matched JOB_SPECS jobs on cron-job.org without deleting them."""
+    import time
+
+    print("\n" + "=" * 78)
+    print("      ⏸️ DISABLING PLAYMAKER JOBS IN CRON-JOB.ORG (STANDBY MODE)")
+    print("=" * 78)
+
+    try:
+        existing_jobs_by_id, existing_job_keys = _fetch_existing_jobs(api_key)
+    except Exception as e:
+        print(f"  ❌ Could not fetch existing jobs: {e}")
+        return False
+
+    errors = 0
+    disabled_count = 0
+    already_disabled_count = 0
+    missing_count = 0
+    matched_ids: set = set()
+
+    for spec in JOB_SPECS:
+        title = spec["title"]
+        matched_id, matched_job = _match_existing_job(
+            spec,
+            existing_jobs_by_id,
+            existing_job_keys,
+            excluded_ids=matched_ids,
+        )
+        if matched_id is None or matched_job is None:
+            print(f"  ℹ️ '{title}' not found on cron-job.org (already absent).")
+            missing_count += 1
+            continue
+
+        matched_ids.add(matched_id)
+        if matched_job.get("enabled") is False:
+            print(f"  ℹ️ '{title}' is already disabled (Job ID: {matched_id}). Skipping update.")
+            already_disabled_count += 1
+            continue
+
+        try:
+            _api_request_json(
+                f"https://api.cron-job.org/jobs/{matched_id}",
+                api_key,
+                method="PATCH",
+                payload={"job": {"enabled": False}},
+                label=title,
+            )
+            print(f"  ✅ Disabled '{title}' (Job ID: {matched_id})")
+            disabled_count += 1
+            time.sleep(2.5)
+        except Exception as e:
+            print(f"  ❌ Error disabling '{title}' (Job ID: {matched_id}): {e}")
+            errors += 1
+
+    if errors:
+        print(f"\n❌ Standby disable completed with {errors} error(s).")
+        return False
+
+    print(
+        f"\n✨ Standby mode ready: {disabled_count} disabled, "
+        f"{already_disabled_count} already disabled, {missing_count} absent "
+        f"(out of {len(JOB_SPECS)} JOB_SPECS)."
+    )
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=(
@@ -877,6 +943,11 @@ def main():
         "--sync",
         action="store_true",
         help="Non-interactive sync: create missing jobs and update any drifted/disabled jobs on cron-job.org.",
+    )
+    mode_group.add_argument(
+        "--disable-all",
+        action="store_true",
+        help="Non-interactive standby mode: set enabled=false on all matched JOB_SPECS jobs on cron-job.org without deleting them.",
     )
     mode_group.add_argument(
         "--resolve-schedule",
@@ -998,6 +1069,13 @@ def main():
             print("❌ Missing GITHUB_CRON_TOKEN environment variable for --sync.")
             sys.exit(1)
         ok = deploy_via_cronjob_api(cron_api_key, gh_token, force=args.force)
+        sys.exit(0 if ok else 1)
+
+    if args.disable_all:
+        if not cron_api_key:
+            print("❌ Missing CRONJOB_API_KEY environment variable for --disable-all.")
+            sys.exit(1)
+        ok = disable_via_cronjob_api(cron_api_key)
         sys.exit(0 if ok else 1)
 
     if not gh_token:
