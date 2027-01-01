@@ -1039,6 +1039,16 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/play/practice/"/>
   </url>
   <url>
+    <loc>https://playmaker.best/play/create/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/play/create/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/jugar/crear/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/jogar/criar/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/play/create/"/>
+  </url>
+  <url>
     <loc>https://playmaker.best/leagues/premier-league/club-connect/</loc>
     <lastmod>2027-01-01</lastmod>
     <changefreq>weekly</changefreq>
@@ -3186,6 +3196,16 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/play/practice/"/>
   </url>
   <url>
+    <loc>https://playmaker.best/es/jugar/crear/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/play/create/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/jugar/crear/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/jogar/criar/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/play/create/"/>
+  </url>
+  <url>
     <loc>https://playmaker.best/es/ligas/premier-league/conexion-de-clubes/</loc>
     <lastmod>2027-01-01</lastmod>
     <changefreq>weekly</changefreq>
@@ -4735,6 +4755,16 @@
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/jugar/practica/"/>
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/jogar/pratica/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/play/practice/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/jogar/criar/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/play/create/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/jugar/crear/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/jogar/criar/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/play/create/"/>
   </url>
   <url>
     <loc>https://playmaker.best/pt/ligas/premier-league/conexao-de-clubes/</loc>

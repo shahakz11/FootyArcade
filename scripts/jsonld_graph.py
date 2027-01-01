@@ -166,16 +166,19 @@ NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
     "pt/selecoes/index.html",
     "awards/index.html",
     "es/premios/index.html",
-    # 9 Trilingual Playable Modifier Hubs (3 EN + 3 ES + 3 PT-BR)
+    # 12 Trilingual Playable Modifier Hubs & Custom Studio (4 EN + 4 ES + 4 PT-BR)
     "play/pass-and-play/index.html",
     "play/online-challenge/index.html",
     "play/practice/index.html",
+    "play/create/index.html",
     "es/jugar/pasa-y-juega/index.html",
     "es/jugar/reto-online/index.html",
     "es/jugar/practica/index.html",
+    "es/jugar/crear/index.html",
     "pt/jogar/passa-e-joga/index.html",
     "pt/jogar/desafio-online/index.html",
     "pt/jogar/pratica/index.html",
+    "pt/jogar/criar/index.html",
     # 16 League & Competition Hubs (8 EN + 8 ES)
     "leagues/premier-league/index.html",
     "leagues/la-liga/index.html",

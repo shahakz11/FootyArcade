@@ -488,9 +488,17 @@ PLAY_MODIFIER_CONFIGS = [
     },
 ]
 
-PLAY_MODIFIER_ROUTES = [(c["en_path"], c["es_path"]) for c in PLAY_MODIFIER_CONFIGS]
+CUSTOM_STUDIO_EN_PATH = "/play/create/"
+CUSTOM_STUDIO_ES_PATH = "/es/jugar/crear/"
+CUSTOM_STUDIO_PT_PATH = "/pt/jogar/criar/"
+
+PLAY_MODIFIER_ROUTES = [
+    *[(c["en_path"], c["es_path"]) for c in PLAY_MODIFIER_CONFIGS],
+    (CUSTOM_STUDIO_EN_PATH, CUSTOM_STUDIO_ES_PATH),
+]
 PLAY_MODIFIER_TRILINGUAL_ROUTES = [
-    (c["en_path"], c["es_path"], c["pt_path"]) for c in PLAY_MODIFIER_CONFIGS
+    *[(c["en_path"], c["es_path"], c["pt_path"]) for c in PLAY_MODIFIER_CONFIGS],
+    (CUSTOM_STUDIO_EN_PATH, CUSTOM_STUDIO_ES_PATH, CUSTOM_STUDIO_PT_PATH),
 ]
 
 
@@ -739,7 +747,9 @@ def _render_live_1v1_entry_bar(cfg: dict, code: str, game_prefix: str) -> str:
         else f'<a href="{oc_href}" class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl border font-title text-xs sm:text-sm font-bold transition-all {idle_cls}">{_esc(tab_async)}</a>'
     )
 
-    create_href = "/es/jugar/crear/" if is_es else "/play/create/"
+    create_href = (
+        "/es/jugar/crear/" if is_es else ("/pt/jogar/criar/" if is_pt else "/play/create/")
+    )
     create_label = (
         "🧩 Crear Reto" if is_es else ("🧩 Criar Desafio" if is_pt else "🧩 Create Puzzle")
     )
