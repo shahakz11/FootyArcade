@@ -253,6 +253,7 @@
     '#059669': '#34d399',
     '#10b981': '#34d399',
     '#0ea5e9': '#38bdf8',
+    '#0284c7': '#38bdf8',
     '#ff6699': '#ff94b8',
     '#f97316': '#fb923c',
     '#c084fc': '#d8b4fe',
@@ -1749,6 +1750,20 @@
       friction: 'low',
       supportsVar: true,
       initialLives: 9,
+      lowerIsBetter: false,
+    },
+    {
+      id: 'career_flight',
+      icon: 'flight_takeoff',
+      color: '#0284c7',
+      defaultName: 'Career Flight',
+      defaultTagline: 'Deduce a mystery star from their chronological flight map',
+      launchDate: '2026-07-27',
+      cycleDays: 360,
+      mechanic: 'player_search',
+      friction: 'standard',
+      supportsVar: false,
+      initialLives: 5,
       lowerIsBetter: false,
     },
   ];
@@ -9932,6 +9947,7 @@
     teammates: { maxScore: 10 },
     more_or_less: { maxScore: 10 },
     footy_grid: { maxScore: 9 },
+    career_flight: { maxScore: 5 },
   };
 
   const DAILY_LEADERBOARD_GAME_MAX_SCORES = {
@@ -9948,6 +9964,7 @@
     teammates: 10,
     more_or_less: 10,
     footy_grid: 9,
+    career_flight: 5,
   };
 
   const DAILY_LEADERBOARD_CLIENT_CACHE_TTL_MS = 60000;

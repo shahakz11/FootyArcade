@@ -210,13 +210,13 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                 )
 
     def test_rolling_index_and_trivia_size_budgets(self):
-        """Verify rolling answers hubs stay <= 50 KiB and trivia hubs drop >= 20% below 178.8 KiB."""
+        """Verify rolling answers hubs stay <= 54 KiB (14 modes) and trivia hubs drop >= 20% below 178.8 KiB."""
         for rel in ("answers/index.html", "es/respuestas/index.html"):
             size_bytes = (REPO_ROOT / rel).stat().st_size
             self.assertLessEqual(
                 size_bytes,
-                50 * 1024,
-                f"{rel} exceeds 50 KiB rolling index budget: {size_bytes} bytes ({size_bytes / 1024:.1f} KiB)",
+                54 * 1024,
+                f"{rel} exceeds 54 KiB rolling index budget: {size_bytes} bytes ({size_bytes / 1024:.1f} KiB)",
             )
         for rel in ("trivia/index.html", "es/trivia/index.html"):
             size_bytes = (REPO_ROOT / rel).stat().st_size
@@ -776,9 +776,9 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
         )
         self.assertGreaterEqual(len(dated_dirs), 7)
         self.assertLessEqual(len(dated_dirs), build_trivia_and_answers.DATED_ARCHIVE_RETENTION_DAYS)
-        self.assertEqual(len(core_locs), 611)
+        self.assertEqual(len(core_locs), 614)
         self.assertEqual(len(archive_locs), 3 * len(dated_dirs))
-        self.assertEqual(len(locs), 611 + 3 * len(dated_dirs))
+        self.assertEqual(len(locs), 614 + 3 * len(dated_dirs))
         for loc in locs:
             self.assertNotRegex(loc, r"_d[1-7]\.html$")
         for path in ("/trivia/", "/es/trivia/", "/answers/", "/es/respuestas/", "/pt/respostas/"):
@@ -1730,9 +1730,9 @@ class TestFetchDailyHubBuildGuard(unittest.TestCase):
             if m_live:
                 self.assertNotIn(f"DESAFIO #{m_live.group(1)}", pt_html)
 
-        # All 104 PT-BR game pages (13 daily + 91 _d1.._d7) must link to /pt/respostas/
+        # All 112 PT-BR game pages (14 daily + 98 _d1.._d7) must link to /pt/respostas/
         pt_game_pages = sorted((REPO_ROOT / "pt" / "games").glob("*.html"))
-        self.assertEqual(len(pt_game_pages), 104)
+        self.assertEqual(len(pt_game_pages), 112)
         for page_path in pt_game_pages:
             self.assertIn(
                 'href="/pt/respostas/"',

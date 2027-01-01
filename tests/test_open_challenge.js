@@ -1480,7 +1480,7 @@ function createClientEnv({
       'utf8'
     );
     const registryIds = Array.from(registrySrc.matchAll(/id:\s*'([a-z0-9_]+)'/g)).map((m) => m[1]);
-    assert.strictEqual(registryIds.length, 13, 'Expected 13 games in GAMES_REGISTRY');
+    assert.strictEqual(registryIds.length, 14, 'Expected 14 games in GAMES_REGISTRY');
 
     // Every registered gameId is accepted
     for (const id of registryIds) {
@@ -8764,6 +8764,7 @@ function createClientEnv({
       'this_and_that',
       'more_or_less',
       'footy_grid',
+      'career_flight',
     ];
     const todayKey = new Date().toISOString().slice(0, 10);
     const allPlayedStore = {};
