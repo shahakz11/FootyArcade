@@ -519,8 +519,16 @@ function run() {
   for (const lead of outreach.PORTUGUESE_LEADS) {
     auditPitch(`PT:${lead.company}`, lead.subject, lead.body, 'pt', games);
     assert.ok(
-      lead.body.includes('https://playmaker.best/pt/about.html?'),
-      `PT:${lead.company} must include Portuguese /pt/about.html UTM link`
+      lead.body.includes('https://playmaker.best/pt/marketing.html?'),
+      `PT:${lead.company} must include Portuguese /pt/marketing.html UTM link`
+    );
+    assert.ok(
+      lead.body.includes('utm_content=press_kit'),
+      `PT:${lead.company} must tag Portuguese press kit link with utm_content=press_kit`
+    );
+    assert.ok(
+      !lead.body.includes('/pt/about.html') && !lead.body.includes('utm_content=about_pt'),
+      `PT:${lead.company} must not link to /pt/about.html or utm_content=about_pt`
     );
     assert.ok(
       lead.body.includes(outreach.OUTREACH_PRIVACY_PT),
@@ -661,6 +669,18 @@ function run() {
     assert.ok(
       ptPitch.body.includes('partner_outreach_pt'),
       `${tag}: must use partner_outreach_pt campaign`
+    );
+    assert.ok(
+      ptPitch.body.includes('https://playmaker.best/pt/marketing.html?'),
+      `${tag}: must include Portuguese /pt/marketing.html UTM link`
+    );
+    assert.ok(
+      ptPitch.body.includes('utm_content=press_kit'),
+      `${tag}: must tag Portuguese press kit link with utm_content=press_kit`
+    );
+    assert.ok(
+      !ptPitch.body.includes('/pt/about.html') && !ptPitch.body.includes('utm_content=about_pt'),
+      `${tag}: must not link to /pt/about.html or utm_content=about_pt`
     );
   }
   console.log(
