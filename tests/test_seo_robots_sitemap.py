@@ -406,7 +406,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         template_files = sorted(
             glob.glob(os.path.join(self.root_dir, "templates", "*_template.html"))
         )
-        self.assertEqual(len(template_files), 12, "Expected 12 game templates")
+        self.assertEqual(len(template_files), 13, "Expected 13 game templates")
         files_to_audit.extend(template_files)
 
         noscript_re = re.compile(r"<noscript\b[^>]*>.*?</noscript>", re.IGNORECASE | re.DOTALL)
@@ -689,7 +689,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         game_extless_routes = tuple(
             path for slug in self.live_slugs for path in (f"/games/{slug}", f"/es/games/{slug}")
         )
-        self.assertEqual(len(game_extless_routes), 24, "Expected 12 EN + 12 ES game routes")
+        self.assertEqual(len(game_extless_routes), 26, "Expected 13 EN + 13 ES game routes")
 
         expected_redirects = {
             "/index.html": "/",
@@ -1114,6 +1114,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/pt/games/linem_up.html",
             "https://playmaker.best/pt/games/teammates.html",
             "https://playmaker.best/pt/games/more_or_less.html",
+            "https://playmaker.best/pt/games/footy_grid.html",
             "https://playmaker.best/pt/ligas/premier-league/",
             "https://playmaker.best/pt/ligas/la-liga/",
             "https://playmaker.best/pt/ligas/champions-league/",
@@ -1318,9 +1319,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 .getroot()
                 .findall("sm:url", ns)
             )
-            self.assertEqual(len(core_nodes), 608)
+            self.assertEqual(len(core_nodes), 611)
             self.assertEqual(len(archive_nodes), 3 * len(retained_dates))
-            self.assertEqual(len(url_nodes), 608 + 3 * len(retained_dates))
+            self.assertEqual(len(url_nodes), 611 + 3 * len(retained_dates))
 
             by_loc = {}
             for node in url_nodes:
@@ -1608,7 +1609,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "pt", "respostas", d, "index.html"))
         ]
-        expected_canonical_count = 608 + 3 * len(dated_dirs)
+        expected_canonical_count = 611 + 3 * len(dated_dirs)
         self.assertEqual(
             len(url_nodes),
             expected_canonical_count,
@@ -1909,7 +1910,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
 
     def test_all_live_game_pages_have_localized_h1_format_modifiers(self):
         """Verify all 24 live EN/ES game pages include a non-branded sport or format modifier inside <h1>."""
-        self.assertEqual(len(self.live_slugs), 12, "Expected 12 live game modes (24 EN/ES pages)")
+        self.assertEqual(len(self.live_slugs), 13, "Expected 13 live game modes (26 EN/ES pages)")
         checked = 0
         for slug in self.live_slugs:
             for lang, rel_path, keywords in (
@@ -1932,7 +1933,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                     f"{rel_path} <h1> missing localized format/sport modifier keyword in '{h1_text}'",
                 )
                 checked += 1
-        self.assertEqual(checked, 24)
+        self.assertEqual(checked, 26)
 
     def test_no_internal_links_or_manifest_hit_firebase_redirects(self):
         """Scan all allowlisted public HTML files and manifest.json to ensure zero internal links or start_url hit a firebase.json redirect."""
@@ -2062,7 +2063,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "pt", "respostas", d, "index.html"))
         ]
-        self.assertEqual(len(url_nodes), 608 + 3 * len(dated_dirs))
+        self.assertEqual(len(url_nodes), 611 + 3 * len(dated_dirs))
 
         locs = []
         for node in url_nodes:
@@ -2450,7 +2451,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         template_files = sorted(
             f for f in os.listdir(templates_dir) if f.endswith("_template.html")
         )
-        self.assertEqual(len(template_files), 12, "Expected 12 game templates")
+        self.assertEqual(len(template_files), 13, "Expected 13 game templates")
         for fname in template_files:
             game_id = fname.removesuffix("_template.html")
             with open(os.path.join(templates_dir, fname), encoding="utf-8") as f:
@@ -2555,7 +2556,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 n.findtext("sm:loc", namespaces=ns): n.findtext("sm:lastmod", namespaces=ns)
                 for n in future_nodes
             }
-            self.assertEqual(len(future_locs), 629)
+            self.assertEqual(len(future_locs), 632)
 
             future_base_dt = date.fromisoformat(future_date)
             future_dated_urls = {}
@@ -2582,7 +2583,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                     "https://playmaker.best/pt/respostas/",
                 }
             )
-            self.assertEqual(len(daily_urls), 42)
+            self.assertEqual(len(daily_urls), 45)
             self.assertEqual(len(future_dated_urls), 21)
             for loc, lm in future_locs.items():
                 if loc in daily_urls:
@@ -2820,7 +2821,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "pt", "respostas", d, "index.html"))
         ]
-        expected_canonical_count = 608 + 3 * len(dated_dirs)
+        expected_canonical_count = 611 + 3 * len(dated_dirs)
         self.assertEqual(
             len(locs),
             expected_canonical_count,

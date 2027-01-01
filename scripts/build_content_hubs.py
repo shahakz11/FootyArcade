@@ -8442,10 +8442,10 @@ def render_guides_index(games, lang, date_modified=None):
             {
                 "href": alternatives_path,
                 "url": f"{SITE_URL}{alternatives_path}",
-                "badge": "COMPARATIVA · 12 MODOS GRATIS",
+                "badge": "COMPARATIVA · 13 MODOS GRATIS",
                 "title": "Alternativas de Trivia de Fútbol",
                 "desc": (
-                    "Guía honesta sobre los 12 modos gratuitos de Playmaker sin registro, con "
+                    "Guía honesta sobre los 13 modos gratuitos de Playmaker sin registro, con "
                     "archivo de 7 días, datos de Transfermarkt y soporte bilingüe."
                 ),
                 "cta": "Ver Comparativa",
@@ -8697,10 +8697,10 @@ def render_guides_index(games, lang, date_modified=None):
             {
                 "href": alternatives_path,
                 "url": f"{SITE_URL}{alternatives_path}",
-                "badge": "COMPARISON · 12 FREE MODES",
+                "badge": "COMPARISON · 13 FREE MODES",
                 "title": "Daily Football Trivia Alternatives",
                 "desc": (
-                    "Honest switcher guide to Playmaker's 12 free instant-play modes, zero "
+                    "Honest switcher guide to Playmaker's 13 free instant-play modes, zero "
                     "sign-up browser play, 7-day archive, and Transfermarkt VAR."
                 ),
                 "cta": "Read Comparison",
@@ -9386,7 +9386,7 @@ LATAM_LEAGUE_CONFIGS = [
             ),
             (
                 "Arcade diario gratuito, reinicio a las 00:00 UTC y revisión automática del VAR",
-                "Todos los tableros diarios de los 12 modos globales de Playmaker se renuevan a la vez a "
+                "Todos los tableros diarios de los 13 modos globales de Playmaker se renuevan a la vez a "
                 "las 00:00 UTC, guardando tus rachas, porcentajes de victoria y packs completados de forma "
                 "local y privada en el navegador sin pedir cuenta ni descarga. Si en un modo de respuesta "
                 "abierta crees que un jugador del Brasileirão cumple el criterio oficial, utiliza Consultar "
@@ -9797,7 +9797,7 @@ LATAM_LEAGUE_CONFIGS = [
             ),
             (
                 "Reinicio diario a las 00:00 UTC, VAR automático y hubs conectados",
-                "Los 12 juegos diarios globales de Playmaker se actualizan cada día a las 00:00 UTC y "
+                "Los 13 juegos diarios globales de Playmaker se actualizan cada día a las 00:00 UTC y "
                 "guardan tu racha, tus victorias y tus packs completados de forma local y privada en el "
                 "navegador sin exigir registro ni descargas. Si surge una duda sobre la trayectoria o "
                 "elegibilidad de un futbolista sudamericano en un modo de respuesta abierta, pulsa "
@@ -9831,7 +9831,7 @@ LATAM_LEAGUE_CONFIGS = [
                 "Clubes, Top Fichajes, Cadena de Jugadores, Destino de Fichaje, Compañeros, Cualquiera "
                 "Menos y Más o Menos. Si buscas una competición continua con tu grupo, abre una Liga "
                 "Privada gratuita con un código de 6 caracteres para comparar puntuaciones diarias y "
-                "semanales en los 12 modos de Playmaker. Guarda este hub en favoritos para repasar las "
+                "semanales en los 13 modos de Playmaker. Guarda este hub en favoritos para repasar las "
                 "tablas verificadas y el quiz de 15 preguntas antes de cada duelo o comparte un Reto "
                 "Abierto en directo con tus amigos del fútbol para demostrar quién domina la Libertadores.",
             ),

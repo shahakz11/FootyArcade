@@ -10390,6 +10390,141 @@ class PuzzleVerifier:
             },
         )
 
+    def audit_footy_grid(self, puzzle_num):
+        csv_path = os.path.join(PROJECT_ROOT, "daily_footy_grid_games.csv")
+        if not os.path.exists(csv_path):
+            self.log_issue(
+                "footy_grid",
+                puzzle_num,
+                "ERROR",
+                "daily_footy_grid_games.csv not found",
+            )
+            return None, "", {}
+
+        if not hasattr(self, "_footy_grid_rows_by_day"):
+            rows_by_day = {}
+            with open(csv_path, encoding="utf-8", newline="") as f:
+                for row in csv.DictReader(f):
+                    try:
+                        day_val = int(str(row.get("game_day") or "").strip())
+                    except ValueError:
+                        continue
+                    rows_by_day[day_val] = row
+            self._footy_grid_rows_by_day = rows_by_day
+
+        row = self._footy_grid_rows_by_day.get(int(puzzle_num))
+        if not row:
+            self.log_issue(
+                "footy_grid",
+                puzzle_num,
+                "ERROR",
+                f"Puzzle #{puzzle_num} not found in daily_footy_grid_games.csv",
+            )
+            return None, "", {}
+
+        try:
+            rows_meta = json.loads(row.get("rows_json") or "[]")
+            cols_meta = json.loads(row.get("cols_json") or "[]")
+            cells_meta = json.loads(row.get("cells_json") or "[]")
+        except json.JSONDecodeError as exc:
+            self.log_issue(
+                "footy_grid",
+                puzzle_num,
+                "ERROR",
+                f"Invalid JSON payload in daily_footy_grid_games.csv: {exc}",
+            )
+            return None, "", {}
+
+        if len(rows_meta) != 3 or len(cols_meta) != 3 or len(cells_meta) != 9:
+            self.log_issue(
+                "footy_grid",
+                puzzle_num,
+                "ERROR",
+                f"Expected 3 rows, 3 cols, 9 cells; got {len(rows_meta)}, {len(cols_meta)}, {len(cells_meta)}",
+            )
+
+        axis_ids = [str(a.get("id") or "").strip() for a in rows_meta + cols_meta]
+        if len(set(axis_ids)) != len(axis_ids) or any(not aid for aid in axis_ids):
+            self.log_issue(
+                "footy_grid",
+                puzzle_num,
+                "ERROR",
+                f"Duplicate or empty axis criteria IDs: {axis_ids}",
+            )
+
+        for axis in rows_meta + cols_meta:
+            for key in ("id", "type", "label_en", "label_es", "label_pt"):
+                if not str(axis.get(key) or "").strip():
+                    self.log_issue(
+                        "footy_grid",
+                        puzzle_num,
+                        "ERROR",
+                        f"Missing '{key}' on axis {axis.get('id')!r}",
+                    )
+
+        pid_lists = []
+        for idx, cell in enumerate(cells_meta):
+            pids = [str(p).strip() for p in (cell.get("player_ids") or []) if str(p).strip()]
+            if len(pids) != len(set(pids)):
+                self.log_issue(
+                    "footy_grid",
+                    puzzle_num,
+                    "ERROR",
+                    f"Cell {idx} contains duplicate player IDs",
+                )
+            if len(pids) < 5:
+                self.log_issue(
+                    "footy_grid",
+                    puzzle_num,
+                    "ERROR",
+                    f"Cell {idx} has fewer than 5 valid players ({len(pids)})",
+                )
+            pid_lists.append(pids)
+
+        # Verify a 9-distinct-player bipartite matching exists across the 3x3 grid
+        if len(pid_lists) == 9:
+            match_to_cell = {}
+
+            def _dfs(cell_idx, visited):
+                for pid in pid_lists[cell_idx]:
+                    if pid in visited:
+                        continue
+                    visited.add(pid)
+                    if pid not in match_to_cell or _dfs(match_to_cell[pid], visited):
+                        match_to_cell[pid] = cell_idx
+                        return True
+                return False
+
+            matched = sum(1 for i in range(9) if _dfs(i, set()))
+            if matched != 9:
+                self.log_issue(
+                    "footy_grid",
+                    puzzle_num,
+                    "ERROR",
+                    f"Grid fails 9-distinct-player bipartite matching (matched {matched}/9)",
+                )
+
+        row_labels = [str(a.get("label_en") or a.get("id") or "") for a in rows_meta]
+        col_labels = [str(a.get("label_en") or a.get("id") or "") for a in cols_meta]
+        question = (
+            f"Are all 9 Footy Grid intersections ({' / '.join(row_labels)} x {' / '.join(col_labels)}) "
+            "valid with >= 5 verified footballers per cell and a 9-distinct-player solution?"
+        )
+        summary_str = (
+            f"Rows: {', '.join(row_labels)} | Cols: {', '.join(col_labels)} | "
+            f"Cell pool sizes: {[len(p) for p in pid_lists]}"
+        )
+        return (
+            question,
+            summary_str,
+            {
+                "type": "footy_grid",
+                "rows": row_labels,
+                "cols": col_labels,
+                "cell_counts": [len(p) for p in pid_lists],
+            },
+        )
+
     def run_deterministic_audit(self, game_id, puzzle_num):
         audit_map = {
             "top_transfers": self.audit_top_transfers,
@@ -10404,6 +10539,7 @@ class PuzzleVerifier:
             "linem_up": self.audit_linem_up,
             "teammates": self.audit_teammates,
             "more_or_less": self.audit_more_or_less,
+            "footy_grid": self.audit_footy_grid,
         }
         if game_id in audit_map:
             return audit_map[game_id](puzzle_num)
@@ -12120,6 +12256,16 @@ GAME_CSV_SCHEMAS = {
             "overall.total_ga",
             "overall.goals_per_game",
             "overall.mins_per_ga",
+        },
+        "pool_fields": {},
+    },
+    "footy_grid": {
+        "csv_resolver": lambda _pnum: "daily_footy_grid_games.csv",
+        "key_col": "game_day",
+        "fields": {
+            "rows_json",
+            "cols_json",
+            "cells_json",
         },
         "pool_fields": {},
     },

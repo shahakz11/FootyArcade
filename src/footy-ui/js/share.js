@@ -584,7 +584,7 @@ export function buildShareText(rawOpts, source) {
 
   let rarityLine = '';
   if (
-    /^(?:passport_fc|this_and_that|anyone_but|player_chain)$/.test(gameId) &&
+    /^(?:passport_fc|this_and_that|anyone_but|player_chain|footy_grid)$/.test(gameId) &&
     Number.isFinite(opts.rarityScore)
   ) {
     const roundedRarity = Math.round(opts.rarityScore);

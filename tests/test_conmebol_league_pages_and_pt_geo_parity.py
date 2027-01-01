@@ -197,7 +197,7 @@ class TestConmebolLeaguePagesAndPtGeoParity(unittest.TestCase):
                 f"<!-- {marker} -->", content, f"Missing marker {marker} in pt/index.html"
             )
 
-        # 12-mode comparison table inside GEO:HOME_TABLE
+        # 13-mode comparison table inside GEO:HOME_TABLE
         table_m = re.search(
             r"<!-- GEO:HOME_TABLE_START -->(.*?)<!-- GEO:HOME_TABLE_END -->",
             content,
@@ -208,7 +208,7 @@ class TestConmebolLeaguePagesAndPtGeoParity(unittest.TestCase):
         self.assertIsNotNone(tbody_m, "Missing comparison table <tbody> in pt/index.html")
         rows = re.findall(r"<tr\b[^>]*>", tbody_m.group(1), flags=re.I)
         self.assertEqual(
-            len(rows), 12, f"Expected 12 game mode rows in PT comparison table, got {len(rows)}"
+            len(rows), 13, f"Expected 13 game mode rows in PT comparison table, got {len(rows)}"
         )
 
         # 10+ PT-BR FAQ items with 1:1 HTML <-> JSON-LD parity
