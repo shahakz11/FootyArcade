@@ -1579,10 +1579,8 @@
     "tagline_footy_grid": "Solve the 3x3 football grid in 9 guesses or duel in Pass & Play",
     "fg_select_cell": "Tap any open cell on the 3x3 grid to enter a player",
     "fg_active_prompt": "{row} × {col} — Pick a footballer:",
-    "fg_guesses_left": "Guesses: {n}",
     "fg_rarity_label": "Rarity",
     "fg_duplicate_player": "{name} is already used in another cell!",
-    "fg_select_cell_first": "Tap an open cell on the 3x3 grid first.",
     "fg_pick_from_dropdown": "Please select a footballer from the dropdown.",
     "fg_wrong_cell": "{name} does not match {row} × {col}.",
     "fg_elite_pull": "ELITE PULL! {name} ({pct}%)",
@@ -1601,7 +1599,6 @@
     "fg_pnp_claimed": "{player} ({mark}) claimed {row} × {col} with {name}!",
     "fg_pnp_missed": "{player} ({mark}) missed {row} × {col}!",
     "fg_missed_label": "Missed",
-    "fg_possible_label": "Top: {name}",
     "fg_give_up_msg": "Reveal all remaining cells and end today's Footy Grid?"
   },
   "templates": {

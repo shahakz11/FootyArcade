@@ -2567,7 +2567,7 @@
     "cycleDays": 360,
     "name_es": "Cuadrícula Fútbol",
     "name_pt": "Grade Futebol",
-    "title_es": "Cuadrícula 3x3 de Fútbol Diaria - Cuadrícula Fútbol | Playmaker",
+    "title_es": "Trivia de Fútbol 3x3 - Cuadrícula Fútbol | Playmaker",
     "description_es": "Completa la cuadrícula 3x3 de fútbol en 9 intentos con jugadores únicos para lograr la menor rareza, o juega 3 en raya en Pasar y Jugar.",
     "link_es": "es/games/footy_grid.html",
     "link_pt": "pt/games/footy_grid.html",
@@ -2646,8 +2646,8 @@
         "answer": "Todos los clubes, selecciones y ligas están verificados con Transfermarkt hasta junio de 2026, junto con títulos de Champions League, Mundial y Balón de Oro desde Wikidata."
       }
     ],
-    "articleBody": "Footy Grid is Playmaker's daily 3x3 football trivia grid. Tap any of the 9 intersections across clubs, nationalities, leagues, and major honours, pick a unique verified footballer in 9 guesses, and chase the lowest 0-900 rarity score. Switch to 2-Player Pass & Play Tiki-Taka-Toe anytime to battle X vs O on one device with zero sign-up.",
-    "articleBody_es": "Cuadrícula Fútbol es la cuadrícula diaria 3x3 de Playmaker. Pulsa cualquiera de las 9 casillas entre clubes, selecciones, ligas y grandes títulos, elige un futbolista único verificado en 9 intentos y busca la puntuación de rareza más baja de 0 a 900. Activa Pasar y Jugar para un duelo local 3 en raya X contra O sin registro.",
+    "articleBody": "Footy Grid is Playmaker's daily 3x3 football and soccer trivia grid where you fill nine intersections across major clubs, national teams, top leagues, and honours including the Champions League, World Cup, and Ballon d'Or. Tap any open cell, pick a unique verified footballer in 9 total guesses without repeating names, and chase a low 0-900 rarity score where elite pulls under 15% glow amber. Every daily grid guarantees at least five valid players per cell and a nine-player solution. Switch to 2-Player Pass & Play Tiki-Taka-Toe anytime for X vs O duels with 00:00 UTC resets and a 7-day archive.",
+    "articleBody_es": "Cuadrícula Fútbol es la cuadrícula diaria 3x3 de trivia de fútbol de Playmaker donde completas nueve intersecciones entre clubes, selecciones, ligas europeas y títulos como la Champions League, el Mundial y el Balón de Oro. Pulsa una casilla libre, elige un futbolista único verificado en 9 intentos sin repetir nombres y busca la puntuación de rareza más baja de 0 a 900, con brillo ámbar para joyas bajo 15%. Cada tablero diario garantiza al menos cinco jugadores válidos por casilla. Activa Pasar y Jugar 3 en Raya para duelos X contra O con reinicio a las 00:00 UTC.",
     "databaseCoverage": "Senior club spells, nationalities, and 11 league rosters verified from Transfermarkt (updated to June 2026), plus UEFA Champions League, FIFA World Cup, and Ballon d'Or honours from Wikidata.",
     "databaseCoverage_es": "Clubes sénior, selecciones y 11 ligas verificadas en Transfermarkt hasta junio de 2026, además de títulos de Champions League, Mundial y Balón de Oro de Wikidata.",
     "rulesSummary": "Complete a daily 3x3 football grid in 9 guesses with unique players and rarity scoring, or play 2-player local Pass & Play Tiki-Taka-Toe.",
@@ -2660,7 +2660,7 @@
     "locales": {
       "en": {
         "name": "Footy Grid",
-        "title": "Footy Grid — Daily 3x3 Football Trivia Grid | Playmaker",
+        "title": "Daily 3x3 Football Trivia Grid - Footy Grid | Playmaker",
         "description": "Solve today's 3x3 football grid in 9 guesses using unique players for the lowest rarity score — or battle a friend in Pass & Play Tiki-Taka-Toe.",
         "link": "games/footy_grid.html",
         "note": "Data updated to June 2026.",
@@ -2700,14 +2700,14 @@
             "answer": "All senior club spells, nationalities, and league memberships are verified against Transfermarkt records updated to June 2026, with Champions League, World Cup, and Ballon d'Or honours synced from Wikidata."
           }
         ],
-        "articleBody": "Footy Grid is Playmaker's daily 3x3 football trivia grid. Tap any of the 9 intersections across clubs, nationalities, leagues, and major honours, pick a unique verified footballer in 9 guesses, and chase the lowest 0-900 rarity score. Switch to 2-Player Pass & Play Tiki-Taka-Toe anytime to battle X vs O on one device with zero sign-up.",
+        "articleBody": "Footy Grid is Playmaker's daily 3x3 football and soccer trivia grid where you fill nine intersections across major clubs, national teams, top leagues, and honours including the Champions League, World Cup, and Ballon d'Or. Tap any open cell, pick a unique verified footballer in 9 total guesses without repeating names, and chase a low 0-900 rarity score where elite pulls under 15% glow amber. Every daily grid guarantees at least five valid players per cell and a nine-player solution. Switch to 2-Player Pass & Play Tiki-Taka-Toe anytime for X vs O duels with 00:00 UTC resets and a 7-day archive.",
         "databaseCoverage": "Senior club spells, nationalities, and 11 league rosters verified from Transfermarkt (updated to June 2026), plus UEFA Champions League, FIFA World Cup, and Ballon d'Or honours from Wikidata.",
         "rulesSummary": "Complete a daily 3x3 football grid in 9 guesses with unique players and rarity scoring, or play 2-player local Pass & Play Tiki-Taka-Toe.",
         "rulesFormat": "3x3 football matrix with 9 guesses, rarity scoring (0-900), and Pass & Play Tiki-Taka-Toe"
       },
       "es": {
         "name": "Cuadrícula Fútbol",
-        "title": "Cuadrícula 3x3 de Fútbol Diaria - Cuadrícula Fútbol | Playmaker",
+        "title": "Juego de Trivia de Fútbol 3x3 - Cuadrícula Fútbol | Playmaker",
         "description": "Completa la cuadrícula 3x3 de fútbol en 9 intentos con jugadores únicos para lograr la menor rareza, o juega 3 en raya en Pasar y Jugar.",
         "link": "es/games/footy_grid.html",
         "note": "Datos actualizados a junio de 2026.",
@@ -2747,7 +2747,7 @@
             "answer": "Todos los clubes, selecciones y ligas están verificados con Transfermarkt hasta junio de 2026, junto con títulos de Champions League, Mundial y Balón de Oro desde Wikidata."
           }
         ],
-        "articleBody": "Cuadrícula Fútbol es la cuadrícula diaria 3x3 de Playmaker. Pulsa cualquiera de las 9 casillas entre clubes, selecciones, ligas y grandes títulos, elige un futbolista único verificado en 9 intentos y busca la puntuación de rareza más baja de 0 a 900. Activa Pasar y Jugar para un duelo local 3 en raya X contra O sin registro.",
+        "articleBody": "Cuadrícula Fútbol es la cuadrícula diaria 3x3 de trivia de fútbol de Playmaker donde completas nueve intersecciones entre clubes, selecciones, ligas europeas y títulos como la Champions League, el Mundial y el Balón de Oro. Pulsa una casilla libre, elige un futbolista único verificado en 9 intentos sin repetir nombres y busca la puntuación de rareza más baja de 0 a 900, con brillo ámbar para joyas bajo 15%. Cada tablero diario garantiza al menos cinco jugadores válidos por casilla. Activa Pasar y Jugar 3 en Raya para duelos X contra O con reinicio a las 00:00 UTC.",
         "databaseCoverage": "Clubes sénior, selecciones y 11 ligas verificadas en Transfermarkt hasta junio de 2026, además de títulos de Champions League, Mundial y Balón de Oro de Wikidata.",
         "rulesSummary": "Completa una cuadrícula 3x3 de fútbol diaria en 9 intentos con jugadores únicos y puntuación de rareza, o juega Pasar y Jugar 3 en raya.",
         "rulesFormat": "Matriz 3x3 de fútbol con 9 intentos, puntuación de rareza (0-900) y Pasar y Jugar 3 en raya"
@@ -2759,8 +2759,41 @@
         "link": "pt/games/footy_grid.html",
         "note": "Dados atualizados até junho de 2026.",
         "freshnessDate": "junho de 2026",
-        "dataSource": "Transfermarkt e Wikidata"
+        "dataSource": "Transfermarkt e Wikidata",
+        "howToSteps": [
+          {
+            "name": "Escolha uma casa na grade 3x3",
+            "text": "Toque em qualquer uma das 9 casas onde um critério de linha cruza com um critério de coluna (clubes, seleções, ligas ou títulos)."
+          },
+          {
+            "name": "Escolha um jogador único válido",
+            "text": "Busque e selecione um jogador verificado que cumpra ambos os critérios em até 9 palpites sem repetir jogadores."
+          },
+          {
+            "name": "Busque menor raridade ou jogue 3 em linha",
+            "text": "Escolhas raras reduzem sua pontuação 0-900, ou toque em Passar e Jogar para um duelo local X contra O."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "O que é Grade Futebol?",
+            "answer": "Grade Futebol é a grade 3x3 diária do Playmaker onde você preenche 9 interseções de clubes, seleções, ligas e títulos em 9 palpites sem repetir jogadores."
+          },
+          {
+            "question": "Como funciona a pontuação de raridade?",
+            "answer": "Cada casa acertada soma seu percentual de raridade determinístico (5% a 95%, menor é mais raro) e casas não resolvidas somam 100, formando uma pontuação de 0 a 900."
+          },
+          {
+            "question": "Posso jogar Grade Futebol no modo 2 jogadores?",
+            "answer": "Sim. Toque em Passar e Jogar para desafiar um amigo no mesmo aparelho como X contra O buscando 3 em linha ou mais casas resolvidas."
+          },
+          {
+            "question": "Onde os dados de Grade Futebol são verificados?",
+            "answer": "Todos os clubes sénior, seleções e ligas são verificados com registros do Transfermarkt atualizados até junho de 2026, junto com títulos da Champions League, Copa do Mundo e Bola de Ouro via Wikidata."
+          }
+        ]
       }
-    }
+    },
+    "title": "Daily 3x3 Football Trivia Grid - Footy Grid | Playmaker"
   }
 ]

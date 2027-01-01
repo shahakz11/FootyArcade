@@ -295,9 +295,13 @@ FootyUI.bootGamePermalink(
 
     function showError(msg) {
       const errEl = document.getElementById('error-message');
-      if (!errEl) return;
-      errEl.textContent = msg;
-      errEl.classList.remove('hidden');
+      if (errEl) {
+        errEl.textContent = msg;
+        errEl.classList.remove('hidden');
+      }
+      if (typeof FootyUI !== 'undefined' && typeof FootyUI.announce === 'function') {
+        FootyUI.announce(msg, { politeness: 'assertive' });
+      }
     }
 
     function clearError() {
@@ -618,6 +622,18 @@ FootyUI.bootGamePermalink(
       }
 
       const solvedNow = getSolvedCount();
+      if (typeof FootyUI.trackGuess === 'function') {
+        FootyUI.trackGuess({
+          guess: playerName,
+          isCorrect: isMatch,
+          step: 9 - nextGuesses,
+          target: `${rowLabel} × ${colLabel}`,
+          lives: nextGuesses,
+          score: solvedNow,
+          maxScore: 9,
+          puzzleNum,
+        });
+      }
       if (solvedNow >= 9) {
         endGame(true, false);
         return;
@@ -633,7 +649,7 @@ FootyUI.bootGamePermalink(
       }
       renderGrid();
       updatePromptLabel();
-      saveInProgressState();
+      persistence.save();
     }
 
     function handlePassAndPlayGuess(
@@ -777,9 +793,14 @@ FootyUI.bootGamePermalink(
         isPartial,
         isSurrender,
       };
-      const stateKey = `footy_v2_${GAME_ID}_completed_${puzzleNum}${isBackInTime ? '_bit' : ''}`;
+      const scope = FootyEngineKit.getLeagueScope
+        ? FootyEngineKit.getLeagueScope(GAME_ID)
+        : GAME_ID;
+      const stateKey = `footy_v2_${scope}_completed_${puzzleNum}${isBackInTime ? '_bit' : ''}`;
       FootyEngineKit.writeJsonStorage(stateKey, snapshot, GAME_ID);
-      clearInProgressState();
+      if (storage && typeof storage.clearInProgress === 'function') {
+        storage.clearInProgress(puzzleNum, isBackInTime);
+      }
 
       const stats = storage.recordResult(
         puzzleNum,
@@ -864,80 +885,68 @@ FootyUI.bootGamePermalink(
       });
     }
 
-    function getInProgressKey() {
-      return `footy_v2_${GAME_ID}_inprog_${puzzleNum}${isBackInTime ? '_bit' : ''}`;
-    }
-
-    function saveInProgressState() {
-      if (FootyEngineKit.isPassAndPlayActive() || gameOver) return;
-      FootyEngineKit.writeJsonStorage(
-        getInProgressKey(),
-        {
-          cellStates,
-          usedPlayerIds: Array.from(usedPlayerIds),
-          usedPlayerNormNames: Array.from(usedPlayerNormNames),
-          guessesLeft: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
-          selectedCellIdx,
-          wrongGuesses: wrongGuessesCtrl ? wrongGuessesCtrl.getGuesses() : [],
-        },
-        GAME_ID
-      );
-    }
-
-    function clearInProgressState() {
-      FootyEngineKit.removeStorageItem(getInProgressKey(), GAME_ID);
-    }
-
-    function restoreSoloState() {
-      const completedKey = `footy_v2_${GAME_ID}_completed_${puzzleNum}${isBackInTime ? '_bit' : ''}`;
-      try {
-        const rawCompleted = localStorage.getItem(completedKey);
-        if (rawCompleted) {
-          const snap = JSON.parse(rawCompleted);
-          if (snap && Array.isArray(snap.cellStates) && snap.cellStates.length === 9) {
-            cellStates = snap.cellStates;
-            usedPlayerIds = new Set(snap.usedPlayerIds || []);
-            usedPlayerNormNames = new Set(
-              cellStates.filter((s) => s && s.name).map((s) => norm(s.name))
-            );
-            gameOver = true;
-            gameSurrendered = Boolean(snap.isSurrender);
-            if (livesCtrl && typeof snap.guessesLeft === 'number') {
-              livesCtrl.set(snap.guessesLeft);
-            }
-            const gp = document.getElementById('fa-guess-panel');
-            if (gp) gp.style.display = 'none';
-            document.getElementById('give-up-btn')?.classList.add('hidden');
-            document.getElementById('endgame-summary-section')?.classList.remove('hidden');
-            renderGrid();
-            return;
+    const persistence = FootyEngineKit.createPersistenceLifecycle({
+      storage: () => storage,
+      gameId: GAME_ID,
+      puzzleNum: () => puzzleNum,
+      isBackInTime: () => isBackInTime,
+      maxBackDays: () => maxBackDays,
+      isGameOver: () => gameOver,
+      catchErrors: true,
+      getCompletedSnapshotKey: (scope, pNum, isBit) =>
+        `footy_v2_${scope}_completed_${pNum}${isBit ? '_bit' : ''}`,
+      buildState: () => ({
+        cellStates,
+        usedPlayerIds: Array.from(usedPlayerIds),
+        usedPlayerNormNames: Array.from(usedPlayerNormNames),
+        guessesLeft: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
+        selectedCellIdx,
+        wrongGuesses: wrongGuessesCtrl ? wrongGuessesCtrl.getGuesses() : [],
+      }),
+      validateInProgress: (ip) =>
+        Boolean(ip && Array.isArray(ip.cellStates) && ip.cellStates.length === 9),
+      onRestoreInProgress: (ip) => {
+        cellStates = ip.cellStates;
+        usedPlayerIds = new Set(ip.usedPlayerIds || []);
+        usedPlayerNormNames = new Set(ip.usedPlayerNormNames || []);
+        selectedCellIdx =
+          typeof ip.selectedCellIdx === 'number' && !cellStates[ip.selectedCellIdx]
+            ? ip.selectedCellIdx
+            : findFirstOpenCell();
+        if (livesCtrl && typeof ip.guessesLeft === 'number') {
+          livesCtrl.set(ip.guessesLeft);
+        }
+        if (wrongGuessesCtrl && Array.isArray(ip.wrongGuesses)) {
+          ip.wrongGuesses.forEach((wg) => wrongGuessesCtrl.add(wg));
+        }
+        renderGrid();
+        updatePromptLabel();
+      },
+      onAlreadyPlayed: (result, { stats, completedSnapshot }) => {
+        const snap = completedSnapshot;
+        if (snap && Array.isArray(snap.cellStates) && snap.cellStates.length === 9) {
+          cellStates = snap.cellStates;
+          usedPlayerIds = new Set(snap.usedPlayerIds || []);
+          usedPlayerNormNames = new Set(
+            cellStates.filter((s) => s && s.name).map((s) => norm(s.name))
+          );
+          gameSurrendered = Boolean(snap.isSurrender);
+          if (livesCtrl && typeof snap.guessesLeft === 'number') {
+            livesCtrl.set(snap.guessesLeft);
           }
         }
-        const rawInProg = localStorage.getItem(getInProgressKey());
-        if (rawInProg) {
-          const ip = JSON.parse(rawInProg);
-          if (ip && Array.isArray(ip.cellStates) && ip.cellStates.length === 9) {
-            cellStates = ip.cellStates;
-            usedPlayerIds = new Set(ip.usedPlayerIds || []);
-            usedPlayerNormNames = new Set(ip.usedPlayerNormNames || []);
-            selectedCellIdx =
-              typeof ip.selectedCellIdx === 'number' && !cellStates[ip.selectedCellIdx]
-                ? ip.selectedCellIdx
-                : findFirstOpenCell();
-            if (livesCtrl && typeof ip.guessesLeft === 'number') {
-              livesCtrl.set(ip.guessesLeft);
-            }
-            if (wrongGuessesCtrl && Array.isArray(ip.wrongGuesses)) {
-              ip.wrongGuesses.forEach((wg) => wrongGuessesCtrl.add(wg));
-            }
-            renderGrid();
-            updatePromptLabel();
-          }
-        }
-      } catch (_) {
-        // ignore corrupted storage
-      }
-    }
+        gameOver = true;
+        const gp = document.getElementById('fa-guess-panel');
+        if (gp) gp.style.display = 'none';
+        document.getElementById('give-up-btn')?.classList.add('hidden');
+        document.getElementById('endgame-summary-section')?.classList.remove('hidden');
+        renderGrid();
+        const isFullWin = Boolean(result && (result.outcome === 'win' || result.won));
+        const isPartial = Boolean(result && result.outcome === 'partial');
+        const outcome = isFullWin ? 'win' : isPartial ? 'partial' : 'loss';
+        showResultModal(isFullWin, outcome, isPartial, gameSurrendered, stats, true);
+      },
+    });
 
     function resetBoardForMatch(nextData, nextNum) {
       if (nextData) {
@@ -978,7 +987,7 @@ FootyUI.bootGamePermalink(
       resetBoardForMatch();
       const rarityPill = document.getElementById('fg-rarity-pill');
       if (rarityPill) rarityPill.classList.remove('hidden');
-      restoreSoloState();
+      persistence.hydrate();
     }
 
     const pnpAdapter = {
@@ -1078,7 +1087,7 @@ FootyUI.bootGamePermalink(
 
       renderGrid();
       updatePromptLabel();
-      restoreSoloState();
+      persistence.hydrate();
 
       document.getElementById('submit-btn')?.addEventListener('click', submitGuess);
       FootyEngineKit.bindPassAndPlay(() => pnpAdapter);

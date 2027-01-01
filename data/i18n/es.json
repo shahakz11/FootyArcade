@@ -2054,10 +2054,8 @@
     "tagline_footy_grid": "Resuelve la cuadrícula 3x3 en 9 intentos o juega 3 en raya",
     "fg_select_cell": "Pulsa cualquier casilla libre de la cuadrícula 3x3",
     "fg_active_prompt": "{row} × {col} — Elige un futbolista:",
-    "fg_guesses_left": "Intentos: {n}",
     "fg_rarity_label": "Rareza",
     "fg_duplicate_player": "¡{name} ya está usado en otra casilla!",
-    "fg_select_cell_first": "Pulsa primero una casilla libre de la cuadrícula 3x3.",
     "fg_pick_from_dropdown": "Selecciona un futbolista de la lista desplegable.",
     "fg_wrong_cell": "{name} no cumple {row} × {col}.",
     "fg_elite_pull": "¡JOYA RARA! {name} ({pct}%)",
@@ -2076,7 +2074,6 @@
     "fg_pnp_claimed": "¡{player} ({mark}) ganó {row} × {col} con {name}!",
     "fg_pnp_missed": "¡{player} ({mark}) falló {row} × {col}!",
     "fg_missed_label": "Fallada",
-    "fg_possible_label": "Ej.: {name}",
     "fg_give_up_msg": "¿Revelar las casillas restantes y terminar la Cuadrícula Fútbol de hoy?"
   },
   "templates": {
@@ -2419,7 +2416,7 @@
     "tpl_fg_solved_label": "ACERTADAS: ",
     "tpl_fg_matrix_aria": "aria-label=\"Cuadrícula 3x3 de fútbol\"",
     "tpl_fg_tap_cell_hint": "Pulsa una casilla libre en la cuadrícula 3x3 y elige un futbolista válido",
-    "tpl_fg_how_1": "<strong>Matriz 3x3:</strong> Cada casilla combina un criterio de fila y uno de columna (clubes, selecciones, ligas o títulos).",
+    "tpl_fg_how_1": "<strong>Objetivo:</strong> Completa la matriz 3x3 donde cada casilla combina un criterio de fila y uno de columna (clubes, selecciones, ligas o títulos).",
     "tpl_fg_how_2": "<strong>9 Intentos, Jugadores Únicos:</strong> Tienes 9 intentos en modo solitario y no puedes repetir futbolista.",
     "tpl_fg_how_3": "<strong>Rareza (0–900):</strong> Cada acierto suma su % de rareza (5%–95%); joyas bajo 15% brillan en ámbar. Las casillas falladas suman 100.",
     "tpl_fg_how_4": "<strong>Pasar y Jugar 3 en Raya:</strong> Pulsa Pasar y Jugar para un duelo X contra O en el mismo dispositivo sin alterar tu racha."

@@ -2,7 +2,7 @@
   "version": 1,
   "routes": {
     "about.html": {
-      "sha256": "d332f9071e5ac785ae4a638d461f353aa358d30bdff624923f9f20e2acac97d2",
+      "sha256": "68758615d2e8d7fb8a4bc525dadc3eecdf4c5e15bd0c3cebf08ec3e471b86c40",
       "lastmod": "2026-12-31"
     },
     "awards/ballon-dor/index.html": {
@@ -190,7 +190,7 @@
       "lastmod": "2026-12-31"
     },
     "es/about.html": {
-      "sha256": "ac4861452f5c419f669198535fe33b3de26dd42078b955878464f7db714d1e71",
+      "sha256": "cc9bacbc8ee9a19aaa762839465a6e3b078e344a0f1d921dbef35a921790b330",
       "lastmod": "2026-12-31"
     },
     "es/clubes/ac-milan/index.html": {
@@ -362,8 +362,8 @@
       "lastmod": "2026-12-31"
     },
     "es/guias/alternativas-trivia-futbol-diaria/index.html": {
-      "sha256": "f4d4e24cc6c78445e131b61fe50d8352f641b24a6d4c2cff1c547eda47ef5940",
-      "lastmod": "2026-12-31"
+      "sha256": "8bf6c1331d3119257d33cd5a14831e01c97e5ebc0e46e711457b480be0f30321",
+      "lastmod": "2027-01-01"
     },
     "es/guias/como-jugar/index.html": {
       "sha256": "55f2848861feb9ed8b826f42ed8ed5478cde254aca719384a98d2d14b919e3d9",
@@ -374,15 +374,15 @@
       "lastmod": "2026-12-31"
     },
     "es/guias/estrategia-cadena-de-jugadores/index.html": {
-      "sha256": "0b83deadd9260214ceb956bfa736f1929fbab5b5f151217b859c8485bb27e5fa",
+      "sha256": "3cbf04662f478c31f8d81b0c578f9d05c73255a2d2ae6e4447b3e03f288e91e9",
       "lastmod": "2026-12-31"
     },
     "es/guias/estrategia-companeros/index.html": {
-      "sha256": "a173a702400fab1d7d77be899ef93d1d8194adfaa161c74752ea9e26498897c4",
+      "sha256": "f2c02d699ab6af049b0238193a09b6bb3a45fa1821e10097534bb28dcfeccc49",
       "lastmod": "2026-12-31"
     },
     "es/guias/estrategia-conexion-de-clubes/index.html": {
-      "sha256": "c50a49a50a48abd1fa0201eb303413e6c9877539f47acc85905c678675a79bb4",
+      "sha256": "2b2ff4a624337d271ecaeb997339ce1403e28cbccb447aa48b2464cfccd7aba8",
       "lastmod": "2026-12-31"
     },
     "es/guias/estrategia-cualquiera-menos/index.html": {
@@ -394,7 +394,7 @@
       "lastmod": "2026-12-31"
     },
     "es/guias/estrategia-esto-y-aquello/index.html": {
-      "sha256": "2b5c0c575da783718a657dcdc67213fcd04bbefae3f71cb0c0aab6a6baa6b3a7",
+      "sha256": "a83fb8ee0cee4dbd4e48cdb5ab3c454c55eabf046bddbd5871028109c1f4293c",
       "lastmod": "2026-12-31"
     },
     "es/guias/estrategia-jugo-con/index.html": {
@@ -402,11 +402,11 @@
       "lastmod": "2026-12-31"
     },
     "es/guias/estrategia-mas-o-menos/index.html": {
-      "sha256": "e82cc1ee3c6f29994e6db69f2f9aece1d1142c60798f580cb1b8c80e4a131c1e",
+      "sha256": "8033ca1c1f23a8e754ef295eef1d3fdbf0656714267fa8485f189621093add79",
       "lastmod": "2026-12-31"
     },
     "es/guias/estrategia-maximos-goleadores/index.html": {
-      "sha256": "189e4a381bb8a74e6bf2db82d783ec238f4f5e3d2d0ee874fd37a55427bd9674",
+      "sha256": "03ee8d23660df9be3e410d0d6d341bb528a2405eda31abc895db4d1d48be61d6",
       "lastmod": "2026-12-31"
     },
     "es/guias/estrategia-once-inicial/index.html": {
@@ -422,7 +422,7 @@
       "lastmod": "2026-12-31"
     },
     "es/guias/index.html": {
-      "sha256": "20af4da4b9988ba81fcc06d6c2bf960b7e57bc8e42292a123ba6bd661e859720",
+      "sha256": "aa47542f6ebc6d517250773c0b9c5c9936d8c9c1921ccebf8e7db2d1d74d1265",
       "lastmod": "2026-12-31"
     },
     "es/guias/juegos-wordle-futbol/index.html": {
@@ -430,7 +430,7 @@
       "lastmod": "2026-12-31"
     },
     "es/guias/trivia-futbol-2-jugadores/index.html": {
-      "sha256": "5783cbb6894b06f372f91a8c10c1869d04b8178271897fa46b96f38f23d91120",
+      "sha256": "87dd9423f405da22cd59b32152397205e5307eb3f47928ba09e8569a7576e57c",
       "lastmod": "2026-12-31"
     },
     "es/guias/verificacion-datos-fichajes/index.html": {
@@ -446,7 +446,7 @@
       "lastmod": "2026-12-31"
     },
     "es/jugar/reto-online/index.html": {
-      "sha256": "032c02d313d90cc23a31f1ddf5864eabf07b2fe4594aab7fc98c91aa2804363b",
+      "sha256": "fddb53747d84cb1082e2d8ccbbd4d883f00282f7604560dfd94e2a8379ef1aa2",
       "lastmod": "2026-12-31"
     },
     "es/ligas/brasileirao/cadena-de-jugadores/index.html": {
@@ -470,7 +470,7 @@
       "lastmod": "2026-12-31"
     },
     "es/ligas/brasileirao/index.html": {
-      "sha256": "615ea2c9a72404bc0af23e6e76528c853ffa5949a7b884b3737a6338c2e333d6",
+      "sha256": "80ab5c186cc4c5f6dcc26515f2579e8690faaff9ba39ae3b028c40a32c41f155",
       "lastmod": "2026-12-31"
     },
     "es/ligas/brasileirao/mas-o-menos/index.html": {
@@ -606,7 +606,7 @@
       "lastmod": "2026-12-31"
     },
     "es/ligas/copa-libertadores/index.html": {
-      "sha256": "f3294b7eb321332bcfef053a052673cceda02d65471d0efd90033f09baaababc",
+      "sha256": "8bbb273c7f310a66cd0f5673a6fc84f1ae4563d0ecafad62c049537c5b037040",
       "lastmod": "2026-12-31"
     },
     "es/ligas/copa-libertadores/mas-o-menos/index.html": {
@@ -1030,11 +1030,11 @@
       "lastmod": "2026-12-31"
     },
     "es/trivia/index.html": {
-      "sha256": "63ec783e1675a8f782e4e8948ccbc57cddd8594c1304ccab1de5c7ae122f6a1c",
-      "lastmod": "2026-12-31"
+      "sha256": "2cb0a33030ef8b06c135d06b363067b9791430e0b7b6fee6271d03478a634bda",
+      "lastmod": "2027-01-01"
     },
     "guides/2-player-football-trivia/index.html": {
-      "sha256": "625ae0c87f29e725b14e42dc69a7b7acafa187dbef06031ad25318e7e398bfae",
+      "sha256": "e90ed8bbc6bd5d3521e5571fe3453e48e2e346ed377adf9c1b3228f9c4be0ace",
       "lastmod": "2026-12-31"
     },
     "guides/anyone-but-strategy/index.html": {
@@ -1046,8 +1046,8 @@
       "lastmod": "2026-12-31"
     },
     "guides/daily-football-trivia-alternatives/index.html": {
-      "sha256": "af5343fe2a8cab468538cbb42fd75f75e4e01cd853643b0e5d4fd8138cc77bb9",
-      "lastmod": "2026-12-31"
+      "sha256": "0c405d8d61b7971b7906ccfe1c3c9d4b674219eb98b9bf4cdf18a45de8205383",
+      "lastmod": "2027-01-01"
     },
     "guides/football-trivia-mistakes/index.html": {
       "sha256": "c91f0ae3695643e252dc2bbcea0c39c66f993219dc7fcd54e217870fb70c92d8",
@@ -1062,8 +1062,8 @@
       "lastmod": "2026-12-31"
     },
     "guides/index.html": {
-      "sha256": "93f674c465b2bd6ad42e0c4b739d0385e6dac080ee386e83cedf57152c4bf8ad",
-      "lastmod": "2026-12-31"
+      "sha256": "0e615246f5ec8b6af9a81e188a3a6d9a433aedcba6fcb6c22e3c00e0ce31817a",
+      "lastmod": "2027-01-01"
     },
     "guides/linem-up-strategy/index.html": {
       "sha256": "4e660ce3bd586964cec51adb5967635f8d82aee210857268324d2bebc96bed7b",
@@ -1662,8 +1662,8 @@
       "lastmod": "2026-12-31"
     },
     "play/online-challenge/index.html": {
-      "sha256": "a38287779cede9f9c45d6645aa59a6e78eb024c00c124fc0c3187d47180fc3a5",
-      "lastmod": "2026-12-31"
+      "sha256": "3605244b702cbbe38de1bc771a08fe3fd3929a4d728bdaf9e08d99640b69224a",
+      "lastmod": "2027-01-01"
     },
     "play/pass-and-play/index.html": {
       "sha256": "29a4c0d2055f5bc282d918e20bbdce42348f81884fb8dda94f211f38d4d1a8bd",
@@ -1678,7 +1678,7 @@
       "lastmod": "2026-12-31"
     },
     "pt/about.html": {
-      "sha256": "f15181b9045225fd63594fe1758526e777ba4d6332d719a6b288a736de1b0adb",
+      "sha256": "5a1d498dfe005dd44190dcf69df5bb0a64e84eba61233171766d1d16193ea796",
       "lastmod": "2026-12-31"
     },
     "pt/clubes/benfica/index.html": {
@@ -2262,8 +2262,8 @@
       "lastmod": "2026-12-31"
     },
     "trivia/index.html": {
-      "sha256": "716dbbd580bfc34fc79b41719a7da560bc23f56f0d3d1a68455a59b8550409f0",
-      "lastmod": "2026-12-31"
+      "sha256": "bca2c642461535e5a713a343dfa587e4576d8a1a4d5c16fe55fe2ec094c5fbc9",
+      "lastmod": "2027-01-01"
     }
   }
 }

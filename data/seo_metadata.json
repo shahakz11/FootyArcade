@@ -2311,9 +2311,9 @@
   },
   "footy_grid": {
     "en": {
-      "title": "Footy Grid — Daily 3x3 Football Trivia Grid | Playmaker",
+      "title": "Daily 3x3 Football Trivia Grid - Footy Grid | Playmaker",
       "description": "Solve today's 3x3 football grid in 9 guesses using unique players for the lowest rarity score — or battle a friend in Pass & Play Tiki-Taka-Toe.",
-      "og_title": "Footy Grid — Daily 3x3 Football Trivia Grid | Playmaker",
+      "og_title": "Daily 3x3 Football Trivia Grid - Footy Grid | Playmaker",
       "og_description": "Solve today's 3x3 football grid in 9 guesses using unique players for the lowest rarity score — or battle a friend in Pass & Play Tiki-Taka-Toe.",
       "og_url": "https://playmaker.best/games/footy_grid.html",
       "og_locale": "en_US",
@@ -2321,14 +2321,14 @@
         "es_ES",
         "pt_BR"
       ],
-      "og_image": "https://playmaker.best/assets/social_share.png",
+      "og_image": "https://playmaker.best/assets/og/game-footy_grid-en.png",
       "og_image_alt": "Playmaker — Footy Grid 3x3 Football Trivia",
-      "twitter_title": "Footy Grid — Daily 3x3 Football Trivia Grid | Playmaker",
+      "twitter_title": "Daily 3x3 Football Trivia Grid - Footy Grid | Playmaker",
       "twitter_description": "Solve today's 3x3 football grid in 9 guesses using unique players for the lowest rarity score — or battle a friend in Pass & Play Tiki-Taka-Toe.",
-      "twitter_image": "https://playmaker.best/assets/social_share.png",
+      "twitter_image": "https://playmaker.best/assets/og/game-footy_grid-en.png",
       "twitter_image_alt": "Playmaker — Footy Grid 3x3 Football Trivia",
       "jsonld": {
-        "video_game_name": "Footy Grid — Daily 3x3 Football Trivia Grid",
+        "video_game_name": "Daily 3x3 Football Trivia Grid - Footy Grid",
         "video_game_description": "Solve today's 3x3 football grid in 9 guesses using unique players for the lowest rarity score — or battle a friend in Pass & Play Tiki-Taka-Toe.",
         "genre": [
           "Trivia",
@@ -2342,15 +2342,15 @@
         "howto_steps": [
           {
             "name": "Select Any Cell on the 3x3 Grid",
-            "text": "Tap one of the 9 cells where a row criterion and column criterion intersect."
+            "text": "Tap one of the 9 cells where a row criterion and column criterion intersect (clubs, nations, leagues, or honours)."
           },
           {
             "name": "Pick a Unique Qualifying Footballer",
-            "text": "Search and choose a verified footballer who satisfies both criteria in 9 total guesses without reusing players."
+            "text": "Search and choose a verified footballer who satisfies both criteria. You have 9 total guesses and cannot reuse a player across cells."
           },
           {
-            "name": "Chase a Low Rarity Score or Play Tiki-Taka-Toe",
-            "text": "Find obscure verified players for a lower 0-900 rarity score, or tap Pass & Play for a 2-player X vs O duel."
+            "name": "Chase a Low Rarity Score or Play 2-Player Tiki-Taka-Toe",
+            "text": "Obscure verified picks earn lower rarity percentages for a 0-900 total score, or tap Pass & Play to battle X vs O for 3-in-a-row on one device."
           }
         ],
         "faqs": [
@@ -2360,19 +2360,23 @@
           },
           {
             "question": "How does Rarity Score work in Footy Grid?",
-            "answer": "Each solved cell adds its deterministic rarity percentage (5% to 95%, lower is rarer) while missed cells add 100, producing a 0 to 900 total rarity score."
+            "answer": "Each solved cell adds its deterministic rarity percentage (5% to 95%, lower is rarer) while missed cells add 100, producing a 0 to 900 total rarity score. Elite picks under 15% glow amber."
           },
           {
-            "question": "Can I play Footy Grid in 2-Player Pass & Play mode?",
-            "answer": "Yes. Tap Pass & Play to duel a friend on the same device as X vs O for 3-in-a-row."
+            "question": "Can I play Footy Grid in 2-Player Pass & Play Tiki-Taka-Toe mode?",
+            "answer": "Yes. Tap Pass & Play to duel a friend on the same device as X vs O. Alternate turns claiming cells until someone gets 3-in-a-row or wins on solved cells when the board fills."
+          },
+          {
+            "question": "Where is Footy Grid player data verified?",
+            "answer": "All senior club spells, nationalities, and league memberships are verified against Transfermarkt records updated to June 2026, with Champions League, World Cup, and Ballon d'Or honours synced from Wikidata."
           }
         ]
       }
     },
     "es": {
-      "title": "Cuadrícula 3x3 de Fútbol Diaria - Cuadrícula Fútbol | Playmaker",
+      "title": "Trivia de Fútbol 3x3 - Cuadrícula Fútbol | Playmaker",
       "description": "Completa la cuadrícula 3x3 de fútbol en 9 intentos con jugadores únicos para lograr la menor rareza, o juega 3 en raya en Pasar y Jugar.",
-      "og_title": "Cuadrícula 3x3 de Fútbol Diaria - Cuadrícula Fútbol | Playmaker",
+      "og_title": "Trivia de Fútbol 3x3 - Cuadrícula Fútbol | Playmaker",
       "og_description": "Completa la cuadrícula 3x3 de fútbol en 9 intentos con jugadores únicos para lograr la menor rareza, o juega 3 en raya en Pasar y Jugar.",
       "og_url": "https://playmaker.best/es/games/footy_grid.html",
       "og_locale": "es_ES",
@@ -2380,14 +2384,14 @@
         "en_US",
         "pt_BR"
       ],
-      "og_image": "https://playmaker.best/assets/social_share.png",
+      "og_image": "https://playmaker.best/assets/og/game-footy_grid-es.png",
       "og_image_alt": "Playmaker — Cuadrícula Fútbol 3x3",
-      "twitter_title": "Cuadrícula 3x3 de Fútbol Diaria - Cuadrícula Fútbol | Playmaker",
+      "twitter_title": "Trivia de Fútbol 3x3 - Cuadrícula Fútbol | Playmaker",
       "twitter_description": "Completa la cuadrícula 3x3 de fútbol en 9 intentos con jugadores únicos para lograr la menor rareza, o juega 3 en raya en Pasar y Jugar.",
-      "twitter_image": "https://playmaker.best/assets/social_share.png",
+      "twitter_image": "https://playmaker.best/assets/og/game-footy_grid-es.png",
       "twitter_image_alt": "Playmaker — Cuadrícula Fútbol 3x3",
       "jsonld": {
-        "video_game_name": "Cuadrícula 3x3 de Fútbol Diaria - Cuadrícula Fútbol",
+        "video_game_name": "Trivia de Fútbol 3x3 - Cuadrícula Fútbol",
         "video_game_description": "Completa la cuadrícula 3x3 de fútbol en 9 intentos con jugadores únicos para lograr la menor rareza, o juega 3 en raya en Pasar y Jugar.",
         "genre": [
           "Trivia",
@@ -2401,15 +2405,15 @@
         "howto_steps": [
           {
             "name": "Elige una casilla de la cuadrícula 3x3",
-            "text": "Pulsa cualquiera de las 9 casillas donde se cruzan un criterio de fila y uno de columna."
+            "text": "Pulsa cualquiera de las 9 casillas donde se cruzan un criterio de fila y uno de columna (clubes, selecciones, ligas o títulos)."
           },
           {
             "name": "Selecciona un futbolista único válido",
-            "text": "Busca y envía un futbolista verificado que cumpla ambos criterios en 9 intentos sin repetir jugadores."
+            "text": "Busca y envía un futbolista verificado que cumpla ambos criterios. Tienes 9 intentos en total y no puedes repetir jugador."
           },
           {
             "name": "Consigue baja rareza o juega 3 en raya",
-            "text": "Encuentra jugadores menos obvios para bajar tu rareza 0-900 o pulsa Pasar y Jugar para un duelo X contra O."
+            "text": "Los jugadores menos obvios dan menor rareza en la puntuación 0-900, o pulsa Pasar y Jugar para un duelo X contra O en un dispositivo."
           }
         ],
         "faqs": [
@@ -2419,11 +2423,15 @@
           },
           {
             "question": "¿Cómo funciona la puntuación de rareza en Cuadrícula Fútbol?",
-            "answer": "Cada casilla acertada suma su porcentaje de rareza determinista (5% a 95%, cuanto menor más raro) y cada casilla sin resolver suma 100."
+            "answer": "Cada casilla acertada suma su porcentaje de rareza determinista (5% a 95%, cuanto menor más raro) y cada casilla sin resolver suma 100, formando una puntuación total de 0 a 900."
           },
           {
-            "question": "¿Se puede jugar Cuadrícula Fútbol en modo Pasar y Jugar?",
-            "answer": "Sí. Pulsa Pasar y Jugar para retar a un amigo en el mismo dispositivo como X contra O."
+            "question": "¿Se puede jugar Cuadrícula Fútbol en modo Pasar y Jugar 3 en raya?",
+            "answer": "Sí. Pulsa Pasar y Jugar para retar a un amigo en el mismo dispositivo como X contra O. Alternad turnos hasta lograr 3 en línea o más casillas al llenarse el tablero."
+          },
+          {
+            "question": "¿Con qué base de datos se verifica Cuadrícula Fútbol?",
+            "answer": "Todos los clubes, selecciones y ligas están verificados con Transfermarkt hasta junio de 2026, junto con títulos de Champions League, Mundial y Balón de Oro desde Wikidata."
           }
         ]
       }
@@ -2440,11 +2448,11 @@
         "en_US",
         "es_ES"
       ],
-      "og_image": "https://playmaker.best/assets/social_share.png",
+      "og_image": "https://playmaker.best/assets/og/game-footy_grid-pt.png",
       "og_image_alt": "Playmaker — Grade Futebol 3x3",
       "twitter_title": "Grade 3x3 de Futebol Diária - Grade Futebol | Playmaker",
       "twitter_description": "Complete a grade 3x3 de futebol em 9 palpites com jogadores únicos pela menor pontuação de raridade, ou jogue 3 em linha no Passar e Jogar.",
-      "twitter_image": "https://playmaker.best/assets/social_share.png",
+      "twitter_image": "https://playmaker.best/assets/og/game-footy_grid-pt.png",
       "twitter_image_alt": "Playmaker — Grade Futebol 3x3",
       "jsonld": {
         "video_game_name": "Grade 3x3 de Futebol Diária - Grade Futebol",
@@ -2461,7 +2469,7 @@
         "howto_steps": [
           {
             "name": "Escolha uma casa na grade 3x3",
-            "text": "Toque em qualquer uma das 9 casas onde um critério de linha cruza com um critério de coluna."
+            "text": "Toque em qualquer uma das 9 casas onde um critério de linha cruza com um critério de coluna (clubes, seleções, ligas ou títulos)."
           },
           {
             "name": "Escolha um jogador único válido",
@@ -2479,11 +2487,15 @@
           },
           {
             "question": "Como funciona a pontuação de raridade?",
-            "answer": "Cada casa acertada soma seu percentual de raridade determinístico (5% a 95%, menor é mais raro) e casas não resolvidas somam 100."
+            "answer": "Cada casa acertada soma seu percentual de raridade determinístico (5% a 95%, menor é mais raro) e casas não resolvidas somam 100, formando uma pontuação de 0 a 900."
           },
           {
             "question": "Posso jogar Grade Futebol no modo 2 jogadores?",
-            "answer": "Sim. Toque em Passar e Jogar para desafiar um amigo no mesmo aparelho como X contra O buscando 3 em linha."
+            "answer": "Sim. Toque em Passar e Jogar para desafiar um amigo no mesmo aparelho como X contra O buscando 3 em linha ou mais casas resolvidas."
+          },
+          {
+            "question": "Onde os dados de Grade Futebol são verificados?",
+            "answer": "Todos os clubes sénior, seleções e ligas são verificados com registros do Transfermarkt atualizados até junho de 2026, junto com títulos da Champions League, Copa do Mundo e Bola de Ouro via Wikidata."
           }
         ]
       }

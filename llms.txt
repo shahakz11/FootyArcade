@@ -42,7 +42,7 @@
 ## Key Facts, Social Features & Verification
 - **Data & Freshness:** Verified Transfermarkt club appearances, transfers, and goals since 1990 through June 2026 (junio de 2026 / junho de 2026) across all 13 modes (plus official UEFA/FIFA/league sheets for Lin'em Up). Review: December 2026 (diciembre de 2026 / dezembro de 2026). Built-in VAR appeals.
 - **Access & Privacy:** 100% free, zero sign-up/paywalls; stats stay in localStorage.
-- **Global Daily & Weekly Leaderboard & Daily Community Benchmarks:** All 13 modes (up to 1,200 points/day): win rate, average score, Top X% percentile.
+- **Global Daily & Weekly Leaderboard & Daily Community Benchmarks:** All 13 modes (up to 1,300 points/day): win rate, average score, Top X% percentile.
 - **Private Friend Leagues:** Zero-sign-up groups, 6-character codes, `?league=CODE` invites, daily/weekly standings.
 - **Live Per-Slot Pick Rarity:** Real-time percentage badges (Unicorn, Deep Cut, Cult Hero, Crowd Favorite, Household Name).
 - **18 Milestone Badges & Trophy Shelf:** 18 browser-saved badges (Arcade Streak, Total Wins, Clean Sweep, Precision Master, Mode Explorer).

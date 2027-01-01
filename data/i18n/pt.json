@@ -2054,10 +2054,8 @@
     "tagline_footy_grid": "Resolva a grade 3x3 em 9 palpites ou duele no 3 em linha",
     "fg_select_cell": "Toque em qualquer casa aberta na grade 3x3",
     "fg_active_prompt": "{row} × {col} — Escolha um jogador:",
-    "fg_guesses_left": "Palpites: {n}",
     "fg_rarity_label": "Raridade",
     "fg_duplicate_player": "{name} já foi usado em outra casa!",
-    "fg_select_cell_first": "Toque primeiro em uma casa aberta da grade 3x3.",
     "fg_pick_from_dropdown": "Selecione um jogador na lista suspensa.",
     "fg_wrong_cell": "{name} não cumpre {row} × {col}.",
     "fg_elite_pull": "ESCOLHA RARA! {name} ({pct}%)",
@@ -2076,7 +2074,6 @@
     "fg_pnp_claimed": "{player} ({mark}) conquistou {row} × {col} com {name}!",
     "fg_pnp_missed": "{player} ({mark}) errou {row} × {col}!",
     "fg_missed_label": "Perdida",
-    "fg_possible_label": "Ex.: {name}",
     "fg_give_up_msg": "Revelar as casas restantes e encerrar a Grade Futebol de hoje?"
   },
   "templates": {
