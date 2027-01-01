@@ -1197,6 +1197,7 @@
       var_rate_limit_window_reason:
         'Too many VAR appeals right now. Please wait a moment and try again.',
       var_replay_alt: 'VAR Replay',
+      var_report_data_error_btn: 'Report Data Error',
       var_retry_btn: 'RETRY VAR',
       var_retry_countdown_btn: 'RETRY IN {sec}s',
       var_review: 'VAR Check',
@@ -2424,6 +2425,7 @@
       var_rate_limit_window_reason:
         'Demasiadas apelaciones al VAR en este momento. Espera un momento y vuelve a intentarlo.',
       var_replay_alt: 'Repetición del VAR',
+      var_report_data_error_btn: 'Reportar error de datos',
       var_retry_btn: 'REINTENTAR VAR',
       var_retry_countdown_btn: 'REINTENTAR EN {sec}s',
       var_review: 'Revisión VAR',
@@ -3643,6 +3645,7 @@
       var_rate_limit_window_reason:
         'Muitas apelações ao VAR no momento. Aguarde um instante e tente novamente.',
       var_replay_alt: 'Replay do VAR',
+      var_report_data_error_btn: 'Relatar erro de dados',
       var_retry_btn: 'TENTAR VAR NOVAMENTE',
       var_retry_countdown_btn: 'TENTAR EM {sec}s',
       var_review: 'Revisar VAR',

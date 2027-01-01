@@ -12103,12 +12103,25 @@
     const qPuzzle = gp('puzzle') || gp('puzzleNum');
     const qPuzzleId = gp('puzzleId');
     const qGuess = gp('guess');
+    const qCategoryRaw = gp('category');
+    const qCategory =
+      qCategoryRaw.toLowerCase() === 'data' ? 'Player / Transfer Data Error' : qCategoryRaw;
+    const qVarReason = gp('varReason').slice(0, 300);
     const isBackInTime = /^(?:1|true)$/.test(gp('backInTime'));
 
     selectIfValid(gameEl, qGame);
     if (qPuzzle && puzzleEl && /^\d+$/.test(qPuzzle)) puzzleEl.value = qPuzzle;
     if (qGuess && guessEl) guessEl.value = qGuess;
-    selectIfValid(categoryEl, gp('category'));
+    selectIfValid(categoryEl, qCategory);
+    if (qVarReason && messageEl && !String(messageEl.value || '').trim()) {
+      const varPrefix = _fbPick(
+        lang,
+        'VAR rejected my appeal with reason:',
+        'El VAR rechazó mi apelación con el motivo:',
+        'O VAR rejeitou minha apelação com o motivo:'
+      );
+      messageEl.value = `${varPrefix} ${qVarReason}`;
+    }
 
     const archiveBadge = t('feedback_archive_badge', 'Archive');
     const guessLabel = t('feedback_guess_label', 'Guess');
@@ -34855,6 +34868,49 @@
         if (dismissBtn) {
           dismissBtn.textContent = varT('var_close_btn', 'CLOSE');
           dismissBtn.className = 'fa-var-close-btn';
+        }
+        if (actionCont) {
+          const existingReportLink = actionCont.querySelector('#var-report-error-link');
+          if (existingReportLink) existingReportLink.remove();
+          const reportEntries = [];
+          if (gameId && gameId !== 'lobby') reportEntries.push(['game', String(gameId)]);
+          const pNumStr = puzzleNum != null ? String(puzzleNum).trim() : '';
+          if (/^\d+$/.test(pNumStr) && Number(pNumStr) > 0) reportEntries.push(['puzzle', pNumStr]);
+          const pIdStr = puzzleId != null ? String(puzzleId).trim() : '';
+          if (pIdStr) reportEntries.push(['puzzleId', pIdStr]);
+          const guessStr = opts.guess != null ? String(opts.guess).trim() : '';
+          if (guessStr) reportEntries.push(['guess', guessStr]);
+          reportEntries.push(['category', 'Player / Transfer Data Error']);
+          if (meta.isBackInTime) reportEntries.push(['backInTime', '1']);
+          const trimmedReason = String(rejectedReason || '')
+            .trim()
+            .slice(0, 300);
+          if (trimmedReason) reportEntries.push(['varReason', trimmedReason]);
+          const queryStr =
+            typeof URLSearchParams === 'function'
+              ? new URLSearchParams(reportEntries).toString()
+              : reportEntries
+                  .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+                  .join('&');
+          const reportLink = $el('a');
+          reportLink.id = 'var-report-error-link';
+          reportLink.className = 'fa-var-report-link';
+          reportLink.setAttribute('href', `${getLocalePrefix()}/report-bug.html?${queryStr}`);
+          reportLink.setAttribute('target', '_blank');
+          reportLink.setAttribute('rel', 'noopener noreferrer');
+          reportLink.innerHTML = faIconSvg(ICON_FLAG, 15, 'shrink-0 fa-var-report-link-ico');
+          const reportLbl = $el('span');
+          reportLbl.textContent = varT('var_report_data_error_btn', 'Report Data Error');
+          reportLink.appendChild(reportLbl);
+          reportLink.addEventListener('click', () => {
+            trackEvent('feedback_open', {
+              entry_source: 'var_rejection_modal',
+              gameId,
+              puzzleNum,
+              puzzleId,
+            });
+          });
+          actionCont.appendChild(reportLink);
         }
         if (opts.onVarRejected) opts.onVarRejected(result);
         FootyAnnouncer.announce(

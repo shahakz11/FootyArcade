@@ -1580,6 +1580,7 @@
     "var_rate_limit_title": "VAR ROOM BUSY",
     "var_rate_limit_window_reason": "Too many VAR appeals right now. Please wait a moment and try again.",
     "var_replay_alt": "VAR Replay",
+    "var_report_data_error_btn": "Report Data Error",
     "var_retry_btn": "RETRY VAR",
     "var_retry_countdown_btn": "RETRY IN {sec}s",
     "var_review": "VAR Check",
