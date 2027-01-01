@@ -86,7 +86,11 @@ def is_valid_portrait_url(url: Any) -> bool:
     if not cleaned:
         return False
     lowered = cleaned.lower()
-    if "transfermarkt.technology" in lowered or "default.jpg" in lowered or "default.png" in lowered:
+    if (
+        "transfermarkt.technology" in lowered
+        or "default.jpg" in lowered
+        or "default.png" in lowered
+    ):
         return False
     return bool(VALID_PORTRAIT_URL_RE.match(cleaned))
 

@@ -155,12 +155,16 @@ class TestExtractLinemUpVideoPayload(unittest.TestCase):
                         f"Day {day} R{idx} {side} invalid zone",
                     )
 
-                    # Portrait image path check (either locally cached under assets/portraits/ or TM CDN fallback)
+                    # Portrait image path check (locally cached under assets/portraits/, Wikimedia Commons, or legacy CDN fallback)
                     img_url = p["image_url"]
                     is_local_portrait = img_url.startswith("assets/portraits/")
+                    is_wikimedia = img_url.startswith("http") and (
+                        "commons.wikimedia.org" in img_url.lower()
+                        or "upload.wikimedia.org" in img_url.lower()
+                    )
                     is_tm_cdn = img_url.startswith("http") and "transfermarkt" in img_url.lower()
                     self.assertTrue(
-                        is_local_portrait or is_tm_cdn,
+                        is_local_portrait or is_wikimedia or is_tm_cdn,
                         f"Day {day} R{idx} {side} player {p['name']} image URL invalid: {img_url}",
                     )
 
@@ -431,6 +435,12 @@ class TestExtractLinemUpVideoPayload(unittest.TestCase):
         self.assertGreater(len(hidden_home), 0)
 
         failing_pid = visible_home[1]["player_id"]
+        stats_profiles = self.extractor._load_stats()
+        failing_url = LineUpVideoExtractor._resolve_remote_portrait_url(
+            failing_pid,
+            stats_profiles.get(str(failing_pid), {}),
+            {},
+        )
         hidden_pids = {p["player_id"] for p in hidden_home}
 
         def concurrent_opener(req, timeout=None):
@@ -443,7 +453,7 @@ class TestExtractLinemUpVideoPayload(unittest.TestCase):
                 fetched_urls.append(url)
             try:
                 time.sleep(0.05)
-                if f"/{failing_pid}-" in url or f"/{failing_pid}." in url:
+                if url == failing_url or f"/{failing_pid}-" in url or f"/{failing_pid}." in url:
                     raise OSError("Simulated CDN error")
                 return _FakeResp(fake_jpeg)
             finally:
