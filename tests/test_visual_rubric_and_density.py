@@ -58,6 +58,7 @@ GAME_MODES: tuple[str, ...] = (
     "this_and_that",
     "anyone_but",
     "more_or_less",
+    "footy_grid",
 )
 INPUT_GAME_MODES: tuple[str, ...] = tuple(m for m in GAME_MODES if m != "more_or_less")
 
@@ -3285,7 +3286,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
 
     def test_all_routes_audited_within_runtime_budget(self) -> None:
         self.assertEqual(len(self.audit_report["routes"]), len(ALL_ROUTES))
-        self.assertEqual(self.audit_report["core_route_count"], 26)
+        self.assertEqual(self.audit_report["core_route_count"], 28)
         self.assertEqual(
             self.audit_report["non_core_route_count"], len(NON_CORE_REPRESENTATIVE_ROUTES)
         )

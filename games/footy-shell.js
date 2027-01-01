@@ -1737,6 +1737,20 @@
       initialLives: 5,
       lowerIsBetter: false,
     },
+    {
+      id: 'footy_grid',
+      icon: 'grid_view',
+      color: '#a5b4fc',
+      defaultName: 'Footy Grid',
+      defaultTagline: 'Solve the 3x3 football grid in 9 guesses or duel in Pass & Play',
+      launchDate: '2026-12-23',
+      cycleDays: 360,
+      mechanic: 'grid_lineup',
+      friction: 'low',
+      supportsVar: true,
+      initialLives: 9,
+      lowerIsBetter: false,
+    },
   ];
   GAMES_REGISTRY.forEach((g) => {
     g.nameKey = `game_${g.id}`;
@@ -5308,45 +5322,21 @@
   const LS = () => (typeof localStorage < 'u' ? localStorage : null);
 
   const getConsent = () => FootyConsent.getConsent();
+  const isGranted = () => getConsent() === 'granted';
   const parseJson = (s, fb = null) => (s ? safeTry(() => JSON.parse(s), fb) : fb);
   const withSt = (getS, fn, fb = '') => safeTry(() => (getS() ? fn(getS()) : fb), fb);
-  const getSess = (key) => withSt(SS, (s) => s.getItem(key) || '');
-  const setSess = (key, value) =>
-    withSt(SS, (s) => (value ? s.setItem(key, value) : s.removeItem(key)));
-  const clearSt = (s, extra) => {
+  const withLS = (fn, fb = null) => withSt(LS, fn, fb);
+  const ls = (m, ...a) => withLS((s) => s[m](...a));
+  const putSt = (s, k, v) => (v ? s.setItem(k, v) : s.removeItem(k));
+  const getSess = (k) => withSt(SS, (s) => s.getItem(k) || '');
+  const setSess = (k, v) => withSt(SS, (s) => putSt(s, k, v));
+  const clearSt = (s, exp) => {
     ATTR_KEYS.forEach((k) => s.removeItem(k));
-    if (extra) s.removeItem(extra);
+    if (exp) s.removeItem(ATTR_EXP_KEY);
   };
   const clearAttributionStorage = () => {
     withSt(SS, clearSt);
-    withSt(LS, (s) => clearSt(s, ATTR_EXP_KEY));
-  };
-  const readLocalAttr = () =>
-    getConsent() === 'granted'
-      ? withSt(
-          LS,
-          (s) => {
-            const rawExp = s.getItem(ATTR_EXP_KEY);
-            const exp = +rawExp;
-            if (!(Number.isFinite(exp) && Date.now() <= exp)) {
-              if (rawExp || ATTR_KEYS.some((k) => s.getItem(k))) clearSt(s, ATTR_EXP_KEY);
-              return null;
-            }
-            const vals = ATTR_KEYS.map((k) => s.getItem(k) || '');
-            return vals[0] ? vals : null;
-          },
-          null
-        )
-      : null;
-  const writeLocalAttr = (vals, refresh) => {
-    if (getConsent() !== 'granted' || !vals[0]) return;
-    withSt(LS, (s) => {
-      ATTR_KEYS.forEach((k, i) => (vals[i] ? s.setItem(k, vals[i]) : s.removeItem(k)));
-      const cur = +s.getItem(ATTR_EXP_KEY);
-      if (refresh || !(Number.isFinite(cur) && cur > Date.now())) {
-        s.setItem(ATTR_EXP_KEY, `${Date.now() + 6048e5}`);
-      }
-    });
+    withLS((s) => clearSt(s, 1));
   };
 
   const PROD_HOST_RE = /^(?:www\.)?playmaker\.best$/;
@@ -5382,7 +5372,9 @@
     return refHost.replace(/^www\./, '');
   }
 
-  const emptyAttr = () => kv('urlSource:,utmMedium:,utmCampaign:,utmContent:,utmTerm:');
+  const ATTR_FIELDS = csv('urlSource,utmMedium,utmCampaign,utmContent,utmTerm');
+  const emptyAttr = (vals = []) =>
+    Object.fromEntries(ATTR_FIELDS.map((k, i) => [k, vals[i] || '']));
 
   const readRawParam = (key, hashFirst, loc = W()?.location) =>
     safeTry(() => {
@@ -5418,7 +5410,17 @@
         '';
 
       const prevStoredSource = getSess(ATTR_KEYS[0]);
-      const localAttr = !explicitUrlSource && !prevStoredSource ? readLocalAttr() : null;
+      const now = Date.now(),
+        granted = isGranted(),
+        liveExp = (v) => v >= now && v < 1e16;
+      const localAttr =
+        !explicitUrlSource && !prevStoredSource && granted
+          ? withLS((s) => {
+              if (!liveExp(+s.getItem(ATTR_EXP_KEY))) return (clearSt(s, 1), null);
+              const v = ATTR_KEYS.map((k) => s.getItem(k) || '');
+              return v[0] ? v : null;
+            })
+          : null;
       let urlSource =
         explicitUrlSource || prevStoredSource || localAttr?.[0] || resolveReferrerSource();
       let isChallengeFallback = false;
@@ -5441,28 +5443,31 @@
       const sourceChanged =
         explicitUrlSource && prevStoredSource && explicitUrlSource !== prevStoredSource;
       const rawUtms = ATTR_KEYS.slice(1).map((k) => g(k.slice(3)));
-      const hasExplicitUtm = !!(explicitUrlSource || rawUtms.some(Boolean));
-      if (!rawUtms[0] && isChallengeFallback && !getSess(ATTR_KEYS[1]) && !localAttr?.[1]) {
+      if (!rawUtms[0] && isChallengeFallback && !getSess(ATTR_KEYS[1])) {
         rawUtms[0] = 'social_share';
       }
-      const utms = rawUtms.map((raw, i) => {
-        const val = trimLow(raw);
-        const sk = ATTR_KEYS[i + 1];
-        if (val || sourceChanged) return (setSess(sk, val), val);
-        const sessVal = getSess(sk);
-        const fb = localAttr?.[i + 1];
-        return sessVal || (fb ? (setSess(sk, fb), fb) : '');
-      });
-      if (urlSource) {
-        writeLocalAttr([urlSource, ...utms], !localAttr && (hasExplicitUtm || !prevStoredSource));
-      }
-      return {
+      const vals = [
         urlSource,
-        utmMedium: utms[0],
-        utmCampaign: utms[1],
-        utmContent: utms[2],
-        utmTerm: utms[3],
-      };
+        ...rawUtms.map((raw, i) => {
+          const val = trimLow(raw),
+            sk = ATTR_KEYS[i + 1];
+          if (val || sourceChanged) return (setSess(sk, val), val);
+          const fb = localAttr?.[i + 1];
+          return getSess(sk) || (fb ? (setSess(sk, fb), fb) : '');
+        }),
+      ];
+      if (urlSource && granted) {
+        withLS((s) => {
+          ATTR_KEYS.forEach((k, i) => putSt(s, k, vals[i]));
+          if (
+            (!localAttr && (explicitUrlSource || rawUtms.some(Boolean) || !prevStoredSource)) ||
+            !liveExp(+s.getItem(ATTR_EXP_KEY))
+          ) {
+            s.setItem(ATTR_EXP_KEY, `${now + 6048e5}`);
+          }
+        });
+      }
+      return emptyAttr(vals);
     }, emptyAttr());
   }
 
@@ -5471,7 +5476,7 @@
 
   // ── Visitor & Session Identification ─────────────────────
   function getOrCreateStorageId(storage, key, prefix) {
-    if (getConsent() !== 'granted') return null;
+    if (!isGranted()) return null;
     let id = safeTry(() => storage?.getItem(key));
     if (!id) {
       id =
@@ -5658,7 +5663,6 @@
   const n0 = (v) => (typeof v === 'number' ? v : 0);
   const isOffLine = () => typeof navigator < 'u' && navigator?.onLine === false;
   const isEv = (it) => isAStr(it?.eventName) && it.eventName;
-  const ls = (m, ...a) => safeTry(() => LS()?.[m](...a), null);
   const rmOfflineQ = () => ls('removeItem', OFFLINE_Q_KEY);
   const getOfflineQRaw = () => ls('getItem', OFFLINE_Q_KEY);
   const writeOfflineQ = (q) =>
@@ -5807,7 +5811,7 @@
   };
 
   const persistOfflineQ = (events) => {
-    if (!events?.length || getConsent() !== 'granted') return;
+    if (!events?.length || !isGranted()) return;
     const q = readOfflineQ() || [];
     for (const e of events) {
       if (isEv(e)) q.push({ ...stripOfflineMeta(e), _oqId: nextOfflineQId() });
@@ -5817,7 +5821,7 @@
 
   const pruneOfflineQItems = (confirmedItems) => {
     if (!confirmedItems?.length) return;
-    if (getConsent() !== 'granted') return rmOfflineQ();
+    if (!isGranted()) return rmOfflineQ();
     const stored = parseOfflineQ();
     if (!stored) return;
     const confirmedIds = new Set(),
@@ -6066,7 +6070,7 @@
   }
 
   function flushPreConsentEvents() {
-    if (getConsent() !== 'granted') return;
+    if (!isGranted()) return;
     hydratePreConsentQueue();
     const queued = preConsentQueue.slice();
     clearPreConsentEvents();
@@ -9961,6 +9965,7 @@
     linem_up: { maxScore: 11 },
     teammates: { maxScore: 10 },
     more_or_less: { maxScore: 10 },
+    footy_grid: { maxScore: 9 },
   };
 
   const DAILY_LEADERBOARD_GAME_MAX_SCORES = {
@@ -9976,6 +9981,7 @@
     linem_up: 11,
     teammates: 10,
     more_or_less: 10,
+    footy_grid: 9,
   };
 
   const DAILY_LEADERBOARD_CLIENT_CACHE_TTL_MS = 60000;

@@ -79,7 +79,7 @@ class TestGeoParity(unittest.TestCase):
         cls.live_games = [g for g in cls.games if g.get("status") != "coming_soon"]
 
     def test_games_json_geo_registry_completeness(self):
-        self.assertEqual(len(self.live_games), 12, "Expected 12 live modes in games.json")
+        self.assertEqual(len(self.live_games), 13, "Expected 13 live modes in games.json")
         required_keys = [
             "freshnessDate",
             "freshnessDate_es",
@@ -306,7 +306,7 @@ class TestGeoParity(unittest.TestCase):
             # 3. ItemList lists all 12 live modes with canonical URLs and localized names
             item_list = next(n for n in graph if n.get("@type") == "ItemList")
             items = item_list.get("itemListElement", [])
-            self.assertEqual(len(items), 12, f"{rel} ItemList must list all 12 live game modes")
+            self.assertEqual(len(items), 13, f"{rel} ItemList must list all 13 live game modes")
             for idx, g in enumerate(self.live_games):
                 expected_name = g["name_es"] if lang == "es" else g["name"]
                 expected_url = (
@@ -358,7 +358,7 @@ class TestGeoParity(unittest.TestCase):
             tbody = table_match.group(1) or table_match.group(2)
             rows = re.findall(r"<tr>[\s\S]*?</tr>", tbody, flags=re.IGNORECASE)
             self.assertEqual(
-                len(rows), 12, f"{rel} overview table must cover all 12 live game modes"
+                len(rows), 13, f"{rel} overview table must cover all 13 live game modes"
             )
             for idx, g in enumerate(self.live_games):
                 expected_name = g["name_es"] if lang == "es" else g["name"]
@@ -1093,7 +1093,7 @@ class TestGeoParity(unittest.TestCase):
                 "es/index.html",
                 "es",
                 "Playmaker: Juego de Fútbol y Trivia Diaria Gratis",
-                "Playmaker es un juego de fútbol y trivia diaria gratis en navegador sin registro: 12 modos de fichajes, alineaciones y goleadores. Juega ya.",
+                "Playmaker es un juego de fútbol y trivia diaria gratis en navegador sin registro: 13 modos de fichajes, alineaciones y goleadores. Juega ya.",
                 True,
             ),
         ]
@@ -1248,7 +1248,7 @@ class TestGeoParity(unittest.TestCase):
 
                 checked_pages += 1
 
-        self.assertEqual(checked_pages, 26, "Expected to verify all 26 core EN and ES pages")
+        self.assertEqual(checked_pages, 28, "Expected to verify all 28 core EN and ES pages")
 
     def test_supports_var_copy_accuracy_and_support_routes(self):
         """Verify supportsVar metadata matches VAR vs issue-reporting copy across templates, EN/ES game pages, and clean rewrites."""
@@ -1261,6 +1261,7 @@ class TestGeoParity(unittest.TestCase):
             "this_and_that",
             "club_connect",
             "transfer_destination",
+            "footy_grid",
         }
         non_var_ids = {
             "played_with",
@@ -1357,9 +1358,9 @@ class TestGeoParity(unittest.TestCase):
 
         var_en, fixed_en = get_var_mode_lists(self.live_games, lang="en")
         var_es, fixed_es = get_var_mode_lists(self.live_games, lang="es")
-        self.assertEqual(len(var_en), 8)
+        self.assertEqual(len(var_en), 9)
         self.assertEqual(len(fixed_en), 4)
-        self.assertEqual(len(var_es), 8)
+        self.assertEqual(len(var_es), 9)
         self.assertEqual(len(fixed_es), 4)
         self.assertIn("Transfer Destination", var_en)
         self.assertIn("Club Connect", var_en)
@@ -1672,7 +1673,7 @@ class TestGeoParity(unittest.TestCase):
             and os.path.isfile(os.path.join(ROOT_DIR, "es", "respuestas", d, "index.html"))
             and os.path.isfile(os.path.join(ROOT_DIR, "pt", "respostas", d, "index.html"))
         ]
-        expected_total_urls = 608 + 3 * len(dated_dirs)
+        expected_total_urls = 611 + 3 * len(dated_dirs)
         self.assertEqual(
             len(url_entries),
             expected_total_urls,
@@ -1848,8 +1849,8 @@ class TestGeoParity(unittest.TestCase):
         )
         self.assertEqual(
             footer_bar_count,
-            381,
-            f"Expected 381 footer-bar pages across sitemap, found {footer_bar_count}",
+            384,
+            f"Expected 384 footer-bar pages across sitemap, found {footer_bar_count}",
         )
 
     def test_load_seo_metadata_shared_cache_and_strict_missing_behavior(self):
@@ -2039,7 +2040,7 @@ class TestGeoParity(unittest.TestCase):
 
     def test_all_templates_have_empty_jsonld_markers(self):
         """Verify all 12 templates/*_template.html contain empty GEO:JSONLD markers with zero static JSON-LD scripts."""
-        self.assertEqual(len(self.live_games), 12, "Expected 12 live games")
+        self.assertEqual(len(self.live_games), 13, "Expected 13 live games")
         for g in self.live_games:
             gid = g["id"]
             rel = f"templates/{gid}_template.html"
@@ -2129,7 +2130,7 @@ class TestGeoParity(unittest.TestCase):
             and os.path.isfile(os.path.join(ROOT_DIR, "es", "respuestas", d, "index.html"))
             and os.path.isfile(os.path.join(ROOT_DIR, "pt", "respostas", d, "index.html"))
         ]
-        self.assertEqual(len(sitemap_urls), 608 + 3 * len(dated_dirs_now))
+        self.assertEqual(len(sitemap_urls), 611 + 3 * len(dated_dirs_now))
 
         llms_path = os.path.join(ROOT_DIR, "llms.txt")
         with open(llms_path, encoding="utf-8") as f:
@@ -2230,7 +2231,7 @@ class TestGeoParity(unittest.TestCase):
             and os.path.isfile(os.path.join(ROOT_DIR, "pt", "respostas", d, "index.html"))
         )
         expected_dated_urls = len(dated_dirs) * 3
-        expected_core_urls = 608
+        expected_core_urls = 611
         expected_total_urls = expected_core_urls + expected_dated_urls
         total_urls, core_urls, dated_urls = build_geo_surfaces.compute_canonical_sitemap_counts(
             self.games, root_dir=ROOT_DIR
@@ -2262,7 +2263,7 @@ class TestGeoParity(unittest.TestCase):
             tot_tmp, core_tmp, dated_tmp = build_geo_surfaces.compute_canonical_sitemap_counts(
                 self.games, root_dir=tmpdir
             )
-            self.assertEqual((tot_tmp, core_tmp, dated_tmp), (608 + 36, 608, 36))
+            self.assertEqual((tot_tmp, core_tmp, dated_tmp), (611 + 36, 611, 36))
 
         # Confirm multiplayer, Open Challenge, calendar reminders, PNG scorecards, and 2-player guide are surfaced
         for surface_name, surface_txt in (("llms.txt", llms_txt), ("llms-full.txt", llms_full_txt)):
@@ -2281,11 +2282,11 @@ class TestGeoParity(unittest.TestCase):
                     f"{surface_name} must document {token!r}",
                 )
 
-        # Removing one live game must dynamically decrement total and core counts by 2
+        # Removing one live game must dynamically decrement total and core counts by 3 (EN + ES + PT)
         fewer_games = self.live_games[:-1]
         rendered_fewer = build_geo_surfaces.render_llms_full_txt(fewer_games, root_dir=ROOT_DIR)
         self.assertIn(
-            f"{expected_total_urls - 2} canonical EN/ES URLs: {expected_core_urls - 2} core pages + {expected_dated_urls} rolling dated answer archives",
+            f"{expected_total_urls - 3} canonical EN/ES URLs: {expected_core_urls - 3} core pages + {expected_dated_urls} rolling dated answer archives",
             rendered_fewer,
         )
 
@@ -3006,7 +3007,7 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
                 txt = f.read()
             lower = txt.lower()
             self.assertIn(
-                "1,200", txt, f"{rel} missing 1,200 max daily points for Global Leaderboard"
+                "1,300", txt, f"{rel} missing 1,300 max daily points for Global Leaderboard"
             )
             self.assertIn("leaderboard", lower, f"{rel} missing Global Leaderboard copy")
             self.assertIn(
@@ -3020,7 +3021,7 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
                 txt = f.read()
             lower = txt.lower()
             self.assertIn(
-                "1.200", txt, f"{rel} missing 1.200 max daily points for Clasificación Global"
+                "1.300", txt, f"{rel} missing 1.300 max daily points for Clasificación Global"
             )
             self.assertIn("clasificación global", lower, f"{rel} missing Clasificación Global copy")
             self.assertIn(
@@ -3309,8 +3310,8 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
 
         # 4. pt/about.html 12-mode count and all 12 /pt/games/*.html links
         pt_about_html = open(os.path.join(ROOT_DIR, "pt", "about.html"), encoding="utf-8").read()
-        self.assertIn("12 modos diários em português", pt_about_html)
-        self.assertIn("Os 12 modos diários disponíveis em português são:", pt_about_html)
+        self.assertIn("13 modos diários em português", pt_about_html)
+        self.assertIn("Os 13 modos diários disponíveis em português são:", pt_about_html)
         self.assertNotIn("6 modos já localizados", pt_about_html)
         self.assertNotIn("Os 6 modos diários", pt_about_html)
         for g in live_games:
@@ -3402,7 +3403,7 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
                 game_pages.append(rel)
                 _assert_page_image_parity(rel, "VideoGame")
         self.assertEqual(
-            len(game_pages), 36, f"Expected 36 daily game pages, checked {len(game_pages)}"
+            len(game_pages), 39, f"Expected 39 daily game pages, checked {len(game_pages)}"
         )
 
         # 2. All 36 EN and ES editorial guide pages
@@ -3479,7 +3480,7 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
         # 1. Generator output for EN, ES, PT
         games = build_geo_surfaces.load_games_registry(os.path.join(ROOT_DIR, "games.json"))
         live_games = [g for g in games if g.get("status", "live") == "live"]
-        self.assertEqual(len(live_games), 12)
+        self.assertEqual(len(live_games), 13)
         for lang in ("en", "es", "pt"):
             rendered = build_geo_surfaces.render_game_quick_facts_table(live_games[0], lang=lang)
             self.assertIn(
@@ -3500,8 +3501,8 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
         )
         self.assertEqual(
             len(template_files),
-            12,
-            f"Expected 12 game templates, found {len(template_files)}",
+            13,
+            f"Expected 13 game templates, found {len(template_files)}",
         )
         for tpl_path in template_files:
             html = open(tpl_path, encoding="utf-8").read()
@@ -3526,8 +3527,8 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
             )
             self.assertEqual(
                 len(html_files),
-                96,
-                f"Expected 96 game pages in {rel_dir}, found {len(html_files)}",
+                104,
+                f"Expected 104 game pages in {rel_dir}, found {len(html_files)}",
             )
             for page_path in html_files:
                 html = open(page_path, encoding="utf-8").read()
@@ -3543,8 +3544,8 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
                 game_page_count += 1
         self.assertEqual(
             game_page_count,
-            288,
-            f"Expected 288 EN/ES/PT canonical and archive game pages, checked {game_page_count}",
+            312,
+            f"Expected 312 EN/ES/PT canonical and archive game pages, checked {game_page_count}",
         )
 
     def test_homepage_scroll_regions_and_static_ci_guardrail(self):
