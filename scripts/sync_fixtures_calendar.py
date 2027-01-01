@@ -17,8 +17,10 @@ import os
 import sys
 import json
 import argparse
+import concurrent.futures
 import datetime
 import email.utils
+import threading
 import urllib.request
 import urllib.error
 
@@ -370,6 +372,8 @@ DEFAULT_CACHE_TTL_HOURS = 168.0  # 7 days
 API_MAX_RETRIES = 3
 API_BASE_BACKOFF_SECONDS = 5.0
 API_MAX_RETRY_WAIT_SECONDS = 30.0
+ESPN_FETCH_MAX_WORKERS = 6
+_ESPN_FETCH_SEMAPHORE = threading.Semaphore(ESPN_FETCH_MAX_WORKERS)
 
 _CLUB_CANONICAL_LOOKUP_CACHE = None
 _CANONICAL_CLUB_NAMES_CACHE = None
@@ -2808,19 +2812,28 @@ def _fetch_espn_competition_matches(
     seen_keys = set()
     normalized_matches = []
 
-    for year in years_to_fetch:
+    def _fetch_year(year):
         url = (
             f"https://site.api.espn.com/apis/site/v2/sports/soccer/{slug}/scoreboard"
             f"?dates={year}&limit=1000"
         )
-        payload = _fetch_json_with_retry(
-            url,
-            label=f"{comp} (ESPN {slug} {year})",
-            headers=headers,
-            max_attempts=max_attempts,
-            base_backoff=base_backoff,
-            max_retry_wait=max_retry_wait,
-        )
+        with _ESPN_FETCH_SEMAPHORE:
+            return _fetch_json_with_retry(
+                url,
+                label=f"{comp} (ESPN {slug} {year})",
+                headers=headers,
+                max_attempts=max_attempts,
+                base_backoff=base_backoff,
+                max_retry_wait=max_retry_wait,
+            )
+
+    with concurrent.futures.ThreadPoolExecutor(
+        max_workers=max(1, min(len(years_to_fetch), ESPN_FETCH_MAX_WORKERS))
+    ) as executor:
+        year_futures = [(year, executor.submit(_fetch_year, year)) for year in years_to_fetch]
+        year_payloads = [(year, future.result()) for year, future in year_futures]
+
+    for year, payload in year_payloads:
         if not isinstance(payload, dict):
             if year >= season_start_year + 2:
                 # Far-future next-season calendar year may not be published yet on ESPN
@@ -2917,15 +2930,30 @@ def sync_football_data_api(
         updated_entries = {}
         failed_comps = []
 
-        for comp in stale_comps:
-            data = None
-            source = None
-            if token and comp not in ESPN_ONLY_COMPETITIONS:
+        fd_comps = [c for c in stale_comps if token and c not in ESPN_ONLY_COMPETITIONS]
+        espn_direct_comps = [
+            c for c in stale_comps if not (token and c not in ESPN_ONLY_COMPETITIONS)
+        ]
+
+        primary_results = {}
+        espn_futures = {}
+        with concurrent.futures.ThreadPoolExecutor(
+            max_workers=ESPN_FETCH_MAX_WORKERS
+        ) as espn_executor:
+            for comp in espn_direct_comps:
+                if comp in ESPN_ONLY_COMPETITIONS:
+                    print(f"Fetching {comp} directly from free zero-key ESPN Soccer feed...")
+                else:
+                    print(f"Fetching {comp} from free zero-key ESPN Soccer fallback...")
+                espn_futures[comp] = espn_executor.submit(
+                    _fetch_espn_competition_matches, comp, now_utc=now_utc
+                )
+
+            for idx, comp in enumerate(fd_comps):
                 print(f"Fetching {comp} from Football-Data API (rate limit safety: 6.5s delay)...")
                 primary_data = _fetch_competition_matches(comp, headers)
                 if _has_non_empty_matches(primary_data):
-                    data = primary_data
-                    source = "football-data.org"
+                    primary_results[comp] = (primary_data, "football-data.org")
                 else:
                     if isinstance(primary_data, dict):
                         print(
@@ -2936,14 +2964,22 @@ def sync_football_data_api(
                         print(
                             f"  ⚠️ {comp} primary fetch failed; trying free zero-key ESPN fallback..."
                         )
-                time.sleep(6.5)  # respect 10 calls/min rate limit
-
-            if not _has_non_empty_matches(data):
-                if comp in ESPN_ONLY_COMPETITIONS:
-                    print(f"Fetching {comp} directly from free zero-key ESPN Soccer feed...")
-                else:
                     print(f"Fetching {comp} from free zero-key ESPN Soccer fallback...")
-                fallback_data = _fetch_espn_competition_matches(comp, now_utc=now_utc)
+                    espn_futures[comp] = espn_executor.submit(
+                        _fetch_espn_competition_matches, comp, now_utc=now_utc
+                    )
+                if idx < len(fd_comps) - 1:
+                    time.sleep(6.5)  # respect 10 calls/min rate limit
+
+            espn_results = {comp: future.result() for comp, future in espn_futures.items()}
+
+        for comp in stale_comps:
+            data = None
+            source = None
+            if comp in primary_results:
+                data, source = primary_results[comp]
+            elif comp in espn_results:
+                fallback_data = espn_results[comp]
                 if _has_non_empty_matches(fallback_data):
                     data = fallback_data
                     source = fallback_data.get("source") or "espn"

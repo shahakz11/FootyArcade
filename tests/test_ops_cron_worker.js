@@ -19,6 +19,7 @@ async function runTests() {
     dispatchGitHubWorkflow,
     runSyntheticProbes,
     runScheduledTick,
+    resetOpsCronInMemoryState,
     default: worker,
   } = mod;
 
@@ -155,7 +156,7 @@ async function runTests() {
     assert.strictEqual(okReport.criticalOk, true);
     assert.strictEqual(okReport.probes.length, 4);
 
-    // Non-critical push_health failure leaves criticalOk = true, ok = false
+    // Critical push_health failure marks criticalOk = false and ok = false
     const partialReport = await runSyntheticProbes(env, async (url) => {
       if (url.includes('/api/push/health')) return new Response('DNS error', { status: 502 });
       if (url.endsWith('/')) return new Response('<html>ok</html>', { status: 200 });
@@ -163,7 +164,10 @@ async function runTests() {
       return new Response('{"status":"ok"}', { status: 200 });
     });
     assert.strictEqual(partialReport.ok, false);
-    assert.strictEqual(partialReport.criticalOk, true);
+    assert.strictEqual(partialReport.criticalOk, false);
+    const pushProbe = partialReport.probes.find((p) => p.name === 'push_health');
+    assert.strictEqual(pushProbe.critical, true);
+    assert.strictEqual(pushProbe.ok, false);
 
     // Critical gas_health failure marks criticalOk = false
     const badGasReport = await runSyntheticProbes(env, async (url) => {
@@ -278,6 +282,311 @@ async function runTests() {
     });
     assert.strictEqual(summaryUnauth.status, 401);
     console.log('  ✓ /api/obs/csp, /api/obs/rum, and /api/obs/summary guards verified');
+  }
+
+  // 7. Throttled ops_watchdog.yml alert dispatch on probe & dispatch failures + healthy tick log gating
+  {
+    resetOpsCronInMemoryState();
+    const origLog = console.log;
+    const origError = console.error;
+    let logCalls = [];
+    let errorCalls = [];
+    console.log = (...args) => logCalls.push(args.join(' '));
+    console.error = (...args) => errorCalls.push(args.join(' '));
+    try {
+      // Healthy tick suppresses routine console.log unless LOG_HEALTHY_TICKS=true
+      const healthyEnv = {
+        GITHUB_DISPATCH_TOKEN: 'tok',
+        SITE_URL: 'https://playmaker.best',
+        PUSH_HEALTH_URL: '',
+        GAS_HEALTH_URL: '',
+      };
+      const okFetch = async (url) => {
+        if (url.endsWith('/games.json')) return new Response('[{"id":"a"}]', { status: 200 });
+        return new Response('<html>ok</html>', { status: 200 });
+      };
+      await runScheduledTick(new Date(Date.UTC(2026, 11, 31, 10, 15, 0)), healthyEnv, okFetch);
+      assert.strictEqual(
+        logCalls.length,
+        0,
+        'Expected healthy tick console.log to be suppressed by default'
+      );
+
+      await runScheduledTick(
+        new Date(Date.UTC(2026, 11, 31, 10, 15, 0)),
+        { ...healthyEnv, LOG_HEALTHY_TICKS: 'true' },
+        okFetch
+      );
+      assert.strictEqual(
+        logCalls.length,
+        1,
+        'Expected healthy tick console.log when LOG_HEALTHY_TICKS=true'
+      );
+
+      // Probe failure (push_health 502) dispatches ops_watchdog.yml once and throttles within cooldown
+      const dispatchedUrls = [];
+      const pushFailEnv = {
+        GITHUB_DISPATCH_TOKEN: 'ghp_alert_tok',
+        GITHUB_OWNER: 'shahakz11',
+        GITHUB_REPO: 'FootyArcade',
+        SITE_URL: 'https://playmaker.best',
+        PUSH_HEALTH_URL: 'https://push.playmaker.best/api/push/health',
+        GAS_HEALTH_URL: '',
+        ALERT_DISPATCH_ENABLED: 'true',
+      };
+      const pushFailFetch = async (url) => {
+        if (url.includes('api.github.com')) {
+          dispatchedUrls.push(url);
+          return new Response(null, { status: 204 });
+        }
+        if (url.includes('/api/push/health')) return new Response('Bad Gateway', { status: 502 });
+        if (url.endsWith('/games.json')) return new Response('[{"id":"a"}]', { status: 200 });
+        return new Response('<html>ok</html>', { status: 200 });
+      };
+
+      const t0 = new Date(Date.UTC(2026, 11, 31, 10, 15, 0));
+      const firstFail = await runScheduledTick(t0, pushFailEnv, pushFailFetch);
+      assert.strictEqual(firstFail.criticalProbesOk, false);
+      assert.strictEqual(firstFail.alert.dispatched, true);
+      assert.strictEqual(firstFail.alert.throttled, false);
+      assert.strictEqual(firstFail.alert.signature, 'probes:push_health');
+      assert.strictEqual(dispatchedUrls.length, 1);
+      assert(dispatchedUrls[0].endsWith('/workflows/ops_watchdog.yml/dispatches'));
+
+      // 30 minutes later: same failure signature is throttled
+      const t30 = new Date(Date.UTC(2026, 11, 31, 10, 45, 0));
+      const secondFail = await runScheduledTick(t30, pushFailEnv, pushFailFetch);
+      assert.strictEqual(secondFail.alert.dispatched, false);
+      assert.strictEqual(secondFail.alert.throttled, true);
+      assert.strictEqual(dispatchedUrls.length, 1);
+
+      // 65 minutes later: cooldown expired, dispatches again
+      const t65 = new Date(Date.UTC(2026, 11, 31, 11, 20, 0));
+      const thirdFail = await runScheduledTick(t65, pushFailEnv, pushFailFetch);
+      assert.strictEqual(thirdFail.alert.dispatched, true);
+      assert.strictEqual(thirdFail.alert.throttled, false);
+      assert.strictEqual(dispatchedUrls.length, 2);
+
+      // ALERT_DISPATCH_ENABLED=false suppresses alert dispatch
+      resetOpsCronInMemoryState();
+      const disabledFail = await runScheduledTick(
+        t0,
+        { ...pushFailEnv, ALERT_DISPATCH_ENABLED: 'false' },
+        pushFailFetch
+      );
+      assert.strictEqual(disabledFail.alert.enabled, false);
+      assert.strictEqual(disabledFail.alert.dispatched, false);
+      assert.strictEqual(dispatchedUrls.length, 2);
+
+      // Non-skipped dispatch failure triggers ops_watchdog.yml alert
+      resetOpsCronInMemoryState();
+      const dispatchFailUrls = [];
+      const dispatchFailTick = await runScheduledTick(
+        new Date(Date.UTC(2026, 11, 31, 9, 0, 0)),
+        {
+          GITHUB_DISPATCH_TOKEN: 'ghp_alert_tok',
+          SITE_URL: 'https://playmaker.best',
+          PUSH_HEALTH_URL: '',
+          GAS_HEALTH_URL: '',
+          ALERT_DISPATCH_ENABLED: 'true',
+        },
+        async (url) => {
+          if (url.includes('daily_shorts_reels.yml')) {
+            return new Response('Service Unavailable', { status: 503 });
+          }
+          if (url.includes('ops_watchdog.yml')) {
+            dispatchFailUrls.push(url);
+            return new Response(null, { status: 204 });
+          }
+          if (url.endsWith('/games.json')) return new Response('[{"id":"a"}]', { status: 200 });
+          return new Response('<html>ok</html>', { status: 200 });
+        }
+      );
+      assert.strictEqual(dispatchFailTick.criticalProbesOk, true);
+      assert.strictEqual(dispatchFailTick.dispatches[0].ok, false);
+      assert.strictEqual(dispatchFailTick.alert.dispatched, true);
+      assert.strictEqual(
+        dispatchFailTick.alert.signature,
+        'dispatches:morning_this_and_that_short'
+      );
+      assert.strictEqual(dispatchFailUrls.length, 1);
+
+      // Missing GITHUB_DISPATCH_TOKEN or GitHub API failure during alert is caught and logged once without throwing
+      resetOpsCronInMemoryState();
+      errorCalls = [];
+      const missingTokTick = await runScheduledTick(
+        t0,
+        { ...pushFailEnv, GITHUB_DISPATCH_TOKEN: '' },
+        pushFailFetch
+      );
+      assert.strictEqual(missingTokTick.alert.dispatched, false);
+      assert.strictEqual(missingTokTick.alert.skipped, true);
+      assert.strictEqual(missingTokTick.alert.error, 'missing_github_dispatch_token');
+      assert.strictEqual(
+        errorCalls.length,
+        1,
+        'Expected exactly one console.error call on missing token alert failure'
+      );
+
+      resetOpsCronInMemoryState();
+      errorCalls = [];
+      const ghDownTick = await runScheduledTick(t0, pushFailEnv, async (url) => {
+        if (url.includes('api.github.com')) throw new Error('github_network_down');
+        if (url.includes('/api/push/health')) return new Response('Bad Gateway', { status: 502 });
+        if (url.endsWith('/games.json')) return new Response('[{"id":"a"}]', { status: 200 });
+        return new Response('<html>ok</html>', { status: 200 });
+      });
+      assert.strictEqual(ghDownTick.alert.dispatched, false);
+      assert(ghDownTick.alert.error.includes('github_network_down'));
+      assert.strictEqual(
+        errorCalls.length,
+        1,
+        'Expected exactly one console.error call when GitHub API is down'
+      );
+    } finally {
+      console.log = origLog;
+      console.error = origError;
+    }
+    console.log(
+      '  ✓ Throttled ops_watchdog.yml alert dispatch, error fallback, and healthy log gating verified'
+    );
+  }
+
+  // 8. CSP documentUri allowlist filtering and rate limiting on /api/obs/csp and /api/obs/rum
+  {
+    resetOpsCronInMemoryState();
+    const origWarn = console.warn;
+    const origError = console.error;
+    let warnCalls = [];
+    let errorCalls = [];
+    console.warn = (...args) => warnCalls.push(args.join(' '));
+    console.error = (...args) => errorCalls.push(args.join(' '));
+    try {
+      // Third-party documentUri is dropped without logging
+      const thirdPartyCsp = await worker.fetch(
+        new Request('https://ops.example/api/obs/csp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/csp-report', 'CF-Connecting-IP': '198.51.100.1' },
+          body: JSON.stringify({
+            'csp-report': {
+              'document-uri': 'https://evil.example/phish?x=1',
+              'blocked-uri': 'https://evil.example/s.js',
+              'violated-directive': 'script-src',
+            },
+          }),
+        }),
+        {}
+      );
+      assert.strictEqual(thirdPartyCsp.status, 204);
+      assert.strictEqual(
+        warnCalls.length,
+        0,
+        'Expected third-party CSP documentUri to be dropped without console.warn'
+      );
+
+      // Mixed Reporting API batch keeps only allowlisted origin
+      const mixedCsp = await worker.fetch(
+        new Request('https://ops.example/api/obs/csp', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/reports+json',
+            'CF-Connecting-IP': '198.51.100.2',
+          },
+          body: JSON.stringify([
+            {
+              body: {
+                documentURL: 'https://thirdparty.example/page',
+                blockedURL: 'https://x.example/a.js',
+                effectiveDirective: 'script-src',
+              },
+            },
+            {
+              body: {
+                documentURL: 'https://www.playmaker.best/es/games/top_scorers.html?q=1',
+                blockedURL: 'https://blocked.example/b.js',
+                effectiveDirective: 'img-src',
+              },
+            },
+          ]),
+        }),
+        {}
+      );
+      assert.strictEqual(mixedCsp.status, 204);
+      assert.strictEqual(warnCalls.length, 1);
+      const loggedCsp = JSON.parse(warnCalls[0]);
+      assert.strictEqual(loggedCsp.count, 1);
+      assert.strictEqual(
+        loggedCsp.violations[0].documentUri,
+        'https://www.playmaker.best/es/games/top_scorers.html'
+      );
+
+      // Per-IP rate limit on /api/obs/csp returns 429 without logging
+      resetOpsCronInMemoryState();
+      warnCalls = [];
+      const cspRateEnv = {
+        OBS_RATE_LIMIT_PER_IP_PER_MIN: '2',
+        OBS_RATE_LIMIT_GLOBAL_PER_MIN: '10',
+      };
+      const makeCspReq = (ip) =>
+        new Request('https://ops.example/api/obs/csp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/csp-report', 'CF-Connecting-IP': ip },
+          body: JSON.stringify({
+            'csp-report': {
+              'document-uri': 'https://playmaker.best/',
+              'blocked-uri': 'https://evil.example/a.js',
+              'violated-directive': 'script-src',
+            },
+          }),
+        });
+      assert.strictEqual((await worker.fetch(makeCspReq('203.0.113.10'), cspRateEnv)).status, 204);
+      assert.strictEqual((await worker.fetch(makeCspReq('203.0.113.10'), cspRateEnv)).status, 204);
+      const cspLimited = await worker.fetch(makeCspReq('203.0.113.10'), cspRateEnv);
+      assert.strictEqual(cspLimited.status, 429);
+      assert(Number(cspLimited.headers.get('Retry-After')) >= 1);
+      assert.strictEqual(
+        warnCalls.length,
+        2,
+        'Rate-limited CSP request must not call console.warn'
+      );
+
+      // Global rate limit on /api/obs/rum returns 429 across distinct IPs without logging
+      resetOpsCronInMemoryState();
+      errorCalls = [];
+      const rumRateEnv = {
+        OBS_RATE_LIMIT_PER_IP_PER_MIN: '5',
+        OBS_RATE_LIMIT_GLOBAL_PER_MIN: '2',
+      };
+      const makeRumReq = (ip) =>
+        new Request('https://ops.example/api/obs/rum', {
+          method: 'POST',
+          headers: {
+            Origin: 'https://playmaker.best',
+            'Content-Type': 'application/json',
+            'CF-Connecting-IP': ip,
+          },
+          body: JSON.stringify({ message: 'TypeError: fail', path: '/games/top_scorers.html' }),
+        });
+      assert.strictEqual((await worker.fetch(makeRumReq('203.0.113.1'), rumRateEnv)).status, 204);
+      assert.strictEqual((await worker.fetch(makeRumReq('203.0.113.2'), rumRateEnv)).status, 204);
+      const rumLimited = await worker.fetch(makeRumReq('203.0.113.3'), rumRateEnv);
+      assert.strictEqual(rumLimited.status, 429);
+      assert.strictEqual(
+        rumLimited.headers.get('Access-Control-Allow-Origin'),
+        'https://playmaker.best'
+      );
+      assert.strictEqual(
+        errorCalls.length,
+        2,
+        'Rate-limited RUM request must not call console.error'
+      );
+    } finally {
+      console.warn = origWarn;
+      console.error = origError;
+    }
+    console.log(
+      '  ✓ CSP documentUri allowlist and /api/obs/csp + /api/obs/rum rate limits verified'
+    );
   }
 
   console.log('\n✅ All Ops Cron Worker tests passed!');

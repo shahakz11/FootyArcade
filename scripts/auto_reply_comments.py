@@ -30,6 +30,7 @@ import urllib.error
 import datetime
 import tempfile
 import threading
+import concurrent.futures
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE_DIR)
@@ -80,6 +81,7 @@ TIKTOK_BUSINESS_API_BASE_URL = "https://business-api.tiktok.com/open_api/v1.3"
 
 MAX_YOUTUBE_COMMENT_PAGES = 10
 MAX_INSTAGRAM_COMMENT_PAGES = 10
+MAX_INSTAGRAM_COMMENT_FETCH_WORKERS = 5
 MAX_TIKTOK_COMMENT_PAGES = 10
 
 # Active games.json mode coverage registry for comment auto-replies.
@@ -2911,6 +2913,39 @@ def _strip_access_token_param(url):
     )
 
 
+def _fetch_instagram_media_comments(media_id, access_token):
+    """Fetch up to MAX_INSTAGRAM_COMMENT_PAGES of read-only comments for one Instagram post."""
+    comm_query = urllib.parse.urlencode(
+        {
+            "fields": "id,text,username,timestamp,from,replies{id,username,text,from}",
+            "limit": 50,
+        }
+    )
+    next_url = (
+        f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(media_id), safe='')}"
+        f"/comments?{comm_query}"
+    )
+    comments = []
+    pages_fetched = 0
+    fetch_error = None
+    while next_url and pages_fetched < MAX_INSTAGRAM_COMMENT_PAGES:
+        try:
+            comm_req = urllib.request.Request(
+                _strip_access_token_param(next_url),
+                headers={"Authorization": f"Bearer {access_token}"},
+            )
+            with urllib.request.urlopen(comm_req, timeout=10) as comm_resp:
+                payload = json.loads(comm_resp.read().decode("utf-8"))
+            comments.extend(payload.get("data", []))
+            pages_fetched += 1
+            next_url = (payload.get("paging") or {}).get("next")
+        except Exception as e:
+            err_text = str(e).replace(str(access_token), "[REDACTED]")
+            fetch_error = (pages_fetched + 1, err_text)
+            break
+    return comments, fetch_error
+
+
 def resolve_instagram_username(config, access_token, ig_user_id=None):
     """Resolves the connected Instagram username from config or Meta Graph API."""
     for key in ("username", "ig_username", "my_username"):
@@ -3053,45 +3088,20 @@ def run_instagram_auto_replies(dry_run=False, limit=15, my_username=None):
     total_matched = 0
     total_replied = 0
 
+    matched_posts = []
     for m in media_items:
         if m.get("comments_count", 0) <= 0:
             continue
 
         m_id = m["id"]
         caption = m.get("caption", "")
-        comm_query = urllib.parse.urlencode(
-            {
-                "fields": "id,text,username,timestamp,from,replies{id,username,text,from}",
-                "limit": 50,
-            }
-        )
-        comm_url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(m_id), safe='')}/comments?{comm_query}"
-        comments = []
-        next_url = comm_url
-        pages_fetched = 0
-        while next_url and pages_fetched < MAX_INSTAGRAM_COMMENT_PAGES:
-            try:
-                comm_req = urllib.request.Request(
-                    _strip_access_token_param(next_url),
-                    headers={"Authorization": f"Bearer {access_token}"},
-                )
-                with urllib.request.urlopen(comm_req, timeout=10) as comm_resp:
-                    payload = json.loads(comm_resp.read().decode("utf-8"))
-                comments.extend(payload.get("data", []))
-                pages_fetched += 1
-                next_url = (payload.get("paging") or {}).get("next")
-            except Exception as e:
-                print(
-                    f"⚠️ [AUTO-REPLY] Failed to fetch Instagram comments for media {m_id} "
-                    f"(page {pages_fetched + 1}): {e}"
-                )
-                break
-
         pool = extract_pool_from_caption(caption, all_pools)
         if not pool:
             # Guard against fallback to merging all historical players, preventing false-positive replies
+            caption_lines = (caption or "").splitlines()
+            caption_preview = caption_lines[0][:45] if caption_lines else ""
             print(
-                f"⚠️ [AUTO-REPLY] Could not resolve answer pool for post '{(caption or '').splitlines()[0][:45]}'. Skipping reply matching."
+                f"⚠️ [AUTO-REPLY] Could not resolve answer pool for post '{caption_preview}'. Skipping reply matching."
             )
             continue
 
@@ -3101,6 +3111,44 @@ def run_instagram_auto_replies(dry_run=False, limit=15, my_username=None):
             matched_pool = next((p for p in all_pools if p.get("players") == pool), None)
         matched_game_id = matched_pool.get("type") if matched_pool else None
         is_played_with = matched_game_id == "played_with"
+        matched_posts.append(
+            {
+                "media_id": m_id,
+                "caption": caption,
+                "pool": pool,
+                "matched_game_id": matched_game_id,
+                "is_played_with": is_played_with,
+            }
+        )
+
+    if len(matched_posts) == 1:
+        fetched_results = [
+            _fetch_instagram_media_comments(matched_posts[0]["media_id"], access_token)
+        ]
+    elif matched_posts:
+        max_workers = min(MAX_INSTAGRAM_COMMENT_FETCH_WORKERS, len(matched_posts))
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
+            futures = [
+                executor.submit(_fetch_instagram_media_comments, post["media_id"], access_token)
+                for post in matched_posts
+            ]
+            fetched_results = [future.result() for future in futures]
+    else:
+        fetched_results = []
+
+    for post, (comments, fetch_error) in zip(matched_posts, fetched_results):
+        m_id = post["media_id"]
+        caption = post["caption"]
+        pool = post["pool"]
+        matched_game_id = post["matched_game_id"]
+        is_played_with = post["is_played_with"]
+
+        if fetch_error is not None:
+            failed_page, err_text = fetch_error
+            print(
+                f"⚠️ [AUTO-REPLY] Failed to fetch Instagram comments for media {m_id} "
+                f"(page {failed_page}): {err_text}"
+            )
 
         for c in comments:
             total_checked += 1

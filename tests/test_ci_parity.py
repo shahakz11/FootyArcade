@@ -2093,9 +2093,10 @@ class TestCiParity(unittest.TestCase):
             )
         self.assertIn("contents: read", ci_text)
         self.assertIn(
-            "cancel-in-progress: ${{ github.event_name == 'pull_request' }}",
+            "cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}",
             ci_text,
         )
+        self.assertIn("github.run_id", ci_text)
         self.assertNotIn("paths:", ci_text)
         self.assertNotIn("paths-ignore:", ci_text)
         self.assertIn("npm run test:js", ci_text)
@@ -5577,6 +5578,97 @@ updates:
                 expected,
                 agents_text,
                 f"AGENTS.md must document {expected!r} for the unified release gate",
+            )
+
+    def test_split_predeploy_and_serialized_production_deploy_concurrency(self):
+        deploy_text = DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8")
+        ci_text = CI_WORKFLOW_PATH.read_text(encoding="utf-8")
+        lint_text = LINT_WORKFLOW_PATH.read_text(encoding="utf-8")
+        agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+
+        # 1. deploy.yml top-level concurrency cancels pull_request only and isolates push/workflow_dispatch by run_id
+        top_level_block = deploy_text.split("\njobs:\n", 1)[0]
+        self.assertRegex(
+            top_level_block,
+            r"(?ms)^concurrency:\n"
+            r"  group: \$\{\{ github\.workflow \}\}-\$\{\{ github\.event_name == 'pull_request' && format\('pr-\{0\}', github\.head_ref\) \|\| format\('run-\{0\}', github\.run_id\) \}\}\n"
+            r"  cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}$",
+            "deploy.yml top-level concurrency must restrict cancel-in-progress strictly to pull_request and isolate non-PR runs by run_id",
+        )
+
+        deploy_blocks = _parse_workflow_job_blocks(deploy_text)
+
+        # 2. Pre-deploy verification jobs each declare a distinct job-level group cancelling push while isolating workflow_dispatch via run_id
+        predeploy_expected = {
+            "detect_changes": "deploy-pre-detect-changes-",
+            "compile_and_stage": "deploy-pre-compile-and-stage-",
+            "attest_site": "deploy-pre-attest-site-",
+            "verify_daily_puzzles": "deploy-pre-verify-daily-puzzles-",
+            "verify_puzzle_integrity": "deploy-pre-verify-puzzle-integrity-",
+        }
+        seen_predeploy_prefixes: set[str] = set()
+        for job_id, prefix in predeploy_expected.items():
+            block = deploy_blocks[job_id]
+            expected_group = (
+                f"group: {prefix}"
+                "${{ github.event_name == 'push' && github.ref || format('run-{0}', github.run_id) }}"
+            )
+            self.assertIn(
+                expected_group,
+                block,
+                f"deploy.yml job {job_id!r} must declare distinct pre-deploy concurrency group {expected_group!r}",
+            )
+            self.assertIn(
+                "cancel-in-progress: ${{ github.event_name == 'push' }}",
+                block,
+                f"deploy.yml job {job_id!r} must cancel superseded push runs only",
+            )
+            seen_predeploy_prefixes.add(prefix)
+        self.assertEqual(len(seen_predeploy_prefixes), len(predeploy_expected))
+
+        # 3. All four production publishing jobs declare non-cancelling job-level concurrency
+        prod_expected = {
+            "deploy_gas": "deploy-prod-gas-${{ github.ref }}",
+            "deploy_gas_outreach": "deploy-prod-outreach-${{ github.ref }}",
+            "reconcile_outreach_sheets": "deploy-prod-outreach-${{ github.ref }}",
+            "deploy": "deploy-prod-hosting-${{ github.ref }}",
+        }
+        for job_id, expected_group in prod_expected.items():
+            block = deploy_blocks[job_id]
+            self.assertRegex(
+                block,
+                rf"(?ms)^    concurrency:\n"
+                rf"      group: {re.escape(expected_group)}\n"
+                rf"      cancel-in-progress: false$",
+                f"deploy.yml production job {job_id!r} must serialize with group {expected_group!r} and cancel-in-progress: false",
+            )
+
+        # 4. Reusable workflows ci.yml and lint.yml keep workflow-specific prefixes, cancel PR/push, and isolate workflow_dispatch via run_id
+        for wf_name, prefix, wf_text in (
+            ("ci.yml", "ci-", ci_text),
+            ("lint.yml", "lint-", lint_text),
+        ):
+            wf_top = wf_text.split("\njobs:\n", 1)[0]
+            self.assertRegex(
+                wf_top,
+                rf"(?ms)^concurrency:\n"
+                rf"  group: {re.escape(prefix)}\$\{{\{{ github\.event_name == 'pull_request' && format\('pr-\{{0\}}', github\.head_ref\) \|\| \(github\.event_name == 'push' && github\.ref \|\| format\('run-\{{0\}}', github\.run_id\)\) \}}\}}\n"
+                rf"  cancel-in-progress: \$\{{\{{ github\.event_name == 'pull_request' \|\| github\.event_name == 'push' \}}\}}$",
+                f".github/workflows/{wf_name} must keep prefix {prefix!r}, cancel pull_request/push, and isolate workflow_dispatch via github.run_id",
+            )
+
+        # 5. AGENTS.md documents the split concurrency model and freshness guard
+        for token in (
+            "deploy-prod-gas-",
+            "deploy-prod-outreach-",
+            "deploy-prod-hosting-",
+            "scripts/check_deploy_freshness.py",
+            "github.run_id",
+        ):
+            self.assertIn(
+                token,
+                agents_text,
+                f"AGENTS.md must document {token!r} for split pre-deploy and production deploy concurrency",
             )
 
     def test_deploy_workflow_gates_gas_deploys_behind_all_verification_jobs(self):

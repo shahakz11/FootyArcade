@@ -14,6 +14,50 @@ const GITHUB_API_BASE = 'https://api.github.com';
 const DISPATCH_TIMEOUT_MS = 12000;
 const PROBE_TIMEOUT_MS = 10000;
 const MAX_PROBE_BODY_CHARS = 4096;
+const ALERT_WATCHDOG_WORKFLOW = 'ops_watchdog.yml';
+const DEFAULT_ALERT_COOLDOWN_SECONDS = 3600;
+const DEFAULT_OBS_RATE_LIMIT_PER_IP_PER_MIN = 20;
+const DEFAULT_OBS_RATE_LIMIT_GLOBAL_PER_MIN = 120;
+const MAX_IN_MEMORY_COOLDOWN_ENTRIES = 256;
+const MAX_IN_MEMORY_RATE_LIMIT_ENTRIES = 2048;
+
+const alertCooldownStore = new Map();
+const obsRateLimitStore = new Map();
+
+export function resetOpsCronInMemoryState() {
+  alertCooldownStore.clear();
+  obsRateLimitStore.clear();
+}
+
+function parsePositiveInt(value, defaultValue) {
+  if (value === undefined || value === null || value === '') return defaultValue;
+  const parsed = Number.parseInt(String(value).trim(), 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : defaultValue;
+}
+
+function getDefaultCache() {
+  try {
+    if (typeof caches !== 'undefined' && caches && caches.default) {
+      return caches.default;
+    }
+  } catch {
+    // ignore environments where caches is unavailable
+  }
+  return null;
+}
+
+function pruneBoundedMap(store, maxEntries, nowMs) {
+  for (const [key, entry] of store.entries()) {
+    if (!entry || entry.expiresAt <= nowMs) {
+      store.delete(key);
+    }
+  }
+  while (store.size >= maxEntries) {
+    const oldestKey = store.keys().next().value;
+    if (oldestKey === undefined) break;
+    store.delete(oldestKey);
+  }
+}
 
 /**
  * Canonical schedule table mirroring JOB_SPECS in scripts/setup_cronjob_org.py.
@@ -335,7 +379,7 @@ export async function runSyntheticProbes(env, fetchImpl = fetch) {
     specs.push({
       name: 'push_health',
       url: pushHealthUrl,
-      critical: false,
+      critical: true,
       expectJson: true,
       maxChars: 2048,
       validateJson: (parsed) => Boolean(parsed && parsed.ok === true),
@@ -390,14 +434,144 @@ async function constantTimeBearerMatch(authHeader, expectedSecret) {
   return diff === 0;
 }
 
-function jsonResponse(body, status = 200) {
+function jsonResponse(body, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
+      ...extraHeaders,
     },
   });
+}
+
+function buildAlertFailureSignature(probeReport, dispatches) {
+  const failingCriticalProbes = (probeReport?.probes || [])
+    .filter((p) => p && !p.ok && p.critical)
+    .map((p) => p.name)
+    .sort();
+  const failingDispatches = (dispatches || [])
+    .filter((d) => d && !d.ok && !d.skipped)
+    .map((d) => d.id || d.workflow)
+    .sort();
+  const parts = [];
+  if (failingCriticalProbes.length > 0) {
+    parts.push(`probes:${failingCriticalProbes.join(',')}`);
+  }
+  if (failingDispatches.length > 0) {
+    parts.push(`dispatches:${failingDispatches.join(',')}`);
+  }
+  return parts.join('|') || 'unknown_failure';
+}
+
+async function isAlertInCooldown(signature, nowMs) {
+  const memEntry = alertCooldownStore.get(signature);
+  if (memEntry) {
+    if (memEntry.expiresAt > nowMs) return true;
+    alertCooldownStore.delete(signature);
+  }
+  const cache = getDefaultCache();
+  if (!cache) return false;
+  const cacheKey = `https://ops-cron.internal/alert-cooldown/${encodeURIComponent(signature)}`;
+  try {
+    const cached = await cache.match(cacheKey);
+    if (!cached) return false;
+    const cachedExpiresAt = Number(await cached.text());
+    if (Number.isFinite(cachedExpiresAt) && cachedExpiresAt > nowMs) {
+      pruneBoundedMap(alertCooldownStore, MAX_IN_MEMORY_COOLDOWN_ENTRIES, nowMs);
+      alertCooldownStore.set(signature, { expiresAt: cachedExpiresAt });
+      return true;
+    }
+  } catch {
+    // fall back to in-memory store on cache read errors
+  }
+  return false;
+}
+
+async function recordAlertCooldown(signature, cooldownSeconds, nowMs) {
+  const expiresAt = nowMs + cooldownSeconds * 1000;
+  pruneBoundedMap(alertCooldownStore, MAX_IN_MEMORY_COOLDOWN_ENTRIES, nowMs);
+  alertCooldownStore.set(signature, { expiresAt });
+  const cache = getDefaultCache();
+  if (!cache) return;
+  const cacheKey = `https://ops-cron.internal/alert-cooldown/${encodeURIComponent(signature)}`;
+  try {
+    await cache.put(
+      cacheKey,
+      new Response(String(expiresAt), {
+        headers: { 'Cache-Control': `public, max-age=${cooldownSeconds}` },
+      })
+    );
+  } catch {
+    // ignore cache write errors; in-memory fallback is already populated
+  }
+}
+
+async function maybeDispatchWatchdogAlert(signature, nowMs, env, fetchImpl) {
+  if (!isFlagEnabled(env?.ALERT_DISPATCH_ENABLED, true)) {
+    return {
+      enabled: false,
+      signature,
+      dispatched: false,
+      throttled: false,
+      workflow: ALERT_WATCHDOG_WORKFLOW,
+    };
+  }
+
+  const cooldownSeconds = parsePositiveInt(
+    env?.ALERT_COOLDOWN_SECONDS,
+    DEFAULT_ALERT_COOLDOWN_SECONDS
+  );
+  if (await isAlertInCooldown(signature, nowMs)) {
+    return {
+      enabled: true,
+      signature,
+      dispatched: false,
+      throttled: true,
+      workflow: ALERT_WATCHDOG_WORKFLOW,
+    };
+  }
+
+  const alertJob = {
+    id: 'ops_watchdog_alert',
+    workflow: ALERT_WATCHDOG_WORKFLOW,
+    body: { ref: 'main' },
+  };
+
+  try {
+    const res = await dispatchGitHubWorkflow(alertJob, env, fetchImpl);
+    if (res.ok) {
+      await recordAlertCooldown(signature, cooldownSeconds, nowMs);
+      return {
+        enabled: true,
+        signature,
+        dispatched: true,
+        throttled: false,
+        workflow: ALERT_WATCHDOG_WORKFLOW,
+        status: res.status,
+      };
+    }
+    return {
+      enabled: true,
+      signature,
+      dispatched: false,
+      throttled: false,
+      skipped: Boolean(res.skipped),
+      workflow: ALERT_WATCHDOG_WORKFLOW,
+      status: res.status,
+      error: res.error || 'alert_dispatch_failed',
+    };
+  } catch (err) {
+    return {
+      enabled: true,
+      signature,
+      dispatched: false,
+      throttled: false,
+      workflow: ALERT_WATCHDOG_WORKFLOW,
+      status: 0,
+      error: String(err?.message || err),
+    };
+  }
 }
 
 export async function runScheduledTick(scheduledDate, env, fetchImpl = fetch) {
@@ -411,6 +585,7 @@ export async function runScheduledTick(scheduledDate, env, fetchImpl = fetch) {
       : Promise.resolve({ ok: true, criticalOk: true, checkedAt: now.toISOString(), probes: [] }),
   ]);
 
+  const hasFailure = !probeReport.criticalOk || dispatches.some((d) => !d.ok && !d.skipped);
   const summary = {
     event: 'ops_cron_tick',
     scheduledAt: now.toISOString(),
@@ -421,9 +596,11 @@ export async function runScheduledTick(scheduledDate, env, fetchImpl = fetch) {
     probes: probeReport.probes,
   };
 
-  if (!probeReport.criticalOk || dispatches.some((d) => !d.ok && !d.skipped)) {
+  if (hasFailure) {
+    const signature = buildAlertFailureSignature(probeReport, dispatches);
+    summary.alert = await maybeDispatchWatchdogAlert(signature, now.getTime(), env, fetchImpl);
     console.error(JSON.stringify(summary));
-  } else {
+  } else if (isFlagEnabled(env?.LOG_HEALTHY_TICKS, false)) {
     console.log(JSON.stringify(summary));
   }
   return summary;
@@ -441,6 +618,108 @@ function getAllowedObsOrigins(env) {
     .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean);
   return parsed.length > 0 ? parsed : DEFAULT_ALLOWED_OBS_ORIGINS;
+}
+
+function isAllowedObsUrl(rawUrl, allowedOrigins) {
+  const s = String(rawUrl || '').trim();
+  if (!s) return false;
+  try {
+    const parsed = new URL(s);
+    return allowedOrigins.includes(parsed.origin);
+  } catch {
+    return false;
+  }
+}
+
+function getClientIp(request) {
+  const cfIp = String(request.headers.get('CF-Connecting-IP') || '').trim();
+  if (cfIp) return cfIp.slice(0, 64);
+  const forwarded = String(request.headers.get('X-Forwarded-For') || '')
+    .split(',')[0]
+    .trim();
+  return forwarded ? forwarded.slice(0, 64) : 'unknown';
+}
+
+async function readRateLimitCount(key, nowMs) {
+  let count = 0;
+  const memEntry = obsRateLimitStore.get(key);
+  if (memEntry) {
+    if (memEntry.expiresAt > nowMs) {
+      count = memEntry.count;
+    } else {
+      obsRateLimitStore.delete(key);
+    }
+  }
+  const cache = getDefaultCache();
+  if (!cache) return count;
+  const cacheKey = `https://ops-cron.internal/rate-limit/${encodeURIComponent(key)}`;
+  try {
+    const cached = await cache.match(cacheKey);
+    if (cached) {
+      const cachedCount = Number.parseInt(await cached.text(), 10);
+      if (Number.isFinite(cachedCount) && cachedCount > count) {
+        count = cachedCount;
+      }
+    }
+  } catch {
+    // fall back to in-memory count on cache read errors
+  }
+  return count;
+}
+
+async function writeRateLimitCount(key, nextCount, expiresAt, nowMs) {
+  pruneBoundedMap(obsRateLimitStore, MAX_IN_MEMORY_RATE_LIMIT_ENTRIES, nowMs);
+  obsRateLimitStore.set(key, { count: nextCount, expiresAt });
+  const cache = getDefaultCache();
+  if (!cache) return;
+  const ttlSeconds = Math.max(1, Math.ceil((expiresAt - nowMs) / 1000) + 5);
+  const cacheKey = `https://ops-cron.internal/rate-limit/${encodeURIComponent(key)}`;
+  try {
+    await cache.put(
+      cacheKey,
+      new Response(String(nextCount), {
+        headers: { 'Cache-Control': `public, max-age=${ttlSeconds}` },
+      })
+    );
+  } catch {
+    // ignore cache write errors; in-memory fallback is already updated
+  }
+}
+
+async function checkObsRateLimit(endpoint, request, env, nowMs = Date.now()) {
+  const perIpLimit = parsePositiveInt(
+    env?.OBS_RATE_LIMIT_PER_IP_PER_MIN,
+    DEFAULT_OBS_RATE_LIMIT_PER_IP_PER_MIN
+  );
+  const globalLimit = parsePositiveInt(
+    env?.OBS_RATE_LIMIT_GLOBAL_PER_MIN,
+    DEFAULT_OBS_RATE_LIMIT_GLOBAL_PER_MIN
+  );
+  const minuteBucket = Math.floor(nowMs / 60000);
+  const windowExpiresAt = (minuteBucket + 1) * 60000;
+  const retryAfterSeconds = Math.max(1, Math.ceil((windowExpiresAt - nowMs) / 1000));
+
+  const ip = getClientIp(request);
+  const ipKey = `ip:${endpoint}:${ip}:${minuteBucket}`;
+  const globalKey = `global:${endpoint}:${minuteBucket}`;
+
+  const [ipCount, globalCount] = await Promise.all([
+    readRateLimitCount(ipKey, nowMs),
+    readRateLimitCount(globalKey, nowMs),
+  ]);
+
+  if (ipCount >= perIpLimit) {
+    return { allowed: false, scope: 'ip', retryAfterSeconds };
+  }
+  if (globalCount >= globalLimit) {
+    return { allowed: false, scope: 'global', retryAfterSeconds };
+  }
+
+  await Promise.all([
+    writeRateLimitCount(ipKey, ipCount + 1, windowExpiresAt, nowMs),
+    writeRateLimitCount(globalKey, globalCount + 1, windowExpiresAt, nowMs),
+  ]);
+  return { allowed: true, scope: null, retryAfterSeconds: 0 };
 }
 
 function stripUrlQueryAndHash(rawUrl) {
@@ -555,9 +834,9 @@ export default {
     }
 
     if (url.pathname === '/api/obs/csp') {
+      const allowed = getAllowedObsOrigins(env);
       if (request.method === 'OPTIONS') {
         const origin = String(request.headers.get('Origin') || '').trim();
-        const allowed = getAllowedObsOrigins(env);
         if (origin && allowed.includes(origin)) {
           return new Response(null, { status: 204, headers: buildCorsHeaders(origin) });
         }
@@ -565,6 +844,12 @@ export default {
       }
       if (request.method !== 'POST') {
         return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405);
+      }
+      const rateLimit = await checkObsRateLimit('csp', request, env);
+      if (!rateLimit.allowed) {
+        return jsonResponse({ ok: false, error: 'rate_limited', scope: rateLimit.scope }, 429, {
+          'Retry-After': String(rateLimit.retryAfterSeconds),
+        });
       }
       const { tooLarge, text } = await readBoundedRequestBody(request, MAX_CSP_REPORT_BYTES);
       if (tooLarge) {
@@ -576,7 +861,9 @@ export default {
       } catch {
         return jsonResponse({ ok: false, error: 'invalid_json' }, 400);
       }
-      const violations = normalizeCspReportPayload(parsed);
+      const violations = normalizeCspReportPayload(parsed).filter((violation) =>
+        isAllowedObsUrl(violation.documentUri, allowed)
+      );
       if (violations.length > 0) {
         console.warn(
           JSON.stringify({
@@ -604,6 +891,13 @@ export default {
       }
       if (!originAllowed) {
         return jsonResponse({ ok: false, error: 'forbidden_origin' }, 403);
+      }
+      const rateLimit = await checkObsRateLimit('rum', request, env);
+      if (!rateLimit.allowed) {
+        return jsonResponse({ ok: false, error: 'rate_limited', scope: rateLimit.scope }, 429, {
+          ...buildCorsHeaders(origin),
+          'Retry-After': String(rateLimit.retryAfterSeconds),
+        });
       }
       const { tooLarge, text } = await readBoundedRequestBody(request, MAX_RUM_REPORT_BYTES);
       if (tooLarge) {
