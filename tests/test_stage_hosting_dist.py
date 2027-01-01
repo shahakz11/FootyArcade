@@ -67,6 +67,7 @@ def _build_synthetic_staged_dist(base_dir: Path, *, include_league_pack: bool = 
             "description_es": "Nombra los diez fichajes mas caros del futbol para el reto diario del club o liga.",
             "link": "games/top_transfers.html",
             "link_es": "es/games/top_transfers.html",
+            "link_pt": "pt/games/top_transfers.html",
             "icon": "swap_horiz",
             "accentHex": "#059669",
             "initialLives": 5,
@@ -82,6 +83,7 @@ def _build_synthetic_staged_dist(base_dir: Path, *, include_league_pack: bool = 
             "description_es": "Adivina futbolistas que jugaron en cada club mostrado en el reto diario.",
             "link": "games/club_connect.html",
             "link_es": "es/games/club_connect.html",
+            "link_pt": "pt/games/club_connect.html",
             "icon": "hub",
             "accentHex": "#2563eb",
             "initialLives": 5,
@@ -97,6 +99,7 @@ def _build_synthetic_staged_dist(base_dir: Path, *, include_league_pack: bool = 
             "description_es": "Compara dos leyendas del futbol en goles, partidos o traspasos en cada ronda diaria.",
             "link": "games/more_or_less.html",
             "link_es": "es/games/more_or_less.html",
+            "link_pt": "pt/games/more_or_less.html",
             "icon": "compare_arrows",
             "accentHex": "#d97706",
             "initialLives": 3,
@@ -112,6 +115,7 @@ def _build_synthetic_staged_dist(base_dir: Path, *, include_league_pack: bool = 
             "description_es": "Encuentra un futbolista valido que cumpla todas las pistas evitando al jugador excluido.",
             "link": "games/anyone_but.html",
             "link_es": "es/games/anyone_but.html",
+            "link_pt": "pt/games/anyone_but.html",
             "icon": "block",
             "accentHex": "#dc2626",
             "initialLives": 5,
@@ -310,6 +314,22 @@ def _build_synthetic_staged_dist(base_dir: Path, *, include_league_pack: bool = 
                 ),
                 encoding="utf-8",
             )
+            pt_games_dir = d / "games"
+            pt_games_dir.mkdir(parents=True, exist_ok=True)
+            for entry in games_entries:
+                gid = entry["id"]
+                (pt_games_dir / f"{gid}.html").write_text(
+                    _synthetic_html_page(
+                        "../manifest.json",
+                        "../../assets/apple-touch-icon.png",
+                        head_extra=(
+                            '<link rel="stylesheet" href="../../games/footy-ui.min.css"/>'
+                            '<link rel="modulepreload" href="../../games/chunks/chunk-ui.js"/>'
+                            '<script type="module" src="../../games/footy-ui.min.js"></script>'
+                        ),
+                    ),
+                    encoding="utf-8",
+                )
             (d / "index.html").write_text(
                 _synthetic_html_page(
                     "manifest.json",
@@ -555,6 +575,7 @@ class TestStageHostingDist(unittest.TestCase):
 
             # Remove an active game HTML page declared in games.json
             game_page = dist_dir / "games" / "top_transfers.html"
+            game_page_html = game_page.read_text(encoding="utf-8")
             game_page.unlink()
             errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertTrue(
@@ -563,6 +584,19 @@ class TestStageHostingDist(unittest.TestCase):
                     for err in errors
                 ),
                 f"Expected active game error, got {errors}",
+            )
+            game_page.write_text(game_page_html, encoding="utf-8")
+
+            # Remove a Portuguese active game HTML page declared via link_pt in games.json
+            pt_game_page = dist_dir / "pt" / "games" / "top_transfers.html"
+            pt_game_page.unlink()
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
+            self.assertTrue(
+                any(
+                    "Active game page missing" in err and "pt/games/top_transfers.html" in err
+                    for err in errors
+                ),
+                f"Expected Portuguese active game error, got {errors}",
             )
 
     def test_verify_fails_when_non_web_asset_dir_or_file_staged(self):

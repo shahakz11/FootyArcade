@@ -34,8 +34,16 @@ DEFAULT_OUTPUT_DIR = REPO_ROOT / "assets" / "pwa"
 DEFAULT_METADATA_PATH = REPO_ROOT / "scripts" / "pwa_screenshots.meta.json"
 LOBBY_FINGERPRINT_ELEMENT_IDS: tuple[str, ...] = (
     "lang-switcher",
+    "fa-lobby-hero",
     "fa-daily-progress-strip",
     "fa-lobby-filters",
+    "games-grid",
+)
+LOBBY_FINGERPRINT_ASSET_PATHS: tuple[str, ...] = (
+    "games/footy-lobby-critical.min.css",
+    "games/footy-lobby-deferred.min.css",
+    "games/footy-ui.min.css",
+    "games/footy-lobby.min.js",
 )
 _HTML_VOID_ELEMENTS = frozenset(
     {
@@ -95,6 +103,7 @@ class _LobbyRegionExtractor(HTMLParser):
         self._targets = frozenset(target_ids)
         self._active_id: str | None = None
         self._depth = 0
+        self._noscript_depth = 0
         self.regions: dict[str, list[object]] = {}
 
     @staticmethod
@@ -103,6 +112,13 @@ class _LobbyRegionExtractor(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         tag_lower = tag.lower()
+        if self._noscript_depth > 0:
+            if tag_lower == "noscript":
+                self._noscript_depth += 1
+            return
+        if tag_lower == "noscript":
+            self._noscript_depth = 1
+            return
         attr_map = {k.lower(): v for k, v in attrs}
         elem_id = attr_map.get("id")
         if self._active_id is None and elem_id in self._targets:
@@ -118,6 +134,8 @@ class _LobbyRegionExtractor(HTMLParser):
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         tag_lower = tag.lower()
+        if self._noscript_depth > 0 or tag_lower == "noscript":
+            return
         attr_map = {k.lower(): v for k, v in attrs}
         elem_id = attr_map.get("id")
         started_here = False
@@ -135,6 +153,10 @@ class _LobbyRegionExtractor(HTMLParser):
 
     def handle_endtag(self, tag: str) -> None:
         tag_lower = tag.lower()
+        if self._noscript_depth > 0:
+            if tag_lower == "noscript":
+                self._noscript_depth -= 1
+            return
         if self._active_id is None or tag_lower in _HTML_VOID_ELEMENTS:
             return
         self.regions[self._active_id].append(["end", tag_lower])
@@ -144,7 +166,7 @@ class _LobbyRegionExtractor(HTMLParser):
             self._depth = 0
 
     def handle_data(self, data: str) -> None:
-        if self._active_id is None:
+        if self._active_id is None or self._noscript_depth > 0:
             return
         normalized = " ".join(data.split())
         if normalized:
@@ -203,9 +225,15 @@ def build_screenshot_metadata(
             "sha256": compute_file_sha256(png_path),
         }
 
+    assets = {
+        asset_rel: compute_file_sha256(repo_root / asset_rel)
+        for asset_rel in LOBBY_FINGERPRINT_ASSET_PATHS
+    }
+
     return {
         "version": 1,
         "fingerprint_elements": list(LOBBY_FINGERPRINT_ELEMENT_IDS),
+        "assets": assets,
         "routes": routes,
         "screenshots": screenshots,
     }

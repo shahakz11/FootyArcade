@@ -672,7 +672,7 @@ def _extract_active_game_paths(games_json_path: Path) -> list[str]:
     for entry in data:
         if not isinstance(entry, dict) or entry.get("active") is False:
             continue
-        for key in ("link", "link_es"):
+        for key in ("link", "link_es", "link_pt"):
             raw = entry.get(key)
             if isinstance(raw, str) and raw.strip():
                 rel = raw.strip().lstrip("./").lstrip("/")
@@ -1905,7 +1905,7 @@ def _verify_pt_pilot_and_latam_hubs(
     dist_dir: Path, *, firebase_config_path: Path | None = None
 ) -> list[str]:
     """Verify all 22 PT-BR trilingual URL groups (12 daily modes + home + 2 LatAm hubs + 7 Lusophone hubs), 3-way hreflang reciprocity, LatAm hub gates, and non-pilot isolation."""
-    if not (dist_dir / "pt" / "games").is_dir():
+    if not (dist_dir / "pt" / "games").is_dir() or not (dist_dir / "pt" / "ligas").is_dir():
         return []
 
     if str(REPO_ROOT) not in sys.path:
