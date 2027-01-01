@@ -69,6 +69,7 @@ FootyUI.bootGamePermalink(
     let slotOwners = new Map();
     let guessHistory = [];
     let newlySolvedPlayerId = null;
+    let newlyRevealedHintPlayerId = null;
     const recordTimelineStep = (entry) => {
       if (typeof FootyEngineKit?.appendGuessHistory === 'function') {
         FootyEngineKit.appendGuessHistory(guessHistory, entry);
@@ -404,6 +405,7 @@ FootyUI.bootGamePermalink(
       slotOwners = new Map();
       guessHistory = [];
       newlySolvedPlayerId = null;
+      newlyRevealedHintPlayerId = null;
       gameOver = false;
       lastGameWasSurrender = false;
       if (wrongGuessesCtrl && typeof wrongGuessesCtrl.clear === 'function') {
@@ -793,9 +795,10 @@ FootyUI.bootGamePermalink(
             ? FootyI18n.escapeAttr(rawHintAria)
             : String(rawHintAria).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 
+        const isNewlyRevealedHint = p.player_id === newlyRevealedHintPlayerId;
         const hintContent = isHintRevealed
           ? `
-            <div class="my-0.5 space-y-0.5 animate-slot-flip min-h-[26px] sm:min-h-[30px] flex flex-col justify-center">
+            <div class="my-0.5 space-y-0.5${isNewlyRevealedHint ? ' fa-reveal-slot' : ''} min-h-[26px] sm:min-h-[30px] flex flex-col justify-center">
                 <span class="text-[9px] sm:text-[11px] font-mono text-accent font-bold block fa-wrap-text">
                     ${displayPosition}
                 </span>
@@ -827,7 +830,7 @@ FootyUI.bootGamePermalink(
         card.className = `flex-1 min-w-0 max-w-[130px] rounded-lg sm:rounded-xl p-1 sm:p-2 text-center transition-all flex flex-col justify-between ${
           isFound
             ? isNewlySolved
-              ? 'bg-correct/15 border-2 border-correct/80 slot-revealed-glow animate-slot-flip'
+              ? 'bg-correct/15 border-2 border-correct/80 slot-revealed-glow fa-reveal-slot fa-reveal-glow'
               : 'bg-correct/15 border-2 border-correct/80 slot-revealed-glow'
             : 'bg-surface-container-high border border-white/10'
         }`;
@@ -914,20 +917,28 @@ FootyUI.bootGamePermalink(
         document.activeElement.classList.contains('slot-hint-btn')
           ? document.activeElement
           : null;
-      if (typeof FootyUI !== 'undefined' && typeof FootyUI.preserveFocusOnRemoval === 'function') {
-        FootyUI.preserveFocusOnRemoval(
-          triggerEl,
-          () => {
-            renderPitchBoards();
-          },
-          {
-            container: '#lineup-boards-container',
-            itemSelector: '.slot-hint-btn',
-            fallbackSelectors: ['#guess-input'],
-          }
-        );
-      } else {
-        renderPitchBoards();
+      newlyRevealedHintPlayerId = playerId;
+      try {
+        if (
+          typeof FootyUI !== 'undefined' &&
+          typeof FootyUI.preserveFocusOnRemoval === 'function'
+        ) {
+          FootyUI.preserveFocusOnRemoval(
+            triggerEl,
+            () => {
+              renderPitchBoards();
+            },
+            {
+              container: '#lineup-boards-container',
+              itemSelector: '.slot-hint-btn',
+              fallbackSelectors: ['#guess-input'],
+            }
+          );
+        } else {
+          renderPitchBoards();
+        }
+      } finally {
+        newlyRevealedHintPlayerId = null;
       }
       if (p) {
         const hintLabel = tr('eng_hint_label', 'Hint');
