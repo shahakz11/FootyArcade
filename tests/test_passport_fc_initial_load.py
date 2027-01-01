@@ -42,10 +42,10 @@ class TestPassportFcInitialLoad(unittest.TestCase):
 
         content = render_template_i18n(content, "en")
 
-        # 1. Anchor club hero card header should be neutral placeholder "..."
+        # 1. Anchor club hero card header should be neutral placeholder "..." (non-heading div)
         self.assertRegex(
             content,
-            r'<h3 id="anchor-club-name"[^>]*>\s*\.\.\.\s*</h3>',
+            r'<div id="anchor-club-name"[^>]*>\s*\.\.\.\s*</div>',
             "Anchor club name header must not contain hardcoded club text like BARCELONA.",
         )
 
@@ -104,7 +104,7 @@ class TestPassportFcInitialLoad(unittest.TestCase):
             # Check anchor club header
             self.assertRegex(
                 content,
-                r'<h3 id="anchor-club-name"[^>]*>\s*\.\.\.\s*</h3>',
+                r'<div id="anchor-club-name"[^>]*>\s*\.\.\.\s*</div>',
                 f"File {rel_path} has hardcoded anchor-club-name instead of clean placeholder.",
             )
 
@@ -205,14 +205,18 @@ class TestPassportFcInitialLoad(unittest.TestCase):
         template_path = os.path.join(REPO_ROOT, "templates", "passport_fc_template.html")
         en_games = sorted(glob.glob(os.path.join(REPO_ROOT, "games", "passport_fc*.html")))
         es_games = sorted(glob.glob(os.path.join(REPO_ROOT, "es", "games", "passport_fc*.html")))
+        pt_games = sorted(glob.glob(os.path.join(REPO_ROOT, "pt", "games", "passport_fc*.html")))
         self.assertEqual(
-            len(en_games), 8, f"Expected 8 EN Passport FC pages, found {len(en_games)}"
+            len(en_games), 1, f"Expected 1 EN Passport FC daily shell, found {len(en_games)}"
         )
         self.assertEqual(
-            len(es_games), 8, f"Expected 8 ES Passport FC pages, found {len(es_games)}"
+            len(es_games), 1, f"Expected 1 ES Passport FC daily shell, found {len(es_games)}"
+        )
+        self.assertEqual(
+            len(pt_games), 1, f"Expected 1 PT Passport FC daily shell, found {len(pt_games)}"
         )
 
-        for game_file in [template_path] + en_games + es_games:
+        for game_file in [template_path] + en_games + es_games + pt_games:
             rel_path = os.path.relpath(game_file, REPO_ROOT)
             with open(game_file, encoding="utf-8") as f:
                 self.assertIn(
