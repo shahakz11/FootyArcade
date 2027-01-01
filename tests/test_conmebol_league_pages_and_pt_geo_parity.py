@@ -240,8 +240,20 @@ class TestConmebolLeaguePagesAndPtGeoParity(unittest.TestCase):
         )
 
         # Deterministic idempotency: running generate_all_geo_surfaces produces zero diff on pt/index.html
+        # Preserve the committed homepage dateModified so UTC midnight rollovers do not fail idempotency
+        # or dirty tracked homepages before the next daily build commit.
+        homepage_date_modified = next(
+            (
+                n["dateModified"]
+                for n in nodes
+                if isinstance(n.get("dateModified"), str) and n["dateModified"].strip()
+            ),
+            None,
+        )
         games = build_geo_surfaces.load_games_registry(os.path.join(str(REPO_ROOT), "games.json"))
-        build_geo_surfaces.generate_all_geo_surfaces(games, str(REPO_ROOT))
+        build_geo_surfaces.generate_all_geo_surfaces(
+            games, str(REPO_ROOT), build_date=homepage_date_modified
+        )
         after = pt_home.read_text(encoding="utf-8")
         self.assertEqual(content, after, "pt/index.html must have zero diff on a second GEO build")
 
