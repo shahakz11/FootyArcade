@@ -124,17 +124,6 @@ HISTORICAL_COMPETITION_CLUB_IDS: dict[str, set[int]] = {
     },
 }
 
-HISTORICAL_COMPETITION_CLUB_NAMES: dict[int, str] = {
-    40039: "Abha Club",
-    55544: "Al-Adalah FC",
-    28597: "Al-Batin FC",
-    28848: "Al-Faisaly FC",
-    37372: "Al-Shoulla FC",
-    40079: "Al-Tai FC",
-    6642: "Chivas USA",
-    1145: "Miami Fusion",
-}
-
 # Competitions whose full-history player membership is derived from verified club transfers
 # (appearances.csv only covers European competitions from 2012/13 onward).
 TRANSFER_DERIVED_COMPETITIONS: set[str] = {"SA1", "MLS1", "BRA1", "CLI"}

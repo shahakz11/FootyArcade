@@ -10357,23 +10357,6 @@
     career_flight: { maxScore: 5 },
   };
 
-  const DAILY_LEADERBOARD_GAME_MAX_SCORES = {
-    top_transfers: 10,
-    transfer_destination: 10,
-    top_scorers: 10,
-    club_connect: 5,
-    player_chain: 8,
-    played_with: 5,
-    passport_fc: 6,
-    this_and_that: 12,
-    anyone_but: 60,
-    linem_up: 11,
-    teammates: 10,
-    more_or_less: 10,
-    footy_grid: 9,
-    career_flight: 5,
-  };
-
   const DAILY_LEADERBOARD_CLIENT_CACHE_TTL_MS = 60000;
 
   const _state = {

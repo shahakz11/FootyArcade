@@ -358,7 +358,7 @@ export function cleanupSuspendedBanner(ctx) {
   return true;
 }
 
-export function hideConsentBanner(ctx) {
+function hideConsentBanner(ctx) {
   const el = $id(BANNER_ID);
   const triggerEl = ctx._lastTriggerEl;
   ctx._lastTriggerEl = null;
@@ -398,7 +398,7 @@ export function hideConsentBanner(ctx) {
   }
 }
 
-export const consentUi = {
+const consentUi = {
   showBanner: showConsentBanner,
   hideBanner: hideConsentBanner,
   suspendBanner: suspendConsentBanner,
