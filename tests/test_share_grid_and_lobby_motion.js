@@ -297,8 +297,8 @@ async function run() {
     assert.ok(xBtn, 'must create #modal-x-btn');
     assert.ok(imageBtn, 'must create #modal-image-btn');
     assert.ok(
-      xBtn.innerHTML.includes(lang === 'es' ? 'PUBLICAR EN X' : 'POST ON X'),
-      `#modal-x-btn must render localized label for ${lang}`
+      xBtn.innerHTML.includes('<span>X</span>'),
+      `#modal-x-btn must render concise X label for ${lang}`
     );
     assert.strictEqual(
       xBtn.getAttribute('aria-label'),
@@ -310,27 +310,17 @@ async function run() {
       `#modal-x-btn decorative SVG must retain aria-hidden="true" for ${lang}`
     );
 
-    // WCAG 2.2 SC 2.5.3: .fa-png-ready-badge aria-label must start with separated visible label
-    const expectedPngAria =
-      lang === 'es'
-        ? 'Tarjeta PNG Lista: Abrir vista previa'
-        : 'PNG Card Ready: Open scorecard preview';
-    const expectedPngVisible =
-      lang === 'es'
-        ? '<span class="fa-png-ready-title">TARJETA PNG</span> <span class="fa-png-ready-sub">LISTA</span>'
-        : '<span class="fa-png-ready-title">PNG CARD</span> <span class="fa-png-ready-sub">READY</span>';
+    // #modal-emoji-preview must render as a static preview card with zero <button> elements
     assert.ok(
-      emojiPreview.innerHTML.includes(`aria-label="${expectedPngAria}"`),
-      `.fa-png-ready-badge must set visible-prefix aria-label for ${lang}`
+      !emojiPreview.innerHTML.includes('<button') &&
+        !emojiPreview.innerHTML.includes('fa-png-ready-badge') &&
+        !emojiPreview.innerHTML.includes('fa-emoji-preview-share'),
+      `#modal-emoji-preview must not render interactive button wrappers for ${lang}`
     );
     assert.ok(
-      emojiPreview.innerHTML.includes(expectedPngVisible),
-      `.fa-png-ready-badge must separate title and subtitle with a space for ${lang}`
-    );
-    assert.ok(
-      emojiPreview.innerHTML.includes('class="fa-png-mini-card" aria-hidden="true"') &&
-        emojiPreview.innerHTML.includes('<span class="fa-png-mini-score" data-score="5/5"></span>'),
-      `.fa-png-ready-badge decorative mini-card score must render via data-score for ${lang}`
+      emojiPreview.innerHTML.includes('fa-emoji-preview-grid') &&
+        emojiPreview.innerHTML.includes('🟩'),
+      `#modal-emoji-preview must render the static emoji grid for ${lang}`
     );
 
     const defaultCopyHtml = copyBtn.innerHTML;
