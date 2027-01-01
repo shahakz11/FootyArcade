@@ -102,7 +102,7 @@ class TestPtBrLocalizationGuard(unittest.TestCase):
 
     def test_built_pt_game_pages_have_zero_portuglish_strings(self):
         pt_games = sorted((REPO_ROOT / "pt" / "games").glob("*.html"))
-        self.assertEqual(len(pt_games), 104)
+        self.assertEqual(len(pt_games), 112)
         violations: list[tuple[str, str]] = []
         for page in pt_games:
             html = page.read_text(encoding="utf-8")
@@ -131,7 +131,7 @@ class TestPtBrLocalizationGuard(unittest.TestCase):
         page_violations: list[tuple[str, str]] = []
         for locale in ("es", "pt"):
             pages = sorted((REPO_ROOT / locale / "games").glob("*.html"))
-            self.assertEqual(len(pages), 104)
+            self.assertEqual(len(pages), 112)
             for page in pages:
                 html = page.read_text(encoding="utf-8")
                 for rx in HARDCODED_EN_UI_PATTERNS:

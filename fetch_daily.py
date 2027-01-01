@@ -122,7 +122,7 @@ ES_OUTPUT_DIR = os.path.join("es", "games")
 PT_OUTPUT_DIR = os.path.join("pt", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "223"
+ASSET_VERSION = "224"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1
@@ -1387,7 +1387,7 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None, matchday_con
             <div class="fa-lb-header">
                 <div class="fa-lb-title-group">
                     <h2 id="fa-lb-title" class="fa-lb-title">CLASSIFICAÇÃO DIÁRIA</h2>
-                    <p id="fa-lb-subtitle" class="fa-lb-subtitle">Pontuação normalizada combinada nos 12 jogos diários (máx. 1.200 pts)</p>
+                    <p id="fa-lb-subtitle" class="fa-lb-subtitle">Pontuação normalizada combinada nos 14 jogos diários (máx. 1.400 pts)</p>
                 </div>
                 <div class="fa-lb-tabs" role="tablist" aria-label="Período da classificação">
                     <button id="fa-lb-tab-daily" type="button" class="fa-lb-tab is-active min-h-[44px] min-w-[44px]" role="tab" aria-selected="true" aria-controls="fa-lb-preview-panel" tabindex="0" data-lb-period="daily">Diária</button>
@@ -4258,6 +4258,208 @@ def load_more_or_less(puzzle_num):
     return game_data, {}
 
 
+def get_career_flight_expansion_pool(stats_path=None, min_clubs=3):
+    """Returns expansion candidates from data/player_career_stats_summary.json with >= min_clubs
+    whose clubs all resolve to verified coordinates (excluding Central Europe fallbacks)."""
+    from scripts.geo_manager import get_club_location, is_central_europe_fallback
+
+    resolved_path = (
+        stats_path
+        if stats_path is not None
+        else os.path.join(ROOT_DIR, "data", "player_career_stats_summary.json")
+    )
+    if not os.path.exists(resolved_path):
+        return []
+
+    with open(resolved_path, encoding="utf-8") as f:
+        summary = json.load(f)
+
+    profiles = summary.get("profiles", {}) if isinstance(summary, dict) else {}
+    candidates = []
+    for pid_key, prof in profiles.items():
+        if not isinstance(prof, dict):
+            continue
+        club_info = prof.get("club") or {}
+        clubs = [str(c).strip() for c in (club_info.get("clubs") or []) if str(c).strip()]
+        if len(clubs) < min_clubs:
+            continue
+        # Verify every club resolves without Central Europe fallback
+        if any(is_central_europe_fallback(get_club_location(c)) for c in clubs):
+            continue
+        candidates.append(
+            {
+                "player_id": normalize_entity_id(prof.get("player_id") or pid_key),
+                "player_name": str(prof.get("name") or "").strip(),
+                "nationality": str(prof.get("nationality") or "").strip(),
+                "position": str(prof.get("position") or "").strip(),
+                "clubs": clubs,
+                "peak_market_value": float(prof.get("peak_market_value") or 0.0),
+            }
+        )
+    candidates.sort(key=lambda c: (-c["peak_market_value"], c["player_name"].lower()))
+    return candidates
+
+
+def _build_career_flight_payload_from_rows(day_rows, game_day):
+    """Build a chronological Career Flight puzzle dict from daily_destination_games.csv rows.
+    Returns (payload_dict, fallback_clubs_list)."""
+    from scripts.geo_manager import (
+        get_club_location,
+        haversine_distance_km,
+        is_central_europe_fallback,
+        is_same_country,
+    )
+
+    if not day_rows:
+        return None, []
+
+    # Sort transfers chronologically (oldest first — opposite of transfer_destination)
+    sorted_rows = sorted(
+        day_rows,
+        key=lambda r: (
+            str(r.get("transfer_date") or r.get("transfer_date_str") or "")[:10],
+            str(r.get("transfer_season") or ""),
+        ),
+    )
+
+    first_row = sorted_rows[0]
+    player_id = normalize_entity_id(first_row.get("player_id"))
+    player_name = str(first_row.get("player_name") or "").strip()
+    nationality = str(first_row.get("country_of_citizenship") or "").strip()
+    position = str(first_row.get("position") or "Player").strip()
+    if not player_name:
+        return None, []
+
+    def _compact_loc(loc):
+        return {
+            "city": str(loc.get("city") or ""),
+            "country": str(loc.get("country") or ""),
+            "code": str(loc.get("code") or ""),
+            "flag": str(loc.get("flag") or "🌍"),
+            "lat": round(float(loc.get("lat", 0.0)), 4),
+            "lon": round(float(loc.get("lon", 0.0)), 4),
+        }
+
+    legs = []
+    fallback_clubs = []
+    prev_club = str(first_row.get("from_club_name") or "").strip()
+    origin_club = prev_club
+    origin_loc_raw = get_club_location(origin_club)
+    if is_central_europe_fallback(origin_loc_raw):
+        fallback_clubs.append(origin_club)
+
+    total_distance_km = 0.0
+    flight_distance_km = 0.0
+    drive_distance_km = 0.0
+
+    for row in sorted_rows:
+        from_club = str(row.get("from_club_name") or prev_club).strip()
+        to_club = str(row.get("to_club_name") or "").strip()
+        if not from_club or not to_club:
+            continue
+
+        loc_from = get_club_location(from_club)
+        loc_to = get_club_location(to_club)
+        for cname, loc in ((from_club, loc_from), (to_club, loc_to)):
+            if is_central_europe_fallback(loc) and cname not in fallback_clubs:
+                fallback_clubs.append(cname)
+
+        dist_km = round(
+            float(
+                haversine_distance_km(
+                    loc_from["lat"], loc_from["lon"], loc_to["lat"], loc_to["lon"]
+                )
+            ),
+            1,
+        )
+        domestic = bool(is_same_country(loc_from, loc_to))
+        travel_method = "car" if domestic else "flight"
+
+        try:
+            raw_fee = row.get("transfer_fee", 0.0)
+            fee_val = float(raw_fee) if raw_fee not in (None, "", "nan", "NaN") else 0.0
+            if fee_val != fee_val:  # NaN guard
+                fee_val = 0.0
+        except (TypeError, ValueError):
+            fee_val = 0.0
+
+        total_distance_km += dist_km
+        if domestic:
+            drive_distance_km += dist_km
+        else:
+            flight_distance_km += dist_km
+
+        legs.append(
+            {
+                "from_club": from_club,
+                "to_club": to_club,
+                "season": str(row.get("transfer_season") or "").strip(),
+                "fee": fee_val,
+                "transfer_date": str(row.get("transfer_date") or "")[:10],
+                "from_loc": _compact_loc(loc_from),
+                "to_loc": _compact_loc(loc_to),
+                "distance_km": dist_km,
+                "travel_method": travel_method,
+                "is_domestic": domestic,
+            }
+        )
+        prev_club = to_club
+
+    if not legs:
+        return None, fallback_clubs
+
+    payload = {
+        "game_day": int(game_day),
+        "player_id": player_id,
+        "player_name": player_name,
+        "nationality": nationality,
+        "nationality_flag": get_flag_emoji(nationality) if nationality else "",
+        "position": position,
+        "origin_club": origin_club,
+        "origin_loc": _compact_loc(origin_loc_raw),
+        "total_distance_km": round(total_distance_km, 1),
+        "flight_distance_km": round(flight_distance_km, 1),
+        "drive_distance_km": round(drive_distance_km, 1),
+        "verified_geo": len(fallback_clubs) == 0,
+        "geo_fallback_clubs": fallback_clubs,
+        "legs": legs,
+    }
+    return payload, fallback_clubs
+
+
+def load_career_flight(puzzle_num, csv_path="daily_destination_games.csv"):
+    """Returns (game_data_dict, extra_data_dict) for the career_flight game.
+    Builds chronological career flight legs from daily_destination_games.csv using
+    scripts.geo_manager and excludes puzzles containing unmapped Central Europe
+    fallback coordinates."""
+    index = _get_csv_row_index(csv_path)
+    if index is None:
+        print(f"  ERROR: {csv_path} not found.")
+        return None, None
+
+    rows_by_day = index.get("rows_by_day") or {}
+    available_days = sorted(rows_by_day.keys())
+    if not available_days:
+        print(f"  WARNING: No career_flight data in {csv_path}")
+        return None, None
+
+    total_days = len(available_days)
+    start_idx = (int(puzzle_num) - 1) % total_days
+    for offset in range(total_days):
+        candidate_day = available_days[(start_idx + offset) % total_days]
+        day_rows = list(rows_by_day.get(candidate_day, ()))
+        payload, fallback_clubs = _build_career_flight_payload_from_rows(day_rows, candidate_day)
+        if payload is None:
+            continue
+        if fallback_clubs:
+            # Exclude puzzles with unmapped Central Europe fallback coordinates
+            continue
+        return payload, {}
+
+    print(f"  WARNING: No geo-verified career_flight puzzle found for #{puzzle_num}")
+    return None, None
+
+
 def load_footy_grid(puzzle_num, csv_path="daily_footy_grid_games.csv"):
     """Returns (game_data_dict, extra_data_dict) for the footy_grid 3x3 matrix game."""
     index = _get_csv_row_index(csv_path)
@@ -4334,6 +4536,7 @@ GAME_LOADERS = {
     "teammates": load_teammates,
     "more_or_less": load_more_or_less,
     "footy_grid": load_footy_grid,
+    "career_flight": load_career_flight,
 }
 
 # Map game id → the JS variable name for the main data object
@@ -4351,6 +4554,7 @@ GAME_DATA_VAR = {
     "teammates": "TEAMMATES_DATA",
     "more_or_less": "DAILY_MOREORLESS_GAME",
     "footy_grid": "DAILY_FOOTYGRID_GAME",
+    "career_flight": "DAILY_CAREER_FLIGHT_GAME",
 }
 
 # Patterns to strip from a template before injecting fresh data
@@ -4501,6 +4705,18 @@ STRIP_PATTERNS = {
     ],
     "footy_grid": [
         r"const\s+DAILY_FOOTYGRID_GAME\s*=\s*\{[\s\S]*?\};",
+        r"const\s+ALL_PLAYERS\s*=\s*\[[\s\S]*?\];",
+        r"const\s+PUZZLE_NUMBER\s*=\s*\d+;",
+        r"const\s+PUZZLE_ID\s*=\s*\d+;",
+        r'const\s+PUZZLE_DATE\s*=\s*"[^"]*";',
+        r"window\.PUZZLE_DATE\s*=\s*[^;]+;",
+        r"const\s+IS_BACK_IN_TIME\s*=\s*(true|false);",
+        r"const\s+MAX_BACK_DAYS\s*=\s*\d+;",
+        r"const\s+DAY_OFFSET\s*=\s*\d+;",
+        r'const\s+GAME_NOTE\s*=\s*"[^"]*";',
+    ],
+    "career_flight": [
+        r"const\s+DAILY_CAREER_FLIGHT_GAME\s*=\s*\{[\s\S]*?\};",
         r"const\s+ALL_PLAYERS\s*=\s*\[[\s\S]*?\];",
         r"const\s+PUZZLE_NUMBER\s*=\s*\d+;",
         r"const\s+PUZZLE_ID\s*=\s*\d+;",

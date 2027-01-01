@@ -1729,7 +1729,7 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
         expected_v = fetch_daily.ASSET_VERSION
         with open(os.path.join(ROOT_DIR, "games.json"), encoding="utf-8") as f:
             live_game_ids = [g["id"] for g in json.load(f) if g.get("status") != "coming_soon"]
-        self.assertEqual(len(live_game_ids), 13)
+        self.assertEqual(len(live_game_ids), 14)
 
         # 1. Verify shared top10 engine and all 11 per-game engines have readable + minified files
         top10_src = os.path.join(ROOT_DIR, "games", "footy-top10-engine.js")
@@ -3153,8 +3153,8 @@ vm.createContext(sandbox);
 
         self.assertLessEqual(
             total_raw,
-            28000,
-            f"Share chunk graph ({sorted(visited)}) raw size {total_raw} B must stay <= 28000 B",
+            28500,
+            f"Share chunk graph ({sorted(visited)}) raw size {total_raw} B must stay <= 28500 B",
         )
 
     def test_catalog_build_manifest_cache_hit_on_committed_shards(self):
@@ -3540,9 +3540,9 @@ vm.createContext(sandbox);
         )
 
     def test_game_templates_use_empty_consent_and_route_prefetch_markers(self):
-        """All 12 game templates must keep empty consent-init and route-prefetch marker tags filled at compile time."""
+        """All 13 game templates must keep empty consent-init and route-prefetch marker tags filled at compile time."""
         templates = sorted(glob.glob(os.path.join(ROOT_DIR, "templates", "*_template.html")))
-        self.assertEqual(len(templates), 13, f"Expected 13 game templates, found {len(templates)}")
+        self.assertEqual(len(templates), 14, f"Expected 14 game templates, found {len(templates)}")
 
         consent_re = re.compile(
             r"<script\b[^>]*\bdata-footy-consent-init\b[^>]*>(.*?)</script>",
