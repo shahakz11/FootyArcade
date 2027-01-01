@@ -1742,7 +1742,7 @@ def backfill_missing_fixture_clubs(
             if m_rep:
                 nat_row_counts[normalize_search_text(m_rep.group(1))] += 1
 
-    protected_days = {202, 216}
+    protected_days = {189, 202, 216}
     replaceable_indices = []
     for idx, row in enumerate(all_rows):
         gday = int(row["game_day"])

@@ -1574,6 +1574,23 @@ def seed_conmebol_passport_puzzles(
     # Build new 4-step puzzles for each needed club
     new_puzzles = []
     difficulties = ["Easy", "Medium", "Hard", "Legendary"]
+    known_brazilian_homonyms = {
+        "kaká",
+        "kaka",
+        "robinho",
+        "fabinho",
+        "roberto carlos",
+        "ronaldinho",
+        "rivaldo",
+    }
+    known_portuguese_homonyms = {
+        "pepe",
+        "luís figo",
+        "luis figo",
+        "ricardo carvalho",
+        "fábio coentrão",
+        "fabio coentrao",
+    }
     for club, count_needed in needed_clubs:
         nat_map = club_nat_entries.get(club, {})
         # Rank nationalities by pool size & star power; require >= 1 verified player
@@ -1584,6 +1601,11 @@ def seed_conmebol_passport_puzzles(
                 [(nm, pid) for _, nm, pid in entries_sorted]
             )
             if not valid_players:
+                continue
+            valid_lower = {p.lower() for p in valid_players}
+            if nat != "Brazil" and (valid_lower & known_brazilian_homonyms):
+                continue
+            if nat != "Portugal" and (valid_lower & known_portuguese_homonyms):
                 continue
             top_mv = entries_sorted[0][0]
             ranked_nats.append(
@@ -1648,13 +1670,19 @@ def seed_conmebol_passport_puzzles(
                     if val:
                         top_teams_norm.add(normalize_name(normalize_club_name(val)))
     club_all_days = defaultdict(list)
+    club_raw_names = {}
     for gday, drows in sorted(by_day.items()):
-        c_norm = normalize_name(normalize_club_name(drows[0].get("club", "")))
+        raw_c = drows[0].get("club", "")
+        c_norm = normalize_name(normalize_club_name(raw_c))
         club_all_days[c_norm].append(gday)
+        club_raw_names[c_norm] = raw_c
 
     swappable_clubs = []
     for c_norm, days_list in sorted(club_all_days.items()):
         if c_norm in top_teams_norm:
+            continue
+        # Preserve clubs containing internal abbreviation periods (e.g. R. Strasbourg)
+        if "." in club_raw_names.get(c_norm, ""):
             continue
         if all(d > existing_max_day and d not in published_ids for d in days_list):
             swappable_clubs.append((len(days_list), min(days_list), c_norm, sorted(days_list)))
