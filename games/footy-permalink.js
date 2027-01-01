@@ -1580,7 +1580,9 @@
       nextMonth: 'Next month',
       close: 'Close archive browser',
       retentionNote: (minN, maxN) =>
-        `90-day archive window: #${minN}–#${maxN}. Older puzzles are pruned.`,
+        minN > 1
+          ? `90-day archive window: #${minN}–#${maxN}. Older puzzles are pruned.`
+          : `Available puzzles: #${minN}–#${maxN}.`,
       jumpLabel: 'Jump to #',
       jumpBtn: 'Go',
       jumpError: (minN, maxN) => `Enter a puzzle number between #${minN} and #${maxN}.`,
@@ -1629,7 +1631,9 @@
       nextMonth: 'Mes siguiente',
       close: 'Cerrar archivo',
       retentionNote: (minN, maxN) =>
-        `Archivo de 90 días: #${minN}–#${maxN}. Los puzzles anteriores ya no están disponibles.`,
+        minN > 1
+          ? `Archivo de 90 días: #${minN}–#${maxN}. Los puzzles anteriores ya no están disponibles.`
+          : `Puzzles disponibles: #${minN}–#${maxN}.`,
       jumpLabel: 'Ir al #',
       jumpBtn: 'Ir',
       jumpError: (minN, maxN) => `Introduce un número entre #${minN} y #${maxN}.`,
@@ -1678,7 +1682,9 @@
       nextMonth: 'Próximo mês',
       close: 'Fechar arquivo',
       retentionNote: (minN, maxN) =>
-        `Arquivo de 90 dias: #${minN}–#${maxN}. Desafios mais antigos foram arquivados.`,
+        minN > 1
+          ? `Arquivo de 90 dias: #${minN}–#${maxN}. Desafios mais antigos foram arquivados.`
+          : `Desafios disponíveis: #${minN}–#${maxN}.`,
       jumpLabel: 'Ir para #',
       jumpBtn: 'Ir',
       jumpError: (minN, maxN) => `Digite um número entre #${minN} e #${maxN}.`,
@@ -1923,9 +1929,11 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
         _readNavTargetStatus(modeId, { puzzleNum: n, isArchive: !isToday, isToday }, storage) ||
         'unplayed';
       map[n] = status;
-      if (status === 'won' || status === 'partial' || status === 'loss') completed += 1;
+      if (!isToday && (status === 'won' || status === 'partial' || status === 'loss')) {
+        completed += 1;
+      }
     }
-    return { statuses: map, completed, retainedTotal: Math.max(1, todayNum - minArchiveNum + 1) };
+    return { statuses: map, completed, retainedTotal: Math.max(0, todayNum - minArchiveNum) };
   }
 
   function _buildArchivePuzzleUrl(modeId, puzzleNum, todayNum, lang) {
@@ -1961,9 +1969,13 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
   function _getFocusable(root) {
     if (!root || typeof root.querySelectorAll !== 'function') return [];
     const sel =
-      'a[href]:not([tabindex="-1"]),button:not([disabled]):not([tabindex="-1"]),input:not([disabled]):not([tabindex="-1"]),select:not([disabled]):not([tabindex="-1"]),[tabindex]:not([tabindex="-1"])';
+      'a[href]:not([tabindex="-1"]):not([aria-disabled="true"]),button:not([disabled]):not([tabindex="-1"]):not([aria-disabled="true"]),input:not([disabled]):not([tabindex="-1"]):not([aria-disabled="true"]),select:not([disabled]):not([tabindex="-1"]):not([aria-disabled="true"]),[tabindex]:not([tabindex="-1"]):not([aria-disabled="true"])';
     return Array.from(root.querySelectorAll(sel)).filter(
-      (el) => !el.disabled && !el.hidden && el.getAttribute?.('tabindex') !== '-1'
+      (el) =>
+        !el.disabled &&
+        !el.hidden &&
+        el.getAttribute?.('tabindex') !== '-1' &&
+        el.getAttribute?.('aria-disabled') !== 'true'
     );
   }
 
@@ -1993,7 +2005,7 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
     }
   }
 
-  function _navigateToArchivePuzzle(modeId, puzzleNum, todayNum, lang) {
+  function _navigateToArchivePuzzle(modeId, puzzleNum, todayNum, lang, source) {
     const href = _buildArchivePuzzleUrl(modeId, puzzleNum, todayNum, lang);
     const ui = typeof window !== 'undefined' ? window.FootyUI : null;
     if (puzzleNum === todayNum) {
@@ -2008,6 +2020,7 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
         days_ago: Math.max(1, todayNum - puzzleNum),
         puzzle_num: puzzleNum,
         locale: lang,
+        entry_source: source || 'direct',
         extraDetails: 'surface: archive_browser',
       });
     }
@@ -2055,6 +2068,7 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
       dialog,
       triggerEl,
       lang,
+      source: opts.source || 'direct',
       modeId: initialId,
       filter: opts.filter || 'all',
       view: opts.view === 'list' ? 'list' : 'calendar',
@@ -2236,7 +2250,7 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
             dialog.querySelector?.('#fa-ab-jump-input')?.focus?.();
             return;
           }
-          _navigateToArchivePuzzle(data.modeObj.id, val, data.todayNum, lang);
+          _navigateToArchivePuzzle(data.modeObj.id, val, data.todayNum, lang, state.source);
         });
       }
     };
@@ -2345,17 +2359,41 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
         return;
       }
       const puzzleLink = target?.closest?.('a[data-ab-pnum]');
-      if (puzzleLink && !ev.metaKey && !ev.ctrlKey && !ev.shiftKey && !ev.altKey) {
-        if (puzzleLink.getAttribute?.('aria-disabled') === 'true') {
+      if (puzzleLink) {
+        if (
+          puzzleLink.getAttribute?.('aria-disabled') === 'true' ||
+          puzzleLink.classList?.contains?.('fa-ab-cell--dim')
+        ) {
           ev?.preventDefault?.();
           return;
         }
-        const pNum = parseInt(puzzleLink.getAttribute('data-ab-pnum'), 10);
-        const data = getModeData();
-        if (Number.isFinite(pNum) && pNum >= data.minArchiveNum && pNum <= data.todayNum) {
-          ev?.preventDefault?.();
-          _navigateToArchivePuzzle(data.modeObj.id, pNum, data.todayNum, lang);
+        if (!ev.metaKey && !ev.ctrlKey && !ev.shiftKey && !ev.altKey) {
+          const pNum = parseInt(puzzleLink.getAttribute('data-ab-pnum'), 10);
+          const data = getModeData();
+          if (Number.isFinite(pNum) && pNum >= data.minArchiveNum && pNum <= data.todayNum) {
+            ev?.preventDefault?.();
+            _navigateToArchivePuzzle(data.modeObj.id, pNum, data.todayNum, lang, state.source);
+          }
         }
+      }
+    });
+
+    const isDimmedPuzzleLink = (target) => {
+      const puzzleLink = target?.closest?.('a[data-ab-pnum]');
+      return Boolean(
+        puzzleLink &&
+        (puzzleLink.getAttribute?.('aria-disabled') === 'true' ||
+          puzzleLink.classList?.contains?.('fa-ab-cell--dim'))
+      );
+    };
+
+    dialog.addEventListener?.('keydown', (ev) => {
+      if (
+        (ev?.key === 'Enter' || ev?.key === ' ' || ev?.key === 'Spacebar') &&
+        isDimmedPuzzleLink(ev?.target)
+      ) {
+        ev?.preventDefault?.();
+        ev?.stopPropagation?.();
       }
     });
 
@@ -2374,6 +2412,14 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
       if (state.onKeydown) return;
       state.onKeydown = (ev) => {
         if (!archiveState || archiveState !== state) return;
+        if (
+          (ev?.key === 'Enter' || ev?.key === ' ' || ev?.key === 'Spacebar') &&
+          isDimmedPuzzleLink(ev?.target)
+        ) {
+          ev.preventDefault?.();
+          ev.stopPropagation?.();
+          return;
+        }
         if (ev?.key === 'Escape') {
           ev.preventDefault?.();
           ev.stopPropagation?.();
@@ -2456,7 +2502,7 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
     if (typeof window !== 'undefined') {
       window.FootyUI?.trackEvent?.('archive_browser_open', {
         game_id: state.modeId,
-        source: opts.source || 'direct',
+        source: state.source,
         locale: lang,
       });
     }
