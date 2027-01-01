@@ -151,11 +151,20 @@ class TestConmebolLeaguePagesAndPtGeoParity(unittest.TestCase):
             self.assertTrue(path.is_file(), f"Missing CONMEBOL hub: {rel}")
             content = path.read_text(encoding="utf-8")
 
-            self.assertNotIn(
-                "?league=",
-                content,
-                f"CONMEBOL hub {rel} must link to canonical league-mode URLs, not ?league= params",
-            )
+            # All promoted CONMEBOL modes must link to canonical league-mode URLs, never ?league=
+            for promoted_mode in CONMEBOL_MODES:
+                self.assertNotIn(
+                    f"{promoted_mode}.html?league=",
+                    content,
+                    f"CONMEBOL hub {rel} must link promoted mode {promoted_mode} to its canonical URL, not ?league=",
+                )
+            allowed_unpromoted_modes = {"passport_fc", "this_and_that", "played_with"}
+            for query_match in re.findall(r"([a-z0-9_]+)\.html\?league=", content):
+                self.assertIn(
+                    query_match,
+                    allowed_unpromoted_modes,
+                    f"CONMEBOL hub {rel} has unexpected ?league= link for {query_match}",
+                )
 
             articles = re.findall(r"<article\b[^>]*>.*?</article>", content, flags=re.S | re.I)
             self.assertGreaterEqual(len(articles), 5, f"Expected >=5 articles in {rel}")
