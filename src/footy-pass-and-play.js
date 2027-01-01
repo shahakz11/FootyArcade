@@ -4766,6 +4766,10 @@ function resolveNextRematchTarget() {
     return { slug, gameId, index: startIdx % span };
   }
 
+  if (!isPackCompatibleWithGame('champions-league', gameId)) {
+    return null;
+  }
+
   return {
     slug: 'champions-league',
     gameId,
@@ -4830,8 +4834,11 @@ async function loadNextRematchPuzzle(opts) {
   }
 
   // 2. Transition directly from default Current Puzzle to Champions League pack in memory
+  const fallbackSlug = 'champions-league';
+  if (!isPackCompatibleWithGame(fallbackSlug, gameId)) {
+    return null;
+  }
   try {
-    const fallbackSlug = 'champions-league';
     const idx = matchState.fallbackPackIndex || 0;
     matchState.fallbackPackIndex = idx + 1;
     const loaded = await loadLeaguePackPuzzle(fallbackSlug, gameId, idx);

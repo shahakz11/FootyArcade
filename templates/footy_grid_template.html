@@ -80,7 +80,7 @@
     <!-- PARTIAL:game_header -->
 
     <!-- Main Container -->
-    <main class="pt-20 sm:pt-24 px-3 sm:px-4 max-w-2xl mx-auto space-y-2.5 sm:space-y-4">
+    <main class="pt-20 sm:pt-24 px-3 sm:px-4 max-w-3xl mx-auto space-y-2.5 sm:space-y-4">
         <!-- Game Intro Header -->
         <section class="text-center space-y-1">
             <div class="fa-title-stepper-row flex flex-row items-center justify-between sm:justify-center gap-1.5 sm:gap-4">
@@ -111,33 +111,25 @@
 
         <!-- Guesses, Rarity & Actions Bar -->
         <section class="w-full">
-            <div id="fa-lives-bar" class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 bg-surface border border-surface-container-high rounded-xl px-2.5 sm:px-3 py-2 shadow-sm">
-                <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+            <div id="fa-lives-bar" class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-1.5 bg-surface border border-surface-container-high rounded-xl px-2.5 sm:px-3 py-2 shadow-sm">
+                <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2 min-w-0">
                     <div class="flex items-center gap-1 text-on-background shrink-0" data-fa-heart>
                         <svg id="fa-heart-icon" class="w-4 h-4 text-accent shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
-                        <span class="font-mono text-[11px] sm:text-sm font-bold uppercase tracking-tight sm:tracking-wider whitespace-nowrap">{{t.tpl_fg_guesses_label}}<span id="lives-counter">9</span></span>
+                        <span class="font-mono text-[11px] sm:text-xs font-bold uppercase tracking-tight whitespace-nowrap">{{t.tpl_fg_guesses_label}}<span id="lives-counter">9</span></span>
                     </div>
-                    <button id="give-up-btn" type="button" class="inline-flex items-center gap-1 px-2.5 min-h-[44px] bg-surface-container border border-surface-container-highest text-on-surface-variant hover:text-on-background hover:border-on-surface-variant rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">
+                    <button id="give-up-btn" type="button" class="inline-flex items-center gap-1 px-2 min-h-[44px] bg-surface-container border border-surface-container-highest text-on-surface-variant hover:text-on-background hover:border-on-surface-variant rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap">
                         <span class="material-symbols-outlined text-sm" aria-hidden="true">flag</span>
                         <span>{{t.tpl_give_up}}</span>
                     </button>
-                    <button id="pnp-trigger-btn" type="button" class="inline-flex items-center gap-1 px-2.5 min-h-[44px] bg-accent/10 border border-accent/40 text-accent hover:bg-accent/20 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer" {{t.tpl_title_local_2_player_pass_play}}>
+                    <button id="pnp-trigger-btn" type="button" class="inline-flex items-center gap-1 px-2 min-h-[44px] bg-accent/10 border border-accent/40 text-accent hover:bg-accent/20 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap" {{t.tpl_title_local_2_player_pass_play}}>
                         <span class="material-symbols-outlined text-sm" aria-hidden="true">group</span>
                         <span>{{t.tpl_pass_play}}</span>
                     </button>
                 </div>
-                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] sm:text-sm font-bold uppercase tracking-tight sm:tracking-wider min-w-0">
+                <div class="flex flex-wrap sm:flex-nowrap items-center gap-x-2 gap-y-1 font-mono text-[11px] sm:text-xs font-bold uppercase tracking-tight min-w-0 shrink-0">
                     <span class="text-on-surface-variant whitespace-nowrap">{{t.tpl_fg_solved_label}}<span id="fg-solved-count" class="text-accent">0</span>/9</span>
                     <span id="fg-rarity-pill" class="px-2 py-0.5 rounded-full bg-surface-container border border-surface-container-highest text-on-background whitespace-nowrap">{{t.tpl_fg_rarity_label}}<span id="fg-rarity-score" class="text-accent">0</span></span>
                 </div>
-            </div>
-        </section>
-
-        <!-- 3x3 Football Grid Matrix -->
-        <section class="bg-surface border border-surface-container-high rounded-2xl p-2 sm:p-4 shadow-sm" {{t.tpl_fg_matrix_aria}}>
-            <div id="fg-grid-board" class="fg-matrix" role="grid" aria-label="3x3 Football Grid">
-                <!-- Dynamically populated 4x4 layout (corner + 3 col headers + 3 rows of [row header + 3 cells]) -->
-                <div class="fa-skeleton h-16 col-span-4"></div>
             </div>
         </section>
 
@@ -166,6 +158,14 @@
             </div>
             <div id="error-message" role="alert" aria-atomic="true" class="text-error font-bold text-xs text-center hidden">
                 {{t.tpl_please_pick_a_footballer_from_the_d_1951ac}}
+            </div>
+        </section>
+
+        <!-- 3x3 Football Grid Matrix -->
+        <section class="bg-surface border border-surface-container-high rounded-2xl p-2 sm:p-4 shadow-sm" {{t.tpl_fg_matrix_aria}}>
+            <div id="fg-grid-board" class="fg-matrix min-h-[296px] sm:min-h-[348px]" role="grid" aria-label="3x3 Football Grid">
+                <!-- Dynamically populated 4x4 layout (corner + 3 col headers + 3 rows of [row header + 3 cells]) -->
+                <div class="fa-skeleton h-16 col-span-4"></div>
             </div>
         </section>
 
