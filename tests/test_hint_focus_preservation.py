@@ -342,12 +342,18 @@ class TestHintFocusPreservation(unittest.TestCase):
                     f"{rel_path}: unexpected #kbd-hint copy: {kbd_hint!r}",
                 )
 
-                # 1. Pressing ArrowDown with focus on document.body scrolls the page instead of guessing
+                # 1. Desktop load focuses #fa-guess-panel silently; moving focus to BODY disables shortcuts and lets ArrowDown scroll
                 page.evaluate("() => window.scrollTo(0, 0)")
+                self.assertEqual(
+                    self._active_info(page)["id"],
+                    "fa-guess-panel",
+                    f"{rel_path}: expected initial desktop focus on #fa-guess-panel",
+                )
+                page.evaluate("() => document.activeElement?.blur?.()")
                 self.assertEqual(
                     self._active_info(page)["tag"],
                     "BODY",
-                    f"{rel_path}: expected initial focus on BODY",
+                    f"{rel_path}: expected focus on BODY after blurring #fa-guess-panel",
                 )
                 page.keyboard.press("ArrowDown")
                 page.keyboard.press("ArrowDown")

@@ -76,6 +76,7 @@ const STALE_SENDING_GMAIL_SEARCH_LIMIT = 5;
 const FOLLOWUP_BLOCKED_STATUSES = ['REPLIED', 'BOUNCED', 'UNSUBSCRIBED', 'FALLBACK_SENT', 'SKIP'];
 const WEEKLY_FALLBACK_DIGEST_HANDLER = 'sendWeeklyFallbackDigest';
 const FALLBACK_QUEUE_TAB = 'Fallback Queue';
+const OUTREACH_STATUS_TAB = 'Outreach Status';
 const COL_THREAD_ID = 11;
 const COL_FOLLOWUP_STAGE = 12;
 const COL_NEXT_ACTION_DATE = 13;
@@ -89,6 +90,13 @@ const BOUNCE_WINDOW_MAX_ROWS_PROPERTY = 'OUTREACH_BOUNCE_WINDOW_MAX_ROWS';
 const BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY = 'OUTREACH_BOUNCE_BREAKER_COOLDOWN_UNTIL';
 const BOUNCE_BREAKER_COOLDOWN_HOURS_PROPERTY = 'OUTREACH_BOUNCE_BREAKER_COOLDOWN_HOURS';
 const BOUNCE_WINDOW_FLOOR_ISO_PROPERTY = 'OUTREACH_BOUNCE_WINDOW_FLOOR_ISO';
+const BOUNCE_WINDOW_FLOOR_ISO_EN_PROPERTY = 'OUTREACH_BOUNCE_WINDOW_FLOOR_ISO_EN';
+const BOUNCE_WINDOW_FLOOR_ISO_ES_PROPERTY = 'OUTREACH_BOUNCE_WINDOW_FLOOR_ISO_ES';
+const BOUNCE_WINDOW_FLOOR_ISO_PT_PROPERTY = 'OUTREACH_BOUNCE_WINDOW_FLOOR_ISO_PT';
+const BOUNCE_CANARY_MAX_SENDS_PROPERTY = 'OUTREACH_BOUNCE_CANARY_MAX_SENDS';
+const BOUNCE_CANARY_LOCKOUT_UNTIL_PREFIX = 'OUTREACH_BOUNCE_CANARY_LOCKOUT_UNTIL_';
+const BOUNCE_CANARY_SENT_META_PREFIX = 'OUTREACH_BOUNCE_CANARY_SENT_';
+const BOUNCE_BREAKER_ALERT_SENT_AT_PROPERTY = 'OUTREACH_BOUNCE_BREAKER_ALERT_SENT_AT';
 const PENDING_SENT_LEDGER_PROPERTY = 'OUTREACH_PENDING_SENT_LEDGER';
 const DEFAULT_DAILY_SEND_CAP = 20;
 const DEFAULT_PER_TAB_SHARE_PCT = 50;
@@ -98,6 +106,8 @@ const DEFAULT_BOUNCE_RUN_MAX = 5;
 const DEFAULT_BOUNCE_WINDOW_DAYS = 14;
 const DEFAULT_BOUNCE_WINDOW_MAX_ROWS = 100;
 const DEFAULT_BOUNCE_BREAKER_COOLDOWN_HOURS = 24;
+const DEFAULT_BOUNCE_CANARY_MAX_SENDS = 2;
+const HARD_MAX_BOUNCE_CANARY_SENDS = 3;
 const PENDING_SENT_LEDGER_MAX_BYTES = 7500;
 const PENDING_SENT_LEDGER_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const POST_SEND_WRITEBACK_RETRY_DELAY_MS = 500;
@@ -7739,12 +7749,44 @@ function validateOutreachSendPreflight_(options) {
     opts.pipelineSnapshot || null
   );
   const allowRateTripped = opts.allowRateTripped === true;
-  const breakerBlocksSend = Boolean(
-    circuitBreaker &&
-    (allowRateTripped
-      ? circuitBreaker.burstTripped || circuitBreaker.persistedCooldownActive
-      : circuitBreaker.tripped)
-  );
+  const allowPerTabIsolation = opts.allowPerTabIsolation === true;
+  const targetTabName = opts.tabName ? String(opts.tabName).trim() : '';
+  const targetTabBreaker =
+    targetTabName && circuitBreaker && circuitBreaker.byTab
+      ? circuitBreaker.byTab[targetTabName] || null
+      : null;
+  let breakerBlocksSend = false;
+  if (circuitBreaker) {
+    if (allowRateTripped) {
+      breakerBlocksSend = Boolean(
+        circuitBreaker.burstTripped || circuitBreaker.persistedCooldownActive
+      );
+    } else if (allowPerTabIsolation) {
+      const globalBurstBlocked = Boolean(
+        circuitBreaker.burstTripped || circuitBreaker.persistedCooldownActive
+      );
+      const anyEligibleTab = Boolean(
+        circuitBreaker.byTab &&
+        Object.keys(circuitBreaker.byTab).some((tName) => {
+          const tb = circuitBreaker.byTab[tName];
+          return (
+            tb &&
+            (tb.readyCount || 0) > 0 &&
+            (tb.state === 'ACTIVE' || (tb.state === 'CANARY' && tb.canaryCap > 0))
+          );
+        })
+      );
+      breakerBlocksSend = globalBurstBlocked || (circuitBreaker.tripped && !anyEligibleTab);
+    } else if (targetTabBreaker) {
+      breakerBlocksSend = Boolean(
+        circuitBreaker.burstTripped ||
+        circuitBreaker.persistedCooldownActive ||
+        targetTabBreaker.tripped
+      );
+    } else {
+      breakerBlocksSend = Boolean(circuitBreaker.tripped);
+    }
+  }
   if (breakerBlocksSend) {
     const remainingQuota = MailApp.getRemainingDailyQuota();
     const cooldownDetail = circuitBreaker.cooldownUntil
@@ -8559,6 +8601,7 @@ function batchSendActiveTabOutreach(targetTabName, options) {
 
               const preflight = validateOutreachSendPreflight_({
                 ss,
+                tabName,
                 pipelineSnapshot: batchSnapshot,
                 compliancePrefix: `Blocked outreach send on ${tabName}`,
                 showAlert: true,
@@ -9975,6 +10018,10 @@ function detectAndMarkBounces(startTimeMs, pipelineSnapshot) {
   const tabs = ALL_OUTREACH_TABS;
   let totalBouncedFound = 0;
   let totalSoftBounces = 0;
+  const bouncedByTab = {};
+  for (let i = 0; i < tabs.length; i++) {
+    bouncedByTab[tabs[i]] = 0;
+  }
 
   // Protocol-first search for recent mailer-daemon / postmaster notices (past 14 days);
   // per-message gating in isBounceNotificationMessage enforces RFC 3464 DSN headers or
@@ -9987,7 +10034,7 @@ function detectAndMarkBounces(startTimeMs, pipelineSnapshot) {
       safeSpreadsheetFlush();
     }
     Logger.log('No delivery failure emails found in Gmail.');
-    return { bounced: 0, softBounced: 0 };
+    return { bounced: 0, softBounced: 0, bouncedByTab: bouncedByTab };
   }
 
   const parsedMessages = [];
@@ -10088,6 +10135,7 @@ function detectAndMarkBounces(startTimeMs, pipelineSnapshot) {
               dirtyStatusUpdates.push({ rowIndex: rowObj.rowIndex, value: 'BOUNCED' });
               dirtyNotesUpdates.push({ rowIndex: rowObj.rowIndex, value: hardNote });
               totalBouncedFound++;
+              bouncedByTab[tabName] = (bouncedByTab[tabName] || 0) + 1;
               Logger.log('Marked BOUNCED in ' + tabName + ' for: ' + targetEmail);
             }
           });
@@ -10120,7 +10168,7 @@ function detectAndMarkBounces(startTimeMs, pipelineSnapshot) {
       ', Soft bounces logged: ' +
       totalSoftBounces
   );
-  return { bounced: totalBouncedFound, softBounced: totalSoftBounces };
+  return { bounced: totalBouncedFound, softBounced: totalSoftBounces, bouncedByTab: bouncedByTab };
 }
 
 /**
@@ -10612,15 +10660,201 @@ function parseSentTimestampMs(rawValue) {
 }
 
 /**
+ * Maps an outreach tab name or language code ('en', 'es', 'pt') to its canonical
+ * per-tab Script Property keys for bounce watermarks and canary recovery state.
+ */
+function getBounceBreakerTabConfig_(tabOrLang) {
+  const raw = String(tabOrLang || '').trim();
+  const lower = raw.toLowerCase();
+  if (raw === OUTREACH_TAB_EN || lower === 'en' || lower === 'english') {
+    return {
+      lang: 'en',
+      langUpper: 'EN',
+      tabName: OUTREACH_TAB_EN,
+      windowFloorProperty: BOUNCE_WINDOW_FLOOR_ISO_EN_PROPERTY,
+      canaryLockoutProperty: BOUNCE_CANARY_LOCKOUT_UNTIL_PREFIX + 'EN',
+      canarySentMetaProperty: BOUNCE_CANARY_SENT_META_PREFIX + 'EN',
+    };
+  }
+  if (raw === OUTREACH_TAB_ES || lower === 'es' || lower === 'spanish') {
+    return {
+      lang: 'es',
+      langUpper: 'ES',
+      tabName: OUTREACH_TAB_ES,
+      windowFloorProperty: BOUNCE_WINDOW_FLOOR_ISO_ES_PROPERTY,
+      canaryLockoutProperty: BOUNCE_CANARY_LOCKOUT_UNTIL_PREFIX + 'ES',
+      canarySentMetaProperty: BOUNCE_CANARY_SENT_META_PREFIX + 'ES',
+    };
+  }
+  if (raw === OUTREACH_TAB_PT || lower === 'pt' || lower === 'portuguese') {
+    return {
+      lang: 'pt',
+      langUpper: 'PT',
+      tabName: OUTREACH_TAB_PT,
+      windowFloorProperty: BOUNCE_WINDOW_FLOOR_ISO_PT_PROPERTY,
+      canaryLockoutProperty: BOUNCE_CANARY_LOCKOUT_UNTIL_PREFIX + 'PT',
+      canarySentMetaProperty: BOUNCE_CANARY_SENT_META_PREFIX + 'PT',
+    };
+  }
+  return null;
+}
+
+/**
+ * Resolves an optional tab or language selector ('all', 'en', 'es', 'pt', or tab name)
+ * into a canonical scope and list of tab config objects.
+ */
+function resolveOutreachBreakerTargetTabs_(tabOrLang) {
+  const allConfigs = [OUTREACH_TAB_EN, OUTREACH_TAB_ES, OUTREACH_TAB_PT].map((t) =>
+    getBounceBreakerTabConfig_(t)
+  );
+  const raw = String(tabOrLang || '').trim();
+  if (!raw || raw.toLowerCase() === 'all') {
+    return { ok: true, scope: 'all', configs: allConfigs };
+  }
+  const single = getBounceBreakerTabConfig_(raw);
+  if (!single) {
+    return {
+      ok: false,
+      scope: raw,
+      configs: [],
+      error:
+        'Unsupported bounce breaker target "' +
+        raw +
+        '". Expected one of: all, en, es, pt, or an outreach tab name.',
+    };
+  }
+  return { ok: true, scope: single.lang, configs: [single] };
+}
+
+/**
+ * Parses an ISO string or epoch-ms string from Script Properties into epoch ms (or null).
+ */
+function parsePersistedTimestampMs_(rawValue) {
+  const trimmed = String(rawValue || '').trim();
+  if (!trimmed) return null;
+  const numeric = Number(trimmed);
+  const parsedMs =
+    Number.isFinite(numeric) && /^\d+$/.test(trimmed) ? numeric : Date.parse(trimmed);
+  return Number.isFinite(parsedMs) ? parsedMs : null;
+}
+
+/**
+ * Returns the configured per-tab daily canary send cap (default 2, hard max 3, 0 disables canary).
+ */
+function getBounceCanaryMaxSends_() {
+  const configured = getConfiguredIntProperty(
+    BOUNCE_CANARY_MAX_SENDS_PROPERTY,
+    DEFAULT_BOUNCE_CANARY_MAX_SENDS,
+    0
+  );
+  return Math.max(0, Math.min(HARD_MAX_BOUNCE_CANARY_SENDS, configured));
+}
+
+/**
+ * Reads per-tab canary send tracking metadata from Script Properties.
+ */
+function readCanarySentMeta_(props, tabConfig) {
+  if (!props || typeof props.getProperty !== 'function' || !tabConfig) {
+    return { date: '', countToday: 0, totalCount: 0, firstSentMs: null, lastSentIso: null };
+  }
+  try {
+    const raw = String(props.getProperty(tabConfig.canarySentMetaProperty) || '').trim();
+    if (!raw) {
+      return { date: '', countToday: 0, totalCount: 0, firstSentMs: null, lastSentIso: null };
+    }
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') {
+      return { date: '', countToday: 0, totalCount: 0, firstSentMs: null, lastSentIso: null };
+    }
+    const todayKey = new Date(Date.now()).toISOString().slice(0, 10);
+    const savedDate = String(parsed.date || '').trim();
+    const countToday = savedDate === todayKey ? Math.max(0, Number(parsed.countToday || 0)) : 0;
+    const totalCount = Math.max(countToday, Number(parsed.totalCount || 0));
+    const firstSentMs =
+      typeof parsed.firstSentMs === 'number' && Number.isFinite(parsed.firstSentMs)
+        ? parsed.firstSentMs
+        : parsePersistedTimestampMs_(parsed.firstSentIso);
+    const lastSentIso = parsed.lastSentIso ? String(parsed.lastSentIso).trim() : null;
+    return {
+      date: savedDate,
+      countToday: countToday,
+      totalCount: totalCount,
+      firstSentMs: firstSentMs,
+      lastSentIso: lastSentIso,
+    };
+  } catch (err) {
+    return { date: '', countToday: 0, totalCount: 0, firstSentMs: null, lastSentIso: null };
+  }
+}
+
+/**
+ * Records a dispatched canary email for a rate-tripped tab in Script Properties.
+ */
+function recordCanarySend_(tabName, sentIso) {
+  const tabConfig = getBounceBreakerTabConfig_(tabName);
+  if (!tabConfig) return;
+  try {
+    const props = PropertiesService.getScriptProperties();
+    if (!props || typeof props.setProperty !== 'function') return;
+    const nowMs = Date.now();
+    const effectiveIso = sentIso || new Date(nowMs).toISOString();
+    const effectiveMs = parsePersistedTimestampMs_(effectiveIso) || nowMs;
+    const todayKey = new Date(nowMs).toISOString().slice(0, 10);
+    const existing = readCanarySentMeta_(props, tabConfig);
+    const nextMeta = {
+      date: todayKey,
+      countToday: (existing.date === todayKey ? existing.countToday : 0) + 1,
+      totalCount: (existing.totalCount || 0) + 1,
+      firstSentMs: existing.firstSentMs !== null ? existing.firstSentMs : effectiveMs,
+      firstSentIso:
+        existing.firstSentMs !== null ? new Date(existing.firstSentMs).toISOString() : effectiveIso,
+      lastSentIso: effectiveIso,
+    };
+    props.setProperty(tabConfig.canarySentMetaProperty, JSON.stringify(nextMeta));
+  } catch (err) {
+    Logger.log('Warning: could not persist canary send metadata for ' + tabName + ': ' + err);
+  }
+}
+
+/**
+ * Deletes a Script Property safely (falling back to empty string when deleteProperty is absent).
+ */
+function deleteScriptPropertySafe_(props, key) {
+  if (!props || !key) return;
+  if (typeof props.deleteProperty === 'function') {
+    props.deleteProperty(key);
+  } else if (typeof props.setProperty === 'function') {
+    props.setProperty(key, '');
+  }
+}
+
+/**
  * Clears any persisted bounce circuit breaker cooldown and advances the rolling bounce
- * window watermark (OUTREACH_BOUNCE_WINDOW_FLOOR_ISO) to the current timestamp after
- * operator review and list cleanup.
+ * window watermark(s) to the current timestamp after operator review and list cleanup.
+ * Accepts optional `{ tab, lang, showAlert }` where `tab`/`lang` can be 'all' (default),
+ * 'en', 'es', 'pt', or an outreach tab name.
  */
 function clearBounceCircuitBreakerCooldown(options) {
   const opts = options && typeof options === 'object' ? options : {};
   const showAlert = opts.showAlert !== false;
+  const targetInput = opts.tab || opts.lang || 'all';
+  const resolved = resolveOutreachBreakerTargetTabs_(targetInput);
+  if (!resolved.ok) {
+    Logger.log('Warning: ' + resolved.error);
+    return {
+      cleared: false,
+      scope: resolved.scope,
+      previousCooldownUntil: null,
+      previousWindowFloorIso: null,
+      windowFloorIso: null,
+      error: resolved.error,
+    };
+  }
+
   let previousCooldownUntil = null;
   let previousWindowFloorIso = null;
+  const previousTabFloors = {};
+  const updatedTabFloors = {};
   const windowFloorIso = new Date(Date.now()).toISOString();
 
   try {
@@ -10629,20 +10863,33 @@ function clearBounceCircuitBreakerCooldown(options) {
       if (typeof props.getProperty === 'function') {
         previousCooldownUntil = props.getProperty(BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY) || null;
         previousWindowFloorIso = props.getProperty(BOUNCE_WINDOW_FLOOR_ISO_PROPERTY) || null;
+        for (let i = 0; i < resolved.configs.length; i++) {
+          const cfg = resolved.configs[i];
+          previousTabFloors[cfg.lang] = props.getProperty(cfg.windowFloorProperty) || null;
+        }
       }
-      if (typeof props.deleteProperty === 'function') {
-        props.deleteProperty(BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY);
-      } else if (typeof props.setProperty === 'function') {
-        props.setProperty(BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY, '');
+      if (resolved.scope === 'all') {
+        deleteScriptPropertySafe_(props, BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY);
+        deleteScriptPropertySafe_(props, BOUNCE_BREAKER_ALERT_SENT_AT_PROPERTY);
+        if (typeof props.setProperty === 'function') {
+          props.setProperty(BOUNCE_WINDOW_FLOOR_ISO_PROPERTY, windowFloorIso);
+        }
       }
-      if (typeof props.setProperty === 'function') {
-        props.setProperty(BOUNCE_WINDOW_FLOOR_ISO_PROPERTY, windowFloorIso);
+      for (let i = 0; i < resolved.configs.length; i++) {
+        const cfg = resolved.configs[i];
+        if (typeof props.setProperty === 'function') {
+          props.setProperty(cfg.windowFloorProperty, windowFloorIso);
+        }
+        updatedTabFloors[cfg.lang] = windowFloorIso;
+        deleteScriptPropertySafe_(props, cfg.canaryLockoutProperty);
+        deleteScriptPropertySafe_(props, cfg.canarySentMetaProperty);
       }
     }
   } catch (err) {
     Logger.log('Warning: could not reset bounce circuit breaker: ' + err);
     return {
       cleared: false,
+      scope: resolved.scope,
       previousCooldownUntil: previousCooldownUntil,
       previousWindowFloorIso: previousWindowFloorIso,
       windowFloorIso: null,
@@ -10650,16 +10897,48 @@ function clearBounceCircuitBreakerCooldown(options) {
     };
   }
 
-  const cooldownMsg = previousCooldownUntil
-    ? 'Cleared persisted bounce circuit breaker cooldown (was active until ' +
-      previousCooldownUntil +
-      ').'
-    : 'No active persisted bounce circuit breaker cooldown was set.';
+  // Re-evaluate read-only to refresh Outreach Status tab and clear alert dedup if fully healthy
+  try {
+    const ss = opts.ss || getTargetSpreadsheet();
+    if (ss && typeof ss.getSheetByName === 'function') {
+      const postResetBreaker = evaluateBounceCircuitBreaker(ss, 0, null, { readOnly: true });
+      if (postResetBreaker && !postResetBreaker.tripped) {
+        try {
+          const props = PropertiesService.getScriptProperties();
+          deleteScriptPropertySafe_(props, BOUNCE_BREAKER_ALERT_SENT_AT_PROPERTY);
+        } catch (clearErr) {
+          Logger.log('Warning: could not clear bounce alert dedup property: ' + clearErr);
+        }
+      }
+      refreshOutreachStatusTab_(ss, postResetBreaker, {
+        contextLabel: 'clear bounce circuit breaker status refresh',
+        skipLock: true,
+      });
+    }
+  } catch (statusErr) {
+    Logger.log(
+      'Warning: could not refresh "' + OUTREACH_STATUS_TAB + '" after breaker reset: ' + statusErr
+    );
+  }
+
+  const scopeLabel = resolved.scope === 'all' ? 'all tabs' : 'tab ' + resolved.configs[0].tabName;
+  const cooldownMsg =
+    resolved.scope === 'all'
+      ? previousCooldownUntil
+        ? 'Cleared persisted bounce circuit breaker cooldown (was active until ' +
+          previousCooldownUntil +
+          ').'
+        : 'No active persisted bounce circuit breaker cooldown was set.'
+      : 'Cleared per-tab bounce circuit breaker state for ' + scopeLabel + '.';
+  const prevWatermarkDisplay =
+    resolved.scope === 'all'
+      ? previousWindowFloorIso || 'none'
+      : previousTabFloors[resolved.configs[0].lang] || previousWindowFloorIso || 'none';
   const watermarkMsg =
     ' Rolling bounce window watermark set to ' +
     windowFloorIso +
     ' (previous watermark: ' +
-    (previousWindowFloorIso || 'none') +
+    prevWatermarkDisplay +
     ').';
   const msg = cooldownMsg + watermarkMsg;
   Logger.log(msg);
@@ -10668,22 +10947,31 @@ function clearBounceCircuitBreakerCooldown(options) {
   }
   return {
     cleared: true,
+    scope: resolved.scope,
+    tabsCleared: resolved.configs.map((c) => c.tabName),
     previousCooldownUntil: previousCooldownUntil,
-    previousWindowFloorIso: previousWindowFloorIso,
+    previousWindowFloorIso:
+      resolved.scope === 'all'
+        ? previousWindowFloorIso
+        : previousTabFloors[resolved.configs[0].lang],
+    previousTabFloors: previousTabFloors,
+    updatedTabFloors: updatedTabFloors,
     windowFloorIso: windowFloorIso,
   };
 }
 
 /**
- * Evaluates the rolling email-only bounce-rate circuit breaker across both outreach tabs.
- * Excludes manual FALLBACK_SENT rows and filters by Sent Timestamp over a rolling day window
- * (falling back to the latest N dispatched email rows when timestamps are absent).
- * Persists single-run burst trips in Script Properties with a configurable cooldown window
- * and pauses sending across all entry points while tripped or in cooldown.
+ * Evaluates the rolling email-only bounce-rate circuit breaker independently per language tab
+ * (`Outreach - English`, `Outreach - Spanish`, `Outreach - Portuguese`), while keeping the
+ * single-run burst stop (`DEFAULT_BOUNCE_RUN_MAX = 5`) global across all tabs with a 24h cooldown.
+ * Supports bounded post-cooldown canary recovery (`OUTREACH_BOUNCE_CANARY_MAX_SENDS`, default 2,
+ * hard max 3) on rate-tripped tabs with immediate re-lockout if any canary email bounces.
  */
 function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot, options) {
   const opts = options && typeof options === 'object' ? options : {};
   const readOnly = Boolean(opts.readOnly);
+  const runBouncesByTab =
+    opts.runBouncesByTab && typeof opts.runBouncesByTab === 'object' ? opts.runBouncesByTab : {};
   const spreadsheet = ss || (pipelineSnapshot && pipelineSnapshot.ss) || getTargetSpreadsheet();
   const maxBounceRatePct = getConfiguredIntProperty(
     BOUNCE_RATE_MAX_PCT_PROPERTY,
@@ -10715,29 +11003,27 @@ function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot, opti
     DEFAULT_BOUNCE_BREAKER_COOLDOWN_HOURS,
     1
   );
+  const canaryMaxSends = getBounceCanaryMaxSends_();
 
   const nowMs = Date.now();
+  let props = null;
   let persistedCooldownUntilMs = null;
   let persistedBurstCooldownActive = false;
-  let windowFloorMs = null;
-  let windowFloorIso = null;
+  let globalWindowFloorMs = null;
+  let globalWindowFloorIso = null;
   try {
-    const props = PropertiesService.getScriptProperties();
+    props = PropertiesService.getScriptProperties();
     const rawCooldown =
       props && typeof props.getProperty === 'function'
         ? String(props.getProperty(BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY) || '').trim()
         : '';
     if (rawCooldown) {
-      const numericCooldown = Number(rawCooldown);
-      const parsedCooldownMs =
-        Number.isFinite(numericCooldown) && /^\d+$/.test(rawCooldown)
-          ? numericCooldown
-          : Date.parse(rawCooldown);
-      if (Number.isFinite(parsedCooldownMs) && parsedCooldownMs > nowMs) {
+      const parsedCooldownMs = parsePersistedTimestampMs_(rawCooldown);
+      if (parsedCooldownMs !== null && parsedCooldownMs > nowMs) {
         persistedCooldownUntilMs = parsedCooldownMs;
         persistedBurstCooldownActive = true;
-      } else if (!readOnly && props && typeof props.deleteProperty === 'function') {
-        props.deleteProperty(BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY);
+      } else if (!readOnly && props) {
+        deleteScriptPropertySafe_(props, BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY);
       }
     }
     const rawFloor =
@@ -10745,90 +11031,17 @@ function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot, opti
         ? String(props.getProperty(BOUNCE_WINDOW_FLOOR_ISO_PROPERTY) || '').trim()
         : '';
     if (rawFloor) {
-      const numericFloor = Number(rawFloor);
-      const parsedFloorMs =
-        Number.isFinite(numericFloor) && /^\d+$/.test(rawFloor)
-          ? numericFloor
-          : Date.parse(rawFloor);
-      if (Number.isFinite(parsedFloorMs)) {
-        windowFloorMs = parsedFloorMs;
-        windowFloorIso = new Date(parsedFloorMs).toISOString();
+      const parsedFloorMs = parsePersistedTimestampMs_(rawFloor);
+      if (parsedFloorMs !== null) {
+        globalWindowFloorMs = parsedFloorMs;
+        globalWindowFloorIso = new Date(parsedFloorMs).toISOString();
       }
     }
   } catch (err) {
     Logger.log('Warning: could not read persisted bounce breaker properties: ' + err);
   }
 
-  const rollingCutoffMs = nowMs - windowDays * 24 * 60 * 60 * 1000;
-  const cutoffMs =
-    windowFloorMs !== null ? Math.max(rollingCutoffMs, windowFloorMs) : rollingCutoffMs;
-  const tabs = [OUTREACH_TAB_EN, OUTREACH_TAB_ES, OUTREACH_TAB_PT];
-  const timestampedRows = [];
-  const untimestampedByTab = [];
-
-  for (let t = 0; t < tabs.length; t++) {
-    const tabSnapshot = getOutreachTabMetadataSnapshot_(spreadsheet, tabs[t], pipelineSnapshot);
-    if (!tabSnapshot) continue;
-    const tabUntimestamped = [];
-    for (let r = 0; r < tabSnapshot.rows.length; r++) {
-      const row = tabSnapshot.rows[r];
-      const status = String(row.status || '')
-        .trim()
-        .toUpperCase();
-      if (EMAIL_DISPATCHED_STATUSES.indexOf(status) === -1) continue;
-      const sentTsMs = parseSentTimestampMs(row.sentTimestamp);
-      if (sentTsMs !== null) {
-        timestampedRows.push({ status: status, sentTsMs: sentTsMs });
-      } else {
-        tabUntimestamped.push(status);
-      }
-    }
-    if (tabUntimestamped.length > 0) {
-      untimestampedByTab.push(tabUntimestamped);
-    }
-  }
-
-  const recentTimestampedRows = timestampedRows.filter((row) => row.sentTsMs >= cutoffMs);
-
-  let bouncedCount = 0;
-  let totalDispatched = 0;
-  let windowMode = 'rolling_days';
-
-  if (recentTimestampedRows.length > 0) {
-    for (let i = 0; i < recentTimestampedRows.length; i++) {
-      totalDispatched++;
-      if (recentTimestampedRows[i].status === 'BOUNCED') {
-        bouncedCount++;
-      }
-    }
-  } else if (
-    windowFloorMs === null &&
-    (untimestampedByTab.length > 0 || timestampedRows.length === 0)
-  ) {
-    windowMode = 'latest_rows';
-    // Fallback when no recent Sent Timestamp rows exist: select up to windowMaxRows latest rows fairly from tab tails
-    const cursors = untimestampedByTab.map((rows) => rows.length - 1);
-    while (totalDispatched < windowMaxRows) {
-      let advanced = false;
-      for (let t = 0; t < untimestampedByTab.length && totalDispatched < windowMaxRows; t++) {
-        if (cursors[t] >= 0) {
-          const status = untimestampedByTab[t][cursors[t]];
-          cursors[t]--;
-          totalDispatched++;
-          if (status === 'BOUNCED') {
-            bouncedCount++;
-          }
-          advanced = true;
-        }
-      }
-      if (!advanced) break;
-    }
-  }
-
-  const bounceRatePct =
-    totalDispatched > 0 ? Math.round((bouncedCount / totalDispatched) * 10000) / 100 : 0;
   const recentRunBounces = Math.max(0, Number(runHardBounces || 0));
-  const rateTripped = totalDispatched >= minSample && bounceRatePct >= maxBounceRatePct;
   const runBurstTripped = recentRunBounces >= maxRunBounces;
 
   let cooldownUntilIso =
@@ -10836,12 +11049,9 @@ function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot, opti
   if (runBurstTripped) {
     const newCooldownUntilMs = nowMs + cooldownHours * 60 * 60 * 1000;
     cooldownUntilIso = new Date(newCooldownUntilMs).toISOString();
-    if (!readOnly) {
+    if (!readOnly && props && typeof props.setProperty === 'function') {
       try {
-        const props = PropertiesService.getScriptProperties();
-        if (props && typeof props.setProperty === 'function') {
-          props.setProperty(BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY, cooldownUntilIso);
-        }
+        props.setProperty(BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY, cooldownUntilIso);
       } catch (err) {
         Logger.log('Warning: could not persist bounce breaker cooldown: ' + err);
       }
@@ -10849,13 +11059,272 @@ function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot, opti
   }
 
   const burstTripped = runBurstTripped || persistedBurstCooldownActive;
+  const rollingCutoffMs = nowMs - windowDays * 24 * 60 * 60 * 1000;
+  const globalCutoffMs =
+    globalWindowFloorMs !== null ? Math.max(rollingCutoffMs, globalWindowFloorMs) : rollingCutoffMs;
+
+  const tabs = [OUTREACH_TAB_EN, OUTREACH_TAB_ES, OUTREACH_TAB_PT];
+  const byTab = {};
+  const byLang = {};
+  let totalBounced = 0;
+  let totalDispatched = 0;
+  let anyRollingDaysData = false;
+  let anyLatestRowsFallback = false;
+
+  for (let t = 0; t < tabs.length; t++) {
+    const tabName = tabs[t];
+    const tabConfig = getBounceBreakerTabConfig_(tabName);
+    let tabOwnFloorMs = null;
+    let canaryLockoutUntilMs = null;
+    let canaryLockoutActive = false;
+    let canaryMeta = {
+      date: '',
+      countToday: 0,
+      totalCount: 0,
+      firstSentMs: null,
+      lastSentIso: null,
+    };
+
+    if (props && typeof props.getProperty === 'function' && tabConfig) {
+      try {
+        const rawTabFloor = String(props.getProperty(tabConfig.windowFloorProperty) || '').trim();
+        if (rawTabFloor) {
+          tabOwnFloorMs = parsePersistedTimestampMs_(rawTabFloor);
+        }
+        const rawCanaryLock = String(
+          props.getProperty(tabConfig.canaryLockoutProperty) || ''
+        ).trim();
+        if (rawCanaryLock) {
+          const parsedLockMs = parsePersistedTimestampMs_(rawCanaryLock);
+          if (parsedLockMs !== null && parsedLockMs > nowMs) {
+            canaryLockoutUntilMs = parsedLockMs;
+            canaryLockoutActive = true;
+          } else if (!readOnly) {
+            deleteScriptPropertySafe_(props, tabConfig.canaryLockoutProperty);
+          }
+        }
+        canaryMeta = readCanarySentMeta_(props, tabConfig);
+      } catch (propErr) {
+        Logger.log(
+          'Warning: could not read per-tab bounce properties for ' + tabName + ': ' + propErr
+        );
+      }
+    }
+
+    let effectiveFloorMs = globalWindowFloorMs;
+    if (tabOwnFloorMs !== null) {
+      effectiveFloorMs =
+        effectiveFloorMs !== null ? Math.max(effectiveFloorMs, tabOwnFloorMs) : tabOwnFloorMs;
+    }
+    const tabCutoffMs =
+      effectiveFloorMs !== null ? Math.max(rollingCutoffMs, effectiveFloorMs) : rollingCutoffMs;
+    const tabFloorIso = effectiveFloorMs !== null ? new Date(effectiveFloorMs).toISOString() : null;
+
+    const tabSnapshot = getOutreachTabMetadataSnapshot_(spreadsheet, tabName, pipelineSnapshot);
+    const tabTimestampedRows = [];
+    const tabUntimestamped = [];
+    let readyCount = 0;
+    let lastSentMs = null;
+    let canaryBounceFromRow = false;
+
+    if (tabSnapshot && Array.isArray(tabSnapshot.rows)) {
+      for (let r = 0; r < tabSnapshot.rows.length; r++) {
+        const row = tabSnapshot.rows[r];
+        const status = String(row.status || '')
+          .trim()
+          .toUpperCase();
+        if (status === 'READY') {
+          readyCount++;
+        }
+        if (EMAIL_DISPATCHED_STATUSES.indexOf(status) === -1) continue;
+        const sentTsMs = parseSentTimestampMs(row.sentTimestamp);
+        if (sentTsMs !== null) {
+          if (lastSentMs === null || sentTsMs > lastSentMs) {
+            lastSentMs = sentTsMs;
+          }
+          tabTimestampedRows.push({ status: status, sentTsMs: sentTsMs });
+          if (
+            status === 'BOUNCED' &&
+            canaryMeta.totalCount > 0 &&
+            canaryMeta.firstSentMs !== null &&
+            sentTsMs >= canaryMeta.firstSentMs &&
+            (effectiveFloorMs === null || sentTsMs >= effectiveFloorMs)
+          ) {
+            canaryBounceFromRow = true;
+          }
+        } else {
+          tabUntimestamped.push(status);
+        }
+      }
+    }
+
+    const recentTabRows = tabTimestampedRows.filter((row) => row.sentTsMs >= tabCutoffMs);
+    let tabBounced = 0;
+    let tabDispatched = 0;
+    let tabWindowMode = 'rolling_days';
+
+    if (recentTabRows.length > 0) {
+      anyRollingDaysData = true;
+      for (let i = 0; i < recentTabRows.length; i++) {
+        tabDispatched++;
+        if (recentTabRows[i].status === 'BOUNCED') {
+          tabBounced++;
+        }
+      }
+    } else if (
+      effectiveFloorMs === null &&
+      (tabUntimestamped.length > 0 || tabTimestampedRows.length === 0)
+    ) {
+      if (tabUntimestamped.length > 0) {
+        tabWindowMode = 'latest_rows';
+        anyLatestRowsFallback = true;
+        const startIdx = Math.max(0, tabUntimestamped.length - windowMaxRows);
+        for (let i = tabUntimestamped.length - 1; i >= startIdx; i--) {
+          tabDispatched++;
+          if (tabUntimestamped[i] === 'BOUNCED') {
+            tabBounced++;
+          }
+        }
+      }
+    }
+
+    const tabBounceRatePct =
+      tabDispatched > 0 ? Math.round((tabBounced / tabDispatched) * 10000) / 100 : 0;
+    const tabRateTripped = tabDispatched >= minSample && tabBounceRatePct >= maxBounceRatePct;
+    const tabRunBounces = Math.max(0, Number(runBouncesByTab[tabName] || 0));
+
+    // If any canary email bounced (detected either by run bounces on this tab or a BOUNCED row
+    // sent at/after the tab's first canary send), immediately re-lock this tab into full PAUSED
+    // mode for cooldownHours and halt canary sends.
+    const canaryBounceDetected = Boolean(
+      canaryMeta.totalCount > 0 && (canaryBounceFromRow || tabRunBounces > 0)
+    );
+    if (canaryBounceDetected && !canaryLockoutActive) {
+      canaryLockoutUntilMs = nowMs + cooldownHours * 60 * 60 * 1000;
+      canaryLockoutActive = true;
+      if (!readOnly && props && typeof props.setProperty === 'function' && tabConfig) {
+        try {
+          props.setProperty(
+            tabConfig.canaryLockoutProperty,
+            new Date(canaryLockoutUntilMs).toISOString()
+          );
+        } catch (lockErr) {
+          Logger.log(
+            'Warning: could not persist canary bounce lockout for ' + tabName + ': ' + lockErr
+          );
+        }
+      }
+    }
+
+    let tabState = 'ACTIVE';
+    let tabReason = 'ok';
+    let tabTripped = false;
+    let canaryEligible = false;
+    let canaryCap = null;
+
+    if (burstTripped) {
+      tabState = 'PAUSED';
+      tabReason = 'run_bounce_burst';
+      tabTripped = true;
+      canaryEligible = false;
+      canaryCap = 0;
+    } else if (tabRateTripped) {
+      tabTripped = true;
+      if (canaryLockoutActive || canaryMaxSends <= 0) {
+        tabState = 'PAUSED';
+        tabReason = canaryLockoutActive ? 'canary_bounce_lockout' : 'bounce_rate_exceeded';
+        canaryEligible = false;
+        canaryCap = 0;
+      } else {
+        tabState = 'CANARY';
+        tabReason = 'bounce_rate_canary';
+        canaryEligible = true;
+        canaryCap = Math.max(0, canaryMaxSends - canaryMeta.countToday);
+      }
+    } else if (canaryLockoutActive) {
+      tabState = 'PAUSED';
+      tabReason = 'canary_bounce_lockout';
+      tabTripped = true;
+      canaryEligible = false;
+      canaryCap = 0;
+    }
+
+    const tabEntry = {
+      tabName: tabName,
+      lang: tabConfig.lang,
+      state: tabState,
+      tripped: tabTripped,
+      rateTripped: tabRateTripped,
+      burstTripped: burstTripped,
+      reason: tabReason,
+      bouncedCount: tabBounced,
+      totalDispatched: tabDispatched,
+      bounceRatePct: tabBounceRatePct,
+      runHardBounces: tabRunBounces,
+      windowMode: tabWindowMode,
+      windowFloorIso: tabFloorIso,
+      effectiveCutoffIso: new Date(tabCutoffMs).toISOString(),
+      canaryEligible: canaryEligible,
+      canaryCap: canaryCap,
+      canaryMaxSends: canaryMaxSends,
+      canarySentToday: canaryMeta.countToday,
+      canarySentCount: canaryMeta.totalCount,
+      canaryLastSentIso: canaryMeta.lastSentIso,
+      canaryBounceDetected: canaryBounceDetected,
+      canaryLockoutActive: canaryLockoutActive,
+      canaryLockoutUntil:
+        canaryLockoutUntilMs !== null ? new Date(canaryLockoutUntilMs).toISOString() : null,
+      lastSentTimestamp: lastSentMs !== null ? new Date(lastSentMs).toISOString() : null,
+      readyCount: readyCount,
+    };
+
+    byTab[tabName] = tabEntry;
+    byLang[tabConfig.lang] = tabEntry;
+    totalBounced += tabBounced;
+    totalDispatched += tabDispatched;
+  }
+
+  const bounceRatePct =
+    totalDispatched > 0 ? Math.round((totalBounced / totalDispatched) * 10000) / 100 : 0;
+  const tabEntries = [byTab[OUTREACH_TAB_EN], byTab[OUTREACH_TAB_ES], byTab[OUTREACH_TAB_PT]];
+  const anyTabRateTripped = tabEntries.some((t) => t.rateTripped);
+  const anyTabTripped = tabEntries.some((t) => t.tripped);
+  const allTabsPaused = tabEntries.every((t) => t.state === 'PAUSED');
+  const anyTabCanary = tabEntries.some((t) => t.state === 'CANARY');
+  const anyTabActive = tabEntries.some((t) => t.state === 'ACTIVE');
+
+  const rateTripped = anyTabRateTripped;
+  const tripped = burstTripped || anyTabTripped;
+  const overallState = !tripped
+    ? 'ACTIVE'
+    : burstTripped || allTabsPaused
+      ? 'PAUSED'
+      : anyTabCanary
+        ? 'CANARY'
+        : 'PAUSED';
+  const windowMode = anyRollingDaysData
+    ? 'rolling_days'
+    : anyLatestRowsFallback
+      ? 'latest_rows'
+      : 'rolling_days';
+  const topReason = burstTripped
+    ? 'run_bounce_burst'
+    : rateTripped
+      ? 'bounce_rate_exceeded'
+      : anyTabTripped
+        ? 'canary_bounce_lockout'
+        : 'ok';
 
   return {
-    tripped: rateTripped || burstTripped,
+    tripped: tripped,
     rateTripped: rateTripped,
     burstTripped: burstTripped,
-    reason: burstTripped ? 'run_bounce_burst' : rateTripped ? 'bounce_rate_exceeded' : 'ok',
-    bouncedCount: bouncedCount,
+    reason: topReason,
+    overallState: overallState,
+    anyTabActive: anyTabActive,
+    anyTabCanary: anyTabCanary,
+    allTabsPaused: allTabsPaused,
+    bouncedCount: totalBounced,
     totalDispatched: totalDispatched,
     bounceRatePct: bounceRatePct,
     runHardBounces: recentRunBounces,
@@ -10865,11 +11334,14 @@ function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot, opti
     windowDays: windowDays,
     windowMaxRows: windowMaxRows,
     windowMode: windowMode,
-    windowFloorIso: windowFloorIso,
-    effectiveCutoffIso: new Date(cutoffMs).toISOString(),
+    windowFloorIso: globalWindowFloorIso,
+    effectiveCutoffIso: new Date(globalCutoffMs).toISOString(),
     persistedCooldownActive: burstTripped,
     cooldownUntil: cooldownUntilIso,
     cooldownHours: cooldownHours,
+    canaryMaxSends: canaryMaxSends,
+    byTab: byTab,
+    byLang: byLang,
   };
 }
 
@@ -10929,6 +11401,7 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride, pipelineSnapshot
 
               const preflight = validateOutreachSendPreflight_({
                 ss,
+                allowPerTabIsolation: true,
                 pipelineSnapshot: effectiveSnapshot,
                 compliancePrefix: 'Blocked daily bilingual outreach send',
                 maxSends: dailyCap,
@@ -10946,11 +11419,33 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride, pipelineSnapshot
               );
               const suppressedRecipients = buildSuppressedRecipientsMap(ss, effectiveSnapshot);
               const suppressionVersion = getOutreachSuppressionVersion_();
+              const preflightBreaker = preflight.circuitBreaker || null;
 
               const buildQueue = (tabName) => {
+                const tabBreaker =
+                  preflightBreaker && preflightBreaker.byTab
+                    ? preflightBreaker.byTab[tabName] || null
+                    : null;
+                const isPaused = Boolean(tabBreaker && tabBreaker.state === 'PAUSED');
+                const isCanary = Boolean(tabBreaker && tabBreaker.state === 'CANARY');
+                const tabMaxSends = isPaused
+                  ? 0
+                  : isCanary
+                    ? Math.max(0, Math.min(dailyCap, Number(tabBreaker.canaryCap || 0)))
+                    : dailyCap;
                 const tabSnapshot = getOutreachTabMetadataSnapshot_(ss, tabName, effectiveSnapshot);
-                if (!tabSnapshot || !tabSnapshot.sheet) {
-                  return { tabName, sheet: null, rows: [], cursor: 0, sent: 0, followUpCols: null };
+                if (!tabSnapshot || !tabSnapshot.sheet || tabMaxSends <= 0) {
+                  return {
+                    tabName,
+                    sheet: tabSnapshot ? tabSnapshot.sheet : null,
+                    rows: [],
+                    cursor: 0,
+                    sent: 0,
+                    maxSends: 0,
+                    isCanary,
+                    breakerState: tabBreaker ? tabBreaker.state : 'ACTIVE',
+                    followUpCols: null,
+                  };
                 }
                 const rows = [];
                 for (let i = 0; i < tabSnapshot.rows.length; i++) {
@@ -10982,6 +11477,9 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride, pipelineSnapshot
                   rows,
                   cursor: 0,
                   sent: 0,
+                  maxSends: tabMaxSends,
+                  isCanary,
+                  breakerState: tabBreaker ? tabBreaker.state : 'ACTIVE',
                   followUpCols: hasAllFollowUpCols ? tabSnapshot.followUpCols : null,
                 };
               };
@@ -11040,9 +11538,9 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride, pipelineSnapshot
         let targetEn = 0;
         let targetEs = 0;
         let targetPt = 0;
-        const hasEnInit = enQueue.rows.length > 0;
-        const hasEsInit = esQueue.rows.length > 0;
-        const hasPtInit = ptQueue.rows.length > 0;
+        const hasEnInit = enQueue.rows.length > 0 && enQueue.maxSends > 0;
+        const hasEsInit = esQueue.rows.length > 0 && esQueue.maxSends > 0;
+        const hasPtInit = ptQueue.rows.length > 0 && ptQueue.maxSends > 0;
 
         if (!hasPtInit) {
           targetEn = Math.min(dailyCap, Math.max(1, Math.round(dailyCap * enShare)));
@@ -11064,6 +11562,9 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride, pipelineSnapshot
         } else {
           targetPt = dailyCap;
         }
+        targetEn = Math.min(targetEn, enQueue.maxSends);
+        targetEs = Math.min(targetEs, esQueue.maxSends);
+        targetPt = Math.min(targetPt, ptQueue.maxSends);
 
         let totalSent = 0;
         let skippedCount = 0;
@@ -11073,16 +11574,16 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride, pipelineSnapshot
         let hasPendingFlush = false;
 
         while (totalSent < dailyCap) {
-          const enHasMore = enQueue.cursor < enQueue.rows.length;
-          const esHasMore = esQueue.cursor < esQueue.rows.length;
-          const ptHasMore = ptQueue.cursor < ptQueue.rows.length;
+          const enHasMore = enQueue.cursor < enQueue.rows.length && enQueue.sent < enQueue.maxSends;
+          const esHasMore = esQueue.cursor < esQueue.rows.length && esQueue.sent < esQueue.maxSends;
+          const ptHasMore = ptQueue.cursor < ptQueue.rows.length && ptQueue.sent < ptQueue.maxSends;
           if (!enHasMore && !esHasMore && !ptHasMore) break;
           if (Date.now() - startedAt >= MAX_EXECUTION_MS) {
             stoppedReason = 'time_limit';
             break;
           }
 
-          // Interleave active tabs up to their per-tab share; allow spillover when a tab is empty
+          // Interleave active tabs up to their per-tab share; allow spillover only within maxSends
           const queues = [
             { queue: enQueue, hasMore: enHasMore, target: targetEn },
             { queue: esQueue, hasMore: esHasMore, target: targetEs },
@@ -11109,10 +11610,12 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride, pipelineSnapshot
             pipelineSnapshot: effectiveSnapshot,
             startTimeMs: startedAt,
             tabName: chosen.tabName,
-            successNote: 'Successfully dispatched via daily auto-send',
+            successNote: chosen.isCanary
+              ? 'Successfully dispatched via daily auto-send (canary recovery)'
+              : 'Successfully dispatched via daily auto-send',
             suppressionTabLabel: chosen.tabName,
             formatSuccessLog: (rowItem) =>
-              `Daily auto-send dispatched [${chosen.tabName}] to: ${rowItem.recipient} (${rowItem.company})`,
+              `Daily auto-send dispatched [${chosen.tabName}${chosen.isCanary ? ' — CANARY' : ''}] to: ${rowItem.recipient} (${rowItem.company})`,
             formatErrorLog: (rowItem, err) =>
               `Daily auto-send error for ${rowItem.recipient}: ${err}`,
           });
@@ -11141,6 +11644,9 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride, pipelineSnapshot
 
           chosen.followUpCols = dispatchResult.followUpCols;
           chosen.sent++;
+          if (chosen.isCanary) {
+            recordCanarySend_(chosen.tabName, new Date(Date.now()).toISOString());
+          }
           totalSent++;
           hasPendingFlush = false;
           if (totalSent >= dailyCap) {
@@ -11158,11 +11664,18 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride, pipelineSnapshot
           );
         }
 
+        const canarySentEn = enQueue.isCanary ? enQueue.sent : 0;
+        const canarySentEs = esQueue.isCanary ? esQueue.sent : 0;
+        const canarySentPt = ptQueue.isCanary ? ptQueue.sent : 0;
         return {
           sent: totalSent,
           sentEn: enQueue.sent,
           sentEs: esQueue.sent,
           sentPt: ptQueue.sent,
+          canarySent: canarySentEn + canarySentEs + canarySentPt,
+          canarySentEn: canarySentEn,
+          canarySentEs: canarySentEs,
+          canarySentPt: canarySentPt,
           skipped: skippedCount,
           errors: errorCount,
           stoppedReason,
@@ -11191,7 +11704,15 @@ function runDailyOutreachPipeline() {
   const autoSendEnabled = getConfiguredBoolProperty(AUTO_SEND_ENABLED_PROPERTY, false);
 
   if (!autoSendEnabled) {
+    const readOnlyBreaker =
+      Date.now() - startTimeMs < MAX_EXECUTION_MS
+        ? evaluateBounceCircuitBreaker(ss, bounces.bounced || 0, null, {
+            readOnly: true,
+            runBouncesByTab: bounces.bouncedByTab || {},
+          })
+        : null;
     maybeRefreshFallbackQueueForPipeline_(ss, startTimeMs, bounces);
+    maybeRefreshOutreachStatusTab_(ss, startTimeMs, readOnlyBreaker, null);
     const remainingQuota = MailApp.getRemainingDailyQuota();
     Logger.log(
       'Daily outreach pipeline complete (auto-send disabled). Unsubscribed: ' +
@@ -11219,11 +11740,28 @@ function runDailyOutreachPipeline() {
     };
   }
 
-  const circuitBreaker = evaluateBounceCircuitBreaker(ss, bounces.bounced || 0);
-  if (circuitBreaker.tripped) {
-    const burstTripped = Boolean(
-      circuitBreaker.burstTripped || circuitBreaker.persistedCooldownActive
-    );
+  const circuitBreaker = evaluateBounceCircuitBreaker(ss, bounces.bounced || 0, null, {
+    runBouncesByTab: bounces.bouncedByTab || {},
+  });
+  const breakerAlertResult = maybeHandleBounceBreakerOwnerAlert_(circuitBreaker);
+
+  const burstTripped = Boolean(
+    circuitBreaker.burstTripped || circuitBreaker.persistedCooldownActive
+  );
+  const hasEligibleColdTab = Boolean(
+    !burstTripped &&
+    circuitBreaker.byTab &&
+    Object.keys(circuitBreaker.byTab).some((tabName) => {
+      const tb = circuitBreaker.byTab[tabName];
+      return (
+        tb &&
+        (tb.readyCount || 0) > 0 &&
+        (tb.state === 'ACTIVE' || (tb.state === 'CANARY' && tb.canaryCap > 0))
+      );
+    })
+  );
+
+  if (circuitBreaker.tripped && !hasEligibleColdTab) {
     const followupEnabled = getConfiguredBoolProperty(FOLLOWUP_ENABLED_PROPERTY, false);
     let followups = {
       sent: 0,
@@ -11259,6 +11797,7 @@ function runDailyOutreachPipeline() {
     }
 
     maybeRefreshFallbackQueueForPipeline_(ss, startTimeMs, bounces);
+    maybeRefreshOutreachStatusTab_(ss, startTimeMs, circuitBreaker, null);
     const remainingQuota =
       typeof followups.remainingQuota === 'number'
         ? followups.remainingQuota
@@ -11283,6 +11822,7 @@ function runDailyOutreachPipeline() {
       autoSendEnabled: true,
       followupEnabled: followupEnabled,
       circuitBreaker: circuitBreaker,
+      breakerAlert: breakerAlertResult,
       followups: followups,
       sent: 0,
       sentEn: 0,
@@ -11296,6 +11836,7 @@ function runDailyOutreachPipeline() {
   }
 
   if (Date.now() - startTimeMs >= MAX_EXECUTION_MS) {
+    maybeRefreshOutreachStatusTab_(ss, startTimeMs, circuitBreaker, null);
     const remainingQuota = MailApp.getRemainingDailyQuota();
     Logger.log(
       'Daily outreach pipeline skipped batch send: execution time budget reached (' +
@@ -11309,6 +11850,7 @@ function runDailyOutreachPipeline() {
       bounces: bounces,
       autoSendEnabled: true,
       circuitBreaker: circuitBreaker,
+      breakerAlert: breakerAlertResult,
       sent: 0,
       sentEn: 0,
       sentEs: 0,
@@ -11351,6 +11893,10 @@ function runDailyOutreachPipeline() {
       sentEn: 0,
       sentEs: 0,
       sentPt: 0,
+      canarySent: 0,
+      canarySentEn: 0,
+      canarySentEs: 0,
+      canarySentPt: 0,
       skipped: 0,
       errors: 0,
       stoppedReason: 'time_limit',
@@ -11362,6 +11908,10 @@ function runDailyOutreachPipeline() {
       sentEn: 0,
       sentEs: 0,
       sentPt: 0,
+      canarySent: 0,
+      canarySentEn: 0,
+      canarySentEs: 0,
+      canarySentPt: 0,
       skipped: 0,
       errors: 0,
       stoppedReason: 'daily_cap',
@@ -11372,6 +11922,7 @@ function runDailyOutreachPipeline() {
   }
 
   maybeRefreshFallbackQueueForPipeline_(ss, startTimeMs, bounces);
+  maybeRefreshOutreachStatusTab_(ss, startTimeMs, circuitBreaker, batch);
 
   Logger.log(
     'Daily outreach pipeline complete. Sent: ' +
@@ -11405,11 +11956,16 @@ function runDailyOutreachPipeline() {
     autoSendEnabled: true,
     followupEnabled: followupEnabled,
     circuitBreaker: circuitBreaker,
+    breakerAlert: breakerAlertResult,
     followups: followups,
     sent: batch.sent,
     sentEn: batch.sentEn,
     sentEs: batch.sentEs,
     sentPt: batch.sentPt,
+    canarySent: batch.canarySent || 0,
+    canarySentEn: batch.canarySentEn || 0,
+    canarySentEs: batch.canarySentEs || 0,
+    canarySentPt: batch.canarySentPt || 0,
     skipped: batch.skipped,
     errors: batch.errors,
     stoppedReason: batch.stoppedReason,
@@ -13041,9 +13597,350 @@ function openFallbackCopySummary() {
 }
 
 /**
- * Formats the weekly fallback digest email body grouped by tab (EN / ES).
+ * Builds the tabular rows written to the dedicated 'Outreach Status' sheet tab.
+ * Preserves the 10-column 'Fallback Queue' tab untouched and never writes secrets or URLs.
  */
-function formatWeeklyFallbackDigestBody(collected) {
+function buildOutreachStatusSheetRows_(circuitBreaker, batchResult) {
+  const updatedAtIso = new Date(Date.now()).toISOString();
+  const cb = circuitBreaker && typeof circuitBreaker === 'object' ? circuitBreaker : null;
+  const overallState = cb ? cb.overallState || (cb.tripped ? 'PAUSED' : 'ACTIVE') : 'UNKNOWN';
+  const overallReason = cb ? cb.reason || 'ok' : 'unavailable';
+  const overallRatio = cb
+    ? cb.bounceRatePct + '% (' + cb.bouncedCount + '/' + cb.totalDispatched + ')'
+    : 'n/a';
+  const globalFloor = cb && cb.windowFloorIso ? cb.windowFloorIso : 'none';
+  const globalCutoff = cb && cb.effectiveCutoffIso ? cb.effectiveCutoffIso : 'none';
+  const globalCooldown = cb && cb.cooldownUntil ? cb.cooldownUntil : 'none';
+  const canaryCap =
+    cb && typeof cb.canaryMaxSends === 'number' ? cb.canaryMaxSends : getBounceCanaryMaxSends_();
+
+  let alertSentAt = 'none';
+  try {
+    const props = PropertiesService.getScriptProperties();
+    if (props && typeof props.getProperty === 'function') {
+      alertSentAt = props.getProperty(BOUNCE_BREAKER_ALERT_SENT_AT_PROPERTY) || 'none';
+    }
+  } catch (err) {}
+
+  const resetInstructions =
+    'Run GitHub Actions workflow ".github/workflows/outreach_ops.yml" (action=reset_only or reconcile_and_reset, lang=all|en|es|pt) or Apps Script menu item 13 (clearBounceCircuitBreakerCooldown).';
+
+  const summaryRows = [
+    ['Playmaker Outreach Status', 'Value'],
+    ['Updated At (UTC)', updatedAtIso],
+    ['Overall Breaker State', overallState],
+    ['Overall Reason', overallReason],
+    ['Rolling Bounce Rate (All Tabs)', overallRatio],
+    ['Global Watermark Floor', globalFloor],
+    ['Effective Rolling Cutoff', globalCutoff],
+    ['Global Burst Cooldown Until', globalCooldown],
+    ['Canary Max Sends / Tab / Day', canaryCap],
+    ['Last Owner Alert Sent At', alertSentAt],
+    ['Reset Instructions', resetInstructions],
+    ['', ''],
+  ];
+
+  const tabHeaders = [
+    'Tab',
+    'Lang',
+    'State',
+    'Reason',
+    'Bounce Rate',
+    'Bounced / Dispatched',
+    'Effective Cutoff',
+    'Tab Watermark',
+    'Cooldown / Canary Lockout Until',
+    'Canary Sent Today',
+    'Last Sent Timestamp',
+    'READY Count',
+  ];
+
+  const batch = batchResult && typeof batchResult === 'object' ? batchResult : null;
+  const sentByLang = {
+    en: batch ? Number(batch.sentEn || 0) : 0,
+    es: batch ? Number(batch.sentEs || 0) : 0,
+    pt: batch ? Number(batch.sentPt || 0) : 0,
+  };
+  const canarySentByLang = {
+    en: batch ? Number(batch.canarySentEn || 0) : 0,
+    es: batch ? Number(batch.canarySentEs || 0) : 0,
+    pt: batch ? Number(batch.canarySentPt || 0) : 0,
+  };
+
+  const tabs = [OUTREACH_TAB_EN, OUTREACH_TAB_ES, OUTREACH_TAB_PT];
+  const tabRows = [tabHeaders];
+  for (let i = 0; i < tabs.length; i++) {
+    const tabName = tabs[i];
+    const tb = cb && cb.byTab ? cb.byTab[tabName] || null : null;
+    const lang = tb ? tb.lang : getOutreachLanguageForTab_(tabName);
+    const tabSentNow = sentByLang[lang] || 0;
+    const tabCanaryNow = canarySentByLang[lang] || 0;
+    const readyCount = tb ? Math.max(0, Number(tb.readyCount || 0) - tabSentNow) : 0;
+    const lastSent =
+      tabSentNow > 0 ? updatedAtIso : tb && tb.lastSentTimestamp ? tb.lastSentTimestamp : 'none';
+    const canaryToday = tb ? Number(tb.canarySentToday || 0) + tabCanaryNow : tabCanaryNow;
+    const lockoutUntil =
+      tb && tb.burstTripped && globalCooldown !== 'none'
+        ? globalCooldown
+        : tb && tb.canaryLockoutUntil
+          ? tb.canaryLockoutUntil
+          : 'none';
+    tabRows.push([
+      tabName,
+      lang,
+      tb ? tb.state : 'UNKNOWN',
+      tb ? tb.reason : 'unavailable',
+      tb ? tb.bounceRatePct + '%' : 'n/a',
+      tb ? tb.bouncedCount + '/' + tb.totalDispatched : '0/0',
+      tb && tb.effectiveCutoffIso ? tb.effectiveCutoffIso : 'none',
+      tb && tb.windowFloorIso ? tb.windowFloorIso : 'none',
+      lockoutUntil,
+      canaryToday,
+      lastSent,
+      readyCount,
+    ]);
+  }
+
+  const width = tabHeaders.length;
+  const padded = [];
+  for (let i = 0; i < summaryRows.length; i++) {
+    const row = summaryRows[i].slice();
+    while (row.length < width) row.push('');
+    padded.push(sanitizeRow(row));
+  }
+  for (let i = 0; i < tabRows.length; i++) {
+    padded.push(sanitizeRow(tabRows[i]));
+  }
+  return padded;
+}
+
+/**
+ * Writes the current overall and per-tab bounce circuit breaker status into the dedicated
+ * 'Outreach Status' sheet tab. Performs zero reads of the outreach lead tabs when
+ * `circuitBreaker` is passed in.
+ */
+function refreshOutreachStatusTab_(ss, circuitBreaker, options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const targetSs = ss || getTargetSpreadsheet();
+  if (!targetSs || typeof targetSs.getSheetByName !== 'function') {
+    return { written: false, reason: 'no_spreadsheet' };
+  }
+  const skipLock = Boolean(opts.skipLock);
+  const lockWaitMs =
+    typeof opts.lockWaitMs === 'number' ? opts.lockWaitMs : ATTRIBUTION_SYNC_LOCK_WAIT_MS;
+  const contextLabel = opts.contextLabel || 'refresh outreach status tab';
+  const rows = buildOutreachStatusSheetRows_(circuitBreaker, opts.batchResult || null);
+
+  const writeStatus = () => {
+    let statusSheet = targetSs.getSheetByName(OUTREACH_STATUS_TAB);
+    if (!statusSheet) {
+      if (typeof targetSs.insertSheet !== 'function') {
+        return { written: false, reason: 'cannot_insert_sheet' };
+      }
+      statusSheet = targetSs.insertSheet(OUTREACH_STATUS_TAB);
+    } else if (typeof statusSheet.clearContents === 'function') {
+      statusSheet.clearContents();
+    }
+    statusSheet.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
+    if (skipLock) {
+      safeSpreadsheetFlush();
+    }
+    return { written: true, sheetName: OUTREACH_STATUS_TAB, rowCount: rows.length };
+  };
+
+  if (skipLock) {
+    return writeStatus();
+  }
+  return withOutreachWriteLock_(lockWaitMs, contextLabel, writeStatus);
+}
+
+/**
+ * Best-effort wrapper called on every runDailyOutreachPipeline() execution to update
+ * the 'Outreach Status' tab without aborting pipeline execution on transient errors.
+ */
+function maybeRefreshOutreachStatusTab_(ss, startTimeMs, circuitBreaker, batchResult) {
+  if (Date.now() - startTimeMs >= MAX_EXECUTION_MS) {
+    return { written: false, reason: 'time_limit' };
+  }
+  try {
+    return refreshOutreachStatusTab_(ss, circuitBreaker, {
+      batchResult: batchResult,
+      contextLabel: 'daily outreach pipeline status refresh',
+    });
+  } catch (statusErr) {
+    Logger.log(
+      'Daily outreach pipeline warning: could not refresh "' +
+        OUTREACH_STATUS_TAB +
+        '" tab: ' +
+        statusErr
+    );
+    return { written: false, reason: 'error', error: String(statusErr) };
+  }
+}
+
+/**
+ * Formats a concise bounce circuit breaker status summary block for owner alerts and digests.
+ */
+function formatBounceBreakerStatusBlock_(circuitBreaker) {
+  if (!circuitBreaker || typeof circuitBreaker !== 'object') {
+    return 'Bounce Circuit Breaker: status unavailable.';
+  }
+  const lines = [
+    'Bounce Circuit Breaker Status: ' +
+      (circuitBreaker.overallState || (circuitBreaker.tripped ? 'PAUSED' : 'ACTIVE')) +
+      ' (reason: ' +
+      (circuitBreaker.reason || 'ok') +
+      ')',
+    'Rolling Bounce Rate (All Tabs): ' +
+      circuitBreaker.bounceRatePct +
+      '% (' +
+      circuitBreaker.bouncedCount +
+      '/' +
+      circuitBreaker.totalDispatched +
+      ', threshold: ' +
+      circuitBreaker.maxBounceRatePct +
+      '%)',
+    'Global Watermark Floor: ' + (circuitBreaker.windowFloorIso || 'none'),
+    'Global Burst Cooldown Until: ' + (circuitBreaker.cooldownUntil || 'none'),
+  ];
+  const tabs = [OUTREACH_TAB_EN, OUTREACH_TAB_ES, OUTREACH_TAB_PT];
+  if (circuitBreaker.byTab) {
+    lines.push('Per-Tab Status:');
+    for (let i = 0; i < tabs.length; i++) {
+      const tabName = tabs[i];
+      const tb = circuitBreaker.byTab[tabName];
+      if (!tb) continue;
+      lines.push(
+        '  - ' +
+          tabName +
+          ' [' +
+          tb.lang.toUpperCase() +
+          ']: ' +
+          tb.state +
+          ' (' +
+          tb.reason +
+          ') | rate=' +
+          tb.bounceRatePct +
+          '% (' +
+          tb.bouncedCount +
+          '/' +
+          tb.totalDispatched +
+          ') | READY=' +
+          (tb.readyCount || 0) +
+          (tb.canaryLockoutUntil ? ' | canaryLockoutUntil=' + tb.canaryLockoutUntil : '')
+      );
+    }
+  }
+  lines.push(
+    'Reset Instructions: Run GitHub Actions ".github/workflows/outreach_ops.yml" ' +
+      '(action=reset_only or reconcile_and_reset, lang=all|en|es|pt) or Apps Script menu item 13 (clearBounceCircuitBreakerCooldown).'
+  );
+  return lines.join('\n');
+}
+
+/**
+ * Sends at most one owner alert email via GmailApp.sendEmail when the bounce circuit breaker
+ * transitions to tripped during runDailyOutreachPipeline(), guarded by Script Property
+ * OUTREACH_BOUNCE_BREAKER_ALERT_SENT_AT and respecting Gmail daily quota reserves.
+ * Clears the dedup property once the breaker returns to healthy (tripped === false).
+ */
+function maybeHandleBounceBreakerOwnerAlert_(circuitBreaker) {
+  if (!circuitBreaker || typeof circuitBreaker !== 'object') {
+    return { sent: false, reason: 'no_breaker' };
+  }
+  let props;
+  try {
+    props = PropertiesService.getScriptProperties();
+  } catch (err) {
+    return { sent: false, reason: 'props_unavailable' };
+  }
+
+  if (!circuitBreaker.tripped) {
+    try {
+      const existingAlert =
+        props && typeof props.getProperty === 'function'
+          ? props.getProperty(BOUNCE_BREAKER_ALERT_SENT_AT_PROPERTY)
+          : null;
+      if (existingAlert) {
+        deleteScriptPropertySafe_(props, BOUNCE_BREAKER_ALERT_SENT_AT_PROPERTY);
+      }
+    } catch (clearErr) {
+      Logger.log('Warning: could not clear bounce alert dedup property: ' + clearErr);
+    }
+    return { sent: false, reason: 'healthy' };
+  }
+
+  let alreadySentAt;
+  try {
+    alreadySentAt =
+      props && typeof props.getProperty === 'function'
+        ? String(props.getProperty(BOUNCE_BREAKER_ALERT_SENT_AT_PROPERTY) || '').trim()
+        : '';
+  } catch (readErr) {
+    alreadySentAt = '';
+  }
+  if (alreadySentAt) {
+    return { sent: false, reason: 'already_alerted', alertSentAt: alreadySentAt };
+  }
+
+  const recipientEmail =
+    getOutreachSenderEmail() || getConfiguredStringProperty(REPLY_TO_PROPERTY).toLowerCase();
+  if (!recipientEmail) {
+    Logger.log('Bounce breaker alert skipped: could not determine owner email.');
+    return { sent: false, reason: 'missing_recipient' };
+  }
+
+  const quotaReserve = getConfiguredIntProperty(QUOTA_RESERVE_PROPERTY, DEFAULT_QUOTA_RESERVE, 0);
+  const remainingQuota = MailApp.getRemainingDailyQuota();
+  if (remainingQuota <= quotaReserve) {
+    Logger.log(
+      'Bounce breaker alert skipped: remaining Gmail quota (' +
+        remainingQuota +
+        ') <= reserve (' +
+        quotaReserve +
+        ').'
+    );
+    return { sent: false, reason: 'quota_reserve', remainingQuota: remainingQuota };
+  }
+
+  const subject =
+    'Playmaker Outreach Alert: Bounce Circuit Breaker ' +
+    (circuitBreaker.overallState || 'PAUSED') +
+    ' (' +
+    circuitBreaker.reason +
+    ')';
+  const body =
+    'Playmaker Cold Outreach Bounce Circuit Breaker triggered.\n\n' +
+    formatBounceBreakerStatusBlock_(circuitBreaker) +
+    '\n\nOpen the "' +
+    OUTREACH_STATUS_TAB +
+    '" tab in the Footy Feedback spreadsheet for live per-tab metrics.';
+
+  try {
+    GmailApp.sendEmail(recipientEmail, subject, body);
+  } catch (sendErr) {
+    const errMsg = sendErr && sendErr.message ? sendErr.message : String(sendErr);
+    Logger.log('Bounce breaker owner alert failed to send: ' + errMsg);
+    return { sent: false, reason: 'send_error', error: errMsg };
+  }
+
+  const alertSentAt = new Date(Date.now()).toISOString();
+  try {
+    if (props && typeof props.setProperty === 'function') {
+      props.setProperty(BOUNCE_BREAKER_ALERT_SENT_AT_PROPERTY, alertSentAt);
+    }
+  } catch (propErr) {
+    Logger.log('Warning: could not persist bounce alert timestamp: ' + propErr);
+  }
+  Logger.log('Sent one-time bounce circuit breaker alert email to ' + recipientEmail + '.');
+  return { sent: true, recipient: recipientEmail, alertSentAt: alertSentAt };
+}
+
+/**
+ * Formats the weekly fallback digest email body grouped by tab (EN / ES / PT),
+ * including live bounce circuit breaker status and reset instructions.
+ */
+function formatWeeklyFallbackDigestBody(collected, circuitBreaker) {
   const lines = [
     'Playmaker Outreach — Weekly Fallback Digest',
     'Total actionable leads: ' +
@@ -13056,6 +13953,14 @@ function formatWeeklyFallbackDigestBody(collected) {
     'After contacting a partner manually, update their row status to FALLBACK_SENT.',
     '',
   ];
+
+  if (circuitBreaker && typeof circuitBreaker === 'object') {
+    lines.push('========================================');
+    lines.push('BOUNCE CIRCUIT BREAKER STATUS');
+    lines.push('========================================');
+    lines.push(formatBounceBreakerStatusBlock_(circuitBreaker));
+    lines.push('');
+  }
 
   const tabs = [OUTREACH_TAB_EN, OUTREACH_TAB_ES, OUTREACH_TAB_PT];
   for (let t = 0; t < tabs.length; t++) {
@@ -13160,6 +14065,7 @@ function sendWeeklyFallbackDigest() {
     };
   }
 
+  const circuitBreaker = evaluateBounceCircuitBreaker(ss, 0, null, { readOnly: true });
   const subject =
     'Playmaker Weekly Fallback Digest: ' +
     collected.total +
@@ -13168,7 +14074,7 @@ function sendWeeklyFallbackDigest() {
     ' BOUNCED, ' +
     collected.needsFallbackCount +
     ' NEEDS_FALLBACK)';
-  const body = formatWeeklyFallbackDigestBody(collected);
+  const body = formatWeeklyFallbackDigestBody(collected, circuitBreaker);
 
   try {
     GmailApp.sendEmail(recipientEmail, subject, body);
@@ -14037,10 +14943,15 @@ function doPost(e) {
       const circuitBreaker = evaluateBounceCircuitBreaker(getTargetSpreadsheet(), 0, null, {
         readOnly: true,
       });
+      const leaseRead = readOutreachSendLeaseUnlocked_();
+      const sendLeaseActive = Boolean(
+        leaseRead.ok && leaseRead.lease && leaseRead.lease.expiresAtMs > Date.now()
+      );
       return ContentService.createTextOutput(
         JSON.stringify({
           status: 'ok',
           action: 'bounce_circuit_breaker_status',
+          sendLeaseActive: sendLeaseActive,
           circuitBreaker: circuitBreaker,
           result: circuitBreaker,
         })
@@ -14048,7 +14959,28 @@ function doPost(e) {
     }
 
     if (action === 'clear_bounce_circuit_breaker') {
-      const res = clearBounceCircuitBreakerCooldown({ showAlert: false });
+      const leaseRead = readOutreachSendLeaseUnlocked_();
+      if (leaseRead.ok && leaseRead.lease && leaseRead.lease.expiresAtMs > Date.now()) {
+        return ContentService.createTextOutput(
+          JSON.stringify({
+            status: 'error',
+            code: 'locked',
+            retryable: true,
+            action: 'clear_bounce_circuit_breaker',
+            message:
+              'Cannot clear bounce circuit breaker while OUTREACH_SEND_LEASE is held by an active send batch (' +
+              (leaseRead.lease.runner || 'unknown') +
+              '). Retry once the send batch completes.',
+          })
+        ).setMimeType(ContentService.MimeType.JSON);
+      }
+      const targetTab = payload && payload.tab ? String(payload.tab).trim() : '';
+      const targetLang = payload && payload.lang ? String(payload.lang).trim() : '';
+      const res = clearBounceCircuitBreakerCooldown({
+        showAlert: false,
+        tab: targetTab || undefined,
+        lang: targetLang || undefined,
+      });
       return ContentService.createTextOutput(
         JSON.stringify({
           status: res && res.cleared ? 'ok' : 'error',
@@ -14172,7 +15104,7 @@ function getPreSendBlockReason_(recipientEmail, company, website) {
 function getOutreachHealthSnapshot_() {
   const ss = getTargetSpreadsheet();
   const props = PropertiesService.getScriptProperties();
-  const circuitBreaker = evaluateBounceCircuitBreaker(ss, 0);
+  const circuitBreaker = evaluateBounceCircuitBreaker(ss, 0, null, { readOnly: true });
   const remainingDailyQuota =
     typeof MailApp !== 'undefined' &&
     MailApp &&

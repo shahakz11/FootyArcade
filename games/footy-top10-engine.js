@@ -1332,6 +1332,36 @@
 
       $('submit-btn').addEventListener('click', submitGuess);
       kit.bindGuessEnter({ mode: 'submit-when-hidden', onSubmit: submitGuess });
+      FootyUI?.FootyShortcuts?.registerModeShortcuts?.({
+        onHint: () => {
+          if (gameOver) return false;
+          const isHintBtnAvailable = (btn) =>
+            Boolean(
+              btn &&
+              !btn.disabled &&
+              !btn.classList?.contains('hidden') &&
+              btn.style?.display !== 'none' &&
+              btn.parentElement?.style?.display !== 'none' &&
+              !btn.parentElement?.classList?.contains('hidden')
+            );
+          const active = document.activeElement;
+          if (
+            active &&
+            typeof active.id === 'string' &&
+            active.id.startsWith('hint-btn-') &&
+            isHintBtnAvailable(active)
+          ) {
+            active.click();
+            return true;
+          }
+          const nextBtn = Array.from(document.querySelectorAll('button[id^="hint-btn-"]')).find(
+            isHintBtnAvailable
+          );
+          if (!nextBtn) return false;
+          nextBtn.click();
+          return true;
+        },
+      });
       kit.bindGiveUpButton({
         gameId: GAME_ID,
         storage,
