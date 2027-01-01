@@ -916,8 +916,8 @@
 
 /* ── High Contrast & Dark Mode Modal Overrides ──────────────── */
 :root[data-contrast='high'] .fa-modal-share-actions > #modal-image-btn,
-:root[data-contrast='high'] .fa-emoji-preview-share,
-:root[data-contrast='high'] .fa-png-ready-badge {
+:root[data-contrast='high'] .fa-modal-share-actions > #modal-copy-btn {
+  border-width: 2px !important;
   border-color: var(--fa-correct-hex) !important;
 }
 

@@ -664,8 +664,6 @@ async function runAsyncModalTests() {
 
   const waBtn = env.mockWin.document.getElementById('modal-whatsapp-btn');
   const emojiPreview = env.mockWin.document.getElementById('modal-emoji-preview');
-  const emojiShareBtn = emojiPreview.querySelector('.fa-emoji-preview-share');
-  const pngReadyBadge = emojiPreview.querySelector('.fa-png-ready-badge');
   assert.strictEqual(
     typeof shareBtn.onclick,
     'function',
@@ -681,29 +679,22 @@ async function runAsyncModalTests() {
     'function',
     '#modal-emoji-preview container must not bind an onclick handler'
   );
-  assert.strictEqual(
-    emojiShareBtn.tagName,
-    'BUTTON',
-    '.fa-emoji-preview-share must be a native button inside #modal-emoji-preview'
-  );
-  assert.strictEqual(
-    pngReadyBadge.tagName,
-    'BUTTON',
-    '.fa-png-ready-badge must be a native button inside #modal-emoji-preview'
-  );
-  assert.strictEqual(
-    emojiShareBtn.parentElement,
-    pngReadyBadge.parentElement,
-    '.fa-emoji-preview-share and .fa-png-ready-badge must be sibling buttons inside .fa-emoji-preview-body'
+  assert.ok(
+    !emojiPreview.innerHTML.includes('fa-emoji-preview-share'),
+    '#modal-emoji-preview must not render .fa-emoji-preview-share button'
   );
   assert.ok(
-    emojiShareBtn.getAttribute('aria-label'),
-    '.fa-emoji-preview-share must expose a localized aria-label'
+    !emojiPreview.innerHTML.includes('fa-png-ready-badge'),
+    '#modal-emoji-preview must not render .fa-png-ready-badge button'
   );
-  assert.strictEqual(
-    typeof emojiShareBtn.onclick,
-    'function',
-    'FootyModal.show() must wire .fa-emoji-preview-share.onclick'
+  assert.ok(
+    !emojiPreview.innerHTML.includes('<button'),
+    '#modal-emoji-preview must render zero <button> elements'
+  );
+  assert.ok(
+    emojiPreview.innerHTML.includes('fa-emoji-preview-grid') &&
+      emojiPreview.innerHTML.includes('Real Madrid'),
+    '#modal-emoji-preview must render static emoji grid content'
   );
 
   // Click SHARE -> clipboard rejects -> falls back to document.execCommand('copy')
@@ -1574,24 +1565,20 @@ async function runAsyncModalTests() {
       return shareEvents[shareEvents.length - 1];
     };
 
-    // 1) .fa-emoji-preview-share inside #modal-emoji-preview
+    // 1) #modal-emoji-preview is a static visual preview card (zero buttons)
     assert.notStrictEqual(
       typeof emojiPreviewS.onclick,
       'function',
       '#modal-emoji-preview must not have an onclick handler'
     );
-    const emojiShareBtnS = emojiPreviewS.querySelector('.fa-emoji-preview-share');
-    assert.strictEqual(
-      emojiShareBtnS.tagName,
-      'BUTTON',
-      '.fa-emoji-preview-share must be a native button'
+    assert.ok(
+      !emojiPreviewS.innerHTML.includes('fa-emoji-preview-share'),
+      '#modal-emoji-preview must not render .fa-emoji-preview-share'
     );
-    envSurf.fetchCalls.length = 0;
-    emojiShareBtnS.onclick();
-    await new Promise((resolve) => setImmediate(resolve));
-    const emojiEv = getLastShareEvent();
-    assert.strictEqual(emojiEv.method, 'clipboard');
-    assert.strictEqual(emojiEv.share_surface, 'result_modal_emoji_preview');
+    assert.ok(
+      !emojiPreviewS.innerHTML.includes('<button'),
+      '#modal-emoji-preview must render zero <button> elements'
+    );
 
     // 2) #modal-copy-btn
     envSurf.advanceTime(700);

@@ -394,16 +394,30 @@ class TestExpansionRollout(unittest.TestCase):
             self.assertIn(rel_path, llms_full_txt, f"{rel_path} missing from llms-full.txt")
 
     def test_6_playable_modifier_hubs_and_crosslinks(self):
-        """All 6 EN/ES playable modifier hubs exist with instant launchers and cross-links."""
-        self.assertEqual(len(build_play_modifier_hubs.PLAY_MODIFIER_ROUTES), 3)
+        """All 8 EN/ES playable modifier hubs & custom studio exist with required JSON-LD and cross-links."""
+        self.assertEqual(len(build_play_modifier_hubs.PLAY_MODIFIER_ROUTES), 4)
+        studio_paths = {
+            build_play_modifier_hubs.CUSTOM_STUDIO_EN_PATH,
+            build_play_modifier_hubs.CUSTOM_STUDIO_ES_PATH,
+        }
         for en_path, es_path in build_play_modifier_hubs.PLAY_MODIFIER_ROUTES:
             for p in (en_path, es_path):
                 fpath = REPO_ROOT / p.lstrip("/") / "index.html"
                 self.assertTrue(fpath.is_file(), f"Missing modifier hub: {fpath}")
                 html = fpath.read_text(encoding="utf-8")
                 types = {n.get("@type") for n in _extract_jsonld_nodes(html)}
+                if p in studio_paths:
+                    expected_types = {
+                        "Organization",
+                        "WebSite",
+                        "WebApplication",
+                        "BreadcrumbList",
+                        "FAQPage",
+                    }
+                else:
+                    expected_types = {"CollectionPage", "ItemList", "BreadcrumbList", "FAQPage"}
                 self.assertTrue(
-                    {"CollectionPage", "ItemList", "BreadcrumbList", "FAQPage"}.issubset(types),
+                    expected_types.issubset(types),
                     f"{p} missing JSON-LD types; got {types}",
                 )
 
@@ -422,6 +436,116 @@ class TestExpansionRollout(unittest.TestCase):
         for href in ("/es/jugar/pasa-y-juega/", "/es/jugar/reto-online/", "/es/jugar/practica/"):
             self.assertIn(f'href="{href}"', es_2p)
             self.assertIn(f'href="{href}"', es_home)
+
+    def test_custom_puzzle_studio_trilingual_seo_geo_parity(self):
+        """All 3 Custom Puzzle Studio routes (EN/ES/PT-BR) meet SEO, GEO, JSON-LD, and copy parity."""
+        sitemap_core = (REPO_ROOT / "sitemap-core.xml").read_text(encoding="utf-8")
+        llms_txt = (REPO_ROOT / "llms.txt").read_text(encoding="utf-8")
+        llms_full_txt = (REPO_ROOT / "llms-full.txt").read_text(encoding="utf-8")
+
+        routes = [
+            (
+                "/play/create/",
+                "en",
+                ["Club Connect", "Played With", "Transfer Destination"],
+                [],
+            ),
+            (
+                "/es/jugar/crear/",
+                "es",
+                ["Conexión de Clubes", "Jugó Con", "Destino de Fichaje"],
+                ["Club Connect", "Played With", "Transfer Destination"],
+            ),
+            (
+                "/pt/jogar/criar/",
+                "pt-BR",
+                ["Conexão de Clubes", "Jogou Com", "Destino da Transferência"],
+                ["Club Connect", "Played With", "Transfer Destination"],
+            ),
+        ]
+        expected_alternates = (
+            ("en", "https://playmaker.best/play/create/"),
+            ("es", "https://playmaker.best/es/jugar/crear/"),
+            ("pt-BR", "https://playmaker.best/pt/jogar/criar/"),
+            ("x-default", "https://playmaker.best/play/create/"),
+        )
+        for rel_path, expected_lang, required_modes, forbidden_meta_modes in routes:
+            fpath = REPO_ROOT / rel_path.lstrip("/") / "index.html"
+            self.assertTrue(fpath.is_file(), f"Missing studio page: {fpath}")
+            html = fpath.read_text(encoding="utf-8")
+            self.assertIn(f'<html lang="{expected_lang}"', html, rel_path)
+
+            title_match = re.search(r"<title>(.*?)</title>", html, re.DOTALL)
+            self.assertIsNotNone(title_match, f"Missing <title> in {rel_path}")
+            title_text = title_match.group(1).strip()
+            self.assertLessEqual(
+                len(title_text), 60, f"Title exceeds 60 chars in {rel_path}: {title_text!r}"
+            )
+
+            for hl, url in expected_alternates:
+                self.assertIn(
+                    f'<link rel="alternate" hreflang="{hl}" href="{url}"',
+                    html,
+                    f"{rel_path} missing hreflang={hl}",
+                )
+
+            nodes = _extract_jsonld_nodes(html)
+            types = {n.get("@type") for n in nodes}
+            self.assertEqual(
+                types,
+                {"Organization", "WebSite", "WebApplication", "BreadcrumbList", "FAQPage"},
+                f"{rel_path} must emit exact 5-node JSON-LD graph; got {types}",
+            )
+
+            for mode_name in required_modes:
+                self.assertIn(mode_name, html, f"{rel_path} missing localized mode {mode_name!r}")
+
+            if forbidden_meta_modes:
+                head_html = html.split("</head>", 1)[0]
+                for bad_mode in forbidden_meta_modes:
+                    self.assertNotIn(
+                        bad_mode,
+                        head_html,
+                        f"{rel_path} leaks untranslated mode {bad_mode!r} in <head>",
+                    )
+
+            root_idx = html.find('id="cps-studio-root"')
+            article_match = re.search(r"<article\b[^>]*>(.*?)</article>", html, re.DOTALL)
+            self.assertNotEqual(root_idx, -1, f"{rel_path} missing #cps-studio-root")
+            self.assertIsNotNone(article_match, f"{rel_path} missing below-the-fold <article>")
+            self.assertGreater(
+                article_match.start(),
+                root_idx,
+                f"{rel_path} <article> must appear beneath #cps-studio-root",
+            )
+            article_text = re.sub(r"<[^>]+>", " ", article_match.group(1))
+            article_words = [w for w in article_text.split() if w]
+            self.assertGreaterEqual(
+                len(article_words),
+                130,
+                f"{rel_path} <article> too short ({len(article_words)} words)",
+            )
+            self.assertLessEqual(
+                len(article_words),
+                180,
+                f"{rel_path} <article> too long ({len(article_words)} words)",
+            )
+            self.assertIn("<table", html[root_idx:], f"{rel_path} missing quick-facts table")
+            self.assertIn("<details", html[root_idx:], f"{rel_path} missing <details> FAQs")
+
+            full_url = f"https://playmaker.best{rel_path}"
+            self.assertIn(f"<loc>{full_url}</loc>", sitemap_core)
+            self.assertIn(full_url, llms_full_txt)
+            if rel_path in ("/play/create/", "/es/jugar/crear/"):
+                self.assertIn(full_url, llms_txt)
+
+        # PT-BR navigation links point to /pt/jogar/criar/
+        for pt_page in (
+            REPO_ROOT / "pt" / "index.html",
+            REPO_ROOT / "pt" / "jogar" / "desafio-online" / "index.html",
+            REPO_ROOT / "pt" / "jogar" / "passa-e-joga" / "index.html",
+        ):
+            self.assertIn('href="/pt/jogar/criar/"', pt_page.read_text(encoding="utf-8"))
 
     def test_15_question_interactive_league_quizzes_and_schema(self):
         """All 7 EN + 7 ES league hubs embed a 15-question interactive quiz, crawlable <details>, and Quiz JSON-LD."""
