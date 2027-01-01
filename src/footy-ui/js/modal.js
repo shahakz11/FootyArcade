@@ -698,7 +698,7 @@ const ICON_SPORTS_SOCCER =
   'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m0 5 4.5 3.2-1.7 5.3H9.2l-1.7-5.3zm0 0V2m4.5 8.2 4.7-1.5m-6.4 6.8 2.9 4.1m-8.5-4.1-2.9 4.1M7.5 10.2 2.8 8.7';
 
 const STREAK_MILESTONE_TIERS = [30, 14, 7, 3];
-export const CONFETTI_DURATION_MS = 1800;
+const CONFETTI_DURATION_MS = 1800;
 const COUNTUP_DURATION_MS = 550;
 const _trackedCelebrationKeys = new Set();
 
