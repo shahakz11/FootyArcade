@@ -619,10 +619,10 @@ class TestExpansionRollout(unittest.TestCase):
                 self.assertTrue(callable(build_league_quizzes.build_competition_quiz_questions))
 
     def test_league_hub_2p_toggle_and_europa_league_discovery_parity(self):
-        """All 16 EN/ES League Hubs render a Solo/2P toggle, homepages and footers list Europa League, and modifier hubs show dynamic 10 competitions / 109 packs."""
+        """All 16 EN/ES League Hubs render a Solo/2P toggle, homepages and footers list Europa League, and modifier hubs show dynamic 10 competitions / 115 packs."""
         league_count, total_packs, _ = build_content_hubs.get_league_pack_summary()
         self.assertEqual(league_count, 10)
-        self.assertEqual(total_packs, 109)
+        self.assertEqual(total_packs, 115)
 
         for cfg in build_content_hubs.LEAGUE_CONFIGS:
             for lang, rel_path in (("en", cfg["en_path"]), ("es", cfg["es_path"])):

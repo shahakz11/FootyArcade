@@ -5,7 +5,7 @@ import { parseUtcDate, shiftUtcDateStr } from './date-utils.js';
 // ────────────────────────────────────────────────────────
 // More Daily Challenges Suggestions Component
 // ────────────────────────────────────────────────────────
-export const DEFAULT_LAUNCH_DATE = '2026-07-27';
+const DEFAULT_LAUNCH_DATE = '2026-07-27';
 
 export const GAMES_REGISTRY = [
   {
@@ -179,7 +179,7 @@ const getWin = () => (typeof window < 'u' ? window : null);
 const isIso = (s) => parseUtcDate(s) !== null;
 const posInt = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
 
-export function getLaunchDaysDiff(launchStr, targetDate) {
+function getLaunchDaysDiff(launchStr, targetDate) {
   const launchUtc = parseUtcDate(launchStr);
   if (launchUtc === null) return null;
   const targetUtc =

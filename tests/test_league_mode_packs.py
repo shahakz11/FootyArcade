@@ -2186,13 +2186,13 @@ class TestBuildPerformanceRegressions(unittest.TestCase):
             "club_connect",
             "player_chain",
             "anyone_but",
+            "passport_fc",
+            "this_and_that",
+            "played_with",
         )
         empty_modes = (
             "top_scorers",
             "linem_up",
-            "passport_fc",
-            "this_and_that",
-            "played_with",
         )
         self.assertEqual(len(build_content_hubs.LATAM_LEAGUE_CONFIGS), 2)
         for cfg in build_content_hubs.LATAM_LEAGUE_CONFIGS:

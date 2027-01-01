@@ -598,7 +598,7 @@ class TestPlayedWithCompoundSurnames365Days(unittest.TestCase):
             self.assertLess(len(title_en), 95, f"Day {day} EN title >= 95 chars: {title_en}")
             self.assertLess(len(title_es), 95, f"Day {day} ES title >= 95 chars: {title_es}")
 
-        self.assertEqual(compound_days, 41)
+        self.assertEqual(compound_days, 42)
 
 
 class TestPortugueseVideoHudCopyI18n(unittest.TestCase):
