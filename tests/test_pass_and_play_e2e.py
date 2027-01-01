@@ -2819,6 +2819,165 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
         finally:
             context.close()
 
+    def test_pass_and_play_this_and_that_mixed_reveal_and_guess_exhaustion_en_and_es(self) -> None:
+        """Pass & Play This & That ends cleanly on board exhaustion after mixed reveal + guess in EN and ES."""
+        cases = (
+            ("en", "games/this_and_that.html?mode=pass-and-play"),
+            ("es", "es/games/this_and_that.html?mode=pass-and-play"),
+        )
+        orders = ("reveal_then_guess", "guess_then_reveal")
+
+        for locale, route in cases:
+            for order in orders:
+                with self.subTest(locale=locale, order=order):
+                    context, page, guard = create_isolated_page(
+                        self.browser,
+                        viewport={"width": 1280, "height": 800},
+                        reduced_motion="reduce",
+                    )
+                    try:
+                        context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
+                        page.goto(self.url_for(route), wait_until="domcontentloaded")
+                        _assert_setup_visible_and_onboarding_suppressed(page)
+
+                        page.locator("#fa-pnp-p1-input").fill("Alex")
+                        page.locator("#fa-pnp-p2-input").fill("Sam")
+                        page.locator("#fa-pnp-start-btn").click()
+                        expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+
+                        # Spy on FootyEngineKit hooks and pass_and_play_complete analytics event
+                        page.evaluate(
+                            """() => {
+                                window.__faKitCalls = [];
+                                window.__faCompleteEvents = [];
+                                for (const fnName of ['onGuessResult', 'onReveal', 'onMatchEnd']) {
+                                    const orig = window.FootyEngineKit[fnName].bind(window.FootyEngineKit);
+                                    window.FootyEngineKit[fnName] = (payload) => {
+                                        window.__faKitCalls.push({
+                                            fn: fnName,
+                                            payload: payload ? { ...payload } : null,
+                                        });
+                                        return orig(payload);
+                                    };
+                                }
+                                if (window.FootyUI && typeof window.FootyUI.trackEvent === 'function') {
+                                    const origTrack = window.FootyUI.trackEvent.bind(window.FootyUI);
+                                    window.FootyUI.trackEvent = (name, params) => {
+                                        if (name === 'pass_and_play_complete') {
+                                            window.__faCompleteEvents.push(params ? { ...params } : null);
+                                        }
+                                        return origTrack(name, params);
+                                    };
+                                }
+                            }"""
+                        )
+
+                        answers: list[str] = page.evaluate(
+                            "() => ((typeof DAILY_THISANDTHAT_GAME !== 'undefined' && DAILY_THISANDTHAT_GAME"
+                            " && DAILY_THISANDTHAT_GAME.answer_names) || []).filter(Boolean)"
+                        )
+                        self.assertGreaterEqual(
+                            len(answers),
+                            2,
+                            f"pass_and_play this_and_that [{locale}] expected >= 2 answers",
+                        )
+                        expected_total_score = len(answers) - 1
+
+                        def _reveal_card_zero() -> None:
+                            reveal_btn = page.locator("#reveal-btn-0")
+                            expect(reveal_btn).to_be_visible(timeout=5000)
+                            reveal_btn.click()
+                            confirm_ok = page.locator("#fa-confirm-ok")
+                            expect(confirm_ok).to_be_visible(timeout=5000)
+                            confirm_ok.click()
+
+                        def _submit_pnp_answer(answer: str) -> None:
+                            guess_input = page.locator("#guess-input")
+                            expect(guess_input).to_be_visible(timeout=5000)
+                            guess_input.fill(answer)
+                            page.locator("#submit-btn").click()
+                            page.wait_for_function(
+                                """() => {
+                                    const modal = document.getElementById('fa-pnp-result-modal');
+                                    if (modal && !modal.classList.contains('hidden') && modal.offsetParent !== null) {
+                                        return true;
+                                    }
+                                    const input = document.getElementById('guess-input');
+                                    return !input || input.value.trim() === '';
+                                }""",
+                                timeout=5000,
+                            )
+
+                        if order == "reveal_then_guess":
+                            _reveal_card_zero()
+                            for ans in answers[1:]:
+                                _submit_pnp_answer(str(ans))
+                        else:
+                            for ans in answers[1:]:
+                                _submit_pnp_answer(str(ans))
+                            _reveal_card_zero()
+
+                        expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
+
+                        kit_calls = page.evaluate("() => window.__faKitCalls || []")
+                        reveal_calls = [c for c in kit_calls if c["fn"] == "onReveal"]
+                        guess_calls = [c for c in kit_calls if c["fn"] == "onGuessResult"]
+                        self.assertEqual(len(reveal_calls), 1)
+                        self.assertEqual(len(guess_calls), expected_total_score)
+
+                        if order == "reveal_then_guess":
+                            self.assertIs(reveal_calls[0]["payload"].get("boardExhausted"), False)
+                            self.assertTrue(
+                                all(
+                                    c["payload"].get("boardExhausted") is False
+                                    for c in guess_calls[:-1]
+                                )
+                            )
+                            self.assertIs(guess_calls[-1]["payload"].get("boardExhausted"), True)
+                        else:
+                            self.assertTrue(
+                                all(
+                                    c["payload"].get("boardExhausted") is False for c in guess_calls
+                                )
+                            )
+                            self.assertIs(reveal_calls[0]["payload"].get("boardExhausted"), True)
+
+                        complete_events = page.evaluate("() => window.__faCompleteEvents || []")
+                        self.assertEqual(
+                            len(complete_events),
+                            1,
+                            f"Expected 1 pass_and_play_complete event, got {complete_events}",
+                        )
+                        self.assertEqual(complete_events[0].get("game_id"), "this_and_that")
+                        self.assertIn(
+                            complete_events[0].get("reason"),
+                            ("board_complete", "board_cleared"),
+                            f"pass_and_play this_and_that [{locale}/{order}] reported wrong end reason: {complete_events}",
+                        )
+
+                        pnp_state = page.evaluate(
+                            "() => ({ ended: Boolean(window.FootyPassAndPlay.getState()?.ended),"
+                            " totalScore: (window.FootyPassAndPlay.getState()?.players || [])"
+                            ".reduce((acc, p) => acc + (p.score || 0), 0) })"
+                        )
+                        self.assertTrue(pnp_state["ended"])
+                        self.assertEqual(pnp_state["totalScore"], expected_total_score)
+
+                        # Pass & Play must not mutate solo localStorage
+                        solo_record = page.evaluate(
+                            "() => localStorage.getItem('footy_v2_this_and_that')"
+                        )
+                        self.assertIsNone(
+                            solo_record,
+                            f"pass_and_play this_and_that [{locale}/{order}] mutated solo localStorage",
+                        )
+
+                        guard.assert_no_errors(
+                            context=f"pass_and_play this_and_that mixed reveal/guess exhaustion [{locale}/{order}]"
+                        )
+                    finally:
+                        context.close()
+
 
 if __name__ == "__main__":
     unittest.main()

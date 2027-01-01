@@ -1471,6 +1471,110 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
                 finally:
                     context.close()
 
+    def test_this_and_that_mixed_reveal_and_guess_exhaustion_en_and_es(self) -> None:
+        """This & That ends cleanly with partial outcome and restores score after mixed reveal + guess exhaustion in EN and ES."""
+        cases = (
+            ("en", "games/this_and_that.html"),
+            ("es", "es/games/this_and_that.html"),
+        )
+        orders = ("reveal_then_guess", "guess_then_reveal")
+
+        for locale, route in cases:
+            for order in orders:
+                with self.subTest(locale=locale, order=order):
+                    context, page, guard = create_isolated_page(
+                        self.browser,
+                        viewport={"width": 1280, "height": 800},
+                        reduced_motion="reduce",
+                    )
+                    try:
+                        context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
+                        page.goto(self.url_for(route), wait_until="domcontentloaded")
+                        expect(page.locator("#puzzle-badge")).to_contain_text("#", timeout=10000)
+                        expect(page.locator("#how-to-play-modal")).to_be_hidden(timeout=3000)
+
+                        page.wait_for_function(
+                            "() => document.querySelectorAll('#answers-grid > *').length >= 2",
+                            timeout=10000,
+                        )
+
+                        answers: list[str] = page.evaluate(
+                            "() => ((typeof DAILY_THISANDTHAT_GAME !== 'undefined' && DAILY_THISANDTHAT_GAME"
+                            " && DAILY_THISANDTHAT_GAME.answer_names) || []).filter(Boolean)"
+                        )
+                        self.assertGreaterEqual(
+                            len(answers),
+                            2,
+                            f"this_and_that [{locale}] expected >= 2 answers in DAILY_THISANDTHAT_GAME.answer_names",
+                        )
+                        total_answers = len(answers)
+                        expected_score = total_answers - 1
+
+                        def _reveal_card_zero() -> None:
+                            reveal_btn = page.locator("#reveal-btn-0")
+                            expect(reveal_btn).to_be_visible(timeout=5000)
+                            reveal_btn.click()
+                            confirm_ok = page.locator("#fa-confirm-ok")
+                            expect(confirm_ok).to_be_visible(timeout=5000)
+                            confirm_ok.click()
+
+                        if order == "reveal_then_guess":
+                            _reveal_card_zero()
+                            for ans in answers[1:]:
+                                _submit_exact_answer(page, str(ans))
+                        else:
+                            for ans in answers[1:]:
+                                _submit_exact_answer(page, str(ans))
+                            _reveal_card_zero()
+
+                        result_modal = page.locator("#result-modal")
+                        expect(result_modal).to_be_visible(timeout=5000)
+                        expect(page.locator("#found-count")).to_have_text(
+                            str(expected_score),
+                            timeout=5000,
+                        )
+
+                        stored_record = page.evaluate(
+                            "() => JSON.parse(localStorage.getItem('footy_v2_this_and_that') || 'null')"
+                        )
+                        self.assertIsInstance(
+                            stored_record,
+                            dict,
+                            f"this_and_that [{locale}/{order}] did not persist footy_v2_this_and_that",
+                        )
+                        self.assertEqual(stored_record.get("played"), 1)
+                        self.assertEqual(stored_record.get("won"), 0)
+                        history = stored_record.get("history") or {}
+                        self.assertTrue(
+                            history,
+                            f"this_and_that [{locale}/{order}] persisted empty history",
+                        )
+                        latest_entry = next(iter(history.values()))
+                        self.assertIs(latest_entry.get("won"), False)
+                        self.assertEqual(latest_entry.get("outcome"), "partial")
+                        self.assertEqual(latest_entry.get("score"), expected_score)
+                        self.assertEqual(latest_entry.get("maxScore"), total_answers)
+
+                        # Reload and confirm completed state & final score restore cleanly
+                        page.reload(wait_until="domcontentloaded")
+                        expect(page.locator("#puzzle-badge")).to_contain_text("#", timeout=10000)
+                        expect(page.locator("#found-count")).to_have_text(
+                            str(expected_score),
+                            timeout=5000,
+                        )
+                        expect(page.locator("#board-status-text")).to_contain_text(
+                            f"{expected_score} / {total_answers}",
+                            timeout=5000,
+                        )
+                        expect(page.locator("#endgame-summary-section")).to_be_visible(timeout=5000)
+                        expect(page.locator("#fa-guess-panel")).to_be_hidden(timeout=5000)
+
+                        guard.assert_no_errors(
+                            context=f"this_and_that mixed reveal/guess exhaustion [{locale}/{order}]"
+                        )
+                    finally:
+                        context.close()
+
 
 if __name__ == "__main__":
     unittest.main()
