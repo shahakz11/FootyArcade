@@ -4106,6 +4106,7 @@ function runTests() {
           OUTREACH_AUTO_SEND_ENABLED: 'true',
           OUTREACH_BOUNCE_MIN_SAMPLE: '3',
           OUTREACH_BOUNCE_RATE_MAX_PCT: '15',
+          OUTREACH_BOUNCE_CANARY_MAX_SENDS: '0',
         },
       });
       const breakerRes = breakerEnv.sandbox.runDailyOutreachPipeline();
@@ -4885,6 +4886,7 @@ function runTests() {
         scriptProperties: {
           OUTREACH_AUTO_SEND_ENABLED: 'true',
           OUTREACH_FOLLOWUP_ENABLED: 'true',
+          OUTREACH_BOUNCE_CANARY_MAX_SENDS: '0',
         },
         dateNow: () => todayMs,
       });
@@ -4949,6 +4951,8 @@ function runTests() {
         scriptProperties: {
           OUTREACH_AUTO_SEND_ENABLED: 'true',
           OUTREACH_FOLLOWUP_ENABLED: 'true',
+          OUTREACH_BOUNCE_CANARY_MAX_SENDS: '0',
+          OUTREACH_BOUNCE_BREAKER_ALERT_SENT_AT: '2027-01-01T00:00:00.000Z',
         },
         dateNow: () => todayMs,
       });
@@ -4987,6 +4991,7 @@ function runTests() {
           OUTREACH_AUTO_SEND_ENABLED: 'true',
           OUTREACH_FOLLOWUP_ENABLED: 'true',
           OUTREACH_BOUNCE_BREAKER_COOLDOWN_UNTIL: '2027-01-04T12:00:00.000Z',
+          OUTREACH_BOUNCE_BREAKER_ALERT_SENT_AT: '2027-01-01T00:00:00.000Z',
         },
         dateNow: () => todayMs,
       });

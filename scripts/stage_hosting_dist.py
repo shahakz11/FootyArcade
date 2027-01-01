@@ -2131,6 +2131,7 @@ def _verify_pt_pilot_and_latam_hubs(
         ("/play/pass-and-play/", "/es/jugar/pasa-y-juega/", "/pt/jogar/passa-e-joga/"),
         ("/play/online-challenge/", "/es/jugar/reto-online/", "/pt/jogar/desafio-online/"),
         ("/play/practice/", "/es/jugar/practica/", "/pt/jogar/pratica/"),
+        ("/play/create/", "/es/jugar/crear/", "/pt/jogar/criar/"),
     ]
     for gid in PT_PILOT_GAME_IDS:
         trilingual_groups.append(

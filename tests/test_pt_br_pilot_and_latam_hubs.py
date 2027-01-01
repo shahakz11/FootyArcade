@@ -113,6 +113,7 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
             ("/play/pass-and-play/", "/es/jugar/pasa-y-juega/", "/pt/jogar/passa-e-joga/"),
             ("/play/online-challenge/", "/es/jugar/reto-online/", "/pt/jogar/desafio-online/"),
             ("/play/practice/", "/es/jugar/practica/", "/pt/jogar/pratica/"),
+            ("/play/create/", "/es/jugar/crear/", "/pt/jogar/criar/"),
             ("/answers/", "/es/respuestas/", "/pt/respostas/"),
         ]
         for gid in i18n_pt.PT_PILOT_GAME_IDS:
@@ -131,7 +132,7 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
         for slug in ("about", "contact", "privacy", "terms", "report-bug", "marketing"):
             trilingual_groups.append((f"/{slug}.html", f"/es/{slug}.html", f"/pt/{slug}.html"))
 
-        self.assertEqual(len(trilingual_groups), 160)
+        self.assertEqual(len(trilingual_groups), 161)
 
         def _file_for(route: str) -> Path:
             if route == "/":

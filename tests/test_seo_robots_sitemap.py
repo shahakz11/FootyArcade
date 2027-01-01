@@ -1124,6 +1124,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/pt/jogar/passa-e-joga/",
             "https://playmaker.best/pt/jogar/desafio-online/",
             "https://playmaker.best/pt/jogar/pratica/",
+            "https://playmaker.best/pt/jogar/criar/",
             "https://playmaker.best/pt/games/top_transfers.html",
             "https://playmaker.best/pt/games/transfer_destination.html",
             "https://playmaker.best/pt/games/top_scorers.html",
@@ -1342,9 +1343,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 .getroot()
                 .findall("sm:url", ns)
             )
-            self.assertEqual(len(core_nodes), 614)
+            self.assertEqual(len(core_nodes), 617)
             self.assertEqual(len(archive_nodes), 3 * len(retained_dates))
-            self.assertEqual(len(url_nodes), 614 + 3 * len(retained_dates))
+            self.assertEqual(len(url_nodes), 617 + 3 * len(retained_dates))
 
             by_loc = {}
             for node in url_nodes:
@@ -1632,7 +1633,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "pt", "respostas", d, "index.html"))
         ]
-        expected_canonical_count = 614 + 3 * len(dated_dirs)
+        expected_canonical_count = 617 + 3 * len(dated_dirs)
         self.assertEqual(
             len(url_nodes),
             expected_canonical_count,
@@ -2086,7 +2087,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "pt", "respostas", d, "index.html"))
         ]
-        self.assertEqual(len(url_nodes), 614 + 3 * len(dated_dirs))
+        self.assertEqual(len(url_nodes), 617 + 3 * len(dated_dirs))
 
         locs = []
         for node in url_nodes:
@@ -2514,8 +2515,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         routes = manifest.get("routes", {})
         self.assertEqual(
             len(routes),
-            566,
-            f"Expected exactly 566 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
+            569,
+            f"Expected exactly 569 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
         )
         self.assertEqual(
             set(routes.keys()),
@@ -2579,7 +2580,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 n.findtext("sm:loc", namespaces=ns): n.findtext("sm:lastmod", namespaces=ns)
                 for n in future_nodes
             }
-            self.assertEqual(len(future_locs), 635)
+            self.assertEqual(len(future_locs), 638)
 
             future_base_dt = date.fromisoformat(future_date)
             future_dated_urls = {}
@@ -2844,7 +2845,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "pt", "respostas", d, "index.html"))
         ]
-        expected_canonical_count = 614 + 3 * len(dated_dirs)
+        expected_canonical_count = 617 + 3 * len(dated_dirs)
         self.assertEqual(
             len(locs),
             expected_canonical_count,

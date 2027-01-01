@@ -1,6 +1,8 @@
+import contextlib
 import io
 import json
 import os
+import pathlib
 import re
 import subprocess
 import tempfile
@@ -2078,6 +2080,221 @@ class TestOutreachWorkflowAndRunbookContract(unittest.TestCase):
             reconcile_job_block,
         )
         self.assertIn("python3 scripts/reconcile_outreach_sheets.py", reconcile_job_block)
+
+    def test_reconcile_cli_reset_only_verifies_lease_and_clears_scope(self):
+        secret_token = "super-secret-ops-token-999"
+        secret_url = "https://script.google.com/macros/s/AKfycbVerySecretOpsUrl/exec"
+        calls: list[dict] = []
+
+        def fake_post(url, payload, **kwargs):
+            calls.append({"url": url, "payload": dict(payload)})
+            action = payload.get("action")
+            if action == "bounce_circuit_breaker_status":
+                if len(calls) == 1:
+                    return {
+                        "status": "ok",
+                        "sendLeaseActive": False,
+                        "circuitBreaker": {
+                            "tripped": True,
+                            "reason": "bounce_rate_exceeded",
+                            "bounceRatePct": 20.5,
+                            "bouncedCount": 15,
+                            "totalDispatched": 73,
+                        },
+                    }
+                return {
+                    "status": "ok",
+                    "sendLeaseActive": False,
+                    "circuitBreaker": {
+                        "tripped": False,
+                        "reason": "ok",
+                        "bounceRatePct": 0,
+                        "bouncedCount": 0,
+                        "totalDispatched": 0,
+                        "byLang": {
+                            "en": {"tripped": False, "state": "ACTIVE", "reason": "ok"},
+                            "es": {
+                                "tripped": True,
+                                "state": "CANARY",
+                                "reason": "bounce_rate_canary",
+                            },
+                            "pt": {"tripped": False, "state": "ACTIVE", "reason": "ok"},
+                        },
+                        "byTab": {
+                            "Outreach - English": {
+                                "state": "ACTIVE",
+                                "tripped": False,
+                                "reason": "ok",
+                                "bounceRatePct": 0,
+                                "bouncedCount": 0,
+                                "totalDispatched": 0,
+                                "canarySentToday": 0,
+                                "readyCount": 36,
+                            },
+                            "Outreach - Spanish": {
+                                "state": "CANARY",
+                                "tripped": True,
+                                "reason": "bounce_rate_canary",
+                                "bounceRatePct": 40,
+                                "bouncedCount": 10,
+                                "totalDispatched": 25,
+                                "canarySentToday": 0,
+                                "readyCount": 37,
+                            },
+                            "Outreach - Portuguese": {
+                                "state": "ACTIVE",
+                                "tripped": False,
+                                "reason": "ok",
+                                "bounceRatePct": 0,
+                                "bouncedCount": 0,
+                                "totalDispatched": 0,
+                                "canarySentToday": 0,
+                                "readyCount": 30,
+                            },
+                        },
+                    },
+                }
+            if action == "clear_bounce_circuit_breaker":
+                return {
+                    "status": "ok",
+                    "result": {
+                        "cleared": True,
+                        "scope": payload.get("lang") or "all",
+                        "previousWindowFloorIso": None,
+                        "windowFloorIso": "2027-01-01T12:00:00.000Z",
+                        "previousCooldownUntil": None,
+                    },
+                }
+            raise AssertionError(f"Unexpected action: {action}")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            summary_path = os.path.join(tmpdir, "summary.md")
+            json_path = os.path.join(tmpdir, "result.json")
+            stdout_buf = io.StringIO()
+            stderr_buf = io.StringIO()
+            with (
+                mock.patch.object(
+                    reconcile_outreach_sheets, "post_gas_json", side_effect=fake_post
+                ),
+                contextlib.redirect_stdout(stdout_buf),
+                contextlib.redirect_stderr(stderr_buf),
+            ):
+                rc = reconcile_outreach_sheets.main(
+                    [
+                        "--reset-only",
+                        "--lang",
+                        "en",
+                        "--webapp-url",
+                        secret_url,
+                        "--api-token",
+                        secret_token,
+                        "--step-summary-path",
+                        summary_path,
+                        "--json-out",
+                        json_path,
+                    ]
+                )
+            self.assertEqual(rc, 0, msg=stderr_buf.getvalue())
+            self.assertEqual(
+                [c["payload"]["action"] for c in calls],
+                [
+                    "bounce_circuit_breaker_status",
+                    "clear_bounce_circuit_breaker",
+                    "bounce_circuit_breaker_status",
+                ],
+            )
+            self.assertEqual(calls[1]["payload"].get("lang"), "en")
+            summary_text = pathlib.Path(summary_path).read_text(encoding="utf-8")
+            self.assertIn("Outreach - English", summary_text)
+            self.assertIn("ACTIVE", summary_text)
+            self.assertNotIn(secret_token, summary_text)
+            self.assertNotIn(secret_url, summary_text)
+            self.assertNotIn(secret_token, stdout_buf.getvalue())
+            self.assertNotIn(secret_url, stdout_buf.getvalue())
+            json_data = json.loads(pathlib.Path(json_path).read_text(encoding="utf-8"))
+            self.assertEqual(json_data["action"], "reset_only")
+            self.assertEqual(json_data["scope"], "en")
+
+    def test_reconcile_cli_reset_only_blocks_when_send_lease_active_and_rejects_bad_flags(self):
+        calls: list[str] = []
+
+        def fake_post_locked(url, payload, **kwargs):
+            calls.append(payload.get("action"))
+            return {
+                "status": "ok",
+                "sendLeaseActive": True,
+                "circuitBreaker": {"tripped": True, "reason": "bounce_rate_exceeded"},
+            }
+
+        with (
+            mock.patch.object(
+                reconcile_outreach_sheets, "post_gas_json", side_effect=fake_post_locked
+            ),
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(io.StringIO()) as err_buf,
+        ):
+            rc_fail = reconcile_outreach_sheets.main(
+                [
+                    "--reset-only",
+                    "--deployment-id",
+                    "AKfycbLeaseTest",
+                    "--api-token",
+                    "tok-123",
+                ]
+            )
+        self.assertEqual(rc_fail, 1)
+        self.assertIn("OUTREACH_SEND_LEASE", err_buf.getvalue())
+        self.assertEqual(
+            calls,
+            ["bounce_circuit_breaker_status"],
+            "Must never call clear_bounce_circuit_breaker when sendLeaseActive is True",
+        )
+
+        # Incompatible flags rejected without network calls
+        for bad_args in (
+            ["--reset-only", "--dry-run"],
+            ["--reset-only", "--breaker-status-only"],
+            ["--reset-only", "--reset-bounce-breaker"],
+        ):
+            with (
+                mock.patch.object(reconcile_outreach_sheets, "post_gas_json") as mock_post,
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
+                rc_bad = reconcile_outreach_sheets.main(bad_args)
+            self.assertEqual(rc_bad, 1)
+            mock_post.assert_not_called()
+
+    def test_standalone_outreach_ops_workflow_is_decoupled_from_site_deploy(self):
+        ops_workflow_path = os.path.join(ROOT_DIR, ".github", "workflows", "outreach_ops.yml")
+        self.assertTrue(os.path.isfile(ops_workflow_path))
+        ops_text = pathlib.Path(ops_workflow_path).read_text(encoding="utf-8")
+
+        self.assertIn("workflow_dispatch:", ops_text)
+        for expected_action in (
+            "status",
+            "reconcile_dry_run",
+            "reconcile",
+            "reconcile_and_reset",
+            "reset_only",
+        ):
+            self.assertIn(expected_action, ops_text)
+        for expected_lang in ("all", "en", "es", "pt"):
+            self.assertIn(f"- {expected_lang}", ops_text)
+
+        self.assertIn("scripts/reconcile_outreach_sheets.py --breaker-status-only", ops_text)
+        self.assertIn("scripts/reconcile_outreach_sheets.py --dry-run", ops_text)
+        self.assertIn("scripts/reconcile_outreach_sheets.py --reset-bounce-breaker", ops_text)
+        self.assertIn("scripts/reconcile_outreach_sheets.py --reset-only", ops_text)
+        self.assertIn("timeout-minutes:", ops_text)
+        self.assertIn("persist-credentials: false", ops_text)
+
+        # Must never couple to site build, lint, or Firebase Hosting deploy jobs
+        for forbidden in ("ci_gate", "lint_gate", "compile_and_stage", "firebase", "npm "):
+            self.assertNotIn(
+                forbidden,
+                ops_text.lower(),
+                msg=f"outreach_ops.yml must stay decoupled from {forbidden!r}",
+            )
 
 
 if __name__ == "__main__":
