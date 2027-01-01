@@ -289,6 +289,36 @@ FootyUI.bootGamePermalink(
       renderState();
     }
 
+    function replayReveal(move) {
+      if (gameOver || !activeGameData || !Array.isArray(activeGameData.teammates)) return;
+      const total = activeGameData.teammates.length;
+      const hasSlotId = Array.isArray(move?.slotIds) && move.slotIds.length > 0;
+      const targetIdx = hasSlotId ? Number(move.slotIds[0]) : currentRoundIdx;
+      if (!Number.isInteger(targetIdx) || targetIdx < 0 || targetIdx >= total) return;
+      if (targetIdx < currentRoundIdx || roundResults.some((r) => r && r.round === targetIdx + 1)) {
+        return;
+      }
+      const teammate = activeGameData.teammates[targetIdx];
+      if (!teammate) return;
+      roundResults.push({
+        round: targetIdx + 1,
+        name: teammate.name,
+        player_id: teammate.player_id != null ? teammate.player_id : null,
+        peak_value_eur: teammate.peak_value_eur,
+        shared_clubs: teammate.shared_clubs,
+        status: 'skipped',
+        hintUsed: false,
+        wrongGuessesCount: currentRoundWrongGuesses.length,
+      });
+      currentRoundIdx = Math.max(currentRoundIdx, targetIdx + 1);
+      currentRoundHintRevealed = false;
+      currentRoundNatHintRevealed = false;
+      currentRoundWrongGuesses = [];
+      if (currentRoundIdx < total) {
+        renderState();
+      }
+    }
+
     const pnpAdapter = {
       gameId: GAME_ID,
       accentColor: ACCENT_HEX,
@@ -299,6 +329,7 @@ FootyUI.bootGamePermalink(
       resetBoardForMatch,
       exitToSolo,
       revealAllRemaining,
+      replayReveal,
     };
 
     function setupEvents() {
@@ -1027,6 +1058,7 @@ FootyUI.bootGamePermalink(
         const total = activeGameData.teammates.length;
         const boardExhausted = currentRoundIdx + 1 >= total;
         const pnpRes = FootyEngineKit.onReveal({
+          slotId: currentRoundIdx,
           deductLife: false,
           boardExhausted,
         });

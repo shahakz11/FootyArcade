@@ -839,6 +839,32 @@ FootyUI.bootGamePermalink(
       renderChainUI();
     }
 
+    function replayReveal(move) {
+      if (gameOver || !activeGameData || !Array.isArray(activeGameData.steps)) return;
+      const totalSteps = activeGameData.steps.length;
+      const hasSlotId = Array.isArray(move?.slotIds) && move.slotIds.length > 0;
+      const targetIdx = hasSlotId ? Number(move.slotIds[0]) : activeStepIndex;
+      if (!Number.isInteger(targetIdx) || targetIdx < 0 || targetIdx >= totalSteps) return;
+      if (stepRecords[targetIdx] || targetIdx < activeStepIndex) return;
+      const currStep = activeGameData.steps[targetIdx];
+      if (!currStep) return;
+      stepRecords[targetIdx] = {
+        step_number: currStep.step_number,
+        status: 'skipped',
+        guessed: null,
+      };
+      if (wrongGuesses && typeof wrongGuesses.clear === 'function') {
+        wrongGuesses.clear();
+      }
+      const wrongElSkipped = document.getElementById('wrong-count');
+      if (wrongElSkipped) wrongElSkipped.textContent = '0';
+      activeStepIndex = Math.max(activeStepIndex, targetIdx + 1);
+      renderChainUI();
+      if (activeStepIndex < totalSteps) {
+        updateActiveStepPanel();
+      }
+    }
+
     const pnpAdapter = {
       gameId: GAME_ID,
       accentColor: '#38bdf8',
@@ -850,6 +876,7 @@ FootyUI.bootGamePermalink(
       resetBoardForMatch,
       exitToSolo,
       revealAllRemaining,
+      replayReveal,
     };
 
     function setupEvents() {
@@ -1893,7 +1920,11 @@ FootyUI.bootGamePermalink(
 
       const boardExhausted = activeStepIndex >= activeGameData.steps.length;
       const pnpRes = pnpActive
-        ? FootyEngineKit.onReveal({ deductLife: false, boardExhausted })
+        ? FootyEngineKit.onReveal({
+            slotId: activeStepIndex - 1,
+            deductLife: false,
+            boardExhausted,
+          })
         : null;
 
       if (boardExhausted || pnpRes?.ended) {
