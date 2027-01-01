@@ -582,11 +582,12 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
             self._register_and_activate_sw(page, path="/about.html")
             page.goto(root_url, wait_until="load")
             self._wait_for_cached_url(page, root_url)
-
-            context_cached.set_offline(True)
-            page.wait_for_function("() => navigator.onLine === false", timeout=5000)
+            guard.assert_no_errors("runtime lobby online priming")
+            page.close()
 
             lobby_page, lobby_guard = self._open_page(context_cached)
+            context_cached.set_offline(True)
+            lobby_page.wait_for_function("() => navigator.onLine === false", timeout=5000)
             lobby_page.goto(root_url, wait_until="domcontentloaded")
 
             cached_lobby = lobby_page.evaluate(
@@ -602,7 +603,6 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                 "Cached root lobby '/' should render cleanly offline without falling back to offline.html",
             )
             self.assertIn("Playmaker", cached_lobby["title"])
-            guard.assert_no_errors("runtime lobby online priming")
             lobby_guard.assert_no_errors("runtime lobby cached offline")
         finally:
             context_cached.close()
