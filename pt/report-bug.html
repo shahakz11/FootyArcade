@@ -60,6 +60,7 @@
     </noscript>
     <style>
         :root { --fa-accent-rgb: 5,150,105; } :root[data-theme="dark"] { --fa-accent-rgb: 52,211,153; }
+        .fa-feedback-input { width: 100%; max-width: 100%; min-height: 44px; box-sizing: border-box; background: var(--fa-surface-input-bg); border: 1px solid var(--fa-input-border-resting, #8a8a8a); border-radius: 12px; padding: 10px 14px; font-size: 0.875rem; color: var(--fa-text-primary); }
     </style>
     <script type="application/ld+json">
     {
@@ -210,7 +211,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label for="rb-game" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant mb-1.5">Modo de Jogo</label>
-                        <select id="rb-game" name="gameId" class="fa-feedback-input">
+                        <select id="rb-game" name="gameId" class="fa-feedback-input w-full min-h-[44px]">
                             <option value="lobby">Geral / Lobby</option>
                             <option value="top_transfers">Top Transferências</option>
                             <option value="transfer_destination">Destino da Transferência</option>
@@ -228,14 +229,14 @@
                     </div>
                     <div>
                         <label for="rb-puzzle" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant mb-1.5">Número do Desafio (Opcional)</label>
-                        <input id="rb-puzzle" name="puzzleNum" type="number" min="1" inputmode="numeric" class="fa-feedback-input min-h-[44px]" placeholder="ex.: 138" />
+                        <input id="rb-puzzle" name="puzzleNum" type="number" min="1" inputmode="numeric" class="fa-feedback-input w-full min-h-[44px]" placeholder="ex.: 138" />
                     </div>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label for="rb-category" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant mb-1.5">Categoria</label>
-                        <select id="rb-category" name="category" class="fa-feedback-input" required>
+                        <select id="rb-category" name="category" class="fa-feedback-input w-full min-h-[44px]" required>
                             <option value="Wrong / Missing Answer">Resposta Incorreta / Ausente</option>
                             <option value="Player / Transfer Data Error">Erro de Dados de Jogador / Transferência</option>
                             <option value="Bug Report">Relato de Erro</option>
@@ -245,18 +246,18 @@
                     </div>
                     <div>
                         <label for="rb-guess" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant mb-1.5">Jogador / Clube Contestado (Opcional)</label>
-                        <input id="rb-guess" name="guess" type="text" class="fa-feedback-input min-h-[44px]" placeholder="ex.: Neymar ou Benfica" />
+                        <input id="rb-guess" name="guess" type="text" class="fa-feedback-input w-full min-h-[44px]" placeholder="ex.: Neymar ou Benfica" />
                     </div>
                 </div>
 
                 <div>
                     <label for="rb-message" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant mb-1.5">O que aconteceu?</label>
-                    <textarea id="rb-message" name="message" rows="4" class="fa-feedback-input" placeholder="Descreva o jogador ausente, clube incorreto ou erro..." required></textarea>
+                    <textarea id="rb-message" name="message" rows="4" class="fa-feedback-input w-full min-h-[44px]" placeholder="Descreva o jogador ausente, clube incorreto ou erro..." required></textarea>
                 </div>
 
                 <div>
                     <label for="rb-email" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant mb-1.5">E-mail (Opcional)</label>
-                    <input id="rb-email" name="email" type="email" class="fa-feedback-input min-h-[44px]" placeholder="voce@exemplo.com" />
+                    <input id="rb-email" name="email" type="email" class="fa-feedback-input w-full min-h-[44px]" placeholder="voce@exemplo.com" />
                 </div>
 
                 <div id="rb-status" class="hidden rounded-xl p-3 text-xs font-mono" role="status" aria-live="polite"></div>
