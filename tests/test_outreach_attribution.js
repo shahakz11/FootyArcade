@@ -2997,7 +2997,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
     row: 1,
     col: 1,
     numRows: 3,
-    numCols: 10,
+    numCols: 11,
   });
   assert.strictEqual(summarySheet._styleCalls, 1, 'New summary sheet must style row 1 once');
   assert.strictEqual(summarySheet._deleteRowsCalls.length, 0);
@@ -3015,7 +3015,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
     row: 1,
     col: 1,
     numRows: 2,
-    numCols: 10,
+    numCols: 11,
   });
   assert.deepStrictEqual(
     summarySheet._deleteRowsCalls,
@@ -4469,7 +4469,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
   const savedMeta = JSON.parse(
     incEnv.ctx.PropertiesService.getScriptProperties().getProperty('OUTREACH_ROLLUP_WATERMARK_V1')
   );
-  assert.strictEqual(savedMeta.schemaVersion, 4);
+  assert.strictEqual(savedMeta.schemaVersion, 5);
   assert.ok(
     savedMeta.vt && savedMeta.vt[mibVisitor],
     'Active visitor touchpoint must be persisted in watermark metadata'
@@ -4852,7 +4852,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
     assert.strictEqual(rollup.byPartner.shared_partner.filtered_bot_landings, 2);
   }
 
-  // 28d. runOutreachAttributionRollup writes 10-column headers, exposes Filtered Bot Landings, suppresses ghost rows, and supports 10-column incremental runs
+  // 28d. runOutreachAttributionRollup writes 11-column headers, exposes Filtered Bot Landings & Filtered Events Bots, suppresses ghost rows, and preserves Events bot counts across incremental runs
   {
     const { ctx, sheets } = loadAnalyticsGas({
       'Outreach - English': [
@@ -4967,6 +4967,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
       'Press Kit Downloads',
       'Last Referral At',
       'Rollup Updated At',
+      'Filtered Events Bots',
     ]);
     assert.strictEqual(
       rollupSheet._rows.length,
@@ -4980,11 +4981,13 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
     assert.strictEqual(activeRow[5], 1, 'Consented Visits');
     assert.strictEqual(activeRow[6], 0, 'Game Starts');
     assert.strictEqual(activeRow[7], 0, 'Press Kit Downloads');
+    assert.strictEqual(activeRow[10], 1, 'Filtered Events Bots (1 Events bot)');
     assert.strictEqual(run1.totals.filtered_bot_landings, 5);
+    assert.strictEqual(run1.totals.filtered_events_bot_landings, 2);
     assert.strictEqual(run1.totals.cookieless_landings, 1);
     assert.strictEqual(run1.totals.consented_visits, 1);
 
-    // Incremental run reads 10-column sheet cleanly without double-counting Filtered Bot Landings
+    // Incremental run 2 reads 11-column sheet, preserves Events bot landing, and does not double-count referral bot
     sheets.Events._rows.push([
       '2026-12-30T16:10:00.000Z',
       'game_start',
@@ -5005,13 +5008,46 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
     );
     assert.strictEqual(
       incCheck.byPartner.mixed_partner.filtered_bot_landings,
+      2,
+      'Incremental run 2 must preserve 1 persisted Events bot + 1 fresh referral bot without double-counting'
+    );
+    assert.strictEqual(
+      incCheck.byPartner.mixed_partner.filtered_events_bot_landings,
       1,
-      'Incremental run must not double-count persisted Filtered Bot Landings from baseline'
+      'Incremental run 2 must preserve 1 persisted Events bot'
     );
 
-    // Positional fallback check for loadOutreachRollupBaseline_ on a 10-column sheet without headers
-    const fallbackSheet = createMockSheet('Outreach_Attribution_Rollup', [
-      ['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9'],
+    // Persist run 2, then run incremental run 3 with one new Events scanner hit
+    ctx.runOutreachAttributionRollup();
+    assert.strictEqual(rollupSheet._rows.length, 2, 'ghost_only_bot must remain omitted on run 2');
+    assert.strictEqual(rollupSheet._rows[1][4], 2);
+    assert.strictEqual(rollupSheet._rows[1][10], 1);
+
+    sheets.Events._rows.push([
+      '2026-12-30T16:00:30.000Z',
+      'page_view',
+      'v-mixed-bot-2',
+      'mixed_partner',
+      'outreach_email',
+      'partner_outreach_en',
+      'game_link',
+    ]);
+    const incRun3 = ctx.computeOutreachAttributionRollup();
+    assert.strictEqual(incRun3.incremental, true, 'Third run must execute incrementally');
+    assert.strictEqual(
+      incRun3.byPartner.mixed_partner.filtered_bot_landings,
+      3,
+      'Incremental run 3 must increment filtered_bot_landings to 3 (1 referral bot + 2 Events bots) without double-counting referral bot'
+    );
+    assert.strictEqual(
+      incRun3.byPartner.mixed_partner.filtered_events_bot_landings,
+      2,
+      'Incremental run 3 must increment filtered_events_bot_landings to 2'
+    );
+
+    // Positional fallback check for loadOutreachRollupBaseline_ on an 11-column sheet without headers
+    const fallback11Sheet = createMockSheet('Outreach_Attribution_Rollup', [
+      ['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9', 'c10'],
       [
         'fallback_partner',
         'partner_outreach_en',
@@ -5023,47 +5059,159 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
         1,
         '2026-12-30T17:00:00.000Z',
         '2026-12-30T18:00:00.000Z',
+        5,
       ],
     ]);
-    const fbPartners = {};
-    const fbSegments = {};
-    const fbCampaigns = {};
+    const fb11Partners = {};
+    const fb11Segments = {};
+    const fb11Campaigns = {};
     const fbMaxTs = (a, b) => (!a ? b || '' : !b ? a : b > a ? b : a);
-    const fbLatest = ctx.loadOutreachRollupBaseline_(
-      fallbackSheet,
+    const makeEnsurePartner = (map) => (slug) => {
+      if (!map[slug]) {
+        map[slug] = {
+          filtered_bot_landings: 0,
+          filtered_events_bot_landings: 0,
+          consented_visits: 0,
+          game_starts: 0,
+          press_kit_downloads: 0,
+          last_referral_at: '',
+          campaigns: {},
+          contents: {},
+        };
+      }
+      return map[slug];
+    };
+    const makeEnsureSegment = (map) => (slug, camp, cont) => {
+      const k = [slug, camp, cont].join('|');
+      if (!map[k]) {
+        map[k] = {
+          filtered_bot_landings: 0,
+          filtered_events_bot_landings: 0,
+          consented_visits: 0,
+          game_starts: 0,
+          press_kit_downloads: 0,
+          last_referral_at: '',
+        };
+      }
+      return map[k];
+    };
+    const fb11Latest = ctx.loadOutreachRollupBaseline_(
+      fallback11Sheet,
       'UTC',
-      (slug) => {
-        if (!fbPartners[slug]) {
-          fbPartners[slug] = {
-            consented_visits: 0,
-            game_starts: 0,
-            press_kit_downloads: 0,
-            last_referral_at: '',
-            campaigns: {},
-            contents: {},
-          };
-        }
-        return fbPartners[slug];
-      },
-      (slug, camp, cont) => {
-        const k = [slug, camp, cont].join('|');
-        if (!fbSegments[k]) {
-          fbSegments[k] = {
-            consented_visits: 0,
-            game_starts: 0,
-            press_kit_downloads: 0,
-            last_referral_at: '',
-          };
-        }
-        return fbSegments[k];
-      },
-      fbCampaigns,
+      makeEnsurePartner(fb11Partners),
+      makeEnsureSegment(fb11Segments),
+      fb11Campaigns,
       fbMaxTs
     );
-    assert.strictEqual(fbPartners.fallback_partner.consented_visits, 3);
-    assert.strictEqual(fbPartners.fallback_partner.game_starts, 2);
-    assert.strictEqual(fbPartners.fallback_partner.press_kit_downloads, 1);
-    assert.strictEqual(fbLatest, '2026-12-30T17:00:00.000Z');
+    assert.strictEqual(fb11Partners.fallback_partner.consented_visits, 3);
+    assert.strictEqual(fb11Partners.fallback_partner.game_starts, 2);
+    assert.strictEqual(fb11Partners.fallback_partner.press_kit_downloads, 1);
+    assert.strictEqual(
+      fb11Partners.fallback_partner.filtered_events_bot_landings,
+      5,
+      '11-column headerless fallback must restore Filtered Events Bots from column 10'
+    );
+    assert.strictEqual(
+      fb11Partners.fallback_partner.filtered_bot_landings,
+      5,
+      '11-column headerless fallback must seed filtered_bot_landings from Filtered Events Bots (not combined column 4)'
+    );
+    assert.strictEqual(
+      fb11Segments['fallback_partner|partner_outreach_en|hero'].filtered_events_bot_landings,
+      5
+    );
+    assert.strictEqual(
+      fb11Segments['fallback_partner|partner_outreach_en|hero'].filtered_bot_landings,
+      5
+    );
+    assert.strictEqual(fb11Latest, '2026-12-30T17:00:00.000Z');
+
+    // Positional fallback check for loadOutreachRollupBaseline_ on a legacy 10-column sheet without headers
+    const fallback10Sheet = createMockSheet('Outreach_Attribution_Rollup', [
+      ['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9'],
+      [
+        'legacy10_partner',
+        'partner_outreach_en',
+        'hero',
+        4,
+        9,
+        3,
+        2,
+        1,
+        '2026-12-30T17:00:00.000Z',
+        '2026-12-30T18:00:00.000Z',
+      ],
+    ]);
+    const fb10Partners = {};
+    const fb10Segments = {};
+    const fb10Latest = ctx.loadOutreachRollupBaseline_(
+      fallback10Sheet,
+      'UTC',
+      makeEnsurePartner(fb10Partners),
+      makeEnsureSegment(fb10Segments),
+      {},
+      fbMaxTs
+    );
+    assert.strictEqual(fb10Partners.legacy10_partner.consented_visits, 3);
+    assert.strictEqual(fb10Partners.legacy10_partner.game_starts, 2);
+    assert.strictEqual(fb10Partners.legacy10_partner.press_kit_downloads, 1);
+    assert.strictEqual(
+      fb10Partners.legacy10_partner.filtered_events_bot_landings,
+      0,
+      'Legacy 10-column headerless fallback must default missing Filtered Events Bots to 0'
+    );
+    assert.strictEqual(
+      fb10Partners.legacy10_partner.filtered_bot_landings,
+      0,
+      'Legacy 10-column headerless fallback must not read combined column 4'
+    );
+    assert.strictEqual(fb10Latest, '2026-12-30T17:00:00.000Z');
+
+    // Legacy 10-column sheet WITH headers (and an unrelated 11th column) must safely default Filtered Events Bots to 0
+    const legacyHeaderedSheet = createMockSheet('Outreach_Attribution_Rollup', [
+      [
+        'UTM Source',
+        'UTM Campaign',
+        'UTM Content',
+        'Cookieless Landings',
+        'Filtered Bot Landings',
+        'Consented Visits',
+        'Game Starts',
+        'Press Kit Downloads',
+        'Last Referral At',
+        'Rollup Updated At',
+        'Notes',
+      ],
+      [
+        'legacy_header_partner',
+        'partner_outreach_en',
+        'hero',
+        1,
+        7,
+        2,
+        1,
+        0,
+        '2026-12-30T17:00:00.000Z',
+        '2026-12-30T18:00:00.000Z',
+        '42',
+      ],
+    ]);
+    const lhPartners = {};
+    const lhSegments = {};
+    ctx.loadOutreachRollupBaseline_(
+      legacyHeaderedSheet,
+      'UTC',
+      makeEnsurePartner(lhPartners),
+      makeEnsureSegment(lhSegments),
+      {},
+      fbMaxTs
+    );
+    assert.strictEqual(lhPartners.legacy_header_partner.consented_visits, 2);
+    assert.strictEqual(
+      lhPartners.legacy_header_partner.filtered_events_bot_landings,
+      0,
+      'Headered sheet missing Filtered Events Bots must not read unrelated column 10'
+    );
   }
 
   // 28e. Watermark schemaVersion bump (2 -> 3) forces one-time full rescan that purges legacy bot Consented Visits & ghost rows
@@ -5160,18 +5308,18 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
 
     ctx.runOutreachAttributionRollup();
     const cleanedRows = sheets.Outreach_Attribution_Rollup._rows;
-    assert.strictEqual(cleanedRows[0].length, 10, 'Headers must upgrade to 10 columns');
+    assert.strictEqual(cleanedRows[0].length, 11, 'Headers must upgrade to 11 columns');
     assert.strictEqual(
       cleanedRows.length,
       1,
       'Full rescan must purge historical bot Consented Visits and ghost rows from Outreach_Attribution_Rollup'
     );
     const upgradedMeta = JSON.parse(props.getProperty('OUTREACH_ROLLUP_WATERMARK_V1'));
-    assert.strictEqual(upgradedMeta.schemaVersion, 4);
+    assert.strictEqual(upgradedMeta.schemaVersion, 5);
   }
 
   console.log(
-    '  ✓ Consented Events scanner filtering, visitorTouchpoints protection, 10-column Filtered Bot Landings, ghost-row suppression, and v4 rescan verified'
+    '  ✓ Consented Events scanner filtering, visitorTouchpoints protection, 11-column Filtered Events Bots persistence, ghost-row suppression, and v5 rescan verified'
   );
 }
 
@@ -5634,11 +5782,113 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
 
     ctx.runOutreachAttributionRollup();
     const upgradedMeta = JSON.parse(props.getProperty('OUTREACH_ROLLUP_WATERMARK_V1'));
-    assert.strictEqual(upgradedMeta.schemaVersion, 4);
+    assert.strictEqual(upgradedMeta.schemaVersion, 5);
+  }
+
+  // 29e. Watermark schema v4 -> v5 migration forces one full rescan and backfills Filtered Events Bots
+  {
+    const { ctx, sheets } = loadAnalyticsGas({
+      'Outreach - English': [
+        prospectHeaders,
+        [
+          'SENT',
+          'Backfill Partner',
+          'editorial',
+          'backfill@example.com',
+          '',
+          '',
+          'S',
+          'B',
+          '2026-12-30T16:00:00.000Z',
+          '',
+        ],
+      ],
+      Events: [
+        evHeaders,
+        // Bot hit 20s post-send
+        [
+          '2026-12-30T16:00:20.000Z',
+          'page_view',
+          'v-backfill-bot',
+          'backfill_partner',
+          'outreach_email',
+          'partner_outreach_en',
+          'game_link',
+        ],
+        // Human visit 360s post-send
+        [
+          '2026-12-30T16:06:00.000Z',
+          'page_view',
+          'v-backfill-human',
+          'backfill_partner',
+          'outreach_email',
+          'partner_outreach_en',
+          'game_link',
+        ],
+      ],
+      Outreach_Attribution_Rollup: [
+        [
+          'UTM Source',
+          'UTM Campaign',
+          'UTM Content',
+          'Cookieless Landings',
+          'Filtered Bot Landings',
+          'Consented Visits',
+          'Game Starts',
+          'Press Kit Downloads',
+          'Last Referral At',
+          'Rollup Updated At',
+        ],
+        [
+          'backfill_partner',
+          'partner_outreach_en',
+          'game_link',
+          0,
+          0,
+          1,
+          0,
+          0,
+          '2026-12-30T16:06:00.000Z',
+          '2026-12-30T16:10:00.000Z',
+        ],
+      ],
+    });
+
+    const props = ctx.PropertiesService.getScriptProperties();
+    props.setProperty('OUTREACH_ROLLUP_EVENTS_WATERMARK', '3');
+    props.setProperty(
+      'OUTREACH_ROLLUP_WATERMARK_V1',
+      JSON.stringify({
+        lastProcessedRow: 3,
+        boundaryTimestamp: '2026-12-30T16:06:00.000Z',
+        boundaryEventName: 'page_view',
+        schemaVersion: 4,
+        updatedAt: '2026-12-30T16:10:00.000Z',
+        vt: {},
+      })
+    );
+
+    const checkV4 = ctx.computeOutreachAttributionRollup();
+    assert.strictEqual(
+      checkV4.incremental,
+      false,
+      'Stored schemaVersion 4 watermark must trigger a one-time full rescan'
+    );
+    assert.strictEqual(checkV4.byPartner.backfill_partner.filtered_bot_landings, 1);
+    assert.strictEqual(checkV4.byPartner.backfill_partner.filtered_events_bot_landings, 1);
+
+    ctx.runOutreachAttributionRollup();
+    const migratedSheet = sheets.Outreach_Attribution_Rollup;
+    assert.strictEqual(migratedSheet._rows[0].length, 11);
+    assert.strictEqual(migratedSheet._rows[0][10], 'Filtered Events Bots');
+    assert.strictEqual(migratedSheet._rows[1][4], 1);
+    assert.strictEqual(migratedSheet._rows[1][10], 1);
+    const metaV5 = JSON.parse(props.getProperty('OUTREACH_ROLLUP_WATERMARK_V1'));
+    assert.strictEqual(metaV5.schemaVersion, 5);
   }
 
   console.log(
-    '  ✓ 300s post-send window, BOUNCED lead filtering, First Seen compaction, UTC date drift fix, returning page_view join, and v3->v4 rescan verified'
+    '  ✓ 300s post-send window, BOUNCED lead filtering, First Seen compaction, UTC date drift fix, returning page_view join, and v3/v4->v5 rescan verified'
   );
 }
 
