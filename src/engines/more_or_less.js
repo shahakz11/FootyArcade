@@ -226,83 +226,76 @@ FootyUI.bootGamePermalink(
       }
     }
 
-    function resetBoardForMatch(newData, meta) {
-      clearRevealTimer();
-      if (newData && typeof newData === 'object') {
-        rawGameData = newData;
-        if (meta?.puzzleNum != null) puzzleNum = meta.puzzleNum;
-        syncChainData();
-      } else if (meta?.restoreInitial) {
-        rawGameData = initialGameData;
-        puzzleNum = initialPuzzleNum;
-        syncChainData();
-      }
-      currentRoundIdx = 0;
-      roundResults = [];
-      guessHistory = [];
-      isRevealing = false;
-      gameOver = false;
-      savedResult = null;
-      pendingFocusButtonId = null;
-      if (livesCtrl) livesCtrl.set(INITIAL_LIVES, { silent: true });
-      renderLivesHearts(INITIAL_LIVES);
-      initUI();
-      renderState();
-    }
-
-    function exitToSolo() {
-      clearRevealTimer();
-      rawGameData = initialGameData;
-      puzzleNum = initialPuzzleNum;
-      syncChainData();
-      resetBoardForMatch();
-      persistence.checkPlayed();
-      if (!gameOver) persistence.restore();
-      renderState();
-    }
-
-    function revealAllRemaining() {
-      clearRevealTimer();
-      gameOver = true;
-      isRevealing = false;
-      pendingFocusButtonId = null;
-      for (let i = roundResults.length; i < totalRounds; i++) {
-        const anchor = chain[i];
-        const challenger = chain[i + 1];
-        if (!anchor || !challenger) break;
-        roundResults.push({
-          round: i + 1,
-          anchorName: anchor.name,
-          anchorStatKey: anchor.stat_key,
-          anchorVal: anchor.stat_value,
-          challengerName: challenger.name,
-          challengerStatKey: challenger.stat_key,
-          challengerVal: challenger.stat_value,
-          choice: null,
-          isCorrect: false,
-          revealed: true,
-        });
-      }
-      renderState();
-    }
-
-    const pnpAdapter = {
-      gameId: GAME_ID,
-      accentColor: ACCENT_HEX,
-      initialLives: INITIAL_LIVES,
-      supportsHints: false,
-      anchorSelector: '#arena-section',
-      getPuzzleNum: () => puzzleNum,
-      getMaxBackDays: () => maxBackDays,
-      revealAllRemaining,
-      resetBoardForMatch,
-      exitToSolo,
-    };
-
     function setupEvents() {
       document.getElementById('btn-more').addEventListener('click', () => handleGuess('more'));
       document.getElementById('btn-less').addEventListener('click', () => handleGuess('less'));
-      FootyEngineKit.bindPassAndPlay(() => pnpAdapter);
+      FootyEngineKit.bindPassAndPlay(() =>
+        window.FootyPassAndPlay.createEngineAdapter({
+          gameId: GAME_ID,
+          accentColor: ACCENT_HEX,
+          initialLives: INITIAL_LIVES,
+          supportsHints: false,
+          anchorSelector: '#arena-section',
+          getPuzzleNum: () => puzzleNum,
+          getMaxBackDays: () => maxBackDays,
+          beforeReset: clearRevealTimer,
+          applyPuzzleData: (newData, meta) => {
+            rawGameData = newData;
+            if (meta?.puzzleNum != null) puzzleNum = meta.puzzleNum;
+            syncChainData();
+          },
+          restoreInitialPuzzle: () => {
+            rawGameData = initialGameData;
+            puzzleNum = initialPuzzleNum;
+            syncChainData();
+          },
+          resetState: () => {
+            currentRoundIdx = 0;
+            roundResults = [];
+            guessHistory = [];
+            isRevealing = false;
+            gameOver = false;
+            savedResult = null;
+            pendingFocusButtonId = null;
+          },
+          livesCtrl: () => livesCtrl,
+          silentLivesReset: true,
+          guessPanelMode: 'none',
+          onAfterReset: () => {
+            renderLivesHearts(INITIAL_LIVES);
+            initUI();
+            renderState();
+          },
+          beforeExit: clearRevealTimer,
+          persistence: () => persistence,
+          isGameOver: () => gameOver,
+          onAfterExit: () => renderState(),
+          revealAllRemaining: () => {
+            clearRevealTimer();
+            gameOver = true;
+            isRevealing = false;
+            pendingFocusButtonId = null;
+            for (let i = roundResults.length; i < totalRounds; i++) {
+              const anchor = chain[i];
+              const challenger = chain[i + 1];
+              if (!anchor || !challenger) break;
+              roundResults.push({
+                round: i + 1,
+                anchorName: anchor.name,
+                anchorStatKey: anchor.stat_key,
+                anchorVal: anchor.stat_value,
+                challengerName: challenger.name,
+                challengerStatKey: challenger.stat_key,
+                challengerVal: challenger.stat_value,
+                choice: null,
+                isCorrect: false,
+                revealed: true,
+              });
+            }
+            renderState();
+          },
+        })
+      );
       document.getElementById('inline-share-btn').addEventListener('click', triggerShare);
       document
         .getElementById('inline-modal-btn')

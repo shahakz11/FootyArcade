@@ -1252,8 +1252,8 @@ test('Engines: all six reveal-capable engines register replayReveal on pnpAdapte
     assert.ok(src.includes('function replayReveal(move)'), `${rel} missing replayReveal(move)`);
     assert.match(
       src,
-      /const pnpAdapter = \{[\s\S]*?\breplayReveal\b[\s\S]*?\};/,
-      `${rel} missing replayReveal in pnpAdapter`
+      /createEngineAdapter\(\{[\s\S]*?\breplayReveal\b[\s\S]*?\}\)/,
+      `${rel} missing replayReveal in createEngineAdapter config`
     );
   }
 });
