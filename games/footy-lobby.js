@@ -608,7 +608,7 @@
     'settings-76PDPKGA.js',
     'share-VXBVXC56.js',
     'shell-i18n-QTTLADZU.js',
-    'stats-VNMQ3ZUL.js',
+    'stats-GZBWOH7V.js',
     'var-Q23GTWO7.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
