@@ -25,7 +25,7 @@ _SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
 if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 
-from gas_http_client import GasHttpError, post_gas_json  # noqa: E402
+from gas_http_client import GasHttpError, post_gas_json
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PRIVATE_DIR = os.path.join(BASE_DIR, "private")

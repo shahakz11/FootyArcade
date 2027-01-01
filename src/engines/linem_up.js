@@ -344,7 +344,53 @@ FootyUI.bootGamePermalink(
       });
 
       // Pass & Play Trigger & Deep Link
-      FootyEngineKit.bindPassAndPlay(() => pnpAdapter);
+      FootyEngineKit.bindPassAndPlay(() =>
+        window.FootyPassAndPlay.createEngineAdapter({
+          gameId: GAME_ID,
+          accentColor: '#a3e635',
+          initialLives: INITIAL_LIVES,
+          anchorSelector: '#fa-guess-panel',
+          getPuzzleNum: () => puzzleNum,
+          getMaxBackDays: () => maxBackDays,
+          tagSlot,
+          applyPuzzleData: (newData, meta) => {
+            puzzleData = newData;
+            if (meta?.puzzleNum != null) puzzleNum = meta.puzzleNum;
+          },
+          restoreInitialPuzzle: () => {
+            puzzleData = initialPuzzleData;
+            puzzleNum = initialPuzzleNum;
+          },
+          resetState: () => {
+            foundPlayerIds = new Set();
+            wrongGuessesSet = new Set();
+            revealedHints = new Set();
+            slotOwners = new Map();
+            guessHistory = [];
+            newlySolvedPlayerId = null;
+            newlyRevealedHintPlayerId = null;
+            gameOver = false;
+            lastGameWasSurrender = false;
+          },
+          wrongGuesses: () => wrongGuessesCtrl,
+          livesCtrl: () => livesCtrl,
+          guessPanelMode: 'class-and-display',
+          showOnReset: ['give-up-btn'],
+          hideOnReset: ['game-over-banner'],
+          onAfterReset: () => {
+            renderMatchHeader();
+            renderPitchBoards();
+          },
+          persistence: () => persistence,
+          setGameOver: (v) => {
+            gameOver = v;
+          },
+          revealGuessPanelMode: 'class',
+          hideOnReveal: ['give-up-btn', 'game-over-banner'],
+          blurInputOnReveal: true,
+          onRevealAll: () => revealAllUnsolved(),
+        })
+      );
 
       // Keyboard shortcut 'h' triggers focused or next available slot hint button
       FootyUI?.FootyShortcuts?.registerModeShortcuts?.({
@@ -390,76 +436,6 @@ FootyUI.bootGamePermalink(
         slotEl.appendChild(wrap);
       }
     }
-
-    function resetBoardForMatch(newData, meta) {
-      if (newData && typeof newData === 'object') {
-        puzzleData = newData;
-        if (meta?.puzzleNum != null) puzzleNum = meta.puzzleNum;
-      } else if (meta?.restoreInitial) {
-        puzzleData = initialPuzzleData;
-        puzzleNum = initialPuzzleNum;
-      }
-      foundPlayerIds = new Set();
-      wrongGuessesSet = new Set();
-      revealedHints = new Set();
-      slotOwners = new Map();
-      guessHistory = [];
-      newlySolvedPlayerId = null;
-      newlyRevealedHintPlayerId = null;
-      gameOver = false;
-      lastGameWasSurrender = false;
-      if (wrongGuessesCtrl && typeof wrongGuessesCtrl.clear === 'function') {
-        wrongGuessesCtrl.clear();
-      }
-      if (livesCtrl) livesCtrl.set(INITIAL_LIVES);
-      const guessPanel = document.getElementById('fa-guess-panel');
-      if (guessPanel) {
-        guessPanel.classList.remove('hidden');
-        guessPanel.style.display = '';
-      }
-      const giveUpBtn = document.getElementById('give-up-btn');
-      if (giveUpBtn) giveUpBtn.classList.remove('hidden');
-      const banner = document.getElementById('game-over-banner');
-      if (banner) banner.classList.add('hidden');
-      renderMatchHeader();
-      renderPitchBoards();
-    }
-
-    function exitToSolo() {
-      puzzleData = initialPuzzleData;
-      puzzleNum = initialPuzzleNum;
-      resetBoardForMatch();
-      const played = persistence.checkPlayed();
-      if (!played) {
-        persistence.restore();
-      }
-    }
-
-    function revealAllRemaining() {
-      gameOver = true;
-      const guessPanel = document.getElementById('fa-guess-panel');
-      if (guessPanel) guessPanel.classList.add('hidden');
-      const giveUpBtn = document.getElementById('give-up-btn');
-      if (giveUpBtn) giveUpBtn.classList.add('hidden');
-      const banner = document.getElementById('game-over-banner');
-      if (banner) banner.classList.add('hidden');
-      const input = document.getElementById('guess-input');
-      if (input) input.blur();
-      revealAllUnsolved();
-    }
-
-    const pnpAdapter = {
-      gameId: GAME_ID,
-      accentColor: '#a3e635',
-      initialLives: INITIAL_LIVES,
-      anchorSelector: '#fa-guess-panel',
-      getPuzzleNum: () => puzzleNum,
-      getMaxBackDays: () => maxBackDays,
-      resetBoardForMatch,
-      exitToSolo,
-      tagSlot,
-      revealAllRemaining,
-    };
 
     function renderMatchHeader() {
       // Puzzle badge

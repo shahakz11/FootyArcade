@@ -842,77 +842,6 @@ FootyUI.bootGamePermalink(
       });
     };
 
-    function resetBoardForMatch(newData, meta) {
-      if (varLifecycle) varLifecycle.clearPendingLoss({ preserveStorage: true });
-      if (newData && typeof newData === 'object') {
-        puzzleData = newData;
-        if (meta?.puzzleNum != null) puzzleNum = meta.puzzleNum;
-        if (meta?.puzzleId != null) puzzleId = meta.puzzleId;
-      } else if (meta?.restoreInitial) {
-        puzzleData = initialPuzzleData;
-        puzzleNum = initialPuzzleNum;
-        puzzleId = initialPuzzleId;
-      }
-      gameOver = false;
-      gameSurrendered = false;
-      guessedPlayers = new Set();
-      revealedHints = new Set();
-      manuallyRevealed = new Set();
-      score = 0;
-      rebuildPuzzleIndex();
-      if (wrongGuessesCtrl && typeof wrongGuessesCtrl.clear === 'function') {
-        wrongGuessesCtrl.clear();
-      } else {
-        const wgSec = document.getElementById('wrong-guesses-section');
-        const wgBox = document.getElementById('wrong-guesses-container');
-        if (wgSec) wgSec.classList.add('hidden');
-        if (wgBox) wgBox.textContent = '';
-      }
-      if (livesCtrl) livesCtrl.set(INITIAL_LIVES);
-      const gp = document.getElementById('fa-guess-panel');
-      if (gp) gp.style.display = '';
-      const sum = document.getElementById('endgame-summary-section');
-      if (sum) sum.classList.add('hidden');
-      const giveUpBtn = document.getElementById('give-up-btn');
-      if (giveUpBtn) giveUpBtn.classList.remove('hidden');
-      const giveUpTrigger = document.getElementById('give-up-trigger-btn');
-      if (giveUpTrigger) giveUpTrigger.classList.remove('hidden');
-      const input = document.getElementById('guess-input');
-      if (input) input.value = '';
-      if (dropdown && typeof dropdown.clearSelection === 'function') dropdown.clearSelection();
-      initUI();
-      const statusTxt = document.getElementById('board-status-text');
-      if (statusTxt) statusTxt.textContent = '';
-    }
-
-    function exitToSolo() {
-      puzzleData = initialPuzzleData;
-      puzzleNum = initialPuzzleNum;
-      puzzleId = initialPuzzleId;
-      resetBoardForMatch();
-      const addLifeBtn = document.getElementById('add-life-btn');
-      if (addLifeBtn) addLifeBtn.classList.remove('hidden');
-      persistence.checkPlayed();
-      if (!gameOver) persistence.restore();
-    }
-
-    function revealAllRemaining() {
-      if (varLifecycle) varLifecycle.clearPendingLoss();
-      gameOver = true;
-      const gp = document.getElementById('fa-guess-panel');
-      if (gp) gp.style.display = 'none';
-      document.getElementById('add-life-btn')?.classList.add('hidden');
-      document.getElementById('give-up-btn')?.classList.add('hidden');
-      document.getElementById('give-up-trigger-btn')?.classList.add('hidden');
-      validAnswerNames.forEach((name, idx) => {
-        const slotKey = getAnswerSlotKey(idx);
-        const nVal = norm(name);
-        if (!guessedPlayers.has(slotKey) && !guessedPlayers.has(nVal)) {
-          revealPlayerCard(idx, name, false);
-        }
-      });
-    }
-
     function replayReveal(move) {
       if (gameOver || !Array.isArray(validAnswerNames)) return;
       const rawSid =
@@ -943,22 +872,70 @@ FootyUI.bootGamePermalink(
       revealPlayerCard(targetIdx, name, false);
     }
 
-    const pnpAdapter = {
-      gameId: GAME_ID,
-      accentColor: ACCENT_HEX,
-      initialLives: INITIAL_LIVES,
-      anchorSelector: '#fa-guess-panel',
-      getPuzzleNum: () => puzzleNum,
-      getMaxBackDays: () => maxBackDays,
-      revealAllRemaining,
-      replayReveal,
-      resetBoardForMatch,
-      exitToSolo,
-    };
-
     function setupEvents() {
       document.getElementById('submit-btn').addEventListener('click', submitGuess);
-      FootyEngineKit.bindPassAndPlay(() => pnpAdapter);
+      FootyEngineKit.bindPassAndPlay(() =>
+        window.FootyPassAndPlay.createEngineAdapter({
+          gameId: GAME_ID,
+          accentColor: ACCENT_HEX,
+          initialLives: INITIAL_LIVES,
+          anchorSelector: '#fa-guess-panel',
+          getPuzzleNum: () => puzzleNum,
+          getMaxBackDays: () => maxBackDays,
+          replayReveal,
+          varLifecycle: () => varLifecycle,
+          applyPuzzleData: (newData, meta) => {
+            puzzleData = newData;
+            if (meta?.puzzleNum != null) puzzleNum = meta.puzzleNum;
+            if (meta?.puzzleId != null) puzzleId = meta.puzzleId;
+          },
+          restoreInitialPuzzle: () => {
+            puzzleData = initialPuzzleData;
+            puzzleNum = initialPuzzleNum;
+            puzzleId = initialPuzzleId;
+          },
+          resetState: () => {
+            gameOver = false;
+            gameSurrendered = false;
+            guessedPlayers = new Set();
+            revealedHints = new Set();
+            manuallyRevealed = new Set();
+            score = 0;
+            rebuildPuzzleIndex();
+          },
+          wrongGuesses: () => wrongGuessesCtrl,
+          wrongGuessesFallbackDom: true,
+          livesCtrl: () => livesCtrl,
+          hideEndgameSummary: true,
+          guessPanelMode: 'display',
+          showOnReset: ['give-up-btn', 'give-up-trigger-btn'],
+          clearInputOnReset: true,
+          dropdown: () => dropdown,
+          resetDropdownOnReset: 'clear',
+          onAfterReset: () => {
+            initUI();
+            const statusTxt = document.getElementById('board-status-text');
+            if (statusTxt) statusTxt.textContent = '';
+          },
+          showOnExit: ['add-life-btn'],
+          persistence: () => persistence,
+          isGameOver: () => gameOver,
+          setGameOver: (v) => {
+            gameOver = v;
+          },
+          revealGuessPanelMode: 'display',
+          hideOnReveal: ['add-life-btn', 'give-up-btn', 'give-up-trigger-btn'],
+          onRevealAll: () => {
+            validAnswerNames.forEach((name, idx) => {
+              const slotKey = getAnswerSlotKey(idx);
+              const nVal = norm(name);
+              if (!guessedPlayers.has(slotKey) && !guessedPlayers.has(nVal)) {
+                revealPlayerCard(idx, name, false);
+              }
+            });
+          },
+        })
+      );
 
       // Keyboard shortcut 'h' triggers focused or next available card hint button
       FootyUI?.FootyShortcuts?.registerModeShortcuts?.({
