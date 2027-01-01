@@ -3099,7 +3099,7 @@ def _build_pt_league_editorial_and_faqs(cfg, records, fmt_ctx):
             f"Como Usar os Dados {prep} {league_name} para Melhorar Sua Pontuação Diária",
             (
                 f"Quem domina o histórico recente {prep} {league_name} ganha vantagem em praticamente "
-                "todos os 13 modos diários do Playmaker. Revisar quem terminou no topo da artilharia "
+                "todos os 14 modos diários do Playmaker. Revisar quem terminou no topo da artilharia "
                 f"({award}), quais clubes investiram mais em transferências definitivas em euros (€) e "
                 "quais atletas mudaram de equipe dentro da mesma competição acelera sua leitura de "
                 "tabuleiros em Artilheiros, Top Transferências, Conexão de Clubes, Cadeia de Jogadores "
@@ -8442,10 +8442,10 @@ def render_guides_index(games, lang, date_modified=None):
             {
                 "href": alternatives_path,
                 "url": f"{SITE_URL}{alternatives_path}",
-                "badge": "COMPARATIVA · 13 MODOS GRATIS",
+                "badge": "COMPARATIVA · 14 MODOS GRATIS",
                 "title": "Alternativas de Trivia de Fútbol",
                 "desc": (
-                    "Guía honesta sobre los 13 modos gratuitos de Playmaker sin registro, con "
+                    "Guía honesta sobre los 14 modos gratuitos de Playmaker sin registro, con "
                     "archivo de 7 días, datos de Transfermarkt y soporte bilingüe."
                 ),
                 "cta": "Ver Comparativa",
@@ -8697,10 +8697,10 @@ def render_guides_index(games, lang, date_modified=None):
             {
                 "href": alternatives_path,
                 "url": f"{SITE_URL}{alternatives_path}",
-                "badge": "COMPARISON · 13 FREE MODES",
+                "badge": "COMPARISON · 14 FREE MODES",
                 "title": "Daily Football Trivia Alternatives",
                 "desc": (
-                    "Honest switcher guide to Playmaker's 13 free instant-play modes, zero "
+                    "Honest switcher guide to Playmaker's 14 free instant-play modes, zero "
                     "sign-up browser play, 7-day archive, and Transfermarkt VAR."
                 ),
                 "cta": "Read Comparison",
@@ -9386,7 +9386,7 @@ LATAM_LEAGUE_CONFIGS = [
             ),
             (
                 "Arcade diario gratuito, reinicio a las 00:00 UTC y revisión automática del VAR",
-                "Todos los tableros diarios de los 13 modos globales de Playmaker se renuevan a la vez a "
+                "Todos los tableros diarios de los 14 modos globales de Playmaker se renuevan a la vez a "
                 "las 00:00 UTC, guardando tus rachas, porcentajes de victoria y packs completados de forma "
                 "local y privada en el navegador sin pedir cuenta ni descarga. Si en un modo de respuesta "
                 "abierta crees que un jugador del Brasileirão cumple el criterio oficial, utiliza Consultar "
@@ -9474,7 +9474,7 @@ LATAM_LEAGUE_CONFIGS = [
             ),
             (
                 "Arcade Diário Estilo Wordle de Futebol com Revisão do VAR",
-                "Todos os 13 modos diários globais do Playmaker rodam 100% grátis no navegador, salvam sua "
+                "Todos os 14 modos diários globais do Playmaker rodam 100% grátis no navegador, salvam sua "
                 "sequência e seus pacotes resolvidos localmente com privacidade no aparelho e renovam "
                 "juntos todos os dias às 00:00 UTC (21h no horário de Brasília), sem exigir login ou "
                 "download. Se em um tabuleiro de resposta aberta você citar um jogador do Brasileirão que "
@@ -9693,7 +9693,7 @@ LATAM_LEAGUE_CONFIGS = [
             ),
             (
                 "Daily 00:00 UTC Reset, Built-In VAR Audit & Connected LatAm Hubs",
-                "All 13 daily Playmaker arcade games reset together at 00:00 UTC and keep your personal "
+                "All 14 daily Playmaker arcade games reset together at 00:00 UTC and keep your personal "
                 "streaks, win counts, and solved league packs stored privately in your browser without "
                 "requiring registration or downloads. Whenever an open-answer board raises a debate about "
                 "a South American footballer's club history or eligibility, click Consult VAR to audit "
@@ -9797,7 +9797,7 @@ LATAM_LEAGUE_CONFIGS = [
             ),
             (
                 "Reinicio diario a las 00:00 UTC, VAR automático y hubs conectados",
-                "Los 13 juegos diarios globales de Playmaker se actualizan cada día a las 00:00 UTC y "
+                "Los 14 juegos diarios globales de Playmaker se actualizan cada día a las 00:00 UTC y "
                 "guardan tu racha, tus victorias y tus packs completados de forma local y privada en el "
                 "navegador sin exigir registro ni descargas. Si surge una duda sobre la trayectoria o "
                 "elegibilidad de un futbolista sudamericano en un modo de respuesta abierta, pulsa "
@@ -9831,7 +9831,7 @@ LATAM_LEAGUE_CONFIGS = [
                 "Clubes, Top Fichajes, Cadena de Jugadores, Destino de Fichaje, Compañeros, Cualquiera "
                 "Menos y Más o Menos. Si buscas una competición continua con tu grupo, abre una Liga "
                 "Privada gratuita con un código de 6 caracteres para comparar puntuaciones diarias y "
-                "semanales en los 13 modos de Playmaker. Guarda este hub en favoritos para repasar las "
+                "semanales en los 14 modos de Playmaker. Guarda este hub en favoritos para repasar las "
                 "tablas verificadas y el quiz de 15 preguntas antes de cada duelo o comparte un Reto "
                 "Abierto en directo con tus amigos del fútbol para demostrar quién domina la Libertadores.",
             ),
@@ -9897,7 +9897,7 @@ LATAM_LEAGUE_CONFIGS = [
             ),
             (
                 "Renovação Diária às 00:00 UTC, Consulta ao VAR e Hubs Relacionados",
-                "Todos os 13 modos diários globais do Playmaker renovam juntos às 00:00 UTC (21h no "
+                "Todos os 14 modos diários globais do Playmaker renovam juntos às 00:00 UTC (21h no "
                 "horário de Brasília) e mantêm sua sequência, suas vitórias e seus pacotes resolvidos "
                 "salvos localmente com privacidade no navegador, sem exigir login ou download. Em modos de "
                 "resposta aberta, sempre que surgir dúvida sobre a carreira de um jogador sul-americano, "

@@ -1239,13 +1239,13 @@ LLMS_FULL_GUIDES = [
         "Best Daily Football Wordle Games / Juegos Wordle de Fútbol",
         "/guides/football-wordle-games/",
         "/es/guias/juegos-wordle-futbol/",
-        "Objective comparison of 6 daily football Wordle formats (Career Path, Missing XI, Teammates, Transfer Fees, Dual-Criteria Grid, Inverse Trivia) across all 13 Playmaker modes.",
+        "Objective comparison of 6 daily football Wordle formats (Career Path, Missing XI, Teammates, Transfer Fees, Dual-Criteria Grid, Inverse Trivia) across all 14 Playmaker modes.",
     ),
     (
-        "How to Play All 13 Modes / Cómo Jugar los 13 Modos",
+        "How to Play All 14 Modes / Cómo Jugar los 14 Modos",
         "/guides/how-to-play/",
         "/es/guias/como-jugar/",
-        "Complete rules manual covering lives labels, hint mechanics, 00:00 UTC resets, 7-day archive, and VAR appeals across all 13 daily modes.",
+        "Complete rules manual covering lives labels, hint mechanics, 00:00 UTC resets, 7-day archive, and VAR appeals across all 14 daily modes.",
     ),
     (
         "Transfer Trivia Fact-Check / Verificación de Datos de Fichajes",

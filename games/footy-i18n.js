@@ -319,7 +319,7 @@
       lb_copy_invite_link_btn: 'Copy Invite Link',
       lb_create_join_btn: '+ Create / Join',
       lb_create_league_btn: 'Create League',
-      lb_create_league_desc: 'Start a private table for your group across all 13 daily games.',
+      lb_create_league_desc: 'Start a private table for your group across all 14 daily games.',
       lb_create_league_error:
         'Could not create your private league right now. Check your connection and try again.',
       lb_create_league_title: 'Create a Private League',
@@ -438,7 +438,7 @@
       lb_submit_score_error:
         'Could not save your score right now. Check your connection and try again.',
       lb_subtitle_all_time: 'Cumulative normalized score across all daily games',
-      lb_subtitle_daily: 'Combined normalized score across all 13 daily games (1,300 pts max)',
+      lb_subtitle_daily: 'Combined normalized score across all 14 daily games (1,400 pts max)',
       lb_subtitle_h2h: 'Private League · {count} members · Rolling 7-day rivalries',
       lb_subtitle_weekly: 'Rolling 7-day normalized score across all daily games',
       lb_tab_all_time: 'All-Time',
@@ -1526,7 +1526,7 @@
       lb_copy_invite_link_btn: 'Copiar Enlace',
       lb_create_join_btn: '+ Crear / Unirse',
       lb_create_league_btn: 'Crear Liga',
-      lb_create_league_desc: 'Crea una tabla privada para tu grupo en los 13 juegos diarios.',
+      lb_create_league_desc: 'Crea una tabla privada para tu grupo en los 14 juegos diarios.',
       lb_create_league_error:
         'No se pudo crear tu liga privada ahora mismo. Comprueba tu conexión e inténtalo de nuevo.',
       lb_create_league_title: 'Crear una Liga Privada',
@@ -1648,7 +1648,7 @@
       lb_subtitle_all_time:
         'Puntuación normalizada acumulada histórica en todos los juegos diarios',
       lb_subtitle_daily:
-        'Puntuación normalizada combinada en los 13 juegos diarios (máx. 1.300 pts)',
+        'Puntuación normalizada combinada en los 14 juegos diarios (máx. 1.400 pts)',
       lb_subtitle_h2h: 'Liga privada · {count} miembros · Rivalidades de 7 días',
       lb_subtitle_weekly: 'Puntuación normalizada acumulada de los últimos 7 días',
       lb_tab_all_time: 'Histórica',
@@ -2748,7 +2748,7 @@
       lb_copy_invite_link_btn: 'Copiar Link de Convite',
       lb_create_join_btn: '+ Criar / Entrar',
       lb_create_league_btn: 'Criar Liga',
-      lb_create_league_desc: 'Crie uma tabela privada para seu grupo nos 13 jogos diários.',
+      lb_create_league_desc: 'Crie uma tabela privada para seu grupo nos 14 jogos diários.',
       lb_create_league_error:
         'Não foi possível criar sua liga privada agora. Verifique sua conexão e tente novamente.',
       lb_create_league_title: 'Criar uma Liga Privada',
@@ -2870,7 +2870,7 @@
       lb_submit_score_error:
         'Não foi possível salvar sua pontuação agora. Verifique sua conexão e tente novamente.',
       lb_subtitle_all_time: 'Pontuação normalizada acumulada histórica em todos os jogos diários',
-      lb_subtitle_daily: 'Pontuação normalizada combinada nos 13 jogos diários (máx. 1.300 pts)',
+      lb_subtitle_daily: 'Pontuação normalizada combinada nos 14 jogos diários (máx. 1.400 pts)',
       lb_subtitle_h2h: 'Liga privada · {count} membros · Rivalidades de 7 dias',
       lb_subtitle_weekly: 'Pontuação normalizada acumulada dos últimos 7 dias',
       lb_tab_all_time: 'Geral',

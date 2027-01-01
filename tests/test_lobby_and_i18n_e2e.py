@@ -287,8 +287,8 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
     def test_lobby_fresh_hydration_en_and_es(self):
         """Fresh /index.html and /es/index.html hydrate 12 cards, progress strip, and live reset timer."""
         cases = (
-            ("en", "/index.html", "0 / 13 PLAYED TODAY", "Showing 13 of 13", "games/"),
-            ("es", "/es/index.html", "0 / 13 JUGADOS HOY", "Mostrando 13 de 13", "games/"),
+            ("en", "/index.html", "0 / 14 PLAYED TODAY", "Showing 14 of 14", "games/"),
+            ("es", "/es/index.html", "0 / 14 JUGADOS HOY", "Mostrando 14 de 14", "games/"),
         )
         for lang, route, expected_strip_label, expected_showing, expected_href_prefix in cases:
             with self.subTest(lang=lang, route=route):
@@ -476,7 +476,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
 
                 # Activate 2-Player filter chip
                 chip_2p.click()
-                self._wait_for_lobby_cards(page, 14)
+                self._wait_for_lobby_cards(page, len(expected_pnp_ids))
                 self.assertEqual(
                     chip_2p.get_attribute("aria-pressed"),
                     "true",
@@ -645,10 +645,10 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 self.assertIn(cfg["scorecard_streak"], scorecard)
                 self.assertIn(cfg["scorecard_url_part"], scorecard)
 
-                # Unplayed-only toggle hides the 2 completed games -> 11 visible cards
+                # Unplayed-only toggle hides the 2 completed games -> 12 visible cards
                 unplayed_btn = page.locator("#fa-lobby-filters button[data-filter-unplayed]")
                 unplayed_btn.click()
-                self._wait_for_lobby_cards(page, 11)
+                self._wait_for_lobby_cards(page, 12)
                 self.assertEqual(
                     page.locator("#fa-lobby-filters button[data-filter-unplayed]").get_attribute(
                         "aria-pressed"
@@ -2345,7 +2345,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
         page.wait_for_selector("#fa-hub-reset-timer", timeout=5000)
 
         strip = page.locator("#fa-daily-progress-strip")
-        self.assertIn("2 / 13", strip.inner_text())
+        self.assertIn("2 / 14", strip.inner_text())
         self.assertEqual(
             page.locator('#games-grid a[data-game-id="top_transfers"]').get_attribute(
                 "data-card-status"
@@ -2359,7 +2359,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
         page.wait_for_function(
             """() => {
                 const strip = document.getElementById('fa-daily-progress-strip');
-                return strip && strip.textContent.includes('0 / 13');
+                return strip && strip.textContent.includes('0 / 14');
             }""",
             timeout=5000,
         )
@@ -2392,7 +2392,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 window.dispatchEvent(new StorageEvent('storage', { key, newValue: val }));
             }"""
         )
-        self.assertIn("1 / 13", strip.inner_text())
+        self.assertIn("1 / 14", strip.inner_text())
         self.assertEqual(
             page.locator('#games-grid a[data-game-id="top_transfers"]').get_attribute(
                 "data-card-status"
@@ -2415,7 +2415,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
             }"""
         )
-        self.assertIn("2 / 13", strip.inner_text())
+        self.assertIn("2 / 14", strip.inner_text())
         self.assertEqual(
             page.locator('#games-grid a[data-game-id="club_connect"]').get_attribute(
                 "data-card-status"

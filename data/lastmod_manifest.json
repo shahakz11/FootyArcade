@@ -2,7 +2,7 @@
   "version": 1,
   "routes": {
     "about.html": {
-      "sha256": "3f702060084f22f63216aa86e1e600a4b9a8f4cc8dbf66e37dc50352eef85794",
+      "sha256": "3821266fdc376118a52497efb3bc9b9b7438b1a3619e6d63c12807d722aa7c10",
       "lastmod": "2027-01-01"
     },
     "awards/ballon-dor/index.html": {
@@ -190,7 +190,7 @@
       "lastmod": "2027-01-01"
     },
     "es/about.html": {
-      "sha256": "c9ad225a6d3940f9aa062b91d0572aff1866f9b14352475d8b81f10dda2c92a1",
+      "sha256": "651944987d4eabca1257384feb80087617b273926527f5c206f539b1518689ee",
       "lastmod": "2027-01-01"
     },
     "es/clubes/ac-milan/index.html": {
@@ -362,7 +362,7 @@
       "lastmod": "2027-01-01"
     },
     "es/guias/alternativas-trivia-futbol-diaria/index.html": {
-      "sha256": "a3a87f7d5ee094985fc1d9d871c8d0d0a3895c513b1d0f8b06373830cd2424cf",
+      "sha256": "7d0abe365c2f4c41213dde203d0c95554001f855bce3f652c9ead0f17cd5650c",
       "lastmod": "2027-01-01"
     },
     "es/guias/como-jugar/index.html": {
@@ -374,15 +374,15 @@
       "lastmod": "2027-01-01"
     },
     "es/guias/estrategia-cadena-de-jugadores/index.html": {
-      "sha256": "433b08a1f2e39fe53021928fc7fe814ca676566c5353e849471f1ccd60ff1208",
+      "sha256": "24e832e8747d76283c16e28049518f4ca37f90ddcc4f8658a7e40d4718119530",
       "lastmod": "2027-01-01"
     },
     "es/guias/estrategia-companeros/index.html": {
-      "sha256": "9d1f795eab5877eac85292ea13a838ba5f28eddf1f0d2129b9220127116376cc",
+      "sha256": "a0efb15a328a6743e1957aab6746c04bd4168cbf6088cdfa0329481c0071ac29",
       "lastmod": "2027-01-01"
     },
     "es/guias/estrategia-conexion-de-clubes/index.html": {
-      "sha256": "a559e28f8412b5872592a211c6e27917ca36905a7a12672a266e1c03560ee1ce",
+      "sha256": "110ff79d354c7243332ab82f1c454a78520e489e2f3b78bec1760aecc4535c5f",
       "lastmod": "2027-01-01"
     },
     "es/guias/estrategia-cualquiera-menos/index.html": {
@@ -394,7 +394,7 @@
       "lastmod": "2027-01-01"
     },
     "es/guias/estrategia-esto-y-aquello/index.html": {
-      "sha256": "192f4a6daddd3496fd8bd735f817b88e1281a1de178ba124178659c650af46a9",
+      "sha256": "228e453411b78b5ba1dca476422c69e0c3be74b377c0a0e96a753ed96239626b",
       "lastmod": "2027-01-01"
     },
     "es/guias/estrategia-jugo-con/index.html": {
@@ -402,11 +402,11 @@
       "lastmod": "2027-01-01"
     },
     "es/guias/estrategia-mas-o-menos/index.html": {
-      "sha256": "db867c50700555521ad75cf02cdbe0cf6d220fbb84eb6a85df89a9e3b8c8009e",
+      "sha256": "69b8c1593419f927d51c467c083446bf6302055f3d487d705e7618efba5f0ad1",
       "lastmod": "2027-01-01"
     },
     "es/guias/estrategia-maximos-goleadores/index.html": {
-      "sha256": "9a6ad04542e548d7bffef3f497d295e746296fa4a2a69bc874510bf03bf26b17",
+      "sha256": "3e97b1d8c3d72c7adbb04830a36dc73ee68b55e1f50a7bdec3a951c92102a0e6",
       "lastmod": "2027-01-01"
     },
     "es/guias/estrategia-once-inicial/index.html": {
@@ -422,7 +422,7 @@
       "lastmod": "2027-01-01"
     },
     "es/guias/index.html": {
-      "sha256": "d0d70f4415fabf05d5cd95825e57a649cf0a264f0b4a4283e5b111e7fdd786be",
+      "sha256": "93c58c8a2abc763b7405c23c7aca6e6fed500a99aaab982dc54d98a2bf8e5214",
       "lastmod": "2027-01-01"
     },
     "es/guias/juegos-wordle-futbol/index.html": {
@@ -470,7 +470,7 @@
       "lastmod": "2027-01-01"
     },
     "es/ligas/brasileirao/index.html": {
-      "sha256": "c1645ccc93cc5d67b2aef6d560e1a354b668e459f252ea53ed3466650bd2a748",
+      "sha256": "8831ab7515271ec6dd044f329a5b59730715c47af845b1a8349f3078cfd2b859",
       "lastmod": "2027-01-01"
     },
     "es/ligas/brasileirao/mas-o-menos/index.html": {
@@ -606,7 +606,7 @@
       "lastmod": "2027-01-01"
     },
     "es/ligas/copa-libertadores/index.html": {
-      "sha256": "91e60eb35d6d36511f49bee1492e8ca4a3b6cf67cf649ec5f696f420d87a722a",
+      "sha256": "85421d747f7bae0fe39e8e11d0c59dc818bf115f5dbe327b82731c54f6b0cc68",
       "lastmod": "2027-01-01"
     },
     "es/ligas/copa-libertadores/mas-o-menos/index.html": {
@@ -1046,7 +1046,7 @@
       "lastmod": "2027-01-01"
     },
     "guides/daily-football-trivia-alternatives/index.html": {
-      "sha256": "aecb2a60612e2ed57e6fc2bee1b1765612f178c8a93106fdd928ed3074aeed87",
+      "sha256": "659b1d157104f9a7a3546f9cb2290b9c295bcaa69a02b42aba6548c7842b0c58",
       "lastmod": "2027-01-01"
     },
     "guides/football-trivia-mistakes/index.html": {
@@ -1062,7 +1062,7 @@
       "lastmod": "2027-01-01"
     },
     "guides/index.html": {
-      "sha256": "18eeb20baeda5999244e68e448aa6e37d8d24000a62f106572c8e356efbd73ef",
+      "sha256": "9aad7abd11805908d6e2420e501dbad57abb5fde99138f355d875415f213550b",
       "lastmod": "2027-01-01"
     },
     "guides/linem-up-strategy/index.html": {
@@ -1254,7 +1254,7 @@
       "lastmod": "2027-01-01"
     },
     "leagues/copa-libertadores/index.html": {
-      "sha256": "54e32fe4125d300e5811db5c461f5fd940e99d480b10653488d66b8d01312862",
+      "sha256": "61744e6b75463c77b852778f7021b2fa70ffa2af824e8335dac955df553251d8",
       "lastmod": "2027-01-01"
     },
     "leagues/copa-libertadores/more-or-less/index.html": {
@@ -1762,7 +1762,7 @@
       "lastmod": "2027-01-01"
     },
     "pt/ligas/brasileirao/index.html": {
-      "sha256": "9c885f3ef3b571c5131b40eeac4b79413a52143530bc8329956b1b124ef34dcb",
+      "sha256": "a59746e10a873d2d9838cc02eac5e8ef43297cbec062675c5ef2d19737f9a19d",
       "lastmod": "2027-01-01"
     },
     "pt/ligas/brasileirao/mais-ou-menos/index.html": {
@@ -1802,7 +1802,7 @@
       "lastmod": "2027-01-01"
     },
     "pt/ligas/bundesliga/index.html": {
-      "sha256": "e0f02fff6b04e0573f48dc457c265b08ae792b8fde25d36323b900d047f52640",
+      "sha256": "77b83b8393890e3841f5852679780e9e59aa8e574c7c150d1b959719cb12bbc6",
       "lastmod": "2027-01-01"
     },
     "pt/ligas/bundesliga/isso-e-aquilo/index.html": {
@@ -1854,7 +1854,7 @@
       "lastmod": "2027-01-01"
     },
     "pt/ligas/champions-league/index.html": {
-      "sha256": "72c69bdb125cd6af5e5ac85811a42ac5efb9f49d8e14df7bfc6a8d781860fa31",
+      "sha256": "985ad30bd467136da13e63776a7931f34854fecf0ea74e262f6a82b924806fb0",
       "lastmod": "2027-01-01"
     },
     "pt/ligas/champions-league/isso-e-aquilo/index.html": {
@@ -1946,7 +1946,7 @@
       "lastmod": "2027-01-01"
     },
     "pt/ligas/copa-libertadores/index.html": {
-      "sha256": "b221560ccdb7339f5dcdc4d656f78a8124f326042d4f1c29e412da24a0d490e1",
+      "sha256": "9e2d9bbd3aa03ab6fb2fedf4ae1d0a5abdcb8f65f4d58598dd200e68d33ec35a",
       "lastmod": "2027-01-01"
     },
     "pt/ligas/copa-libertadores/mais-ou-menos/index.html": {
@@ -1986,7 +1986,7 @@
       "lastmod": "2027-01-01"
     },
     "pt/ligas/europa-league/index.html": {
-      "sha256": "9b5c39ec2c9e5564df9926b9d804c182bd08dcb51b9f1596fccf35256ab17011",
+      "sha256": "8fff3601c9cb1bb6abd0af671405b88a1de30df58df3e6f95114fe73b03646b6",
       "lastmod": "2027-01-01"
     },
     "pt/ligas/europa-league/isso-e-aquilo/index.html": {
@@ -2042,7 +2042,7 @@
       "lastmod": "2027-01-01"
     },
     "pt/ligas/la-liga/index.html": {
-      "sha256": "06bd1ca7304e22fbacac9f69fc67af802ada7ff7f1e9899e81bb84ef2146be73",
+      "sha256": "41c42c8af1d7bf75d28127b45ba990c14cfe00e03861cf4f6265e56b07e5ee31",
       "lastmod": "2027-01-01"
     },
     "pt/ligas/la-liga/isso-e-aquilo/index.html": {
@@ -2094,7 +2094,7 @@
       "lastmod": "2027-01-01"
     },
     "pt/ligas/ligue-1/index.html": {
-      "sha256": "d37ac9ef844d11bced7be8d9898237ef7d05746564e8d88f82a81af73339caa3",
+      "sha256": "64598ef85114e72ecbe8853baab405313563d7fa6b1e842ce7d8fde205f64b4b",
       "lastmod": "2027-01-01"
     },
     "pt/ligas/ligue-1/isso-e-aquilo/index.html": {
@@ -2146,7 +2146,7 @@
       "lastmod": "2027-01-01"
     },
     "pt/ligas/premier-league/index.html": {
-      "sha256": "d7ded147d3a28cfa19ba9945ea48fb399599de3c6947dee1a2d0fd9e368f90c7",
+      "sha256": "331f7e3638bd042e6503172b320233de6400e6459dba37f9efbe0b2432e3280a",
       "lastmod": "2027-01-01"
     },
     "pt/ligas/premier-league/isso-e-aquilo/index.html": {
@@ -2198,7 +2198,7 @@
       "lastmod": "2027-01-01"
     },
     "pt/ligas/serie-a/index.html": {
-      "sha256": "98c75609c8e8150bcc332741db2f8fb14cabeb75ec3f5f85c705375441b56ef7",
+      "sha256": "68fd919f11d588587996389a011a83d7d7bf7c1d0d951a475198a6911a9531ad",
       "lastmod": "2027-01-01"
     },
     "pt/ligas/serie-a/isso-e-aquilo/index.html": {

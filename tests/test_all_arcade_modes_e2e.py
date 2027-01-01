@@ -1118,15 +1118,15 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
             (
                 "en",
                 "games/player_chain.html",
-                "1 / 13 PLAYED TODAY",
-                "2 / 13 PLAYED TODAY",
+                "1 / 14 PLAYED TODAY",
+                "2 / 14 PLAYED TODAY",
                 "Solved",
             ),
             (
                 "es",
                 "es/games/player_chain.html",
-                "1 / 13 JUGADOS HOY",
-                "2 / 13 JUGADOS HOY",
+                "1 / 14 JUGADOS HOY",
+                "2 / 14 JUGADOS HOY",
                 "Resuelto",
             ),
         )
