@@ -53,6 +53,13 @@ class _RecordingQuietHandler(SimpleHTTPRequestHandler):
         self._record_lock = lock
         super().__init__(*args, **kwargs)
 
+    def do_GET(self):
+        from tests._playwright_e2e_helpers import try_serve_puzzle_json
+
+        if try_serve_puzzle_json(self, urlsplit(self.path).path):
+            return
+        super().do_GET()
+
     def translate_path(self, path: str) -> str:
         req_path = urlsplit(path).path
         m_arch = _ARCHIVE_REWRITE_RE.match(req_path)

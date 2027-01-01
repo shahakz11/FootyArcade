@@ -106,39 +106,67 @@ _ARCHIVE_REWRITE_RE = re.compile(
 _PUZZLE_JSON_REQ_RE = re.compile(r"^/games/puzzles/([a-z0-9_-]+)/p(\d+)\.json$")
 
 
+def load_puzzle_archive_payload(
+    game_id: str,
+    puzzle_num: int,
+    root_dir: Path | str = REPO_ROOT,
+) -> dict[str, Any] | None:
+    """Load a puzzle archive JSON payload from disk, or synthesize it via fetch_daily.GAME_LOADERS."""
+    import json as _json
+
+    disk_path = Path(root_dir) / "games" / "puzzles" / game_id / f"p{puzzle_num}.json"
+    if disk_path.is_file():
+        return _json.loads(disk_path.read_text(encoding="utf-8"))
+
+    import fetch_daily as _fd
+
+    loader = _fd.GAME_LOADERS.get(game_id)
+    if loader and 1 <= puzzle_num <= 500:
+        game_data, _ = loader(puzzle_num)
+        if game_data is not None:
+            return {"puzzleNum": puzzle_num, "puzzleId": puzzle_num, "data": game_data}
+    return None
+
+
+def try_serve_puzzle_json(handler: SimpleHTTPRequestHandler, req_path: str) -> bool:
+    """Synthesize /games/puzzles/{gameId}/p{N}.json on-demand when absent from disk."""
+    m_json = _PUZZLE_JSON_REQ_RE.match(req_path)
+    if not m_json:
+        return False
+    directory = Path(getattr(handler, "directory", str(REPO_ROOT)))
+    disk_path = directory / req_path.lstrip("/")
+    if disk_path.is_file():
+        return False
+    try:
+        import json as _json
+
+        payload_obj = load_puzzle_archive_payload(
+            m_json.group(1), int(m_json.group(2)), root_dir=directory
+        )
+        if payload_obj is not None:
+            payload = _json.dumps(
+                payload_obj,
+                ensure_ascii=False,
+                separators=(",", ":"),
+            ).encode("utf-8")
+            handler.send_response(200)
+            handler.send_header("Content-Type", "application/json; charset=utf-8")
+            handler.send_header("Content-Length", str(len(payload)))
+            handler.end_headers()
+            handler.wfile.write(payload)
+            return True
+    except Exception:
+        pass
+    return False
+
+
 class _QuietStaticHandler(SimpleHTTPRequestHandler):
     """Static file handler that emulates Firebase Hosting archive rewrites and suppresses request logs."""
 
     def do_GET(self) -> None:
         req_path = urlparse(self.path).path
-        m_json = _PUZZLE_JSON_REQ_RE.match(req_path)
-        if m_json:
-            disk_path = Path(self.directory) / req_path.lstrip("/")
-            if not disk_path.is_file():
-                try:
-                    import json as _json
-
-                    import fetch_daily as _fd
-
-                    gid = m_json.group(1)
-                    pnum = int(m_json.group(2))
-                    loader = _fd.GAME_LOADERS.get(gid)
-                    if loader and 1 <= pnum <= 500:
-                        game_data, _ = loader(pnum)
-                        if game_data is not None:
-                            payload = _json.dumps(
-                                {"puzzleNum": pnum, "puzzleId": pnum, "data": game_data},
-                                ensure_ascii=False,
-                                separators=(",", ":"),
-                            ).encode("utf-8")
-                            self.send_response(200)
-                            self.send_header("Content-Type", "application/json; charset=utf-8")
-                            self.send_header("Content-Length", str(len(payload)))
-                            self.end_headers()
-                            self.wfile.write(payload)
-                            return
-                except Exception:
-                    pass
+        if try_serve_puzzle_json(self, req_path):
+            return
         super().do_GET()
 
     def translate_path(self, path: str) -> str:

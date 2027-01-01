@@ -250,7 +250,14 @@ class TestTextSpacing(unittest.TestCase):
         except ImportError:
             self.skipTest("playwright not installed")
 
+        from tests._playwright_e2e_helpers import try_serve_puzzle_json
+
         class QuietHandler(http.server.SimpleHTTPRequestHandler):
+            def do_GET(self):
+                if try_serve_puzzle_json(self, urlsplit(self.path).path):
+                    return
+                super().do_GET()
+
             def translate_path(self, path: str) -> str:
                 req_path = urlsplit(path).path
                 m_arch = _ARCHIVE_REWRITE_RE.match(req_path)

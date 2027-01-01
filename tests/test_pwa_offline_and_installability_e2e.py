@@ -103,6 +103,10 @@ class _QuietStaticHandler(SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(override_body)
             return
+        from tests._playwright_e2e_helpers import try_serve_puzzle_json
+
+        if try_serve_puzzle_json(self, request_path):
+            return
         super().do_GET()
 
     def handle_one_request(self):

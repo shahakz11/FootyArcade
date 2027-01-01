@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-import json
 import unittest
 
 from playwright.sync_api import expect
 
-from tests._playwright_e2e_helpers import REPO_ROOT, PlaywrightE2ETestCase
+from tests._playwright_e2e_helpers import (
+    PlaywrightE2ETestCase,
+    load_puzzle_archive_payload,
+)
 
 
 class TestTeammatesE2E(PlaywrightE2ETestCase):
@@ -332,8 +334,9 @@ class TestTeammatesE2E(PlaywrightE2ETestCase):
             timeout=10000,
         )
         d1_pnum = int(d1_page.evaluate("() => Number(window.PUZZLE_NUMBER)"))
-        d1_payload = json.loads(
-            (REPO_ROOT / f"games/puzzles/teammates/p{d1_pnum}.json").read_text(encoding="utf-8")
+        d1_payload = load_puzzle_archive_payload("teammates", d1_pnum)
+        self.assertIsNotNone(
+            d1_payload, f"Expected puzzle archive payload for teammates #{d1_pnum}"
         )
         d1_r1_answer = str(d1_payload["data"]["teammates"][0]["name"])
         query = (
