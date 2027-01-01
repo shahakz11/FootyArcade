@@ -337,7 +337,14 @@ export function getActiveGameMetadata() {
 export const getActiveLocale = (params = {}) =>
   (isAStr(params?.locale) && trimLow(params.locale)) || getLocale();
 
-const GAME_START_TRIGGER_EVENTS = new Set(csv('guess,hint,skip,give_up,extra_life,game_end'));
+const GAME_START_TRIGGER_EVENTS = new Set([
+  'guess',
+  'hint',
+  'skip',
+  'give_up',
+  'extra_life',
+  'game_end',
+]);
 
 export const isPassAndPlayActive = () =>
   safeTry(() => !!W()?.FootyPassAndPlay?.isActive?.(), false);
