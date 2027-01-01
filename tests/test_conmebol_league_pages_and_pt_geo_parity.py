@@ -6,6 +6,7 @@ import html as html_lib
 import json
 import os
 import re
+import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -239,10 +240,20 @@ class TestConmebolLeaguePagesAndPtGeoParity(unittest.TestCase):
             "pt/index.html HTML FAQ questions must match FAQPage JSON-LD 1:1",
         )
 
-        # Deterministic idempotency: running generate_all_geo_surfaces produces zero diff on pt/index.html
+        # Deterministic idempotency: re-syncing pt/index.html for its pinned dateModified
+        # produces zero diff (run in a temp copy so parallel test workers never mutate REPO_ROOT,
+        # and pin build_date so UTC midnight rollovers before the daily build do not cause flakes).
+        dm_values = [n["dateModified"] for n in nodes if isinstance(n.get("dateModified"), str)]
+        self.assertTrue(dm_values, "Expected JSON-LD dateModified in pt/index.html")
+        pinned_date = dm_values[0]
         games = build_geo_surfaces.load_games_registry(os.path.join(str(REPO_ROOT), "games.json"))
-        build_geo_surfaces.generate_all_geo_surfaces(games, str(REPO_ROOT))
-        after = pt_home.read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_pt_home = Path(tmp_dir) / "index.html"
+            tmp_pt_home.write_text(content, encoding="utf-8")
+            build_geo_surfaces.sync_homepage(
+                games, str(tmp_pt_home), lang="pt", build_date=pinned_date
+            )
+            after = tmp_pt_home.read_text(encoding="utf-8")
         self.assertEqual(content, after, "pt/index.html must have zero diff on a second GEO build")
 
 
