@@ -201,6 +201,82 @@ class TestPermalinksE2E(unittest.TestCase):
         self.addCleanup(ctx.close)
         return page, guard
 
+    def _seed_daily_sweep_and_archive(
+        self,
+        page,
+        game_id: str = "played_with",
+        played_archive_nums: tuple[int, ...] | list[int] = (),
+    ) -> dict[str, int]:
+        """Mark all daily games completed in FootyStorage, record optional archive results, and return puzzle bounds."""
+        page.wait_for_function(
+            "() => Boolean(window.FootyUI && window.FootyUI.FootyStorage && window.FootyUI.FootyDailyProgress)",
+            timeout=5000,
+        )
+        return page.evaluate(
+            """({ gameId, playedArchiveNums }) => {
+                const ui = window.FootyUI;
+                const today = new Date().toISOString().slice(0, 10);
+                const snapBefore = ui.FootyDailyProgress.getSnapshot({ context: 'game' });
+                for (const game of snapBefore.games || []) {
+                    const pNum = (typeof ui.getGamePuzzleNum === 'function' && ui.getGamePuzzleNum(game.id)) || 10;
+                    const storage = new ui.FootyStorage(game.id, { dailyOnly: true });
+                    storage.recordResult(pNum, true, 5, 5, false, 'win', {
+                        puzzleDate: today,
+                        solveTimeSec: 42,
+                    });
+                }
+                if (Array.isArray(playedArchiveNums) && playedArchiveNums.length > 0) {
+                    const archiveStorage = new ui.FootyStorage(gameId);
+                    for (const archiveNum of playedArchiveNums) {
+                        archiveStorage.recordResult(archiveNum, true, 5, 5, true, 'win', {
+                            solveTimeSec: 42,
+                        });
+                    }
+                }
+                const todayNum = typeof ui.getGamePuzzleNum === 'function'
+                    ? ui.getGamePuzzleNum(gameId)
+                    : Number(window.PUZZLE_NUMBER) || 0;
+                const minArchiveNum = typeof ui.getMinArchivePuzzleNum === 'function'
+                    ? ui.getMinArchivePuzzleNum(todayNum)
+                    : Math.max(1, todayNum - 90);
+                const snapAfter = ui.FootyDailyProgress.getSnapshot({ context: 'game' });
+                return {
+                    completed: snapAfter.completed,
+                    total: snapAfter.total,
+                    allCompleted: snapAfter.allCompleted ? 1 : 0,
+                    todayNum,
+                    minArchiveNum,
+                };
+            }""",
+            {"gameId": game_id, "playedArchiveNums": list(played_archive_nums)},
+        )
+
+    def _assert_no_horizontal_overflow(self, page, context: str) -> None:
+        overflow = page.evaluate(
+            """() => {
+                const doc = document.documentElement;
+                const modal = document.getElementById('result-modal');
+                const modalVisible = Boolean(modal && !modal.classList.contains('hidden'));
+                const card = modalVisible
+                    ? modal.querySelector('.fa-modal-card, [role="dialog"], :scope > div')
+                    : null;
+                return {
+                    docOverflow: doc.scrollWidth - doc.clientWidth,
+                    cardOverflow: card ? card.scrollWidth - card.clientWidth : 0,
+                };
+            }"""
+        )
+        self.assertLessEqual(
+            overflow["docOverflow"],
+            0,
+            f"{context}: expected zero document horizontal overflow, got {overflow}",
+        )
+        self.assertLessEqual(
+            overflow["cardOverflow"],
+            0,
+            f"{context}: expected zero modal card horizontal overflow, got {overflow}",
+        )
+
     def test_firebase_has_42_permalink_rewrites(self):
         p_rewrites = [r for r in self.rewrites if "_p*.html" in r[0]]
         d_rewrites = [r for r in self.rewrites if "_d*.html" in r[0]]
@@ -1510,6 +1586,325 @@ class TestPermalinksE2E(unittest.TestCase):
                 self.assertEqual(page.locator("#fa-permalink-recovery").count(), 0)
                 self.assertTrue(page.locator("#guess-input").is_visible())
                 guard.assert_no_errors(f"archive browser modal {lang} {route}")
+
+    def test_archive_modal_chaining_and_post_game_bar_sync_en_es_pt(self):
+        """Archive modal chaining skips played archive puzzles, syncs #fa-post-game-next-cta, and navigates cleanly across EN/ES/PT on mobile and desktop."""
+        embedded_today_num = _get_embedded_puzzle_num("games/played_with.html")
+        self.assertGreater(
+            embedded_today_num,
+            3,
+            f"Expected played_with PUZZLE_NUMBER > 3, got {embedded_today_num}",
+        )
+        today_date = _get_puzzle_utc_date("played_with", embedded_today_num)
+
+        locale_cases = (
+            ("en", "/games", "PLAY NEXT ARCHIVE: PUZZLE #{num}"),
+            ("es", "/es/games", "SIGUIENTE ARCHIVO: PUZZLE #{num}"),
+            ("pt", "/pt/games", "PRÓXIMO ARQUIVO: DESAFIO #{num}"),
+        )
+        viewports = (
+            ("mobile", {"width": 390, "height": 844}),
+            ("desktop", {"width": 1280, "height": 800}),
+        )
+
+        for lang, prefix, expected_title_tpl in locale_cases:
+            for vp_name, viewport in viewports:
+                start_num = embedded_today_num - 1
+                route = f"{prefix}/played_with_p{start_num}.html"
+                with self.subTest(lang=lang, viewport=vp_name, route=route):
+                    page, guard = self._new_page(viewport=viewport)
+                    page.clock.install(time=f"{today_date}T12:00:00Z")
+                    page.add_init_script(
+                        "localStorage.setItem('footy_rules_seen_played_with', '1');"
+                    )
+                    responses: list[tuple[str, int]] = []
+                    page.on(
+                        "response",
+                        lambda resp: responses.append((urlsplit(resp.url).path, resp.status)),
+                    )
+
+                    page.goto(f"http://127.0.0.1:{self.port}{route}", wait_until="domcontentloaded")
+                    page.wait_for_selector("#clue-cards-section > div", timeout=5000)
+                    page.wait_for_function(
+                        f"() => (document.getElementById('puzzle-badge')?.textContent || '').includes('#{start_num}')",
+                        timeout=5000,
+                    )
+
+                    seeded = self._seed_daily_sweep_and_archive(
+                        page,
+                        game_id="played_with",
+                        played_archive_nums=(embedded_today_num - 2,),
+                    )
+                    self.assertEqual(seeded["allCompleted"], 1)
+                    today_num = seeded["todayNum"]
+                    expected_next = today_num - 3
+                    self.assertNotEqual(expected_next, self.missing_pw_num)
+                    expected_href = f"played_with_p{expected_next}.html"
+                    expected_label = expected_title_tpl.format(num=expected_next)
+
+                    page.evaluate(
+                        """(curNum) => {
+                            const modal = new window.FootyUI.FootyModal({});
+                            window.__testArchiveModal = modal;
+                            return modal.show({
+                                gameId: 'played_with',
+                                puzzleNum: curNum,
+                                isBackInTime: true,
+                                won: true,
+                                outcome: 'win',
+                                score: 5,
+                                maxScore: 5,
+                                lives: 4,
+                                initialLives: 5,
+                                streak: 3,
+                                skipConfetti: true,
+                            });
+                        }""",
+                        today_num - 1,
+                    )
+
+                    modal_cta = page.locator("#fa-modal-next-archive-cta")
+                    modal_cta.wait_for(state="visible", timeout=5000)
+                    self.assertEqual(modal_cta.get_attribute("href"), expected_href)
+                    self.assertEqual(modal_cta.get_attribute("data-puzzle-num"), str(expected_next))
+                    self.assertIn(expected_label, modal_cta.inner_text().upper())
+                    self._assert_no_horizontal_overflow(
+                        page, f"archive modal chaining {lang} {vp_name}"
+                    )
+
+                    # Hide modal and verify #fa-post-game-next-cta stays in sync
+                    page.evaluate("() => window.__testArchiveModal.hide()")
+                    page.locator("#result-modal").wait_for(state="hidden", timeout=5000)
+
+                    post_cta = page.locator("#fa-post-game-next-cta")
+                    post_cta.wait_for(state="visible", timeout=5000)
+                    self.assertEqual(post_cta.get_attribute("href"), expected_href)
+                    self.assertEqual(post_cta.get_attribute("data-puzzle-num"), str(expected_next))
+                    self.assertEqual(
+                        post_cta.locator(".fa-post-game-next-cta-title").inner_text().strip(),
+                        expected_label,
+                    )
+                    self._assert_no_horizontal_overflow(
+                        page, f"post-game bar archive sync {lang} {vp_name}"
+                    )
+
+                    responses.clear()
+                    with page.expect_navigation(
+                        wait_until="domcontentloaded", timeout=10000
+                    ) as nav_info:
+                        post_cta.click()
+
+                    self.assertIsNotNone(nav_info.value)
+                    self.assertEqual(nav_info.value.status, 200)
+                    self.assertEqual(urlsplit(page.url).path, f"{prefix}/{expected_href}")
+                    page.wait_for_selector("#clue-cards-section > div", timeout=5000)
+                    page.wait_for_function(
+                        f"() => (document.getElementById('puzzle-badge')?.textContent || '').includes('#{expected_next}')",
+                        timeout=5000,
+                    )
+                    self.assertEqual(page.locator("#fa-permalink-recovery").count(), 0)
+                    self.assertIn(
+                        (f"/games/puzzles/played_with/p{expected_next}.json", 200),
+                        responses,
+                    )
+                    guard.assert_no_errors(f"archive chaining {lang} {vp_name} {route}")
+
+    def test_archive_floor_wrap_around_to_latest_archive(self):
+        """Completing the oldest retained archive puzzle wraps #fa-modal-next-archive-cta and #fa-post-game-next-cta to todayNum - 1."""
+        embedded_today_num = _get_embedded_puzzle_num("games/played_with.html")
+        today_date = _get_puzzle_utc_date("played_with", embedded_today_num)
+
+        page, guard = self._new_page(viewport={"width": 390, "height": 844})
+        page.clock.install(time=f"{today_date}T12:00:00Z")
+        page.add_init_script("localStorage.setItem('footy_rules_seen_played_with', '1');")
+
+        # Boot daily page first to read todayNum and minArchiveNum dynamically from FootyUI
+        page.goto(
+            f"http://127.0.0.1:{self.port}/games/played_with.html",
+            wait_until="domcontentloaded",
+        )
+        page.wait_for_selector("#clue-cards-section > div", timeout=5000)
+        seeded = self._seed_daily_sweep_and_archive(page, game_id="played_with")
+        self.assertEqual(seeded["allCompleted"], 1)
+        today_num = seeded["todayNum"]
+        min_archive_num = seeded["minArchiveNum"]
+        self.assertLess(min_archive_num, today_num - 1)
+        self.assertNotEqual(min_archive_num, self.missing_pw_num)
+
+        floor_route = f"/games/played_with_p{min_archive_num}.html"
+        page.goto(f"http://127.0.0.1:{self.port}{floor_route}", wait_until="domcontentloaded")
+        page.wait_for_selector("#clue-cards-section > div", timeout=5000)
+        page.wait_for_function(
+            f"() => (document.getElementById('puzzle-badge')?.textContent || '').includes('#{min_archive_num}')",
+            timeout=5000,
+        )
+
+        # Record floor puzzle as played so only newer archives remain unplayed
+        page.evaluate(
+            """(floorNum) => {
+                const s = new window.FootyUI.FootyStorage('played_with');
+                s.recordResult(floorNum, true, 5, 5, true, 'win', { solveTimeSec: 42 });
+                const modal = new window.FootyUI.FootyModal({});
+                window.__testFloorModal = modal;
+                return modal.show({
+                    gameId: 'played_with',
+                    puzzleNum: floorNum,
+                    isBackInTime: true,
+                    won: true,
+                    outcome: 'win',
+                    score: 5,
+                    maxScore: 5,
+                    lives: 4,
+                    initialLives: 5,
+                    streak: 3,
+                    skipConfetti: true,
+                });
+            }""",
+            min_archive_num,
+        )
+
+        expected_wrap_num = today_num - 1
+        expected_wrap_href = f"played_with_p{expected_wrap_num}.html"
+
+        modal_cta = page.locator("#fa-modal-next-archive-cta")
+        modal_cta.wait_for(state="visible", timeout=5000)
+        self.assertEqual(modal_cta.get_attribute("href"), expected_wrap_href)
+        self.assertEqual(modal_cta.get_attribute("data-puzzle-num"), str(expected_wrap_num))
+        self.assertIn(f"PUZZLE #{expected_wrap_num}", modal_cta.inner_text().upper())
+        self._assert_no_horizontal_overflow(page, "archive floor wrap-around modal")
+
+        page.evaluate("() => window.__testFloorModal.hide()")
+        page.locator("#result-modal").wait_for(state="hidden", timeout=5000)
+
+        post_cta = page.locator("#fa-post-game-next-cta")
+        post_cta.wait_for(state="visible", timeout=5000)
+        self.assertEqual(post_cta.get_attribute("href"), expected_wrap_href)
+        self.assertEqual(post_cta.get_attribute("data-puzzle-num"), str(expected_wrap_num))
+
+        with page.expect_navigation(wait_until="domcontentloaded", timeout=10000) as nav_info:
+            post_cta.click()
+
+        self.assertIsNotNone(nav_info.value)
+        self.assertEqual(nav_info.value.status, 200)
+        self.assertEqual(urlsplit(page.url).path, f"/games/{expected_wrap_href}")
+        page.wait_for_selector("#clue-cards-section > div", timeout=5000)
+        page.wait_for_function(
+            f"() => (document.getElementById('puzzle-badge')?.textContent || '').includes('#{expected_wrap_num}')",
+            timeout=5000,
+        )
+        self.assertEqual(page.locator("#fa-permalink-recovery").count(), 0)
+        guard.assert_no_errors(f"archive floor wrap-around {floor_route}")
+
+    def test_daily_sweep_modal_archive_cta_en_es_pt_mobile(self):
+        """Daily Sweep modal renders #fa-modal-sweep-archive-cta beside #fa-modal-all-done-cta with localized labels, zero overflow, and HTTP 200 navigation across EN/ES/PT on mobile."""
+        embedded_today_num = _get_embedded_puzzle_num("games/played_with.html")
+        today_date = _get_puzzle_utc_date("played_with", embedded_today_num)
+
+        locale_cases = (
+            ("en", "/games/played_with.html", "/games", "Play Archive"),
+            ("es", "/es/games/played_with.html", "/es/games", "Jugar Archivo"),
+            ("pt", "/pt/games/played_with.html", "/pt/games", "Jogar Arquivo"),
+        )
+
+        for lang, route, prefix, expected_label in locale_cases:
+            with self.subTest(lang=lang, route=route):
+                page, guard = self._new_page(viewport={"width": 390, "height": 844})
+                page.clock.install(time=f"{today_date}T12:00:00Z")
+                page.add_init_script("localStorage.setItem('footy_rules_seen_played_with', '1');")
+                responses: list[tuple[str, int]] = []
+                page.on(
+                    "response",
+                    lambda resp: responses.append((urlsplit(resp.url).path, resp.status)),
+                )
+
+                page.goto(f"http://127.0.0.1:{self.port}{route}", wait_until="domcontentloaded")
+                page.wait_for_selector("#clue-cards-section > div", timeout=5000)
+
+                seeded = self._seed_daily_sweep_and_archive(page, game_id="played_with")
+                self.assertEqual(seeded["allCompleted"], 1)
+                today_num = seeded["todayNum"]
+                expected_archive_num = today_num - 1
+                expected_href = f"played_with_p{expected_archive_num}.html"
+
+                page.evaluate(
+                    """(pNum) => {
+                        const modal = new window.FootyUI.FootyModal({});
+                        return modal.show({
+                            gameId: 'played_with',
+                            puzzleNum: pNum,
+                            isBackInTime: false,
+                            won: true,
+                            outcome: 'win',
+                            score: 5,
+                            maxScore: 5,
+                            lives: 4,
+                            initialLives: 5,
+                            streak: 3,
+                            skipConfetti: true,
+                        });
+                    }""",
+                    today_num,
+                )
+
+                secondary_row = page.locator(".fa-modal-sweep-secondary-row")
+                secondary_row.wait_for(state="visible", timeout=5000)
+                archive_cta = secondary_row.locator("#fa-modal-sweep-archive-cta")
+                all_done_cta = secondary_row.locator("#fa-modal-all-done-cta")
+                self.assertTrue(archive_cta.is_visible())
+                self.assertTrue(all_done_cta.is_visible())
+                self.assertEqual((archive_cta.text_content() or "").strip(), expected_label)
+                self.assertEqual(archive_cta.get_attribute("href"), expected_href)
+                self.assertEqual(
+                    archive_cta.get_attribute("data-puzzle-num"), str(expected_archive_num)
+                )
+
+                # Confirm archive CTA renders beside #fa-modal-all-done-cta on the same row
+                row_layout = page.evaluate(
+                    """() => {
+                        const a = document.getElementById('fa-modal-sweep-archive-cta')?.getBoundingClientRect();
+                        const b = document.getElementById('fa-modal-all-done-cta')?.getBoundingClientRect();
+                        if (!a || !b) return null;
+                        return {
+                            aLeft: a.left,
+                            aRight: a.right,
+                            bLeft: b.left,
+                            topDelta: Math.abs(a.top - b.top),
+                        };
+                    }"""
+                )
+                self.assertIsNotNone(row_layout)
+                self.assertLessEqual(
+                    row_layout["topDelta"],
+                    4,
+                    f"{route}: expected archive CTA beside all-done CTA, got {row_layout}",
+                )
+                self.assertLessEqual(
+                    row_layout["aRight"],
+                    row_layout["bLeft"] + 1,
+                    f"{route}: expected archive CTA left of all-done CTA without overlap, got {row_layout}",
+                )
+                self._assert_no_horizontal_overflow(page, f"daily sweep archive CTA {lang} mobile")
+
+                responses.clear()
+                with page.expect_navigation(
+                    wait_until="domcontentloaded", timeout=10000
+                ) as nav_info:
+                    archive_cta.click()
+
+                self.assertIsNotNone(nav_info.value)
+                self.assertEqual(nav_info.value.status, 200)
+                self.assertEqual(urlsplit(page.url).path, f"{prefix}/{expected_href}")
+                page.wait_for_selector("#clue-cards-section > div", timeout=5000)
+                page.wait_for_function(
+                    f"() => (document.getElementById('puzzle-badge')?.textContent || '').includes('#{expected_archive_num}')",
+                    timeout=5000,
+                )
+                self.assertEqual(page.locator("#fa-permalink-recovery").count(), 0)
+                self.assertIn(
+                    (f"/games/puzzles/played_with/p{expected_archive_num}.json", 200),
+                    responses,
+                )
+                guard.assert_no_errors(f"daily sweep archive CTA {lang} {route}")
 
 
 if __name__ == "__main__":
