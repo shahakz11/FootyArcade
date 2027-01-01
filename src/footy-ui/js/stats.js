@@ -49,7 +49,13 @@ export {
   getTrophyShelfData,
   shareMilestoneCard,
 } from './milestones.js';
-import { formatLocalUtcResetTime, getReminderPrefs } from './reminders.js';
+import {
+  enablePushReminders,
+  formatLocalUtcResetTime,
+  formatReminderDisplayTime,
+  getPushSupportState,
+  getReminderPrefs,
+} from './reminders.js';
 import { getActiveGameMetadata, trackEvent } from './analytics.js';
 import { FootyDailyProgress } from './daily-progress.js';
 
@@ -1182,18 +1188,122 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
     $id('fa-streak-risk-banner')?.remove?.();
   });
   const statsRemindBtn = modal.querySelector('#stats-streak-risk-remind-btn');
+  let statsRemindBusy = false;
   statsRemindBtn?.addEventListener('click', () => {
+    if (statsRemindBusy) return;
     trackEvent('reminder_cta_click', {
       from_game: 'lobby',
       daily_completed: lobbyData.playedTodayCount,
       locale: lang,
       entry_source: 'stats_streak_risk_banner',
     });
-    closeStatsModal();
-    window.FootyUI?.openSettingsModal?.(statsRemindBtn, {
-      focusSection: 'reminders',
-      entrySource: 'stats_streak_risk_banner',
-    });
+    const openReminderSettingsFallback = () => {
+      closeStatsModal();
+      window.FootyUI?.openSettingsModal?.(statsRemindBtn, {
+        focusSection: 'reminders',
+        entrySource: 'stats_streak_risk_banner',
+      });
+    };
+    const pushSupport = getPushSupportState({ allowRemoteVapidKey: true });
+    if (!pushSupport.supported || pushSupport.permission === 'denied') {
+      openReminderSettingsFallback();
+      return;
+    }
+    const targetTime = getReminderPrefs().time;
+    const prevLabel = statsRemindBtn.textContent;
+    statsRemindBusy = true;
+    statsRemindBtn.disabled = true;
+    statsRemindBtn.setAttribute?.('aria-busy', 'true');
+    statsRemindBtn.textContent = _stPick(lang, 'Enabling...', 'Activando...', 'Ativando...');
+
+    Promise.resolve(
+      enablePushReminders({
+        time: targetTime,
+        lang,
+        entry_source: 'stats_streak_risk_banner',
+      })
+    )
+      .then((res) => {
+        if (res?.ok) {
+          const savedTime = res?.prefs?.time || targetTime;
+          const displayTime = formatReminderDisplayTime(savedTime, lang);
+          const activeLabel = uiT(
+            'rem_push_active_short',
+            { time: savedTime },
+            `Push · ${savedTime}`
+          );
+          statsRemindBtn.textContent = `✓ ${activeLabel}`;
+          statsRemindBtn.classList?.add?.('is-active');
+          statsRemindBtn.disabled = true;
+          statsRemindBtn.setAttribute?.('aria-disabled', 'true');
+          FootyAnnouncer.announce(
+            _stPick(
+              lang,
+              `Daily reminder enabled for ${displayTime}.`,
+              `Recordatorio diario activado a las ${displayTime}.`,
+              `Lembrete diário ativado para ${displayTime}.`
+            ),
+            'polite'
+          );
+          for (const staleId of [
+            'fa-hub-reminder-chip',
+            'fa-streak-comeback-remind-btn',
+            'fa-streak-risk-remind-btn',
+            'fa-modal-reminder-btn',
+            'fa-modal-reminder-card',
+          ]) {
+            $id(staleId)?.remove?.();
+          }
+          return;
+        }
+        statsRemindBtn.disabled = false;
+        if (res?.reason === 'permission_dismissed') {
+          statsRemindBtn.textContent = prevLabel;
+          return;
+        }
+        if (
+          res?.reason === 'permission_denied' ||
+          res?.reason === 'unsupported' ||
+          res?.reason === 'ios_not_standalone' ||
+          res?.reason === 'unconfigured'
+        ) {
+          statsRemindBtn.textContent = prevLabel;
+          openReminderSettingsFallback();
+          return;
+        }
+        const retryLabel = uiT(
+          'rem_push_retry',
+          _stPick(lang, 'Retry', 'Reintentar', 'Tentar novamente')
+        );
+        statsRemindBtn.textContent = retryLabel;
+        const errMsg = _stPick(
+          lang,
+          "Couldn't enable reminder. Tap to retry.",
+          'No se pudo activar el recordatorio. Toca para reintentar.',
+          'Não foi possível ativar o lembrete. Toque para tentar novamente.'
+        );
+        FootyAnnouncer.announce(errMsg, 'polite');
+      })
+      .catch(() => {
+        statsRemindBtn.disabled = false;
+        statsRemindBtn.textContent = uiT(
+          'rem_push_retry',
+          _stPick(lang, 'Retry', 'Reintentar', 'Tentar novamente')
+        );
+        FootyAnnouncer.announce(
+          _stPick(
+            lang,
+            "Couldn't enable reminder. Tap to retry.",
+            'No se pudo activar el recordatorio. Toca para reintentar.',
+            'Não foi possível ativar o lembrete. Toque para tentar novamente.'
+          ),
+          'polite'
+        );
+      })
+      .finally(() => {
+        statsRemindBusy = false;
+        statsRemindBtn.removeAttribute?.('aria-busy');
+      });
   });
   const backupBtn = modal.querySelector('#stats-lobby-backup-btn');
   backupBtn?.addEventListener('click', () => {
