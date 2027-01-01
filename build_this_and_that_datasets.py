@@ -151,6 +151,24 @@ ELITE_CLUBS = [
     "Rangers",
     "Zenit St. Petersburg",
     "CSKA Moscow",
+    # CONMEBOL / South American giants
+    "Flamengo",
+    "Palmeiras",
+    "River Plate",
+    "Boca Juniors",
+    "São Paulo",
+    "Corinthians",
+    "Atlético-MG",
+    "Grêmio",
+    "Internacional",
+    "Santos",
+    "Botafogo",
+    "Fluminense",
+    "Cruzeiro",
+    "Vasco Da Gama",
+    "Racing Club",
+    "Independiente",
+    "San Lorenzo",
 ]
 
 # League archetypes: comp_id -> display name + canonical club names in that league
@@ -1601,11 +1619,17 @@ def backfill_missing_fixture_clubs(
     'Played for <Club>' prompts in unscheduled future rows of daily_this_and_that_games.csv,
     preserving rows 1..preserve_max_day via read_existing_csv_prefix and all historically
     published ledger rows (<= freeze_before) verbatim."""
-    from scripts.sync_fixtures_calendar import INTERNATIONAL_COMPETITIONS, normalize_club_name
+    from scripts.sync_fixtures_calendar import (
+        INTERNATIONAL_COMPETITIONS,
+        SOUTH_AMERICAN_TOP_TEAMS,
+        TOP_TEAMS,
+        normalize_club_name,
+    )
 
     fixtures_file = fixtures_path or os.path.join(ROOT_DIR, "data", "fixtures_calendar.json")
     ledger_file = ledger_path or os.path.join(ROOT_DIR, "data", "puzzle_schedule_ledger.json")
 
+    top_teams_norm = {normalize_search_text(normalize_club_name(c)) for c in TOP_TEAMS}
     with open(fixtures_file, encoding="utf-8") as f:
         fixtures = json.load(f)
     fixture_clubs = sorted(
@@ -1615,7 +1639,9 @@ def backfill_missing_fixture_clubs(
             if isinstance(fx, dict) and fx.get("competition") not in INTERNATIONAL_COMPETITIONS
             for field in ("home_club", "away_club")
             if fx.get(field)
+            and normalize_search_text(normalize_club_name(fx.get(field, ""))) in top_teams_norm
         }
+        | {normalize_club_name(c) for c in SOUTH_AMERICAN_TOP_TEAMS}
     )
 
     # Identify all puzzle IDs already published on or before freeze_before
@@ -1637,8 +1663,8 @@ def backfill_missing_fixture_clubs(
         fieldnames = reader.fieldnames or fieldnames
         all_rows = list(reader)
 
-    # Determine which fixture clubs are already covered
-    covered_norm = set()
+    # Determine how many prompts each fixture club currently has
+    covered_counts = defaultdict(int)
     used_scenarios = set()
     for row in all_rows:
         st_a = (row.get("statement_a") or "").strip()
@@ -1647,12 +1673,14 @@ def backfill_missing_fixture_clubs(
         for stmt in (st_a, st_b):
             m = re.match(r"^Played for (.+)$", stmt)
             if m:
-                covered_norm.add(normalize_search_text(normalize_club_name(m.group(1))))
+                covered_counts[normalize_search_text(normalize_club_name(m.group(1)))] += 1
 
+    sa_norm = {normalize_search_text(normalize_club_name(c)) for c in SOUTH_AMERICAN_TOP_TEAMS}
     missing_clubs = [
         c
         for c in fixture_clubs
-        if normalize_search_text(normalize_club_name(c)) not in covered_norm
+        if covered_counts[normalize_search_text(normalize_club_name(c))]
+        < (prompts_per_club if normalize_search_text(normalize_club_name(c)) in sa_norm else 1)
     ]
     if not missing_clubs:
         print(
@@ -1660,7 +1688,7 @@ def backfill_missing_fixture_clubs(
         )
         return []
 
-    print(f"🔎 Found {len(missing_clubs)} missing fixture clubs: {missing_clubs}")
+    print(f"🔎 Found {len(missing_clubs)} under-covered fixture clubs: {missing_clubs}")
     engine = ThisAndThatEngine()
     all_candidates = (
         engine.generate_club_club_candidates() + engine.generate_club_nation_candidates()
@@ -1671,8 +1699,10 @@ def backfill_missing_fixture_clubs(
     club_added = defaultdict(int)
     for club in missing_clubs:
         target_stmt = f"Played for {club}"
+        existing_cnt = covered_counts[normalize_search_text(normalize_club_name(club))]
+        needed = max(1, prompts_per_club - existing_cnt)
         for cand in all_candidates:
-            if club_added[club] >= prompts_per_club:
+            if club_added[club] >= needed:
                 break
             if cand["statement_a"] != target_stmt and cand["statement_b"] != target_stmt:
                 continue
@@ -1688,7 +1718,11 @@ def backfill_missing_fixture_clubs(
                     if c_name in missing_clubs:
                         club_added[c_name] += 1
 
-    still_missing = [c for c in missing_clubs if club_added[c] == 0]
+    still_missing = [
+        c
+        for c in missing_clubs
+        if covered_counts[normalize_search_text(normalize_club_name(c))] + club_added[c] == 0
+    ]
     if still_missing:
         raise RuntimeError(
             f"Could not generate verified candidates for fixture clubs: {still_missing}"
@@ -1697,38 +1731,76 @@ def backfill_missing_fixture_clubs(
     # Pick unscheduled future row indices (> preserve_max_day and not in published_ids)
     # Prefer replacing rows whose clubs already have abundant coverage
     club_row_counts = defaultdict(int)
+    nat_row_counts = defaultdict(int)
     for row in all_rows:
         for col in ("statement_a", "statement_b"):
-            m = re.match(r"^Played for (.+)$", (row.get(col) or "").strip())
+            stmt = (row.get(col) or "").strip()
+            m = re.match(r"^Played for (.+)$", stmt)
             if m:
                 club_row_counts[normalize_search_text(normalize_club_name(m.group(1)))] += 1
+            m_rep = re.match(r"^Represented (.+?) internationally$", stmt)
+            if m_rep:
+                nat_row_counts[normalize_search_text(m_rep.group(1))] += 1
 
+    protected_days = {189, 202, 216}
     replaceable_indices = []
     for idx, row in enumerate(all_rows):
         gday = int(row["game_day"])
-        if gday <= existing_max_day or gday in published_ids:
+        if gday <= existing_max_day or gday in published_ids or gday in protected_days:
             continue
-        # Avoid replacing club_nation rows that carry unique nations
-        if row.get("category") != "club_club":
+        cat = row.get("category") or ""
+        if cat not in ("club_club", "club_nation"):
             continue
         clubs_in_row = []
+        nats_in_row = []
         for col in ("statement_a", "statement_b"):
-            m = re.match(r"^Played for (.+)$", (row.get(col) or "").strip())
+            stmt = (row.get(col) or "").strip()
+            m = re.match(r"^Played for (.+)$", stmt)
             if m:
                 clubs_in_row.append(normalize_search_text(normalize_club_name(m.group(1))))
-        min_cov = min((club_row_counts[c] for c in clubs_in_row), default=0)
-        if min_cov >= 4:
-            replaceable_indices.append((-min_cov, gday, idx))
+            m_rep = re.match(r"^Represented (.+?) internationally$", stmt)
+            if m_rep:
+                nats_in_row.append(normalize_search_text(m_rep.group(1)))
+        if any(c in sa_norm for c in clubs_in_row):
+            continue
+        min_club_cov = min((club_row_counts[c] for c in clubs_in_row), default=99)
+        min_nat_cov = min((nat_row_counts[n] for n in nats_in_row), default=99)
+        if cat == "club_club" and min_club_cov >= 3:
+            replaceable_indices.append((0, -min_club_cov, gday, idx))
+        elif cat == "club_nation" and min_club_cov >= 4 and min_nat_cov >= 4:
+            replaceable_indices.append((1, -min(min_club_cov, min_nat_cov), gday, idx))
+        elif cat == "club_club" and min_club_cov >= 2:
+            replaceable_indices.append((2, -min_club_cov, gday, idx))
+        elif cat == "club_nation" and min_club_cov >= 2 and min_nat_cov >= 3:
+            replaceable_indices.append((3, -min(min_club_cov, min_nat_cov), gday, idx))
 
     replaceable_indices.sort()
-    if len(replaceable_indices) < len(selected_replacements):
+    chosen_indices = []
+    temp_club_counts = defaultdict(int, club_row_counts)
+    for _, _, gday, idx in replaceable_indices:
+        if len(chosen_indices) >= len(selected_replacements):
+            break
+        row = all_rows[idx]
+        row_clubs = []
+        for col in ("statement_a", "statement_b"):
+            stmt = (row.get(col) or "").strip()
+            m = re.match(r"^Played for (.+)$", stmt)
+            if m:
+                row_clubs.append(normalize_search_text(normalize_club_name(m.group(1))))
+        if any(temp_club_counts[c] <= 1 for c in row_clubs):
+            continue
+        for c in row_clubs:
+            temp_club_counts[c] -= 1
+        chosen_indices.append((gday, idx))
+
+    if len(chosen_indices) < len(selected_replacements):
         raise RuntimeError(
-            f"Not enough unscheduled replaceable rows ({len(replaceable_indices)}) for "
+            f"Not enough unscheduled replaceable rows ({len(chosen_indices)}) for "
             f"{len(selected_replacements)} fixture-club backfill prompts"
         )
 
     replaced_summary = []
-    for (club, cand), (_, gday, row_idx) in zip(selected_replacements, replaceable_indices):
+    for (club, cand), (gday, row_idx) in zip(selected_replacements, chosen_indices):
         all_rows[row_idx] = _build_enriched_row(engine, gday, cand, fieldnames)
         replaced_summary.append((gday, club, cand["statement_a"], cand["statement_b"]))
 
