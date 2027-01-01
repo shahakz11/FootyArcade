@@ -522,7 +522,7 @@ body.fa-consent-open :is(#fa-guess-panel, #guess-input, #submit-btn) {
     var(--fa-text-glow-color, var(--fa-accent-glow, rgba(16, 185, 129, 0.28)));
 }
 .correct-glow {
-  box-shadow: 0 0 15px rgba(var(--fa-correct-rgb), 0.22) !important;
+  box-shadow: 0 0 15px rgba(var(--fa-correct-rgb), 0.22);
   border-color: var(--fa-correct-hex) !important;
 }
 

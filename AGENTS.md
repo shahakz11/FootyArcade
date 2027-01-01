@@ -259,6 +259,7 @@ Notes:
      tests/test_played_with_e2e.py \
      tests/test_milestone_badges_e2e.py \
      tests/test_teammates_e2e.py \
+     tests/test_reveal_animations_e2e.py \
      tests/test_passport_fc_initial_load.py \
      tests/test_permalinks_e2e.py \
      tests/test_league_mode_e2e.py \

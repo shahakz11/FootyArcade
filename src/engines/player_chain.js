@@ -473,6 +473,7 @@ FootyUI.bootGamePermalink(
 
     // Session State
     let activeStepIndex = 0;
+    let newlySolvedStepIdx = null;
     let guessedPlayers = [];
     let stepRecords = [];
     let gameOver = false;
@@ -775,6 +776,7 @@ FootyUI.bootGamePermalink(
         ensureTargetPlayerIndexed(activeGameData);
       }
       activeStepIndex = 0;
+      newlySolvedStepIdx = null;
       guessedPlayers = [];
       stepRecords = [];
       gameOver = false;
@@ -1149,13 +1151,14 @@ FootyUI.bootGamePermalink(
         const nodeEl = document.createElement('div');
         nodeEl.id = `chain-node-${idx}`;
 
-        const isPast = idx < activeStepIndex;
-        const isCurrent = idx === activeStepIndex && !gameOver;
         const rec = stepRecords[idx] || null;
 
         const isSolved = rec && rec.status === 'correct';
         const isInstant = rec && rec.status === 'instant_win';
         const isSkipped = rec && rec.status === 'skipped';
+
+        const isPast = idx < activeStepIndex || (gameOver && isInstant);
+        const isCurrent = idx === activeStepIndex && !gameOver;
 
         if (isCurrent) {
           // Current Active Step (Revealed club constraint with responsive wrapping club chips)
@@ -1245,7 +1248,10 @@ FootyUI.bootGamePermalink(
             window.FootyPassAndPlay?.renderOwnerBadgeHtml
               ? `${window.FootyPassAndPlay.renderOwnerBadgeHtml(rec.pnpOwner)} `
               : '';
-          nodeEl.className = `rounded-2xl border p-3.5 transition-all duration-300 relative ${borderClass}`;
+          const isNewlySolved = newlySolvedStepIdx === idx && (isSolved || isInstant);
+          nodeEl.className = `rounded-2xl border p-3.5 transition-all duration-300 relative ${borderClass}${
+            isNewlySolved ? ' fa-reveal-slot fa-reveal-glow' : ''
+          }`;
           FootyEngineKit.applySlotOwnerClass?.(
             nodeEl,
             (isSolved || isInstant) && rec ? rec.pnpOwner : null
@@ -1337,6 +1343,7 @@ FootyUI.bootGamePermalink(
 
         container.appendChild(nodeEl);
       });
+      newlySolvedStepIdx = null;
     }
 
     function updateActiveStepPanel() {
@@ -1597,6 +1604,7 @@ FootyUI.bootGamePermalink(
           }),
         });
 
+        newlySolvedStepIdx = activeStepIndex;
         endGame(true, true);
         return;
       }
@@ -1658,6 +1666,7 @@ FootyUI.bootGamePermalink(
         }
         const wrongElSolved = document.getElementById('wrong-count');
         if (wrongElSolved) wrongElSolved.textContent = '0';
+        newlySolvedStepIdx = solvedIdx;
         activeStepIndex++;
 
         if (activeStepIndex >= activeGameData.steps.length || pnpRes?.ended) {
@@ -1847,6 +1856,7 @@ FootyUI.bootGamePermalink(
           'success'
         );
 
+        newlySolvedStepIdx = solvedIdx;
         activeStepIndex++;
         if (activeStepIndex >= activeGameData.steps.length) {
           endGame(true, false);
