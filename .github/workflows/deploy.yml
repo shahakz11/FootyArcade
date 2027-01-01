@@ -24,18 +24,20 @@ on:
         type: boolean
         required: false
         default: false
+      # For routine outreach status checks, sheet reconciliation, or bounce-breaker resets
+      # without running site builds or Firebase deploys, use .github/workflows/outreach_ops.yml.
       reconcile_outreach_sheets:
-        description: 'Run idempotent live Footy Feedback outreach sheet reconciliation'
+        description: 'Run idempotent live Footy Feedback outreach sheet reconciliation (for routine ops, prefer Outreach Operations workflow)'
         type: boolean
         required: false
         default: false
       reconcile_outreach_dry_run:
-        description: 'Preview live outreach sheet reconciliation without writing cells'
+        description: 'Preview live outreach sheet reconciliation without writing cells (for routine ops, prefer Outreach Operations workflow)'
         type: boolean
         required: false
         default: false
       reset_bounce_circuit_breaker:
-        description: 'Reset outreach bounce circuit breaker after live reconciliation succeeds (requires dry_run=false)'
+        description: 'Reset outreach bounce circuit breaker after live reconciliation succeeds (requires dry_run=false; prefer Outreach Operations workflow for routine resets)'
         type: boolean
         required: false
         default: false
