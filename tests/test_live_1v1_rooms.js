@@ -1002,6 +1002,166 @@ test('Client: replaySingleRemoteMove routes empty and named reveals to activeAda
   env.sandbox.FootyPassAndPlay.stopLivePolling();
 });
 
+test('Client: Live HUD patches in place across polls, adds live-region semantics, and syncs lobby status', async () => {
+  let pollMode = 'reconnecting';
+  let currentTurnVersion = 0;
+
+  const fetchImpl = async (url, init = {}) => {
+    if ((init.method || 'GET').toUpperCase() === 'POST') {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          status: 'success',
+          room: {
+            code: 'K7M4PX',
+            gameId: 'top_transfers',
+            status: 'waiting',
+            livesPerPlayer: 5,
+            shotClockSeconds: 0,
+            turnVersion: 0,
+            activeIndex: 0,
+            startingIndex: 0,
+            roundNumber: 1,
+            seatIndex: 0,
+            puzzleNum: 1,
+            puzzleLabel: 'Daily Puzzle #1',
+            players: [{ index: 0, name: 'Alex', score: 0, lives: 5, maxLives: 5, hintsUsed: 0 }],
+            slotOwners: {},
+            moves: [],
+            series: { p1Wins: 0, p2Wins: 0, draws: 0 },
+          },
+        }),
+      };
+    }
+    if (pollMode === 'reconnecting') {
+      return { ok: false, status: 429, json: async () => ({ status: 'error' }) };
+    }
+    currentTurnVersion += 1;
+    const isTurn2 = currentTurnVersion >= 2;
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        status: 'success',
+        room: {
+          code: 'K7M4PX',
+          gameId: 'top_transfers',
+          status: 'active',
+          livesPerPlayer: 5,
+          shotClockSeconds: 0,
+          turnVersion: currentTurnVersion,
+          activeIndex: isTurn2 ? 1 : 0,
+          startingIndex: 0,
+          roundNumber: 1,
+          seatIndex: 0,
+          puzzleNum: 1,
+          puzzleLabel: 'Daily Puzzle #1',
+          players: [
+            { index: 0, name: 'Alex', score: isTurn2 ? 1 : 0, lives: 5, maxLives: 5, hintsUsed: 0 },
+            { index: 1, name: 'Sam', score: 0, lives: 5, maxLives: 5, hintsUsed: 0 },
+          ],
+          slotOwners: {},
+          moves: [],
+          series: { p1Wins: 0, p2Wins: 0, draws: 0 },
+        },
+      }),
+    };
+  };
+
+  const env = createClientSandbox({ fetchImpl });
+  const adapter = {
+    gameId: 'top_transfers',
+    initialLives: 5,
+    getPuzzleNum: () => 1,
+    resetBoardForMatch() {},
+    tagSlot() {},
+    revealAllRemaining() {},
+    exitToSolo() {},
+  };
+  env.sandbox.FootyPassAndPlay.openSetup(adapter, { initialTab: 'live' });
+  await env.sandbox.FootyPassAndPlay.createLiveRoom({ playerName: 'Alex' });
+
+  // Attach a fake #fa-pnp-live-lobby-status node inside the lobby modal
+  const lobbyModal = env.document.getElementById('fa-pnp-live-lobby-modal');
+  const lobbyStatus = createFakeElement('span');
+  lobbyStatus.id = 'fa-pnp-live-lobby-status';
+  lobbyStatus.textContent = 'Waiting for Player 2 to join...';
+  lobbyModal.appendChild(lobbyStatus);
+
+  // Trigger 429 poll while HUD is NOT mounted -> lobby status must still update
+  await env.sandbox.FootyPassAndPlay.pollLiveRoomOnce();
+  assert.strictEqual(lobbyStatus.textContent, 'Reconnecting · Retrying...');
+
+  // Opponent joins -> HUD renders with role="status" aria-live="polite" on #fa-pnp-live-hud-sync
+  pollMode = 'active';
+  await env.sandbox.FootyPassAndPlay.pollLiveRoomOnce();
+  const hud = env.document.getElementById('fa-pnp-hud');
+  assert.ok(hud, 'HUD should be mounted');
+  assert.ok(
+    hud.innerHTML.includes('id="fa-pnp-live-hud-sync" role="status" aria-live="polite"'),
+    '#fa-pnp-live-hud-sync should have role="status" and aria-live="polite"'
+  );
+
+  // Simulate mounted DOM child nodes inside HUD so renderHud takes the in-place patch branch
+  hud._faMounted = true;
+  const packLabel = createFakeElement('span');
+  packLabel.id = 'fa-pnp-pack-label';
+  const liveSlot = createFakeElement('div');
+  liveSlot.id = 'fa-pnp-live-hud-slot';
+  let liveSlotInnerWrites = 0;
+  let liveSlotHtml = '<div id="fa-pnp-live-hud-strip"></div>';
+  Object.defineProperty(liveSlot, 'innerHTML', {
+    get: () => liveSlotHtml,
+    set: (v) => {
+      liveSlotInnerWrites += 1;
+      liveSlotHtml = String(v);
+    },
+  });
+  const strip = createFakeElement('div');
+  strip.id = 'fa-pnp-live-hud-strip';
+  const codeEl = createFakeElement('span');
+  codeEl.id = 'fa-pnp-live-hud-code';
+  codeEl.textContent = 'K7M-4PX';
+  const syncEl = createFakeElement('span');
+  syncEl.id = 'fa-pnp-live-hud-sync';
+  syncEl.textContent = 'Syncing turns · Room Active';
+  const copyBtn = createFakeElement('button');
+  copyBtn.id = 'fa-pnp-live-hud-copy';
+  copyBtn.textContent = 'Copied!';
+  copyBtn._faBound = true;
+  const waLink = createFakeElement('a');
+  waLink.id = 'fa-pnp-live-hud-wa';
+  const bannerEl = createFakeElement('div');
+  bannerEl.id = 'fa-pnp-live-turn-banner';
+  bannerEl.textContent = 'YOUR TURN · Alex';
+  strip.appendChild(codeEl);
+  strip.appendChild(syncEl);
+  strip.appendChild(copyBtn);
+  strip.appendChild(waLink);
+  liveSlot.appendChild(strip);
+  liveSlot.appendChild(bannerEl);
+  hud.appendChild(packLabel);
+  hud.appendChild(liveSlot);
+
+  // Poll turnVersion 2 -> activeIndex flips to Sam
+  await env.sandbox.FootyPassAndPlay.pollLiveRoomOnce();
+  assert.strictEqual(liveSlotInnerWrites, 0, 'liveSlot.innerHTML must not be overwritten on poll');
+  assert.strictEqual(
+    env.document.getElementById('fa-pnp-live-hud-copy'),
+    copyBtn,
+    '#fa-pnp-live-hud-copy node identity must be preserved'
+  );
+  assert.strictEqual(
+    copyBtn.textContent,
+    'Copied!',
+    'In-place patching must not overwrite temporary Copied! label'
+  );
+  assert.strictEqual(bannerEl.textContent, "WAITING FOR Sam'S TURN...");
+
+  env.sandbox.FootyPassAndPlay.stopLivePolling();
+});
+
 test('Client: replaySingleRemoteMove replays played_with wrong guesses through #guess-input/#submit-btn', async () => {
   const gas = createGasSandbox();
   const fetchImpl = async (url, init = {}) => {
@@ -1094,6 +1254,53 @@ test('Engines: all six reveal-capable engines register replayReveal on pnpAdapte
       src,
       /const pnpAdapter = \{[\s\S]*?\breplayReveal\b[\s\S]*?\};/,
       `${rel} missing replayReveal in pnpAdapter`
+    );
+  }
+});
+
+test('Client: setup modal tablist localizes aria-label (EN/ES/PT) and supports tabpanel + arrow-key navigation', () => {
+  const locales = [
+    { lang: 'en', pathname: '/games/top_transfers.html', expectedAria: '2-Player Mode' },
+    { lang: 'es', pathname: '/es/games/top_transfers.html', expectedAria: 'Modo 2 Jugadores' },
+    { lang: 'pt', pathname: '/pt/games/top_transfers.html', expectedAria: 'Modo 2 Jogadores' },
+  ];
+  const adapter = {
+    gameId: 'top_transfers',
+    initialLives: 5,
+    getPuzzleNum: () => 1,
+    resetBoardForMatch() {},
+  };
+
+  for (const { lang, pathname, expectedAria } of locales) {
+    const env = createClientSandbox({
+      fetchImpl: async () => ({ ok: true, json: async () => ({}) }),
+      pathname,
+    });
+    env.document.documentElement.lang = lang;
+    env.sandbox.FootyPassAndPlay.openSetup(adapter, { initialTab: 'live' });
+    const modal = env.document.getElementById('fa-pnp-setup-modal');
+    assert.ok(modal, `Setup modal should render for ${lang}`);
+    assert.ok(
+      modal.innerHTML.includes(`role="tablist" aria-label="${expectedAria}"`),
+      `${lang}: tablist aria-label should be "${expectedAria}"`
+    );
+    assert.ok(
+      modal.innerHTML.includes(
+        'id="fa-pnp-tab-local" class="fa-pnp-mode-tab" aria-selected="false" aria-controls="fa-pnp-setup-tabpanel" tabindex="-1"'
+      ),
+      `${lang}: local tab should have aria-controls and tabindex="-1" when live is active`
+    );
+    assert.ok(
+      modal.innerHTML.includes(
+        'id="fa-pnp-tab-live" class="fa-pnp-mode-tab is-active" aria-selected="true" aria-controls="fa-pnp-setup-tabpanel" tabindex="0"'
+      ),
+      `${lang}: live tab should have aria-controls and tabindex="0" when live is active`
+    );
+    assert.ok(
+      modal.innerHTML.includes(
+        'id="fa-pnp-setup-tabpanel" class="fa-pnp-setup-tabpanel" role="tabpanel" aria-labelledby="fa-pnp-tab-live"'
+      ),
+      `${lang}: setup tabpanel should have role="tabpanel" and aria-labelledby="fa-pnp-tab-live"`
     );
   }
 });
