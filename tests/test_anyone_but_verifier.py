@@ -995,6 +995,118 @@ class TestAnyoneButVerifier(unittest.TestCase):
             300,
         )
 
+    def test_audit_master_entities_allows_verified_80m_tracked_csv_and_rejects_synthetic(self):
+        """Verified >= €80M tracked-CSV floors (Yan Diomande €90M) pass audit_master_entities while synthetic floors fail."""
+        from scripts.verify_daily_puzzles import PuzzleVerifier
+
+        cat_verifier = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
+        cat_verifier.all_players = [
+            {
+                "player_id": 1390649,
+                "Name": "Yan Diomande",
+                "Nationality": "Ivory Coast",
+                "Position": "Attack",
+                "MarketValue": 90_000_000,
+                "autocomplete_weight": 90_000_000,
+                "peak_market_value": 90_000_000,
+            },
+            {
+                "player_id": "custom:player:zinedine-zidane-france-midfield",
+                "Name": "Zinedine Zidane",
+                "Nationality": "France",
+                "Position": "Midfield",
+                "MarketValue": 170_000_000,
+                "autocomplete_weight": 170_000_000,
+                "peak_market_value": 77_500_000,
+            },
+            {
+                "player_id": "custom:player:pele-brazil-attack",
+                "Name": "Pelé",
+                "Nationality": "Brazil",
+                "Position": "Attack",
+                "MarketValue": 180_000_000,
+                "autocomplete_weight": 180_000_000,
+                "peak_market_value": None,
+            },
+        ]
+        cat_verifier.all_clubs = []
+        cat_verifier.audit_master_entities()
+        clean_errors = [
+            i["message"]
+            for i in cat_verifier.issues
+            if i["severity"] == "ERROR" and "all_players.json" in i["message"]
+        ]
+        self.assertEqual(clean_errors, [], f"Expected zero errors, got: {clean_errors}")
+
+        # Inflated value above tracked-CSV floor or unprofiled synthetic legend floor must fail
+        bad_verifier = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
+        bad_verifier.all_players = [
+            {
+                "player_id": 1390649,
+                "Name": "Yan Diomande",
+                "Nationality": "Ivory Coast",
+                "Position": "Attack",
+                "MarketValue": 120_000_000,
+                "autocomplete_weight": 120_000_000,
+                "peak_market_value": 120_000_000,
+            },
+            {
+                "player_id": "custom:player:pele-brazil-attack",
+                "Name": "Pelé",
+                "Nationality": "Brazil",
+                "Position": "Attack",
+                "MarketValue": 180_000_000,
+                "autocomplete_weight": 180_000_000,
+                "peak_market_value": 180_000_000,
+            },
+        ]
+        bad_verifier.all_clubs = []
+        bad_verifier.audit_master_entities()
+        bad_errors = [i["message"] for i in bad_verifier.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any(
+                "Yan Diomande" in msg and "unprofiled synthetic legend-tier" in msg
+                for msg in bad_errors
+            ),
+            f"Expected inflated Yan Diomande error, got: {bad_errors}",
+        )
+        self.assertTrue(
+            any("Pelé" in msg and "unprofiled synthetic legend-tier" in msg for msg in bad_errors),
+            f"Expected synthetic Pelé error, got: {bad_errors}",
+        )
+
+    def test_tier1_club_value_omission_detection(self):
+        """Tier 1 audit_anyone_but fails with ERROR when a club_value table omits a qualifying tracked-CSV player."""
+        from scripts.verify_daily_puzzles import PuzzleVerifier
+
+        fake_game_missing = {
+            "excluded_player": "Julián Álvarez",
+            "excluded_player_id": 576024,
+            "tables": [
+                {
+                    "table_number": 1,
+                    "label": "Played for River Plate (peak market value ≥ €50M)",
+                    "answers": ["Enzo Fernández", "Gonzalo Higuaín", "Hernán Crespo"],
+                    "answer_player_ids": [648195, 39153, 3410],
+                },
+            ],
+        }
+        verifier = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
+        with patch(
+            "scripts.verify_daily_puzzles.load_anyone_but", return_value=(fake_game_missing, {})
+        ):
+            verifier.audit_anyone_but(998)
+        errors = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any(
+                "omitted qualifying player" in msg
+                and "Franco Mastantuono" in msg
+                and "1057316" in msg
+                for msg in errors
+            ),
+            f"Expected omission error for Franco Mastantuono (1057316), got: {errors}",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

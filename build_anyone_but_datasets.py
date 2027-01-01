@@ -42,6 +42,7 @@ ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT_DIR)
 from build_player_chain_datasets import clean_club_name, build_player_career_database
 from scripts.dataset_source_loader import (
+    load_tracked_csv_peak_market_values,
     resolve_football_datasets_archive_dir,
     resolve_player_scores_archive_dir,
 )
@@ -550,6 +551,7 @@ class PlayerIndex:
         by_id=None,
         by_norm_name_nat=None,
         stats_market_values=None,
+        tracked_csv_market_values=None,
     ):
         self.players = players
         self.p_clubs = p_clubs
@@ -559,6 +561,7 @@ class PlayerIndex:
         self.player_goals = player_goals
         self.dc_mv = dc_market_values or {}
         self.stats_mv = stats_market_values or {}
+        self.tracked_csv_mv = tracked_csv_market_values or {}
         self.by_id = by_id or {}
         self.by_norm_name_nat = by_norm_name_nat or {}
 
@@ -676,7 +679,7 @@ class PlayerIndex:
                             self.nat_goals_players[(nat, t)].add((pid, name))
 
     def get_player_peak_value(self, name=None, player_id=None):
-        """Returns verified Transfermarkt peak market value in EUR keyed strictly by player_id.
+        """Returns verified peak market value / tracked-CSV valuation floor in EUR keyed strictly by player_id.
         Never falls back to catalog MarketValue / autocomplete_weight fame floors; returns 0.0 for unprofiled players."""
         pid = normalize_entity_id(player_id)
         if pid is None and name:
@@ -689,7 +692,8 @@ class PlayerIndex:
             return stats_val
         dc_val = float(self.dc_mv.get(pid_key, 0.0) or 0.0)
         cat_pmv = float(self.by_id.get(pid_key, {}).get("peak_market_value") or 0.0)
-        return max(dc_val, cat_pmv)
+        csv_val = float(self.tracked_csv_mv.get(pid_key, 0.0) or 0.0)
+        return max(dc_val, cat_pmv, csv_val)
 
     def get_player_prominence_weight(self, name=None, player_id=None):
         """Returns fame/prominence ranking weight for non-MV candidate ordering & tie-breaking."""
@@ -1244,6 +1248,7 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
     players, by_id, by_norm_name_nat = load_player_whitelist_with_lookups()
     dc_mv = load_dc_market_values(players, by_id=by_id)
     stats_mv = load_stats_market_values(by_id=by_id)
+    tracked_csv_mv = load_tracked_csv_peak_market_values(root_dir=ROOT_DIR)
     player_goals = load_career_goals(players, by_id=by_id, by_norm_name_nat=by_norm_name_nat)
     index = PlayerIndex(
         players,
@@ -1256,6 +1261,7 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
         by_id=by_id,
         by_norm_name_nat=by_norm_name_nat,
         stats_market_values=stats_mv,
+        tracked_csv_market_values=tracked_csv_mv,
     )
 
     with open(csv_path, encoding="utf-8") as f:
@@ -1668,6 +1674,7 @@ def append_expand_dataset(
     players, by_id, by_norm_name_nat = load_player_whitelist_with_lookups()
     dc_mv = load_dc_market_values(players, by_id=by_id)
     stats_mv = load_stats_market_values(by_id=by_id)
+    tracked_csv_mv = load_tracked_csv_peak_market_values(root_dir=ROOT_DIR)
     player_goals = load_career_goals(players, by_id=by_id, by_norm_name_nat=by_norm_name_nat)
     index = PlayerIndex(
         players,
@@ -1680,6 +1687,7 @@ def append_expand_dataset(
         by_id=by_id,
         by_norm_name_nat=by_norm_name_nat,
         stats_market_values=stats_mv,
+        tracked_csv_market_values=tracked_csv_mv,
     )
 
     # Primary tier (>= 30M) + secondary tier (>= 10M) sorted by prominence weight
@@ -1899,6 +1907,7 @@ def main():
     players, by_id, by_norm_name_nat = load_player_whitelist_with_lookups()
     dc_mv = load_dc_market_values(players, by_id=by_id)
     stats_mv = load_stats_market_values(by_id=by_id)
+    tracked_csv_mv = load_tracked_csv_peak_market_values(root_dir=ROOT_DIR)
     player_goals = load_career_goals(players, by_id=by_id, by_norm_name_nat=by_norm_name_nat)
     index = PlayerIndex(
         players,
@@ -1911,6 +1920,7 @@ def main():
         by_id=by_id,
         by_norm_name_nat=by_norm_name_nat,
         stats_market_values=stats_mv,
+        tracked_csv_market_values=tracked_csv_mv,
     )
 
     cands = sorted(
