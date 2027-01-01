@@ -26,9 +26,11 @@ from typing import Any
 
 try:
     from scripts.alias_utils import normalize_nfd_text as normalize_str
+    from scripts.social_config import normalize_lang
     from scripts.video_copy_i18n import format_linem_up_subtitle
 except ImportError:
     from alias_utils import normalize_nfd_text as normalize_str
+    from social_config import normalize_lang
     from video_copy_i18n import format_linem_up_subtitle
 
 import numpy as np
@@ -767,20 +769,11 @@ class LineUpVideoExtractor:
         "TACTICAL SHOWDOWN": "DUELO TÁTICO",
     }
 
-    @staticmethod
-    def _norm_lang(lang: str = "en") -> str:
-        raw = str(lang or "").strip().replace("_", "-").lower()
-        if raw == "es" or raw.startswith("es-"):
-            return "es"
-        if raw == "pt" or raw.startswith("pt-"):
-            return "pt"
-        return "en"
-
     def _determine_round_label(
         self, h: dict[str, Any], a: dict[str, Any], lang: str = "en"
     ) -> tuple[str, str]:
         """Generates localized round label and overall position zone (GK, DEF, MID, FWD)."""
-        norm_lang = self._norm_lang(lang)
+        norm_lang = normalize_lang(lang)
         h_pos = h["position"]
         a_pos = a["position"]
         h_zone = h["zone"]
@@ -864,7 +857,7 @@ class LineUpVideoExtractor:
         Determines round winner based on peak market value, or career G+A if tied.
         Returns decision dictionary with winning side, localized criterion, and stat margin.
         """
-        norm_lang = self._norm_lang(lang)
+        norm_lang = normalize_lang(lang)
         is_es = norm_lang == "es"
         is_pt = norm_lang == "pt"
         left_val = float(
@@ -976,7 +969,7 @@ class LineUpVideoExtractor:
         Compiles the full LineUpVideoPayload for the requested game day.
         Contains rounds, rich player stats, club crests, and outro CTA.
         """
-        norm_lang = self._norm_lang(lang)
+        norm_lang = normalize_lang(lang)
         is_es = norm_lang == "es"
         is_pt = norm_lang == "pt"
         game = self.get_game_by_day(game_day)
@@ -1148,7 +1141,7 @@ def extract_lineup_video_payload(
     lang: str = "en",
 ) -> dict[str, Any]:
     """Top-level helper function to extract and save or print the payload."""
-    norm_lang = LineUpVideoExtractor._norm_lang(lang)
+    norm_lang = normalize_lang(lang)
     extractor = LineUpVideoExtractor()
     payload = extractor.extract_payload(game_day=game_day, lang=norm_lang)
 

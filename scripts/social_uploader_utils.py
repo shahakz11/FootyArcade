@@ -6,6 +6,11 @@ import os
 import re
 from zoneinfo import ZoneInfo
 
+try:
+    from scripts.social_config import normalize_lang
+except ImportError:
+    from social_config import normalize_lang
+
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLAYMAKER_TZ = ZoneInfo("UTC")
 
@@ -164,16 +169,6 @@ def load_matchday_context_for_date(date_str=None, base_dir=None):
         except Exception:
             pass
     return None
-
-
-def normalize_lang(lang="en"):
-    """Normalizes a language code to 'en', 'es', or 'pt' (defaulting to 'en')."""
-    raw = str(lang or "").strip().replace("_", "-").lower()
-    if raw == "es" or raw.startswith("es-"):
-        return "es"
-    if raw == "pt" or raw.startswith("pt-"):
-        return "pt"
-    return "en"
 
 
 def build_ledger_key(date_str, game_id, lang="en"):

@@ -192,6 +192,40 @@ class TestSocialConfig(unittest.TestCase):
         self.assertNotIn("utm_", cleaned_es)
         self.assertNotIn("https://", cleaned_es)
 
+    def test_normalize_lang_canonical_behavior_and_reexports(self):
+        from scripts import social_uploader_utils, video_copy_i18n
+
+        self.assertIs(social_uploader_utils.normalize_lang, social_config.normalize_lang)
+        self.assertIs(video_copy_i18n.normalize_lang, social_config.normalize_lang)
+
+        self.assertEqual(social_config.normalize_lang(), "en")
+        cases = [
+            (None, "en"),
+            ("", "en"),
+            ("   ", "en"),
+            ("en", "en"),
+            ("EN", "en"),
+            ("  en  ", "en"),
+            ("en-US", "en"),
+            ("en_GB", "en"),
+            ("es", "es"),
+            ("ES", "es"),
+            ("  Es \n", "es"),
+            ("es-MX", "es"),
+            ("es_ES", "es"),
+            ("pt", "pt"),
+            ("PT", "pt"),
+            ("pt-BR", "pt"),
+            ("pt_br", "pt"),
+            ("PT-PT", "pt"),
+            ("  pt_BR  ", "pt"),
+            ("fr", "en"),
+            ("de-DE", "en"),
+        ]
+        for raw, expected in cases:
+            with self.subTest(raw=raw):
+                self.assertEqual(social_config.normalize_lang(raw), expected)
+
 
 class TestPlatformCommentReplies(unittest.TestCase):
     def test_youtube_replies_never_emit_link_in_bio_and_include_utm_url(self):

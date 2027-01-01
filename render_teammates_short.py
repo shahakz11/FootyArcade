@@ -64,6 +64,7 @@ from scripts.render_helpers import (
     resolve_short_puzzle_ids,
     run_rawvideo_audio_render_pipeline,
 )
+from scripts.social_config import normalize_lang
 
 WIDTH = 1080
 HEIGHT = 1920
@@ -99,18 +100,9 @@ DIFFICULTY_TIERS_PT = {
 }
 
 
-def _norm_lang(lang: str | None) -> str:
-    raw = (lang or "en").strip().lower().replace("_", "-")
-    if raw == "es" or raw.startswith("es-"):
-        return "es"
-    if raw == "pt" or raw.startswith("pt-"):
-        return "pt"
-    return "en"
-
-
 def get_difficulty_tier(round_num: int, lang: str = "en") -> tuple[str, tuple[int, int, int]]:
     """Returns (label, RGB tuple) for a 1-indexed round (1..10)."""
-    norm_lang = _norm_lang(lang)
+    norm_lang = normalize_lang(lang)
     if norm_lang == "es":
         table = DIFFICULTY_TIERS_ES
         fallback = ("MEDIO", (253, 216, 53))
@@ -466,7 +458,7 @@ def generate_social_copy(
     puzzle_data: dict[str, Any], round_num: int = 5, lang: str = "en"
 ) -> dict[str, Any]:
     """Generates YouTube Shorts title (<95 chars), caption, and hashtags."""
-    norm_lang = _norm_lang(lang)
+    norm_lang = normalize_lang(lang)
     p_num = puzzle_data.get("chrono_pnum") or puzzle_data.get("puzzle_num", 1)
     default_star = (
         "esta estrella"
@@ -644,7 +636,7 @@ def _build_teammates_static_overlay(
     lang: str = "en",
 ) -> Image.Image:
     """Builds the static RGBA UI overlay (cards, portrait, typography) inside 1080x1920 safe zones."""
-    norm_lang = _norm_lang(lang)
+    norm_lang = normalize_lang(lang)
     show_clue = phase != "intro"
     show_countdown = phase == "countdown"
     show_reveal = phase == "reveal"
@@ -918,7 +910,7 @@ def render_teammates_frame(
     else:
         base = Image.alpha_composite(create_fallback_background(WIDTH, HEIGHT), dim_overlay)
 
-    norm_lang = _norm_lang(lang)
+    norm_lang = normalize_lang(lang)
     progress = frame_idx / max(1, total_frames - 1)
     main_player = puzzle_data.get("main_player", {})
     main_name = main_player.get("name", "Mystery Star")
@@ -1016,7 +1008,7 @@ def render_teammates_video(
     """
     Renders 1080x1920 vertical MP4 for the Teammates puzzle with BGM & SFX.
     """
-    norm_lang = _norm_lang(lang)
+    norm_lang = normalize_lang(lang)
     total_frames = max(1, int(round(duration * fps)))
     teammates = puzzle_data.get("teammates", [])
     idx = max(0, min(len(teammates) - 1, round_num - 1))
