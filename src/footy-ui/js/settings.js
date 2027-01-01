@@ -341,7 +341,7 @@ export function openSettingsModal(triggerEl, opts = {}) {
 
   const formatActiveReminderBadge = (time) =>
     pick(`Active · ${time}`, `Activo · ${time}`, `Ativo · ${time}`);
-  const pushSupport = getPushSupportState();
+  const pushSupport = getPushSupportState({ allowRemoteVapidKey: true });
   const isPushConfigured = pushSupport.reason !== 'unconfigured';
   const isPushActive = Boolean(
     isPushConfigured &&
@@ -793,7 +793,7 @@ export function openSettingsModal(triggerEl, opts = {}) {
 
   const refreshReminderStatus = (statusOverride = null) => {
     const latest = getReminderPrefs();
-    const latestSupport = getPushSupportState();
+    const latestSupport = getPushSupportState({ allowRemoteVapidKey: true });
     const pushOn = Boolean(
       latestSupport.reason !== 'unconfigured' &&
       latest?.pushEnabled &&
@@ -834,6 +834,7 @@ export function openSettingsModal(triggerEl, opts = {}) {
         'fa-streak-comeback-remind-btn',
         'fa-streak-risk-remind-btn',
         'fa-modal-reminder-btn',
+        'fa-modal-reminder-card',
         'stats-streak-risk-remind-btn',
       ]) {
         $id(staleId)?.remove?.();
@@ -986,7 +987,7 @@ export function openSettingsModal(triggerEl, opts = {}) {
     const nextTime = normalizeReminderTime(timeInput?.value);
     if (timeInput && timeInput.value !== nextTime) timeInput.value = nextTime;
     const latestPrefs = getReminderPrefs();
-    const latestSupport = getPushSupportState();
+    const latestSupport = getPushSupportState({ allowRemoteVapidKey: true });
     const isPushSyncActive = Boolean(
       latestSupport.reason !== 'unconfigured' &&
       latestPrefs.pushEnabled &&
