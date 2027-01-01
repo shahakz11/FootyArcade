@@ -304,16 +304,30 @@ function run() {
       modal.element.innerHTML.includes(`min="${minNum}" max="${todayNum}"`),
       `${tc.lang}: jump input must enforce [${minNum}..${todayNum}] bounds`
     );
+    const currentMonthHtml = modal.element.innerHTML;
     assert.ok(
-      modal.element.innerHTML.includes(`data-ab-pnum="${todayNum - 1}" data-ab-status="won"`),
+      currentMonthHtml.includes(`data-ab-pnum="${todayNum}" data-ab-status="unplayed"`),
+      `${tc.lang}: today puzzle badge missing`
+    );
+
+    // On UTC days 1-3 of a month, todayNum-1/-2/-3 fall in the previous calendar month.
+    // Navigate back one month so both months' rendered calendar cells are verified.
+    const prevMonthBtn = createEl('BUTTON');
+    prevMonthBtn.setAttribute('data-ab-month', '-1');
+    prevMonthBtn.closest = (sel) => (sel === '[data-ab-month]' ? prevMonthBtn : null);
+    modal.element.dispatch('click', { target: prevMonthBtn });
+    const calendarHtml = `${currentMonthHtml}\n${modal.element.innerHTML}`;
+
+    assert.ok(
+      calendarHtml.includes(`data-ab-pnum="${todayNum - 1}" data-ab-status="won"`),
       `${tc.lang}: solved puzzle badge missing`
     );
     assert.ok(
-      modal.element.innerHTML.includes(`data-ab-pnum="${todayNum - 2}" data-ab-status="partial"`),
+      calendarHtml.includes(`data-ab-pnum="${todayNum - 2}" data-ab-status="partial"`),
       `${tc.lang}: partial puzzle badge missing`
     );
     assert.ok(
-      modal.element.innerHTML.includes(`data-ab-pnum="${todayNum - 3}" data-ab-status="loss"`),
+      calendarHtml.includes(`data-ab-pnum="${todayNum - 3}" data-ab-status="loss"`),
       `${tc.lang}: missed puzzle badge missing`
     );
     const openEv = env.tracked.find((e) => e.name === 'archive_browser_open');
