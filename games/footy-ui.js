@@ -40123,9 +40123,9 @@
 
               const rolloverRefreshHtml =
                 rolledOver && !isArchivePath && !activeLeague
-                  ? `<div id="fa-modal-rollover-banner" class="fa-modal-rollover-banner" role="status">` +
-                    `<span class="fa-modal-rollover-title">${escapeStatsHtml(uiT('rollover_title', "Today's new puzzle is live!"))}</span>` +
-                    `<button type="button" id="fa-modal-rollover-refresh-btn" class="fa-modal-rollover-refresh-btn">${escapeStatsHtml(uiT('rollover_cta', "Play Today's Puzzle"))}</button>` +
+                  ? `<div id="fa-modal-rollover-banner" class="fa-rollover-banner fa-modal-rollover-banner" role="status">` +
+                    `<span class="fa-rollover-banner-title fa-modal-rollover-title">${escapeStatsHtml(uiT('rollover_title', "Today's new puzzle is live!"))}</span>` +
+                    `<button type="button" id="fa-modal-rollover-refresh-btn" class="fa-rollover-banner-cta fa-modal-rollover-refresh-btn">${escapeStatsHtml(uiT('rollover_cta', "Play Today's Puzzle"))}</button>` +
                     `</div>`
                   : '';
 

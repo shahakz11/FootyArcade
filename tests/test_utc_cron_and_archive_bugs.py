@@ -77,11 +77,21 @@ class TestDeployWorkflowSchedule(unittest.TestCase):
             {"ref": "main", "inputs": {"auto_detect_gas": "true"}},
         )
 
-        # 4. Concurrency cancel-in-progress cancels PR and superseded push runs, never workflow_dispatch
-        self.assertIn(
-            "cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}",
+        # 4. Split concurrency: top-level cancels pull_request only and isolates push/workflow_dispatch per run;
+        # pre-deploy jobs cancel superseded pushes while isolating workflow_dispatch via github.run_id;
+        # production publishing jobs serialize with cancel-in-progress: false.
+        self.assertRegex(
             workflow_text,
+            r"(?ms)^concurrency:\n"
+            r"  group: \$\{\{ github\.workflow \}\}-\$\{\{ github\.event_name == 'pull_request' && format\('pr-\{0\}', github\.head_ref\) \|\| format\('run-\{0\}', github\.run_id\) \}\}\n"
+            r"  cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}$",
+            "deploy.yml top-level concurrency must only cancel pull_request runs and isolate non-PR runs by run_id",
         )
+        self.assertIn("group: deploy-prod-gas-${{ github.ref }}", workflow_text)
+        self.assertIn("group: deploy-prod-outreach-${{ github.ref }}", workflow_text)
+        self.assertIn("group: deploy-prod-hosting-${{ github.ref }}", workflow_text)
+        self.assertIn("cancel-in-progress: ${{ github.event_name == 'push' }}", workflow_text)
+        self.assertIn("cancel-in-progress: false", workflow_text)
 
         # 5. detect_changes passes DISPATCH_AUTO_DETECT_GAS and delegates to --detect-changes
         detect_start = workflow_text.index("\n  detect_changes:")

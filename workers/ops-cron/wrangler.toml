@@ -12,7 +12,7 @@ enabled = true
 
 [observability.logs]
 enabled = true
-head_sampling_rate = 1
+head_sampling_rate = 0.1
 
 [observability.traces]
 enabled = true
@@ -29,3 +29,5 @@ PUSH_HEALTH_URL = "https://push.playmaker.best/api/push/health"
 GAS_HEALTH_URL = "https://script.google.com/macros/s/AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA/exec?action=health"
 DISPATCH_ENABLED = "true"
 PROBES_ENABLED = "true"
+ALERT_DISPATCH_ENABLED = "true"
+LOG_HEALTHY_TICKS = "false"

@@ -100,7 +100,7 @@ function createMockD1() {
           consecutive_failures: 0,
           updated_at,
         });
-        return { success: true };
+        return { success: true, meta: { changes: 1 } };
       }
       if (params.length === 10) {
         const [
@@ -138,7 +138,7 @@ function createMockD1() {
           consecutive_failures: 0,
           updated_at,
         });
-        return { success: true };
+        return { success: true, meta: { changes: 1 } };
       }
       const [
         endpoint_hash,
@@ -167,14 +167,49 @@ function createMockD1() {
         consecutive_failures: 0,
         updated_at,
       });
-      return { success: true };
-    }
-    if (/^DELETE FROM push_subscriptions WHERE endpoint_hash = \?/i.test(norm)) {
-      rows.delete(params[0]);
-      return { success: true };
+      return { success: true, meta: { changes: 1 } };
     }
     if (
-      /^UPDATE push_subscriptions SET last_sent_date = \?, last_sent_utc_date = \?, consecutive_failures = 0, next_due_at = \?, updated_at = \? WHERE endpoint_hash = \?/i.test(
+      /^DELETE FROM push_subscriptions WHERE endpoint_hash = \? AND updated_at = \?$/i.test(norm)
+    ) {
+      const [endpoint_hash, expected_updated_at] = params;
+      const existing = rows.get(endpoint_hash);
+      if (existing && (existing.updated_at ?? null) === (expected_updated_at ?? null)) {
+        rows.delete(endpoint_hash);
+        return { success: true, meta: { changes: 1 } };
+      }
+      return { success: true, meta: { changes: 0 } };
+    }
+    if (/^DELETE FROM push_subscriptions WHERE endpoint_hash = \?$/i.test(norm)) {
+      const existed = rows.delete(params[0]);
+      return { success: true, meta: { changes: existed ? 1 : 0 } };
+    }
+    if (
+      /^UPDATE push_subscriptions SET last_sent_date = \?, last_sent_utc_date = \?, consecutive_failures = 0, next_due_at = \?, updated_at = \? WHERE endpoint_hash = \? AND updated_at = \?$/i.test(
+        norm
+      )
+    ) {
+      const [
+        last_sent_date,
+        last_sent_utc_date,
+        next_due_at,
+        updated_at,
+        endpoint_hash,
+        expected_updated_at,
+      ] = params;
+      const existing = rows.get(endpoint_hash);
+      if (existing && (existing.updated_at ?? null) === (expected_updated_at ?? null)) {
+        existing.last_sent_date = last_sent_date;
+        existing.last_sent_utc_date = last_sent_utc_date;
+        existing.consecutive_failures = 0;
+        existing.next_due_at = next_due_at;
+        existing.updated_at = updated_at;
+        return { success: true, meta: { changes: 1 } };
+      }
+      return { success: true, meta: { changes: 0 } };
+    }
+    if (
+      /^UPDATE push_subscriptions SET last_sent_date = \?, last_sent_utc_date = \?, consecutive_failures = 0, next_due_at = \?, updated_at = \? WHERE endpoint_hash = \?$/i.test(
         norm
       )
     ) {
@@ -186,11 +221,28 @@ function createMockD1() {
         existing.consecutive_failures = 0;
         existing.next_due_at = next_due_at;
         existing.updated_at = updated_at;
+        return { success: true, meta: { changes: 1 } };
       }
-      return { success: true };
+      return { success: true, meta: { changes: 0 } };
     }
     if (
-      /^UPDATE push_subscriptions SET consecutive_failures = \?, next_due_at = \?, updated_at = \? WHERE endpoint_hash = \?/i.test(
+      /^UPDATE push_subscriptions SET consecutive_failures = \?, next_due_at = \?, updated_at = \? WHERE endpoint_hash = \? AND updated_at = \?$/i.test(
+        norm
+      )
+    ) {
+      const [consecutive_failures, next_due_at, updated_at, endpoint_hash, expected_updated_at] =
+        params;
+      const existing = rows.get(endpoint_hash);
+      if (existing && (existing.updated_at ?? null) === (expected_updated_at ?? null)) {
+        existing.consecutive_failures = consecutive_failures;
+        existing.next_due_at = next_due_at;
+        existing.updated_at = updated_at;
+        return { success: true, meta: { changes: 1 } };
+      }
+      return { success: true, meta: { changes: 0 } };
+    }
+    if (
+      /^UPDATE push_subscriptions SET consecutive_failures = \?, next_due_at = \?, updated_at = \? WHERE endpoint_hash = \?$/i.test(
         norm
       )
     ) {
@@ -200,11 +252,27 @@ function createMockD1() {
         existing.consecutive_failures = consecutive_failures;
         existing.next_due_at = next_due_at;
         existing.updated_at = updated_at;
+        return { success: true, meta: { changes: 1 } };
       }
-      return { success: true };
+      return { success: true, meta: { changes: 0 } };
     }
     if (
-      /^UPDATE push_subscriptions SET consecutive_failures = 0, next_due_at = \?, updated_at = \? WHERE endpoint_hash = \?/i.test(
+      /^UPDATE push_subscriptions SET consecutive_failures = 0, next_due_at = \?, updated_at = \? WHERE endpoint_hash = \? AND updated_at = \?$/i.test(
+        norm
+      )
+    ) {
+      const [next_due_at, updated_at, endpoint_hash, expected_updated_at] = params;
+      const existing = rows.get(endpoint_hash);
+      if (existing && (existing.updated_at ?? null) === (expected_updated_at ?? null)) {
+        existing.consecutive_failures = 0;
+        existing.next_due_at = next_due_at;
+        existing.updated_at = updated_at;
+        return { success: true, meta: { changes: 1 } };
+      }
+      return { success: true, meta: { changes: 0 } };
+    }
+    if (
+      /^UPDATE push_subscriptions SET consecutive_failures = 0, next_due_at = \?, updated_at = \? WHERE endpoint_hash = \?$/i.test(
         norm
       )
     ) {
@@ -214,11 +282,12 @@ function createMockD1() {
         existing.consecutive_failures = 0;
         existing.next_due_at = next_due_at;
         existing.updated_at = updated_at;
+        return { success: true, meta: { changes: 1 } };
       }
-      return { success: true };
+      return { success: true, meta: { changes: 0 } };
     }
     if (
-      /^UPDATE push_subscriptions SET last_played_utc_date = \?, next_due_at = \?, updated_at = \? WHERE endpoint_hash = \?/i.test(
+      /^UPDATE push_subscriptions SET last_played_utc_date = \?, next_due_at = \?, updated_at = \? WHERE endpoint_hash = \?$/i.test(
         norm
       )
     ) {
@@ -228,11 +297,31 @@ function createMockD1() {
         existing.last_played_utc_date = last_played_utc_date;
         existing.next_due_at = next_due_at;
         existing.updated_at = updated_at;
+        return { success: true, meta: { changes: 1 } };
       }
-      return { success: true };
+      return { success: true, meta: { changes: 0 } };
     }
     if (
-      /^UPDATE push_subscriptions SET next_due_at = \?, updated_at = \? WHERE endpoint_hash = \?/i.test(
+      /^UPDATE push_subscriptions SET next_due_at = \?, updated_at = \? WHERE endpoint_hash = \? AND next_due_at = \? AND updated_at = \?$/i.test(
+        norm
+      )
+    ) {
+      const [next_due_at, updated_at, endpoint_hash, expected_next_due_at, expected_updated_at] =
+        params;
+      const existing = rows.get(endpoint_hash);
+      if (
+        existing &&
+        (existing.next_due_at ?? '1970-01-01T00:00:00.000Z') === expected_next_due_at &&
+        (existing.updated_at ?? null) === (expected_updated_at ?? null)
+      ) {
+        existing.next_due_at = next_due_at;
+        existing.updated_at = updated_at;
+        return { success: true, meta: { changes: 1 } };
+      }
+      return { success: true, meta: { changes: 0 } };
+    }
+    if (
+      /^UPDATE push_subscriptions SET next_due_at = \?, updated_at = \? WHERE endpoint_hash = \?$/i.test(
         norm
       )
     ) {
@@ -241,11 +330,12 @@ function createMockD1() {
       if (existing) {
         existing.next_due_at = next_due_at;
         existing.updated_at = updated_at;
+        return { success: true, meta: { changes: 1 } };
       }
-      return { success: true };
+      return { success: true, meta: { changes: 0 } };
     }
     if (
-      /^UPDATE push_subscriptions SET last_played_utc_date = \?, updated_at = \? WHERE endpoint_hash = \?/i.test(
+      /^UPDATE push_subscriptions SET last_played_utc_date = \?, updated_at = \? WHERE endpoint_hash = \?$/i.test(
         norm
       )
     ) {
@@ -254,8 +344,9 @@ function createMockD1() {
       if (existing) {
         existing.last_played_utc_date = last_played_utc_date;
         existing.updated_at = updated_at;
+        return { success: true, meta: { changes: 1 } };
       }
-      return { success: true };
+      return { success: true, meta: { changes: 0 } };
     }
     throw new Error(`Unsupported mock D1 run SQL: ${norm}`);
   }
@@ -277,6 +368,36 @@ function createMockD1() {
   function allStatement(sql, params) {
     const norm = sql.replace(/\s+/g, ' ').trim();
     metrics.reads += 1;
+    if (
+      /^SELECT .+ FROM push_subscriptions WHERE next_due_at <= \? AND \(next_due_at > \? OR \(next_due_at = \? AND endpoint_hash > \?\)\) ORDER BY next_due_at ASC, endpoint_hash ASC LIMIT \?/i.test(
+        norm
+      )
+    ) {
+      selectQueries.push({ sql: norm, params: [...params] });
+      const [nowIso, cursorNextDue, cursorNextDueEq, cursorEndpointHash, limit] = params;
+      const eligible = Array.from(rows.values())
+        .map((r) => ({
+          ...r,
+          next_due_at: r.next_due_at ?? '1970-01-01T00:00:00.000Z',
+          consecutive_failures: r.consecutive_failures ?? 0,
+        }))
+        .filter(
+          (r) =>
+            r.next_due_at <= nowIso &&
+            (r.next_due_at > cursorNextDue ||
+              (r.next_due_at === cursorNextDueEq && r.endpoint_hash > cursorEndpointHash))
+        )
+        .sort((a, b) => {
+          if (a.next_due_at !== b.next_due_at) return a.next_due_at < b.next_due_at ? -1 : 1;
+          return a.endpoint_hash < b.endpoint_hash ? -1 : a.endpoint_hash > b.endpoint_hash ? 1 : 0;
+        });
+      const sliced = eligible.slice(0, limit);
+      metrics.rowsRead += sliced.length;
+      return {
+        success: true,
+        results: sliced,
+      };
+    }
     if (
       /^SELECT .+ FROM push_subscriptions WHERE next_due_at <= \? ORDER BY next_due_at ASC, endpoint_hash ASC LIMIT \?/i.test(
         norm
@@ -7443,6 +7564,846 @@ async function runTests() {
     );
     assert.strictEqual(emptyRes.status, 200);
     assert.strictEqual(db.rows.get(hashPostGame).last_played_utc_date, '2026-12-28');
+  });
+
+  await test('Overlapping cron ticks send each due push at most once via CAS meta.changes filtering and stay compatible with legacy mocks', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const worker = await import(workerUrl);
+
+    const db = createMockD1();
+    const env = {
+      ALLOWED_ORIGINS: 'https://playmaker.best',
+      VAPID_SUBJECT: 'mailto:support@playmaker.best',
+      VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: 'TestPriv',
+      PUSH_DB: db,
+    };
+
+    const endpoints = [];
+    for (let i = 0; i < 4; i++) {
+      const endpoint = `https://fcm.googleapis.com/fcm/send/overlap-tick-${i}`;
+      endpoints.push(endpoint);
+      const hash = await worker.hashPushEndpoint(endpoint);
+      db.rows.set(hash, {
+        endpoint_hash: hash,
+        endpoint,
+        p256dh: VALID_TEST_P256DH,
+        auth: VALID_TEST_AUTH,
+        time: '09:00',
+        time_zone: 'UTC',
+        locale: 'en',
+        last_sent_date: null,
+        last_sent_utc_date: null,
+        last_played_utc_date: null,
+        next_due_at: `2026-12-28T09:00:0${i}.000Z`,
+        consecutive_failures: 0,
+        updated_at: '2026-12-27T00:00:00.000Z',
+      });
+    }
+
+    // Coordinate two overlapping cron ticks so both finish their initial SELECT before either runs pre_claim
+    let selectBarrierCount = 0;
+    let releaseBarrier;
+    const barrierPromise = new Promise((resolve) => {
+      releaseBarrier = resolve;
+    });
+    const overlappingDb = {
+      ...db,
+      prepare(sql) {
+        const prepared = db.prepare(sql);
+        const isSelect = /^SELECT /i.test(sql.trim());
+        return {
+          bind(...params) {
+            const bound = prepared.bind(...params);
+            if (!isSelect) return bound;
+            return {
+              ...bound,
+              async all() {
+                const res = await bound.all();
+                selectBarrierCount += 1;
+                if (selectBarrierCount === 2) {
+                  releaseBarrier();
+                } else {
+                  await barrierPromise;
+                }
+                return res;
+              },
+            };
+          },
+        };
+      },
+    };
+
+    const delivered = [];
+    const sendPush = async ({ subscription }) => {
+      delivered.push(subscription.endpoint);
+      return { ok: true, status: 201 };
+    };
+
+    const [tickA, tickB] = await Promise.all([
+      worker.handleScheduled(
+        { scheduledTime: Date.parse('2026-12-28T09:03:00Z') },
+        { ...env, PUSH_DB: overlappingDb },
+        { sendPush }
+      ),
+      worker.handleScheduled(
+        { scheduledTime: Date.parse('2026-12-28T09:03:05Z') },
+        { ...env, PUSH_DB: overlappingDb },
+        { sendPush }
+      ),
+    ]);
+
+    assert.strictEqual(
+      delivered.length,
+      4,
+      'Overlapping cron ticks must send each due subscription exactly once'
+    );
+    assert.deepStrictEqual([...delivered].sort(), [...endpoints].sort());
+    assert.strictEqual(tickA.dispatched + tickB.dispatched, 4);
+    assert.strictEqual(tickA.sent + tickB.sent, 4);
+    assert.strictEqual(
+      Math.min(tickA.dispatched, tickB.dispatched),
+      0,
+      'Losing overlapping tick must skip sendPush when meta.changes === 0'
+    );
+
+    // Legacy D1 mock omitting meta on batch results still dispatches as claimed
+    const epLegacy = 'https://fcm.googleapis.com/fcm/send/legacy-no-meta';
+    const hashLegacy = await worker.hashPushEndpoint(epLegacy);
+    db.rows.set(hashLegacy, {
+      endpoint_hash: hashLegacy,
+      endpoint: epLegacy,
+      p256dh: VALID_TEST_P256DH,
+      auth: VALID_TEST_AUTH,
+      time: '09:00',
+      time_zone: 'UTC',
+      locale: 'en',
+      last_sent_date: null,
+      last_sent_utc_date: null,
+      last_played_utc_date: null,
+      next_due_at: '2026-12-28T09:00:00.000Z',
+      consecutive_failures: 0,
+      updated_at: '2026-12-27T00:00:00.000Z',
+    });
+    const legacyDb = {
+      ...db,
+      async batch(statements) {
+        const res = await db.batch(statements);
+        return res.map((r) => ({ success: r.success }));
+      },
+    };
+    const legacyStats = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-28T09:06:00Z') },
+      { ...env, PUSH_DB: legacyDb },
+      { sendPush: async () => ({ ok: true, status: 201 }) }
+    );
+    assert.strictEqual(
+      legacyStats.sent,
+      1,
+      'Legacy D1 mock omitting meta must remain compatible with pre_claim filtering'
+    );
+  });
+
+  await test('Concurrent /api/push/subscribe schedule edits survive pre_claim, pre_dispatch, and post_send via CAS guards', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const worker = await import(workerUrl);
+    worker.resetRateLimitStore();
+
+    const db = createMockD1();
+    const env = {
+      ALLOWED_ORIGINS: 'https://playmaker.best',
+      VAPID_SUBJECT: 'mailto:support@playmaker.best',
+      VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: 'TestPriv',
+      PUSH_DB: db,
+    };
+
+    const postSubscribe = (endpoint, time, nowIso) =>
+      worker.handleFetch(
+        new Request('https://push.playmaker.best/api/push/subscribe', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: 'https://playmaker.best',
+            'Sec-Fetch-Site': 'same-site',
+            'CF-Connecting-IP': '198.51.100.88',
+          },
+          body: JSON.stringify({
+            endpoint,
+            keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+            time,
+            timeZone: 'UTC',
+            locale: 'en',
+          }),
+        }),
+        env,
+        { now: () => Date.parse(nowIso) }
+      );
+
+    // 1. User edits schedule between scan and pre_claim -> pre_claim CAS skips row & preserves new schedule
+    const epPreClaimRace = 'https://fcm.googleapis.com/fcm/send/cas-preclaim-race';
+    const hashPreClaimRace = await worker.hashPushEndpoint(epPreClaimRace);
+    db.rows.set(hashPreClaimRace, {
+      endpoint_hash: hashPreClaimRace,
+      endpoint: epPreClaimRace,
+      p256dh: VALID_TEST_P256DH,
+      auth: VALID_TEST_AUTH,
+      time: '09:00',
+      time_zone: 'UTC',
+      locale: 'en',
+      last_sent_date: null,
+      last_sent_utc_date: null,
+      last_played_utc_date: null,
+      next_due_at: '2026-12-28T09:00:00.000Z',
+      consecutive_failures: 0,
+      updated_at: '2026-12-27T00:00:00.000Z',
+    });
+
+    let raceTriggered = false;
+    const preClaimRaceDb = {
+      ...db,
+      async batch(statements) {
+        if (
+          !raceTriggered &&
+          statements.some((s) => /SET next_due_at = \?, updated_at = \?/i.test(s._sql))
+        ) {
+          raceTriggered = true;
+          const res = await postSubscribe(epPreClaimRace, '18:00', '2026-12-28T09:02:59Z');
+          assert.strictEqual(res.status, 200);
+        }
+        return db.batch(statements);
+      },
+    };
+
+    let preClaimRaceSends = 0;
+    const preClaimRaceStats = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-28T09:03:00Z') },
+      { ...env, PUSH_DB: preClaimRaceDb },
+      {
+        sendPush: async () => {
+          preClaimRaceSends += 1;
+          return { ok: true, status: 201 };
+        },
+      }
+    );
+    assert.strictEqual(
+      preClaimRaceSends,
+      0,
+      'Concurrent subscribe edit must prevent stale pre_claim send'
+    );
+    assert.strictEqual(preClaimRaceStats.dispatched, 0);
+    const updatedRow1 = db.rows.get(hashPreClaimRace);
+    assert.strictEqual(updatedRow1.time, '18:00');
+    assert.strictEqual(updatedRow1.updated_at, '2026-12-28T09:02:59.000Z');
+    assert.ok(
+      updatedRow1.next_due_at.startsWith('2026-12-28T18:'),
+      'Concurrent 18:00 schedule must not be overwritten with stale tomorrow 09:00 claimedNextDue'
+    );
+
+    // 2. User edits schedule while sendPush is in flight -> post_send CAS preserves new schedule
+    const epPostSendRace = 'https://fcm.googleapis.com/fcm/send/cas-postsend-race';
+    const hashPostSendRace = await worker.hashPushEndpoint(epPostSendRace);
+    db.rows.set(hashPostSendRace, {
+      endpoint_hash: hashPostSendRace,
+      endpoint: epPostSendRace,
+      p256dh: VALID_TEST_P256DH,
+      auth: VALID_TEST_AUTH,
+      time: '09:00',
+      time_zone: 'UTC',
+      locale: 'en',
+      last_sent_date: null,
+      last_sent_utc_date: null,
+      last_played_utc_date: null,
+      next_due_at: '2026-12-28T09:00:00.000Z',
+      consecutive_failures: 0,
+      updated_at: '2026-12-27T00:00:00.000Z',
+    });
+
+    const postSendRaceStats = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-28T09:06:00Z') },
+      env,
+      {
+        sendPush: async () => {
+          const res = await postSubscribe(epPostSendRace, '19:30', '2026-12-28T09:06:01Z');
+          assert.strictEqual(res.status, 200);
+          return { ok: true, status: 201 };
+        },
+      }
+    );
+    assert.strictEqual(postSendRaceStats.sent, 1);
+    assert.strictEqual(
+      postSendRaceStats.checkpointFailures,
+      0,
+      'CAS miss from concurrent subscribe edit is not a D1 checkpoint failure'
+    );
+    const updatedRow2 = db.rows.get(hashPostSendRace);
+    assert.strictEqual(updatedRow2.time, '19:30');
+    assert.strictEqual(updatedRow2.updated_at, '2026-12-28T09:06:01.000Z');
+    assert.ok(
+      updatedRow2.next_due_at.startsWith('2026-12-28T19:'),
+      'post_send CAS must not overwrite user schedule edited during in-flight sendPush'
+    );
+
+    // 3. User edits schedule between scan and pre_dispatch normalization -> pre_dispatch CAS preserves edit
+    const epPreDispatchRace = 'https://fcm.googleapis.com/fcm/send/cas-predispatch-race';
+    const hashPreDispatchRace = await worker.hashPushEndpoint(epPreDispatchRace);
+    db.rows.set(hashPreDispatchRace, {
+      endpoint_hash: hashPreDispatchRace,
+      endpoint: epPreDispatchRace,
+      p256dh: VALID_TEST_P256DH,
+      auth: VALID_TEST_AUTH,
+      time: '06:00', // Outside 90-min catch-up window at 09:09Z -> triggers pre_dispatch normalization
+      time_zone: 'UTC',
+      locale: 'en',
+      last_sent_date: null,
+      last_sent_utc_date: null,
+      last_played_utc_date: null,
+      next_due_at: '2026-12-28T06:00:00.000Z',
+      consecutive_failures: 0,
+      updated_at: '2026-12-27T00:00:00.000Z',
+    });
+
+    let preDispatchTriggered = false;
+    const preDispatchRaceDb = {
+      ...db,
+      async batch(statements) {
+        if (
+          !preDispatchTriggered &&
+          statements.some((s) => /SET consecutive_failures = 0, next_due_at = \?/i.test(s._sql))
+        ) {
+          preDispatchTriggered = true;
+          const res = await postSubscribe(epPreDispatchRace, '20:00', '2026-12-28T09:08:59Z');
+          assert.strictEqual(res.status, 200);
+        }
+        return db.batch(statements);
+      },
+    };
+    await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-28T09:09:00Z') },
+      { ...env, PUSH_DB: preDispatchRaceDb },
+      { logger: { error() {}, warn() {} }, sendPush: async () => ({ ok: true, status: 201 }) }
+    );
+    const updatedRow3 = db.rows.get(hashPreDispatchRace);
+    assert.strictEqual(updatedRow3.time, '20:00');
+    assert.strictEqual(updatedRow3.updated_at, '2026-12-28T09:08:59.000Z');
+    assert.ok(
+      updatedRow3.next_due_at.startsWith('2026-12-28T20:'),
+      'pre_dispatch CAS must preserve concurrent schedule edit'
+    );
+  });
+
+  await test('Transient sendPush failure plus post_send D1 failure retries once more, records stats.checkpointFailures, and logs structured zero-PII error', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const worker = await import(workerUrl);
+
+    const db = createMockD1();
+    const env = {
+      ALLOWED_ORIGINS: 'https://playmaker.best',
+      VAPID_SUBJECT: 'mailto:support@playmaker.best',
+      VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: 'TestPriv',
+      PUSH_DB: db,
+    };
+
+    // 1. Recoverable post_send failure on backoff statement: batch + retry + per-stmt fallback fail, extra retry succeeds
+    const epRecover = 'https://fcm.googleapis.com/fcm/send/postsend-backoff-recover';
+    const hashRecover = await worker.hashPushEndpoint(epRecover);
+    db.rows.set(hashRecover, {
+      endpoint_hash: hashRecover,
+      endpoint: epRecover,
+      p256dh: VALID_TEST_P256DH,
+      auth: VALID_TEST_AUTH,
+      time: '09:00',
+      time_zone: 'UTC',
+      locale: 'en',
+      last_sent_date: null,
+      last_sent_utc_date: null,
+      last_played_utc_date: null,
+      next_due_at: '2026-12-28T09:00:00.000Z',
+      consecutive_failures: 0,
+      updated_at: '2026-12-27T00:00:00.000Z',
+    });
+
+    let recoverBatchCalls = 0;
+    let recoverRunCalls = 0;
+    const recoverErrors = [];
+    const recoverDb = {
+      ...db,
+      prepare(sql) {
+        const prepared = db.prepare(sql);
+        const isBackoff = /SET consecutive_failures = \?, next_due_at = \?/i.test(sql);
+        return {
+          bind(...params) {
+            const bound = prepared.bind(...params);
+            if (!isBackoff) return bound;
+            return {
+              ...bound,
+              async run() {
+                recoverRunCalls += 1;
+                if (recoverRunCalls === 1) {
+                  const err = new Error('Transient D1 backoff write fail');
+                  err.name = 'D1BackoffTransientError';
+                  throw err;
+                }
+                return bound.run();
+              },
+            };
+          },
+        };
+      },
+      async batch(statements) {
+        recoverBatchCalls += 1;
+        if (recoverBatchCalls >= 2) {
+          throw new Error('Batch unavailable');
+        }
+        return db.batch(statements);
+      },
+    };
+
+    const recoverStats = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-28T09:03:00Z') },
+      { ...env, PUSH_DB: recoverDb },
+      {
+        logger: { error: (msg) => recoverErrors.push(String(msg)) },
+        sendPush: async () => ({ ok: false, status: 500 }),
+      }
+    );
+    assert.strictEqual(recoverStats.failed, 1);
+    assert.strictEqual(
+      recoverStats.checkpointFailures,
+      0,
+      'Recovered backoff retry must report zero checkpointFailures'
+    );
+    assert.strictEqual(
+      recoverRunCalls,
+      2,
+      'Backoff statement must retry once more after fallback failure'
+    );
+    assert.strictEqual(db.rows.get(hashRecover).consecutive_failures, 1);
+    assert.strictEqual(
+      db.rows.get(hashRecover).next_due_at,
+      '2026-12-28T09:18:00.000Z',
+      'Recovered backoff must restore 15-minute retry schedule instead of dropping for 24h'
+    );
+    assert.ok(
+      !recoverErrors.some((e) => e.includes('push_post_send_checkpoint_failed')),
+      'Recovered backoff must not emit push_post_send_checkpoint_failed'
+    );
+
+    // 2. Persistent post_send D1 failure on both backoff (500) and delete (410) logs zero-PII push_post_send_checkpoint_failed
+    db.rows.clear();
+    const epFailBackoff = 'https://fcm.googleapis.com/fcm/send/postsend-hard-fail-backoff';
+    const hashFailBackoff = await worker.hashPushEndpoint(epFailBackoff);
+    const epFailDelete = 'https://fcm.googleapis.com/fcm/send/postsend-hard-fail-delete';
+    const hashFailDelete = await worker.hashPushEndpoint(epFailDelete);
+    for (const [hash, endpoint] of [
+      [hashFailBackoff, epFailBackoff],
+      [hashFailDelete, epFailDelete],
+    ]) {
+      db.rows.set(hash, {
+        endpoint_hash: hash,
+        endpoint,
+        p256dh: VALID_TEST_P256DH,
+        auth: VALID_TEST_AUTH,
+        time: '09:00',
+        time_zone: 'UTC',
+        locale: 'en',
+        last_sent_date: null,
+        last_sent_utc_date: null,
+        last_played_utc_date: null,
+        next_due_at: '2026-12-28T09:00:00.000Z',
+        consecutive_failures: 0,
+        updated_at: '2026-12-27T00:00:00.000Z',
+      });
+    }
+
+    let hardFailBatchCalls = 0;
+    const hardFailErrors = [];
+    const hardFailDb = {
+      ...db,
+      prepare(sql) {
+        const prepared = db.prepare(sql);
+        const isPostSendCritical =
+          /SET consecutive_failures = \?, next_due_at = \?/i.test(sql) ||
+          /^DELETE FROM push_subscriptions/i.test(sql.trim());
+        return {
+          bind(...params) {
+            const bound = prepared.bind(...params);
+            if (!isPostSendCritical) return bound;
+            return {
+              ...bound,
+              async run() {
+                const err = new Error('Persistent D1 outage');
+                err.name = 'D1PersistentError';
+                throw err;
+              },
+            };
+          },
+        };
+      },
+      async batch(statements) {
+        hardFailBatchCalls += 1;
+        if (hardFailBatchCalls >= 2) {
+          const err = new Error('Persistent D1 batch outage');
+          err.name = 'D1PersistentError';
+          throw err;
+        }
+        return db.batch(statements);
+      },
+    };
+
+    const hardFailStats = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-28T09:06:00Z') },
+      { ...env, PUSH_DB: hardFailDb },
+      {
+        logger: { error: (msg) => hardFailErrors.push(String(msg)) },
+        sendPush: async ({ subscription }) =>
+          subscription.endpoint === epFailDelete
+            ? { ok: false, status: 410 }
+            : { ok: false, status: 500 },
+      }
+    );
+
+    assert.strictEqual(hardFailStats.checkpointFailures, 2);
+    const checkpointFailedLogs = hardFailErrors
+      .map((msg) => JSON.parse(msg))
+      .filter((entry) => entry.event === 'push_post_send_checkpoint_failed');
+    assert.strictEqual(checkpointFailedLogs.length, 2);
+    const actions = checkpointFailedLogs.map((e) => e.action).sort();
+    assert.deepStrictEqual(actions, ['backoff', 'delete']);
+    for (const logEntry of checkpointFailedLogs) {
+      assert.strictEqual(logEntry.error, 'D1PersistentError');
+      assert.ok(
+        logEntry.endpoint_hash === hashFailBackoff || logEntry.endpoint_hash === hashFailDelete
+      );
+      const raw = JSON.stringify(logEntry);
+      assert.ok(!raw.includes(epFailBackoff), 'Error log must not leak endpoint URL');
+      assert.ok(!raw.includes(epFailDelete), 'Error log must not leak endpoint URL');
+    }
+  });
+
+  await test('Multi-page scan uses keyset pagination cursor and never re-reads queued dueBatch rows', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const worker = await import(workerUrl);
+
+    const db = createMockD1();
+    const env = {
+      ALLOWED_ORIGINS: 'https://playmaker.best',
+      VAPID_SUBJECT: 'mailto:support@playmaker.best',
+      VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: 'TestPriv',
+      PUSH_DB: db,
+    };
+
+    // Page 0: 5 due rows (08:55Z) + 5 played rows (08:56Z)
+    // Page 1: 10 played rows (08:56Z)
+    // Page 2: 5 due rows (08:57Z)
+    for (let i = 0; i < 5; i++) {
+      const endpoint = `https://fcm.googleapis.com/fcm/send/keyset-due-early-${i}`;
+      const hash = `0001due${String(i).padStart(4, '0')}`;
+      db.rows.set(hash, {
+        endpoint_hash: hash,
+        endpoint,
+        p256dh: VALID_TEST_P256DH,
+        auth: VALID_TEST_AUTH,
+        time: '09:00',
+        time_zone: 'UTC',
+        locale: 'en',
+        last_sent_date: null,
+        last_sent_utc_date: null,
+        last_played_utc_date: null,
+        next_due_at: '2026-12-28T08:55:00.000Z',
+        consecutive_failures: 0,
+        updated_at: '2026-12-27T00:00:00.000Z',
+      });
+    }
+    for (let i = 0; i < 15; i++) {
+      const endpoint = `https://fcm.googleapis.com/fcm/send/keyset-played-${i}`;
+      const hash = `0002played${String(i).padStart(4, '0')}`;
+      db.rows.set(hash, {
+        endpoint_hash: hash,
+        endpoint,
+        p256dh: VALID_TEST_P256DH,
+        auth: VALID_TEST_AUTH,
+        time: '09:00',
+        time_zone: 'UTC',
+        locale: 'en',
+        last_sent_date: null,
+        last_sent_utc_date: null,
+        last_played_utc_date: '2026-12-28',
+        next_due_at: '2026-12-28T08:56:00.000Z',
+        consecutive_failures: 0,
+        updated_at: '2026-12-27T00:00:00.000Z',
+      });
+    }
+    for (let i = 0; i < 5; i++) {
+      const endpoint = `https://fcm.googleapis.com/fcm/send/keyset-due-late-${i}`;
+      const hash = `0003due${String(i).padStart(4, '0')}`;
+      db.rows.set(hash, {
+        endpoint_hash: hash,
+        endpoint,
+        p256dh: VALID_TEST_P256DH,
+        auth: VALID_TEST_AUTH,
+        time: '09:00',
+        time_zone: 'UTC',
+        locale: 'en',
+        last_sent_date: null,
+        last_sent_utc_date: null,
+        last_played_utc_date: null,
+        next_due_at: '2026-12-28T08:57:00.000Z',
+        consecutive_failures: 0,
+        updated_at: '2026-12-27T00:00:00.000Z',
+      });
+    }
+
+    const stats = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-28T09:03:00Z') },
+      env,
+      {
+        batchLimit: 10,
+        scanLimit: 10,
+        sendPush: async () => ({ ok: true, status: 201 }),
+      }
+    );
+
+    assert.strictEqual(stats.sent, 10);
+    assert.strictEqual(stats.suppressed, 15);
+    assert.strictEqual(db.selectQueries.length, 3, 'Should scan across 3 pages of size 10');
+    assert.strictEqual(
+      db.metrics.rowsRead,
+      25,
+      'Keyset pagination must read each row once (25 total) without re-reading queued dueBatch rows'
+    );
+    assert.ok(
+      !/AND \(next_due_at > \?/i.test(db.selectQueries[0].sql),
+      'Page 0 must not include a keyset cursor filter'
+    );
+    assert.ok(
+      /AND \(next_due_at > \? OR \(next_due_at = \? AND endpoint_hash > \?\)\)/i.test(
+        db.selectQueries[1].sql
+      ),
+      'Page 1 must filter with keyset cursor'
+    );
+    assert.deepStrictEqual(db.selectQueries[1].params, [
+      '2026-12-28T09:03:00.000Z',
+      '2026-12-28T08:56:00.000Z',
+      '2026-12-28T08:56:00.000Z',
+      '0002played0004',
+      10,
+    ]);
+    assert.deepStrictEqual(db.selectQueries[2].params, [
+      '2026-12-28T09:03:00.000Z',
+      '2026-12-28T08:56:00.000Z',
+      '2026-12-28T08:56:00.000Z',
+      '0002played0014',
+      10,
+    ]);
+  });
+
+  await test('POST /api/push/unsubscribe and /api/push/subscribe invalidate today and yesterday played edge cache keys safely', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const worker = await import(workerUrl);
+    worker.resetRateLimitStore();
+
+    const db = createMockD1();
+    const env = {
+      ALLOWED_ORIGINS: 'https://playmaker.best',
+      VAPID_SUBJECT: 'mailto:support@playmaker.best',
+      VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: 'TestPriv',
+      PUSH_DB: db,
+    };
+
+    const cacheStore = new Map();
+    const deletedKeys = [];
+    const fakeCache = {
+      async match(req) {
+        const key = typeof req === 'string' ? req : req.url;
+        const val = cacheStore.get(key);
+        return val ? val.clone() : undefined;
+      },
+      async put(req, res) {
+        const key = typeof req === 'string' ? req : req.url;
+        cacheStore.set(key, res.clone());
+      },
+      async delete(req) {
+        const key = typeof req === 'string' ? req : req.url;
+        deletedKeys.push(key);
+        return cacheStore.delete(key);
+      },
+    };
+
+    const postJson = (pathname, body, nowIso, cache = fakeCache) =>
+      worker.handleFetch(
+        new Request(`https://push.playmaker.best${pathname}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: 'https://playmaker.best',
+            'Sec-Fetch-Site': 'same-site',
+            'CF-Connecting-IP': '198.51.100.99',
+          },
+          body: JSON.stringify(body),
+        }),
+        env,
+        { now: () => Date.parse(nowIso), cache }
+      );
+
+    const endpoint = 'https://fcm.googleapis.com/fcm/send/played-cache-invalidation';
+    const hash = await worker.hashPushEndpoint(endpoint);
+    const todayKey = `https://push-cache.playmaker.best/api/push/played/${hash}/2026-12-28`;
+    const yesterdayKey = `https://push-cache.playmaker.best/api/push/played/${hash}/2026-12-27`;
+
+    // 1. Subscribe, play today (populates 24h edge cache), confirm dedupe hit
+    assert.strictEqual(
+      (
+        await postJson(
+          '/api/push/subscribe',
+          {
+            endpoint,
+            keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+            time: '09:00',
+            timeZone: 'UTC',
+            locale: 'en',
+          },
+          '2026-12-28T07:00:00Z'
+        )
+      ).status,
+      200
+    );
+    const played1 = await (
+      await postJson(
+        '/api/push/played',
+        { endpoint, utcDate: '2026-12-28' },
+        '2026-12-28T07:10:00Z'
+      )
+    ).json();
+    assert.strictEqual(played1.found, true);
+    assert.strictEqual(played1.deduplicated, undefined);
+
+    const playedDup = await (
+      await postJson(
+        '/api/push/played',
+        { endpoint, utcDate: '2026-12-28' },
+        '2026-12-28T07:11:00Z'
+      )
+    ).json();
+    assert.strictEqual(playedDup.deduplicated, true);
+
+    // Also seed yesterday key to verify UTC-midnight boundary cleanup
+    cacheStore.set(yesterdayKey, new Response('1', { status: 200 }));
+    deletedKeys.length = 0;
+
+    // 2. Unsubscribe must delete both today and yesterday UTC cache keys
+    assert.strictEqual(
+      (await postJson('/api/push/unsubscribe', { endpoint }, '2026-12-28T07:15:00Z')).status,
+      200
+    );
+    assert.deepStrictEqual(deletedKeys, [todayKey, yesterdayKey]);
+    assert.strictEqual(cacheStore.has(todayKey), false);
+    assert.strictEqual(cacheStore.has(yesterdayKey), false);
+
+    // 3. Re-subscribe with a stale cache entry (e.g. another PoP) still invalidates cache so /api/push/played updates D1
+    cacheStore.set(todayKey, new Response('1', { status: 200 }));
+    cacheStore.set(yesterdayKey, new Response('1', { status: 200 }));
+    deletedKeys.length = 0;
+    assert.strictEqual(
+      (
+        await postJson(
+          '/api/push/subscribe',
+          {
+            endpoint,
+            keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+            time: '09:00',
+            timeZone: 'UTC',
+            locale: 'en',
+          },
+          '2026-12-28T07:20:00Z'
+        )
+      ).status,
+      200
+    );
+    assert.deepStrictEqual(deletedKeys, [todayKey, yesterdayKey]);
+    assert.strictEqual(db.rows.get(hash).last_played_utc_date, null);
+
+    // Subsequent /api/push/played must bypass stale cache and persist last_played_utc_date in D1
+    const playedAfterResub = await (
+      await postJson(
+        '/api/push/played',
+        { endpoint, utcDate: '2026-12-28' },
+        '2026-12-28T07:25:00Z'
+      )
+    ).json();
+    assert.strictEqual(playedAfterResub.found, true);
+    assert.strictEqual(playedAfterResub.deduplicated, undefined);
+    assert.strictEqual(db.rows.get(hash).last_played_utc_date, '2026-12-28');
+
+    // 4. Updating schedule when existing.last_played_utc_date === todayUtcDate keeps valid today cache intact
+    deletedKeys.length = 0;
+    assert.strictEqual(
+      (
+        await postJson(
+          '/api/push/subscribe',
+          {
+            endpoint,
+            keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+            time: '10:00',
+            timeZone: 'UTC',
+            locale: 'en',
+          },
+          '2026-12-28T07:30:00Z'
+        )
+      ).status,
+      200
+    );
+    assert.strictEqual(
+      deletedKeys.length,
+      0,
+      'Schedule update when existing row already played today must not invalidate valid cache'
+    );
+
+    // 5. Throwing playedCache.delete must remain non-fatal on both unsubscribe and subscribe
+    const throwingCache = {
+      async match() {
+        return undefined;
+      },
+      async put() {},
+      async delete() {
+        throw new Error('Edge cache delete failure');
+      },
+    };
+    assert.strictEqual(
+      (await postJson('/api/push/unsubscribe', { endpoint }, '2026-12-28T07:35:00Z', throwingCache))
+        .status,
+      200
+    );
+    assert.strictEqual(
+      (
+        await postJson(
+          '/api/push/subscribe',
+          {
+            endpoint,
+            keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+            time: '10:00',
+            timeZone: 'UTC',
+            locale: 'en',
+          },
+          '2026-12-28T07:36:00Z',
+          throwingCache
+        )
+      ).status,
+      200
+    );
   });
 
   console.log(`\nAll ${passed} Web Push daily reminder tests passed!`);

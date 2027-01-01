@@ -21,6 +21,8 @@ import json
 import os
 import sys
 import tempfile
+import threading
+import time
 import unittest
 import urllib.error
 from unittest import mock
@@ -134,7 +136,7 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
 
             self.assertEqual(mock_open.call_count, 1)
             self.assertIn("/competitions/FL1/matches", mock_open.call_args[0][0].full_url)
-            mock_sleep.assert_called_with(6.5)
+            mock_sleep.assert_not_called()
 
             with open(raw_cache, encoding="utf-8") as f:
                 updated_raw = json.load(f)
@@ -291,14 +293,14 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
                 )
             self.assertEqual(mock_open.call_count, 1)
             self.assertIn("/competitions/CL/matches", mock_open.call_args[0][0].full_url)
-            mock_sleep.assert_called_with(6.5)
+            mock_sleep.assert_not_called()
 
             with open(raw_cache, encoding="utf-8") as f:
                 after_ttl = json.load(f)
             self.assertNotEqual(after_ttl["CL"]["fetched_at"], "2020-01-01T00:00:00Z")
 
-            # 2. --refresh forces all competitions to refresh: 6 via Football-Data.org (with 6.5s delay)
-            #    and ESPN-only competitions (EL, ECL + domestic cups + LatAm) directly via ESPN without extra sleeps.
+            # 2. --refresh forces all competitions to refresh: 6 via Football-Data.org (5 inter-call 6.5s delays,
+            #    no trailing sleep) and ESPN-only competitions directly via ESPN in parallel without extra sleeps.
             with (
                 mock.patch.object(sync_fixtures_calendar, "FIXTURES_FILE", out_cal),
                 mock.patch(
@@ -320,7 +322,7 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
                     api_key="test-key", raw_cache_path=raw_cache, refresh=True
                 )
             self.assertEqual(mock_open_all.call_count, 6)
-            self.assertEqual(mock_sleep_all.call_count, 6)
+            self.assertEqual(mock_sleep_all.call_count, 5)
             self.assertEqual(
                 mock_espn_all.call_count, len(sync_fixtures_calendar.ESPN_ONLY_COMPETITIONS)
             )
@@ -535,7 +537,6 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
                 [
                     sync_fixtures_calendar.API_MAX_RETRY_WAIT_SECONDS,
                     sync_fixtures_calendar.API_BASE_BACKOFF_SECONDS * 2,
-                    6.5,
                     6.5,
                 ],
             )
@@ -1346,7 +1347,8 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
             # EL and ECL bypass Football-Data.org and rate-limit sleep even when api_key is set
             mock_primary.assert_not_called()
             mock_sleep.assert_not_called()
-            self.assertEqual([c[0][0] for c in mock_espn.call_args_list], ["EL", "ECL"])
+            self.assertEqual(mock_espn.call_count, 2)
+            self.assertEqual({c[0][0] for c in mock_espn.call_args_list}, {"EL", "ECL"})
 
             with open(out_cal, encoding="utf-8") as f:
                 cal = json.load(f)
@@ -2486,6 +2488,205 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
             self.assertGreater(
                 len(month_clubs), 0, f"Expected non-zero club fixtures in {month}, got 0"
             )
+
+    def test_espn_parallel_fetch_overlap_bounded_concurrency_and_determinism(self):
+        """Verify parallel ESPN year/competition fetches overlap, respect ESPN_FETCH_MAX_WORKERS, preserve deterministic output, and overlap with Football-Data pacing."""
+        real_sleep = time.sleep
+        fake_now = datetime.datetime(2027, 4, 15, 12, 0, tzinfo=datetime.UTC)
+
+        class _FakeResp:
+            def __init__(self, data):
+                self._bytes = json.dumps(data).encode("utf-8")
+
+            def read(self):
+                return self._bytes
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        def _make_event(event_id, date_str, home, away):
+            return {
+                "id": event_id,
+                "date": date_str,
+                "competitions": [
+                    {
+                        "competitors": [
+                            {"homeAway": "home", "team": {"displayName": home}},
+                            {"homeAway": "away", "team": {"displayName": away}},
+                        ]
+                    }
+                ],
+            }
+
+        # 1. Per-year fetches inside _fetch_espn_competition_matches must execute concurrently
+        #    (barrier of 3 fails with BrokenBarrierError if reverted to serial execution) and
+        #    produce exact deduplicated, sorted matches.
+        year_barrier = threading.Barrier(3, timeout=3.0)
+
+        def fake_year_urlopen(req, timeout=15):
+            url = req.full_url if hasattr(req, "full_url") else str(req)
+            year_barrier.wait()
+            if "dates=2026&" in url:
+                payload = {
+                    "events": [
+                        _make_event("dup-1", "2026-10-10T15:00Z", "Arsenal", "Chelsea"),
+                        _make_event("ev-b", "2026-09-01T15:00Z", "Liverpool", "Arsenal"),
+                    ]
+                }
+            elif "dates=2027&" in url:
+                payload = {
+                    "events": [
+                        _make_event("dup-1", "2026-10-10T15:00Z", "Arsenal", "Chelsea"),
+                        _make_event("ev-c", "2027-08-20T15:00Z", "Chelsea", "Liverpool"),
+                    ]
+                }
+            else:
+                payload = {
+                    "events": [
+                        _make_event("ev-d", "2028-01-15T15:00Z", "Arsenal", "Liverpool"),
+                    ]
+                }
+            return _FakeResp(payload)
+
+        with mock.patch("urllib.request.urlopen", side_effect=fake_year_urlopen):
+            res = sync_fixtures_calendar._fetch_espn_competition_matches(
+                "PL", now_utc=fake_now, forward_horizon_days=365
+            )
+        self.assertIsNotNone(res)
+        self.assertEqual(res["source"], "espn")
+        self.assertEqual(
+            [(m["utcDate"], m["homeTeam"]["name"], m["awayTeam"]["name"]) for m in res["matches"]],
+            [
+                ("2026-09-01T15:00:00Z", "Liverpool", "Arsenal"),
+                ("2026-10-10T15:00:00Z", "Arsenal", "Chelsea"),
+                ("2027-08-20T15:00:00Z", "Chelsea", "Liverpool"),
+                ("2028-01-15T15:00:00Z", "Arsenal", "Liverpool"),
+            ],
+        )
+
+        # 2. If a required year (season_start_year or season_start_year + 1) fails while sibling
+        #    years succeed, _fetch_espn_competition_matches returns None so cache stays intact.
+        def fake_required_year_failure(req, timeout=15):
+            url = req.full_url if hasattr(req, "full_url") else str(req)
+            if "dates=2027&" in url:
+                raise RuntimeError("HTTP 500 required year failure")
+            return _FakeResp(
+                {"events": [_make_event("ev-ok", "2026-09-01T15:00Z", "Arsenal", "Chelsea")]}
+            )
+
+        with (
+            mock.patch("urllib.request.urlopen", side_effect=fake_required_year_failure),
+            mock.patch("time.sleep"),
+        ):
+            failed_res = sync_fixtures_calendar._fetch_espn_competition_matches(
+                "PL", now_utc=fake_now, forward_horizon_days=365, max_attempts=1
+            )
+        self.assertIsNone(failed_res)
+
+        # 3. Full 16-competition zero-key refresh executes ESPN fetches concurrently while capping
+        #    active in-flight ESPN requests at ESPN_FETCH_MAX_WORKERS.
+        lock = threading.Lock()
+        in_flight = 0
+        max_in_flight = 0
+
+        def fake_bounded_urlopen(req, timeout=15):
+            nonlocal in_flight, max_in_flight
+            with lock:
+                in_flight += 1
+                if in_flight > max_in_flight:
+                    max_in_flight = in_flight
+            try:
+                real_sleep(0.02)
+                return _FakeResp(
+                    {
+                        "events": [
+                            _make_event("ev-1", "2026-10-15T15:00Z", "Arsenal", "Chelsea"),
+                        ]
+                    }
+                )
+            finally:
+                with lock:
+                    in_flight -= 1
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            raw_cache = os.path.join(tmpdir, "football_data_raw.json")
+            out_cal = os.path.join(tmpdir, "fixtures_calendar.json")
+            with (
+                mock.patch.object(sync_fixtures_calendar, "FIXTURES_FILE", out_cal),
+                mock.patch("urllib.request.urlopen", side_effect=fake_bounded_urlopen),
+                mock.patch.dict(os.environ, {}, clear=False),
+            ):
+                os.environ.pop("FOOTBALL_DATA_API_KEY", None)
+                sync_fixtures_calendar.sync_football_data_api(
+                    api_key=None, raw_cache_path=raw_cache, refresh=True
+                )
+            self.assertGreater(
+                max_in_flight,
+                1,
+                "Expected concurrent ESPN requests across competitions/years",
+            )
+            self.assertLessEqual(
+                max_in_flight,
+                sync_fixtures_calendar.ESPN_FETCH_MAX_WORKERS,
+                f"Active in-flight ESPN requests ({max_in_flight}) exceeded ESPN_FETCH_MAX_WORKERS "
+                f"({sync_fixtures_calendar.ESPN_FETCH_MAX_WORKERS})",
+            )
+
+        # 4. With an API key configured, ESPN-only competitions start concurrently while
+        #    Football-Data pacing is still running, and no trailing 6.5s sleep occurs.
+        espn_started = threading.Event()
+        fd_saw_espn_overlap = False
+        sample_match = {
+            "utcDate": "2026-10-15T15:00:00Z",
+            "status": "SCHEDULED",
+            "homeTeam": {"name": "Arsenal"},
+            "awayTeam": {"name": "Chelsea"},
+        }
+
+        def fake_espn_overlap(comp, now_utc=None):
+            espn_started.set()
+            real_sleep(0.01)
+            return {
+                "competition": {"code": comp},
+                "source": "espn",
+                "matches": [dict(sample_match)],
+            }
+
+        def fake_fd_overlap(comp, headers):
+            nonlocal fd_saw_espn_overlap
+            if espn_started.wait(timeout=3.0):
+                fd_saw_espn_overlap = True
+            return {"matches": [dict(sample_match)]}
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            raw_cache = os.path.join(tmpdir, "football_data_raw.json")
+            out_cal = os.path.join(tmpdir, "fixtures_calendar.json")
+            with (
+                mock.patch.object(sync_fixtures_calendar, "FIXTURES_FILE", out_cal),
+                mock.patch.object(
+                    sync_fixtures_calendar,
+                    "_fetch_competition_matches",
+                    side_effect=fake_fd_overlap,
+                ),
+                mock.patch.object(
+                    sync_fixtures_calendar,
+                    "_fetch_espn_competition_matches",
+                    side_effect=fake_espn_overlap,
+                ),
+                mock.patch("time.sleep") as mock_sleep,
+            ):
+                sync_fixtures_calendar.sync_football_data_api(
+                    api_key="test-key", raw_cache_path=raw_cache, refresh=True
+                )
+            self.assertTrue(
+                fd_saw_espn_overlap,
+                "Expected ESPN-only fetches to overlap with Football-Data pacing",
+            )
+            self.assertEqual(mock_sleep.call_count, 5)
+            self.assertTrue(all(c[0][0] == 6.5 for c in mock_sleep.call_args_list))
 
 
 if __name__ == "__main__":

@@ -10,7 +10,7 @@ on:
         description: 'Fail workflow run if any dataset breaches its hard SLA'
         type: boolean
         required: false
-        default: false
+        default: true
 
 permissions:
   contents: read
@@ -38,7 +38,7 @@ jobs:
 
       - name: Run dataset freshness SLA check
         env:
-          FAIL_ON_BREACH: ${{ inputs.fail_on_breach || false }}
+          FAIL_ON_BREACH: ${{ github.event_name == 'schedule' || inputs.fail_on_breach }}
         run: |
           args=()
           if [ "${FAIL_ON_BREACH}" = "true" ]; then
