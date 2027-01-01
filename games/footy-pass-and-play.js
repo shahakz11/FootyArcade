@@ -149,6 +149,7 @@
     },
     { id: 'club_connect', en: 'Club Connect', es: 'Conexión de Clubes', pt: 'Conexão de Clubes' },
     { id: 'played_with', en: 'Played With', es: 'Jugó Con', pt: 'Jogou Com' },
+    { id: 'footy_grid', en: 'Footy Grid', es: 'Cuadrícula Fútbol', pt: 'Grade Futebol' },
   ];
   const LEAGUE_PACKS = [
     ['', 'Current Puzzle', 'Reto Actual', 'Desafio Atual'],
@@ -4934,6 +4935,10 @@
       return { slug, gameId, index: startIdx % span };
     }
 
+    if (!isPackCompatibleWithGame('champions-league', gameId)) {
+      return null;
+    }
+
     return {
       slug: 'champions-league',
       gameId,
@@ -4998,8 +5003,11 @@
     }
 
     // 2. Transition directly from default Current Puzzle to Champions League pack in memory
+    const fallbackSlug = 'champions-league';
+    if (!isPackCompatibleWithGame(fallbackSlug, gameId)) {
+      return null;
+    }
     try {
-      const fallbackSlug = 'champions-league';
       const idx = matchState.fallbackPackIndex || 0;
       matchState.fallbackPackIndex = idx + 1;
       const loaded = await loadLeaguePackPuzzle(fallbackSlug, gameId, idx);
@@ -5053,6 +5061,7 @@
         return false;
       }
       const excluded = PACK_EXCLUDED_MODES[p.slug];
+      if (gameId === 'footy_grid') return false;
       return !excluded || !excluded.includes(gameId);
     });
   }
@@ -5724,6 +5733,12 @@
   }
 
   function getWinnerInfo() {
+    if (typeof activeAdapter?.getWinnerOverride === 'function') {
+      const customWinner = activeAdapter.getWinnerOverride(matchState);
+      if (customWinner && typeof customWinner === 'object') {
+        return customWinner;
+      }
+    }
     const [p1, p2] = matchState.players;
     const cmp = (a, b, tiebreaker) =>
       a === b
