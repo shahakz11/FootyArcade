@@ -151,7 +151,9 @@ function createFakeDateClass(initialMs) {
 
 function createSandbox(opts = {}) {
   const pathname = opts.pathname || '/games/club_connect.html';
-  const FakeDate = createFakeDateClass(Date.parse(opts.nowIso || '2026-12-15T12:00:00Z'));
+  const initialMs =
+    typeof opts.nowMs === 'number' ? opts.nowMs : Date.parse(opts.nowIso || '2026-12-15T12:00:00Z');
+  const FakeDate = createFakeDateClass(initialMs);
   const lsMap = {};
   const tracked = [];
   const docListeners = {};
@@ -294,7 +296,11 @@ function run() {
     },
   ]) {
     const triggerBtn = createEl('BUTTON', 'puzzle-badge');
-    const env = createSandbox({ pathname: tc.path, activeElement: triggerBtn });
+    const env = createSandbox({
+      pathname: tc.path,
+      activeElement: triggerBtn,
+      nowMs: Date.UTC(2026, 11, 15, 12, 0, 0),
+    });
     const { FootyUI } = env.sandbox;
     const todayNum = FootyUI.getGamePuzzleNum('club_connect');
     const minNum = FootyUI.getMinArchivePuzzleNum(todayNum);
@@ -698,6 +704,48 @@ function run() {
     assert.strictEqual(env.doc.activeElement, viewListBtn);
   }
   console.log('  ✓ 7. Focus retention across filter, mode, month, and view updates verified');
+
+  // 8. Month-boundary behavior on the 1st of a UTC month (prev-month navigation reveals yesterday's badges)
+  {
+    const env = createSandbox({
+      pathname: '/games/club_connect.html',
+      nowMs: Date.UTC(2027, 0, 1, 0, 5, 0),
+    });
+    const { FootyUI } = env.sandbox;
+    const todayNum = FootyUI.getGamePuzzleNum('club_connect');
+    const st = new FootyUI.FootyStorage('club_connect', { dailyOnly: true });
+    st.recordResult(todayNum - 1, true, 5, 5, true, 'win');
+    st.recordResult(todayNum - 2, false, 3, 5, true, 'partial');
+    st.recordResult(todayNum - 3, false, 0, 5, true, 'loss');
+
+    const modal = FootyUI.openArchiveBrowser('club_connect', { source: 'header_badge' });
+    assert.ok(
+      modal.element.innerHTML.includes(`data-ab-pnum="${todayNum}"`),
+      'On 1st of month, initial calendar month must render todayNum'
+    );
+    assert.ok(
+      !modal.element.innerHTML.includes(`data-ab-pnum="${todayNum - 1}"`),
+      'On 1st of month, initial calendar month must not render previous month cells'
+    );
+
+    const prevMonthBtn = createEl('BUTTON');
+    prevMonthBtn.setAttribute('data-ab-month', '-1');
+    prevMonthBtn.closest = (sel) => (sel === '[data-ab-month]' ? prevMonthBtn : null);
+    modal.element.dispatch('click', { target: prevMonthBtn });
+    assert.ok(
+      modal.element.innerHTML.includes(`data-ab-pnum="${todayNum - 1}" data-ab-status="won"`),
+      'Prev-month navigation from 1st of month must reveal yesterday solved badge'
+    );
+    assert.ok(
+      modal.element.innerHTML.includes(`data-ab-pnum="${todayNum - 2}" data-ab-status="partial"`),
+      'Prev-month navigation from 1st of month must reveal partial badge'
+    );
+    assert.ok(
+      modal.element.innerHTML.includes(`data-ab-pnum="${todayNum - 3}" data-ab-status="loss"`),
+      'Prev-month navigation from 1st of month must reveal loss badge'
+    );
+  }
+  console.log('  ✓ 8. Month-boundary 1st-of-month calendar and prev-month navigation verified');
 
   console.log('All Archive Browser modal tests passed!');
 }

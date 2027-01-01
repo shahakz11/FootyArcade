@@ -241,36 +241,38 @@ class TestConmebolLeaguePagesAndPtGeoParity(unittest.TestCase):
             "pt/index.html HTML FAQ questions must match FAQPage JSON-LD 1:1",
         )
 
-        # Deterministic idempotency: running sync_homepage on a copy with the committed
-        # dateModified produces zero diff on pt/index.html without mutating REPO_ROOT or
-        # drifting across UTC midnight rollovers.
-        existing_date_modified = next(
-            (n["dateModified"] for n in nodes if isinstance(n.get("dateModified"), str)),
-            None,
-        )
-        self.assertIsNotNone(
-            existing_date_modified, "Missing dateModified in pt/index.html JSON-LD"
-        )
+        # Deterministic idempotency: syncing pt/index.html in an isolated temp copy with its
+        # committed dateModified produces zero diff, and repeated syncs with a fixed build_date
+        # are byte-identical (without mutating tracked repo files or failing on UTC day rollover).
+        date_modified_values = [
+            n["dateModified"] for n in nodes if isinstance(n.get("dateModified"), str)
+        ]
+        self.assertTrue(date_modified_values, "pt/index.html JSON-LD missing dateModified")
+        committed_date = date_modified_values[0]
         games = build_geo_surfaces.load_games_registry(os.path.join(str(REPO_ROOT), "games.json"))
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            tmp_pt_home = Path(tmp_dir) / "index.html"
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_pt_home = Path(tmpdir) / "index.html"
             shutil.copy2(pt_home, tmp_pt_home)
             build_geo_surfaces.sync_homepage(
-                games, str(tmp_pt_home), lang="pt", build_date=existing_date_modified
+                games, str(tmp_pt_home), lang="pt", build_date=committed_date
             )
-            first_pass = tmp_pt_home.read_text(encoding="utf-8")
+            after_same_date = tmp_pt_home.read_text(encoding="utf-8")
             self.assertEqual(
                 content,
-                first_pass,
-                "pt/index.html must have zero diff on a GEO build for its committed dateModified",
+                after_same_date,
+                "pt/index.html must have zero diff when synced with its committed dateModified",
             )
             build_geo_surfaces.sync_homepage(
-                games, str(tmp_pt_home), lang="pt", build_date=existing_date_modified
+                games, str(tmp_pt_home), lang="pt", build_date="2027-01-15"
             )
-            second_pass = tmp_pt_home.read_text(encoding="utf-8")
+            first_fixed = tmp_pt_home.read_text(encoding="utf-8")
+            build_geo_surfaces.sync_homepage(
+                games, str(tmp_pt_home), lang="pt", build_date="2027-01-15"
+            )
+            second_fixed = tmp_pt_home.read_text(encoding="utf-8")
             self.assertEqual(
-                first_pass,
-                second_pass,
+                first_fixed,
+                second_fixed,
                 "pt/index.html must have zero diff on a second GEO build",
             )
 
