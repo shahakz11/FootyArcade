@@ -290,13 +290,8 @@ async function runTests() {
     );
     assert.match(
       workflowYaml,
-      /^\s*github-token:\s*\$\{\{\s*github\.token\s*\}\}\s*$/m,
-      'auto-merge-prs.yml must use github.token for enablePullRequestAutoMerge'
-    );
-    assert.doesNotMatch(
-      workflowYaml,
-      /PR_AUTO_UPDATE_TOKEN/,
-      'auto-merge-prs.yml must not reference PR_AUTO_UPDATE_TOKEN'
+      /^\s*github-token:\s*\$\{\{\s*secrets\.PR_AUTO_UPDATE_TOKEN\s*\|\|\s*github\.token\s*\}\}\s*$/m,
+      'auto-merge-prs.yml must prefer PR_AUTO_UPDATE_TOKEN (falling back to github.token) so auto-merged PRs trigger on: push deploy workflows'
     );
   }
 

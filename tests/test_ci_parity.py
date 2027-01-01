@@ -4524,18 +4524,15 @@ jobs:
                 f"auto-update-prs.yml must prioritize PRs passing {required_gate!r}",
             )
 
-        # auto-merge-prs.yml uses github.token (not PR_AUTO_UPDATE_TOKEN) with job-scoped write perms
+        # auto-merge-prs.yml prefers PR_AUTO_UPDATE_TOKEN (falling back to github.token) so
+        # auto-merged PRs trigger downstream on: push deploy workflows on main
         auto_merge_path = WORKFLOWS_DIR / "auto-merge-prs.yml"
         auto_merge_text = auto_merge_path.read_text(encoding="utf-8")
         self.assertIn(
-            "github-token: ${{ github.token }}",
+            "github-token: ${{ secrets.PR_AUTO_UPDATE_TOKEN || github.token }}",
             auto_merge_text,
-            "auto-merge-prs.yml must use github.token for enablePullRequestAutoMerge",
-        )
-        self.assertNotIn(
-            "PR_AUTO_UPDATE_TOKEN",
-            auto_merge_text,
-            "auto-merge-prs.yml must not pass PR_AUTO_UPDATE_TOKEN now that auto-update-prs.yml is manual-only",
+            "auto-merge-prs.yml must prefer PR_AUTO_UPDATE_TOKEN (falling back to github.token) "
+            "so auto-merged PRs trigger on: push deploy workflows on main",
         )
         self.assertIn(
             "contents: write",
