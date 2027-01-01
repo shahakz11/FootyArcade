@@ -963,6 +963,35 @@
     "updated_at": "2027-01-01T11:15:46Z",
     "utc_date": "2027-01-01"
   },
+  "2027-01-01|played_with|en": {
+    "completed_at": "2027-01-01T14:05:11Z",
+    "event_name": "workflow_dispatch",
+    "lang": "en",
+    "mode": "played_with",
+    "platforms": {
+      "instagram": {
+        "completed_at": "2027-01-01T14:05:11Z",
+        "run_id": "53148699383",
+        "status": "completed"
+      },
+      "tiktok": {
+        "reason": "tiktok_inbox_full",
+        "run_id": "53148699383",
+        "status": "skipped",
+        "updated_at": "2027-01-01T14:05:11Z"
+      },
+      "youtube": {
+        "completed_at": "2027-01-01T14:05:11Z",
+        "run_id": "53148699383",
+        "status": "completed"
+      }
+    },
+    "run_id": "53148699383",
+    "status": "completed",
+    "trigger_source": "cloudflare_ops_cron",
+    "updated_at": "2027-01-01T14:05:11Z",
+    "utc_date": "2027-01-01"
+  },
   "2027-01-01|this_and_that|en": {
     "completed_at": "2027-01-01T09:04:08Z",
     "event_name": "workflow_dispatch",
