@@ -605,7 +605,7 @@
     'modal-XIZJSWSF.js',
     'onboarding-7BMGDSO3.js',
     'pwa-JNAGWY3Z.js',
-    'settings-I6PBANUN.js',
+    'settings-KOJLPKZV.js',
     'share-YKQL6TZL.js',
     'shell-i18n-3UT5BWOK.js',
     'stats-S2J3LAX3.js',
