@@ -54,6 +54,7 @@ ALL_TEN_MODES = [
     "teammates",
     "more_or_less",
     "footy_grid",
+    "career_flight",
 ]
 
 

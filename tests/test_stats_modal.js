@@ -447,7 +447,7 @@ test('computes lobby aggregate metrics, arcade streak, per-game rows, and drill-
   );
 
   const lobbyData = h.FootyUI.computeLobbyStatsData(today);
-  assert.strictEqual(lobbyData.totalGames, 13);
+  assert.strictEqual(lobbyData.totalGames, 14);
   assert.strictEqual(lobbyData.totalPlayed, 6);
   assert.strictEqual(lobbyData.totalWon, 4);
   assert.strictEqual(lobbyData.winPct, 67);
@@ -1219,7 +1219,7 @@ test('keeps repair_available comeback CTA and recoverableStreak visible after to
 test('computeLobbyStatsData emits root-relative URLs and localized Spanish titles on nested EN/ES routes', () => {
   const enH = createHarness('/awards/ballon-dor/');
   const enData = enH.FootyUI.computeLobbyStatsData();
-  assert.strictEqual(enData.games.length, 13);
+  assert.strictEqual(enData.games.length, 14);
   for (const g of enData.games) {
     assert.strictEqual(
       g.href,
@@ -1242,7 +1242,7 @@ test('computeLobbyStatsData emits root-relative URLs and localized Spanish title
   vm.runInNewContext(esShellI18nCode, esShellSb);
   const esShellDict = esShellSb.window.FootyI18n.TRANSLATIONS.es;
   const esData = esH.FootyUI.computeLobbyStatsData();
-  assert.strictEqual(esData.games.length, 13);
+  assert.strictEqual(esData.games.length, 14);
   for (const g of esData.games) {
     assert.strictEqual(
       g.href,

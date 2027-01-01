@@ -105,6 +105,7 @@ const FOOTY_SHELL_JS_MODULES = [
 
 const ENGINE_GAMES = [
   'anyone_but',
+  'career_flight',
   'club_connect',
   'footy_grid',
   'linem_up',

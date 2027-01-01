@@ -20,9 +20,7 @@ SITE_BASE_URL = "https://playmaker.best"
 SITE_DISPLAY_DOMAIN = "playmaker.best"
 
 # Video/social format aliases that route to a canonical game mode in games.json.
-GAME_ROUTE_ALIASES: dict[str, str] = {
-    "career_flight": "transfer_destination",
-}
+GAME_ROUTE_ALIASES: dict[str, str] = {}
 
 _INACTIVE_STATUSES = frozenset({"inactive", "coming_soon", "disabled", "archived"})
 _PLAYMAKER_URL_RE = re.compile(r"https?://(?:www\.)?playmaker\.best[^\s)\]]*", re.IGNORECASE)

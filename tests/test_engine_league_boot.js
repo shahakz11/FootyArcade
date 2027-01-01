@@ -432,8 +432,8 @@ async function flushAsync(turns = 10) {
 
   assert.strictEqual(
     engineFiles.length,
-    13,
-    `Expected 13 game engines under src/engines/, found ${engineFiles.length}`
+    14,
+    `Expected 14 game engines under src/engines/, found ${engineFiles.length}`
   );
 
   // 1. Synchronous boot test for all 12 engines with document.readyState === 'complete'

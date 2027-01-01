@@ -151,6 +151,16 @@ MATRIX_MODE_SPECS: tuple[ModeMatrixSpec, ...] = (
         min_board_items=9,
         interaction="player_autocomplete",
     ),
+    ModeMatrixSpec(
+        mode_id="career_flight",
+        board_selector="#flight-legs-container > *",
+        min_board_items=1,
+        interaction="player_autocomplete",
+        avoid_answer_expr=(
+            "typeof DAILY_CAREER_FLIGHT_GAME !== 'undefined' && DAILY_CAREER_FLIGHT_GAME"
+            " ? (DAILY_CAREER_FLIGHT_GAME.player_name || '') : ''"
+        ),
+    ),
 )
 
 
@@ -243,6 +253,7 @@ RESTORE_BOARD_CONTAINER: dict[str, str] = {
     "linem_up": "#home-pitch-board",
     "more_or_less": "#anchor-card",
     "footy_grid": "#fg-grid-board",
+    "career_flight": "#flight-legs-container",
 }
 
 
@@ -351,6 +362,14 @@ def _extract_live_puzzle_solution(page: Page, mode_id: str) -> dict:
                     if (top) answers.push(top);
                 });
                 return { kind: 'guesses', dedupe: true, answers };
+            }
+            if (modeId === 'career_flight') {
+                const g = typeof DAILY_CAREER_FLIGHT_GAME !== 'undefined' ? DAILY_CAREER_FLIGHT_GAME : null;
+                return {
+                    kind: 'guesses',
+                    dedupe: false,
+                    answers: g && g.player_name ? [g.player_name] : [],
+                };
             }
             throw new Error(`Unsupported modeId for live puzzle extraction: ${modeId}`);
         }""",
@@ -1099,15 +1118,15 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
             (
                 "en",
                 "games/player_chain.html",
-                "1 / 13 PLAYED TODAY",
-                "2 / 13 PLAYED TODAY",
+                "1 / 14 PLAYED TODAY",
+                "2 / 14 PLAYED TODAY",
                 "Solved",
             ),
             (
                 "es",
                 "es/games/player_chain.html",
-                "1 / 13 JUGADOS HOY",
-                "2 / 13 JUGADOS HOY",
+                "1 / 14 JUGADOS HOY",
+                "2 / 14 JUGADOS HOY",
                 "Resuelto",
             ),
         )

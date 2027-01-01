@@ -1754,11 +1754,11 @@ class TestHardenedPoolsParserAndDryRun(unittest.TestCase):
             match_comment_to_pool("Great career journey", clubs_pool, pool_type="career_flight")
         )
 
-        # Verify YouTube reply routes career_flight via GAME_ROUTE_ALIASES to transfer_destination
+        # Verify YouTube reply routes career_flight directly to the standalone career_flight mode
         reply = build_reply_message(
             "Manchester United", platform="youtube", game_id="career_flight", lang="en"
         )
-        self.assertIn("/games/transfer_destination.html", reply)
+        self.assertIn("/games/career_flight.html", reply)
         self.assertIn("utm_medium=organic_social", reply)
 
     def test_youtube_dry_run_does_not_create_or_modify_ledger_on_already_replied_comment(self):
