@@ -49,6 +49,7 @@ MAIN_RULESET_PATH = RULESETS_DIR / "main-branch-protection.json"
 DEPENDABOT_CONFIG_PATH = REPO_ROOT / ".github" / "dependabot.yml"
 DEPLOY_WORKFLOW_PATH = WORKFLOWS_DIR / "deploy.yml"
 DEPLOY_PUSH_WORKER_WORKFLOW_PATH = WORKFLOWS_DIR / "deploy_push_worker.yml"
+DEPLOY_OPS_CRON_WORKER_WORKFLOW_PATH = WORKFLOWS_DIR / "deploy_ops_cron_worker.yml"
 CI_WORKFLOW_PATH = WORKFLOWS_DIR / "ci.yml"
 LINT_WORKFLOW_PATH = WORKFLOWS_DIR / "lint.yml"
 DAILY_SHORTS_WORKFLOW_PATH = WORKFLOWS_DIR / "daily_shorts_reels.yml"
@@ -4714,6 +4715,7 @@ jobs:
             ("npm", "/"),
             ("npm", "/video_engine"),
             ("npm", "/workers/push-reminders"),
+            ("npm", "/workers/ops-cron"),
             ("pip", "/"),
             ("pre-commit", "/"),
         )
@@ -4822,6 +4824,7 @@ jobs:
             "github-actions",
             "/video_engine",
             "/workers/push-reminders",
+            "/workers/ops-cron",
             "pip",
             "pre-commit",
         ):
@@ -7778,6 +7781,141 @@ class TestB(unittest.TestCase):
                 expected,
                 agents_text,
                 f"AGENTS.md must document {expected!r} for push worker validation",
+            )
+
+    def test_deploy_ops_cron_worker_workflow_invariants(self):
+        self.assertTrue(
+            DEPLOY_OPS_CRON_WORKER_WORKFLOW_PATH.is_file(),
+            ".github/workflows/deploy_ops_cron_worker.yml must exist",
+        )
+        workflow_text = DEPLOY_OPS_CRON_WORKER_WORKFLOW_PATH.read_text(encoding="utf-8")
+        self.assertTrue(
+            _workflow_triggers_on_pull_request(workflow_text),
+            "deploy_ops_cron_worker.yml must declare a pull_request trigger",
+        )
+        self.assertRegex(
+            workflow_text,
+            r"(?m)^permissions:\s*\n\s+contents:\s+read\s*$",
+            "deploy_ops_cron_worker.yml must keep top-level permissions set to contents: read",
+        )
+        self.assertNotIn(
+            "npx --yes",
+            workflow_text,
+            "deploy_ops_cron_worker.yml must not run floating npx --yes commands",
+        )
+        self.assertNotIn(
+            "wrangler@4",
+            workflow_text,
+            "deploy_ops_cron_worker.yml must not invoke floating wrangler@4",
+        )
+        self.assertNotIn(
+            "wrangler secret put",
+            workflow_text,
+            "deploy_ops_cron_worker.yml must use atomic wrangler secret bulk",
+        )
+
+        jobs = _parse_workflow_job_blocks(workflow_text)
+        self.assertIn("validate", jobs, "deploy_ops_cron_worker.yml must define a validate job")
+        self.assertIn("deploy", jobs, "deploy_ops_cron_worker.yml must define a deploy job")
+
+        validate_block = jobs["validate"]
+        self.assertNotIn(
+            "secrets.",
+            validate_block,
+            "deploy_ops_cron_worker.yml validate job must not access repository secrets",
+        )
+        for expected in (
+            "./.github/actions/setup-node-cached",
+            "workers/ops-cron/package-lock.json",
+            "node tests/test_ops_cron_worker.js",
+            "./node_modules/.bin/wrangler deploy --dry-run",
+        ):
+            self.assertIn(
+                expected,
+                validate_block,
+                f"deploy_ops_cron_worker.yml validate job must include {expected!r}",
+            )
+
+        deploy_block = jobs["deploy"]
+        self.assertIn(
+            "needs: validate",
+            deploy_block,
+            "deploy_ops_cron_worker.yml deploy job must be gated by needs: validate",
+        )
+        self.assertIn(
+            "./.github/actions/setup-node-cached",
+            deploy_block,
+            "deploy_ops_cron_worker.yml deploy job must use ./.github/actions/setup-node-cached",
+        )
+        self.assertIn(
+            "workers/ops-cron/package-lock.json",
+            deploy_block,
+            "deploy_ops_cron_worker.yml deploy job must cache using workers/ops-cron/package-lock.json",
+        )
+        self.assertIn(
+            "inputs.verify_only",
+            deploy_block,
+            "deploy_ops_cron_worker.yml deploy job must preserve verify_only dispatch mode",
+        )
+        deploy_idx = deploy_block.find("./node_modules/.bin/wrangler deploy")
+        secret_idx = deploy_block.find("./node_modules/.bin/wrangler secret bulk")
+        smoke_idx = deploy_block.find("https://ops.playmaker.best/health")
+        self.assertGreater(
+            deploy_idx, -1, "deploy job must run ./node_modules/.bin/wrangler deploy"
+        )
+        self.assertGreater(secret_idx, deploy_idx, "wrangler secret bulk must execute after deploy")
+        self.assertGreater(
+            smoke_idx,
+            secret_idx,
+            "live /health smoke check must run after secret sync",
+        )
+        for expected in (
+            "playmaker-ops-cron",
+            "jobsCount",
+            "dispatchConfigured",
+        ):
+            self.assertIn(
+                expected,
+                deploy_block[smoke_idx:],
+                f"deploy_ops_cron_worker.yml /health smoke check must verify {expected!r}",
+            )
+
+        worker_pkg = json.loads(
+            (REPO_ROOT / "workers" / "ops-cron" / "package.json").read_text(encoding="utf-8")
+        )
+        wrangler_ver = worker_pkg.get("devDependencies", {}).get("wrangler", "")
+        self.assertRegex(
+            wrangler_ver,
+            r"^\d+\.\d+\.\d+$",
+            "workers/ops-cron/package.json must pin an exact wrangler version",
+        )
+        self.assertTrue(
+            (REPO_ROOT / "workers" / "ops-cron" / "package-lock.json").is_file(),
+            "workers/ops-cron/package-lock.json must exist",
+        )
+
+        prettier_ignore_text = PRETTIER_IGNORE_PATH.read_text(encoding="utf-8")
+        for expected in (
+            "workers/ops-cron/node_modules/",
+            "workers/ops-cron/package-lock.json",
+        ):
+            self.assertIn(
+                expected,
+                prettier_ignore_text,
+                f".prettierignore must ignore {expected!r}",
+            )
+
+        agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+        for expected in (
+            "deploy_ops_cron_worker.yml",
+            "node tests/test_ops_cron_worker.js",
+            "workers/ops-cron",
+            "npm run dry-run",
+        ):
+            self.assertIn(
+                expected,
+                agents_text,
+                f"AGENTS.md must document {expected!r} for ops cron worker validation",
             )
 
 
