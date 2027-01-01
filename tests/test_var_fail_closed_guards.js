@@ -5512,6 +5512,320 @@ function testClubSpanBig5UefaScopeAndUngroundedGuards() {
   );
 }
 
+function testPlayerChainYouthAndReserveHardening() {
+  const { sandbox } = loadGasSandbox({});
+
+  // 1. getVarGameCriteria_('player_chain') explicitly excludes youth academy, reserve, Castilla, and B-team appearances
+  const pcCriteria = sandbox.getVarGameCriteria_(
+    'player_chain',
+    'Target Player: Xabi Alonso',
+    'Carlos Dotor'
+  );
+  assert(
+    /youth academy/i.test(pcCriteria) &&
+      /reserve/i.test(pcCriteria) &&
+      /castilla/i.test(pcCriteria) &&
+      /b-team/i.test(pcCriteria) &&
+      /do not qualify/i.test(pcCriteria),
+    'getVarGameCriteria_ for player_chain must state that youth academy, reserve, Castilla, and B-team appearances do not qualify'
+  );
+
+  // 2. evidenceMentionsClub_ skips possessive 's' tokens before disallowed youth/reserve/B-team qualifiers
+  const possessiveRejectedCases = [
+    [
+      "Carlos Dotor is a product of Real Madrid's youth academy (Real Madrid Castilla).",
+      'Real Madrid',
+    ],
+    ["Graduated from Real Madrid's academy before joining Celta Vigo.", 'Real Madrid'],
+    ["Played for Liverpool's reserves in 2018.", 'Liverpool'],
+    ["Appeared for Barcelona's B team in Segunda.", 'Barcelona'],
+    ["Featured for Chelsea's U-21 side in the EFL Trophy.", 'Chelsea'],
+    ["Developed in Bayern Munich's U19 squad.", 'Bayern Munich'],
+    ["Played for Real Madrid's Juvenil A team.", 'Real Madrid'],
+    ["Played for Real Madrid's Castilla squad.", 'Real Madrid'],
+  ];
+  for (const [evidence, club] of possessiveRejectedCases) {
+    assert.strictEqual(
+      sandbox.evidenceMentionsClub_(evidence, club),
+      false,
+      `evidenceMentionsClub_ must reject possessive non-senior mention of "${club}" in "${evidence}"`
+    );
+  }
+
+  const possessiveAcceptedCases = [
+    ["Made 364 appearances for Real Madrid's first team.", 'Real Madrid'],
+    ["Featured regularly for Arsenal's senior squad in the Premier League.", 'Arsenal'],
+    ['Played for Real Madrid Castilla in 2022.', 'Real Madrid Castilla'],
+  ];
+  for (const [evidence, club] of possessiveAcceptedCases) {
+    assert.strictEqual(
+      sandbox.evidenceMentionsClub_(evidence, club),
+      true,
+      `evidenceMentionsClub_ must accept valid mention of "${club}" in "${evidence}"`
+    );
+  }
+
+  // 3. Exact Carlos Dotor production payload (VAR Reviews row 427 / Puzzle Overrides row 54) rejects cleanly
+  const carlosDotorRequest = {
+    gameId: 'player_chain',
+    puzzleId: 'league:champions-league:xabi-alonso-4',
+    step_number: 1,
+    theme: 'Target Player: Xabi Alonso',
+    guess: 'Carlos Dotor',
+    clubs: ['Real Madrid', 'Celta Vigo'],
+    context: 'Player Chain Step 1. Constraint: Must have played for Real Madrid & Celta Vigo.',
+  };
+  const carlosDotorLlmPayload = {
+    accepted: true,
+    club: 'Real Madrid',
+    from_club: 'Real Madrid Youth',
+    to_club: 'Real Madrid Castilla',
+    stat: 'Real Madrid Youth Graduate',
+    reason:
+      "Carlos Dotor is a product of Real Madrid's youth academy (Real Madrid Castilla) and played for Celta Vigo.",
+  };
+  assertRejectedCleanly(
+    'Carlos Dotor production payload (grounded)',
+    invokeVarCheck(carlosDotorRequest, carlosDotorLlmPayload)
+  );
+  assertRejectedCleanly(
+    'Carlos Dotor production payload (ungrounded)',
+    invokeVarCheckUngrounded(carlosDotorRequest, carlosDotorLlmPayload)
+  );
+
+  // 4. Bare varResult.club must not satisfy required club when substantive evidence is youth-only or missing
+  assertRejectedCleanly(
+    'player_chain bare varResult.club cannot mask youth-only substantive fields',
+    invokeVarCheck(carlosDotorRequest, {
+      accepted: true,
+      club: 'Real Madrid',
+      from_club: 'Real Madrid Youth',
+      to_club: 'Real Madrid Castilla',
+      stat: 'Real Madrid Youth Graduate',
+      reason: 'Carlos Dotor played for Celta Vigo in La Liga.',
+    })
+  );
+
+  // 5. Explicit non-senior disqualifier rejects youth/reserve/B-team/II/U18-U23/Juvenil/Youth Graduate
+  //    even when reason contains an unflagged club mention without senior first-team substantiation
+  const nonSeniorRejectCases = [
+    {
+      label: 'unflagged club mention alongside Castilla/Youth Graduate structured fields',
+      clubs: ['Real Madrid', 'Celta Vigo'],
+      guess: 'Carlos Dotor',
+      llm: {
+        accepted: true,
+        club: 'Real Madrid',
+        from_club: 'Real Madrid Castilla',
+        to_club: 'Celta Vigo',
+        stat: 'Real Madrid Youth Graduate',
+        reason: 'Carlos Dotor came through at Real Madrid before joining Celta Vigo in 2023.',
+      },
+    },
+    {
+      label: 'negated senior first-team appearance for required club',
+      clubs: ['Real Madrid', 'Celta Vigo'],
+      guess: 'Carlos Dotor',
+      llm: {
+        accepted: true,
+        club: 'Real Madrid',
+        from_club: 'Real Madrid Castilla',
+        to_club: 'Celta Vigo',
+        reason:
+          'Carlos Dotor played for Real Madrid Castilla and never made a senior first-team appearance for Real Madrid before joining Celta Vigo.',
+      },
+    },
+    {
+      label: 'senior appearances belong to a different club in the same sentence',
+      clubs: ['Real Madrid', 'Celta Vigo'],
+      guess: 'Carlos Dotor',
+      llm: {
+        accepted: true,
+        club: 'Real Madrid',
+        from_club: 'Real Madrid Youth',
+        to_club: 'Celta Vigo',
+        reason:
+          'Carlos Dotor trained at Real Madrid and made 17 senior first-team appearances for Celta Vigo.',
+      },
+    },
+    {
+      label: 'Barcelona B reserve qualifier without senior first-team substantiation',
+      clubs: ['Barcelona', 'Villarreal'],
+      guess: 'Reserve Midfielder',
+      llm: {
+        accepted: true,
+        club: 'Barcelona',
+        from_club: 'Barcelona B',
+        to_club: 'Villarreal',
+        reason: 'Developed at Barcelona before signing for Villarreal.',
+      },
+    },
+    {
+      label: 'Bayern II qualifier without senior first-team substantiation',
+      clubs: ['Bayern Munich', 'Augsburg'],
+      guess: 'Reserve Defender',
+      llm: {
+        accepted: true,
+        club: 'Bayern Munich',
+        from_club: 'Bayern Munich II',
+        to_club: 'Augsburg',
+        reason: 'Spent three seasons at Bayern Munich before moving to Augsburg.',
+      },
+    },
+    {
+      label: 'Chelsea U21 / U18 / U19 / U23 qualifiers without senior substantiation',
+      clubs: ['Chelsea', 'Southampton'],
+      guess: 'Academy Wingback',
+      llm: {
+        accepted: true,
+        club: 'Chelsea',
+        from_club: 'Chelsea U21',
+        to_club: 'Southampton',
+        stat: 'Chelsea U18 & U19 & U23',
+        reason: 'Came through at Chelsea and later played for Southampton.',
+      },
+    },
+    {
+      label: 'Liverpool Reserves qualifier without senior substantiation',
+      clubs: ['Liverpool', 'Everton'],
+      guess: 'Reserve Striker',
+      llm: {
+        accepted: true,
+        club: 'Liverpool',
+        from_club: 'Liverpool Reserves',
+        to_club: 'Everton',
+        reason: 'Was on the books at Liverpool before joining Everton.',
+      },
+    },
+    {
+      label: 'Juvenil prepositional youth graduate phrasing without senior substantiation',
+      clubs: ['Real Madrid', 'Getafe'],
+      guess: 'Youth Forward',
+      llm: {
+        accepted: true,
+        club: 'Real Madrid',
+        from_club: 'Real Madrid Juvenil',
+        to_club: 'Getafe',
+        reason: 'Youth graduate of Real Madrid who went on to play for Getafe.',
+      },
+    },
+  ];
+  for (let i = 0; i < nonSeniorRejectCases.length; i++) {
+    const tc = nonSeniorRejectCases[i];
+    assertRejectedCleanly(
+      `player_chain non-senior disqualifier: ${tc.label}`,
+      invokeVarCheck(
+        {
+          gameId: 'player_chain',
+          puzzleNum: 400 + i,
+          step_number: 1,
+          theme: 'Target Player: Xabi Alonso',
+          guess: tc.guess,
+          clubs: tc.clubs,
+          context: `Player Chain Step 1. Constraint: Must have played for ${tc.clubs.join(' & ')}.`,
+        },
+        tc.llm
+      )
+    );
+  }
+
+  // 6. Legitimate senior academy graduates with substantiated senior first-team appearances pass
+  const validAcademyGradCases = [
+    {
+      label: 'Dani Carvajal (Castilla + youth academy + senior first-team appearances)',
+      clubs: ['Real Madrid', 'Bayer Leverkusen'],
+      guess: 'Dani Carvajal',
+      llm: {
+        accepted: true,
+        club: 'Real Madrid',
+        from_club: 'Real Madrid Castilla',
+        to_club: 'Bayer Leverkusen',
+        stat: 'Real Madrid Youth Graduate',
+        reason:
+          "Dani Carvajal graduated from Real Madrid's youth academy (Real Madrid Castilla), played for Bayer Leverkusen in 2012-13, and returned to make over 400 senior first-team appearances for Real Madrid.",
+      },
+    },
+    {
+      label: "Nacho (Real Madrid's academy + Real Madrid's first team)",
+      clubs: ['Real Madrid', 'Al-Qadsiah'],
+      guess: 'Nacho',
+      llm: {
+        accepted: true,
+        club: 'Real Madrid',
+        from_club: 'Real Madrid Castilla',
+        to_club: 'Al-Qadsiah',
+        reason:
+          "Nacho graduated from Real Madrid's academy and played for Real Madrid's first team from 2012 to 2024 before joining Al-Qadsiah.",
+      },
+    },
+    {
+      label: 'Barcelona B graduate with senior appearances for Barcelona',
+      clubs: ['Barcelona', 'Chelsea'],
+      guess: 'Pedro',
+      llm: {
+        accepted: true,
+        club: 'Barcelona',
+        from_club: 'Barcelona B',
+        to_club: 'Chelsea',
+        reason:
+          'Pedro rose through Barcelona B to make over 300 senior appearances for Barcelona before signing for Chelsea.',
+      },
+    },
+  ];
+  for (let i = 0; i < validAcademyGradCases.length; i++) {
+    const tc = validAcademyGradCases[i];
+    const { response } = invokeVarCheck(
+      {
+        gameId: 'player_chain',
+        puzzleNum: 450 + i,
+        step_number: 1,
+        theme: 'Target Player: Xabi Alonso',
+        guess: tc.guess,
+        clubs: tc.clubs,
+        context: `Player Chain Step 1. Constraint: Must have played for ${tc.clubs.join(' & ')}.`,
+      },
+      tc.llm
+    );
+    assert.strictEqual(
+      response.accepted,
+      true,
+      `player_chain must accept legitimate senior academy graduate: ${tc.label}`
+    );
+  }
+
+  // 7. Legitimate club whose canonical name contains a qualifier token is still accepted
+  {
+    const { response } = invokeVarCheck(
+      {
+        gameId: 'player_chain',
+        puzzleNum: 460,
+        step_number: 1,
+        theme: 'Target Player: Xabi Alonso',
+        guess: 'Carlos Dotor',
+        clubs: ['Real Madrid Castilla', 'Celta Vigo'],
+        context:
+          'Player Chain Step 1. Constraint: Must have played for Real Madrid Castilla & Celta Vigo.',
+      },
+      {
+        accepted: true,
+        club: 'Real Madrid Castilla',
+        from_club: 'Real Madrid Castilla',
+        to_club: 'Celta Vigo',
+        reason: 'Carlos Dotor captained Real Madrid Castilla before transferring to Celta Vigo.',
+      }
+    );
+    assert.strictEqual(
+      response.accepted,
+      true,
+      'player_chain must still accept a club when the qualifier token is part of the required club name itself'
+    );
+  }
+
+  console.log(
+    '  ✓ player_chain youth/reserve/Castilla/B-team disqualifier, possessive guard, and senior academy graduate allowances pass'
+  );
+}
+
 function runAll() {
   console.log('=== Testing Fail-Closed Server VAR Guards & Strict Client VAR Parsers ===');
   testFeeParsers();
@@ -5542,6 +5856,7 @@ function runAll() {
   testExactCutoffFeeAndRoundedScaling();
   testHardenedTransferAndClubSpanVarGuards();
   testClubSpanBig5UefaScopeAndUngroundedGuards();
+  testPlayerChainYouthAndReserveHardening();
   console.log('\n✅ All VAR fail-closed guard & parser regression tests passed!');
 }
 
