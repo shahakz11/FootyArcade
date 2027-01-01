@@ -1512,6 +1512,109 @@
     });
   }
 
+  function runPostGameLeaderboardOptedInSync(container, savedNick, opts = {}) {
+    const lang = getLocale(opts.lang);
+    const today = opts.utcDate || todayStr();
+    const allowOfflineFetch = Boolean(opts.allowOfflineFetch);
+    const pendingPayload = {
+      utcDate: today,
+      nickname: savedNick,
+      gameId: opts.gameId,
+      score: opts.score,
+      maxScore: opts.maxScore,
+      won: opts.won,
+    };
+    const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
+
+    const runSync = () => {
+      const onlineNow = typeof navigator === 'undefined' || navigator.onLine !== false;
+      const seq = (container._faLbSyncSeq = (container._faLbSyncSeq || 0) + 1);
+      if (!onlineNow && !allowOfflineFetch) {
+        enqueuePendingDailyLeaderboardSync({ ...pendingPayload, reason: 'offline' });
+        renderPostGameLeaderboardPendingView(container, savedNick, {
+          state: 'offline',
+          lang,
+          onRetry: runSync,
+        });
+        return Promise.resolve({ status: 'error', code: 'offline', retryable: true });
+      }
+      renderPostGameLeaderboardPendingView(container, savedNick, {
+        state: 'syncing',
+        lang,
+      });
+      const syncPayload = {
+        lang,
+        utcDate: today,
+        gameId: opts.gameId,
+        score: opts.score,
+        maxScore: opts.maxScore,
+        won: opts.won,
+        entrySource: 'post_game_modal',
+      };
+      return Promise.resolve(
+        typeof opts.syncScores === 'function' ? opts.syncScores(syncPayload) : undefined
+      )
+        .then((res) => {
+          if (container._faLbSyncSeq !== seq) return res;
+          if (res?.status === 'success') {
+            clearPendingDailyLeaderboardSync(today);
+            renderPostGameLeaderboardSyncedView(container, savedNick, lang);
+          } else if (res?.status === 'skipped' && !hasPendingDailyLeaderboardSync(today)) {
+            renderPostGameLeaderboardSyncedView(container, savedNick, lang);
+          } else {
+            const stillOffline =
+              typeof navigator !== 'undefined' && navigator.onLine === false && !allowOfflineFetch;
+            enqueuePendingDailyLeaderboardSync({
+              ...pendingPayload,
+              reason: res?.code || (stillOffline ? 'offline' : 'sync_failed'),
+            });
+            renderPostGameLeaderboardPendingView(container, savedNick, {
+              state: stillOffline ? 'offline' : 'failed',
+              lang,
+              onRetry: runSync,
+            });
+          }
+          return res;
+        })
+        .catch(() => {
+          if (container._faLbSyncSeq !== seq) return;
+          const stillOffline =
+            typeof navigator !== 'undefined' && navigator.onLine === false && !allowOfflineFetch;
+          enqueuePendingDailyLeaderboardSync({
+            ...pendingPayload,
+            reason: stillOffline ? 'offline' : 'network_error',
+          });
+          renderPostGameLeaderboardPendingView(container, savedNick, {
+            state: stillOffline ? 'offline' : 'failed',
+            lang,
+            onRetry: runSync,
+          });
+        });
+    };
+
+    if (opts.isRestore) {
+      if (hasPendingDailyLeaderboardSync(today)) {
+        renderPostGameLeaderboardPendingView(container, savedNick, {
+          state: isOnline ? 'failed' : 'offline',
+          lang,
+          onRetry: runSync,
+        });
+      } else {
+        renderPostGameLeaderboardSyncedView(container, savedNick, lang);
+      }
+    } else if (!isOnline && !allowOfflineFetch) {
+      enqueuePendingDailyLeaderboardSync({ ...pendingPayload, reason: 'offline' });
+      renderPostGameLeaderboardPendingView(container, savedNick, {
+        state: 'offline',
+        lang,
+        onRetry: runSync,
+      });
+    } else {
+      return runSync();
+    }
+    return;
+  }
+
   function renderPostGameLeaderboardFormView(container, lang) {
     const resolvedLang = getLocale(lang);
     const title = trLeaderboard(
@@ -1561,6 +1664,72 @@
       fb,
       feedbackId: fb?.id || feedbackId,
     };
+  }
+
+  function bindPostGameLeaderboardOptInForm(container, lang, onValidSubmit) {
+    const resolvedLang = getLocale(lang);
+    const { form, input, btn, fb, feedbackId } = renderPostGameLeaderboardFormView(
+      container,
+      resolvedLang
+    );
+
+    input?.addEventListener('input', () => {
+      setFieldInvalid(input, feedbackId, false);
+    });
+
+    let submitting = false;
+    form?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (submitting) return;
+      const clean = sanitizeLeaderboardNickname(input?.value || '');
+      if (clean.length < 2) {
+        trackEvent('daily_leaderboard_error', {
+          entry_source: 'post_game_modal',
+          surface: 'post_game_modal',
+          method: 'manual_submit',
+          reason: 'invalid_nickname',
+          locale: resolvedLang,
+        });
+        if (fb) {
+          fb.textContent = trLeaderboard(
+            'lb_nickname_invalid',
+            'Enter a nickname (2–16 characters).',
+            'Introduce un apodo (2–16 caracteres).',
+            null,
+            resolvedLang
+          );
+          fb.classList.remove('hidden', 'is-ok');
+          fb.classList.add('is-error');
+        }
+        setFieldInvalid(input, feedbackId, true);
+        input?.focus?.();
+        return;
+      }
+
+      setFieldInvalid(input, feedbackId, false);
+      submitting = true;
+      const origBtnText = btn?.textContent || '';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = trLeaderboard(
+          'lb_saving',
+          'Syncing...',
+          'Sincronizando...',
+          null,
+          resolvedLang
+        );
+      }
+      if (fb) fb.classList.add('hidden');
+
+      const submitUi = { btn, fb, input, feedbackId, origBtnText };
+      return Promise.resolve(
+        typeof onValidSubmit === 'function' ? onValidSubmit(clean, submitUi) : undefined
+      ).finally(() => {
+        submitting = false;
+      });
+    });
+
+    return { form, input, btn, fb, feedbackId };
   }
 
   // ── Module: src/footy-ui/js/registry.js ──
@@ -12492,6 +12661,217 @@
     );
   }
 
+  function _formatStandingsSubtitle({
+    period,
+    isPrivate,
+    snapshot,
+    lang,
+    includePlayerCount = false,
+  }) {
+    const isH2H = isPrivate && period === 'h2h';
+    if (isH2H) {
+      return _formatH2HSubtitle(snapshot, lang);
+    }
+    const isWeekly = period === 'weekly';
+    const isAllTime = period === 'all_time';
+    const baseSub = isAllTime
+      ? _t(
+          'lb_subtitle_all_time',
+          'Cumulative normalized score across all daily games',
+          'Puntuación normalizada acumulada de todos los tiempos',
+          null,
+          lang,
+          'Pontuação normalizada acumulada de todos os tempos'
+        )
+      : isWeekly
+        ? _t(
+            'lb_subtitle_weekly',
+            'Rolling 7-day normalized score across all daily games',
+            'Puntuación normalizada acumulada de los últimos 7 días',
+            null,
+            lang
+          )
+        : _t(
+            'lb_subtitle_daily',
+            'Combined normalized score across all 12 daily games (1,200 pts max)',
+            'Puntuación normalizada combinada en los 12 juegos diarios (máx. 1.200 pts)',
+            null,
+            lang
+          );
+    if (isPrivate) {
+      const memberCount = snapshot?.league?.memberCount ?? snapshot?.totalPlayers;
+      const prefix =
+        typeof memberCount === 'number'
+          ? _t(
+              'lb_private_meta',
+              'Private League · {count} members',
+              'Liga Privada · {count} miembros',
+              { count: _fmtNum(memberCount, lang) },
+              lang
+            )
+          : _t('lb_private_badge', 'Private League', 'Liga Privada', null, lang);
+      return `${prefix} · ${baseSub}`;
+    }
+    const playersSuffix =
+      includePlayerCount && snapshot && typeof snapshot.totalPlayers === 'number'
+        ? ` · ${_t('lb_total_players', '{count} players', '{count} jugadores', { count: _fmtNum(snapshot.totalPlayers, lang) }, lang)}`
+        : '';
+    return baseSub + playersSuffix;
+  }
+
+  function _setPeriodTabState(tabEl, isActive) {
+    tabEl.classList.toggle('is-active', isActive);
+    tabEl.setAttribute('aria-selected', String(isActive));
+    tabEl.setAttribute('tabindex', isActive ? '0' : '-1');
+  }
+
+  function _syncPeriodTabs({
+    tabDaily,
+    tabWeekly,
+    tabAllTime,
+    tabH2H,
+    panel,
+    tabIdPrefix,
+    period,
+    isPrivate,
+    lang,
+    updateCoreLabels = false,
+  }) {
+    const isH2H = isPrivate && period === 'h2h';
+    const isWeekly = period === 'weekly';
+    const isAllTime = period === 'all_time';
+    const isDailyActive = !isWeekly && !isAllTime && !isH2H;
+
+    if (updateCoreLabels) {
+      if (tabDaily) {
+        tabDaily.textContent = _t('lb_tab_daily', 'Daily', 'Diaria', null, lang, 'Diária');
+        _setPeriodTabState(tabDaily, isDailyActive);
+      }
+      if (tabWeekly) {
+        tabWeekly.textContent = _t('lb_tab_weekly', 'Weekly', 'Semanal', null, lang, 'Semanal');
+        _setPeriodTabState(tabWeekly, isWeekly);
+      }
+    } else if (tabDaily && tabWeekly) {
+      _setPeriodTabState(tabDaily, isDailyActive);
+      _setPeriodTabState(tabWeekly, isWeekly);
+    }
+    if (tabAllTime) {
+      tabAllTime.textContent = _t('lb_tab_all_time', 'All-Time', 'Histórica', null, lang, 'Geral');
+      _setPeriodTabState(tabAllTime, isAllTime);
+    }
+    if (tabH2H) {
+      tabH2H.textContent = _t('lb_tab_h2h', 'Head-to-Head', 'Cara a Cara', null, lang);
+      _setHidden(tabH2H, !isPrivate);
+      _setPeriodTabState(tabH2H, isH2H);
+    }
+    if (panel) {
+      const activeSuffix = isH2H ? 'h2h' : isAllTime ? 'all-time' : isWeekly ? 'weekly' : 'daily';
+      panel.setAttribute('aria-labelledby', `${tabIdPrefix}-${activeSuffix}`);
+    }
+  }
+
+  function _renderErrorActionButtonHtml(errObj, scope, isPrivate, lang) {
+    return isPrivate && errObj.code === 'league_not_found'
+      ? `<button type="button" class="fa-lb-retry-btn" data-lb-action="remove-stale-league" data-lb-code="${escapeStatsHtml(scope)}">${escapeStatsHtml(_t('lb_remove_league_btn', 'Remove League', 'Quitar Liga', null, lang))}</button>`
+      : `<button type="button" class="fa-lb-retry-btn" data-lb-action="retry">${escapeStatsHtml(_t('lb_retry_btn', 'Retry', 'Reintentar', null, lang))}</button>`;
+  }
+
+  function _getEmptyStandingsMessage(isPrivate, period, lang) {
+    if (isPrivate) {
+      return _t(
+        'lb_empty_private',
+        'No members in this league yet. Share your invite code to compete!',
+        'Aún no hay miembros en esta liga. ¡Comparte tu código para competir!',
+        null,
+        lang
+      );
+    }
+    if (period === 'all_time') {
+      return _t(
+        'lb_empty_all_time',
+        'No all-time scores posted yet. Be the first on the board!',
+        'Aún no hay puntuaciones históricas. ¡Sé el primero en subir!',
+        null,
+        lang,
+        'Ainda não há pontuações no ranking geral. Seja o primeiro!'
+      );
+    }
+    if (period === 'weekly') {
+      return _t(
+        'lb_empty_weekly',
+        'No weekly scores posted yet. Be the first on the board!',
+        'Aún no hay puntuaciones esta semana. ¡Sé el primero!',
+        null,
+        lang
+      );
+    }
+    return _t(
+      'lb_empty_daily',
+      'No scores posted yet today. Be the first on the board!',
+      'Aún no hay puntuaciones hoy. ¡Sé el primero en subir!',
+      null,
+      lang
+    );
+  }
+
+  function _getEmptyH2HMessage(hasMe, lang) {
+    return hasMe
+      ? _t(
+          'lb_h2h_empty',
+          'No shared puzzles with league members yet. Play today’s games to start rivalries!',
+          'Aún no hay retos compartidos con miembros de la liga. ¡Juega hoy para empezar rivalidades!',
+          null,
+          lang
+        )
+      : _t(
+          'lb_h2h_no_me',
+          'Set a nickname and play a daily game to track your Head-to-Head rivalries.',
+          'Elige un apodo y juega un reto diario para seguir tus duelos cara a cara.',
+          null,
+          lang
+        );
+  }
+
+  function _renderStandingsTableHtml(
+    rows,
+    maxGames,
+    lang,
+    { labelledBy, tbodyId = '', scrollWrap = false } = {}
+  ) {
+    const colRank = _t('lb_col_rank', 'RANK', 'POS', null, lang);
+    const colPlayer = _t('lb_col_player', 'PLAYER', 'JUGADOR', null, lang);
+    const colGames = _t('lb_col_games', 'GAMES', 'JUEGOS', null, lang);
+    const colPoints = _t('lb_col_points', 'POINTS', 'PUNTOS', null, lang);
+    const tbodyAttr = tbodyId ? ` id="${escapeStatsHtml(tbodyId)}"` : '';
+    const tableHtml = `<table class="fa-lb-table" aria-labelledby="${escapeStatsHtml(labelledBy)}"><thead><tr><th scope="col" class="fa-lb-th fa-lb-th--rank">${escapeStatsHtml(colRank)}</th><th scope="col" class="fa-lb-th">${escapeStatsHtml(colPlayer)}</th><th scope="col" class="fa-lb-th fa-lb-th--right">${escapeStatsHtml(colGames)}</th><th scope="col" class="fa-lb-th fa-lb-th--right">${escapeStatsHtml(colPoints)}</th></tr></thead><tbody${tbodyAttr}>${_renderTableRowsHtml(rows, maxGames, lang)}</tbody></table>`;
+    return scrollWrap ? `<div class="fa-lb-table-scroll">${tableHtml}</div>` : tableHtml;
+  }
+
+  function _renderPersonalStatsSpansHtml({
+    rankText,
+    name,
+    gamesCompleted,
+    maxGames,
+    totalPoints,
+    lang,
+  }) {
+    const youLabel = _t('lb_you_named', 'You ({name})', 'Tú ({name})', { name }, lang);
+    const gamesLabel = _formatGamesLabel(gamesCompleted, maxGames, lang);
+    const ptsLabel = _t(
+      'lb_pts_unit',
+      '{pts} pts',
+      '{pts} pts',
+      { pts: _fmtNum(totalPoints, lang) },
+      lang
+    );
+    return (
+      `<span class="fa-lb-personal-rank">${escapeStatsHtml(rankText)}</span>` +
+      `<span class="fa-lb-personal-name">${escapeStatsHtml(youLabel)}</span>` +
+      `<span class="fa-lb-personal-games">${escapeStatsHtml(gamesLabel)}</span>` +
+      `<span class="fa-lb-personal-points">${escapeStatsHtml(ptsLabel)}</span>`
+    );
+  }
+
   function _renderLobbyCard(lang) {
     const section = $id('fa-daily-leaderboard-section');
     if (!section) return;
@@ -12552,86 +12932,26 @@
       }
     }
     if (subtitleEl) {
-      if (isH2H) {
-        subtitleEl.textContent = _formatH2HSubtitle(snapshot, lang);
-      } else {
-        const baseSub = isAllTime
-          ? _t(
-              'lb_subtitle_all_time',
-              'Cumulative normalized score across all daily games',
-              'Puntuación normalizada acumulada de todos los tiempos',
-              null,
-              lang,
-              'Pontuação normalizada acumulada de todos os tempos'
-            )
-          : isWeekly
-            ? _t(
-                'lb_subtitle_weekly',
-                'Rolling 7-day normalized score across all daily games',
-                'Puntuación normalizada acumulada de los últimos 7 días',
-                null,
-                lang
-              )
-            : _t(
-                'lb_subtitle_daily',
-                'Combined normalized score across all 12 daily games (1,200 pts max)',
-                'Puntuación normalizada combinada en los 12 juegos diarios (máx. 1.200 pts)',
-                null,
-                lang
-              );
-        if (isPrivate) {
-          const memberCount = snapshot?.league?.memberCount ?? snapshot?.totalPlayers;
-          const prefix =
-            typeof memberCount === 'number'
-              ? _t(
-                  'lb_private_meta',
-                  'Private League · {count} members',
-                  'Liga Privada · {count} miembros',
-                  { count: _fmtNum(memberCount, lang) },
-                  lang
-                )
-              : _t('lb_private_badge', 'Private League', 'Liga Privada', null, lang);
-          subtitleEl.textContent = `${prefix} · ${baseSub}`;
-        } else {
-          subtitleEl.textContent = baseSub;
-        }
-      }
+      subtitleEl.textContent = _formatStandingsSubtitle({
+        period,
+        isPrivate,
+        snapshot,
+        lang,
+        includePlayerCount: false,
+      });
     }
-    if (tabDaily && tabWeekly) {
-      const isDailyActive = !isWeekly && !isAllTime && !isH2H;
-      tabDaily.classList.toggle('is-active', isDailyActive);
-      tabDaily.setAttribute('aria-selected', String(isDailyActive));
-      tabDaily.setAttribute('tabindex', isDailyActive ? '0' : '-1');
-      tabWeekly.classList.toggle('is-active', isWeekly);
-      tabWeekly.setAttribute('aria-selected', String(isWeekly));
-      tabWeekly.setAttribute('tabindex', isWeekly ? '0' : '-1');
-    }
-    if (tabAllTime) {
-      tabAllTime.textContent = _t('lb_tab_all_time', 'All-Time', 'Histórica', null, lang, 'Geral');
-      tabAllTime.classList.toggle('is-active', isAllTime);
-      tabAllTime.setAttribute('aria-selected', String(isAllTime));
-      tabAllTime.setAttribute('tabindex', isAllTime ? '0' : '-1');
-    }
-    if (tabH2H) {
-      tabH2H.textContent = _t('lb_tab_h2h', 'Head-to-Head', 'Cara a Cara', null, lang);
-      _setHidden(tabH2H, !isPrivate);
-      tabH2H.classList.toggle('is-active', isH2H);
-      tabH2H.setAttribute('aria-selected', String(isH2H));
-      tabH2H.setAttribute('tabindex', isH2H ? '0' : '-1');
-    }
-    const previewPanel = $id('fa-lb-preview-panel');
-    if (previewPanel) {
-      previewPanel.setAttribute(
-        'aria-labelledby',
-        isH2H
-          ? 'fa-lb-tab-h2h'
-          : isAllTime
-            ? 'fa-lb-tab-all-time'
-            : isWeekly
-              ? 'fa-lb-tab-weekly'
-              : 'fa-lb-tab-daily'
-      );
-    }
+    _syncPeriodTabs({
+      tabDaily,
+      tabWeekly,
+      tabAllTime,
+      tabH2H,
+      panel: $id('fa-lb-preview-panel'),
+      tabIdPrefix: 'fa-lb-tab',
+      period,
+      isPrivate,
+      lang,
+      updateCoreLabels: false,
+    });
 
     if (isLoading && !snapshot) {
       if (tableWrap) tableWrap.classList.add('hidden');
@@ -12643,10 +12963,7 @@
       if (tableWrap) tableWrap.classList.add('hidden');
       if (statusEl) {
         statusEl.classList.remove('hidden');
-        const extraBtn =
-          isPrivate && errObj.code === 'league_not_found'
-            ? `<button type="button" class="fa-lb-retry-btn" data-lb-action="remove-stale-league" data-lb-code="${escapeStatsHtml(scope)}">${escapeStatsHtml(_t('lb_remove_league_btn', 'Remove League', 'Quitar Liga', null, lang))}</button>`
-            : `<button type="button" class="fa-lb-retry-btn" data-lb-action="retry">${escapeStatsHtml(_t('lb_retry_btn', 'Retry', 'Reintentar', null, lang))}</button>`;
+        const extraBtn = _renderErrorActionButtonHtml(errObj, scope, isPrivate, lang);
         statusEl.innerHTML = `<p class="fa-lb-status-text fa-lb-status-text--error">${escapeStatsHtml(_formatErrorMessage(errObj, lang, isPrivate ? 'load_private_standings' : 'load_global_standings'))}</p>${extraBtn}`;
       }
     } else if (isH2H) {
@@ -12655,22 +12972,7 @@
         if (tableWrap) tableWrap.classList.add('hidden');
         if (statusEl) {
           statusEl.classList.remove('hidden');
-          const emptyH2H = snapshot?.me
-            ? _t(
-                'lb_h2h_empty',
-                'No shared puzzles with league members yet. Play today’s games to start rivalries!',
-                'Aún no hay retos compartidos con miembros de la liga. ¡Juega hoy para empezar rivalidades!',
-                null,
-                lang
-              )
-            : _t(
-                'lb_h2h_no_me',
-                'Set a nickname and play a daily game to track your Head-to-Head rivalries.',
-                'Elige un apodo y juega un reto diario para seguir tus duelos cara a cara.',
-                null,
-                lang
-              );
-          statusEl.innerHTML = `<p class="fa-lb-status-text">${escapeStatsHtml(emptyH2H)}</p>`;
+          statusEl.innerHTML = `<p class="fa-lb-status-text">${escapeStatsHtml(_getEmptyH2HMessage(Boolean(snapshot?.me), lang))}</p>`;
         }
       } else {
         if (statusEl) {
@@ -12691,39 +12993,7 @@
         if (tableWrap) tableWrap.classList.add('hidden');
         if (statusEl) {
           statusEl.classList.remove('hidden');
-          const emptyMsg = isPrivate
-            ? _t(
-                'lb_empty_private',
-                'No members in this league yet. Share your invite code to compete!',
-                'Aún no hay miembros en esta liga. ¡Comparte tu código para competir!',
-                null,
-                lang
-              )
-            : isAllTime
-              ? _t(
-                  'lb_empty_all_time',
-                  'No all-time scores posted yet. Be the first on the board!',
-                  'Aún no hay puntuaciones históricas. ¡Sé el primero en subir!',
-                  null,
-                  lang,
-                  'Ainda não há pontuações no ranking geral. Seja o primeiro!'
-                )
-              : isWeekly
-                ? _t(
-                    'lb_empty_weekly',
-                    'No weekly scores posted yet. Be the first on the board!',
-                    'Aún no hay puntuaciones esta semana. ¡Sé el primero!',
-                    null,
-                    lang
-                  )
-                : _t(
-                    'lb_empty_daily',
-                    'No scores posted yet today. Be the first on the board!',
-                    'Aún no hay puntuaciones hoy. ¡Sé el primero en subir!',
-                    null,
-                    lang
-                  );
-          statusEl.innerHTML = `<p class="fa-lb-status-text">${escapeStatsHtml(emptyMsg)}</p>`;
+          statusEl.innerHTML = `<p class="fa-lb-status-text">${escapeStatsHtml(_getEmptyStandingsMessage(isPrivate, period, lang))}</p>`;
         }
       } else {
         if (statusEl) {
@@ -12732,11 +13002,11 @@
         }
         if (tableWrap) {
           tableWrap.classList.remove('hidden');
-          const colRank = _t('lb_col_rank', 'RANK', 'POS', null, lang);
-          const colPlayer = _t('lb_col_player', 'PLAYER', 'JUGADOR', null, lang);
-          const colGames = _t('lb_col_games', 'GAMES', 'JUEGOS', null, lang);
-          const colPoints = _t('lb_col_points', 'POINTS', 'PUNTOS', null, lang);
-          tableWrap.innerHTML = `<table class="fa-lb-table" aria-labelledby="fa-lb-title"><thead><tr><th scope="col" class="fa-lb-th fa-lb-th--rank">${escapeStatsHtml(colRank)}</th><th scope="col" class="fa-lb-th">${escapeStatsHtml(colPlayer)}</th><th scope="col" class="fa-lb-th fa-lb-th--right">${escapeStatsHtml(colGames)}</th><th scope="col" class="fa-lb-th fa-lb-th--right">${escapeStatsHtml(colPoints)}</th></tr></thead><tbody id="fa-lb-preview-body">${_renderTableRowsHtml(top5, maxGames, lang)}</tbody></table>`;
+          tableWrap.innerHTML = _renderStandingsTableHtml(top5, maxGames, lang, {
+            labelledBy: 'fa-lb-title',
+            tbodyId: 'fa-lb-preview-body',
+            scrollWrap: false,
+          });
         } else if (bodyEl) {
           bodyEl.innerHTML = _renderTableRowsHtml(top5, maxGames, lang);
         }
@@ -12765,52 +13035,35 @@
 
       if (snapshot?.me) {
         const me = snapshot.me;
-        const youLabel = _t(
-          'lb_you_named',
-          'You ({name})',
-          'Tú ({name})',
-          { name: me.nickname || nickname },
-          lang
-        );
-        const gamesLabel = _formatGamesLabel(me.gamesCompleted, maxGames, lang);
-        const ptsLabel = _t(
-          'lb_pts_unit',
-          '{pts} pts',
-          '{pts} pts',
-          { pts: _fmtNum(me.totalPoints, lang) },
-          lang
-        );
-        infoHtml =
-          `<span class="fa-lb-personal-rank">#${me.rank}</span>` +
-          `<span class="fa-lb-personal-name">${escapeStatsHtml(youLabel)}</span>` +
-          `<span class="fa-lb-personal-games">${escapeStatsHtml(gamesLabel)}</span>` +
-          `<span class="fa-lb-personal-points">${escapeStatsHtml(ptsLabel)}</span>`;
+        infoHtml = _renderPersonalStatsSpansHtml({
+          rankText: `#${me.rank}`,
+          name: me.nickname || nickname,
+          gamesCompleted: me.gamesCompleted,
+          maxGames,
+          totalPoints: me.totalPoints,
+          lang,
+        });
         secondaryActionHtml = `<button type="button" class="fa-lb-link-btn" data-lb-action="edit-nickname">${escapeStatsHtml(editNickLabel)}</button>`;
       } else if (nickname) {
         const localEntries = collectTodayDailyLeaderboardEntries();
         const localPts = localEntries.reduce((s, e) => s + (e.normalizedPoints || 0), 0);
-        const youLabel = _t(
-          'lb_you_named',
-          'You ({name})',
-          'Tú ({name})',
-          { name: nickname },
-          lang
-        );
         if (!isWeekly && !isAllTime && localEntries.length > 0) {
-          const gamesLabel = _formatGamesLabel(localEntries.length, 12, lang);
-          const ptsLabel = _t(
-            'lb_pts_unit',
-            '{pts} pts',
-            '{pts} pts',
-            { pts: _fmtNum(localPts, lang) },
+          infoHtml = _renderPersonalStatsSpansHtml({
+            rankText: '—',
+            name: nickname,
+            gamesCompleted: localEntries.length,
+            maxGames: 12,
+            totalPoints: localPts,
+            lang,
+          });
+        } else {
+          const youLabel = _t(
+            'lb_you_named',
+            'You ({name})',
+            'Tú ({name})',
+            { name: nickname },
             lang
           );
-          infoHtml =
-            `<span class="fa-lb-personal-rank">—</span>` +
-            `<span class="fa-lb-personal-name">${escapeStatsHtml(youLabel)}</span>` +
-            `<span class="fa-lb-personal-games">${escapeStatsHtml(gamesLabel)}</span>` +
-            `<span class="fa-lb-personal-points">${escapeStatsHtml(ptsLabel)}</span>`;
-        } else {
           const hint = isAllTime
             ? _t(
                 'lb_not_ranked_all_time',
@@ -14198,53 +14451,14 @@
           null,
           lang
         );
-      } else if (isH2H) {
-        subtitle.textContent = _formatH2HSubtitle(snapshot, lang);
       } else {
-        const baseSub = isAllTime
-          ? _t(
-              'lb_subtitle_all_time',
-              'Cumulative normalized score across all daily games',
-              'Puntuación normalizada acumulada de todos los tiempos',
-              null,
-              lang,
-              'Pontuação normalizada acumulada de todos os tempos'
-            )
-          : isWeekly
-            ? _t(
-                'lb_subtitle_weekly',
-                'Rolling 7-day normalized score across all daily games',
-                'Puntuación normalizada acumulada de los últimos 7 días',
-                null,
-                lang
-              )
-            : _t(
-                'lb_subtitle_daily',
-                'Combined normalized score across all 12 daily games (1,200 pts max)',
-                'Puntuación normalizada combinada en los 12 juegos diarios (máx. 1.200 pts)',
-                null,
-                lang
-              );
-        if (isPrivate) {
-          const memberCount = snapshot?.league?.memberCount ?? snapshot?.totalPlayers;
-          const prefix =
-            typeof memberCount === 'number'
-              ? _t(
-                  'lb_private_meta',
-                  'Private League · {count} members',
-                  'Liga Privada · {count} miembros',
-                  { count: _fmtNum(memberCount, lang) },
-                  lang
-                )
-              : _t('lb_private_badge', 'Private League', 'Liga Privada', null, lang);
-          subtitle.textContent = `${prefix} · ${baseSub}`;
-        } else {
-          const playersSuffix =
-            snapshot && typeof snapshot.totalPlayers === 'number'
-              ? ` · ${_t('lb_total_players', '{count} players', '{count} jugadores', { count: _fmtNum(snapshot.totalPlayers, lang) }, lang)}`
-              : '';
-          subtitle.textContent = baseSub + playersSuffix;
-        }
+        subtitle.textContent = _formatStandingsSubtitle({
+          period,
+          isPrivate,
+          snapshot,
+          lang,
+          includePlayerCount: true,
+        });
       }
     }
     const modalTablist = modal.querySelector?.('[role="tablist"]');
@@ -14254,45 +14468,18 @@
         _t('lb_timeframe_aria', 'Leaderboard timeframe', 'Periodo de clasificación', null, lang)
       );
     }
-    if (tabDaily) {
-      const isDailyActive = !isWeekly && !isAllTime && !isH2H;
-      tabDaily.textContent = _t('lb_tab_daily', 'Daily', 'Diaria', null, lang, 'Diária');
-      tabDaily.classList.toggle('is-active', isDailyActive);
-      tabDaily.setAttribute('aria-selected', String(isDailyActive));
-      tabDaily.setAttribute('tabindex', isDailyActive ? '0' : '-1');
-    }
-    if (tabWeekly) {
-      tabWeekly.textContent = _t('lb_tab_weekly', 'Weekly', 'Semanal', null, lang, 'Semanal');
-      tabWeekly.classList.toggle('is-active', isWeekly);
-      tabWeekly.setAttribute('aria-selected', String(isWeekly));
-      tabWeekly.setAttribute('tabindex', isWeekly ? '0' : '-1');
-    }
-    if (tabAllTime) {
-      tabAllTime.textContent = _t('lb_tab_all_time', 'All-Time', 'Histórica', null, lang, 'Geral');
-      tabAllTime.classList.toggle('is-active', isAllTime);
-      tabAllTime.setAttribute('aria-selected', String(isAllTime));
-      tabAllTime.setAttribute('tabindex', isAllTime ? '0' : '-1');
-    }
-    if (tabH2H) {
-      tabH2H.textContent = _t('lb_tab_h2h', 'Head-to-Head', 'Cara a Cara', null, lang);
-      _setHidden(tabH2H, !isPrivate);
-      tabH2H.classList.toggle('is-active', isH2H);
-      tabH2H.setAttribute('aria-selected', String(isH2H));
-      tabH2H.setAttribute('tabindex', isH2H ? '0' : '-1');
-    }
-    const modalTabpanel = $id('fa-lb-modal-tabpanel');
-    if (modalTabpanel) {
-      modalTabpanel.setAttribute(
-        'aria-labelledby',
-        isH2H
-          ? 'fa-lb-modal-tab-h2h'
-          : isAllTime
-            ? 'fa-lb-modal-tab-all-time'
-            : isWeekly
-              ? 'fa-lb-modal-tab-weekly'
-              : 'fa-lb-modal-tab-daily'
-      );
-    }
+    _syncPeriodTabs({
+      tabDaily,
+      tabWeekly,
+      tabAllTime,
+      tabH2H,
+      panel: $id('fa-lb-modal-tabpanel'),
+      tabIdPrefix: 'fa-lb-modal-tab',
+      period,
+      isPrivate,
+      lang,
+      updateCoreLabels: true,
+    });
     if (bodyEl) {
       bodyEl.setAttribute(
         'aria-label',
@@ -14432,10 +14619,7 @@
       } else if (isLoading && !snapshot) {
         bodyEl.innerHTML = `<div class="fa-lb-modal-empty"><p class="fa-lb-status-text">${escapeStatsHtml(_t('lb_loading', 'Loading standings...', 'Cargando clasificación...', null, lang))}</p></div>`;
       } else if (errObj && !snapshot) {
-        const actionBtn =
-          isPrivate && errObj.code === 'league_not_found'
-            ? `<button type="button" class="fa-lb-retry-btn" data-lb-action="remove-stale-league" data-lb-code="${escapeStatsHtml(scope)}">${escapeStatsHtml(_t('lb_remove_league_btn', 'Remove League', 'Quitar Liga', null, lang))}</button>`
-            : `<button type="button" class="fa-lb-retry-btn" data-lb-action="retry">${escapeStatsHtml(_t('lb_retry_btn', 'Retry', 'Reintentar', null, lang))}</button>`;
+        const actionBtn = _renderErrorActionButtonHtml(errObj, scope, isPrivate, lang);
         bodyEl.innerHTML = `<div class="fa-lb-modal-empty"><p class="fa-lb-status-text fa-lb-status-text--error">${escapeStatsHtml(_formatErrorMessage(errObj, lang, isPrivate ? 'load_private_standings' : 'load_global_standings'))}</p>${actionBtn}</div>`;
       } else if (isH2H) {
         const allRivals = Array.isArray(snapshot?.headToHead) ? snapshot.headToHead : [];
@@ -14448,22 +14632,7 @@
             )
           : allRivals;
         if (allRivals.length === 0) {
-          const emptyH2H = snapshot?.me
-            ? _t(
-                'lb_h2h_empty',
-                'No shared puzzles with league members yet. Play today’s games to start rivalries!',
-                'Aún no hay retos compartidos con miembros de la liga. ¡Juega hoy para empezar rivalidades!',
-                null,
-                lang
-              )
-            : _t(
-                'lb_h2h_no_me',
-                'Set a nickname and play a daily game to track your Head-to-Head rivalries.',
-                'Elige un apodo y juega un reto diario para seguir tus duelos cara a cara.',
-                null,
-                lang
-              );
-          bodyEl.innerHTML = `<div class="fa-lb-modal-empty"><p class="fa-lb-status-text">${escapeStatsHtml(emptyH2H)}</p></div>`;
+          bodyEl.innerHTML = `<div class="fa-lb-modal-empty"><p class="fa-lb-status-text">${escapeStatsHtml(_getEmptyH2HMessage(Boolean(snapshot?.me), lang))}</p></div>`;
         } else if (filteredRivals.length === 0) {
           bodyEl.innerHTML = `<div class="fa-lb-modal-empty"><p class="fa-lb-status-text">${escapeStatsHtml(_t('lb_search_no_results', 'No players match your search.', 'Ningún jugador coincide con tu búsqueda.', null, lang))}</p></div>`;
         } else {
@@ -14481,47 +14650,14 @@
           : allEntries;
 
         if (allEntries.length === 0) {
-          const emptyMsg = isPrivate
-            ? _t(
-                'lb_empty_private',
-                'No members in this league yet. Share your invite code to compete!',
-                'Aún no hay miembros en esta liga. ¡Comparte tu código para competir!',
-                null,
-                lang
-              )
-            : isAllTime
-              ? _t(
-                  'lb_empty_all_time',
-                  'No all-time scores posted yet. Be the first on the board!',
-                  'Aún no hay puntuaciones históricas. ¡Sé el primero en subir!',
-                  null,
-                  lang,
-                  'Ainda não há pontuações no ranking geral. Seja o primeiro!'
-                )
-              : isWeekly
-                ? _t(
-                    'lb_empty_weekly',
-                    'No weekly scores posted yet. Be the first on the board!',
-                    'Aún no hay puntuaciones esta semana. ¡Sé el primero!',
-                    null,
-                    lang
-                  )
-                : _t(
-                    'lb_empty_daily',
-                    'No scores posted yet today. Be the first on the board!',
-                    'Aún no hay puntuaciones hoy. ¡Sé el primero en subir!',
-                    null,
-                    lang
-                  );
-          bodyEl.innerHTML = `<div class="fa-lb-modal-empty"><p class="fa-lb-status-text">${escapeStatsHtml(emptyMsg)}</p></div>`;
+          bodyEl.innerHTML = `<div class="fa-lb-modal-empty"><p class="fa-lb-status-text">${escapeStatsHtml(_getEmptyStandingsMessage(isPrivate, period, lang))}</p></div>`;
         } else if (filtered.length === 0) {
           bodyEl.innerHTML = `<div class="fa-lb-modal-empty"><p class="fa-lb-status-text">${escapeStatsHtml(_t('lb_search_no_results', 'No players match your search.', 'Ningún jugador coincide con tu búsqueda.', null, lang))}</p></div>`;
         } else {
-          const colRank = _t('lb_col_rank', 'RANK', 'POS', null, lang);
-          const colPlayer = _t('lb_col_player', 'PLAYER', 'JUGADOR', null, lang);
-          const colGames = _t('lb_col_games', 'GAMES', 'JUEGOS', null, lang);
-          const colPoints = _t('lb_col_points', 'POINTS', 'PUNTOS', null, lang);
-          bodyEl.innerHTML = `<div class="fa-lb-table-scroll"><table class="fa-lb-table" aria-labelledby="fa-lb-modal-heading"><thead><tr><th scope="col" class="fa-lb-th fa-lb-th--rank">${escapeStatsHtml(colRank)}</th><th scope="col" class="fa-lb-th">${escapeStatsHtml(colPlayer)}</th><th scope="col" class="fa-lb-th fa-lb-th--right">${escapeStatsHtml(colGames)}</th><th scope="col" class="fa-lb-th fa-lb-th--right">${escapeStatsHtml(colPoints)}</th></tr></thead><tbody>${_renderTableRowsHtml(filtered, maxGames, lang)}</tbody></table></div>`;
+          bodyEl.innerHTML = _renderStandingsTableHtml(filtered, maxGames, lang, {
+            labelledBy: 'fa-lb-modal-heading',
+            scrollWrap: true,
+          });
         }
       }
     }
@@ -14533,23 +14669,15 @@
         _setHidden(footerEl, false);
         if (snapshot?.me) {
           const me = snapshot.me;
-          const youLabel = _t(
-            'lb_you_named',
-            'You ({name})',
-            'Tú ({name})',
-            { name: me.nickname },
-            lang
-          );
-          const gamesLabel = _formatGamesLabel(me.gamesCompleted, maxGames, lang);
-          const ptsLabel = _t(
-            'lb_pts_unit',
-            '{pts} pts',
-            '{pts} pts',
-            { pts: _fmtNum(me.totalPoints, lang) },
-            lang
-          );
           footerEl.innerHTML =
-            `<div class="fa-lb-personal-info"><span class="fa-lb-personal-rank">#${me.rank}</span><span class="fa-lb-personal-name">${escapeStatsHtml(youLabel)}</span><span class="fa-lb-personal-games">${escapeStatsHtml(gamesLabel)}</span><span class="fa-lb-personal-points">${escapeStatsHtml(ptsLabel)}</span></div>` +
+            `<div class="fa-lb-personal-info">${_renderPersonalStatsSpansHtml({
+              rankText: `#${me.rank}`,
+              name: me.nickname,
+              gamesCompleted: me.gamesCompleted,
+              maxGames,
+              totalPoints: me.totalPoints,
+              lang,
+            })}</div>` +
             _renderShareControlsHtml(snapshot, lang, 'lb_modal', { includeInvite: !isPrivate });
         } else {
           const inviteHint = _t(
@@ -15015,153 +15143,22 @@
     const savedNick = getDailyLeaderboardNickname();
 
     if (savedNick) {
-      const today = opts.utcDate || todayStr();
-      const pendingPayload = {
-        utcDate: today,
-        nickname: savedNick,
-        gameId: opts.gameId,
-        score: opts.score,
-        maxScore: opts.maxScore,
-        won: opts.won,
-      };
-      const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
-      const runSync = () => {
-        const onlineNow = typeof navigator === 'undefined' || navigator.onLine !== false;
-        const seq = (container._faLbSyncSeq = (container._faLbSyncSeq || 0) + 1);
-        if (!onlineNow && !opts.fetchImpl) {
-          enqueuePendingDailyLeaderboardSync({ ...pendingPayload, reason: 'offline' });
-          renderPostGameLeaderboardPendingView(container, savedNick, {
-            state: 'offline',
-            lang,
-            onRetry: runSync,
-          });
-          return Promise.resolve({ status: 'error', code: 'offline', retryable: true });
-        }
-        renderPostGameLeaderboardPendingView(container, savedNick, {
-          state: 'syncing',
-          lang,
-        });
-        return syncOptedInDailyScores({
-          apiUrl: opts.apiUrl,
-          fetchImpl: opts.fetchImpl,
-          lang,
-          utcDate: today,
-          gameId: opts.gameId,
-          score: opts.score,
-          maxScore: opts.maxScore,
-          won: opts.won,
-          entrySource: 'post_game_modal',
-        })
-          .then((res) => {
-            if (container._faLbSyncSeq !== seq) return res;
-            if (res?.status === 'success') {
-              clearPendingDailyLeaderboardSync(today);
-              renderPostGameLeaderboardSyncedView(container, savedNick, lang);
-            } else if (res?.status === 'skipped' && !hasPendingDailyLeaderboardSync(today)) {
-              renderPostGameLeaderboardSyncedView(container, savedNick, lang);
-            } else {
-              const stillOffline =
-                typeof navigator !== 'undefined' && navigator.onLine === false && !opts.fetchImpl;
-              enqueuePendingDailyLeaderboardSync({
-                ...pendingPayload,
-                reason: res?.code || (stillOffline ? 'offline' : 'sync_failed'),
-              });
-              renderPostGameLeaderboardPendingView(container, savedNick, {
-                state: stillOffline ? 'offline' : 'failed',
-                lang,
-                onRetry: runSync,
-              });
-            }
-            return res;
-          })
-          .catch(() => {
-            if (container._faLbSyncSeq !== seq) return;
-            const stillOffline =
-              typeof navigator !== 'undefined' && navigator.onLine === false && !opts.fetchImpl;
-            enqueuePendingDailyLeaderboardSync({
-              ...pendingPayload,
-              reason: stillOffline ? 'offline' : 'network_error',
-            });
-            renderPostGameLeaderboardPendingView(container, savedNick, {
-              state: stillOffline ? 'offline' : 'failed',
-              lang,
-              onRetry: runSync,
-            });
-          });
-      };
-
-      if (opts.isRestore) {
-        if (hasPendingDailyLeaderboardSync(today)) {
-          renderPostGameLeaderboardPendingView(container, savedNick, {
-            state: isOnline ? 'failed' : 'offline',
-            lang,
-            onRetry: runSync,
-          });
-        } else {
-          renderPostGameLeaderboardSyncedView(container, savedNick, lang);
-        }
-      } else if (!isOnline && !opts.fetchImpl) {
-        enqueuePendingDailyLeaderboardSync({ ...pendingPayload, reason: 'offline' });
-        renderPostGameLeaderboardPendingView(container, savedNick, {
-          state: 'offline',
-          lang,
-          onRetry: runSync,
-        });
-      } else {
-        return runSync();
-      }
-      return;
+      return runPostGameLeaderboardOptedInSync(container, savedNick, {
+        ...opts,
+        lang,
+        allowOfflineFetch: Boolean(opts.fetchImpl),
+        syncScores: (syncPayload) =>
+          syncOptedInDailyScores({
+            ...syncPayload,
+            apiUrl: opts.apiUrl,
+            fetchImpl: opts.fetchImpl,
+          }),
+      });
     }
 
-    const { form, input, btn, fb, feedbackId } = renderPostGameLeaderboardFormView(container, lang);
-
-    input?.addEventListener('input', () => {
-      setFieldInvalid(input, feedbackId, false);
-    });
-
-    form?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const clean = sanitizeLeaderboardNickname(input?.value || '');
-      if (clean.length < 2) {
-        trackEvent('daily_leaderboard_error', {
-          entry_source: 'post_game_modal',
-          surface: 'post_game_modal',
-          method: 'manual_submit',
-          reason: 'invalid_nickname',
-          locale: lang,
-        });
-        if (fb) {
-          fb.textContent = _t(
-            'lb_nickname_invalid',
-            'Enter a nickname (2–16 characters).',
-            'Introduce un apodo (2–16 caracteres).',
-            null,
-            lang
-          );
-          fb.classList.remove('hidden', 'is-ok');
-          fb.classList.add('is-error');
-        }
-        setFieldInvalid(input, feedbackId, true);
-        input?.focus?.();
-        return;
-      }
-
-      setFieldInvalid(input, feedbackId, false);
-      const origBtnText = btn?.textContent || '';
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = _t('lb_saving', 'Syncing...', 'Sincronizando...', null, lang);
-      }
-      if (fb) fb.classList.add('hidden');
-
-      await _submitPostGameLeaderboardOptIn(container, clean, opts, lang, {
-        btn,
-        fb,
-        input,
-        feedbackId,
-        origBtnText,
-      });
-    });
+    bindPostGameLeaderboardOptInForm(container, lang, (clean, submitUi) =>
+      _submitPostGameLeaderboardOptIn(container, clean, opts, lang, submitUi)
+    );
   }
 
   function _resetDailyLeaderboardStateForTest() {

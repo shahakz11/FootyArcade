@@ -34,15 +34,10 @@ import {
   ICON_ROTATE_RIGHT,
   ICON_WARNING,
   ICON_ARROW_BACK,
-  sanitizeLeaderboardNickname,
   getDailyLeaderboardNickname,
-  hasPendingDailyLeaderboardSync,
-  enqueuePendingDailyLeaderboardSync,
-  clearPendingDailyLeaderboardSync,
   trLeaderboard,
-  renderPostGameLeaderboardPendingView,
-  renderPostGameLeaderboardSyncedView,
-  renderPostGameLeaderboardFormView,
+  runPostGameLeaderboardOptedInSync,
+  bindPostGameLeaderboardOptInForm,
 } from './lazy-utils.js';
 import {
   buildGoogleCalendarUrl,
@@ -3831,152 +3826,15 @@ export function FootyModal(cfg, facade) {
           const savedNick = getDailyLeaderboardNickname();
           if (savedNick) {
             lbEl.classList?.remove?.('hidden');
-            const today = todayStr();
-            const pendingPayload = {
-              utcDate: today,
-              nickname: savedNick,
-              gameId: activeGameId,
-              score: opts.score,
-              maxScore: opts.maxScore,
-              won: Boolean(opts.won || outcome === 'win'),
-            };
-            const runOptedInSync = () => {
-              const onlineNow = typeof navigator === 'undefined' || navigator.onLine !== false;
-              const seq = (lbEl._faLbSyncSeq = (lbEl._faLbSyncSeq || 0) + 1);
-              if (!onlineNow) {
-                enqueuePendingDailyLeaderboardSync({ ...pendingPayload, reason: 'offline' });
-                renderPostGameLeaderboardPendingView(lbEl, savedNick, {
-                  state: 'offline',
-                  lang: lbLang,
-                  onRetry: runOptedInSync,
-                });
-                return;
-              }
-              renderPostGameLeaderboardPendingView(lbEl, savedNick, {
-                state: 'syncing',
-                lang: lbLang,
-              });
-              Promise.resolve(
-                window.FootyUI?.syncOptedInDailyScores?.({
-                  lang: lbLang,
-                  entrySource: 'post_game_modal',
-                  utcDate: today,
-                  gameId: activeGameId,
-                  score: opts.score,
-                  maxScore: opts.maxScore,
-                  won: Boolean(opts.won || outcome === 'win'),
-                })
-              )
-                .then((res) => {
-                  if (lbEl._faLbSyncSeq !== seq) return;
-                  if (res?.status === 'success') {
-                    clearPendingDailyLeaderboardSync(today);
-                    renderPostGameLeaderboardSyncedView(lbEl, savedNick, lbLang);
-                  } else if (res?.status === 'skipped' && !hasPendingDailyLeaderboardSync(today)) {
-                    renderPostGameLeaderboardSyncedView(lbEl, savedNick, lbLang);
-                  } else {
-                    const stillOffline =
-                      typeof navigator !== 'undefined' && navigator.onLine === false;
-                    enqueuePendingDailyLeaderboardSync({
-                      ...pendingPayload,
-                      reason: res?.code || (stillOffline ? 'offline' : 'sync_failed'),
-                    });
-                    renderPostGameLeaderboardPendingView(lbEl, savedNick, {
-                      state: stillOffline ? 'offline' : 'failed',
-                      lang: lbLang,
-                      onRetry: runOptedInSync,
-                    });
-                  }
-                })
-                .catch(() => {
-                  if (lbEl._faLbSyncSeq !== seq) return;
-                  const stillOffline =
-                    typeof navigator !== 'undefined' && navigator.onLine === false;
-                  enqueuePendingDailyLeaderboardSync({
-                    ...pendingPayload,
-                    reason: stillOffline ? 'offline' : 'network_error',
-                  });
-                  renderPostGameLeaderboardPendingView(lbEl, savedNick, {
-                    state: stillOffline ? 'offline' : 'failed',
-                    lang: lbLang,
-                    onRetry: runOptedInSync,
-                  });
-                });
-            };
-
-            if (isRestore) {
-              if (hasPendingDailyLeaderboardSync(today)) {
-                renderPostGameLeaderboardPendingView(lbEl, savedNick, {
-                  state: isOnline ? 'failed' : 'offline',
-                  lang: lbLang,
-                  onRetry: runOptedInSync,
-                });
-              } else {
-                renderPostGameLeaderboardSyncedView(lbEl, savedNick, lbLang);
-              }
-            } else if (!isOnline) {
-              enqueuePendingDailyLeaderboardSync({ ...pendingPayload, reason: 'offline' });
-              renderPostGameLeaderboardPendingView(lbEl, savedNick, {
-                state: 'offline',
-                lang: lbLang,
-                onRetry: runOptedInSync,
-              });
-            } else {
-              runOptedInSync();
-            }
+            runPostGameLeaderboardOptedInSync(lbEl, savedNick, {
+              ...lbOpts,
+              allowOfflineFetch: false,
+              syncScores: (syncPayload) => window.FootyUI?.syncOptedInDailyScores?.(syncPayload),
+            });
           } else if (isOnline) {
             lbEl.classList?.remove?.('hidden');
-            const { form, input, btn, fb, feedbackId } = renderPostGameLeaderboardFormView(
-              lbEl,
-              lbLang
-            );
-            input?.addEventListener('input', () => {
-              setFieldInvalid(input, feedbackId, false);
-            });
-            let submitting = false;
-            form?.addEventListener('submit', (e) => {
-              e.preventDefault();
-              if (submitting) return;
-              const clean = sanitizeLeaderboardNickname(input?.value || '');
-              if (clean.length < 2) {
-                trackEvent('daily_leaderboard_error', {
-                  entry_source: 'post_game_modal',
-                  surface: 'post_game_modal',
-                  method: 'manual_submit',
-                  reason: 'invalid_nickname',
-                  locale: lbLang,
-                });
-                if (fb) {
-                  fb.textContent = trLeaderboard(
-                    'lb_nickname_invalid',
-                    'Enter a nickname (2–16 characters).',
-                    'Introduce un apodo (2–16 caracteres).',
-                    null,
-                    lbLang
-                  );
-                  fb.classList.remove('hidden', 'is-ok');
-                  fb.classList.add('is-error');
-                }
-                setFieldInvalid(input, feedbackId, true);
-                input?.focus?.();
-                return;
-              }
-
-              setFieldInvalid(input, feedbackId, false);
-              submitting = true;
-              const origBtnText = btn?.textContent || '';
-              if (btn) {
-                btn.disabled = true;
-                btn.textContent = trLeaderboard(
-                  'lb_saving',
-                  'Syncing...',
-                  'Sincronizando...',
-                  null,
-                  lbLang
-                );
-              }
-              if (fb) fb.classList.add('hidden');
-
+            bindPostGameLeaderboardOptInForm(lbEl, lbLang, (clean, submitUi) => {
+              const { btn, fb, input, feedbackId, origBtnText } = submitUi;
               const showLoadFailure = () => {
                 trackEvent('daily_leaderboard_error', {
                   entry_source: 'post_game_modal',
@@ -4004,20 +3862,17 @@ export function FootyModal(cfg, facade) {
                 setFieldInvalid(input, feedbackId, true);
               };
 
-              Promise.resolve(
+              return Promise.resolve(
                 window.FootyUI?.renderPostGameLeaderboardCard?.(lbEl, {
                   ...lbOpts,
                   submitNickname: clean,
-                  _submitUi: { btn, fb, input, feedbackId, origBtnText },
+                  _submitUi: submitUi,
                 })
               )
                 .then((res) => {
                   if (res === undefined) showLoadFailure();
                 })
-                .catch(showLoadFailure)
-                .finally(() => {
-                  submitting = false;
-                });
+                .catch(showLoadFailure);
             });
           } else {
             lbEl.classList?.add?.('hidden');
