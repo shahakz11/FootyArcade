@@ -306,6 +306,7 @@
       lb_h2h_loss: 'Loss',
       lb_h2h_no_me:
         'Save a nickname and complete a puzzle to track Head-to-Head records against your league.',
+      lb_h2h_region_aria: 'Head-to-head rivalries',
       lb_h2h_rematch_btn: 'Rematch {name}',
       lb_h2h_summary: 'Your 7-Day Rivalry Record: {w}W - {d}D - {l}L across {games} shared puzzles',
       lb_h2h_win: 'Win',
@@ -1472,6 +1473,7 @@
       lb_h2h_games_one: '1 juego',
       lb_h2h_loss: 'Derrota',
       lb_h2h_no_me: 'Guarda tu apodo y completa un reto para seguir tu historial cara a cara.',
+      lb_h2h_region_aria: 'Duelos cara a cara',
       lb_h2h_rematch_btn: 'Revancha vs {name}',
       lb_h2h_summary: 'Tu historial en 7 días: {w}V - {d}E - {l}D en {games} retos compartidos',
       lb_h2h_win: 'Victoria',
@@ -2654,6 +2656,7 @@
       lb_h2h_loss: 'Derrota',
       lb_h2h_no_me:
         'Salve um apelido e conclua um desafio para acompanhar seus confrontos diretos na liga.',
+      lb_h2h_region_aria: 'Confrontos diretos',
       lb_h2h_rematch_btn: 'Revanche vs {name}',
       lb_h2h_summary: 'Seu histórico de 7 dias: {w}V - {d}E - {l}D em {games} jogos em comum',
       lb_h2h_win: 'Vitória',
