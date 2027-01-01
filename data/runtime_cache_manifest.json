@@ -59,8 +59,8 @@
     "games/footy-i18n-modals.en.min.js": "4bcece89948d0c29",
     "games/footy-i18n-modals.es.min.js": "cca9ed856b581d2e",
     "games/footy-i18n-modals.pt.min.js": "71035af619ad16b7",
-    "games/footy-lobby.min.js": "f5976be86aa707bc",
-    "games/footy-permalink.min.js": "c5620967f9536183",
+    "games/footy-lobby.min.js": "db3f6c3852a7827c",
+    "games/footy-permalink.min.js": "589a021bb36b701c",
     "games/footy-league-mode.min.js": "666917a3e99e6546",
     "games/footy-league-hub.min.js": "09890419b63612cf",
     "games/footy-engine-kit.min.js": "feb73eeaeba68cf3",
@@ -82,5 +82,5 @@
     "games/engines/top_transfers.min.js": "4686d5e21c11f5aa",
     "games/engines/transfer_destination.min.js": "31701fd5b0899249"
   },
-  "runtimeFingerprint": "e3ecf887949f53d4"
+  "runtimeFingerprint": "5809b19f735e3fec"
 }
