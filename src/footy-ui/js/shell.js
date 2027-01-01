@@ -47,8 +47,19 @@ const loadStats = _once(() => import('./stats.js'));
 const loadSettings = _once(() => import('./settings.js'));
 const loadPwa = _once(() => import('./pwa.js'));
 const loadLeaderboard = _once(() => import('./leaderboard.js'));
+const loadShortcuts = _once(() => import('./shortcuts.js'));
 const loadDelegatedAnalytics = _once(() => import('./delegated-analytics.js'));
 const ensureStreakRiskBannerCss = _once(() => import('../css/streak-risk-banner.css'));
+const FootyShortcuts = new Proxy(
+  { isModalOpen: () => false },
+  {
+    get: (t, k) =>
+      t[k] ??
+      (k !== 'then'
+        ? (...a) => _withI18n(loadShortcuts()).then((m) => m.FootyShortcuts[k](...a), _noop)
+        : undefined),
+  }
+);
 
 const mountSettingsTrigger = () =>
   _mountSettingsTrigger((b) => _open(loadSettings, (m) => m.openSettingsModal(b)));
@@ -59,6 +70,7 @@ bootstrapFootyRuntime(
   {
     FootyStorage,
     FootyDailyProgress,
+    FootyShortcuts,
     initDisplaySettings: mountSettingsTrigger,
     ensureStreakRiskBannerCss,
   },
@@ -106,21 +118,11 @@ bootstrapFootyRuntime(
             `#${fb},[data-action="open-feedback"],#${lbId},[data-action="${a1}"],[data-action="${a2}"]`
           );
         if (!el) return;
-        const { id, dataset: ds } = el,
-          ga = (k) => el.getAttribute?.(k),
-          a = ga('data-action'),
-          tr = a === a2,
-          lb = id === lbId;
-        if (lb || a === a1 || tr) {
+        const { id } = el,
+          a = el.getAttribute?.('data-action');
+        if (id === lbId || a === a1 || a === a2) {
           e.preventDefault?.();
-          const view = tr ? 'trophies' : ds?.view;
-          return _openLobbyStats(el, {
-            ...(view && { view }),
-            entrySource:
-              ds?.entrySource ||
-              ga('data-entry-source') ||
-              (tr ? 'trophy_shelf_trigger' : `lobby_stats_${lb ? 'btn' : 'trigger'}`),
-          });
+          return _open(loadStats, (m) => m.openLobbyStatsTrigger(el));
         }
         if (id !== fb) e.preventDefault?.();
         _open(loadFeedback, (m) => m.openFeedback(el));
@@ -140,6 +142,7 @@ bootstrapFootyRuntime(
   () => {
     if (getActiveGameMetadata()?.gameId === 'lobby') {
       _mountStatsTrigger('lobby', _openLobbyStats);
+      bootLazyModules([[_i18n(loadShortcuts), (m) => m.FootyShortcuts.init()]]);
     }
     mountSettingsTrigger();
     autoInitSuggestions();

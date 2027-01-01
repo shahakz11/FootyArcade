@@ -22,7 +22,6 @@ const FOOTY_UI_JS_MODULES = [
   'gas-client.js',
   'lazy-utils.js',
   'normalization.js',
-  'board-player.js',
   'registry.js',
   'catalog.js',
   'accessibility.js',
@@ -104,6 +103,7 @@ const FOOTY_SHELL_JS_MODULES = [
   'reminders.js',
   'backup.js',
   'settings.js',
+  'shortcuts.js',
   'runtime-bootstrap.js',
   'shell-compat.js',
 ];
@@ -2901,6 +2901,7 @@ const OFFLINE_ESSENTIAL_CHUNK_PREFIXES = [
   'settings',
   'share',
   'shell-i18n',
+  'shortcuts',
   'stats',
   'var',
 ];

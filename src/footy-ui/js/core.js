@@ -105,6 +105,8 @@ export const normalizeLocale = (l) => {
   return isSupportedLocale(c) ? c : 'en';
 };
 
+const _readLang = (s) => s.getItem('playmaker_lang') || s.getItem('footy_lang');
+
 export const getLocale = (l) => {
   if (l != null && l !== '') return normalizeLocale(l);
   const g = _nl(_i18n()?.getLang?.());
@@ -115,7 +117,7 @@ export const getLocale = (l) => {
     g;
   if (!isSupportedLocale(p)) {
     try {
-      p = _nl(localStorage.getItem('playmaker_lang') || localStorage.getItem('footy_lang'));
+      p = _nl(_readLang(localStorage));
     } catch {}
   }
   return isSupportedLocale(p) ? p : 'en';
@@ -127,12 +129,7 @@ export const detectPreferredLocale = (
   st = typeof localStorage < 'u' && localStorage
 ) => {
   try {
-    if (
-      !st?.getItem ||
-      ['playmaker_lang', 'footy_lang', 'playmaker_locale_prompt_dismissed'].some((k) =>
-        st.getItem(k)
-      )
-    )
+    if (!st?.getItem || _readLang(st) || st.getItem('playmaker_locale_prompt_dismissed'))
       return null;
   } catch {
     return null;

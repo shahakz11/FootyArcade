@@ -186,6 +186,8 @@
     return isSupportedLocale(c) ? c : 'en';
   };
 
+  const _readLang = (s) => s.getItem('playmaker_lang') || s.getItem('footy_lang');
+
   const getLocale = (l) => {
     if (l != null && l !== '') return normalizeLocale(l);
     const g = _nl(_i18n()?.getLang?.());
@@ -196,7 +198,7 @@
       g;
     if (!isSupportedLocale(p)) {
       try {
-        p = _nl(localStorage.getItem('playmaker_lang') || localStorage.getItem('footy_lang'));
+        p = _nl(_readLang(localStorage));
       } catch {}
     }
     return isSupportedLocale(p) ? p : 'en';
@@ -208,12 +210,7 @@
     st = typeof localStorage < 'u' && localStorage
   ) => {
     try {
-      if (
-        !st?.getItem ||
-        ['playmaker_lang', 'footy_lang', 'playmaker_locale_prompt_dismissed'].some((k) =>
-          st.getItem(k)
-        )
-      )
+      if (!st?.getItem || _readLang(st) || st.getItem('playmaker_locale_prompt_dismissed'))
         return null;
     } catch {
       return null;
@@ -2828,6 +2825,73 @@
 
   const isPlayerMatch = (g, t) => _matchEntity(g, t, 1);
 
+  async function resolveBoardAwarePlayer({
+    rawGuess,
+    selected,
+    targets,
+    secondaryTargets,
+    pools,
+    fallback,
+  } = {}) {
+    if (selected) return selected;
+    const raw = typeof rawGuess === 'string' ? rawGuess.trim() : '';
+    const normRaw = raw && normalizeStr(raw);
+    const runFb = () => (typeof fallback === 'function' ? fallback() : null);
+    if (!normRaw) return runFb();
+
+    const cat = globalThis.FootyUI?.FootyCatalog?.getLoadedItems?.('players');
+    const poolList = [
+      ...(Array.isArray(pools) ? pools : pools ? [pools] : []),
+      ...(Array.isArray(cat) && cat.length ? [cat] : []),
+    ].filter(Boolean);
+
+    const findByPids = (pids, check) => {
+      for (const pool of poolList) {
+        if (pool instanceof Map) {
+          for (const pid of pids) {
+            const rec = pool.get(pid);
+            if (rec && (!check || check(rec))) return rec;
+          }
+        } else if (Array.isArray(pool)) {
+          for (const p of pool) {
+            const pid = p && _extractId(p, 'player_id');
+            if (pid !== null && pids.has(pid) && (!check || check(p))) return p;
+          }
+        }
+      }
+      return null;
+    };
+    const withName = (rec, fbName = '') =>
+      rec.Name ? rec : { ...rec, Name: _strOf(rec, 1) || fbName };
+
+    const matchList = (list) => {
+      if (!Array.isArray(list) || !list.length) return null;
+      const pids = new Set();
+      for (const t of list) {
+        if (!t) continue;
+        const pid = _extractId(t, 'player_id');
+        if (pid !== null) pids.add(pid);
+        const tName = _strOf(t, 1);
+        if ((tName && normalizeStr(tName) === normRaw) || isPlayerMatch(raw, t)) {
+          const hyd = pid !== null && findByPids(new Set([pid]));
+          if (hyd) return withName(hyd, tName);
+          if (typeof t === 'object') {
+            return {
+              ...t,
+              Name: tName,
+              ...(pid !== null && t.player_id == null ? { player_id: t.id ?? pid } : null),
+            };
+          }
+          return tName ? { Name: tName } : null;
+        }
+      }
+      const hit = pids.size && findByPids(pids, (rec) => isPlayerMatch(raw, rec));
+      return hit ? withName(hit) : null;
+    };
+
+    return matchList(targets) || matchList(secondaryTargets) || runFb();
+  }
+
   function dedupePlayers(rawPlayers) {
     if (!Array.isArray(rawPlayers)) return [];
     const map = new Map();
@@ -2858,83 +2922,6 @@
       );
     }
     return [...map.values()];
-  }
-
-  // ── Module: src/footy-ui/js/board-player.js ──
-  // Lazy-loaded async board-aware player resolver (used on typed guess submission)
-  async function resolveBoardAwarePlayer({
-    rawGuess,
-    selected,
-    targets,
-    secondaryTargets,
-    pools,
-    fallback,
-  } = {}) {
-    if (selected) return selected;
-    const _extractPid = (v) => {
-      if (!v || typeof v !== 'object') return null;
-      const raw = v.player_id ?? v.id;
-      return raw === null || raw === undefined || raw === '' ? null : String(raw);
-    };
-    const _bpStr = (v) =>
-      typeof v === 'object' ? v.Name || v.name || v.player_name || '' : String(v);
-    const ui = (typeof window < 'u' && window.FootyUI) || globalThis.FootyUI;
-    const raw = typeof rawGuess === 'string' ? rawGuess.trim() : '';
-    const normRaw = raw && ui.normalizeStr(raw);
-    const runFb = () => (typeof fallback === 'function' ? fallback() : null);
-    if (!normRaw) return runFb();
-
-    const cat = ui?.FootyCatalog?.getLoadedItems?.('players');
-    const poolList = [
-      ...(Array.isArray(pools) ? pools : pools ? [pools] : []),
-      ...(Array.isArray(cat) && cat.length ? [cat] : []),
-    ].filter(Boolean);
-
-    const findByPids = (pids, check) => {
-      for (const pool of poolList) {
-        if (pool instanceof Map) {
-          for (const pid of pids) {
-            const rec = pool.get(pid);
-            if (rec && (!check || check(rec))) return rec;
-          }
-        } else if (Array.isArray(pool)) {
-          for (const p of pool) {
-            const pid = p && _extractPid(p);
-            if (pid !== null && pids.has(pid) && (!check || check(p))) return p;
-          }
-        }
-      }
-      return null;
-    };
-    const withName = (rec, fbName = '') =>
-      rec.Name ? rec : { ...rec, Name: _bpStr(rec) || fbName };
-
-    const matchList = (list) => {
-      if (!Array.isArray(list) || !list.length) return null;
-      const pids = new Set();
-      for (const t of list) {
-        if (!t) continue;
-        const pid = _extractPid(t);
-        if (pid !== null) pids.add(pid);
-        const tName = _bpStr(t);
-        if ((tName && ui.normalizeStr(tName) === normRaw) || ui.isPlayerMatch(raw, t)) {
-          const hyd = pid !== null && findByPids(new Set([pid]));
-          if (hyd) return withName(hyd, tName);
-          if (typeof t === 'object') {
-            return {
-              ...t,
-              Name: tName,
-              ...(pid !== null && t.player_id == null ? { player_id: t.id ?? pid } : null),
-            };
-          }
-          return tName ? { Name: tName } : null;
-        }
-      }
-      const hit = pids.size && findByPids(pids, (rec) => ui.isPlayerMatch(raw, rec));
-      return hit ? withName(hit) : null;
-    };
-
-    return matchList(targets) || matchList(secondaryTargets) || runFb();
   }
 
   // ── Module: src/footy-ui/js/registry.js ──
@@ -13709,6 +13696,8 @@
     _initHowToPlay({ open: true, triggerEl, source });
   }
 
+  if (runtimeState._onbReg) Object.assign(runtimeState._onbReg, ONBOARDING_REGISTRY);
+
   // ── Module: src/footy-ui/js/locale-prompt.js ──
   // Lazy browser-locale switch banner (loaded only on first-visit locale mismatch)
 
@@ -14402,6 +14391,11 @@
         currentGame: isLiveDailyGameRoute() ? null : excludedGame,
       })
     );
+  }
+
+  function bootDailyProgressUi() {
+    initGameSuggestions();
+    initDailyRolloverBanner();
   }
 
   runtimeState._initRolloverBanner = initDailyRolloverBanner;
@@ -21485,6 +21479,26 @@
         ...(entrySource ? { entry_source: entrySource } : {}),
       });
     }
+  }
+
+  function openLobbyStatsTrigger(el, opts) {
+    const ds = el?.dataset;
+    const action = el?.getAttribute?.('data-action');
+    const isTrophy = action === 'open-trophy-shelf';
+    const view = isTrophy ? 'trophies' : ds?.view;
+    return openStatsModal('lobby', el, {
+      ...ds,
+      ...(view && { view }),
+      entrySource:
+        ds?.entrySource ||
+        el?.getAttribute?.('data-entry-source') ||
+        (isTrophy
+          ? 'trophy_shelf_trigger'
+          : el?.id === 'lobby-stats-btn'
+            ? 'lobby_stats_btn'
+            : 'lobby_stats_trigger'),
+      ...opts,
+    });
   }
 
   function openStatsModal(explicitGameId, triggerEl, opts) {
@@ -29659,6 +29673,13 @@
       );
     }
     return existing || null;
+  }
+
+  async function bootChallenges(mod) {
+    await initChallenge();
+    await initOpenChallenge();
+    runtimeState.refreshModalChallengeCards?.(mod);
+    return mod;
   }
 
   // ── Module: src/footy-ui/js/scorecard-image.js ──
@@ -38003,35 +38024,9 @@
           resolvedPuzzleNum > 0
             ? ` ${faIconSvg(ICON_LINK, 13, 'inline-block align-middle opacity-75')}`
             : '';
-        const pngBadgeLabel = _mPick(lang, 'PNG CARD', 'TARJETA PNG', 'CARTÃO PNG');
-        const pngReadyLabel = _mPick(lang, 'READY', 'LISTA', 'PRONTO');
-        const pngOpenAria = uiT(
-          'png_preview_open_aria',
-          _mPick(
-            lang,
-            'PNG Card Ready: Open scorecard preview',
-            'Tarjeta PNG Lista: Abrir vista previa',
-            'Cartão PNG Pronto: Abrir pré-visualização'
-          )
-        );
-        const emojiShareAria = _mPick(
-          lang,
-          'Share emoji result',
-          'Compartir resultado con emojis',
-          'Compartilhar resultado com emojis'
-        );
-        const scoreBadge =
-          opts.score !== undefined && opts.maxScore !== undefined
-            ? `${opts.score}/${opts.maxScore}`
-            : 'PNG';
-        emojiPreviewEl.innerHTML = `<div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-1.5 flex items-center justify-center gap-1"><span>${cardLabel}</span>${linkGlyph}</div><div class="fa-emoji-preview-body"><button type="button" class="fa-emoji-preview-share" aria-label="${escapeStatsHtml(emojiShareAria)}"><span class="whitespace-pre-line font-medium" aria-hidden="true">${emojiGrid}</span></button><button type="button" class="fa-png-ready-badge" aria-label="${escapeStatsHtml(pngOpenAria)}"><span class="fa-png-mini-card" aria-hidden="true"><span class="fa-png-mini-bar"></span><span class="fa-png-mini-score" data-score="${escapeStatsHtml(scoreBadge)}"></span><span class="fa-png-mini-line"></span></span><span class="fa-png-ready-text"><span class="fa-png-ready-title">${escapeStatsHtml(pngBadgeLabel)}</span> <span class="fa-png-ready-sub">${escapeStatsHtml(pngReadyLabel)}</span></span></button></div>`;
+        emojiPreviewEl.innerHTML = `<div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-1.5 flex items-center justify-center gap-1"><span>${cardLabel}</span>${linkGlyph}</div><div class="fa-emoji-preview-body"><span class="fa-emoji-preview-grid whitespace-pre-line font-medium">${emojiGrid}</span></div>`;
         emojiPreviewEl.onclick = null;
         emojiPreviewEl.removeAttribute?.('title');
-        const emojiShareBtn = emojiPreviewEl.querySelector?.('.fa-emoji-preview-share');
-        if (emojiShareBtn) {
-          emojiShareBtn.onclick = () =>
-            window.FootyUI?.share?.({ ...opts, shareSurface: 'result_modal_emoji_preview' });
-        }
       }
 
       // Hide any stale inline PNG preview sheet on modal show
@@ -38041,7 +38036,7 @@
       pngPreviewOpenedAt = 0;
       pngPreviewEntrySource = '';
 
-      // Share Action Row: 2x2 grid (SHARE | COPY / WHATSAPP | POST ON X) + full-width IMAGE preview button
+      // Share Action Row: full-width primary SHARE CTA on row 1 + compact 4-button secondary row (COPY | IMAGE | WHATSAPP | X) on row 2
       const shareBtn = $id('modal-share-btn');
       let copyBtn = $id('modal-copy-btn');
       let waBtn = $id('modal-whatsapp-btn');
@@ -38053,10 +38048,7 @@
         const shareLabel = uiT('share', 'SHARE').toUpperCase();
         const imageLabel = uiT('img_btn', 'IMAGE').toUpperCase();
         const copyLabel = uiT('copy_btn', 'COPY');
-        const xLabel = uiT(
-          'x_btn',
-          _mPick(lang, 'POST ON X', 'PUBLICAR EN X', 'PUBLICAR NO X')
-        ).toUpperCase();
+        const xLabel = uiT('x_btn', _mPick(lang, 'X', 'X', 'X')).toUpperCase();
         const imageIconPath = 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3';
         const xIconSvg =
           '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>';
@@ -38121,9 +38113,9 @@
         xBtn.removeAttribute?.('aria-label');
 
         // Keep DOM / keyboard focus order aligned with 2-row visual grid:
-        // Row 1: SHARE | IMAGE — Row 2: COPY | WHATSAPP | POST ON X
+        // Row 1: SHARE (full-width) — Row 2: COPY | IMAGE | WHATSAPP | X
         if (shareActionRow.appendChild) {
-          [shareBtn, imageBtn, copyBtn, waBtn, xBtn].forEach((btn) => {
+          [shareBtn, copyBtn, imageBtn, waBtn, xBtn].forEach((btn) => {
             if (btn && btn.parentElement === shareActionRow) {
               shareActionRow.appendChild(btn);
             }
@@ -39240,11 +39232,7 @@
               ? openOpts.entrySource || ''
               : '';
         const resolvedEntrySource =
-          explicitEntrySource ||
-          (refresh && pngPreviewEntrySource) ||
-          (triggerEl === pngReadyBadgeBtn
-            ? 'result_modal_png_ready_badge'
-            : 'result_modal_image_btn');
+          explicitEntrySource || (refresh && pngPreviewEntrySource) || 'result_modal_image_btn';
         if (!modalCard || typeof document.createElement !== 'function') {
           window.FootyUI?.shareImage?.({
             ...opts,
@@ -39456,14 +39444,6 @@
             window.FootyUI?.toast?.(errLabel, 'error');
           });
       };
-
-      const pngReadyBadgeBtn = emojiPreviewEl?.querySelector?.('.fa-png-ready-badge');
-      if (pngReadyBadgeBtn) {
-        pngReadyBadgeBtn.onclick = (e) => {
-          e?.preventDefault?.();
-          openPngPreviewSheet(pngReadyBadgeBtn, 'result_modal_png_ready_badge');
-        };
-      }
 
       runtimeState._preloadShare?.();
       bindShare(waBtn, () =>
@@ -41166,14 +41146,34 @@
         rows.push({ label, keys: display });
       }
 
-      const coreRows = [
-        { label: uiT('shortcuts_action_focus_input', 'Focus guess input'), keys: ['/'] },
-        { label: uiT('shortcuts_action_hint', 'Reveal hint'), keys: ['H'] },
-        { label: uiT('shortcuts_action_stats', 'Open statistics'), keys: ['S'] },
-        { label: uiT('shortcuts_action_toggle_help', 'Toggle shortcuts guide'), keys: ['?'] },
-        { label: uiT('shortcuts_action_submit', 'Submit autocomplete pick'), keys: ['Enter'] },
-        { label: uiT('shortcuts_action_close', 'Close modal or list'), keys: ['Esc'] },
-      ];
+      const hasGuessInput = Boolean($id('guess-input'));
+      const hasHint = typeof modeHintHandler === 'function' || Boolean($id('hint-btn'));
+      const hasStats = Boolean($id('stats-btn') || $id('lobby-stats-btn'));
+
+      const coreRows = [];
+      if (hasGuessInput) {
+        coreRows.push({
+          label: uiT('shortcuts_action_focus_input', 'Focus guess input'),
+          keys: ['/'],
+        });
+      }
+      if (hasHint) {
+        coreRows.push({ label: uiT('shortcuts_action_hint', 'Reveal hint'), keys: ['H'] });
+      }
+      if (hasStats) {
+        coreRows.push({ label: uiT('shortcuts_action_stats', 'Open statistics'), keys: ['S'] });
+      }
+      coreRows.push({
+        label: uiT('shortcuts_action_toggle_help', 'Toggle shortcuts guide'),
+        keys: ['?'],
+      });
+      if (hasGuessInput) {
+        coreRows.push({
+          label: uiT('shortcuts_action_submit', 'Submit autocomplete pick'),
+          keys: ['Enter'],
+        });
+      }
+      coreRows.push({ label: uiT('shortcuts_action_close', 'Close modal or list'), keys: ['Esc'] });
       for (const row of coreRows) rows.push(row);
 
       const rowsHtml = rows

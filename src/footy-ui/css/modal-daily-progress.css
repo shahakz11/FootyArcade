@@ -951,149 +951,22 @@
 .fa-emoji-preview-body {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.fa-emoji-preview-share {
-  appearance: none;
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 44px;
-  margin: 0;
-  padding: 0.3rem 0.5rem;
-  border: 1px solid transparent;
-  border-radius: 0.55rem;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
-  line-height: inherit;
-  text-align: center;
-  overflow-wrap: break-word;
-  display: inline-flex;
-  align-items: center;
   justify-content: center;
-  cursor: pointer;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    transform 0.12s ease;
+  text-align: center;
 }
 
-.fa-emoji-preview-share:hover {
-  background: var(--fa-surface-subtle-hover-bg);
-  border-color: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.45);
-}
-
-.fa-emoji-preview-share:active {
-  transform: scale(0.98);
-}
-
-.fa-emoji-preview-share:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
-  outline-offset: 2px;
-}
-
-.fa-png-ready-badge {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  gap: 0.45rem;
-  padding: 0.35rem 0.55rem;
-  border-radius: 0.55rem;
-  background: var(--fa-surface-subtle-bg);
-  border: 1px solid rgba(var(--fa-accent-rgb, 4, 120, 87), 0.45);
-  flex-shrink: 0;
-  text-align: left;
-  cursor: pointer;
-  color: inherit;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    transform 0.12s ease;
-}
-
-.fa-png-ready-badge:hover {
-  background: var(--fa-surface-subtle-hover-bg);
-  border-color: rgb(var(--fa-accent-rgb, 4, 120, 87));
-}
-
-.fa-png-ready-badge:active {
-  transform: scale(0.97);
-}
-
-.fa-png-ready-badge:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
-  outline-offset: 2px;
-}
-
-.fa-png-mini-card {
-  width: 24px;
-  height: 30px;
-  border-radius: 4px;
-  background: var(--fa-surface-input-bg);
-  border: 1px solid var(--fa-border-default);
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  padding: 3px;
-}
-
-.fa-png-mini-bar {
-  width: 100%;
-  height: 3px;
-  border-radius: 999px;
-  background: rgb(var(--fa-accent-rgb, 4, 120, 87));
-}
-
-.fa-png-mini-score {
-  font-family: var(--fa-font-mono);
-  font-size: 6px;
-  line-height: 1;
-  font-weight: 700;
-  color: var(--fa-text-strong);
-}
-
-.fa-png-mini-score::before {
-  content: attr(data-score);
-}
-
-.fa-png-mini-line {
-  width: 72%;
-  height: 2px;
-  border-radius: 999px;
-  background: var(--fa-text-muted);
-  opacity: 0.55;
-}
-
-.fa-png-ready-text {
-  display: inline-flex;
-  flex-direction: column;
-  line-height: 1.15;
-}
-
-.fa-png-ready-title {
-  font-family: var(--fa-font-mono);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  color: var(--fa-text-strong);
-}
-
-.fa-png-ready-sub {
-  font-family: var(--fa-font-mono);
-  font-size: 9px;
-  letter-spacing: 0.05em;
-  color: var(--fa-text-muted);
+.fa-emoji-preview-grid {
+  display: inline-block;
+  line-height: 1.35;
+  letter-spacing: 0.06em;
+  user-select: none;
 }
 
 .fa-modal-share-actions {
   display: grid !important;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: stretch;
-  gap: 0.45rem !important;
+  gap: 0.4rem !important;
   padding-top: 0 !important;
   margin-top: 0 !important;
   width: 100%;
@@ -1102,7 +975,7 @@
 .fa-modal-share-actions > button {
   min-height: 44px;
   height: auto;
-  padding: 0.35rem 0.5rem !important;
+  padding: 0.35rem 0.45rem !important;
   font-size: 0.75rem !important;
   line-height: 1.1;
   border-radius: 0.625rem !important;
@@ -1132,11 +1005,12 @@
 }
 
 .fa-modal-share-actions > #modal-share-btn {
-  grid-column: 1 / span 3;
+  grid-column: 1 / -1;
   grid-row: 1;
   background: var(--fa-cta-start, #047857) !important;
   color: #ffffff !important;
   font-size: 0.875rem !important;
+  letter-spacing: 0.04em;
   box-shadow: 0 4px 14px rgba(var(--fa-cta-rgb, 4, 120, 87), 0.22) !important;
 }
 
@@ -1158,15 +1032,47 @@ html[data-theme='dark'][data-contrast='high'] .fa-modal-share-actions > #modal-s
   border: 2px solid #ffffff !important;
 }
 
-.fa-modal-share-actions > #modal-image-btn {
-  grid-column: 4 / span 3;
-  grid-row: 1;
+.fa-modal-share-actions > #modal-copy-btn,
+.fa-modal-share-actions > #modal-image-btn,
+.fa-modal-share-actions > #modal-whatsapp-btn,
+.fa-modal-share-actions > #modal-x-btn {
+  grid-row: 2;
+  flex-direction: column;
+  padding: 0.35rem 0.2rem !important;
+  font-size: 0.625rem !important;
+  font-style: normal !important;
+  letter-spacing: 0.03em;
+  gap: 0.2rem !important;
+}
+
+.fa-modal-share-actions > #modal-copy-btn svg,
+.fa-modal-share-actions > #modal-image-btn svg,
+.fa-modal-share-actions > #modal-whatsapp-btn svg,
+.fa-modal-share-actions > #modal-x-btn svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.fa-modal-share-actions > #modal-copy-btn {
+  grid-column: 1;
   background: var(--fa-stats-bar-bg) !important;
   border: 1px solid var(--fa-border-default) !important;
   color: var(--fa-text-strong) !important;
-  font-size: 0.8125rem !important;
-  font-weight: 800;
-  letter-spacing: 0.04em;
+  font-weight: 700;
+  box-shadow: none !important;
+}
+
+.fa-modal-share-actions > #modal-copy-btn:hover {
+  background: var(--fa-surface-subtle-hover-bg) !important;
+}
+
+.fa-modal-share-actions > #modal-image-btn {
+  grid-column: 2;
+  background: var(--fa-stats-bar-bg) !important;
+  border: 1px solid var(--fa-border-default) !important;
+  color: var(--fa-text-strong) !important;
+  font-weight: 700;
   box-shadow: none !important;
 }
 
@@ -1178,29 +1084,6 @@ html[data-theme='dark'][data-contrast='high'] .fa-modal-share-actions > #modal-s
 .fa-modal-share-actions > #modal-image-btn:disabled {
   opacity: 0.7;
   cursor: wait;
-}
-
-.fa-modal-share-actions > #modal-copy-btn,
-.fa-modal-share-actions > #modal-whatsapp-btn,
-.fa-modal-share-actions > #modal-x-btn {
-  grid-row: 2;
-  padding: 0.35rem 0.35rem !important;
-  font-size: 0.6875rem !important;
-  gap: 0.25rem !important;
-}
-
-.fa-modal-share-actions > #modal-copy-btn {
-  grid-column: 1 / span 2;
-  background: var(--fa-stats-bar-bg) !important;
-  border: 1px solid var(--fa-border-default) !important;
-  color: var(--fa-text-strong) !important;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  box-shadow: none !important;
-}
-
-.fa-modal-share-actions > #modal-copy-btn:hover {
-  background: var(--fa-surface-subtle-hover-bg) !important;
 }
 
 .fa-modal-share-actions > #modal-copy-btn.is-copied,
@@ -1234,44 +1117,44 @@ html[data-theme='dark'][data-contrast='high'] #fa-modal-share-scorecard-btn.is-c
 }
 
 .fa-modal-share-actions > #modal-whatsapp-btn {
-  grid-column: 3 / span 2;
+  grid-column: 3;
   background: var(--fa-whatsapp-bg, #15803d) !important;
   color: var(--fa-whatsapp-text, #ffffff) !important;
   box-shadow: 0 4px 14px rgba(var(--fa-whatsapp-rgb, 21, 128, 61), 0.18) !important;
 }
 
 .fa-modal-share-actions > #modal-x-btn {
-  grid-column: 5 / span 2;
+  grid-column: 4;
   background: #0f172a !important;
   border: 1px solid #0f172a !important;
   color: #ffffff !important;
   font-weight: 800;
-  letter-spacing: 0.03em;
   box-shadow: none !important;
 }
 
 @media (max-width: 359px) {
   .fa-modal-share-actions {
-    gap: 0.35rem !important;
+    gap: 0.3rem !important;
   }
 
   .fa-modal-share-actions > #modal-copy-btn,
+  .fa-modal-share-actions > #modal-image-btn,
   .fa-modal-share-actions > #modal-whatsapp-btn,
   .fa-modal-share-actions > #modal-x-btn {
-    padding: 0.25rem 0.2rem !important;
-    font-size: 0.625rem !important;
-    gap: 0.2rem !important;
-    white-space: normal;
+    padding: 0.3rem 0.125rem !important;
+    font-size: 0.5625rem !important;
+    letter-spacing: 0.01em;
+    gap: 0.175rem !important;
     text-align: center;
     line-height: 1.05;
   }
 
   .fa-modal-share-actions > #modal-copy-btn svg,
+  .fa-modal-share-actions > #modal-image-btn svg,
   .fa-modal-share-actions > #modal-whatsapp-btn svg,
   .fa-modal-share-actions > #modal-x-btn svg {
-    width: 13px;
-    height: 13px;
-    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
   }
 }
 
@@ -1489,8 +1372,6 @@ html[data-contrast='high'] .fa-png-preview-btn {
     animation: none !important;
   }
 
-  .fa-emoji-preview-share:active,
-  .fa-png-ready-badge:active,
   .fa-png-preview-btn:active,
   .fa-modal-share-actions > button:active,
   .fa-modal-secondary-chevron {

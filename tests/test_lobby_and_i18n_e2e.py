@@ -2688,7 +2688,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 guard.assert_no_errors(f"lobby label-in-name {lang} {theme}")
 
     def test_result_modal_accessible_names_label_in_name_en_and_es(self):
-        """EN and ES post-game result modals align #modal-x-btn and .fa-png-ready-badge accessible names and pass axe-core label-content-name-mismatch in Light and Dark themes."""
+        """EN and ES post-game result modals align #modal-x-btn accessible name, keep #modal-emoji-preview non-interactive, and pass axe-core label-content-name-mismatch in Light and Dark themes."""
         axe_path_env = os.environ.get("AXE_CORE_PATH", "")
         axe_path = (
             Path(axe_path_env)
@@ -2703,36 +2703,28 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 "en",
                 "light",
                 {"width": 1280, "height": 800},
-                "POST ON X",
-                "PNG CARD READY",
-                "PNG Card Ready: Open scorecard preview",
+                "X",
             ),
             (
                 "/games/more_or_less.html",
                 "en",
                 "dark",
                 {"width": 320, "height": 640},
-                "POST ON X",
-                "PNG CARD READY",
-                "PNG Card Ready: Open scorecard preview",
+                "X",
             ),
             (
                 "/es/games/more_or_less.html",
                 "es",
                 "light",
                 {"width": 1280, "height": 800},
-                "PUBLICAR EN X",
-                "TARJETA PNG LISTA",
-                "Tarjeta PNG Lista: Abrir vista previa",
+                "X",
             ),
             (
                 "/es/games/more_or_less.html",
                 "es",
                 "dark",
                 {"width": 320, "height": 640},
-                "PUBLICAR EN X",
-                "TARJETA PNG LISTA",
-                "Tarjeta PNG Lista: Abrir vista previa",
+                "X",
             ),
         ]
         for (
@@ -2741,8 +2733,6 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
             theme,
             viewport,
             expected_x_text,
-            expected_png_text,
-            expected_png_aria,
         ) in cases:
             with self.subTest(route=route, lang=lang, theme=theme, viewport=viewport):
                 page, guard = self._new_guarded_page(viewport=viewport)
@@ -2778,23 +2768,20 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     theme,
                 )
                 page.locator("#modal-x-btn").wait_for(state="visible", timeout=5000)
-                page.locator(".fa-png-ready-badge").wait_for(state="visible", timeout=5000)
+                page.locator("#modal-emoji-preview").wait_for(state="visible", timeout=5000)
 
                 info = page.evaluate(
                     """() => {
                         const xBtn = document.getElementById('modal-x-btn');
                         const xSvg = xBtn?.querySelector('svg');
-                        const pngBtn = document.querySelector('.fa-png-ready-badge');
-                        const miniCard = pngBtn?.querySelector('.fa-png-mini-card');
-                        const miniScore = pngBtn?.querySelector('.fa-png-mini-score');
+                        const emojiPreview = document.getElementById('modal-emoji-preview');
+                        const previewButtons = emojiPreview ? emojiPreview.querySelectorAll('button').length : -1;
                         return {
                             xHasAria: xBtn ? xBtn.hasAttribute('aria-label') : null,
                             xText: xBtn ? xBtn.textContent.replace(/\\s+/g, ' ').trim() : '',
                             xSvgHidden: xSvg ? xSvg.getAttribute('aria-hidden') : null,
-                            pngAria: pngBtn ? pngBtn.getAttribute('aria-label') : null,
-                            pngText: pngBtn ? pngBtn.textContent.replace(/\\s+/g, ' ').trim() : '',
-                            miniCardHidden: miniCard ? miniCard.getAttribute('aria-hidden') : null,
-                            miniScoreData: miniScore ? miniScore.getAttribute('data-score') : null,
+                            previewButtons,
+                            previewText: emojiPreview ? emojiPreview.textContent.replace(/\\s+/g, ' ').trim() : '',
                         };
                     }"""
                 )
@@ -2804,14 +2791,12 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 )
                 self.assertEqual(info["xText"], expected_x_text)
                 self.assertEqual(info["xSvgHidden"], "true")
-                self.assertEqual(info["pngAria"], expected_png_aria)
-                self.assertEqual(info["pngText"], expected_png_text)
-                self.assertTrue(
-                    info["pngAria"].lower().startswith(info["pngText"].lower()),
-                    f"{route} ({theme}): .fa-png-ready-badge aria-label must begin with visible text: {info}",
+                self.assertEqual(
+                    info["previewButtons"],
+                    0,
+                    f"{route} ({theme}): #modal-emoji-preview must render zero <button> elements",
                 )
-                self.assertEqual(info["miniCardHidden"], "true")
-                self.assertEqual(info["miniScoreData"], "5/5")
+                self.assertIn("🟩🟩🟩🟩🟩", info["previewText"])
 
                 if axe_src:
                     page.add_script_tag(content=axe_src)

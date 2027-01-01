@@ -128,6 +128,11 @@ function createMockSheet(name, initialRows = []) {
     appendRow: (row) => {
       rows.push([...row]);
     },
+    clearContents: () => {
+      rows.length = 0;
+    },
+    setFrozenRows: () => {},
+    autoResizeColumns: () => {},
   };
 }
 
@@ -182,6 +187,10 @@ function loadOutreachSandbox({
 
   const mockSpreadsheet = {
     getSheetByName: (name) => sheets[name] || null,
+    insertSheet: (name) => {
+      sheets[name] = createMockSheet(name, []);
+      return sheets[name];
+    },
     getActiveSheet: () => {
       if (activeSheetName && sheets[activeSheetName]) return sheets[activeSheetName];
       const first = Object.keys(sheets)[0];
@@ -4271,6 +4280,407 @@ function runTests() {
 
     console.log(
       '  ✓ Protocol-first bounce gating captures PT & regional RFC 3464 DSNs, rejects DMARC/delivery confirmations, updates circuit breaker, and verifies registry parity'
+    );
+  }
+
+  // 28. Per-language bounce breaker isolation, global burst-stop precedence, canary cap (default 2, max 3),
+  //     canary bounce re-lockout, and per-tab watermark reset via clearBounceCircuitBreakerCooldown / doPost
+  {
+    let currentMs = Date.parse('2027-01-01T10:00:00.000Z');
+    const recentIso = '2026-12-27T11:44:26.695Z';
+    const mkRow = (status, idx, prefix, ts = recentIso) => [
+      status,
+      `${prefix} ${idx}`,
+      'Media',
+      `${prefix.toLowerCase()}-${idx}@example.com`,
+      'Web',
+      `https://${prefix.toLowerCase()}${idx}.example.com`,
+      `Subject ${prefix} ${idx}`,
+      `Body ${prefix} ${idx}`,
+      ts,
+      '',
+    ];
+
+    // 28a: 5 EN bounces / 25 dispatched (20%), 10 ES bounces / 25 dispatched (40%), 0 PT bounces + 4 PT READY
+    //      With canary disabled (0), EN & ES are PAUSED while PT is ACTIVE and dispatches READY leads!
+    const buildIsolationSheets = () => {
+      const enRows = [HEADERS];
+      for (let i = 1; i <= 20; i++) enRows.push(mkRow('SENT', i, 'EnSent'));
+      for (let i = 1; i <= 5; i++) enRows.push(mkRow('BOUNCED', i, 'EnBounce'));
+      for (let i = 1; i <= 4; i++) enRows.push(mkRow('READY', i, 'EnReady', ''));
+
+      const esRows = [HEADERS];
+      for (let i = 1; i <= 15; i++) esRows.push(mkRow('SENT', i, 'EsSent'));
+      for (let i = 1; i <= 10; i++) esRows.push(mkRow('BOUNCED', i, 'EsBounce'));
+      for (let i = 1; i <= 4; i++) esRows.push(mkRow('READY', i, 'EsReady', ''));
+
+      const ptRows = [HEADERS];
+      // 2 bounces out of 5 dispatched on PT (< DEFAULT_BOUNCE_MIN_SAMPLE=10) must NOT rate-trip PT
+      for (let i = 1; i <= 3; i++) ptRows.push(mkRow('SENT', i, 'PtSent'));
+      for (let i = 1; i <= 2; i++) ptRows.push(mkRow('BOUNCED', i, 'PtBounce'));
+      for (let i = 1; i <= 4; i++) ptRows.push(mkRow('READY', i, 'PtReady', ''));
+
+      return {
+        enSheet: createMockSheet('Outreach - English', enRows),
+        esSheet: createMockSheet('Outreach - Spanish', esRows),
+        ptSheet: createMockSheet('Outreach - Portuguese', ptRows),
+      };
+    };
+
+    {
+      const { enSheet, esSheet, ptSheet } = buildIsolationSheets();
+      const { sandbox, sheets, sentEmails } = loadOutreachSandbox({
+        sheets: {
+          'Outreach - English': enSheet,
+          'Outreach - Spanish': esSheet,
+          'Outreach - Portuguese': ptSheet,
+        },
+        scriptProperties: {
+          OUTREACH_AUTO_SEND_ENABLED: 'true',
+          OUTREACH_DAILY_SEND_CAP: '20',
+          OUTREACH_BOUNCE_CANARY_MAX_SENDS: '0',
+        },
+        dateNow: () => currentMs,
+      });
+
+      const cb = sandbox.evaluateBounceCircuitBreaker(null, 0, null, { readOnly: true });
+      assert.strictEqual(cb.tripped, true);
+      assert.strictEqual(cb.rateTripped, true);
+      assert.strictEqual(cb.burstTripped, false);
+      assert.strictEqual(cb.byLang.en.rateTripped, true);
+      assert.strictEqual(cb.byLang.en.state, 'PAUSED');
+      assert.strictEqual(cb.byLang.es.rateTripped, true);
+      assert.strictEqual(cb.byLang.es.state, 'PAUSED');
+      assert.strictEqual(
+        cb.byLang.pt.tripped,
+        false,
+        'PT with < minSample (5 < 10) must not rate-trip'
+      );
+      assert.strictEqual(cb.byLang.pt.state, 'ACTIVE');
+
+      const pipeRes = sandbox.runDailyOutreachPipeline();
+      assert.strictEqual(pipeRes.sentEn, 0, 'PAUSED EN tab must send 0');
+      assert.strictEqual(pipeRes.sentEs, 0, 'PAUSED ES tab must send 0');
+      assert.strictEqual(pipeRes.sentPt, 4, 'Clean PT tab must continue dispatching READY leads');
+      assert.strictEqual(pipeRes.sent, 4);
+      assert.ok(
+        sheets['Outreach Status'],
+        'runDailyOutreachPipeline must write Outreach Status tab'
+      );
+
+      // Per-tab reset for 'en' clears EN watermark without resetting ES
+      const clearEn = sandbox.clearBounceCircuitBreakerCooldown({ lang: 'en', showAlert: false });
+      assert.strictEqual(clearEn.cleared, true);
+      assert.strictEqual(clearEn.scope, 'en');
+      const afterClearEn = sandbox.evaluateBounceCircuitBreaker(null, 0, null, { readOnly: true });
+      assert.strictEqual(afterClearEn.byLang.en.tripped, false);
+      assert.strictEqual(afterClearEn.byLang.en.state, 'ACTIVE');
+      assert.strictEqual(
+        afterClearEn.byLang.es.tripped,
+        true,
+        'ES must remain tripped after EN-only reset'
+      );
+      assert.strictEqual(afterClearEn.byLang.es.state, 'PAUSED');
+      assert.ok(
+        sentEmails.some((e) => String(e.subject || '').includes('Bounce Circuit Breaker')),
+        'First tripped pipeline run must send one-time owner alert email'
+      );
+    }
+
+    // 28b: Default canary mode (default 2/tab/day), hard cap 3/tab/day, global burst-stop precedence,
+    //      and immediate re-lockout when a canary email bounces
+    {
+      const { enSheet, esSheet, ptSheet } = buildIsolationSheets();
+      const { sandbox } = loadOutreachSandbox({
+        sheets: {
+          'Outreach - English': enSheet,
+          'Outreach - Spanish': esSheet,
+          'Outreach - Portuguese': ptSheet,
+        },
+        scriptProperties: {
+          OUTREACH_AUTO_SEND_ENABLED: 'true',
+          OUTREACH_DAILY_SEND_CAP: '20',
+          // Default OUTREACH_BOUNCE_CANARY_MAX_SENDS is unset -> defaults to 2
+        },
+        dateNow: () => currentMs,
+      });
+
+      const cbCanary = sandbox.evaluateBounceCircuitBreaker(null, 0, null, { readOnly: true });
+      assert.strictEqual(cbCanary.canaryMaxSends, 2, 'Default canary cap must be 2');
+      assert.strictEqual(cbCanary.byLang.en.state, 'CANARY');
+      assert.strictEqual(cbCanary.byLang.en.canaryCap, 2);
+      assert.strictEqual(cbCanary.byLang.es.state, 'CANARY');
+      assert.strictEqual(cbCanary.byLang.es.canaryCap, 2);
+      assert.strictEqual(cbCanary.byLang.pt.state, 'ACTIVE');
+
+      // Run 1: sends at most 2 EN canary, 2 ES canary, and all 4 PT active leads
+      const run1 = sandbox.runDailyOutreachPipeline();
+      assert.strictEqual(run1.sentEn, 2, 'EN canary tab must cap sends at default 2');
+      assert.strictEqual(run1.sentEs, 2, 'ES canary tab must cap sends at default 2');
+      assert.strictEqual(run1.sentPt, 4, 'PT active tab sends all 4 READY leads');
+      assert.strictEqual(run1.canarySentEn, 2);
+      assert.strictEqual(run1.canarySentEs, 2);
+      assert.strictEqual(run1.canarySentPt, 0);
+
+      // Same-day Run 2: EN and ES already hit daily canary cap (2/2), so 0 more canary sends
+      const run2 = sandbox.runDailyOutreachPipeline();
+      assert.strictEqual(run2.sentEn, 0, 'EN must not exceed daily canary cap on same day');
+      assert.strictEqual(run2.sentEs, 0, 'ES must not exceed daily canary cap on same day');
+
+      // Simulate one of EN's canary-sent rows bouncing on the next day -> immediate PAUSED re-lockout!
+      currentMs += 25 * 60 * 60 * 1000;
+      const enCanarySentRow = enSheet._rows.find(
+        (r, idx) => idx > 0 && r[3] === 'enready-1@example.com'
+      );
+      assert.ok(enCanarySentRow, 'Canary-sent EN row must exist');
+      assert.strictEqual(enCanarySentRow[0], 'SENT');
+      enCanarySentRow[0] = 'BOUNCED';
+
+      const cbAfterCanaryBounce = sandbox.evaluateBounceCircuitBreaker(null, 0);
+      assert.strictEqual(cbAfterCanaryBounce.byLang.en.canaryBounceDetected, true);
+      assert.strictEqual(cbAfterCanaryBounce.byLang.en.canaryLockoutActive, true);
+      assert.strictEqual(cbAfterCanaryBounce.byLang.en.state, 'PAUSED');
+      assert.strictEqual(cbAfterCanaryBounce.byLang.en.canaryCap, 0);
+      assert.strictEqual(
+        cbAfterCanaryBounce.byLang.es.state,
+        'CANARY',
+        'ES without canary bounce remains eligible for canary recovery'
+      );
+
+      // Next day pipeline run: EN sends 0 (re-locked PAUSED), ES sends 2 (fresh day canary cap)
+      const run3 = sandbox.runDailyOutreachPipeline();
+      assert.strictEqual(run3.sentEn, 0, 'Canary-bounced EN tab must remain PAUSED and send 0');
+      assert.strictEqual(run3.sentEs, 2, 'Clean ES canary tab continues bounded recovery');
+
+      // Hard max 3 enforcement even if OUTREACH_BOUNCE_CANARY_MAX_SENDS is set to 10
+      sandbox.PropertiesService.getScriptProperties().setProperty(
+        'OUTREACH_BOUNCE_CANARY_MAX_SENDS',
+        '10'
+      );
+      const cbHardCap = sandbox.evaluateBounceCircuitBreaker(null, 0, null, { readOnly: true });
+      assert.strictEqual(
+        cbHardCap.canaryMaxSends,
+        3,
+        'Canary cap must be strictly clamped to hard max 3'
+      );
+
+      // Global burst-stop precedence: 5 run bounces set 24h cooldown and block ALL tabs (including PT & canary)
+      const burstEval = sandbox.evaluateBounceCircuitBreaker(null, 5);
+      assert.strictEqual(burstEval.burstTripped, true);
+      assert.strictEqual(burstEval.overallState, 'PAUSED');
+      assert.strictEqual(burstEval.byLang.en.state, 'PAUSED');
+      assert.strictEqual(burstEval.byLang.es.state, 'PAUSED');
+      assert.strictEqual(burstEval.byLang.pt.state, 'PAUSED');
+      assert.strictEqual(burstEval.byLang.es.canaryEligible, false);
+      assert.strictEqual(burstEval.byLang.pt.canaryCap, 0);
+    }
+
+    console.log(
+      '  ✓ Per-tab bounce isolation, global burst-stop precedence, canary caps (default 2, max 3), and canary bounce re-lockout verified'
+    );
+  }
+
+  // 29. Outreach Status tab formatting, Fallback Queue 10-column schema preservation,
+  //     owner alert email deduplication & quota reserve, weekly digest breaker status,
+  //     lease-guarded doPost clear_bounce_circuit_breaker, and getOutreachHealthSnapshot_
+  {
+    const VALID_TOKEN = 'test-ops-token-29';
+    let currentMs = Date.parse('2027-01-01T12:00:00.000Z');
+    const recentIso = '2026-12-27T11:44:26.695Z';
+    const enRows = [HEADERS];
+    for (let i = 1; i <= 8; i++) {
+      enRows.push([
+        'SENT',
+        `Sent ${i}`,
+        'Media',
+        `sent-${i}@example.com`,
+        'Web',
+        'https://sent.example',
+        'Subj',
+        'Body',
+        recentIso,
+        '',
+      ]);
+    }
+    for (let i = 1; i <= 2; i++) {
+      enRows.push([
+        'BOUNCED',
+        `Bounced ${i}`,
+        'Media',
+        `bounced-${i}@example.com`,
+        'X/Twitter',
+        'https://x.com/bounced',
+        'Subj',
+        'Body',
+        recentIso,
+        'BOUNCED: 550',
+      ]);
+    }
+    enRows.push([
+      'READY',
+      'Ready EN',
+      'Media',
+      'ready-en@example.com',
+      'Web',
+      'https://ready.example',
+      'Subj',
+      'Body',
+      '',
+      '',
+    ]);
+
+    const enSheet = createMockSheet('Outreach - English', enRows);
+    const esSheet = createMockSheet('Outreach - Spanish', [HEADERS]);
+    const ptSheet = createMockSheet('Outreach - Portuguese', [HEADERS]);
+
+    const { sandbox, sheets, sentEmails } = loadOutreachSandbox({
+      apiToken: VALID_TOKEN,
+      sheets: {
+        'Outreach - English': enSheet,
+        'Outreach - Spanish': esSheet,
+        'Outreach - Portuguese': ptSheet,
+      },
+      scriptProperties: {
+        OUTREACH_AUTO_SEND_ENABLED: 'true',
+        OUTREACH_BOUNCE_CANARY_MAX_SENDS: '0',
+        OUTREACH_QUOTA_RESERVE: '15',
+      },
+      remainingQuota: 100,
+      dateNow: () => currentMs,
+    });
+
+    // Run 1 (tripped): updates Outreach Status tab, preserves 10-col Fallback Queue, sends 1 owner alert
+    const r1 = sandbox.runDailyOutreachPipeline();
+    assert.strictEqual(r1.stoppedReason, 'bounce_circuit_breaker');
+    assert.strictEqual(r1.breakerAlert.sent, true);
+    assert.strictEqual(
+      sentEmails.length,
+      1,
+      'Must send exactly 1 owner alert email on initial trip'
+    );
+    assert.ok(sentEmails[0].subject.includes('Bounce Circuit Breaker'));
+    assert.ok(sentEmails[0].body.includes('outreach_ops.yml'));
+    assert.ok(!sentEmails[0].body.includes(VALID_TOKEN), 'Alert email must never leak API token');
+
+    const statusSheet = sheets['Outreach Status'];
+    assert.ok(statusSheet, 'Outreach Status tab must be created');
+    const flatStatus = statusSheet._rows.map((r) => r.join(' | ')).join('\n');
+    assert.ok(flatStatus.includes('PAUSED'), 'Outreach Status must display PAUSED state');
+    assert.ok(flatStatus.includes('20% (2/10)'), 'Outreach Status must display exact bounce ratio');
+    assert.ok(
+      flatStatus.includes('outreach_ops.yml'),
+      'Outreach Status must display reset instructions'
+    );
+    assert.ok(
+      !flatStatus.includes(VALID_TOKEN),
+      'Outreach Status must never leak OUTREACH_API_TOKEN'
+    );
+
+    const fallbackSheet = sheets['Fallback Queue'];
+    assert.ok(fallbackSheet, 'Fallback Queue tab must still be refreshed');
+    assert.strictEqual(
+      fallbackSheet._rows[0].length,
+      10,
+      'Fallback Queue must preserve its 10-column schema'
+    );
+
+    // Run 2 (still tripped): skips duplicate owner alert email!
+    const r2 = sandbox.runDailyOutreachPipeline();
+    assert.strictEqual(r2.breakerAlert.sent, false);
+    assert.strictEqual(r2.breakerAlert.reason, 'already_alerted');
+    assert.strictEqual(
+      sentEmails.length,
+      1,
+      'Repeated tripped runs must not send duplicate alert emails'
+    );
+
+    // Weekly fallback digest includes bounce circuit breaker status & reset instructions
+    const digestRes = sandbox.sendWeeklyFallbackDigest();
+    assert.strictEqual(digestRes.sent, true);
+    const digestEmail = sentEmails[sentEmails.length - 1];
+    assert.ok(digestEmail.body.includes('BOUNCE CIRCUIT BREAKER STATUS'));
+    assert.ok(digestEmail.body.includes('Outreach - English [EN]: PAUSED'));
+    assert.ok(digestEmail.body.includes('outreach_ops.yml'));
+
+    // getOutreachHealthSnapshot_ exposes per-tab state & canary counts
+    const health = sandbox.getOutreachHealthSnapshot_();
+    assert.strictEqual(health.circuitBreaker.byLang.en.state, 'PAUSED');
+    assert.strictEqual(health.circuitBreaker.byLang.pt.state, 'ACTIVE');
+    assert.strictEqual(typeof health.circuitBreaker.byLang.en.canarySentCount, 'number');
+
+    // doPost clear_bounce_circuit_breaker refuses reset while OUTREACH_SEND_LEASE is active
+    const props = sandbox.PropertiesService.getScriptProperties();
+    props.setProperty(
+      'OUTREACH_SEND_LEASE',
+      JSON.stringify({
+        ownerId: 'active-owner',
+        runner: 'sendDailyBilingualBatch',
+        acquiredAtMs: currentMs,
+        expiresAtMs: currentMs + 60000,
+      })
+    );
+    const statusWhileLocked = JSON.parse(
+      sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              token: VALID_TOKEN,
+              action: 'bounce_circuit_breaker_status',
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(statusWhileLocked.status, 'ok');
+    assert.strictEqual(statusWhileLocked.sendLeaseActive, true);
+
+    const lockedReset = JSON.parse(
+      sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              token: VALID_TOKEN,
+              action: 'clear_bounce_circuit_breaker',
+              lang: 'en',
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(lockedReset.status, 'error');
+    assert.strictEqual(lockedReset.code, 'locked');
+
+    // Release lease -> doPost reset succeeds, updates Outreach Status to ACTIVE, and clears alert dedup
+    props.deleteProperty('OUTREACH_SEND_LEASE');
+    const okReset = JSON.parse(
+      sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              token: VALID_TOKEN,
+              action: 'clear_bounce_circuit_breaker',
+              lang: 'en',
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(okReset.status, 'ok');
+    assert.strictEqual(okReset.result.cleared, true);
+    assert.strictEqual(okReset.result.scope, 'en');
+    assert.strictEqual(
+      props.getProperty('OUTREACH_BOUNCE_BREAKER_ALERT_SENT_AT'),
+      null,
+      'Clearing the tripped breaker must clear alert dedup property'
+    );
+    const updatedStatusText = sheets['Outreach Status']._rows.map((r) => r.join(' | ')).join('\n');
+    assert.ok(
+      updatedStatusText.includes('Overall Breaker State | ACTIVE'),
+      'Outreach Status must update to ACTIVE after clearBounceCircuitBreakerCooldown'
+    );
+
+    console.log(
+      '  ✓ Outreach Status tab, 10-col Fallback Queue preservation, alert deduplication, weekly digest status, lease-safe doPost reset, and health snapshot verified'
     );
   }
 

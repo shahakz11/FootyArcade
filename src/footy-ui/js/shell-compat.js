@@ -1,7 +1,7 @@
 // Compatibility IIFE entrypoint for games/footy-shell.js.
 // Concatenated after all synchronous modules in FOOTY_SHELL_JS_MODULES by scripts/build_runtime.js.
 
-import { trackEvent } from './analytics.js';
+import { getActiveGameMetadata, trackEvent } from './analytics.js';
 import { showLocalePrompt } from './locale-prompt.js';
 import { mixpanelBridge } from './mixpanel.js';
 import { runtimeState } from './state.js';
@@ -89,6 +89,7 @@ import {
   _formatErrorMessage,
   _resetDailyLeaderboardStateForTest,
 } from './leaderboard.js';
+import { FootyShortcuts } from './shortcuts.js';
 import { bootstrapFootyRuntime } from './runtime-bootstrap.js';
 
 function initFootyShellRuntime(global) {
@@ -99,6 +100,7 @@ function initFootyShellRuntime(global) {
     {
       FootyStorage,
       FootyDailyProgress,
+      FootyShortcuts,
       openFeedback,
       submitFeedbackPayload,
       initContactForm,
@@ -202,6 +204,9 @@ function initFootyShellRuntime(global) {
     () => {
       initStatsModal();
       initDisplaySettings();
+      if (getActiveGameMetadata()?.gameId === 'lobby') {
+        FootyShortcuts.init();
+      }
       autoInitSuggestions();
       trackEvent('page_view');
     }

@@ -812,6 +812,10 @@ body.fa-consent-open :is(#fa-guess-panel, #guess-input, #submit-btn) {
   outline-offset: 2px;
   box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
 }
+#fa-guess-panel:focus:not(:focus-visible) {
+  outline: 1px solid transparent;
+  box-shadow: none;
+}
 .turf-pattern {
   background-image:
     radial-gradient(

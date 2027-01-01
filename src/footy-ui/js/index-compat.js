@@ -15,9 +15,9 @@ import {
   isClubMatch,
   isNationalityMatch,
   isPlayerMatch,
+  resolveBoardAwarePlayer,
   dedupePlayers,
 } from './normalization.js';
-import { resolveBoardAwarePlayer } from './board-player.js';
 import { FootyCatalog } from './catalog.js';
 import { FootyStorage } from './storage.js';
 import { FootyDailyProgress } from './daily-progress.js';
