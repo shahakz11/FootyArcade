@@ -345,6 +345,20 @@ FootyUI.bootGamePermalink(
       revealMysteryPlayerAndModalSummary(null, { isNew: isWon, won: isWon });
     }
 
+    function replayReveal(move) {
+      if (gameOver || !activeGameData) return;
+      const totalClues =
+        Array.isArray(activeGameData?.steps) && activeGameData.steps.length > 0
+          ? activeGameData.steps.length
+          : 5;
+      const hasSlotId = Array.isArray(move?.slotIds) && move.slotIds.length > 0;
+      const targetClue = hasSlotId ? Number(move.slotIds[0]) : revealedClues.length;
+      if (!Number.isInteger(targetClue) || targetClue < 0 || targetClue >= totalClues) return;
+      if (revealedClues.includes(targetClue)) return;
+      revealedClues.push(targetClue);
+      renderClueCards();
+    }
+
     const pnpAdapter = {
       gameId: GAME_ID,
       accentColor: ACCENT_HEX,
@@ -356,6 +370,7 @@ FootyUI.bootGamePermalink(
       resetBoardForMatch,
       exitToSolo,
       revealAllRemaining,
+      replayReveal,
     };
 
     function setupEvents() {
@@ -961,7 +976,7 @@ FootyUI.bootGamePermalink(
           });
           FootyUI.toast(FootyI18n.t('pw_clue_revealed_toast', { num: nextClue + 1 }), 'info');
           if (pnpActive) {
-            FootyEngineKit.onReveal({ deductLife: false, boardExhausted: false });
+            FootyEngineKit.onReveal({ slotId: nextClue, deductLife: false, boardExhausted: false });
           }
         },
       });

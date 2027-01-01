@@ -279,10 +279,15 @@ function runMoreOrLessEnv({
     JSON,
     Promise,
     setTimeout: (fn) => {
-      timers.push(fn);
+      const entry = { fn, cleared: false };
+      timers.push(entry);
       return timers.length;
     },
-    clearTimeout: () => {},
+    clearTimeout: (id) => {
+      if (id >= 1 && id <= timers.length) {
+        timers[id - 1].cleared = true;
+      }
+    },
     setInterval: () => 1,
     clearInterval: () => {},
     document,
@@ -381,9 +386,13 @@ function runMoreOrLessEnv({
   const docKeydownAddedByEngine = (docListeners.keydown || []).length - docKeydownCountBeforeEngine;
 
   const flushTimers = () => {
-    while (timers.length) {
-      const fn = timers.shift();
-      fn();
+    let idx = 0;
+    while (idx < timers.length) {
+      const entry = timers[idx++];
+      if (entry && !entry.cleared) {
+        entry.cleared = true;
+        entry.fn();
+      }
     }
   };
 
@@ -877,6 +886,218 @@ function runMoreOrLessEnv({
 
   console.log(
     '✓ 5. Keyboard shortcuts are scoped to #fa-guess-panel, blocked behind modals, and preserve focus across rounds'
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 6. Live 1v1 opponent turn blocks keyboard shortcuts, keeps buttons disabled,
+//    and suppresses startTurnTimer after reveal timeout
+// ---------------------------------------------------------------------------
+{
+  const envLive = runMoreOrLessEnv({ lang: 'en', puzzleNum: 5 });
+  let localTurn = false;
+  let startTurnTimerCalls = 0;
+  const guessCalls = [];
+
+  envLive.sandbox.FootyPassAndPlay = {
+    isActive: () => true,
+    isLiveRoomActive: () => true,
+    isLocalPlayersTurn: () => localTurn,
+    isReplayingRemoteMove: () => false,
+    getActivePlayer: () => ({
+      index: localTurn ? 0 : 1,
+      name: localTurn ? 'P1' : 'P2',
+      accent: '#059669',
+    }),
+    onGuessResult: (payload) => {
+      guessCalls.push(payload);
+      return { ended: false, owner: { index: 0, name: 'P1', accent: '#059669' } };
+    },
+    startTurnTimer: () => {
+      startTurnTimerCalls += 1;
+    },
+    onMatchEnd: () => {},
+  };
+
+  // Opponent's turn: keyboard shortcuts inside #fa-guess-panel must be blocked
+  for (const [btnId, key] of [
+    ['btn-more', 'm'],
+    ['btn-more', 'ArrowUp'],
+    ['btn-less', 'l'],
+    ['btn-less', 'ArrowDown'],
+  ]) {
+    let prevented = false;
+    envLive.byId[btnId].focus();
+    envLive.byId[btnId].dispatchEvent({
+      type: 'keydown',
+      key,
+      preventDefault() {
+        prevented = true;
+      },
+    });
+    assert.strictEqual(
+      prevented,
+      false,
+      `Key ${key} must not call preventDefault during opponent turn`
+    );
+  }
+  assert.strictEqual(
+    guessCalls.length,
+    0,
+    'Keyboard shortcuts must not submit guesses during opponent turn'
+  );
+
+  // Local turn with disabled button: keyboard shortcut for that button must be blocked
+  localTurn = true;
+  envLive.byId['btn-more'].disabled = true;
+  let disabledPrevented = false;
+  envLive.byId['btn-more'].focus();
+  envLive.byId['btn-more'].dispatchEvent({
+    type: 'keydown',
+    key: 'm',
+    preventDefault() {
+      disabledPrevented = true;
+    },
+  });
+  assert.strictEqual(disabledPrevented, false, 'Disabled #btn-more must block m shortcut');
+  assert.strictEqual(guessCalls.length, 0, 'Disabled #btn-more must not submit a guess');
+
+  // Enable button, submit local guess, then flip to opponent turn before 950ms reveal finishes
+  envLive.byId['btn-more'].disabled = false;
+  envLive.byId['btn-more'].click();
+  assert.strictEqual(guessCalls.length, 1);
+  localTurn = false;
+  envLive.flushTimers();
+
+  assert.strictEqual(
+    envLive.byId['btn-more'].disabled,
+    true,
+    'renderState must keep #btn-more disabled when reveal finishes during opponent turn'
+  );
+  assert.strictEqual(
+    envLive.byId['btn-less'].disabled,
+    true,
+    'renderState must keep #btn-less disabled when reveal finishes during opponent turn'
+  );
+  assert.strictEqual(
+    startTurnTimerCalls,
+    0,
+    'startTurnTimer must NOT fire when reveal finishes during opponent turn'
+  );
+
+  console.log(
+    '✓ 6. Live 1v1 opponent turn blocks keyboard shortcuts, keeps controls disabled, and skips startTurnTimer'
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 7. Live 1v1 remote replay clears pending timers, advances rounds synchronously
+//    without dropping queued moves, and skips finishGame()/onMatchEnd() on final round
+// ---------------------------------------------------------------------------
+{
+  const envReplay = runMoreOrLessEnv({ lang: 'en', puzzleNum: 5 });
+  let replaying = false;
+  let localTurn = true;
+  let onMatchEndCalls = 0;
+  const guessCalls = [];
+
+  envReplay.sandbox.FootyPassAndPlay = {
+    isActive: () => true,
+    isLiveRoomActive: () => true,
+    isLocalPlayersTurn: () => localTurn,
+    isReplayingRemoteMove: () => replaying,
+    getActivePlayer: () => ({ index: 1, name: 'Opponent', accent: '#0284c7' }),
+    onGuessResult: (payload) => {
+      guessCalls.push(payload);
+      return { ended: false, owner: { index: 1, name: 'Opponent', accent: '#0284c7' } };
+    },
+    startTurnTimer: () => {},
+    onMatchEnd: () => {
+      onMatchEndCalls += 1;
+    },
+  };
+
+  // Local player submits Round 1 -> isRevealing is true and revealTimerId is pending
+  envReplay.byId['btn-more'].click();
+  assert.strictEqual(guessCalls.length, 1);
+
+  // Before the 950ms reveal timer fires, remote replay delivers Round 2 (final round)
+  localTurn = false;
+  replaying = true;
+  envReplay.byId['btn-less'].disabled = false;
+  envReplay.byId['btn-less'].click();
+  replaying = false;
+
+  assert.strictEqual(
+    guessCalls.length,
+    2,
+    'Queued remote replay move must not be dropped while a prior local reveal timer is pending'
+  );
+  assert.strictEqual(
+    onMatchEndCalls,
+    0,
+    'Final replayed round must skip finishGame() and FootyEngineKit.onMatchEnd()'
+  );
+  assert.strictEqual(
+    envReplay.modalShowCalls.length,
+    0,
+    'Final replayed round must not open solo end modal'
+  );
+  assert.strictEqual(
+    envReplay.byId['arena-section'].classList.contains('hidden'),
+    true,
+    'Final replayed round should advance board synchronously past last round'
+  );
+
+  // Flushing any remaining timers must not trigger stale finishGame/onMatchEnd
+  envReplay.flushTimers();
+  assert.strictEqual(
+    onMatchEndCalls,
+    0,
+    'Cleared prior reveal timer must not fire stale callbacks after synchronous replay'
+  );
+
+  // Multi-move synchronous replay from round 0 through final round without flushing timers
+  const envMulti = runMoreOrLessEnv({ lang: 'en', puzzleNum: 5 });
+  let multiEndCalls = 0;
+  const multiGuessCalls = [];
+  envMulti.sandbox.FootyPassAndPlay = {
+    isActive: () => true,
+    isLiveRoomActive: () => true,
+    isLocalPlayersTurn: () => false,
+    isReplayingRemoteMove: () => true,
+    getActivePlayer: () => ({ index: 1, name: 'Opponent', accent: '#0284c7' }),
+    onGuessResult: (payload) => {
+      multiGuessCalls.push(payload);
+      return { ended: false, owner: { index: 1, name: 'Opponent', accent: '#0284c7' } };
+    },
+    startTurnTimer: () => {},
+    onMatchEnd: () => {
+      multiEndCalls += 1;
+    },
+  };
+
+  envMulti.byId['btn-more'].disabled = false;
+  envMulti.byId['btn-more'].click();
+  assert.strictEqual(multiGuessCalls.length, 1);
+  assert.strictEqual(
+    envMulti.byId['round-counter-label'].textContent,
+    'Round 2/2',
+    'First replayed move must synchronously advance to Round 2/2'
+  );
+  assert.strictEqual(
+    envMulti.byId['btn-less'].disabled,
+    true,
+    'Buttons must stay disabled after synchronous replay renderState during opponent turn'
+  );
+
+  envMulti.byId['btn-less'].disabled = false;
+  envMulti.byId['btn-less'].click();
+  assert.strictEqual(multiGuessCalls.length, 2, 'Second consecutive replayed move must not drop');
+  assert.strictEqual(multiEndCalls, 0, 'Multi-move replay must not invoke onMatchEnd prematurely');
+
+  console.log(
+    '✓ 7. Live 1v1 synchronous remote replay clears pending timers, handles multi-move replay, and skips finishGame()'
   );
 }
 
