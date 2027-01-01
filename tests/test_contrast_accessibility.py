@@ -5264,6 +5264,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                         else delete document.documentElement.dataset.contrast;
                         const st = new window.FootyUI.FootyStorage('club_connect', {{ dailyOnly: true }});
                         const today = window.FootyUI.getGamePuzzleNum('club_connect');
+                        st.recordResult(today, true, 5, 5, true, 'win');
                         st.recordResult(today - 1, true, 5, 5, true, 'win');
                         st.recordResult(today - 2, false, 3, 5, true, 'partial');
                         st.recordResult(today - 3, false, 0, 5, true, 'loss');

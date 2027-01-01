@@ -131,8 +131,27 @@ function createEl(tagName = 'DIV', id = '') {
   return el;
 }
 
+function createFakeDateClass(initialMs) {
+  let currentMs = initialMs;
+  const RealDate = Date;
+  class FakeDate extends RealDate {
+    constructor(...args) {
+      if (args.length === 0) super(currentMs);
+      else super(...args);
+    }
+    static now() {
+      return currentMs;
+    }
+    static setNow(isoOrMs) {
+      currentMs = typeof isoOrMs === 'string' ? RealDate.parse(isoOrMs) : isoOrMs;
+    }
+  }
+  return FakeDate;
+}
+
 function createSandbox(opts = {}) {
   const pathname = opts.pathname || '/games/club_connect.html';
+  const FakeDate = createFakeDateClass(Date.parse(opts.nowIso || '2026-12-15T12:00:00Z'));
   const lsMap = {};
   const tracked = [];
   const docListeners = {};
@@ -189,7 +208,7 @@ function createSandbox(opts = {}) {
 
   const sandbox = {
     console,
-    Date,
+    Date: FakeDate,
     Math,
     JSON,
     Set,
