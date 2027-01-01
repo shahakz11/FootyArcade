@@ -267,6 +267,7 @@ Notes:
      tests/test_reveal_animations_e2e.py \
      tests/test_passport_fc_initial_load.py \
      tests/test_permalinks_e2e.py \
+     tests/test_custom_puzzle_studio_e2e.py \
      tests/test_league_mode_e2e.py \
      tests/test_league_quiz_e2e.py \
      tests/test_entity_micro_trivia_e2e.py \
