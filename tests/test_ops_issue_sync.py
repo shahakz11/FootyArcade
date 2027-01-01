@@ -17,6 +17,7 @@ from scripts.ops_issue_sync import (
     audit_monitored_workflows,
     build_issue_marker,
     ensure_label,
+    find_open_issues_by_key,
     reconcile_issue,
 )
 
@@ -38,6 +39,7 @@ class TestOpsIssueSync(unittest.TestCase):
                     "title": payload["title"],
                     "body": payload["body"],
                     "labels": [{"name": n} for n in payload["labels"]],
+                    "user": {"login": "github-actions[bot]"},
                 }
                 issues_state.append(created)
                 return created
@@ -156,6 +158,7 @@ class TestOpsIssueSync(unittest.TestCase):
                 "title": "[Ops] Workflow failing: Daily Puzzle AI Audit",
                 "body": f"{build_issue_marker('workflow:daily-puzzle-ai-audit')}\nold",
                 "labels": [{"name": "source:ci-watchdog"}],
+                "user": {"login": "github-actions[bot]"},
             }
         ]
 
@@ -312,6 +315,7 @@ class TestOpsIssueSync(unittest.TestCase):
             "title": "[Ops] Workflow failing: Deploy Playmaker to Firebase Hosting",
             "body": f"{marker}\nold body",
             "labels": [{"name": "source:ci-watchdog"}],
+            "user": {"login": "github-actions[bot]"},
         }
 
         def fake_api(endpoint: str, *, method: str = "GET", payload: dict[str, Any] | None = None):
@@ -482,6 +486,7 @@ class TestOpsIssueSync(unittest.TestCase):
                 "title": "[Ops] Workflow failing: Deploy Playmaker to Firebase Hosting",
                 "body": f"{build_issue_marker('workflow:deploy-hosting')}\nold failure",
                 "labels": [{"name": "source:ci-watchdog"}],
+                "user": {"login": "github-actions[bot]"},
             }
         ]
         cancelled_runs = [
@@ -919,6 +924,221 @@ class TestOpsIssueSync(unittest.TestCase):
         self.assertEqual(detail_calls, [202, 203])
         self.assertEqual(result["status"], "alert")
         self.assertEqual(result["action"], "would_create")
+
+    def test_find_open_issues_by_key_requires_managed_label_and_trusted_actor(self):
+        marker = build_issue_marker("workflow:deploy-hosting")
+        open_issues = [
+            {
+                "number": 10,
+                "title": "Spoofed external issue",
+                "body": f"{marker}\nexternal body",
+                "labels": [],
+                "user": {"login": "external-user"},
+                "author_association": "NONE",
+            },
+            {
+                "number": 11,
+                "title": "Labeled external issue",
+                "body": f"{marker}\nexternal body with label",
+                "labels": [{"name": "source:ci-watchdog"}],
+                "user": {"login": "external-user"},
+                "author_association": "NONE",
+            },
+            {
+                "number": 12,
+                "title": "Unlabeled bot issue",
+                "body": f"{marker}\nbot body without managed label",
+                "labels": [],
+                "user": {"login": "github-actions[bot]"},
+                "author_association": "NONE",
+            },
+            {
+                "number": 20,
+                "title": "Maintainer-created managed issue",
+                "body": f"{marker}\nmaintainer body",
+                "labels": [{"name": "source:ci-watchdog"}],
+                "user": {"login": "shahakz11"},
+                "author_association": "OWNER",
+            },
+            {
+                "number": 21,
+                "title": "Collaborator-created managed issue",
+                "body": f"{marker}\ncollaborator body",
+                "labels": ["source:ci-watchdog"],
+                "user": {"login": "trusted-collab"},
+                "author_association": "COLLABORATOR",
+            },
+            {
+                "number": 25,
+                "title": "Trusted bot managed issue",
+                "body": f"{marker}\nbot body",
+                "labels": [{"name": "source:ci-watchdog"}, {"name": "sev:p0-outage"}],
+                "user": {"login": "github-actions[bot]"},
+                "author_association": "NONE",
+            },
+        ]
+
+        matches = find_open_issues_by_key(
+            "owner/repo",
+            "workflow:deploy-hosting",
+            open_issues=open_issues,
+        )
+        self.assertEqual([item["number"] for item in matches], [20, 21, 25])
+
+    def test_reconcile_issue_alert_ignores_untrusted_lower_numbered_issue(self):
+        marker = build_issue_marker("workflow:deploy-hosting")
+        external_issue = {
+            "number": 10,
+            "title": "External hijack attempt",
+            "body": f"{marker}\nexternal body",
+            "labels": [],
+            "user": {"login": "external-user"},
+            "author_association": "NONE",
+        }
+        bot_issue = {
+            "number": 25,
+            "title": "[Ops] Workflow failing: Deploy Playmaker to Firebase Hosting",
+            "body": f"{marker}\nold failure",
+            "labels": [
+                {"name": "source:ci-watchdog"},
+                {"name": "sev:p0-outage"},
+                {"name": "domain:ci-ops"},
+            ],
+            "user": {"login": "github-actions[bot]"},
+            "author_association": "NONE",
+        }
+
+        calls: list[tuple[str, str, dict[str, Any] | None]] = []
+
+        def fake_api(endpoint: str, *, method: str = "GET", payload: dict[str, Any] | None = None):
+            calls.append((method, endpoint, payload))
+            if method == "POST" and endpoint.endswith("/labels"):
+                return {"name": payload["name"] if payload else ""}
+            if method == "POST" and endpoint.endswith("/issues"):
+                return {"number": 99}
+            if method == "PATCH" and endpoint.endswith("/issues/25"):
+                return {"number": 25}
+            return None
+
+        # With both external #10 and trusted bot #25 present, only #25 is updated.
+        updated = reconcile_issue(
+            "owner/repo",
+            key="workflow:deploy-hosting",
+            title="[Ops] Workflow failing: Deploy Playmaker to Firebase Hosting",
+            body="new failure details",
+            labels=["sev:p0-outage", "domain:ci-ops"],
+            status="alert",
+            open_issues=[external_issue, bot_issue],
+            api_fn=fake_api,
+        )
+        self.assertEqual(updated["action"], "updated")
+        self.assertEqual(updated["issues"], [25])
+        self.assertFalse(
+            any(endpoint.endswith("/issues/10") for _, endpoint, _ in calls),
+            "External issue #10 must not be patched",
+        )
+        self.assertTrue(
+            any(
+                method == "PATCH" and endpoint.endswith("/issues/25")
+                for method, endpoint, _ in calls
+            )
+        )
+
+        # With only untrusted external #10 present, watchdog creates a new managed issue.
+        calls.clear()
+        created = reconcile_issue(
+            "owner/repo",
+            key="workflow:deploy-hosting",
+            title="[Ops] Workflow failing: Deploy Playmaker to Firebase Hosting",
+            body="new failure details",
+            labels=["sev:p0-outage", "domain:ci-ops"],
+            status="alert",
+            open_issues=[external_issue],
+            api_fn=fake_api,
+        )
+        self.assertEqual(created["action"], "created")
+        self.assertEqual(created["issues"], [99])
+        self.assertFalse(
+            any(endpoint.endswith("/issues/10") for _, endpoint, _ in calls),
+            "External issue #10 must not be patched",
+        )
+        self.assertTrue(
+            any(
+                method == "POST" and endpoint == "repos/owner/repo/issues"
+                for method, endpoint, _ in calls
+            )
+        )
+
+    def test_reconcile_issue_ok_does_not_comment_or_close_untrusted_issue(self):
+        marker = build_issue_marker("workflow:deploy-hosting")
+        external_issue = {
+            "number": 10,
+            "title": "External issue with spoofed marker",
+            "body": f"{marker}\nexternal body",
+            "labels": [],
+            "user": {"login": "external-user"},
+            "author_association": "NONE",
+        }
+        bot_issue = {
+            "number": 25,
+            "title": "[Ops] Workflow failing: Deploy Playmaker to Firebase Hosting",
+            "body": f"{marker}\nold failure",
+            "labels": [{"name": "source:ci-watchdog"}],
+            "user": {"login": "github-actions[bot]"},
+            "author_association": "NONE",
+        }
+        calls: list[tuple[str, str, dict[str, Any] | None]] = []
+
+        def fake_api(endpoint: str, *, method: str = "GET", payload: dict[str, Any] | None = None):
+            calls.append((method, endpoint, payload))
+            return {"number": 25}
+
+        # Only untrusted external #10 present -> noop, zero comments or closes.
+        noop = reconcile_issue(
+            "owner/repo",
+            key="workflow:deploy-hosting",
+            title="[Ops] Workflow failing: Deploy Playmaker to Firebase Hosting",
+            body="",
+            labels=["sev:p0-outage", "domain:ci-ops"],
+            status="ok",
+            close_comment="Resolved.",
+            open_issues=[external_issue],
+            api_fn=fake_api,
+        )
+        self.assertEqual(noop["action"], "noop")
+        self.assertEqual(noop["issues"], [])
+        self.assertEqual(calls, [])
+
+        # Both external #10 and trusted bot #25 present -> closes only #25.
+        closed = reconcile_issue(
+            "owner/repo",
+            key="workflow:deploy-hosting",
+            title="[Ops] Workflow failing: Deploy Playmaker to Firebase Hosting",
+            body="",
+            labels=["sev:p0-outage", "domain:ci-ops"],
+            status="ok",
+            close_comment="Resolved.",
+            open_issues=[external_issue, bot_issue],
+            api_fn=fake_api,
+        )
+        self.assertEqual(closed["action"], "closed")
+        self.assertEqual(closed["issues"], [25])
+        self.assertFalse(
+            any("/issues/10" in endpoint for _, endpoint, _ in calls),
+            "External issue #10 must not be commented on or closed",
+        )
+        self.assertTrue(
+            any(
+                method == "POST" and endpoint == "repos/owner/repo/issues/25/comments"
+                for method, endpoint, _ in calls
+            )
+        )
+        self.assertTrue(
+            any(
+                method == "PATCH" and endpoint == "repos/owner/repo/issues/25"
+                for method, endpoint, _ in calls
+            )
+        )
 
 
 if __name__ == "__main__":
