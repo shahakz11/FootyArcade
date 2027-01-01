@@ -6190,7 +6190,187 @@ function applySlotOwnerClass(el, owner) {
   el.classList.add(owner.index === 0 ? 'fa-pnp-slot-p1' : 'fa-pnp-slot-p2');
 }
 
+function createEngineAdapter(config) {
+  const cfg = config || {};
+  const getEl = (id) => (typeof document !== 'undefined' ? document.getElementById(id) : null);
+  const resolveRef = (val) => (typeof val === 'function' ? val() : val);
+
+  function clearVarPendingLoss(opts) {
+    const vl = resolveRef(cfg.varLifecycle);
+    if (vl && typeof vl.clearPendingLoss === 'function') {
+      if (opts !== undefined) {
+        vl.clearPendingLoss(opts);
+      } else {
+        vl.clearPendingLoss();
+      }
+    }
+  }
+
+  function resetBoardForMatch(newData, meta) {
+    if (typeof cfg.beforeReset === 'function') cfg.beforeReset(newData, meta);
+    if (cfg.clearPendingLossOnReset !== false) {
+      clearVarPendingLoss({ preserveStorage: true });
+    }
+    if (newData && typeof newData === 'object') {
+      if (typeof cfg.applyPuzzleData === 'function') cfg.applyPuzzleData(newData, meta);
+    } else if (meta?.restoreInitial) {
+      if (typeof cfg.restoreInitialPuzzle === 'function') cfg.restoreInitialPuzzle(meta);
+    }
+    if (typeof cfg.resetState === 'function') cfg.resetState(newData, meta);
+
+    if (cfg.wrongGuesses !== undefined || cfg.wrongGuessesFallbackDom) {
+      const wg = resolveRef(cfg.wrongGuesses);
+      if (wg && typeof wg.clear === 'function') {
+        wg.clear();
+      } else if (cfg.wrongGuessesFallbackDom) {
+        const wgSec = getEl('wrong-guesses-section');
+        const wgBox = getEl('wrong-guesses-container');
+        if (wgSec) wgSec.classList.add('hidden');
+        if (wgBox) wgBox.textContent = '';
+      }
+    }
+    if (cfg.resetWrongCountEl) {
+      const wrongEl = getEl('wrong-count');
+      if (wrongEl) wrongEl.textContent = '0';
+    }
+
+    const livesCtrl = resolveRef(cfg.livesCtrl);
+    if (livesCtrl && typeof livesCtrl.set === 'function') {
+      const targetLives =
+        cfg.useMetaLivesPerPlayer && meta?.livesPerPlayer ? meta.livesPerPlayer : cfg.initialLives;
+      if (cfg.silentLivesReset) {
+        livesCtrl.set(targetLives, { silent: true });
+      } else {
+        livesCtrl.set(targetLives);
+      }
+    }
+
+    if (typeof cfg.beforePanelReset === 'function') cfg.beforePanelReset(newData, meta);
+
+    if (cfg.hideEndgameSummary) {
+      getEl('endgame-summary-section')?.classList?.add('hidden');
+    }
+
+    const gpMode = cfg.guessPanelMode === undefined ? 'display' : cfg.guessPanelMode;
+    if (gpMode && gpMode !== 'none') {
+      const gp = getEl('fa-guess-panel');
+      if (gp) {
+        if (gpMode === 'class-and-display') {
+          gp.classList?.remove('hidden');
+        }
+        gp.style.display = '';
+      }
+    }
+
+    if (Array.isArray(cfg.showOnReset)) {
+      for (const id of cfg.showOnReset) {
+        getEl(id)?.classList?.remove('hidden');
+      }
+    }
+    if (Array.isArray(cfg.hideOnReset)) {
+      for (const id of cfg.hideOnReset) {
+        getEl(id)?.classList?.add('hidden');
+      }
+    }
+
+    if (cfg.clearInputOnReset) {
+      const input = getEl(
+        typeof cfg.clearInputOnReset === 'string' ? cfg.clearInputOnReset : 'guess-input'
+      );
+      if (input) input.value = '';
+    }
+    if (cfg.resetDropdownOnReset) {
+      const dd = resolveRef(cfg.dropdown);
+      if (dd) {
+        if (typeof dd.clearSelection === 'function') dd.clearSelection();
+        if (cfg.resetDropdownOnReset === 'clear-and-reset' && typeof dd.reset === 'function') {
+          dd.reset();
+        }
+      }
+    }
+
+    if (typeof cfg.onAfterReset === 'function') cfg.onAfterReset(newData, meta);
+  }
+
+  function exitToSolo() {
+    if (typeof cfg.beforeExit === 'function') cfg.beforeExit();
+    if (typeof cfg.restoreInitialOnExit === 'function') {
+      cfg.restoreInitialOnExit();
+    } else if (typeof cfg.restoreInitialPuzzle === 'function') {
+      cfg.restoreInitialPuzzle();
+    }
+    resetBoardForMatch();
+    if (Array.isArray(cfg.showOnExit)) {
+      for (const id of cfg.showOnExit) {
+        getEl(id)?.classList?.remove('hidden');
+      }
+    }
+    const persistence = resolveRef(cfg.persistence);
+    if (persistence && typeof persistence.checkPlayed === 'function') {
+      const played = persistence.checkPlayed();
+      const shouldRestore = typeof cfg.isGameOver === 'function' ? !cfg.isGameOver() : !played;
+      if (shouldRestore && typeof persistence.restore === 'function') {
+        persistence.restore();
+      }
+    }
+    if (typeof cfg.onAfterExit === 'function') cfg.onAfterExit();
+  }
+
+  function revealAllRemaining() {
+    if (typeof cfg.revealAllRemaining === 'function') {
+      return cfg.revealAllRemaining();
+    }
+    if (cfg.clearPendingLossOnReveal !== false) {
+      clearVarPendingLoss();
+    }
+    if (typeof cfg.setGameOver === 'function') cfg.setGameOver(true);
+    const revealGpMode = cfg.revealGuessPanelMode;
+    if (revealGpMode && revealGpMode !== 'none') {
+      const gp = getEl('fa-guess-panel');
+      if (gp) {
+        if (revealGpMode === 'class') {
+          gp.classList?.add('hidden');
+        } else if (revealGpMode === 'display') {
+          gp.style.display = 'none';
+        }
+      }
+    }
+    if (Array.isArray(cfg.hideOnReveal)) {
+      for (const id of cfg.hideOnReveal) {
+        getEl(id)?.classList?.add('hidden');
+      }
+    }
+    if (cfg.blurInputOnReveal) {
+      const input = getEl(
+        typeof cfg.blurInputOnReveal === 'string' ? cfg.blurInputOnReveal : 'guess-input'
+      );
+      if (input && typeof input.blur === 'function') input.blur();
+    }
+    if (typeof cfg.onRevealAll === 'function') cfg.onRevealAll();
+  }
+
+  const adapter = {
+    gameId: cfg.gameId,
+    accentColor: cfg.accentColor,
+    initialLives: cfg.initialLives,
+    anchorSelector: cfg.anchorSelector,
+    getPuzzleNum: cfg.getPuzzleNum,
+    getMaxBackDays: cfg.getMaxBackDays,
+    resetBoardForMatch,
+    exitToSolo,
+    revealAllRemaining,
+  };
+  if (cfg.supportsHints !== undefined) adapter.supportsHints = cfg.supportsHints;
+  if (typeof cfg.getRevealedAnswer === 'function') {
+    adapter.getRevealedAnswer = cfg.getRevealedAnswer;
+  }
+  if (typeof cfg.tagSlot === 'function') adapter.tagSlot = cfg.tagSlot;
+  if (typeof cfg.replayReveal === 'function') adapter.replayReveal = cfg.replayReveal;
+  return adapter;
+}
+
 global.FootyPassAndPlay = {
+  createEngineAdapter,
   openSetup,
   startMatch,
   isActive,

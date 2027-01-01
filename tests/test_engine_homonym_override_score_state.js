@@ -797,6 +797,15 @@ const realFootyUI = loadRealFootyUI();
   win.FootyUI = sandbox.FootyUI;
   win.FootyEngineKit = sandbox.FootyEngineKit;
 
+  const pnpCode = fs.readFileSync(
+    path.join(__dirname, '..', 'games', 'footy-pass-and-play.js'),
+    'utf8'
+  );
+  vm.runInNewContext(pnpCode, sandbox);
+  const loadedPnp = win.FootyPassAndPlay || sandbox.FootyPassAndPlay;
+  win.FootyPassAndPlay = loadedPnp;
+  sandbox.FootyPassAndPlay = loadedPnp;
+
   vm.runInNewContext(thisAndThatCode, sandbox);
 
   assert.strictEqual(typeof syncCallback, 'function', 'syncPuzzleOverrides must register callback');

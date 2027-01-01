@@ -229,66 +229,6 @@ FootyUI.bootGamePermalink(
       renderState();
     });
 
-    function resetBoardForMatch(newData, meta) {
-      if (newData && typeof newData === 'object') {
-        rawTeammatesData = newData;
-        activeGameData = normalizeGameData(rawTeammatesData);
-        if (meta?.puzzleNum != null) puzzleNum = meta.puzzleNum;
-      } else if (meta?.restoreInitial) {
-        rawTeammatesData = initialRawData;
-        activeGameData = normalizeGameData(rawTeammatesData);
-        puzzleNum = initialPuzzleNum;
-      }
-      currentRoundIdx = 0;
-      newlySolvedRoundIdx = null;
-      shouldAnimateActiveCard = false;
-      roundResults = [];
-      currentRoundHintRevealed = false;
-      currentRoundNatHintRevealed = false;
-      currentRoundWrongGuesses = [];
-      guessHistory = [];
-      gameOver = false;
-      savedResult = null;
-      const gp = document.getElementById('fa-guess-panel');
-      if (gp) gp.style.display = '';
-      initUI();
-      renderState();
-    }
-
-    function exitToSolo() {
-      rawTeammatesData = initialRawData;
-      puzzleNum = initialPuzzleNum;
-      activeGameData = normalizeGameData(rawTeammatesData);
-      resetBoardForMatch();
-      persistence.checkPlayed();
-      if (!gameOver) {
-        persistence.restore();
-      }
-      renderState();
-    }
-
-    function revealAllRemaining() {
-      if (!activeGameData || !Array.isArray(activeGameData.teammates)) return;
-      const total = activeGameData.teammates.length;
-      for (let i = currentRoundIdx; i < total; i++) {
-        const tm = activeGameData.teammates[i];
-        if (!roundResults.some((r) => r.round === i + 1)) {
-          roundResults.push({
-            round: i + 1,
-            name: tm.name,
-            player_id: tm.player_id != null ? tm.player_id : null,
-            peak_value_eur: tm.peak_value_eur,
-            shared_clubs: tm.shared_clubs,
-            status: 'skipped',
-            hintUsed: false,
-          });
-        }
-      }
-      currentRoundIdx = total;
-      gameOver = true;
-      renderState();
-    }
-
     function replayReveal(move) {
       if (gameOver || !activeGameData || !Array.isArray(activeGameData.teammates)) return;
       const total = activeGameData.teammates.length;
@@ -319,25 +259,73 @@ FootyUI.bootGamePermalink(
       }
     }
 
-    const pnpAdapter = {
-      gameId: GAME_ID,
-      accentColor: ACCENT_HEX,
-      initialLives: 5,
-      anchorSelector: '#active-round-card',
-      getPuzzleNum: () => puzzleNum,
-      getMaxBackDays: () => maxBackDays,
-      resetBoardForMatch,
-      exitToSolo,
-      revealAllRemaining,
-      replayReveal,
-    };
-
     function setupEvents() {
       document.getElementById('submit-btn').addEventListener('click', submitGuess);
       document.getElementById('skip-btn').addEventListener('click', skipRound);
       document.getElementById('hint-btn').addEventListener('click', revealHint);
       document.getElementById('hint-nat-btn')?.addEventListener('click', revealNationalityHint);
-      FootyEngineKit.bindPassAndPlay(() => pnpAdapter);
+      FootyEngineKit.bindPassAndPlay(() =>
+        window.FootyPassAndPlay.createEngineAdapter({
+          gameId: GAME_ID,
+          accentColor: ACCENT_HEX,
+          initialLives: 5,
+          anchorSelector: '#active-round-card',
+          getPuzzleNum: () => puzzleNum,
+          getMaxBackDays: () => maxBackDays,
+          replayReveal,
+          applyPuzzleData: (newData, meta) => {
+            rawTeammatesData = newData;
+            activeGameData = normalizeGameData(rawTeammatesData);
+            if (meta?.puzzleNum != null) puzzleNum = meta.puzzleNum;
+          },
+          restoreInitialPuzzle: () => {
+            rawTeammatesData = initialRawData;
+            activeGameData = normalizeGameData(rawTeammatesData);
+            puzzleNum = initialPuzzleNum;
+          },
+          resetState: () => {
+            currentRoundIdx = 0;
+            newlySolvedRoundIdx = null;
+            shouldAnimateActiveCard = false;
+            roundResults = [];
+            currentRoundHintRevealed = false;
+            currentRoundNatHintRevealed = false;
+            currentRoundWrongGuesses = [];
+            guessHistory = [];
+            gameOver = false;
+            savedResult = null;
+          },
+          guessPanelMode: 'display',
+          onAfterReset: () => {
+            initUI();
+            renderState();
+          },
+          persistence: () => persistence,
+          isGameOver: () => gameOver,
+          onAfterExit: () => renderState(),
+          revealAllRemaining: () => {
+            if (!activeGameData || !Array.isArray(activeGameData.teammates)) return;
+            const total = activeGameData.teammates.length;
+            for (let i = currentRoundIdx; i < total; i++) {
+              const tm = activeGameData.teammates[i];
+              if (!roundResults.some((r) => r.round === i + 1)) {
+                roundResults.push({
+                  round: i + 1,
+                  name: tm.name,
+                  player_id: tm.player_id != null ? tm.player_id : null,
+                  peak_value_eur: tm.peak_value_eur,
+                  shared_clubs: tm.shared_clubs,
+                  status: 'skipped',
+                  hintUsed: false,
+                });
+              }
+            }
+            currentRoundIdx = total;
+            gameOver = true;
+            renderState();
+          },
+        })
+      );
       FootyEngineKit.bindGiveUpButton({
         isGameOver: () => gameOver,
         canGiveUp: () => Boolean(activeGameData),

@@ -302,7 +302,64 @@ FootyUI.bootGamePermalink(
       }
 
       document.getElementById('submit-btn').addEventListener('click', submitGuess);
-      FootyEngineKit.bindPassAndPlay(() => pnpAdapter);
+      FootyEngineKit.bindPassAndPlay(() =>
+        window.FootyPassAndPlay.createEngineAdapter({
+          gameId: GAME_ID,
+          accentColor: ACCENT_HEX,
+          initialLives: INITIAL_LIVES,
+          anchorSelector: '#fa-guess-panel',
+          getPuzzleNum: () => puzzleNum,
+          getMaxBackDays: () => maxBackDays,
+          getRevealedAnswer: getRevealedClubInfo,
+          varLifecycle: () => varLifecycle,
+          applyPuzzleData: (newData, meta) => {
+            activeGameData = newData;
+            if (meta?.puzzleNum != null) puzzleNum = meta.puzzleNum;
+            if (meta?.puzzleId != null) puzzleId = meta.puzzleId;
+            syncActiveGameData(activeGameData);
+          },
+          restoreInitialPuzzle: () => {
+            activeGameData = initialGameData;
+            puzzleNum = initialPuzzleNum;
+            puzzleId = initialPuzzleId;
+            syncActiveGameData(activeGameData);
+          },
+          resetState: () => {
+            revealedCount = 0;
+            guessCount = 0;
+            guessHistory = [];
+            gameOver = false;
+            didPnpSolve = false;
+          },
+          wrongGuesses: () => wrongGuesses,
+          livesCtrl: () => livesCtrl,
+          useMetaLivesPerPlayer: true,
+          silentLivesReset: true,
+          guessPanelMode: 'display',
+          hideOnReset: ['error-message', 'autocomplete-list'],
+          clearInputOnReset: true,
+          dropdown: () => dropdown,
+          resetDropdownOnReset: 'clear',
+          onAfterReset: () => {
+            clearPnpAnswerBanner();
+            initUI();
+            renderCards();
+            revealCard(0);
+          },
+          persistence: () => persistence,
+          isGameOver: () => gameOver,
+          setGameOver: (v) => {
+            gameOver = v;
+          },
+          onRevealAll: () => {
+            for (let i = 0; i < totalPlayers; i++) {
+              revealCard(i);
+            }
+            markAnswerCards(didPnpSolve ? 'won' : 'lost', { isNew: didPnpSolve });
+            renderPnpAnswerBanner();
+          },
+        })
+      );
 
       // Keyboard shortcut 'h' triggers focused or next available card hint button
       FootyUI?.FootyShortcuts?.registerModeShortcuts?.({
@@ -350,43 +407,6 @@ FootyUI.bootGamePermalink(
     });
 
     // ─────────────────────────────────────────────────────────
-    function resetBoardForMatch(newData, meta) {
-      if (varLifecycle) varLifecycle.clearPendingLoss({ preserveStorage: true });
-      if (newData && typeof newData === 'object') {
-        activeGameData = newData;
-        if (meta?.puzzleNum != null) puzzleNum = meta.puzzleNum;
-        if (meta?.puzzleId != null) puzzleId = meta.puzzleId;
-        syncActiveGameData(activeGameData);
-      } else if (meta?.restoreInitial) {
-        activeGameData = initialGameData;
-        puzzleNum = initialPuzzleNum;
-        puzzleId = initialPuzzleId;
-        syncActiveGameData(activeGameData);
-      }
-      revealedCount = 0;
-      guessCount = 0;
-      guessHistory = [];
-      gameOver = false;
-      didPnpSolve = false;
-      if (wrongGuesses && typeof wrongGuesses.clear === 'function') {
-        wrongGuesses.clear();
-      }
-      if (livesCtrl) {
-        livesCtrl.set(meta?.livesPerPlayer || INITIAL_LIVES, { silent: true });
-      }
-      const gp = document.getElementById('fa-guess-panel');
-      if (gp) gp.style.display = '';
-      const input = document.getElementById('guess-input');
-      if (input) input.value = '';
-      document.getElementById('error-message')?.classList.add('hidden');
-      document.getElementById('autocomplete-list')?.classList.add('hidden');
-      dropdown?.clearSelection?.();
-      clearPnpAnswerBanner();
-      initUI();
-      renderCards();
-      revealCard(0);
-    }
-
     function getRevealedClubInfo() {
       const club = String(activeGameData?.club || '').trim();
       if (!club) return null;
@@ -445,41 +465,6 @@ FootyUI.bootGamePermalink(
         banner.classList?.add?.('hidden');
       }
     }
-
-    function exitToSolo() {
-      activeGameData = initialGameData;
-      puzzleNum = initialPuzzleNum;
-      puzzleId = initialPuzzleId;
-      syncActiveGameData(activeGameData);
-      resetBoardForMatch();
-      persistence.checkPlayed();
-      if (!gameOver) {
-        persistence.restore();
-      }
-    }
-
-    function revealAllRemaining() {
-      if (varLifecycle) varLifecycle.clearPendingLoss();
-      gameOver = true;
-      for (let i = 0; i < totalPlayers; i++) {
-        revealCard(i);
-      }
-      markAnswerCards(didPnpSolve ? 'won' : 'lost', { isNew: didPnpSolve });
-      renderPnpAnswerBanner();
-    }
-
-    const pnpAdapter = {
-      gameId: GAME_ID,
-      accentColor: ACCENT_HEX,
-      initialLives: INITIAL_LIVES,
-      anchorSelector: '#fa-guess-panel',
-      getPuzzleNum: () => puzzleNum,
-      getMaxBackDays: () => maxBackDays,
-      getRevealedAnswer: getRevealedClubInfo,
-      resetBoardForMatch,
-      exitToSolo,
-      revealAllRemaining,
-    };
 
     function initUI() {
       if (!isCustomPuzzle) {
