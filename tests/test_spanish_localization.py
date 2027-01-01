@@ -654,6 +654,10 @@ class TestSpanishLocalization(unittest.TestCase):
                 savedResult: null,
                 gameOver: false,
                 currentRoundIdx: 0,
+                newlySolvedRoundIdx: null,
+                shouldAnimateActiveCard: false,
+                activeCardRevealTimer: null,
+                activeCardRevealHandler: null,
                 currentRoundHintRevealed: false,
                 currentRoundNatHintRevealed: false,
                 activeGameData: {
