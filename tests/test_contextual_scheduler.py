@@ -2828,8 +2828,8 @@ class TestContextualScheduler(unittest.TestCase):
         from scripts import contextual_puzzle_scheduler as cps
 
         meta = load_puzzle_metadata()
-        self.assertIn("more_or_less", cps.CROSS_MODE_PLAYER_GAMES)
-        self.assertNotIn("more_or_less", cps.CROSS_MODE_CLUB_GAMES)
+        self.assertTrue(cps._cross_mode_players_for_puzzle("more_or_less", 1, meta))
+        self.assertEqual(cps._cross_mode_clubs_for_puzzle("more_or_less", 1, meta), [])
 
         mol_clubs = meta["puzzle_to_more_or_less_clubs"]
         mol_nats = meta["puzzle_to_more_or_less_nats"]
@@ -4243,8 +4243,8 @@ class TestContextualScheduler(unittest.TestCase):
         # 2b. Adjacent-day club repeat across a matchday -> non-matchday boundary
         md_day_clubs = [
             c
-            for g in cps.CROSS_MODE_CLUB_GAMES
-            for c, _ in cps._cross_mode_clubs_for_puzzle(g, self.ledger[md_day]["puzzles"][g], meta)
+            for g, pnum in self.ledger[md_day]["puzzles"].items()
+            for c, _ in cps._cross_mode_clubs_for_puzzle(g, pnum, meta)
             if c and meta["passport_club_puzzles"].get(c)
         ]
         self.assertTrue(md_day_clubs, "Expected a matchday club present in passport_fc pool")
