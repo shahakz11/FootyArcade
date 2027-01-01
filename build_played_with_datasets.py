@@ -20,29 +20,25 @@ import os
 import json
 import csv
 import random
-from collections import defaultdict, Counter
 
 try:
     import pandas as pd
 except ImportError:
     pd = None
 
-from scripts.alias_utils import (
-    build_normalized_club_alias_map,
-    canonical_club_name,
-    canonicalize_club_key,
-    get_club_alias_map,
-    get_canonical_player_resolver,
-    load_aliases_config,
+from scripts.alias_utils import get_canonical_player_resolver
+from scripts.coappearance_dataset_utils import (
+    build_coappearance_matrix,
+    build_validated_game_teams,
+    load_canonical_club_map,
 )
 from scripts.nationality_utils import normalize_nationality
-from scripts.player_catalog_cache import load_cached_career_club_index
 from scripts.player_scores_utils import (
     CLUB_ALIASES as ALIASES,  # noqa: F401
     CLUB_PREFIX_PATTERN as PREFIX_PATTERN,  # noqa: F401
     CLUB_SUFFIX_PATTERN as SUFFIX_PATTERN,  # noqa: F401
     PINNED_PLAYER_SCORES_VERSION,  # noqa: F401
-    clean_club_name,
+    clean_club_name,  # noqa: F401
     load_all_players_nationality_maps as _load_all_players_nationality_maps,
     resolve_player_scores_dataset_path as resolve_dataset_path,
 )
@@ -79,26 +75,7 @@ def load_dataset(
     ).fillna(0)
 
     # 2. Clubs
-    aliases_cfg = load_aliases_config()
-    club_alias_map = get_club_alias_map(aliases_cfg)
-    club_norm_alias_map = build_normalized_club_alias_map(club_alias_map)
-
-    def _canon_club(raw_val) -> str:
-        raw_str = str(raw_val or "").strip()
-        if not raw_str:
-            return ""
-        cleaned = clean_club_name(raw_str) or raw_str
-        return (
-            canonical_club_name(
-                cleaned, alias_map=club_alias_map, normalized_alias_map=club_norm_alias_map
-            )
-            or cleaned
-        )
-
-    df_clubs = pd.read_csv(os.path.join(dc_path, "clubs.csv"), low_memory=False)
-    club_map = {}
-    for _, r in df_clubs.iterrows():
-        club_map[r["club_id"]] = _canon_club(r.get("name", ""))
+    club_map, canon_club = load_canonical_club_map(dc_path)
 
     all_players_nat_by_id, all_players_nat_by_name = _load_all_players_nationality_maps(
         all_players_path
@@ -128,7 +105,7 @@ def load_dataset(
             if pd.notna(r.get("sub_position", ""))
             else "",
             "peak_val": float(r["highest_market_value_in_eur"]),
-            "current_club": _canon_club(r.get("current_club_name", ""))
+            "current_club": canon_club(r.get("current_club_name", ""))
             if pd.notna(r.get("current_club_name", ""))
             else "",
             "image_url": r.get("image_url", "") if pd.notna(r.get("image_url", "")) else "",
@@ -144,58 +121,9 @@ def load_dataset(
     df_app["minutes_played"] = pd.to_numeric(df_app["minutes_played"], errors="coerce").fillna(0)
     df_app = df_app[df_app["minutes_played"] > 0]
 
-    club_key_map = {
-        int(cid): canonicalize_club_key(cname)
-        for cid, cname in club_map.items()
-        if pd.notna(cid) and cname
-    }
-
-    lineup_club_by_game_player = {}
-    lineups_csv = os.path.join(dc_path, "game_lineups.csv")
-    if os.path.exists(lineups_csv):
-        df_lineups = pd.read_csv(
-            lineups_csv,
-            usecols=["game_id", "player_id", "club_id"],
-            low_memory=False,
-        )
-        for gid, pid, cid in zip(
-            df_lineups["game_id"], df_lineups["player_id"], df_lineups["club_id"]
-        ):
-            if pd.notna(gid) and pd.notna(pid) and pd.notna(cid):
-                lineup_club_by_game_player[(int(gid), int(pid))] = int(cid)
-
-    if career_club_index is None:
-        career_club_index = load_cached_career_club_index()["entity_to_clubs"]
-    career_club_keys = {
-        str(pid_key).strip(): frozenset(canonicalize_club_key(c) for c in clubs if c)
-        for pid_key, clubs in career_club_index.items()
-    }
-
-    # Group games by (game_id, player_club_id) after lineup & career-club cross-validation
-    game_teams = defaultdict(set)
-    lineup_reassigned = 0
-    career_excluded = 0
-    for gid, cid, pid in zip(df_app["game_id"], df_app["player_club_id"], df_app["player_id"]):
-        if pd.notna(gid) and pd.notna(cid) and pd.notna(pid):
-            gid_i = int(gid)
-            cid_i = int(cid)
-            pid_i = int(pid)
-            lineup_cid = lineup_club_by_game_player.get((gid_i, pid_i))
-            if lineup_cid is not None and lineup_cid != cid_i:
-                cid_i = lineup_cid
-                lineup_reassigned += 1
-            known_clubs = career_club_keys.get(str(pid_i))
-            if known_clubs is not None:
-                ckey = club_key_map.get(cid_i, "")
-                if ckey and ckey not in known_clubs:
-                    career_excluded += 1
-                    continue
-            game_teams[(gid_i, cid_i)].add(pid_i)
-    if lineup_reassigned or career_excluded:
-        print(
-            f"Cross-validation adjustments: {lineup_reassigned} lineup-reassigned, "
-            f"{career_excluded} career-excluded appearance rows"
-        )
+    game_teams = build_validated_game_teams(
+        dc_path, df_app, club_map, career_club_index=career_club_index
+    )
 
     print(f"Total club-match line appearances groups: {len(game_teams)}")
 
@@ -205,19 +133,9 @@ def load_dataset(
     print(f"Total mystery candidates with peak value >= 30M: {len(target_pids)}")
 
     # Build co-appearance matrix & shared clubs
-    teammate_matrix = defaultdict(Counter)
-    teammate_shared_clubs = defaultdict(lambda: defaultdict(set))
-
-    for (gid, cid), pids_set in game_teams.items():
-        targets_in_game = pids_set.intersection(target_pids)
-        cname = club_map.get(cid, "")
-        if targets_in_game:
-            for t in targets_in_game:
-                for other in pids_set:
-                    if other != t:
-                        teammate_matrix[t][other] += 1
-                        if cname:
-                            teammate_shared_clubs[t][other].add(cname)
+    teammate_matrix, teammate_shared_clubs = build_coappearance_matrix(
+        game_teams, club_map, target_pids
+    )
 
     return p_info, target_pids, teammate_matrix, teammate_shared_clubs
 
@@ -458,8 +376,240 @@ def canonicalize_existing_puzzles(csv_path: str | None = None, all_players_path:
     return rows
 
 
+def seed_conmebol_played_with_puzzles(
+    csv_path=None,
+    base_dir=None,
+    preserve_max_day=180,
+    freeze_before="2027-01-01",
+):
+    """Seed verified CONMEBOL career stars from daily_teammates_games.csv into
+    unscheduled future rows of daily_played_with_games.csv offline."""
+    from build_passport_fc_datasets import (
+        load_offline_career_club_index,
+        normalize_passport_club_key,
+    )
+    from scripts.csv_prefix_utils import read_existing_csv_prefix
+    from scripts.sync_fixtures_calendar import SOUTH_AMERICAN_TOP_TEAMS, normalize_club_name
+
+    root = base_dir or os.path.dirname(os.path.abspath(__file__))
+    out_csv = csv_path or os.path.join(root, "daily_played_with_games.csv")
+    tm_csv = os.path.join(root, "daily_teammates_games.csv")
+    ledger_file = os.path.join(root, "data", "puzzle_schedule_ledger.json")
+
+    published_ids = set(range(1, preserve_max_day + 1))
+    if os.path.exists(ledger_file):
+        with open(ledger_file, encoding="utf-8") as f:
+            ledger = json.load(f)
+        for d_str, entry in ledger.items():
+            if d_str <= str(freeze_before):
+                pid = (entry.get("puzzles") or {}).get("played_with")
+                if isinstance(pid, int):
+                    published_ids.add(pid)
+
+    raw_prefix, fieldnames, existing_max_day = read_existing_csv_prefix(
+        out_csv, preserve_max_day=preserve_max_day
+    )
+    with open(out_csv, encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        fieldnames = reader.fieldnames or fieldnames
+        all_rows = list(reader)
+
+    by_day = defaultdict(list)
+    existing_mystery_ids = set()
+    for row in all_rows:
+        gday = int(float(row["game_day"]))
+        by_day[gday].append(row)
+        mid = str(row.get("mystery_id") or "").strip()
+        if mid:
+            existing_mystery_ids.add(mid)
+
+    entity_to_clubs, club_alias_norm = load_offline_career_club_index(base_dir=root)
+    sa_clubs = sorted({normalize_club_name(c) for c in SOUTH_AMERICAN_TOP_TEAMS})
+    sa_key_to_name = {normalize_passport_club_key(c, club_alias_norm): c for c in sa_clubs}
+
+    with open(os.path.join(root, "all_players.json"), encoding="utf-8") as f:
+        ap_by_id = {
+            str(p["player_id"]): p
+            for p in json.load(f)
+            if isinstance(p, dict) and p.get("player_id")
+        }
+
+    # Collect verified CONMEBOL candidates from daily_teammates_games.csv not yet in played_with
+    candidates = []
+    with open(tm_csv, encoding="utf-8", newline="") as f:
+        for r in csv.DictReader(f):
+            pid = str(r.get("player_id") or "").strip()
+            if not pid or pid in existing_mystery_ids or pid not in ap_by_id:
+                continue
+            sa_hits = {
+                sa_key_to_name[ck] for ck in entity_to_clubs.get(pid, ()) if ck in sa_key_to_name
+            }
+            if not sa_hits:
+                continue
+            try:
+                tms = json.loads(r.get("teammates") or "[]")
+            except json.JSONDecodeError:
+                continue
+            # Filter valid teammates in all_players.json with apps > 0 and shared_clubs
+            valid_tms = []
+            seen_tids = set()
+            for tm in tms:
+                if not isinstance(tm, dict):
+                    continue
+                tid = str(tm.get("player_id") or "").strip()
+                if not tid or tid == pid or tid in seen_tids or tid not in ap_by_id:
+                    continue
+                apps = int(tm.get("matches_together") or tm.get("appearances_together") or 0)
+                sclubs = [str(c).strip() for c in (tm.get("shared_clubs") or []) if str(c).strip()]
+                t_cat = ap_by_id[tid]
+                t_nat = normalize_nationality(
+                    t_cat.get("Nationality") or tm.get("nationality") or ""
+                )
+                if apps <= 0 or not sclubs or not t_nat:
+                    continue
+                seen_tids.add(tid)
+                valid_tms.append(
+                    {
+                        "teammate_id": tid,
+                        "teammate_name": t_cat["Name"],
+                        "teammate_nationality": t_nat,
+                        "teammate_position": t_cat.get("Position")
+                        or tm.get("position")
+                        or "Midfield",
+                        "shared_clubs": sclubs,
+                        "appearances_together": apps,
+                    }
+                )
+            if len(valid_tms) < 5:
+                continue
+            valid_tms.sort(key=lambda x: (x["appearances_together"], x["teammate_name"]))
+            # Pick 5 evenly spaced teammates in ascending appearances_together order
+            idxs = [
+                0,
+                max(1, len(valid_tms) // 4),
+                max(2, len(valid_tms) // 2),
+                max(3, (3 * len(valid_tms)) // 4),
+                len(valid_tms) - 1,
+            ]
+            chosen = []
+            used_ix = set()
+            for ix in idxs:
+                if ix not in used_ix:
+                    chosen.append(valid_tms[ix])
+                    used_ix.add(ix)
+            for ix in range(len(valid_tms)):
+                if len(chosen) >= 5:
+                    break
+                if ix not in used_ix:
+                    chosen.append(valid_tms[ix])
+                    used_ix.add(ix)
+            chosen.sort(key=lambda x: (x["appearances_together"], x["teammate_name"]))
+            m_cat = ap_by_id[pid]
+            m_nat = normalize_nationality(m_cat.get("Nationality") or r.get("nationality") or "")
+            if not m_nat:
+                continue
+            candidates.append(
+                {
+                    "mystery_id": pid,
+                    "mystery_player": m_cat["Name"],
+                    "mystery_nationality": m_nat,
+                    "mystery_position": m_cat.get("Position") or r.get("position") or "Midfield",
+                    "mystery_peak_value": int(
+                        float(
+                            m_cat.get("peak_market_value") or m_cat.get("MarketValue") or 30000000
+                        )
+                    ),
+                    "sa_clubs": sorted(sa_hits),
+                    "steps": chosen[:5],
+                }
+            )
+
+    if not candidates:
+        print("✅ No additional CONMEBOL Played With candidates to seed.")
+        return []
+
+    # Replace unscheduled future game_days (> existing_max_day, not in published_ids)
+    # whose mystery_id does NOT already cover any CONMEBOL club.
+    replaceable_days = []
+    for gday in sorted(by_day.keys()):
+        if gday <= existing_max_day or gday in published_ids:
+            continue
+        mid = str(by_day[gday][0].get("mystery_id") or "").strip()
+        if any(ck in sa_key_to_name for ck in entity_to_clubs.get(mid, ())):
+            continue
+        replaceable_days.append(gday)
+
+    tiers = [
+        "Least Frequent",
+        "Low-Mid Tier",
+        "Mid Tier",
+        "High Tier",
+        "Most Frequent",
+    ]
+    selected = candidates[: len(replaceable_days)]
+    replaced_summary = []
+    for cand, gday in zip(selected, replaceable_days):
+        new_rows = []
+        for s_idx, st in enumerate(cand["steps"], start=1):
+            new_rows.append(
+                {
+                    "game_day": str(gday),
+                    "mystery_player": cand["mystery_player"],
+                    "mystery_id": cand["mystery_id"],
+                    "mystery_nationality": cand["mystery_nationality"],
+                    "mystery_position": cand["mystery_position"],
+                    "mystery_peak_value": str(cand["mystery_peak_value"]),
+                    "step_number": str(s_idx),
+                    "total_steps": "5",
+                    "clue_tier": tiers[s_idx - 1],
+                    "teammate_name": st["teammate_name"],
+                    "teammate_id": st["teammate_id"],
+                    "teammate_nationality": st["teammate_nationality"],
+                    "teammate_position": st["teammate_position"],
+                    "shared_clubs": json.dumps(st["shared_clubs"], ensure_ascii=False),
+                    "appearances_together": str(st["appearances_together"]),
+                }
+            )
+        by_day[gday] = new_rows
+        replaced_summary.append((gday, cand["mystery_player"], cand["sa_clubs"]))
+
+    tail_rows = []
+    for gday in sorted(by_day.keys()):
+        if gday > existing_max_day:
+            tail_rows.extend(by_day[gday])
+
+    with open(out_csv, "w", encoding="utf-8", newline="") as f:
+        f.write(raw_prefix)
+        writer = csv.DictWriter(
+            f, fieldnames=fieldnames, extrasaction="ignore", lineterminator="\n"
+        )
+        writer.writerows(tail_rows)
+
+    print(f"✅ Seeded {len(replaced_summary)} CONMEBOL Played With puzzles into {out_csv}:")
+    for gday, pname, clubs in replaced_summary:
+        print(f"  Day {gday}: {pname} ({clubs})")
+    return replaced_summary
+
+
 def main():
     parser = argparse.ArgumentParser(description="Played With Dataset Builder")
+    parser.add_argument(
+        "--seed-conmebol",
+        action="store_true",
+        help="Seed verified CONMEBOL career players into unscheduled future rows of daily_played_with_games.csv offline",
+    )
+    parser.add_argument(
+        "--freeze-before",
+        type=str,
+        default="2027-01-01",
+        help="Preserve puzzle IDs published on or before YYYY-MM-DD when seeding (default: 2027-01-01)",
+    )
+    parser.add_argument(
+        "--preserve-days",
+        type=int,
+        default=180,
+        help="Preserve existing Days 1..N verbatim (default: 180)",
+    )
     parser.add_argument(
         "--dataset-path",
         default=None,
@@ -471,6 +621,12 @@ def main():
         help="Backfill missing/non-canonical nationalities in daily_played_with_games.csv offline",
     )
     args = parser.parse_args()
+    if args.seed_conmebol:
+        seed_conmebol_played_with_puzzles(
+            preserve_max_day=args.preserve_days,
+            freeze_before=args.freeze_before,
+        )
+        return
     if args.canonicalize_existing:
         canonicalize_existing_puzzles()
         return

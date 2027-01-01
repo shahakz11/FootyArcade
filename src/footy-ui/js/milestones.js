@@ -108,7 +108,7 @@ function _isPassAndPlayUrl() {
   return /[?&]mode=pass-and-play(?:&|$)/i.test(String(window.location?.search || ''));
 }
 
-export function normalizeMilestonesState(raw) {
+function normalizeMilestonesState(raw) {
   const s = _msIsPlainObj(raw) ? raw : {};
   const unlocked = {};
   if (_msIsPlainObj(s.unlocked)) {
@@ -150,7 +150,7 @@ function _readRawStoredState() {
   }
 }
 
-export function getMilestonesState() {
+function getMilestonesState() {
   const stored = _readRawStoredState();
   return stored
     ? {
@@ -161,7 +161,7 @@ export function getMilestonesState() {
     : normalizeMilestonesState(null);
 }
 
-export function saveMilestonesState(state) {
+function saveMilestonesState(state) {
   const normalized = normalizeMilestonesState(state);
   const wc = _msSt().writeCached;
   if (wc) {
@@ -211,7 +211,7 @@ function _readDailyRecordsMap(preSaveRecord) {
   return map;
 }
 
-export function isPrecisionWinEntry(gameId, entry) {
+function isPrecisionWinEntry(gameId, entry) {
   if (!_msIsPlainObj(entry) || !entry.won || entry.outcome === 'loss') return false;
   if (_MS_CLUE_GAMES.has(gameId)) {
     if (Number(entry.cluesUsed) === 1) return true;
@@ -227,7 +227,7 @@ export function isPrecisionWinEntry(gameId, entry) {
   return Number.isFinite(score) && Number.isFinite(maxScore) && maxScore > 0 && score >= maxScore;
 }
 
-export function computeMilestoneMetrics(referenceDate, opts = {}) {
+function computeMilestoneMetrics(referenceDate, opts = {}) {
   const today =
     typeof referenceDate === 'string' && _MS_UTC_DATE_RE.test(referenceDate)
       ? referenceDate
@@ -488,7 +488,7 @@ const _MONTHS_PT = [
   'Dez',
 ];
 
-export function formatMilestoneDate(dateStr, langOrIsEs) {
+function formatMilestoneDate(dateStr, langOrIsEs) {
   if (typeof dateStr !== 'string' || !_MS_UTC_DATE_RE.test(dateStr)) return '';
   const m = Number(dateStr.slice(5, 7)) - 1;
   const d = Number(dateStr.slice(8, 10));

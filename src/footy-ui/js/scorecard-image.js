@@ -1354,7 +1354,7 @@ export function renderDailyScorecardCanvas(data, canvasFactory) {
   return canvas;
 }
 
-export function canvasToPngBlob(canvas) {
+function canvasToPngBlob(canvas) {
   return new Promise((resolve, reject) => {
     if (!canvas || typeof canvas.toBlob !== 'function') {
       reject(new Error('Canvas toBlob is not supported'));
@@ -3242,7 +3242,7 @@ async function renderAndShareScorecard(renderFn, data, opts) {
   return exportScorecardBlob(blob, opts);
 }
 
-export function renderAndShareGameScorecard(data, opts) {
+function renderAndShareGameScorecard(data, opts) {
   return renderAndShareScorecard(renderGameScorecardCanvas, data, opts);
 }
 
@@ -3250,11 +3250,11 @@ export function renderAndShareDailyScorecard(data, opts) {
   return renderAndShareScorecard(renderDailyScorecardCanvas, data, opts);
 }
 
-export function renderAndSharePassAndPlayScorecard(data, opts) {
+function renderAndSharePassAndPlayScorecard(data, opts) {
   return renderAndShareScorecard(renderPassAndPlayScorecardCanvas, data, opts);
 }
 
-export function renderAndShareH2HScorecard(data, opts) {
+function renderAndShareH2HScorecard(data, opts) {
   return renderAndShareScorecard(renderH2HScorecardCanvas, data, opts);
 }
 
@@ -3701,7 +3701,7 @@ export function renderAndShareMilestoneCard(data, opts) {
   return renderAndShareScorecard(renderMilestoneCardCanvas, data, opts);
 }
 
-export function renderAndShareOpenChallengeScorecard(data, opts) {
+function renderAndShareOpenChallengeScorecard(data, opts) {
   return renderAndShareScorecard(renderOpenChallengeScorecardCanvas, data, opts);
 }
 
