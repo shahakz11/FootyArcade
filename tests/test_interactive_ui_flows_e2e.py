@@ -34,6 +34,10 @@ Covers:
     and .fa-timeline-step rendering across Top-10 (/games/top_transfers.html,
     /pt/games/top_transfers.html) and progressive-clue (/games/played_with.html)
     modes, plus seeded legacy localStorage target spoiler sanitization.
+13. Post-game social share (#modal-whatsapp-btn, #modal-x-btn) lazy export
+    rebinding, receiver-preserving window.open, blocked-popup clipboard fallback
+    (null and { closed: true }), manual-copy textarea fallback, and modal reopen
+    reset across EN (/games/played_with.html) and ES (/es/games/played_with.html).
 """
 
 from __future__ import annotations
@@ -3547,6 +3551,415 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
             self.assertGreater(state["height"], 0)
 
         self.assert_no_page_errors(guard, "club_connect solo daily win reveal")
+
+    def _show_played_with_result_modal(self, page, *, score: int = 5, max_score: int = 5):
+        """Show #result-modal on a played_with page, reusing a stored FootyModal instance."""
+        page.evaluate(
+            """({ score, maxScore }) => {
+                const meta = window.FootyUI.getActiveGameMetadata();
+                if (!window.__faTestResultModal) {
+                    window.__faTestResultModal = new window.FootyUI.FootyModal({});
+                }
+                window.__faTestResultModal.show({
+                    gameId: meta.gameId,
+                    puzzleNum: meta.puzzleNum || 1,
+                    won: true,
+                    outcome: 'win',
+                    score,
+                    maxScore,
+                    lives: 4,
+                    initialLives: 5,
+                    streak: 2,
+                    solveTimeSec: 63,
+                    skipConfetti: true,
+                });
+            }""",
+            {"score": score, "maxScore": max_score},
+        )
+        page.locator("#result-modal").wait_for(state="visible", timeout=5000)
+
+    def test_social_share_lazy_rebind_and_receiver_preserving_popup_en_and_es(self):
+        """Opening #result-modal rebinds lazy share exports and opens receiver-preserving WhatsApp/X popups."""
+        cases = (
+            ("en", "/games/played_with.html", "Opening WhatsApp…", "Opening X…"),
+            ("es", "/es/games/played_with.html", "Abriendo WhatsApp…", "Abriendo X…"),
+        )
+        for lang, route, expected_wa_toast, expected_x_toast in cases:
+            with self.subTest(lang=lang, route=route):
+                page, guard = self._open_game_page(route)
+                page.wait_for_function(
+                    "() => Boolean(window.FootyUI && window.FootyUI.FootyModal "
+                    "&& typeof window.FootyUI.shareWhatsApp === 'function' "
+                    "&& typeof window.FootyUI.shareX === 'function')",
+                    timeout=5000,
+                )
+
+                # Capture the initial _bindLazy wrapper references before #result-modal opens.
+                page.evaluate(
+                    """() => {
+                        window.__faInitialShareWA = window.FootyUI.shareWhatsApp;
+                        window.__faInitialShareX = window.FootyUI.shareX;
+                        window.__faOpenCalls = [];
+                        window.open = function(url, target) {
+                            const popup = { closed: false, opener: window };
+                            window.__faOpenCalls.push({
+                                receiverIsWindow: this === window,
+                                url: String(url || ''),
+                                target: String(target || ''),
+                                popup,
+                            });
+                            return popup;
+                        };
+                    }"""
+                )
+
+                # Show #result-modal -> preloads share chunk and rebinds exports synchronously.
+                self._show_played_with_result_modal(page)
+                page.wait_for_function(
+                    "() => window.FootyUI.shareWhatsApp !== window.__faInitialShareWA "
+                    "&& window.FootyUI.shareX !== window.__faInitialShareX",
+                    timeout=10000,
+                )
+
+                rebind_state = page.evaluate(
+                    """() => ({
+                        waRebound: window.FootyUI.shareWhatsApp !== window.__faInitialShareWA,
+                        xRebound: window.FootyUI.shareX !== window.__faInitialShareX,
+                        waIsFn: typeof window.FootyUI.shareWhatsApp === 'function',
+                        xIsFn: typeof window.FootyUI.shareX === 'function',
+                    })"""
+                )
+                self.assertTrue(
+                    rebind_state["waRebound"] and rebind_state["waIsFn"],
+                    f"{route}: window.FootyUI.shareWhatsApp must rebind from _bindLazy wrapper to direct export",
+                )
+                self.assertTrue(
+                    rebind_state["xRebound"] and rebind_state["xIsFn"],
+                    f"{route}: window.FootyUI.shareX must rebind from _bindLazy wrapper to direct export",
+                )
+
+                # Click #modal-whatsapp-btn -> receiver-preserving window.open, opener nulled, success toast.
+                wa_btn = page.locator("#modal-whatsapp-btn")
+                wa_btn.wait_for(state="visible", timeout=5000)
+                wa_btn.click()
+
+                page.wait_for_function("() => window.__faOpenCalls.length === 1", timeout=5000)
+                wa_toast = page.locator(".fa-toast-item.fa-toast-success").last
+                wa_toast.wait_for(state="visible", timeout=5000)
+                self.assertEqual(
+                    wa_toast.inner_text().strip(),
+                    expected_wa_toast,
+                    f"{route}: clicking #modal-whatsapp-btn must show localized success toast",
+                )
+
+                wa_call = page.evaluate(
+                    """() => {
+                        const c = window.__faOpenCalls[0];
+                        return {
+                            receiverIsWindow: c.receiverIsWindow,
+                            url: c.url,
+                            target: c.target,
+                            openerIsNull: c.popup.opener === null,
+                        };
+                    }"""
+                )
+                self.assertTrue(
+                    wa_call["receiverIsWindow"],
+                    f"{route}: WhatsApp window.open must preserve window receiver (this === window)",
+                )
+                self.assertEqual(wa_call["target"], "_blank")
+                self.assertTrue(
+                    wa_call["url"].startswith("https://api.whatsapp.com/send?text="),
+                    f"{route}: unexpected WhatsApp intent URL: {wa_call['url']!r}",
+                )
+                wa_text = (parse_qs(urlparse(wa_call["url"]).query).get("text") or [""])[0]
+                self.assertIn("utm_source=whatsapp", wa_text)
+                self.assertTrue(
+                    wa_call["openerIsNull"],
+                    f"{route}: WhatsApp popup.opener must be nulled after open",
+                )
+
+                # Click #modal-x-btn -> receiver-preserving window.open, opener nulled, success toast.
+                x_btn = page.locator("#modal-x-btn")
+                x_btn.wait_for(state="visible", timeout=5000)
+                x_btn.click()
+
+                page.wait_for_function("() => window.__faOpenCalls.length === 2", timeout=5000)
+                x_toast = page.locator(".fa-toast-item.fa-toast-success").last
+                x_toast.wait_for(state="visible", timeout=5000)
+                self.assertEqual(
+                    x_toast.inner_text().strip(),
+                    expected_x_toast,
+                    f"{route}: clicking #modal-x-btn must show localized success toast",
+                )
+
+                x_call = page.evaluate(
+                    """() => {
+                        const c = window.__faOpenCalls[1];
+                        return {
+                            receiverIsWindow: c.receiverIsWindow,
+                            url: c.url,
+                            target: c.target,
+                            openerIsNull: c.popup.opener === null,
+                        };
+                    }"""
+                )
+                self.assertTrue(
+                    x_call["receiverIsWindow"],
+                    f"{route}: X window.open must preserve window receiver (this === window)",
+                )
+                self.assertEqual(x_call["target"], "_blank")
+                self.assertTrue(
+                    x_call["url"].startswith("https://x.com/intent/tweet?text="),
+                    f"{route}: unexpected X intent URL: {x_call['url']!r}",
+                )
+                x_text = (parse_qs(urlparse(x_call["url"]).query).get("text") or [""])[0]
+                self.assertIn("utm_source=x_twitter", x_text)
+                self.assertTrue(
+                    x_call["openerIsNull"],
+                    f"{route}: X popup.opener must be nulled after open",
+                )
+
+                self.assert_no_page_errors(guard, f"social share lazy rebind & popup open ({lang})")
+
+    def test_social_share_blocked_popup_clipboard_fallback_en_and_es(self):
+        """Blocked popups (null and { closed: true }) fall back to clipboard copy with localized info toast."""
+        cases = (
+            (
+                "en",
+                "/games/played_with.html",
+                "Pop-up blocked — result copied to clipboard! 📋",
+            ),
+            (
+                "es",
+                "/es/games/played_with.html",
+                "Ventana bloqueada — ¡resultado copiado al portapapeles! 📋",
+            ),
+        )
+        for lang, route, expected_info_toast in cases:
+            for blocked_mode in ("null", "closed_popup"):
+                with self.subTest(lang=lang, route=route, blocked_mode=blocked_mode):
+                    page, guard = self._open_game_page(route)
+                    page.wait_for_function(
+                        "() => Boolean(window.FootyUI && window.FootyUI.FootyModal)",
+                        timeout=5000,
+                    )
+
+                    page.evaluate(
+                        """(blockedMode) => {
+                            window.__faOpenCalls = [];
+                            window.__faCopiedTexts = [];
+                            window.open = function(url, target) {
+                                window.__faOpenCalls.push({
+                                    receiverIsWindow: this === window,
+                                    url: String(url || ''),
+                                    target: String(target || ''),
+                                });
+                                return blockedMode === 'closed_popup' ? { closed: true } : null;
+                            };
+                            Object.defineProperty(navigator, 'clipboard', {
+                                configurable: true,
+                                value: {
+                                    writeText: (text) => {
+                                        window.__faCopiedTexts.push(String(text || ''));
+                                        return Promise.resolve();
+                                    },
+                                },
+                            });
+                        }""",
+                        blocked_mode,
+                    )
+
+                    self._show_played_with_result_modal(page)
+
+                    # 1. WhatsApp blocked popup -> clipboard copy + localized info toast
+                    page.locator("#modal-whatsapp-btn").click()
+                    page.wait_for_function(
+                        "() => window.__faCopiedTexts.length === 1", timeout=5000
+                    )
+                    wa_toast = page.locator(".fa-toast-item.fa-toast-info").last
+                    wa_toast.wait_for(state="visible", timeout=5000)
+                    self.assertEqual(
+                        wa_toast.inner_text().strip(),
+                        expected_info_toast,
+                        f"{route} ({blocked_mode}): WhatsApp blocked popup must show clipboard info toast",
+                    )
+
+                    # 2. X blocked popup -> clipboard copy + localized info toast
+                    page.locator("#modal-x-btn").click()
+                    page.wait_for_function(
+                        "() => window.__faCopiedTexts.length === 2", timeout=5000
+                    )
+                    x_toast = page.locator(".fa-toast-item.fa-toast-info").last
+                    x_toast.wait_for(state="visible", timeout=5000)
+                    self.assertEqual(
+                        x_toast.inner_text().strip(),
+                        expected_info_toast,
+                        f"{route} ({blocked_mode}): X blocked popup must show clipboard info toast",
+                    )
+
+                    captured = page.evaluate(
+                        """() => ({
+                            openCalls: window.__faOpenCalls,
+                            copiedTexts: window.__faCopiedTexts,
+                        })"""
+                    )
+                    self.assertEqual(len(captured["openCalls"]), 2)
+                    self.assertTrue(all(c["receiverIsWindow"] for c in captured["openCalls"]))
+                    self.assertTrue(
+                        captured["openCalls"][0]["url"].startswith(
+                            "https://api.whatsapp.com/send?text="
+                        )
+                    )
+                    self.assertTrue(
+                        captured["openCalls"][1]["url"].startswith(
+                            "https://x.com/intent/tweet?text="
+                        )
+                    )
+                    self.assertIn("utm_source=whatsapp", captured["copiedTexts"][0])
+                    self.assertIn("utm_source=x_twitter", captured["copiedTexts"][1])
+                    self.assertTrue(
+                        page.locator("#fa-manual-copy-box").count() == 0
+                        or page.locator("#fa-manual-copy-box").is_hidden(),
+                        f"{route} ({blocked_mode}): #fa-manual-copy-box must stay hidden when clipboard succeeds",
+                    )
+
+                    self.assert_no_page_errors(
+                        guard,
+                        f"social share blocked-popup clipboard fallback ({lang}, {blocked_mode})",
+                    )
+
+    def test_social_share_manual_copy_fallback_and_modal_reopen_reset_en_and_es(self):
+        """Blocked popup + failing clipboard/execCommand renders focused manual-copy textarea and hides it on modal reopen."""
+        cases = (
+            (
+                "en",
+                "/games/played_with.html",
+                "Copy your result manually:",
+                "Pop-up blocked — copy your result below.",
+            ),
+            (
+                "es",
+                "/es/games/played_with.html",
+                "Copia tu resultado manualmente:",
+                "Ventana bloqueada — copia tu resultado abajo.",
+            ),
+        )
+        for lang, route, expected_prompt, expected_error_toast in cases:
+            with self.subTest(lang=lang, route=route):
+                page, guard = self._open_game_page(route)
+                page.wait_for_function(
+                    "() => Boolean(window.FootyUI && window.FootyUI.FootyModal)",
+                    timeout=5000,
+                )
+
+                page.evaluate(
+                    """() => {
+                        window.__faOpenCalls = [];
+                        window.open = function(url, target) {
+                            window.__faOpenCalls.push({
+                                receiverIsWindow: this === window,
+                                url: String(url || ''),
+                                target: String(target || ''),
+                            });
+                            return null;
+                        };
+                        Object.defineProperty(navigator, 'clipboard', {
+                            configurable: true,
+                            value: {
+                                writeText: () => Promise.reject(new Error('Clipboard denied')),
+                            },
+                        });
+                        document.execCommand = () => false;
+                    }"""
+                )
+
+                self._show_played_with_result_modal(page)
+
+                manual_box = page.locator("#fa-manual-copy-box")
+                manual_label = page.locator("#fa-manual-copy-label")
+                manual_ta = page.locator("#fa-manual-copy-textarea")
+
+                # 1. WhatsApp manual-copy fallback
+                page.locator("#modal-whatsapp-btn").click()
+                manual_box.wait_for(state="visible", timeout=5000)
+                manual_label.wait_for(state="visible", timeout=5000)
+                manual_ta.wait_for(state="visible", timeout=5000)
+
+                self.assertEqual(
+                    (manual_label.text_content() or "").strip(),
+                    expected_prompt,
+                    f"{route}: #fa-manual-copy-label must render localized prompt",
+                )
+                wa_ta_state = page.evaluate(
+                    """() => {
+                        const ta = document.getElementById('fa-manual-copy-textarea');
+                        return {
+                            readOnly: Boolean(ta && ta.readOnly),
+                            hasReadonlyAttr: Boolean(ta && ta.hasAttribute('readonly')),
+                            isFocused: Boolean(ta && document.activeElement === ta),
+                            value: ta ? ta.value : '',
+                        };
+                    }"""
+                )
+                self.assertTrue(wa_ta_state["readOnly"] and wa_ta_state["hasReadonlyAttr"])
+                self.assertTrue(
+                    wa_ta_state["isFocused"],
+                    f"{route}: #fa-manual-copy-textarea must be focused on WhatsApp fallback",
+                )
+                self.assertIn("utm_source=whatsapp", wa_ta_state["value"])
+
+                wa_err_toast = page.locator(".fa-toast-item.fa-toast-error").last
+                wa_err_toast.wait_for(state="visible", timeout=5000)
+                self.assertEqual(
+                    wa_err_toast.inner_text().strip(),
+                    expected_error_toast,
+                    f"{route}: WhatsApp manual-copy fallback must show localized error toast",
+                )
+
+                # 2. X manual-copy fallback updates textarea text and keeps it focused
+                page.locator("#modal-x-btn").click()
+                page.wait_for_function(
+                    "() => (document.getElementById('fa-manual-copy-textarea')?.value || '')"
+                    ".includes('utm_source=x_twitter')",
+                    timeout=5000,
+                )
+                x_ta_state = page.evaluate(
+                    """() => {
+                        const ta = document.getElementById('fa-manual-copy-textarea');
+                        return {
+                            readOnly: Boolean(ta && ta.readOnly),
+                            isFocused: Boolean(ta && document.activeElement === ta),
+                            value: ta ? ta.value : '',
+                        };
+                    }"""
+                )
+                self.assertTrue(x_ta_state["readOnly"])
+                self.assertTrue(
+                    x_ta_state["isFocused"],
+                    f"{route}: #fa-manual-copy-textarea must be focused on X fallback",
+                )
+                self.assertIn("utm_source=x_twitter", x_ta_state["value"])
+
+                x_err_toast = page.locator(".fa-toast-item.fa-toast-error").last
+                x_err_toast.wait_for(state="visible", timeout=5000)
+                self.assertEqual(
+                    x_err_toast.inner_text().strip(),
+                    expected_error_toast,
+                    f"{route}: X manual-copy fallback must show localized error toast",
+                )
+
+                # 3. Reopening #result-modal fresh hides #fa-manual-copy-box
+                self._show_played_with_result_modal(page)
+                manual_box.wait_for(state="hidden", timeout=5000)
+                self.assertTrue(
+                    manual_box.evaluate("el => el.classList.contains('hidden')"),
+                    f"{route}: reopening #result-modal must hide #fa-manual-copy-box",
+                )
+
+                self.assert_no_page_errors(
+                    guard, f"social share manual-copy fallback & modal reopen reset ({lang})"
+                )
 
 
 if __name__ == "__main__":
