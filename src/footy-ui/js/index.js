@@ -129,6 +129,7 @@ const loadDailyProgressUi = () =>
     : Promise.resolve({ initGameSuggestions: _noop, initDailyRolloverBanner: _noop });
 runtimeState._loadDialog = _once(() => import('./dialog.js'));
 runtimeState._loadConsentUi = _once(() => import('./consent-ui.js'));
+runtimeState._lmp = _once(() => import('./mixpanel.js'));
 (runtimeState._st = runtimeState._st || {}).l = loadModal;
 
 function FootyModal(cfg) {

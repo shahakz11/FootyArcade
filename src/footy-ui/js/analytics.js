@@ -962,13 +962,15 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     (isEnd && runtimeState.forceGameEndBeacon)
   );
 
-  // Bridge to Google Analytics 4 (gtag)
-  // Skip manual page_view forwarding because gtag("config", "G-8BC1041NX3")
+  // Bridge to Google Analytics 4 (gtag) & Mixpanel
+  // Skip manual GA4 page_view forwarding because gtag("config", "G-8BC1041NX3")
   // already emits an automatic GA4 page_view on every public page load.
   const gtagFn = W()?.gtag;
-  if (!isPageView && isAnalyticsFn(gtagFn)) {
+  const hasGtag = !isPageView && isAnalyticsFn(gtagFn);
+  const hasMp = runtimeState._mp || runtimeState._lmp;
+  if (hasGtag || hasMp) {
     safeTry(() => {
-      const gtagParams = {};
+      const evProps = {};
       for (const [keys, mode] of [
         [
           csv(
@@ -981,17 +983,29 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
       ]) {
         for (const pk of keys) {
           const v = payload[pk];
-          if (!mode || (mode > 1 ? v : v !== undefined)) gtagParams[toSnake(pk)] = v;
+          if (!mode || (mode > 1 ? v : v !== undefined)) evProps[toSnake(pk)] = v;
         }
       }
-      if (cleanEventUrl) gtagParams.page_location = cleanEventUrl;
-      if (useBeacon) gtagParams.transport_type = 'beacon';
-      gtagFn('event', eventName, gtagParams);
+      if (cleanEventUrl) evProps.page_location = cleanEventUrl;
+      if (useBeacon) evProps.transport_type = 'beacon';
+      if (hasGtag) gtagFn('event', eventName, evProps);
+      if (hasMp) _mp(eventName, evProps);
     });
   }
 
   if (canDispatchAnalytics()) enqueueAnalyticsEvent(payload, useBeacon, isEnd || useBeacon);
 }
+
+const _mp = (a, b) =>
+  runtimeState._mp
+    ? runtimeState._mp(a, b)
+    : runtimeState._lmp?.().then(
+        (m) => (runtimeState._mp = m.mp)(a, b),
+        () => {}
+      );
+
+export const syncMixpanelConsent = (s) =>
+  (s === 'granted' ? canDispatchAnalytics(1) : runtimeState._mp) && _mp(s);
 
 // ── Language Switcher ────────────────────────────────────
 export function initLanguageSwitcher(containerId = 'lang-switcher') {

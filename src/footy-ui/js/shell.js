@@ -41,6 +41,7 @@ const _open = (load, fn, err = notifyLoadError) => _withI18n(load()).then(fn, er
 const _i18n = (load) => () => _withI18n(load());
 runtimeState._loadDialog = _once(() => import('./dialog.js'));
 runtimeState._loadConsentUi = _once(() => import('./consent-ui.js'));
+runtimeState._lmp = _once(() => import('./mixpanel.js'));
 const loadFeedback = _once(() => import('./feedback.js'));
 const loadStats = _once(() => import('./stats.js'));
 const loadSettings = _once(() => import('./settings.js'));
