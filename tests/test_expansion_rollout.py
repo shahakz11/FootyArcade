@@ -495,10 +495,10 @@ class TestExpansionRollout(unittest.TestCase):
                 self.assertTrue(callable(build_league_quizzes.build_competition_quiz_questions))
 
     def test_league_hub_2p_toggle_and_europa_league_discovery_parity(self):
-        """All 16 EN/ES League Hubs render a Solo/2P toggle, homepages and footers list Europa League, and modifier hubs show dynamic 8 competitions / 95 packs."""
+        """All 16 EN/ES League Hubs render a Solo/2P toggle, homepages and footers list Europa League, and modifier hubs show dynamic 10 competitions / 109 packs."""
         league_count, total_packs, _ = build_content_hubs.get_league_pack_summary()
-        self.assertEqual(league_count, 8)
-        self.assertEqual(total_packs, 95)
+        self.assertEqual(league_count, 10)
+        self.assertEqual(total_packs, 109)
 
         for cfg in build_content_hubs.LEAGUE_CONFIGS:
             for lang, rel_path in (("en", cfg["en_path"]), ("es", cfg["es_path"])):
@@ -548,6 +548,15 @@ class TestExpansionRollout(unittest.TestCase):
         self.assertIn(f"{total_packs} packs en {league_count} ligas", es_pnp)
         self.assertIn("UEFA Europa League (12 Packs)", en_practice)
         self.assertIn("UEFA Europa League (12 Packs)", es_practice)
+        self.assertIn(f"{total_packs} VERIFIED PACKS", en_practice)
+        self.assertIn(f"{league_count} competitions across {total_packs} verified", en_practice)
+        self.assertIn(f"{total_packs} PACKS VERIFICADOS", es_practice)
+        self.assertIn(f"{league_count} competiciones y {total_packs} packs", es_practice)
+        pt_practice = (REPO_ROOT / "pt" / "jogar" / "pratica" / "index.html").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(f"{total_packs} PACOTES VERIFICADOS", pt_practice)
+        self.assertIn(f"{league_count} competições e {total_packs} pacotes", pt_practice)
 
 
 if __name__ == "__main__":
