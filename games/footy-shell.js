@@ -18933,7 +18933,7 @@
         `<span id="fa-setting-offline-label" class="fa-settings-row-label">${esc(offlinePackTitle)}</span>` +
         `<span id="fa-setting-offline-desc" class="fa-settings-row-desc">${esc(initialOfflineMeta.desc)}</span>` +
         `</div><div id="fa-settings-offline-control" class="fa-settings-offline-control">` +
-        `<button type="button" id="fa-settings-offline-btn" class="fa-reminder-btn ${initialOfflineMeta.ready ? 'is-ready' : 'fa-reminder-btn--primary'} fa-settings-offline-btn" data-offline-state="${initialOfflineMeta.status}" aria-live="polite" aria-busy="${initialOfflineMeta.saving ? 'true' : 'false'}" aria-labelledby="fa-setting-offline-label" aria-describedby="fa-setting-offline-desc"${initialOfflineMeta.saving ? ' disabled=""' : ''}>${renderOfflineBtnInner(initialOfflineMeta)}</button>` +
+        `<button type="button" id="fa-settings-offline-btn" class="fa-reminder-btn ${initialOfflineMeta.ready ? 'is-ready' : 'fa-reminder-btn--primary'} fa-settings-offline-btn" data-offline-state="${initialOfflineMeta.status}" aria-live="polite" aria-busy="${initialOfflineMeta.saving ? 'true' : 'false'}" aria-describedby="fa-setting-offline-label fa-setting-offline-desc"${initialOfflineMeta.saving ? ' disabled=""' : ''}>${renderOfflineBtnInner(initialOfflineMeta)}</button>` +
         `</div></div>`
       : '';
 

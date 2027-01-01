@@ -583,7 +583,7 @@
     'modal-EYX33PUM.js',
     'onboarding-NLMHGGID.js',
     'pwa-DJSQNEHU.js',
-    'settings-2NRAIDIO.js',
+    'settings-MVEPYEHE.js',
     'share-3CEJE3Y5.js',
     'shell-i18n-MCOE4RMS.js',
     'stats-SYLFPI4F.js',
