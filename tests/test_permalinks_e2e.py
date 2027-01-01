@@ -208,11 +208,11 @@ class TestPermalinksE2E(unittest.TestCase):
         self.addCleanup(ctx.close)
         return page, guard
 
-    def test_firebase_has_36_permalink_rewrites(self):
+    def test_firebase_has_42_permalink_rewrites(self):
         self.assertEqual(
             len(self.rewrites),
-            39,
-            f"Expected 39 _p*.html rewrites in firebase.json (13 EN + 13 ES + 13 PT), found {len(self.rewrites)}",
+            42,
+            f"Expected 42 _p*.html rewrites in firebase.json (14 EN + 14 ES + 14 PT), found {len(self.rewrites)}",
         )
 
     def test_archived_permalink_en_and_es_boot_without_404(self):
