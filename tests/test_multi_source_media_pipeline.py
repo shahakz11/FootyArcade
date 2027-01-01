@@ -2,7 +2,7 @@
 """
 Offline unit tests for the multi-source royalty-free B-roll & audio pipeline:
 - Pexels & Pixabay multi-source adapters (missing-key skip, secret redaction, off-brand rejection)
-- Wikimedia Commons CC0/CC-BY license filtering, attribution manifest, video & portrait Ken Burns
+- Wikimedia Commons CC0/CC-BY license filtering, attribution manifest, video
 - Procedural pitch & stadium floodlight fallback generation and command structure
 - Royalty-free audio ingestion & -14 LUFS normalization (Pixabay, Wikimedia, procedural, SFX/size/duration guards)
 - broll_manager.py and audio_manager.py 10-slot same-day non-repeat, source quota balancing, and pool health warnings
