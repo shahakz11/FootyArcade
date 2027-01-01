@@ -42,7 +42,7 @@ def _load_permalink_rewrites() -> list[tuple[str, str]]:
     return [
         (entry["source"], entry["destination"])
         for entry in rewrites
-        if "_p*.html" in entry.get("source", "")
+        if "_p*.html" in entry.get("source", "") or "_d*.html" in entry.get("source", "")
     ]
 
 

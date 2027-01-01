@@ -1031,8 +1031,10 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
             )
             for route in routes_to_cache:
                 target_url = f"{self.base_url}{route}"
+                canonical_route = re.sub(r"_d\d+\.html$", ".html", route)
+                canonical_url = f"{self.base_url}{canonical_route}"
                 page.goto(target_url, wait_until="load")
-                self._wait_for_cached_url(page, target_url)
+                self._wait_for_cached_url(page, canonical_url)
 
             # Seed invalid ES and PT-BR World Cup Club Connect entries directly into the
             # active SW cache to verify es/offline.html and pt/offline.html exclude them.

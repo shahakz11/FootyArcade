@@ -50,8 +50,8 @@ LOCALE_ROLLOVER_CASES = (
 
 
 def _read_stamped_puzzle_date(route: str) -> str:
-    """Read the checked-in PUZZLE_DATE from the target HTML file on disk."""
-    rel_path = urlsplit(route).path.lstrip("/")
+    """Read the checked-in PUZZLE_DATE from the target daily shell HTML file on disk."""
+    rel_path = re.sub(r"_(?:d|p)\d+\.html$", ".html", urlsplit(route).path.lstrip("/"))
     html_text = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
     match = PUZZLE_DATE_RE.search(html_text)
     if not match:

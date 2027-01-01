@@ -1808,7 +1808,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                 "/?utm_source=pwa&utm_medium=homescreen",
                 "/es/",
                 "/games/club_connect.html",
-                "/games/club_connect_d20250101.html",
+                "/games/uncached_offline_probe.html",
             ),
             (
                 "es",
@@ -1817,7 +1817,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                 "/es/?utm_source=pwa&utm_medium=homescreen",
                 "/",
                 "/es/games/club_connect.html",
-                "/es/games/club_connect_d20250101.html",
+                "/es/games/uncached_offline_probe.html",
             ),
         ]
 
