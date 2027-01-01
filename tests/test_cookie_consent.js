@@ -2000,5 +2000,280 @@ console.log(
   );
 }
 
-console.log('\n🎉 ALL 18 GDPR COOKIE CONSENT & GOOGLE CONSENT MODE V2 TESTS PASSED!\n');
+// Test 19: Defer consent scroll clearance until gameplay input focusin (zero initial scroll jump + overlap/header clamping + listener cleanup)
+{
+  const bodyChildren = [];
+  const docListeners = {};
+  const winListeners = {};
+  const rafQueue = [];
+  const scrollCalls = [];
+  let activeElement = null;
+  let dialogOpen = false;
+
+  const bannerRect = { top: 732, bottom: 788, left: 250, right: 1030, height: 56 };
+  const makeTargetEl = (id, rect) => {
+    const el = createMockElement('input');
+    el.id = id;
+    el.getBoundingClientRect = () => rect;
+    el.closest = () => null;
+    return el;
+  };
+
+  let guessInputRect = { top: 710, bottom: 760, left: 320, right: 740, height: 50 };
+  let submitBtnRect = { top: 710, bottom: 760, left: 750, right: 860, height: 50 };
+  let panelChildRect = { top: 720, bottom: 770, left: 400, right: 600, height: 50 };
+  const guessInput = makeTargetEl('guess-input', guessInputRect);
+  const submitBtn = makeTargetEl('submit-btn', submitBtnRect);
+  const panelChild = makeTargetEl('guess-panel-chip', panelChildRect);
+  const guessPanel = createMockElement('div');
+  guessPanel.id = 'fa-guess-panel';
+  guessPanel.contains = (node) => node === panelChild || node === guessInput || node === submitBtn;
+  panelChild.closest = (sel) => (sel === '#fa-guess-panel' ? guessPanel : null);
+  const unrelatedBtn = makeTargetEl('unrelated-btn', {
+    top: 720,
+    bottom: 770,
+    left: 400,
+    right: 600,
+    height: 50,
+  });
+
+  const byId = new Map([
+    ['guess-input', guessInput],
+    ['submit-btn', submitBtn],
+    ['fa-guess-panel', guessPanel],
+    ['unrelated-btn', unrelatedBtn],
+  ]);
+
+  const mockDoc = {
+    readyState: 'complete',
+    documentElement: { lang: 'en', style: { setProperty: () => {} } },
+    head: { appendChild: () => {} },
+    body: {
+      children: bodyChildren,
+      classList: {
+        _set: new Set(),
+        add(...c) {
+          c.forEach((x) => this._set.add(x));
+        },
+        remove(...c) {
+          c.forEach((x) => this._set.delete(x));
+        },
+        contains(c) {
+          return this._set.has(c);
+        },
+      },
+      appendChild(el) {
+        bodyChildren.push(el);
+        if (el.id) byId.set(el.id, el);
+        return el;
+      },
+    },
+    get activeElement() {
+      return activeElement;
+    },
+    createElement(tag) {
+      const el = createMockElement(tag);
+      const cls = new Set();
+      el.classList = {
+        add: (...c) => c.forEach((x) => cls.add(x)),
+        remove: (...c) => c.forEach((x) => cls.delete(x)),
+        contains: (c) => cls.has(c),
+      };
+      el.removeAttribute = (k) => delete el.attributes[k];
+      el.offsetHeight = 56;
+      el.getBoundingClientRect = () => bannerRect;
+      el.remove = () => {
+        const idx = bodyChildren.indexOf(el);
+        if (idx >= 0) bodyChildren.splice(idx, 1);
+        if (el.id && byId.get(el.id) === el) byId.delete(el.id);
+      };
+      return el;
+    },
+    getElementById(id) {
+      return byId.get(id) || bodyChildren.find((el) => el.id === id) || null;
+    },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener(ev, fn) {
+      if (!docListeners[ev]) docListeners[ev] = [];
+      docListeners[ev].push(fn);
+    },
+    removeEventListener(ev, fn) {
+      if (!docListeners[ev]) return;
+      docListeners[ev] = docListeners[ev].filter((h) => h !== fn);
+    },
+  };
+
+  const mockWin = {
+    innerHeight: 800,
+    location: {
+      pathname: '/games/played_with.html',
+      hostname: 'playmaker.best',
+      href: 'https://playmaker.best/games/played_with.html',
+      search: '',
+      hash: '',
+    },
+    document: mockDoc,
+    requestAnimationFrame(fn) {
+      rafQueue.push(fn);
+    },
+    scrollBy(arg1, arg2) {
+      if (typeof arg1 === 'object' && arg1 !== null) scrollCalls.push(arg1.top);
+      else scrollCalls.push(arg2);
+    },
+    addEventListener(ev, fn) {
+      if (!winListeners[ev]) winListeners[ev] = [];
+      winListeners[ev].push(fn);
+    },
+    removeEventListener(ev, fn) {
+      if (!winListeners[ev]) return;
+      winListeners[ev] = winListeners[ev].filter((h) => h !== fn);
+    },
+    dispatchEvent(ev) {
+      const t = typeof ev === 'string' ? ev : ev?.type;
+      (winListeners[t] || []).forEach((h) => h(ev));
+    },
+    fetch: global.fetch,
+    gtag: () => {},
+  };
+
+  const sandbox = {
+    window: mockWin,
+    self: mockWin,
+    document: mockDoc,
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    navigator: { language: 'en-US', userAgent: 'node-test' },
+    dataLayer: [],
+    gtag: () => {},
+    fetch: global.fetch,
+    console,
+    Math,
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+  };
+  sandbox.globalThis = sandbox;
+  mockWin.window = mockWin;
+  vm.runInNewContext(footyUiCode, sandbox);
+  mockWin.FootyUI.FootyDialog.isOpen = () => dialogOpen;
+
+  const banner = mockDoc.getElementById('fa-cookie-consent-banner');
+  assert.ok(banner, 'Banner must mount on first visit');
+  assert.strictEqual(scrollCalls.length, 0, 'Banner mount must NOT call window.scrollBy');
+  assert.strictEqual(
+    (docListeners.focusin || []).length,
+    1,
+    'Banner mount must attach a document focusin listener'
+  );
+
+  // Run rAF, animationend, and resize with no gameplay input focused -> still 0 scrolls
+  rafQueue.splice(0).forEach((fn) => fn());
+  (banner.listeners.animationend || []).forEach((fn) => fn());
+  (winListeners.resize || []).forEach((fn) => fn());
+  assert.strictEqual(
+    scrollCalls.length,
+    0,
+    'rAF, animationend, and unfocused resize must NOT call window.scrollBy'
+  );
+
+  // Suspend and resume without gameplay input focused -> still 0 scrolls, and focusin cleaned up during suspend
+  dialogOpen = true;
+  mockWin.dispatchEvent({ type: 'footy:dialog-change' });
+  assert.strictEqual(
+    (docListeners.focusin || []).length,
+    0,
+    'Suspending banner must remove document focusin listener'
+  );
+  dialogOpen = false;
+  mockWin.dispatchEvent({ type: 'footy:dialog-change' });
+  assert.strictEqual(
+    (docListeners.focusin || []).length,
+    1,
+    'Resuming banner must re-attach document focusin listener'
+  );
+  assert.strictEqual(scrollCalls.length, 0, 'Resuming banner must NOT call window.scrollBy');
+
+  // Focusing an unrelated element does NOT scroll
+  activeElement = unrelatedBtn;
+  docListeners.focusin.forEach((fn) => fn({ target: unrelatedBtn }));
+  assert.strictEqual(
+    scrollCalls.length,
+    0,
+    'Unrelated element focusin must NOT call window.scrollBy'
+  );
+
+  // Focusing #guess-input while overlapping vertically & horizontally scrolls by ceil(760 - 732 + 12) = 40
+  activeElement = guessInput;
+  docListeners.focusin.forEach((fn) => fn({ target: guessInput }));
+  assert.deepStrictEqual(
+    scrollCalls,
+    [40],
+    'Focusing overlapped #guess-input must scroll clear of banner by 40px'
+  );
+
+  // Focusing #submit-btn when horizontally disjoint from banner does NOT scroll
+  scrollCalls.length = 0;
+  submitBtn.getBoundingClientRect = () => ({
+    top: 710,
+    bottom: 760,
+    left: 1050,
+    right: 1180,
+    height: 50,
+  });
+  activeElement = submitBtn;
+  docListeners.focusin.forEach((fn) => fn({ target: submitBtn }));
+  assert.strictEqual(
+    scrollCalls.length,
+    0,
+    'Horizontally disjoint #submit-btn must NOT call window.scrollBy'
+  );
+
+  // Focusing #fa-guess-panel descendant clamps delta to stay below 64px header (r.top - 76)
+  panelChild.getBoundingClientRect = () => ({
+    top: 90,
+    bottom: 770,
+    left: 400,
+    right: 600,
+    height: 680,
+  });
+  activeElement = panelChild;
+  docListeners.focusin.forEach((fn) => fn({ target: panelChild }));
+  assert.deepStrictEqual(
+    scrollCalls,
+    [14],
+    'Scroll delta must clamp to floor(r.top - 76) = 14px so focused control stays below 64px header'
+  );
+
+  // Resize while #guess-input is activeElement scrolls clear
+  scrollCalls.length = 0;
+  guessInput.getBoundingClientRect = () => ({
+    top: 700,
+    bottom: 750,
+    left: 320,
+    right: 740,
+    height: 50,
+  });
+  activeElement = guessInput;
+  (winListeners.resize || []).forEach((fn) => fn());
+  assert.deepStrictEqual(
+    scrollCalls,
+    [30],
+    'Resize while #guess-input is focused must scroll clear by 30px'
+  );
+
+  // Hiding banner removes focusin listener so subsequent focusin does not scroll
+  scrollCalls.length = 0;
+  mockWin.FootyUI.FootyConsent.hideBanner();
+  assert.strictEqual(
+    (docListeners.focusin || []).length,
+    0,
+    'hideBanner must remove document focusin listener'
+  );
+
+  console.log(
+    '✓ Test 19 Passed: Consent scroll clearance deferred to gameplay focusin with overlap/header clamping and listener cleanup'
+  );
+}
+
+console.log('\n🎉 ALL 19 GDPR COOKIE CONSENT & GOOGLE CONSENT MODE V2 TESTS PASSED!\n');
 setImmediate(() => process.exit(0));
