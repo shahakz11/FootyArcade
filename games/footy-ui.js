@@ -9688,7 +9688,7 @@
         withLS((s) => {
           writeAttrs(s);
           if (!localAttr && (explicitUrlSource || hasUtm || !prevStoredSource || !liveExp(s))) {
-            s.setItem(ATTR_EXP_KEY, `${now + 6048e5}`);
+            putSt(s, ATTR_EXP_KEY, `${now + 6048e5}`);
           }
         });
       }
@@ -9861,14 +9861,7 @@
   const getActiveLocale = (params = {}) =>
     (isAStr(params?.locale) && trimLow(params.locale)) || getLocale();
 
-  const GAME_START_TRIGGER_EVENTS = new Set([
-    'guess',
-    'hint',
-    'skip',
-    'give_up',
-    'extra_life',
-    'game_end',
-  ]);
+  const GAME_START_TRIGGER_EVENTS = new Set(csv('guess,hint,skip,give_up,extra_life,game_end'));
 
   const isPassAndPlayActive = () => safeTry(() => !!W()?.FootyPassAndPlay?.isActive?.(), false);
   const NAVIGATION_EVENTS = new Set(
@@ -10014,8 +10007,7 @@
     ls('setItem', OFFLINE_Q_LOCK_KEY, JSON.stringify({ token, exp: now + OFFLINE_Q_LOCK_TTL_MS }));
     const stored = readOfflineReplayLock();
     if (isAObj(stored) && isAStr(stored.token) && stored.token !== token) return null;
-    activeReplayLockToken = token;
-    return token;
+    return (activeReplayLockToken = token);
   };
 
   const releaseOfflineReplayLock = (token) => {

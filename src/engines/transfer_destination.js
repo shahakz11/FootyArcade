@@ -389,7 +389,11 @@ FootyUI.bootGamePermalink(
             wrongGuesses.clear();
             const boardExhausted = activeStep >= activeGameData.transfers.length;
             const pnpRes = pnpActive
-              ? FootyEngineKit.onReveal({ deductLife: false, boardExhausted })
+              ? FootyEngineKit.onReveal({
+                  slotId: activeStep - 1,
+                  deductLife: false,
+                  boardExhausted,
+                })
               : null;
             updateStepState();
             const hintToastMsg = tr('toast_hint_revealed', 'Hint revealed! 💡');
@@ -520,6 +524,21 @@ FootyUI.bootGamePermalink(
       revealAllStepsVisual();
     }
 
+    function replayReveal(move) {
+      if (gameOver || !activeGameData || !Array.isArray(activeGameData.transfers)) return;
+      const total = activeGameData.transfers.length;
+      const hasSlotId = Array.isArray(move?.slotIds) && move.slotIds.length > 0;
+      const targetIdx = hasSlotId ? Number(move.slotIds[0]) : activeStep;
+      if (!Number.isInteger(targetIdx) || targetIdx < 0 || targetIdx >= total) return;
+      if (revealedSteps.has(targetIdx) || targetIdx < activeStep) return;
+      revealedSteps.add(targetIdx);
+      activeStep = Math.max(activeStep, targetIdx + 1);
+      if (wrongGuesses && typeof wrongGuesses.clear === 'function') {
+        wrongGuesses.clear();
+      }
+      updateStepState();
+    }
+
     const pnpAdapter = {
       gameId: GAME_ID,
       accentColor: ACCENT_HEX,
@@ -532,6 +551,7 @@ FootyUI.bootGamePermalink(
       exitToSolo,
       tagSlot,
       revealAllRemaining,
+      replayReveal,
     };
 
     function initUI() {
