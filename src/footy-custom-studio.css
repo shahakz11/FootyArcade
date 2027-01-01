@@ -229,15 +229,15 @@ html[data-theme='dark'][data-contrast='high'] .cps-shell {
 .cps-head-actions {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.75rem;
 }
 
 .cps-chip-btn {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.4rem 0.7rem;
-  border-radius: 0.6rem;
+  padding: 0.45rem 0.78rem;
+  border-radius: 0.65rem;
   border: 1px solid var(--cps-border);
   background: var(--cps-surface-soft);
   color: var(--cps-text-muted);
@@ -253,6 +253,18 @@ html[data-theme='dark'][data-contrast='high'] .cps-shell {
 .cps-chip-btn:hover {
   border-color: var(--cps-accent);
   color: var(--cps-accent-strong);
+}
+
+.cps-chip-btn-danger {
+  background: var(--cps-danger-soft);
+  border-color: var(--cps-danger-border);
+  color: var(--cps-danger);
+}
+
+.cps-chip-btn-danger:hover {
+  border-color: var(--cps-danger);
+  color: var(--cps-danger);
+  background: var(--cps-danger-soft);
 }
 
 .cps-chip-btn:focus-visible {
@@ -457,7 +469,9 @@ html[data-theme='dark'][data-contrast='high'] .cps-shell {
 }
 
 @media (forced-colors: active) {
-  .cps-input:focus-visible {
+  .cps-input:focus-visible,
+  .cps-undo-btn:focus-visible,
+  .cps-undo-dismiss-btn:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }
@@ -854,4 +868,157 @@ html[data-theme='dark'] .cps-btn-wa {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Non-blocking Undo Toast (mounted on document.body outside #cps-studio-root) */
+.cps-undo-toast-host {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+  z-index: 60;
+  display: flex;
+  justify-content: center;
+  padding: 0 1rem;
+  pointer-events: none;
+}
+
+.cps-undo-toast {
+  pointer-events: auto;
+  width: 100%;
+  max-width: 24rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0.65rem 0.6rem 1rem;
+  border-radius: 0.85rem;
+  background: var(--fa-surface-bg, #ffffff);
+  color: var(--fa-text-primary, #0f172a);
+  border: 1px solid rgb(var(--fa-surface-high-rgb, 226, 232, 240));
+  border-left: 4px solid var(--fa-cta-start, #047857);
+  box-shadow:
+    0 12px 28px -8px rgba(15, 23, 42, 0.18),
+    0 4px 10px -2px rgba(15, 23, 42, 0.08);
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+.cps-undo-toast-msg {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: inherit;
+  min-width: 0;
+}
+
+.cps-undo-toast-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.cps-undo-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.45rem 0.9rem;
+  border-radius: 0.55rem;
+  border: 1px solid var(--fa-badge-solved-border, rgba(5, 150, 105, 0.35));
+  background: var(--fa-badge-solved-bg, #ecfdf5);
+  color: var(--fa-positive-text, #065f46);
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.cps-undo-btn:hover {
+  background: #d1fae5;
+  border-color: var(--fa-cta-start, #047857);
+}
+
+.cps-undo-btn:focus-visible {
+  outline: 2px solid var(--fa-cta-start, #047857);
+  outline-offset: 2px;
+}
+
+.cps-undo-dismiss-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0.55rem;
+  background: transparent;
+  color: var(--fa-text-muted, #475569);
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.cps-undo-dismiss-btn:hover {
+  background: rgb(var(--fa-surface-container-rgb, 241, 245, 249));
+  color: var(--fa-text-primary, #0f172a);
+}
+
+.cps-undo-dismiss-btn:focus-visible {
+  outline: 2px solid var(--fa-cta-start, #047857);
+  outline-offset: 2px;
+}
+
+html.dark .cps-undo-toast,
+html[data-theme='dark'] .cps-undo-toast {
+  background: var(--fa-surface-bg, #1e293b);
+  color: var(--fa-text-primary, #f8fafc);
+  border-color: rgb(var(--fa-surface-high-rgb, 51, 65, 85));
+  border-left-color: var(--fa-cta-start, #10b981);
+  box-shadow:
+    0 16px 32px -8px rgba(0, 0, 0, 0.5),
+    0 4px 12px -2px rgba(0, 0, 0, 0.3);
+}
+
+html.dark .cps-undo-btn,
+html[data-theme='dark'] .cps-undo-btn {
+  background: var(--fa-badge-solved-bg, rgba(16, 185, 129, 0.16));
+  border-color: var(--fa-badge-solved-border, rgba(52, 211, 153, 0.45));
+  color: var(--fa-positive-text, #6ee7b7);
+}
+
+html.dark .cps-undo-btn:hover,
+html[data-theme='dark'] .cps-undo-btn:hover {
+  background: rgba(16, 185, 129, 0.26);
+  border-color: var(--fa-cta-start, #10b981);
+}
+
+html.dark .cps-undo-dismiss-btn,
+html[data-theme='dark'] .cps-undo-dismiss-btn {
+  color: var(--fa-text-secondary, #cbd5e1);
+}
+
+html.dark .cps-undo-dismiss-btn:hover,
+html[data-theme='dark'] .cps-undo-dismiss-btn:hover {
+  background: rgb(var(--fa-surface-high-rgb, 51, 65, 85));
+  color: var(--fa-text-primary, #f8fafc);
+}
+
+html[data-contrast='high'] .cps-undo-btn {
+  background: var(--fa-badge-solved-bg, #fff7ed);
+  border-color: var(--fa-badge-solved-border, rgba(194, 65, 12, 0.45));
+  color: var(--fa-positive-text, #9a3412);
+}
+
+html.dark[data-contrast='high'] .cps-undo-btn,
+html[data-theme='dark'][data-contrast='high'] .cps-undo-btn {
+  background: var(--fa-badge-solved-bg, rgba(245, 121, 58, 0.18));
+  border-color: var(--fa-badge-solved-border, rgba(245, 121, 58, 0.5));
+  color: var(--fa-positive-text, #fdba74);
 }
