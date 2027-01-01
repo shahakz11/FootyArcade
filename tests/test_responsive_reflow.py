@@ -556,6 +556,9 @@ class TestResponsiveReflow(unittest.TestCase):
                             menu_dom_info = None
                             shift_tab_restored = False
                             tab_exit_info = None
+                            trigger_diff_info = None
+                            scroll_anchor_info = None
+                            header_overflow_source_ids = []
                             if not is_more_or_less:
                                 btn = page.locator("#fa-lives-actions-btn")
                                 btn.click()
@@ -570,11 +573,25 @@ class TestResponsiveReflow(unittest.TestCase):
                                         };
                                     }"""
                                 )
+                                trigger_diff_info = page.evaluate(
+                                    """() => {
+                                        const livesBtn = document.getElementById('fa-lives-actions-btn');
+                                        const moreBtn = document.getElementById('fa-header-more-btn');
+                                        return {
+                                            livesAria: livesBtn?.getAttribute('aria-label') || '',
+                                            moreAria: moreBtn?.getAttribute('aria-label') || '',
+                                            livesPath: livesBtn?.querySelector('svg path')?.getAttribute('d') || '',
+                                            morePath: moreBtn?.querySelector('svg path')?.getAttribute('d') || '',
+                                        };
+                                    }"""
+                                )
                                 menu_items = page.evaluate(
                                     """() => Array.from(document.querySelectorAll('#fa-lives-actions-menu [role="menuitem"]')).map((el) => {
                                         const r = el.getBoundingClientRect();
+                                        const mat = el.querySelector('.material-symbols-outlined');
                                         return {
                                             sourceId: el.getAttribute('data-source-id') || '',
+                                            matIcon: mat ? mat.textContent.trim() : '',
                                             left: r.left,
                                             right: r.right,
                                             width: r.width,
@@ -582,10 +599,29 @@ class TestResponsiveReflow(unittest.TestCase):
                                         };
                                     })"""
                                 )
+                                scroll_anchor_info = page.evaluate(
+                                    """() => {
+                                        const btn = document.getElementById('fa-lives-actions-btn');
+                                        const menu = document.getElementById('fa-lives-actions-menu');
+                                        const beforeGap = menu.getBoundingClientRect().top - btn.getBoundingClientRect().bottom;
+                                        window.scrollTo(0, 150);
+                                        const afterGap = menu.getBoundingClientRect().top - btn.getBoundingClientRect().bottom;
+                                        window.scrollTo(0, 0);
+                                        return { beforeGap, afterGap };
+                                    }"""
+                                )
                                 page.keyboard.press("Escape")
                                 esc_restored = page.evaluate(
                                     """() => document.activeElement?.id === 'fa-lives-actions-btn' && document.getElementById('fa-lives-actions-btn')?.getAttribute('aria-expanded') === 'false'"""
                                 )
+
+                                # Verify header overflow menu does not duplicate Open Challenge
+                                page.locator("#fa-header-more-btn").click()
+                                page.wait_for_selector("#fa-header-overflow-menu:not(.hidden)")
+                                header_overflow_source_ids = page.evaluate(
+                                    """() => Array.from(document.querySelectorAll('#fa-header-overflow-menu [role="menuitem"]')).map((el) => el.getAttribute('data-source-id') || '')"""
+                                )
+                                page.keyboard.press("Escape")
 
                                 # Shift+Tab from first menuitem closes menu and restores focus to trigger
                                 btn.click()
@@ -622,6 +658,13 @@ class TestResponsiveReflow(unittest.TestCase):
                                         };
                                     }"""
                                 )
+                            else:
+                                page.locator("#fa-header-more-btn").click()
+                                page.wait_for_selector("#fa-header-overflow-menu:not(.hidden)")
+                                header_overflow_source_ids = page.evaluate(
+                                    """() => Array.from(document.querySelectorAll('#fa-header-overflow-menu [role="menuitem"]')).map((el) => el.getAttribute('data-source-id') || '')"""
+                                )
+                                page.keyboard.press("Escape")
 
                             guard.assert_no_errors(route)
                         finally:
@@ -639,11 +682,53 @@ class TestResponsiveReflow(unittest.TestCase):
                                 48.0,
                                 f"{route} #fa-lives-bar exceeds 48px single-row cap ({metrics['livesBarHeight']}px)",
                             )
+                            self.assertNotEqual(
+                                trigger_diff_info["livesAria"],
+                                trigger_diff_info["moreAria"],
+                                f"{route} #fa-lives-actions-btn and #fa-header-more-btn share identical aria-label ({trigger_diff_info})",
+                            )
+                            self.assertNotEqual(
+                                trigger_diff_info["livesPath"],
+                                trigger_diff_info["morePath"],
+                                f"{route} #fa-lives-actions-btn and #fa-header-more-btn share identical SVG icon path ({trigger_diff_info})",
+                            )
+                            self.assertNotIn(
+                                "fa-open-challenge-btn",
+                                header_overflow_source_ids,
+                                f"{route} #fa-header-overflow-menu must not duplicate Open Challenge when #fa-lives-bar is present",
+                            )
+                            self.assertLessEqual(
+                                abs(scroll_anchor_info["afterGap"] - scroll_anchor_info["beforeGap"]),
+                                2.0,
+                                f"{route} #fa-lives-actions-menu detached on 150px scroll ({scroll_anchor_info})",
+                            )
+                            self.assertLessEqual(
+                                scroll_anchor_info["afterGap"],
+                                8.0,
+                                f"{route} #fa-lives-actions-menu drifted below #fa-lives-actions-btn after 150px scroll ({scroll_anchor_info})",
+                            )
                             source_ids = {item["sourceId"] for item in menu_items}
                             self.assertTrue(
                                 {"pnp-trigger-btn", "give-up-btn"}.issubset(source_ids),
                                 f"{route} #fa-lives-actions-menu missing expected secondary actions: {source_ids}",
                             )
+                            give_up_item = next(
+                                (item for item in menu_items if item["sourceId"] == "give-up-btn"),
+                                None,
+                            )
+                            self.assertIsNotNone(give_up_item)
+                            self.assertEqual(
+                                give_up_item["matIcon"],
+                                "flag",
+                                f"{route} Give Up menuitem must render flag icon (got {give_up_item})",
+                            )
+                        else:
+                            self.assertIn(
+                                "fa-open-challenge-btn",
+                                header_overflow_source_ids,
+                                f"{route} #fa-header-overflow-menu must keep Open Challenge when #fa-lives-bar is absent",
+                            )
+                        if not is_more_or_less:
                             self.assertTrue(
                                 "fa-oc-lobby-btn" in source_ids
                                 or "fa-open-challenge-btn" in source_ids,
