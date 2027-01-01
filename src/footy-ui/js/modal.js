@@ -126,7 +126,10 @@ const _loadModalI18nScript = _once(
 function _needsModalI18n() {
   if (typeof window === 'undefined' || !window.FootyI18n?.TRANSLATIONS) return false;
   const dict = window.FootyI18n.TRANSLATIONS[resolveActiveLocale()];
-  return Boolean(dict && (!dict.m_eb || !dict.feedback_submit_btn));
+  return Boolean(
+    dict &&
+    (!dict.m_eb || !dict.feedback_submit_btn || !dict.var_official_review || !dict.shortcuts_title)
+  );
 }
 
 export function renderModalRarityRow(rarityRow, opts) {

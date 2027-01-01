@@ -37,6 +37,15 @@ const _loadI18n = (kind, check) =>
 const _loadShell = _once(() => _loadI18n('shell', () => window?.FootyI18n));
 const _loadModals = _once(() => _loadI18n('modals'));
 
+export function needsModalI18n() {
+  if (typeof window === 'undefined' || !window.FootyI18n?.TRANSLATIONS) return false;
+  const dict = window.FootyI18n.TRANSLATIONS[resolveActiveLocale()];
+  return Boolean(
+    dict &&
+    (!dict.feedback_submit_btn || !dict.m_eb || !dict.var_official_review || !dict.shortcuts_title)
+  );
+}
+
 export async function ensureShellI18n() {
   const noop = () => {};
   const g = globalThis;
@@ -45,7 +54,10 @@ export async function ensureShellI18n() {
   const dict = i?.TRANSLATIONS?.[resolveActiveLocale()];
   if (
     i &&
-    (!dict?.feedback_submit_btn || !dict?.m_eb) &&
+    (!dict?.feedback_submit_btn ||
+      !dict?.m_eb ||
+      !dict?.var_official_review ||
+      !dict?.shortcuts_title) &&
     (g.navigator?.onLine !== false || (await g.caches?.match?.(_i18nSrc('modals')).catch(noop)))
   ) {
     await _loadModals().catch(noop);

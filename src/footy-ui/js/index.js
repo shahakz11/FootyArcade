@@ -109,6 +109,7 @@ const loadSettings = _li(() => import('./settings.js'));
 const loadPwa = _once(() => import('./pwa.js'));
 const loadModal = _li(() => import('./modal.js'));
 const loadShare = _li(() => import('./share.js'));
+const loadVar = _once(() => import('./var.js'));
 let preloadShare = () => (_isOnline() ? loadShare().catch(_noop) : Promise.resolve());
 runtimeState._preloadShare = preloadShare;
 const loadHeaderOverflow = _once(() => import('./header-overflow.js'));
@@ -118,7 +119,15 @@ const FootyShortcuts = new Proxy(
   {
     get: (t, k) =>
       t[k] ??
-      (k !== 'then' ? (...a) => _runLazy(loadHeaderOverflow, (m) => m._sc()[k](...a)) : undefined),
+      (k !== 'then'
+        ? (...a) =>
+            _runLazy(
+              k === 'openModal' || k === 'toggleModal'
+                ? () => _withI18n(loadHeaderOverflow())
+                : loadHeaderOverflow,
+              (m) => m._sc()[k](...a)
+            )
+        : undefined),
   }
 );
 const loadDailyProgressUi = () =>
@@ -287,7 +296,8 @@ bootstrapFootyRuntime(
         runtimeState._preloadShare = preloadShare;
       },
     ],
-    [_once(() => import('./var.js')), 'showFeedback,startVarReview'],
+    [loadVar, 'showFeedback'],
+    [_li(loadVar), 'startVarReview'],
     [
       loadFeedback,
       'openFeedback,submitFeedbackPayload,initContactForm,initReportBugForm,initSupportForms,trackOutreachReferralLanding',

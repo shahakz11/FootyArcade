@@ -17,6 +17,7 @@ const PRETTIER_CONFIG = JSON.parse(fs.readFileSync(path.join(ROOT, '.prettierrc.
 const FOOTY_UI_JS_MODULES = [
   'state.js',
   'core.js',
+  'shell-i18n.js',
   'sfx.js',
   'header-overflow.js',
   'gas-client.js',
@@ -75,6 +76,7 @@ const FOOTY_UI_JS_MODULES = [
 const FOOTY_SHELL_JS_MODULES = [
   'state.js',
   'core.js',
+  'shell-i18n.js',
   'gas-client.js',
   'lazy-utils.js',
   'registry.js',
@@ -2359,6 +2361,23 @@ const SHELL_MODAL_ONLY_MODULES = new Set([
   'daily-scorecard-share.js',
   'share-transport.js',
   'locale-prompt.js',
+  'shortcuts.js',
+]);
+
+const EAGER_VAR_KEYS = new Set([
+  'var_check_btn',
+  'var_check_for_aria',
+  'var_end_btn',
+  'var_left_badge',
+  'var_review',
+  'a11y_var_available',
+  'a11y_var_final',
+]);
+
+const EAGER_SHORTCUTS_KEYS = new Set([
+  'shortcuts_footer_prefix',
+  'shortcuts_footer_suffix',
+  'shortcuts_footer_aria',
 ]);
 
 const GAMEPLAY_ONLY_KEYS = new Set([
@@ -2420,8 +2439,31 @@ const GAMEPLAY_MODAL_ONLY_KEYS = new Set([
   'modal_time_label',
   'modal_action_zone_label',
   'modal_league_action_zone_label',
+  'modal_back_to_hub_cta',
+  'modal_share_daily_scorecard_btn',
   'x_btn',
   'oc_modal_create_cta',
+  'rarity_breakdown_caption',
+  'rarity_breakdown_region',
+  'rarity_breakdown_toggle',
+  'rarity_col_pick',
+  'rarity_col_popular',
+  'rarity_col_rarest',
+  'rarity_est',
+  'rarity_missed_label',
+  'rarity_rarest_pick',
+  'rarity_score',
+  'rarity_share_line',
+  'rarity_status_estimated',
+  'rarity_status_live',
+  'rarity_status_live_generic',
+  'rarity_tooltip',
+  'rarity_tooltip_live',
+  'streak_freezes_label',
+  'streak_modal_repair_cta',
+  'streak_modal_repair_prompt',
+  'streak_modal_repair_prompt_one',
+  'streak_repaired_msg',
 ]);
 
 function extractI18nKeysFromFiles(filePaths, bilingualKeys) {
@@ -2460,7 +2502,13 @@ function collectShellI18nKeys(bilingualKeys, rootDir = ROOT) {
     (mod) => path.join(jsDir, mod)
   );
   const coreKeys = extractI18nKeysFromFiles(corePaths, bilingualKeys);
-  for (const k of ['switch_to', 'switch_to_en_title', 'switch_to_es_title', 'switch_to_pt_title']) {
+  for (const k of [
+    'switch_to',
+    'switch_to_en_title',
+    'switch_to_es_title',
+    'switch_to_pt_title',
+    ...EAGER_SHORTCUTS_KEYS,
+  ]) {
     coreKeys.add(k);
   }
   const registryPath = path.join(jsDir, 'registry.js');
@@ -2489,6 +2537,14 @@ function collectShellI18nKeys(bilingualKeys, rootDir = ROOT) {
   }
   for (const k of GAMEPLAY_MODAL_ONLY_KEYS) {
     if (bilingualKeys.has(k) && !coreKeys.has(k)) modalKeys.add(k);
+  }
+  for (const k of bilingualKeys) {
+    if (
+      ((k.startsWith('var_') || k.startsWith('a11y_var_')) && !EAGER_VAR_KEYS.has(k)) ||
+      (k.startsWith('shortcuts_') && !EAGER_SHORTCUTS_KEYS.has(k))
+    ) {
+      if (!coreKeys.has(k)) modalKeys.add(k);
+    }
   }
   const challengePath = path.join(jsDir, 'challenge.js');
   for (const k of extractI18nKeysFromFiles([challengePath], bilingualKeys)) {
