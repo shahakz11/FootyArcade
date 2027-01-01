@@ -698,7 +698,9 @@ class TestResponsiveReflow(unittest.TestCase):
                                 f"{route} #fa-header-overflow-menu must not duplicate Open Challenge when #fa-lives-bar is present",
                             )
                             self.assertLessEqual(
-                                abs(scroll_anchor_info["afterGap"] - scroll_anchor_info["beforeGap"]),
+                                abs(
+                                    scroll_anchor_info["afterGap"] - scroll_anchor_info["beforeGap"]
+                                ),
                                 2.0,
                                 f"{route} #fa-lives-actions-menu detached on 150px scroll ({scroll_anchor_info})",
                             )
