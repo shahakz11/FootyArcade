@@ -4243,7 +4243,7 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         secondary_cta_label=(
             "Explorar Arcade Diário"
             if is_pt
-            else ("Ver los 12 Modos Diarios" if is_es else "Explore All 12 Daily Modes")
+            else ("Ver los 13 Modos Diarios" if is_es else "Explore All 13 Daily Modes")
         ),
     )
 
@@ -4638,7 +4638,7 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         secondary_cta_label=(
             "Explorar Arcade Diário"
             if is_pt
-            else ("Ver los 12 Modos Diarios" if is_es else "Explore All 12 Daily Modes")
+            else ("Ver los 13 Modos Diarios" if is_es else "Explore All 13 Daily Modes")
         ),
     )
 

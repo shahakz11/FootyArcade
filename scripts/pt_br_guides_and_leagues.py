@@ -140,7 +140,7 @@ PT_GUIDE_SPECS: dict[str, dict] = {
             ),
             (
                 "Que horas os novos desafios diários são liberados?",
-                "Todos os 12 modos são atualizados diariamente às 00:00 UTC (21h no horário de Brasília), além de manterem os últimos 7 dias jogáveis no arquivo.",
+                "Todos os 13 modos são atualizados diariamente às 00:00 UTC (21h no horário de Brasília), além de manterem os últimos 7 dias jogáveis no arquivo.",
             ),
             (
                 "Preciso baixar aplicativo ou criar conta para jogar?",
@@ -324,7 +324,7 @@ PT_GUIDE_SPECS: dict[str, dict] = {
             ),
             (
                 "Até que data os dados do Playmaker estão atualizados?",
-                "O corte atual dos snapshots verificados do Transfermarkt vai até junho de 2026 em todos os 12 modos diários e 95 pacotes por competição.",
+                "O corte atual dos snapshots verificados do Transfermarkt vai até junho de 2026 em todos os 13 modos diários e 95 pacotes por competição.",
             ),
         ],
     },

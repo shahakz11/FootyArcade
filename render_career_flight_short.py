@@ -599,7 +599,7 @@ def generate_career_flight_metadata(puzzle_data, lang="en"):
         source="youtube",
         medium="shorts",
         campaign="career_flight_daily",
-        game_id="transfer_destination",
+        game_id="career_flight",
         lang=norm_lang,
         content=utm_content,
     )
@@ -614,7 +614,7 @@ def generate_career_flight_metadata(puzzle_data, lang="en"):
         platform="instagram",
         medium="reels",
         campaign="career_flight_daily",
-        game_id="transfer_destination",
+        game_id="career_flight",
         lang=norm_lang,
     )
 

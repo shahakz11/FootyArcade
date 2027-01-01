@@ -765,7 +765,7 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
     utmSource: 'clipboard',
   });
   assert.ok(enText.includes('Playmaker Daily Scorecard · 2026-12-19'));
-  assert.ok(enText.includes('3/13 Completed'));
+  assert.ok(enText.includes('3/14 Completed'));
   assert.ok(enText.includes('🟩🟨🟥⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜'), `Unexpected EN emoji grid:\n${enText}`);
   assert.ok(enText.includes('🔥 5-day Arcade Streak'));
   assert.ok(
@@ -818,7 +818,7 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
     utmSource: 'web_share',
   });
   assert.ok(esText.includes('Resumen Diario de Playmaker · 2026-12-19'));
-  assert.ok(esText.includes('13/13 Completados'));
+  assert.ok(esText.includes('14/14 Completados'));
   assert.ok(esText.includes('🔥 Racha Arcade de 4 días'));
   assert.ok(
     esText.includes(
@@ -1472,8 +1472,8 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
       await new Promise((r) => setImmediate(r));
       assert.strictEqual(copiedTexts.length, 1, `${cfg.lang}: Text share CTA must copy scorecard`);
       assert.ok(
-        copiedTexts[0].includes('13/13') && copiedTexts[0].includes('9'),
-        `${cfg.lang}: Copied scorecard must include 13/13 and arcade streak from getArcadeStreakState()`
+        copiedTexts[0].includes('14/14') && copiedTexts[0].includes('9'),
+        `${cfg.lang}: Copied scorecard must include 14/14 and arcade streak from getArcadeStreakState()`
       );
       const textEv = tracked.find(
         (e) =>
@@ -1488,7 +1488,7 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
       modalImageBtn.dispatchClick();
       await new Promise((r) => setImmediate(r));
       assert.ok(renderArgs, `${cfg.lang}: Image share CTA must invoke scorecard image renderer`);
-      assert.strictEqual(renderArgs.payload.completed, 13);
+      assert.strictEqual(renderArgs.payload.completed, 14);
       assert.strictEqual(renderArgs.payload.arcadeStreak, 9);
       assert.strictEqual(renderArgs.exportOpts.filename, `playmaker-daily-${todayIso}.png`);
       assert.ok(
