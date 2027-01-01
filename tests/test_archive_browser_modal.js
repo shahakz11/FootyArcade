@@ -760,6 +760,56 @@ function run() {
   }
   console.log('  ✓ 8. Month-boundary 1st-of-month calendar and prev-month navigation verified');
 
+  // 9. Optional opts.targetDate pre-selects target UTC month (clamped to retention bounds) and marks matching cell
+  {
+    const env = createSandbox({
+      pathname: '/games/club_connect.html',
+      nowMs: Date.UTC(2026, 11, 28, 12, 0, 0), // 2026-12-28
+    });
+    const { FootyUI } = env.sandbox;
+
+    // Pre-select a date in an earlier month within the 90-day window (November 2026)
+    const modal = FootyUI.openArchiveBrowser('club_connect', {
+      source: 'stats_calendar',
+      targetDate: '2026-11-15',
+    });
+    assert.ok(
+      modal.element.innerHTML.includes('November 2026'),
+      'opts.targetDate in November 2026 must open calendar on November 2026'
+    );
+    const nov15Num = FootyUI.getGamePuzzleNum('club_connect', '2026-11-15');
+    assert.ok(
+      modal.element.innerHTML.includes(`data-ab-selected="true" data-ab-pnum="${nov15Num}"`),
+      'Matching cell for opts.targetDate must carry data-ab-selected="true"'
+    );
+
+    // Out-of-range targetDate older than 90 days clamps to minMonthIdx
+    const clampedModal = FootyUI.openArchiveBrowser('club_connect', {
+      source: 'stats_calendar',
+      targetDate: '2025-01-10',
+    });
+    assert.ok(
+      clampedModal.element.innerHTML.includes('September 2026'),
+      'Out-of-range old targetDate must clamp to minMonthIdx (September 2026)'
+    );
+    assert.ok(
+      !clampedModal.element.innerHTML.includes('data-ab-selected="true"'),
+      'Out-of-range targetDate must not mark any cell as selected'
+    );
+
+    // Default behavior when opts.targetDate is omitted remains current month without data-ab-selected
+    const defaultModal = FootyUI.openArchiveBrowser('club_connect', { source: 'header_badge' });
+    assert.ok(
+      defaultModal.element.innerHTML.includes('December 2026'),
+      'Omitting opts.targetDate must still open on the current UTC month'
+    );
+    assert.ok(
+      !defaultModal.element.innerHTML.includes('data-ab-selected="true"'),
+      'Omitting opts.targetDate must not set data-ab-selected="true"'
+    );
+  }
+  console.log('  ✓ 9. opts.targetDate month pre-selection and clamping verified');
+
   console.log('All Archive Browser modal tests passed!');
 }
 
