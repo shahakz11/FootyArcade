@@ -15,6 +15,7 @@ import time
 import json
 import math
 import argparse
+import datetime
 import urllib.request
 import urllib.parse
 import urllib.error
@@ -64,8 +65,12 @@ DEFAULT_CHUNK_SIZE = (
 )  # 10 MB per chunk (TikTok minimum is 5MB, max 64MB; total size is allowed for small files)
 
 TIKTOK_INBOX_FULL_ERROR_CODE = "spam_risk_too_many_pending_share"
+TIKTOK_DRAFT_CAP_ERROR_CODE = "tiktok_inbox_draft_cap_24h"
 TIKTOK_UNAUDITED_ERROR_CODE = "unaudited_client"
 TIKTOK_AUDIT_REQUIRED_EXIT_CODE = 2
+DEFAULT_TIKTOK_INBOX_DRAFT_CAP_24H = 4
+TIKTOK_INBOX_DRAFT_WINDOW_HOURS = 24
+TIKTOK_INBOX_DRAFT_CAP_ENV_VAR = "TIKTOK_INBOX_DRAFT_CAP_24H"
 
 
 def _sanitize_diagnostic_text(text, max_len=240):
@@ -139,6 +144,33 @@ class TikTokInboxFullError(RuntimeError):
         super().__init__(message)
 
 
+class TikTokDraftCapExceededError(TikTokInboxFullError):
+    """Raised when the rolling 24-hour Creator Inbox draft cap is reached before calling TikTok."""
+
+    def __init__(
+        self,
+        message=None,
+        *,
+        recent_drafts=0,
+        draft_cap=DEFAULT_TIKTOK_INBOX_DRAFT_CAP_24H,
+        window_hours=TIKTOK_INBOX_DRAFT_WINDOW_HOURS,
+    ):
+        self.recent_drafts = int(recent_drafts)
+        self.draft_cap = int(draft_cap)
+        self.window_hours = int(window_hours)
+        if message is None:
+            message = (
+                f"TikTok rolling {self.window_hours}h Creator Inbox draft cap reached "
+                f"({self.recent_drafts}/{self.draft_cap} drafts in past {self.window_hours}h). "
+                "Skipping inbox upload before calling TikTok to avoid "
+                f"{TIKTOK_INBOX_FULL_ERROR_CODE}."
+            )
+        super().__init__(
+            message,
+            error_code=TIKTOK_DRAFT_CAP_ERROR_CODE,
+        )
+
+
 def _parse_tiktok_error_payload(raw_body):
     """Extracts (error_code, error_message, log_id) from a TikTok API JSON response body."""
     if not raw_body:
@@ -201,6 +233,219 @@ def _is_inbox_draft_entry(entry=None, publish_id="", post_data=None):
     if str(publish_id or "").strip().startswith("v_inbox_file"):
         return True
     return False
+
+
+def _is_public_post_entry(entry):
+    """Returns True if a ledger entry represents a public TikTok Direct Post."""
+    if not isinstance(entry, dict):
+        return False
+    if _is_inbox_draft_entry(entry=entry):
+        return False
+    post_data = entry.get("post_data")
+    if isinstance(post_data, dict):
+        pd_status = str(post_data.get("status") or "").strip().upper()
+        if pd_status in ("PUBLISH_COMPLETE", "SUCCESS"):
+            return True
+        if post_data.get("is_public") is True:
+            return True
+    entry_status = str(entry.get("status") or "").strip().upper()
+    if entry_status in ("PUBLISH_COMPLETE", "SUCCESS"):
+        return True
+    if entry.get("is_public") is True:
+        return True
+    publish_id = str(entry.get("publish_id") or "").strip()
+    return bool(publish_id and not publish_id.startswith("v_inbox_file"))
+
+
+def _parse_ledger_entry_timestamp(entry):
+    """Parses a ledger entry's posted_at (or date fallback) into a UTC-aware datetime."""
+    if not isinstance(entry, dict):
+        return None
+    raw_posted = str(entry.get("posted_at") or "").strip()
+    if raw_posted:
+        try:
+            iso_text = raw_posted[:-1] + "+00:00" if raw_posted.endswith("Z") else raw_posted
+            dt = datetime.datetime.fromisoformat(iso_text)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=datetime.UTC)
+            return dt.astimezone(datetime.UTC)
+        except ValueError:
+            pass
+    raw_date = str(entry.get("date") or "").strip()
+    if raw_date:
+        try:
+            parsed_date = datetime.date.fromisoformat(raw_date[:10])
+            return datetime.datetime(
+                parsed_date.year,
+                parsed_date.month,
+                parsed_date.day,
+                tzinfo=datetime.UTC,
+            )
+        except ValueError:
+            pass
+    return None
+
+
+def get_inbox_draft_cap(cap=None):
+    """Returns the configured rolling 24-hour Creator Inbox draft cap (default 4)."""
+    if cap is not None:
+        try:
+            parsed = int(cap)
+            return max(0, parsed)
+        except (TypeError, ValueError):
+            return DEFAULT_TIKTOK_INBOX_DRAFT_CAP_24H
+    raw_env = os.environ.get(TIKTOK_INBOX_DRAFT_CAP_ENV_VAR, "").strip()
+    if raw_env:
+        try:
+            parsed = int(raw_env)
+            return max(0, parsed)
+        except ValueError:
+            pass
+    return DEFAULT_TIKTOK_INBOX_DRAFT_CAP_24H
+
+
+def count_recent_inbox_drafts(
+    ledger=None,
+    *,
+    now=None,
+    window_hours=TIKTOK_INBOX_DRAFT_WINDOW_HOURS,
+):
+    """Counts SEND_TO_USER_INBOX / Creator Inbox draft entries in tiktok_ledger.json within the rolling window."""
+    data = _load_ledger() if ledger is None else ledger
+    if not isinstance(data, dict) or not data:
+        return 0
+    now_dt = now if isinstance(now, datetime.datetime) else datetime.datetime.now(datetime.UTC)
+    if now_dt.tzinfo is None:
+        now_dt = now_dt.replace(tzinfo=datetime.UTC)
+    else:
+        now_dt = now_dt.astimezone(datetime.UTC)
+    cutoff = now_dt - datetime.timedelta(hours=window_hours)
+
+    count = 0
+    for entry in data.values():
+        if not _is_inbox_draft_entry(entry=entry):
+            continue
+        entry_dt = _parse_ledger_entry_timestamp(entry)
+        if entry_dt is not None and entry_dt >= cutoff:
+            count += 1
+    return count
+
+
+def get_tiktok_reach_summary(
+    ledger=None,
+    *,
+    now=None,
+    window_hours=TIKTOK_INBOX_DRAFT_WINDOW_HOURS,
+    draft_cap=None,
+):
+    """Builds a non-secret TikTok reach summary (public posts vs. private drafts & remaining 24h budget)."""
+    data = _load_ledger() if ledger is None else ledger
+    if not isinstance(data, dict):
+        data = {}
+    now_dt = now if isinstance(now, datetime.datetime) else datetime.datetime.now(datetime.UTC)
+    if now_dt.tzinfo is None:
+        now_dt = now_dt.replace(tzinfo=datetime.UTC)
+    else:
+        now_dt = now_dt.astimezone(datetime.UTC)
+    cutoff = now_dt - datetime.timedelta(hours=window_hours)
+
+    resolved_cap = get_inbox_draft_cap(draft_cap)
+    public_24h = 0
+    drafts_24h = 0
+    total_public = 0
+    total_drafts = 0
+
+    for entry in data.values():
+        if not isinstance(entry, dict):
+            continue
+        is_draft = _is_inbox_draft_entry(entry=entry)
+        is_public = _is_public_post_entry(entry)
+        entry_dt = _parse_ledger_entry_timestamp(entry)
+        in_window = entry_dt is not None and entry_dt >= cutoff
+        if is_draft:
+            total_drafts += 1
+            if in_window:
+                drafts_24h += 1
+        elif is_public:
+            total_public += 1
+            if in_window:
+                public_24h += 1
+
+    return {
+        "window_hours": int(window_hours),
+        "public_posts_24h": public_24h,
+        "inbox_drafts_24h": drafts_24h,
+        "draft_cap_24h": resolved_cap,
+        "remaining_draft_budget_24h": max(0, resolved_cap - drafts_24h),
+        "total_public_posts": total_public,
+        "total_inbox_drafts": total_drafts,
+    }
+
+
+def format_tiktok_reach_summary_markdown(
+    summary=None,
+    *,
+    ledger=None,
+    now=None,
+    window_hours=TIKTOK_INBOX_DRAFT_WINDOW_HOURS,
+    draft_cap=None,
+):
+    """Formats the daily TikTok reach summary as a Markdown section for $GITHUB_STEP_SUMMARY."""
+    stats = (
+        summary
+        if isinstance(summary, dict)
+        else get_tiktok_reach_summary(
+            ledger=ledger,
+            now=now,
+            window_hours=window_hours,
+            draft_cap=draft_cap,
+        )
+    )
+    win = stats.get("window_hours", TIKTOK_INBOX_DRAFT_WINDOW_HOURS)
+    pub_24h = stats.get("public_posts_24h", 0)
+    drafts_24h = stats.get("inbox_drafts_24h", 0)
+    cap_24h = stats.get("draft_cap_24h", DEFAULT_TIKTOK_INBOX_DRAFT_CAP_24H)
+    remaining = stats.get("remaining_draft_budget_24h", max(0, cap_24h - drafts_24h))
+    total_pub = stats.get("total_public_posts", 0)
+    total_drafts = stats.get("total_inbox_drafts", 0)
+
+    lines = [
+        "## Daily TikTok Reach Summary",
+        "",
+        "| Metric | Value |",
+        "| --- | --- |",
+        f"| Public Direct Posts ({win}h) | `{pub_24h}` |",
+        f"| Private Inbox Drafts ({win}h) | `{drafts_24h}` / `{cap_24h}` |",
+        f"| Remaining {win}h Draft Budget | `{remaining}` |",
+        f"| All-Time Ledger Totals | `{total_pub}` public / `{total_drafts}` private drafts |",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def write_tiktok_reach_summary(
+    summary_path=None,
+    *,
+    ledger=None,
+    now=None,
+    window_hours=TIKTOK_INBOX_DRAFT_WINDOW_HOURS,
+    draft_cap=None,
+):
+    """Appends the daily TikTok reach summary to $GITHUB_STEP_SUMMARY (or summary_path)."""
+    target_path = (
+        summary_path if summary_path is not None else os.environ.get("GITHUB_STEP_SUMMARY", "")
+    )
+    if not target_path or not str(target_path).strip():
+        return False
+    markdown = format_tiktok_reach_summary_markdown(
+        ledger=ledger,
+        now=now,
+        window_hours=window_hours,
+        draft_cap=draft_cap,
+    )
+    with open(target_path, "a", encoding="utf-8") as f:
+        f.write(markdown + "\n")
+    return True
 
 
 def log_message(msg):
@@ -478,8 +723,28 @@ def check_connection(silent=False, require_direct_post=False):
 # ── Resumable Chunked Video Upload (TikTok Content Posting API v2) ───────────
 
 
-def _init_inbox_video_publish(token, total_size, actual_chunk_size, total_chunks):
+def _init_inbox_video_publish(
+    token,
+    total_size,
+    actual_chunk_size,
+    total_chunks,
+    *,
+    inbox_draft_cap=None,
+):
     """Initializes a TikTok Creator Inbox upload (/v2/post/publish/inbox/video/init/)."""
+    resolved_cap = get_inbox_draft_cap(inbox_draft_cap)
+    recent_drafts = count_recent_inbox_drafts(window_hours=TIKTOK_INBOX_DRAFT_WINDOW_HOURS)
+    if recent_drafts >= resolved_cap:
+        log_message(
+            f"⚠️ TikTok rolling {TIKTOK_INBOX_DRAFT_WINDOW_HOURS}h draft cap reached "
+            f"({recent_drafts}/{resolved_cap}); skipping Creator Inbox upload before calling TikTok."
+        )
+        raise TikTokDraftCapExceededError(
+            recent_drafts=recent_drafts,
+            draft_cap=resolved_cap,
+            window_hours=TIKTOK_INBOX_DRAFT_WINDOW_HOURS,
+        )
+
     inbox_url = "https://open.tiktokapis.com/v2/post/publish/inbox/video/init/"
     inbox_body = {
         "source_info": {
@@ -532,6 +797,7 @@ def init_video_publish(
     is_aigc=True,
     lang="en",
     allow_inbox_draft=True,
+    inbox_draft_cap=None,
 ):
     """
     Initializes a video publish request via TikTok Content Posting API v2.
@@ -614,7 +880,13 @@ def init_video_publish(
                 f"({err_code or TIKTOK_UNAUDITED_ERROR_CODE}). "
                 "Falling back to TikTok Creator Inbox (SEND_TO_USER_INBOX)..."
             )
-            data = _init_inbox_video_publish(token, total_size, actual_chunk_size, total_chunks)
+            data = _init_inbox_video_publish(
+                token,
+                total_size,
+                actual_chunk_size,
+                total_chunks,
+                inbox_draft_cap=inbox_draft_cap,
+            )
         else:
             if _is_inbox_full_error(err_code, err_msg):
                 log_message(
@@ -649,7 +921,13 @@ def init_video_publish(
             f"({err_code or TIKTOK_UNAUDITED_ERROR_CODE}). "
             "Falling back to TikTok Creator Inbox (SEND_TO_USER_INBOX)..."
         )
-        data = _init_inbox_video_publish(token, total_size, actual_chunk_size, total_chunks)
+        data = _init_inbox_video_publish(
+            token,
+            total_size,
+            actual_chunk_size,
+            total_chunks,
+            inbox_draft_cap=inbox_draft_cap,
+        )
         error_info = data.get("error", {})
         err_code = str(error_info.get("code") or "").strip()
     if _is_inbox_full_error(err_code):
@@ -824,6 +1102,7 @@ def upload_tiktok_now(
     is_aigc=True,
     lang="en",
     allow_inbox_draft=True,
+    inbox_draft_cap=None,
 ):
     """
     High-level function: initializes, uploads chunks, and optionally polls status.
@@ -841,6 +1120,7 @@ def upload_tiktok_now(
         is_aigc=is_aigc,
         lang=lang,
         allow_inbox_draft=allow_inbox_draft,
+        inbox_draft_cap=inbox_draft_cap,
     )
 
     upload_video_chunks(video_path, upload_url, chunk_size, total_size)
@@ -1076,8 +1356,31 @@ def main():
         help="Allow fallback to TikTok Creator Inbox drafts (enabled by default unless --require-direct-post is set)",
     )
     parser.add_argument("--no-poll", action="store_true", help="Do not poll status after upload")
+    parser.add_argument(
+        "--reach-summary",
+        action="store_true",
+        help="Print daily TikTok reach summary (public posts vs. private drafts & remaining 24h budget)",
+    )
+    parser.add_argument(
+        "--step-summary",
+        type=str,
+        default=None,
+        help="Optional path to append Markdown reach summary (defaults to $GITHUB_STEP_SUMMARY when --reach-summary is set)",
+    )
+    parser.add_argument(
+        "--draft-cap",
+        type=int,
+        default=None,
+        help="Override rolling 24-hour Creator Inbox draft cap (default: 4 or $TIKTOK_INBOX_DRAFT_CAP_24H)",
+    )
 
     args = parser.parse_args()
+
+    if args.reach_summary:
+        markdown = format_tiktok_reach_summary_markdown(draft_cap=args.draft_cap)
+        print(markdown)
+        write_tiktok_reach_summary(summary_path=args.step_summary, draft_cap=args.draft_cap)
+        return
 
     if args.refresh_token:
         try:

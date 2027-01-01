@@ -1478,7 +1478,7 @@ class TestShortsSlotLedgerDeduplication(unittest.TestCase):
                         "platforms": {
                             "youtube": {"status": "skipped", "raw_status": "Skipped"},
                             "instagram": {"status": "skipped", "raw_status": "Skipped"},
-                            "tiktok": {"status": "completed", "raw_status": "Inbox Draft"},
+                            "tiktok": {"status": "completed", "raw_status": "Live Now"},
                         },
                     },
                     f,
@@ -1831,8 +1831,9 @@ class TestShortsSlotLedgerDeduplication(unittest.TestCase):
             self.assertEqual(rc, 0)
             ledger = state_sync._load_slot_ledger(priv_dir)
             entry = ledger["2026-12-26|career_flight|en"]
-            self.assertEqual(entry["status"], "completed")
-            self.assertIn("completed_at", entry)
+            # tiktok_inbox_full is retryable so slot stays partial while YT/IG are completed
+            self.assertEqual(entry["status"], "partial")
+            self.assertNotIn("completed_at", entry)
             self.assertEqual(entry["platforms"]["youtube"]["status"], "completed")
             self.assertEqual(entry["platforms"]["instagram"]["status"], "completed")
             self.assertEqual(entry["platforms"]["tiktok"]["status"], "skipped")
@@ -1840,8 +1841,66 @@ class TestShortsSlotLedgerDeduplication(unittest.TestCase):
 
             with open(gh_out, encoding="utf-8") as f:
                 out_text = f.read()
-            self.assertIn("slot_status=completed\n", out_text)
+            self.assertIn("slot_status=partial\n", out_text)
             self.assertIn("instagram_succeeded=true\n", out_text)
+
+            # Retry check skips already-completed YouTube & Instagram and retries TikTok
+            inbox_retry = state_sync.check_slot_ledger(
+                mode="career_flight",
+                lang="en",
+                utc_date="2026-12-26",
+                force=False,
+                private_dir=priv_dir,
+            )
+            self.assertFalse(inbox_retry["skip"])
+            self.assertTrue(inbox_retry["skip_youtube"])
+            self.assertTrue(inbox_retry["skip_instagram"])
+            self.assertFalse(inbox_retry["skip_tiktok"])
+
+            # Local 24h draft-cap skip (tiktok_draft_cap) is also retryable and keeps slot partial
+            outcome_draft_cap = os.path.join(tmpdir, "outcome_draft_cap.json")
+            with open(outcome_draft_cap, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "mode": "this_and_that",
+                        "lang": "en",
+                        "dry_run": False,
+                        "has_failures": False,
+                        "has_warnings": True,
+                        "platforms": {
+                            "youtube": {"status": "completed", "raw_status": "Live Now"},
+                            "instagram": {"status": "completed", "raw_status": "Live Now"},
+                            "tiktok": {
+                                "status": "skipped",
+                                "raw_status": "Skipped (24h Draft Cap)",
+                                "reason": "tiktok_draft_cap",
+                            },
+                        },
+                    },
+                    f,
+                )
+            cap_entry = state_sync.record_slot_completion(
+                mode="this_and_that",
+                lang="en",
+                utc_date="2026-12-26",
+                run_id="8001a",
+                event_name="schedule",
+                outcome_json=outcome_draft_cap,
+                private_dir=priv_dir,
+            )
+            self.assertEqual(cap_entry["status"], "partial")
+            self.assertEqual(cap_entry["platforms"]["tiktok"]["reason"], "tiktok_draft_cap")
+            cap_retry = state_sync.check_slot_ledger(
+                mode="this_and_that",
+                lang="en",
+                utc_date="2026-12-26",
+                force=False,
+                private_dir=priv_dir,
+            )
+            self.assertFalse(cap_retry["skip"])
+            self.assertTrue(cap_retry["skip_youtube"])
+            self.assertTrue(cap_retry["skip_instagram"])
+            self.assertFalse(cap_retry["skip_tiktok"])
 
             # Audit-required failure still records partial and keeps TikTok retryable
             outcome_audit = os.path.join(tmpdir, "outcome_audit.json")
@@ -1889,7 +1948,55 @@ class TestShortsSlotLedgerDeduplication(unittest.TestCase):
             self.assertTrue(audit_retry["skip_instagram"])
             self.assertFalse(audit_retry["skip_tiktok"])
 
-            # Force re-run after clearing inbox upgrades TikTok (Inbox Draft -> completed) without stale reason
+            # Creator Inbox draft outcome records slot as draft_only (NOT completed)
+            outcome_draft_only = os.path.join(tmpdir, "outcome_draft_only.json")
+            with open(outcome_draft_only, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "mode": "career_flight",
+                        "lang": "en",
+                        "dry_run": False,
+                        "has_failures": False,
+                        "has_warnings": True,
+                        "platforms": {
+                            "youtube": {"status": "skipped", "raw_status": "Skipped"},
+                            "instagram": {"status": "skipped", "raw_status": "Skipped"},
+                            "tiktok": {
+                                "status": "draft_only",
+                                "raw_status": "Inbox Draft",
+                                "classification": "draft_only",
+                            },
+                        },
+                    },
+                    f,
+                )
+            draft_entry = state_sync.record_slot_completion(
+                mode="career_flight",
+                lang="en",
+                utc_date="2026-12-26",
+                run_id="8002",
+                event_name="schedule",
+                outcome_json=outcome_draft_only,
+                private_dir=priv_dir,
+            )
+            self.assertEqual(draft_entry["status"], "draft_only")
+            self.assertNotIn("completed_at", draft_entry)
+            self.assertEqual(draft_entry["platforms"]["youtube"]["status"], "completed")
+            self.assertEqual(draft_entry["platforms"]["instagram"]["status"], "completed")
+            self.assertEqual(draft_entry["platforms"]["tiktok"]["status"], "draft_only")
+            self.assertEqual(draft_entry["platforms"]["tiktok"]["reason"], "draft_only")
+
+            draft_check = state_sync.check_slot_ledger(
+                mode="career_flight",
+                lang="en",
+                utc_date="2026-12-26",
+                force=False,
+                private_dir=priv_dir,
+            )
+            self.assertTrue(draft_check["skip"])
+            self.assertFalse(draft_check["already_completed"])
+
+            # Public Direct Post after audit approval upgrades draft_only -> completed without stale reason
             outcome_recovered = os.path.join(tmpdir, "outcome_recovered.json")
             with open(outcome_recovered, "w", encoding="utf-8") as f:
                 json.dump(
@@ -1902,7 +2009,7 @@ class TestShortsSlotLedgerDeduplication(unittest.TestCase):
                         "platforms": {
                             "youtube": {"status": "completed", "raw_status": "Already Uploaded"},
                             "instagram": {"status": "completed", "raw_status": "Already Uploaded"},
-                            "tiktok": {"status": "completed", "raw_status": "Inbox Draft"},
+                            "tiktok": {"status": "completed", "raw_status": "Live Now"},
                         },
                     },
                     f,
@@ -1911,13 +2018,14 @@ class TestShortsSlotLedgerDeduplication(unittest.TestCase):
                 mode="career_flight",
                 lang="en",
                 utc_date="2026-12-26",
-                run_id="8002",
+                run_id="8003",
                 event_name="workflow_dispatch",
                 outcome_json=outcome_recovered,
                 force="true",
                 private_dir=priv_dir,
             )
             self.assertEqual(recovered["status"], "completed")
+            self.assertIn("completed_at", recovered)
             self.assertEqual(recovered["platforms"]["youtube"]["status"], "completed")
             self.assertEqual(recovered["platforms"]["instagram"]["status"], "completed")
             self.assertEqual(recovered["platforms"]["tiktok"]["status"], "completed")
