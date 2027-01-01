@@ -25,7 +25,10 @@ from scripts.alias_utils import (
 )
 from scripts.csv_prefix_utils import read_existing_csv_prefix_df
 from scripts.enrich_player_market_values import to_macro_pos
-from scripts.kaggle_cache import resolve_or_download_kaggle_dataset
+from scripts.dataset_source_loader import (
+    resolve_football_datasets_archive_dir,
+    resolve_player_scores_archive_dir,
+)
 from scripts.nationality_utils import normalize_nationality
 from scripts.transfermarkt_club_aliases import TRANSFER_DATASET_DEFAULT_ALIASES
 
@@ -1014,12 +1017,9 @@ def main():
         return
     num_days = args.target_days
     preserve_days = args.preserve_days
-    print("Loading davidcariboo/player-scores dataset...")
-    path = resolve_or_download_kaggle_dataset(
-        "davidcariboo/player-scores",
-        default_version="679",
-    )
-    print(f"davidcariboo Dataset path: {path}")
+    print("Loading frozen pre-2026-07-01 player-scores archive via dataset_source_loader...")
+    path = resolve_player_scores_archive_dir(default_version="679")
+    print(f"davidcariboo Archive path: {path}")
 
     # Load davidcariboo players and transfers
     players_file = os.path.join(path, "players.csv")
@@ -1028,12 +1028,9 @@ def main():
     df_dc_players = pd.read_csv(players_file, low_memory=False)
     df_dc_transfers = pd.read_csv(transfers_file, low_memory=False)
 
-    # Load salimt/football-datasets
-    print("Loading salimt/football-datasets...")
-    salimt_path = resolve_or_download_kaggle_dataset(
-        "xfkzujqjvx97n/football-datasets",
-        default_version="2",
-    )
+    # Load frozen pre-2026-07-01 football-datasets archive
+    print("Loading frozen pre-2026-07-01 football-datasets archive...")
+    salimt_path = resolve_football_datasets_archive_dir(default_version="2")
     print(f"salimt Dataset path: {salimt_path}")
 
     salimt_profiles_file = os.path.join(salimt_path, "player_profiles", "player_profiles.csv")

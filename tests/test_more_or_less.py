@@ -202,11 +202,11 @@ class TestMoreOrLessGenerator(unittest.TestCase):
 
     def test_is_valid_portrait_url_accepts_verified_and_rejects_placeholders(self):
         valid_urls = [
-            "https://img.a.transfermarkt.technology/portrait/header/3207-1683199668.jpg?lm=1",
-            "https://img.a.transfermarkt.technology/portrait/header/10-1448468291.jpg?lm=1",
-            "https://img.a.transfermarkt.technology/portrait/header/s_27394_131_2013_08_05_1.jpg?lm=1",
-            "https://img.a.transfermarkt.technology/portrait/header/266302-1697051652.png?lm=1",
-            "https://img.a.transfermarkt.technology/portrait/big/3207-1683199668.jpg",
+            "https://commons.wikimedia.org/wiki/Special:FilePath/Thierry_Henry_(51649035951)_(cropped).jpg?width=300",
+            "https://commons.wikimedia.org/wiki/Special:FilePath/Erling_Braut_Haaland_Norway.jpg?width=300",
+            "https://upload.wikimedia.org/wikipedia/commons/thumb/7/73/Thierry_Henry_2011.jpg/800px-Thierry_Henry_2011.jpg",
+            "assets/players/thierry_henry.jpg",
+            "/assets/players/erling_haaland.webp",
         ]
         for url in valid_urls:
             self.assertTrue(mol.is_valid_portrait_url(url), f"Expected valid portrait URL: {url}")
@@ -215,10 +215,10 @@ class TestMoreOrLessGenerator(unittest.TestCase):
             "",
             None,
             "   ",
+            "https://img.a.transfermarkt.technology/portrait/header/3207-1683199668.jpg?lm=1",
             "http://img.a.transfermarkt.technology/portrait/header/10-1448468291.jpg?lm=1",
             "https://img.a.transfermarkt.technology/portrait/header/default.jpg?lm=1",
             "https://img.a.transfermarkt.technology/portrait/header/default.png",
-            "https://upload.wikimedia.org/wikipedia/commons/thumb/7/73/Thierry_Henry_2011.jpg/800px-Thierry_Henry_2011.jpg",
             "https://example.com/placeholder.jpg",
         ]
         for url in invalid_urls:
@@ -234,22 +234,35 @@ class TestMoreOrLessGenerator(unittest.TestCase):
         with open(stats_path, encoding="utf-8") as f:
             profiles = json.load(f)["profiles"]
 
-        # 1. Every profile in player_career_stats_summary.json has a verified portrait URL
+        # 1. Zero Transfermarkt hotlinks and every non-empty portrait URL is verified Wikimedia/local
+        with_portrait = 0
         for pid, prof in profiles.items():
             img_url = str(prof.get("image_url") or "").strip()
-            self.assertTrue(
-                mol.is_valid_portrait_url(img_url),
-                f"Summary profile {pid} ({prof.get('name')}) has invalid portrait URL: {img_url!r}",
+            self.assertNotIn(
+                "transfermarkt.technology",
+                img_url.lower(),
+                f"Summary profile {pid} ({prof.get('name')}) still hotlinks Transfermarkt CDN: {img_url!r}",
             )
+            if img_url:
+                with_portrait += 1
+                self.assertTrue(
+                    mol.is_valid_portrait_url(img_url),
+                    f"Summary profile {pid} ({prof.get('name')}) has invalid portrait URL: {img_url!r}",
+                )
+        self.assertGreaterEqual(
+            with_portrait / max(len(profiles), 1),
+            0.90,
+            f"Expected >=90% of profiles to have Wikimedia P18 portraits (got {with_portrait}/{len(profiles)})",
+        )
 
         # 2. Every player in the eligible More or Less pool has a verified portrait URL
         pool = mol.load_eligible_profiles(stats_path)
         self.assertGreaterEqual(len(pool), 50)
         henry = next((p for p in pool if str(p["player_id"]) == "3207"), None)
         self.assertIsNotNone(henry, "Thierry Henry (3207) must remain in the eligible star pool")
-        self.assertEqual(
-            henry["image_url"],
-            "https://img.a.transfermarkt.technology/portrait/header/3207-1683199668.jpg?lm=1",
+        self.assertTrue(
+            henry["image_url"].startswith("https://commons.wikimedia.org/wiki/Special:FilePath/"),
+            f"Thierry Henry should use Wikimedia Commons P18 URL, got: {henry['image_url']!r}",
         )
         for p in pool:
             self.assertTrue(
@@ -299,7 +312,7 @@ class TestMoreOrLessGenerator(unittest.TestCase):
                     "nationality": "Spain",
                     "position": "Attack",
                     "peak_market_value": 1000000.0,
-                    "image_url": "https://img.a.transfermarkt.technology/portrait/header/1-1700000000.jpg?lm=1",
+                    "image_url": "https://commons.wikimedia.org/wiki/Special:FilePath/Valid_Player.jpg?width=300",
                     "club": {"goals": 50, "appearances": 150, "assists": 20, "clubs": ["Valencia"]},
                     "international": {"caps": 10, "goals": 3},
                     "overall": {"total_appearances": 160, "total_goals": 53},

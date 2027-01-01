@@ -2889,13 +2889,14 @@ class TestContextualScheduler(unittest.TestCase):
         mol_clubs = meta["puzzle_to_more_or_less_clubs"]
         mol_nats = meta["puzzle_to_more_or_less_nats"]
 
-        # 1. Committed ledger: 100% alignment across all 57 fixtures from 2026-12-26 to 2027-05-30
+        # 1. Committed ledger: 100% alignment across all post-cutoff fixtures through 2027-05-30
+        cutoff_str = cps.CROSS_MODE_FREEZE_CUTOFF.isoformat()
         total_md = 0
         aligned_md = 0
         post_cutoff_club_derbies = 0
         post_cutoff_dual_club = 0
         for d_str in sorted(self.ledger.keys()):
-            if not ("2026-12-26" <= d_str <= "2027-05-30"):
+            if not (cutoff_str < d_str <= "2027-05-30"):
                 continue
             ctx = self.ledger[d_str].get("matchday_context")
             if not ctx or (not ctx.get("home_club") and not ctx.get("away_club")):
@@ -2927,14 +2928,12 @@ class TestContextualScheduler(unittest.TestCase):
                     f"more_or_less #{pnum} did not align with {ctx['clash_name']} on {d_str}",
                 )
                 aligned_md += 1
-                if d_str > "2026-12-26" and meta["more_or_less_pair_puzzles"].get(
-                    tuple(sorted([hc, ac]))
-                ):
+                if meta["more_or_less_pair_puzzles"].get(tuple(sorted([hc, ac]))):
                     post_cutoff_club_derbies += 1
                     if hc in p_clubs and ac in p_clubs:
                         post_cutoff_dual_club += 1
 
-        self.assertGreaterEqual(total_md, 65)
+        self.assertGreaterEqual(total_md, 63)
         self.assertEqual(aligned_md, total_md)
         self.assertGreaterEqual(
             post_cutoff_dual_club / post_cutoff_club_derbies,

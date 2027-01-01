@@ -7853,12 +7853,19 @@ class PuzzleVerifier:
                                 from more_or_less_generator import is_valid_portrait_url
 
                                 img_url = str(prof.get("image_url") or "").strip()
-                                if not is_valid_portrait_url(img_url):
+                                if "transfermarkt.technology" in img_url.lower():
                                     self.log_issue(
                                         "player_career_stats_summary",
                                         0,
                                         "ERROR",
-                                        f"{label} ({pname_raw}): missing, placeholder, or unverified portrait image_url={img_url!r}",
+                                        f"{label} ({pname_raw}): prohibited Transfermarkt CDN hotlink image_url={img_url!r}",
+                                    )
+                                elif img_url and not is_valid_portrait_url(img_url):
+                                    self.log_issue(
+                                        "player_career_stats_summary",
+                                        0,
+                                        "ERROR",
+                                        f"{label} ({pname_raw}): unverified or placeholder portrait image_url={img_url!r}",
                                     )
                             club_sec = prof.get("club")
                             if not isinstance(club_sec, dict):
@@ -8807,6 +8814,118 @@ class PuzzleVerifier:
         # 4. Deterministic Tier 1 club-homonym collision regression checks
         self.audit_club_homonym_regressions(root_dir=root_dir)
 
+        # 5. Deterministic Tier 1 free delta pipeline crosswalk, freshness, and hotlink checks
+        self.audit_free_delta_pipeline(root_dir=root_dir)
+
+        return len(self.issues) - issues_before
+
+    def audit_free_delta_pipeline(self, root_dir=PROJECT_ROOT):
+        """Deterministic Tier 1 audit for data/entity_crosswalk.json and data/delta/*.json."""
+        issues_before = len(self.issues)
+        cw_path = os.path.join(root_dir, "data", "entity_crosswalk.json")
+        if os.path.exists(cw_path):
+            try:
+                cw = load_json_cached(cw_path)
+            except Exception as exc:
+                self.log_issue(
+                    "entity_crosswalk",
+                    0,
+                    "ERROR",
+                    f"data/entity_crosswalk.json: failed to parse JSON ({exc})",
+                )
+                cw = None
+            if isinstance(cw, dict):
+                unresolved = cw.get("unresolved_homonyms") or []
+                if unresolved:
+                    self.log_issue(
+                        "entity_crosswalk",
+                        0,
+                        "ERROR",
+                        f"data/entity_crosswalk.json: {len(unresolved)} unresolved homonym collision(s) require review in data/aliases_config.json",
+                    )
+                cov = cw.get("coverage") or {}
+                top5_pct = float(cov.get("top5_clubs_pct") or 0.0)
+                players_pct = float(cov.get("prominent_players_pct") or 0.0)
+                if top5_pct < 95.0:
+                    self.log_issue(
+                        "entity_crosswalk",
+                        0,
+                        "ERROR",
+                        f"data/entity_crosswalk.json: top5_clubs_pct={top5_pct:.2f}% below 95.0% threshold",
+                    )
+                if players_pct < 95.0:
+                    self.log_issue(
+                        "entity_crosswalk",
+                        0,
+                        "ERROR",
+                        f"data/entity_crosswalk.json: prominent_players_pct={players_pct:.2f}% below 95.0% threshold",
+                    )
+                for bucket_name in ("clubs", "players"):
+                    bucket = cw.get(bucket_name) or {}
+                    seen_qids: dict[str, str] = {}
+                    for eid, rec in bucket.items():
+                        if not isinstance(rec, dict):
+                            continue
+                        qid = rec.get("wikidata_qid")
+                        if qid:
+                            if qid in seen_qids and seen_qids[qid] != str(eid):
+                                self.log_issue(
+                                    "entity_crosswalk",
+                                    0,
+                                    "ERROR",
+                                    f"data/entity_crosswalk.json[{bucket_name}]: duplicate wikidata_qid={qid} for {seen_qids[qid]} and {eid}",
+                                )
+                            else:
+                                seen_qids[qid] = str(eid)
+
+        delta_dir = os.path.join(root_dir, "data", "delta")
+        for fname in (
+            "club_stints_delta.json",
+            "portraits_delta.json",
+            "squads_delta.json",
+            "scorers_delta.json",
+        ):
+            fpath = os.path.join(delta_dir, fname)
+            if not os.path.exists(fpath):
+                continue
+            try:
+                payload = load_json_cached(fpath)
+            except Exception as exc:
+                self.log_issue(
+                    "free_delta_pipeline",
+                    0,
+                    "ERROR",
+                    f"data/delta/{fname}: failed to parse JSON ({exc})",
+                )
+                continue
+            if not isinstance(payload, dict):
+                self.log_issue(
+                    "free_delta_pipeline",
+                    0,
+                    "ERROR",
+                    f"data/delta/{fname}: top-level JSON must be an object",
+                )
+                continue
+            as_of = str(payload.get("as_of_date") or "").strip()
+            if not re.match(r"^\d{4}-\d{2}-\d{2}$", as_of):
+                self.log_issue(
+                    "free_delta_pipeline",
+                    0,
+                    "ERROR",
+                    f"data/delta/{fname}: invalid or missing as_of_date={as_of!r}",
+                )
+            if fname == "portraits_delta.json":
+                for pid, rec in (payload.get("portraits") or {}).items():
+                    if not isinstance(rec, dict):
+                        continue
+                    img_url = str(rec.get("image_url") or "")
+                    if "transfermarkt.technology" in img_url.lower():
+                        self.log_issue(
+                            "free_delta_pipeline",
+                            0,
+                            "ERROR",
+                            f"data/delta/portraits_delta.json[{pid}]: prohibited Transfermarkt hotlink {img_url!r}",
+                        )
         return len(self.issues) - issues_before
 
     def audit_club_homonym_regressions(self, root_dir=PROJECT_ROOT):

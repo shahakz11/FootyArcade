@@ -15,9 +15,9 @@ import os
 import re
 
 try:
-    from scripts.kaggle_cache import resolve_or_download_kaggle_dataset
+    from scripts.dataset_source_loader import resolve_player_scores_archive_dir
 except ModuleNotFoundError:
-    from kaggle_cache import resolve_or_download_kaggle_dataset
+    from dataset_source_loader import resolve_player_scores_archive_dir
 
 _DEFAULT_ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
@@ -115,9 +115,8 @@ def clean_club_name(raw_name: str) -> str:
 
 
 def resolve_player_scores_dataset_path(dataset_path: str | None = None) -> str:
-    """Resolve explicit dataset path or download pinned davidcariboo/player-scores snapshot."""
-    return resolve_or_download_kaggle_dataset(
-        "davidcariboo/player-scores",
+    """Resolve explicit dataset path or frozen pre-2026-07-01 player-scores archive locally."""
+    return resolve_player_scores_archive_dir(
         dataset_path=dataset_path,
         pinned_version=PINNED_PLAYER_SCORES_VERSION,
     )

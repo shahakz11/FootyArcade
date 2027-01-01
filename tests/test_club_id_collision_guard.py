@@ -325,13 +325,11 @@ class TestClubIdCollisionGuard(unittest.TestCase):
                 w.writerow([1001, 2210, "Barcelona", 50001, "LDU Quito", "2022-01-01"])
                 w.writerow([1006, 999999, "Barcelona", 50006, "Santos", "2022-01-01"])
 
-            def _fake_resolve(slug, **_kwargs):
-                return dc_dir if "player-scores" in slug else sal_dir
-
             cache_path = os.path.join(tmp, ".player_career_db.pkl")
             with (
                 patch.object(bpcd, "pd", _make_fake_pandas()),
-                patch.object(bpcd, "resolve_kaggle_dataset_dir", side_effect=_fake_resolve),
+                patch.object(bpcd, "resolve_player_scores_archive_dir", return_value=dc_dir),
+                patch.object(bpcd, "resolve_football_datasets_archive_dir", return_value=sal_dir),
                 patch.object(bpcd, "MANUAL_LEGENDS", []),
                 patch.object(bpcd, "reconcile_legend_records"),
             ):

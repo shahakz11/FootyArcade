@@ -58,7 +58,10 @@ from scripts.alias_utils import (
 )
 from scripts.csv_prefix_utils import read_existing_csv_prefix
 from scripts.enrich_player_market_values import to_macro_pos
-from scripts.kaggle_cache import resolve_kaggle_dataset_dir
+from scripts.dataset_source_loader import (
+    resolve_football_datasets_archive_dir,
+    resolve_player_scores_archive_dir,
+)
 from scripts.nationality_utils import (
     VERIFIED_DUAL_CITIZENSHIP_ALLOWLIST,
     get_canonical_nationalities,
@@ -1111,7 +1114,7 @@ def build_player_career_database(cache_path=None):
 
     # 1. Davidcariboo transfers
     today_str = datetime.now(UTC).strftime("%Y-%m-%d")
-    dc_path = resolve_kaggle_dataset_dir("davidcariboo/player-scores", default_version="679")
+    dc_path = resolve_player_scores_archive_dir(default_version="679")
 
     dc_id_map = {}
     if os.path.exists(dc_path):
@@ -1288,7 +1291,7 @@ def build_player_career_database(cache_path=None):
         print(f"Backfilled {app_edges} senior club edges from Davidcariboo appearances.csv.")
 
     # 2. Salimt transfers (using unified ID map so players like Chivu are mapped)
-    salimt_path = resolve_kaggle_dataset_dir("xfkzujqjvx97n/football-datasets", default_version="2")
+    salimt_path = resolve_football_datasets_archive_dir(default_version="2")
 
     if os.path.exists(salimt_path):
         print(f"Reading Salimt profiles & transfers from {salimt_path}...")

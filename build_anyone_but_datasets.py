@@ -41,7 +41,10 @@ sys.stdout.reconfigure(line_buffering=True)
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT_DIR)
 from build_player_chain_datasets import clean_club_name, build_player_career_database
-from scripts.kaggle_cache import resolve_kaggle_dataset_dir
+from scripts.dataset_source_loader import (
+    resolve_football_datasets_archive_dir,
+    resolve_player_scores_archive_dir,
+)
 from scripts.alias_utils import (
     get_canonical_player_resolver,
     normalize_entity_id,
@@ -214,8 +217,8 @@ def load_player_whitelist(whitelist_file=None):
 
 
 def load_dc_market_values(whitelist=None, by_id=None):
-    """Augment with Transfermarkt peak values from Davidcariboo keyed strictly by player_id."""
-    dc_path = resolve_kaggle_dataset_dir("davidcariboo/player-scores", default_version="679")
+    """Augment with Transfermarkt peak values from frozen archive keyed strictly by player_id."""
+    dc_path = resolve_player_scores_archive_dir(default_version="679")
 
     p_file = os.path.join(dc_path, "players.csv")
     if pd is None or not os.path.exists(p_file):
@@ -352,8 +355,8 @@ def load_career_goals(whitelist, by_id=None, by_norm_name_nat=None):
 
     id_goals = {}
 
-    # 1. Davidcariboo appearances (keyed by player_id + country_of_citizenship)
-    dc_path = resolve_kaggle_dataset_dir("davidcariboo/player-scores", default_version="679")
+    # 1. Frozen player-scores archive appearances (keyed by player_id + country_of_citizenship)
+    dc_path = resolve_player_scores_archive_dir(default_version="679")
     if pd is not None and os.path.exists(dc_path):
         p_file = os.path.join(dc_path, "players.csv")
         app_file = os.path.join(dc_path, "appearances.csv")
@@ -390,8 +393,8 @@ def load_career_goals(whitelist, by_id=None, by_norm_name_nat=None):
                     pid_key, canon_name, canon_nat = resolved
                     _record_id_goals(id_goals, pid_key, canon_name, canon_nat, int(g))
 
-    # 2. Salimt performances (keyed by player_id + citizenship)
-    salimt_path = resolve_kaggle_dataset_dir("xfkzujqjvx97n/football-datasets", default_version="2")
+    # 2. Frozen football-datasets archive performances (keyed by player_id + citizenship)
+    salimt_path = resolve_football_datasets_archive_dir(default_version="2")
     if pd is not None and os.path.exists(salimt_path):
         prof_file = os.path.join(salimt_path, "player_profiles", "player_profiles.csv")
         perf_file = os.path.join(salimt_path, "player_performances", "player_performances.csv")

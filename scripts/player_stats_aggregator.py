@@ -37,9 +37,15 @@ except ImportError:
     )
 
 try:
-    from scripts.kaggle_cache import resolve_kaggle_dataset_dir
+    from scripts.dataset_source_loader import (
+        load_delta_portraits,
+        resolve_archive_dataset_dir,
+    )
 except ImportError:
-    from kaggle_cache import resolve_kaggle_dataset_dir
+    from dataset_source_loader import (
+        load_delta_portraits,
+        resolve_archive_dataset_dir,
+    )
 
 try:
     from scripts.nationality_utils import (
@@ -107,8 +113,8 @@ def _is_plausible_club_minutes(minutes_played: float | None, appearances: int) -
 def _resolve_kaggle_dataset_dir(
     home: str, dataset_slug: str, preferred_versions: list[str]
 ) -> str | None:
-    """Resolves a local kagglehub dataset directory, falling back to latest cached version."""
-    return resolve_kaggle_dataset_dir(
+    """Resolves a local frozen archive directory via dataset_source_loader without runtime downloads."""
+    return resolve_archive_dataset_dir(
         dataset_slug,
         preferred_versions=preferred_versions,
         default_version=None,
@@ -1104,7 +1110,16 @@ class PlayerStatsAggregator:
             peak_val = _parse_positive_market_value(p_row.get("market_value_in_eur"))
         if peak_val is None:
             peak_val = _parse_positive_market_value(self._player_valuations_peak_map.get(p_id))
-        image_url = str(p_row["image_url"]) if pd.notna(p_row["image_url"]) else ""
+        portraits_delta = getattr(self, "_portraits_delta_map", None)
+        if portraits_delta is None:
+            portraits_delta = load_delta_portraits()
+            self._portraits_delta_map = portraits_delta
+        delta_portrait = portraits_delta.get(str(p_id))
+        if isinstance(delta_portrait, dict) and delta_portrait.get("image_url"):
+            image_url = str(delta_portrait["image_url"]).strip()
+        else:
+            raw_img = str(p_row["image_url"]).strip() if pd.notna(p_row["image_url"]) else ""
+            image_url = "" if "transfermarkt.technology" in raw_img.lower() else raw_img
 
         # 1. Club Career Stats (fall back to _dc_appearances_map when absent from player_performances.csv)
         club_data = self._club_stats_map.get(p_id)

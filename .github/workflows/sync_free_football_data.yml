@@ -1,0 +1,153 @@
+name: Weekly Free Football Data Delta Sync
+
+on:
+  schedule:
+    # Every Monday at 07:00 UTC (after weekly fixtures sync)
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+    inputs:
+      skip_network:
+        description: 'Run validation-only mode without live Wikidata/football-data.org requests'
+        required: false
+        default: false
+        type: boolean
+      cutoff_date:
+        description: 'ISO date cutoff for post-baseline Wikidata club stints (default: 2026-07-01)'
+        required: false
+        default: '2026-07-01'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-free-football-data-sync
+  cancel-in-progress: false
+
+jobs:
+  sync-free-delta:
+    name: Sync Crosswalk & Free Football Delta Sources
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python and install pipeline dependencies
+        uses: ./.github/actions/setup-python-pipeline
+
+      - name: Preflight secrets and zero-key mode check
+        env:
+          FOOTBALL_DATA_API_KEY: ${{ secrets.FOOTBALL_DATA_API_KEY }}
+          PR_AUTO_UPDATE_TOKEN: ${{ secrets.PR_AUTO_UPDATE_TOKEN }}
+        run: |
+          if [ -n "$FOOTBALL_DATA_API_KEY" ]; then
+            echo "✅ FOOTBALL_DATA_API_KEY is configured (live squads & scorers sync enabled)."
+          else
+            echo "::warning::FOOTBALL_DATA_API_KEY is not configured; running in $0 zero-key mode (live Wikidata CC0 + cached football-data.org deltas)."
+          fi
+          if [ -n "$PR_AUTO_UPDATE_TOKEN" ]; then
+            echo "✅ PR_AUTO_UPDATE_TOKEN is configured for PR creation and CI trigger."
+          else
+            echo "::warning::PR_AUTO_UPDATE_TOKEN is not configured; PR creation will fall back to GITHUB_TOKEN."
+          fi
+
+      - name: Sync cross-source entity crosswalk (Wikidata CC0)
+        env:
+          INPUT_SKIP_NETWORK: ${{ github.event.inputs.skip_network }}
+        run: |
+          CMD=(python3 scripts/sync_entity_crosswalk.py --fail-on-unresolved-homonyms)
+          if [ "$INPUT_SKIP_NETWORK" = "true" ]; then
+            CMD+=(--skip-network)
+          fi
+          printf 'Executing:'
+          printf ' %q' "${CMD[@]}"
+          printf '\n'
+          "${CMD[@]}"
+
+      - name: Sync free football data deltas (Wikidata CC0 + football-data.org Free Tier)
+        env:
+          FOOTBALL_DATA_API_KEY: ${{ secrets.FOOTBALL_DATA_API_KEY }}
+          INPUT_SKIP_NETWORK: ${{ github.event.inputs.skip_network }}
+          INPUT_CUTOFF_DATE: ${{ github.event.inputs.cutoff_date }}
+        run: |
+          CUTOFF="${INPUT_CUTOFF_DATE:-2026-07-01}"
+          if [[ ! "$CUTOFF" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+            echo "❌ Invalid cutoff_date input: '$CUTOFF'" >&2
+            exit 1
+          fi
+          CMD=(python3 scripts/sync_free_delta_sources.py --cutoff "$CUTOFF")
+          if [ "$INPUT_SKIP_NETWORK" = "true" ]; then
+            CMD+=(--skip-network)
+          fi
+          printf 'Executing:'
+          printf ' %q' "${CMD[@]}"
+          printf '\n'
+          "${CMD[@]}"
+
+      - name: Run crosswalk and free delta pipeline unit tests
+        run: |
+          python3 scripts/run_unittest.py --fail-on-skip \
+            tests/test_entity_crosswalk.py \
+            tests/test_free_delta_pipeline.py \
+            tests/test_more_or_less.py
+
+      - name: Verify daily puzzles and Tier 1 free delta invariants
+        run: |
+          python3 scripts/verify_daily_puzzles.py \
+            --offsets 0-7 \
+            --no-ai-guard \
+            --no-fix \
+            --no-report-sheet \
+            --dry-run
+
+      - name: Check for tracked crosswalk and delta changes
+        id: changes
+        run: |
+          CHANGED="$(git status --porcelain -- \
+            data/entity_crosswalk.json \
+            data/delta/club_stints_delta.json \
+            data/delta/portraits_delta.json \
+            data/delta/squads_delta.json \
+            data/delta/scorers_delta.json)"
+          if [ -n "$CHANGED" ]; then
+            echo "has_changes=true" >> "$GITHUB_OUTPUT"
+            echo "Detected crosswalk/delta updates:"
+            echo "$CHANGED"
+          else
+            echo "has_changes=false" >> "$GITHUB_OUTPUT"
+            echo "No crosswalk or delta changes detected."
+          fi
+
+      - name: Prepare weekly free delta PR body
+        if: steps.changes.outputs.has_changes == 'true'
+        run: |
+          cat <<'EOF' > /tmp/weekly_free_delta_pr_body.md
+          Automated weekly sync of Playmaker's $0 license-compatible football data crosswalk and incremental delta files:
+          - `data/entity_crosswalk.json` (Wikidata CC0 `P2446` / `P7223` + strict homonym rejection)
+          - `data/delta/club_stints_delta.json` (Wikidata CC0 `P54` post-2026-07-01 club stints)
+          - `data/delta/portraits_delta.json` (Wikimedia Commons `P18` portraits)
+          - `data/delta/squads_delta.json` & `data/delta/scorers_delta.json` (`football-data.org` Free Tier)
+
+          Verified with:
+          - `scripts/sync_entity_crosswalk.py --fail-on-unresolved-homonyms`
+          - `tests/test_entity_crosswalk.py`, `tests/test_free_delta_pipeline.py`, `tests/test_more_or_less.py`
+          - `scripts/verify_daily_puzzles.py --offsets 0-7 --no-ai-guard --no-fix --no-report-sheet --dry-run`
+          EOF
+
+      - name: Commit and open pull request when delta files changed
+        if: steps.changes.outputs.has_changes == 'true'
+        uses: ./.github/actions/sync-automation-pr
+        with:
+          branch: chore/weekly-free-football-data-sync
+          add-paths: 'data/entity_crosswalk.json data/delta/club_stints_delta.json data/delta/portraits_delta.json data/delta/squads_delta.json data/delta/scorers_delta.json'
+          commit-message: 'chore(data): weekly free football data crosswalk and delta sync'
+          pr-title: 'chore(data): weekly free football data crosswalk & delta sync'
+          pr-body-file: /tmp/weekly_free_delta_pr_body.md
+          pr-auto-update-token: ${{ secrets.PR_AUTO_UPDATE_TOKEN }}
+          default-github-token: ${{ secrets.GITHUB_TOKEN }}
