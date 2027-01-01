@@ -324,13 +324,17 @@ function run() {
       modal.element.innerHTML.includes(`min="${minNum}" max="${todayNum}"`),
       `${tc.lang}: jump input must enforce [${minNum}..${todayNum}] bounds`
     );
-    // On UTC days 1–3 of a month, todayNum-1/-2/-3 fall in the previous calendar month.
+    assert.ok(
+      modal.element.innerHTML.includes(`data-ab-pnum="${todayNum}"`),
+      `${tc.lang}: today puzzle cell missing in current calendar month`
+    );
+    // On UTC days 1-3 of any month, todayNum - 1..3 span into the previous calendar month.
     let calendarHtml = modal.element.innerHTML;
-    if (new Date().getUTCDate() <= 3) {
-      const prevBtn = createEl('BUTTON');
-      prevBtn.setAttribute('data-ab-month', '-1');
-      prevBtn.closest = (sel) => (sel === '[data-ab-month]' ? prevBtn : null);
-      modal.element.dispatch('click', { target: prevBtn });
+    if (!calendarHtml.includes(`data-ab-pnum="${todayNum - 3}"`)) {
+      const prevMonthBtn = createEl('BUTTON');
+      prevMonthBtn.setAttribute('data-ab-month', '-1');
+      prevMonthBtn.closest = (sel) => (sel === '[data-ab-month]' ? prevMonthBtn : null);
+      modal.element.dispatch('click', { target: prevMonthBtn });
       calendarHtml += modal.element.innerHTML;
     }
     assert.ok(
