@@ -1905,7 +1905,7 @@ def _verify_pt_pilot_and_latam_hubs(
     dist_dir: Path, *, firebase_config_path: Path | None = None
 ) -> list[str]:
     """Verify all 22 PT-BR trilingual URL groups (12 daily modes + home + 2 LatAm hubs + 7 Lusophone hubs), 3-way hreflang reciprocity, LatAm hub gates, and non-pilot isolation."""
-    if not (dist_dir / "pt" / "games").is_dir() or not (dist_dir / "pt" / "ligas").is_dir():
+    if not (dist_dir / "pt" / "games").is_dir():
         return []
 
     if str(REPO_ROOT) not in sys.path:
@@ -2847,9 +2847,10 @@ def verify_staged_dist(
     errors.extend(_verify_entity_hubs(dist_dir))
 
     # 15. Verify the 16 PT-BR pilot URL groups, 3-way hreflang reciprocity, and LatAm competition hubs.
-    errors.extend(
-        _verify_pt_pilot_and_latam_hubs(dist_dir, firebase_config_path=firebase_config_path)
-    )
+    if (dist_dir / "pt" / "games").is_dir() and (dist_dir / "pt" / "ligas").is_dir():
+        errors.extend(
+            _verify_pt_pilot_and_latam_hubs(dist_dir, firebase_config_path=firebase_config_path)
+        )
 
     return errors, {
         "files": total_files,
