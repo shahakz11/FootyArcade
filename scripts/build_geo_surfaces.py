@@ -4042,6 +4042,7 @@ def _render_hub_and_guide_footer_lines(lang="en"):
                 ("/pt/respostas/", "Respostas de Ontem"),
                 ("/pt/jogar/passa-e-joga/", "Passa e Joga"),
                 ("/pt/jogar/desafio-online/", "Desafio Online"),
+                ("/pt/jogar/criar/", "Criar Desafio"),
             ],
             [
                 ("/pt/guias/", "Guias PT-BR"),
