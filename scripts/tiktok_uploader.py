@@ -210,6 +210,8 @@ def log_message(msg):
 
 # ── Configuration Management & Token Refresh ──────────────────────────────────
 
+TIKTOK_OAUTH_TOKEN_URL = "https://open.tiktokapis.com/v2/oauth/token/"
+
 
 def load_config():
     """Loads TikTok configuration from private/tiktok_config.json."""
@@ -223,6 +225,56 @@ def load_config():
 def save_config(config):
     """Saves TikTok configuration to private/tiktok_config.json."""
     save_json_file(CONFIG_FILE, config, parent_dir=PRIVATE_DIR)
+
+
+def post_tiktok_oauth_token(
+    payload,
+    *,
+    http_error_prefix="TikTok OAuth token HTTP error",
+    request_error_prefix="TikTok OAuth token request failed",
+    missing_token_prefix="TikTok OAuth token response returned no access_token",
+):
+    """
+    Posts a form-encoded OAuth 2.0 token request to TikTok v2 API, unwraps the
+    response payload, validates access_token presence, and computes expiry timestamps.
+    """
+    encoded_payload = urllib.parse.urlencode(payload).encode("utf-8")
+    req = urllib.request.Request(
+        TIKTOK_OAUTH_TOKEN_URL,
+        data=encoded_payload,
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        method="POST",
+    )
+
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        err_msg = e.read().decode("utf-8")
+        raise RuntimeError(f"{http_error_prefix} ({e.code}): {err_msg}")
+    except Exception as e:
+        raise RuntimeError(f"{request_error_prefix}: {e}")
+
+    # Check TikTok v2 response structure
+    # Response may contain tokens directly or inside data field
+    token_data = data.get("data", data)
+    access_token = token_data.get("access_token")
+    if not access_token:
+        err_desc = data.get("error_description", data.get("message", json.dumps(data)))
+        raise RuntimeError(f"{missing_token_prefix}: {err_desc}")
+
+    now_ts = int(time.time())
+    expires_in = int(token_data.get("expires_in", 86400))
+    refresh_expires_in = int(token_data.get("refresh_expires_in", 31536000))
+
+    return {
+        "access_token": access_token,
+        "refresh_token": token_data.get("refresh_token", ""),
+        "open_id": token_data.get("open_id", ""),
+        "expires_in": expires_in,
+        "expires_at": now_ts + expires_in,
+        "refresh_expires_at": now_ts + refresh_expires_in,
+    }
 
 
 def refresh_access_token(config=None):
@@ -245,56 +297,30 @@ def refresh_access_token(config=None):
             "refresh_token is missing in tiktok_config.json. Re-authenticate via exchange_tiktok_token.py"
         )
 
-    url = "https://open.tiktokapis.com/v2/oauth/token/"
-    payload = urllib.parse.urlencode(
+    token_result = post_tiktok_oauth_token(
         {
             "client_key": client_key,
             "client_secret": client_secret,
             "grant_type": "refresh_token",
             "refresh_token": refresh_token,
-        }
-    ).encode("utf-8")
-
-    req = urllib.request.Request(
-        url,
-        data=payload,
-        headers={"Content-Type": "application/x-www-form-urlencoded"},
-        method="POST",
+        },
+        http_error_prefix="TikTok token refresh HTTP error",
+        request_error_prefix="TikTok token refresh failed",
+        missing_token_prefix="TikTok token refresh returned no access_token",
     )
 
-    try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        err_msg = e.read().decode("utf-8")
-        raise RuntimeError(f"TikTok token refresh HTTP error ({e.code}): {err_msg}")
-    except Exception as e:
-        raise RuntimeError(f"TikTok token refresh failed: {e}")
+    config["access_token"] = token_result["access_token"]
+    if token_result["refresh_token"]:
+        config["refresh_token"] = token_result["refresh_token"]
+    if token_result["open_id"]:
+        config["open_id"] = token_result["open_id"]
 
-    # Check TikTok v2 response structure
-    # Response may contain tokens directly or inside data field
-    token_data = data.get("data", data)
-    new_access_token = token_data.get("access_token")
-    if not new_access_token:
-        err_desc = data.get("error_description", data.get("message", json.dumps(data)))
-        raise RuntimeError(f"TikTok token refresh returned no access_token: {err_desc}")
-
-    now_ts = int(time.time())
-    expires_in = token_data.get("expires_in", 86400)
-    refresh_expires_in = token_data.get("refresh_expires_in", 31536000)
-
-    config["access_token"] = new_access_token
-    if token_data.get("refresh_token"):
-        config["refresh_token"] = token_data["refresh_token"]
-    if token_data.get("open_id"):
-        config["open_id"] = token_data["open_id"]
-
-    config["expires_at"] = now_ts + int(expires_in)
-    config["refresh_expires_at"] = now_ts + int(refresh_expires_in)
+    config["expires_at"] = token_result["expires_at"]
+    config["refresh_expires_at"] = token_result["refresh_expires_at"]
 
     save_config(config)
     log_message(
-        f"🔄 TikTok access token refreshed successfully (valid for ~{expires_in // 3600} hours)."
+        f"🔄 TikTok access token refreshed successfully (valid for ~{token_result['expires_in'] // 3600} hours)."
     )
     return config
 

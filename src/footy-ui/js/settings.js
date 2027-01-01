@@ -2,6 +2,7 @@
 // and persisted Light Mode / High Contrast Mode preferences.
 import '../css/lazy-tokens.css';
 import '../css/modals.css';
+import '../css/modal-shell.css';
 import '../css/settings.css';
 import {
   $id,
@@ -89,7 +90,7 @@ function _ensureSettingsModal() {
   if (!modal) {
     modal = $el('div');
     modal.id = 'fa-settings-modal';
-    modal.className = 'hidden';
+    modal.className = 'fa-dialog-backdrop hidden';
     modal.addEventListener('click', (e) => {
       if (e.target === modal) closeSettingsModal();
     });
@@ -529,10 +530,10 @@ export function openSettingsModal(triggerEl, opts = {}) {
       `</div>`;
 
   modal.innerHTML =
-    `<div class="fa-settings-card"><div class="fa-settings-header"><div>` +
-    `<h2 id="fa-settings-modal-title" class="fa-settings-title font-headline">${esc(_sKey('settings_title', pick('Settings', 'Ajustes', 'Configurações')))}</h2>` +
-    `<p class="fa-settings-subtitle">${esc(_sKey('settings_subtitle', 'DISPLAY PREFERENCES'))}</p>` +
-    `</div><button type="button" id="fa-settings-close-btn" class="fa-settings-close-btn" aria-label="${esc(_sKey('settings_close_aria', 'Close settings'))}">` +
+    `<div class="fa-dialog-card fa-settings-card"><div class="fa-dialog-header fa-settings-header"><div>` +
+    `<h2 id="fa-settings-modal-title" class="fa-dialog-title fa-settings-title font-headline">${esc(_sKey('settings_title', pick('Settings', 'Ajustes', 'Configurações')))}</h2>` +
+    `<p class="fa-dialog-subtitle fa-settings-subtitle">${esc(_sKey('settings_subtitle', 'DISPLAY PREFERENCES'))}</p>` +
+    `</div><button type="button" id="fa-settings-close-btn" class="fa-dialog-close-btn fa-settings-close-btn" aria-label="${esc(_sKey('settings_close_aria', 'Close settings'))}">` +
     faIconSvg(ICON_CLOSE, 20, '', '', 2.25) +
     `</button></div><div class="fa-settings-list">` +
     renderRow(
