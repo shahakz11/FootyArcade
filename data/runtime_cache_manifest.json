@@ -25,7 +25,7 @@
     "daily-scorecard-share-B3D77SL6.js",
     "delegated-analytics-5OIOLPQ5.js",
     "dialog-GFGIK76W.js",
-    "feedback-MYSSK5UJ.js",
+    "feedback-IFV6PVCS.js",
     "gas-client-SAOPW2WM.js",
     "header-overflow-43W3Q5KF.js",
     "leaderboard-OLV2CMMA.js",
@@ -40,26 +40,26 @@
     "stats-HC2XL6IP.js",
     "streak-core-YXBNTE7Y.js",
     "streak-risk-banner-ZDRC5G62.js",
-    "var-6RYISH3A.js"
+    "var-G7W2SKBX.js"
   ],
   "bundles": {
-    "games/footy-ui.min.js": "4735bb0ffac52d90",
-    "games/footy-shell.min.js": "31dc1cf04f37dabf",
+    "games/footy-ui.min.js": "ce823848189a17a2",
+    "games/footy-shell.min.js": "518c7d4a2dc2b1b6",
     "games/footy-ui.min.css": "2a95c4a3d8db726b",
     "games/footy-lobby-critical.min.css": "21ea28bfd31202fe",
     "games/footy-ui-deferred.min.css": "a526eccb96e4bad8",
     "games/footy-lobby-deferred.min.css": "06e4cc26396e8a05",
     "games/footy-gameplay-deferred.min.css": "7e0567b149608f91",
-    "games/footy-i18n.en.min.js": "aeec8a6e0cab17cd",
-    "games/footy-i18n.es.min.js": "10ad54b08806845d",
-    "games/footy-i18n.pt.min.js": "807af1968be97259",
+    "games/footy-i18n.en.min.js": "3f6a3fbde99d6726",
+    "games/footy-i18n.es.min.js": "7585c3f6584fe4ce",
+    "games/footy-i18n.pt.min.js": "bed7787063940d96",
     "games/footy-i18n-shell.en.min.js": "a859f0bcd9f27456",
     "games/footy-i18n-shell.es.min.js": "71d883b35467442a",
     "games/footy-i18n-shell.pt.min.js": "10b19c143539d537",
     "games/footy-i18n-modals.en.min.js": "fe486480d64efbea",
     "games/footy-i18n-modals.es.min.js": "755b2c5b9c542dbb",
     "games/footy-i18n-modals.pt.min.js": "42bfb018601d9a71",
-    "games/footy-lobby.min.js": "f9f6d5e2f530a9a2",
+    "games/footy-lobby.min.js": "debe0de6e157102e",
     "games/footy-permalink.min.js": "589a021bb36b701c",
     "games/footy-league-mode.min.js": "666917a3e99e6546",
     "games/footy-league-hub.min.js": "09890419b63612cf",
@@ -82,5 +82,5 @@
     "games/engines/top_transfers.min.js": "4686d5e21c11f5aa",
     "games/engines/transfer_destination.min.js": "31701fd5b0899249"
   },
-  "runtimeFingerprint": "8c043d9ba118b2be"
+  "runtimeFingerprint": "c0238dcd352868a1"
 }

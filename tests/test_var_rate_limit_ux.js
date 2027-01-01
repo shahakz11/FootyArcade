@@ -111,6 +111,10 @@ function createMockElement(tagName = 'div') {
       if (!listeners[type]) return;
       listeners[type] = listeners[type].filter((f) => f !== fn);
     },
+    click() {
+      if (typeof this.onclick === 'function') this.onclick();
+      (listeners.click || []).forEach((fn) => fn({ target: this }));
+    },
     focus() {},
     querySelector(selector) {
       return this.querySelectorAll(selector)[0] || null;
@@ -190,21 +194,32 @@ function createVarSandbox({ lang = 'en', fetchResponse }) {
     isNaN,
     encodeURIComponent,
     decodeURIComponent,
+    URLSearchParams,
     crypto: {
       randomUUID: () => '11111111-2222-4333-8444-555555555555',
     },
     location: {
       hostname: 'playmaker.best',
       origin: 'https://playmaker.best',
-      pathname: lang === 'es' ? '/es/games/top_transfers.html' : '/games/top_transfers.html',
+      pathname:
+        lang === 'es'
+          ? '/es/games/top_transfers.html'
+          : lang === 'pt'
+            ? '/pt/games/top_transfers.html'
+            : '/games/top_transfers.html',
       href:
         lang === 'es'
           ? 'https://playmaker.best/es/games/top_transfers.html'
-          : 'https://playmaker.best/games/top_transfers.html',
+          : lang === 'pt'
+            ? 'https://playmaker.best/pt/games/top_transfers.html'
+            : 'https://playmaker.best/games/top_transfers.html',
       search: '',
       hash: '',
     },
-    navigator: { userAgent: 'NodeTest', language: lang === 'es' ? 'es-ES' : 'en-US' },
+    navigator: {
+      userAgent: 'NodeTest',
+      language: lang === 'es' ? 'es-ES' : lang === 'pt' ? 'pt-BR' : 'en-US',
+    },
     document: doc,
     localStorage: storageApi,
     sessionStorage: storageApi,
@@ -548,9 +563,130 @@ async function runTests() {
       1,
       'Transient technical error must re-enable wrong-guess Check VAR button'
     );
+    assert.strictEqual(
+      modal.querySelector('#var-report-error-link'),
+      null,
+      'Transient technical error must not render #var-report-error-link'
+    );
     console.log(
       '  ✓ Transient technical error restores 1 token and re-enables wrong-guess Check VAR buttons'
     );
+  }
+
+  // 5. Rejected VAR verdict renders locale-aware prefilled #var-report-error-link and tracks feedback_open
+  {
+    const longReason = 'R'.repeat(340);
+    for (const [lang, expectedPrefix, expectedLabel] of [
+      ['en', '/report-bug.html?', 'Report Data Error'],
+      ['es', '/es/report-bug.html?', 'Reportar error de datos'],
+      ['pt', '/pt/report-bug.html?', 'Relatar erro de dados'],
+    ]) {
+      const { sandbox, doc, fetchPayloads } = createVarSandbox({
+        lang,
+        fetchResponse: {
+          status: 'ok',
+          accepted: false,
+          reason: `  ${longReason}  `,
+        },
+      });
+      sandbox.FootyConsent?.setConsent?.('granted');
+      sandbox.location.pathname =
+        lang === 'es'
+          ? '/es/games/top_transfers_d1.html'
+          : lang === 'pt'
+            ? '/pt/games/top_transfers_d1.html'
+            : '/games/top_transfers_d1.html';
+
+      sandbox.FootyUI.startVarReview({
+        gameId: 'top_transfers',
+        puzzleNum: 142,
+        puzzleId: 'tt-142',
+        guess: 'Luka Modric',
+        theme: 'Real Madrid',
+        context: 'Top 10 record transfers',
+      });
+      await flushMicrotasks();
+
+      const modal = doc.querySelector('.fa-var-modal-card');
+      const closeBtn = modal.querySelector('#var-dismiss-btn');
+      const reportLink = modal.querySelector('#var-report-error-link');
+      assert.ok(closeBtn, `${lang}: rejected VAR modal must render #var-dismiss-btn`);
+      assert.ok(reportLink, `${lang}: rejected VAR modal must render #var-report-error-link`);
+      assert.strictEqual(
+        reportLink.getAttribute('target'),
+        '_blank',
+        `${lang}: report link must open in a new tab`
+      );
+      assert.strictEqual(
+        reportLink.getAttribute('rel'),
+        'noopener noreferrer',
+        `${lang}: report link must include rel="noopener noreferrer"`
+      );
+      assert.ok(
+        reportLink.textContent.includes(expectedLabel),
+        `${lang}: expected localized label "${expectedLabel}", got "${reportLink.textContent}"`
+      );
+
+      const href = reportLink.getAttribute('href') || '';
+      assert.ok(
+        href.startsWith(expectedPrefix),
+        `${lang}: expected href starting with "${expectedPrefix}", got "${href}"`
+      );
+      const parsed = new URLSearchParams(href.slice(href.indexOf('?') + 1));
+      assert.strictEqual(parsed.get('game'), 'top_transfers');
+      assert.strictEqual(parsed.get('puzzle'), '142');
+      assert.strictEqual(parsed.get('puzzleId'), 'tt-142');
+      assert.strictEqual(parsed.get('guess'), 'Luka Modric');
+      assert.strictEqual(parsed.get('category'), 'Player / Transfer Data Error');
+      assert.strictEqual(parsed.get('backInTime'), '1');
+      assert.strictEqual(parsed.get('varReason').length, 300);
+      assert.strictEqual(parsed.get('varReason'), 'R'.repeat(300));
+
+      // Clicking the report link must track feedback_open with entry_source=var_rejection_modal
+      reportLink.click();
+      sandbox.FootyUI.flushAnalyticsBatch?.();
+      await flushMicrotasks();
+      const allTracked = fetchPayloads.flatMap((p) => (Array.isArray(p.events) ? p.events : [p]));
+      const fbOpen = allTracked.find((ev) => ev.eventName === 'feedback_open');
+      assert.ok(fbOpen, `${lang}: clicking #var-report-error-link must emit feedback_open`);
+      assert.strictEqual(fbOpen.entry_source, 'var_rejection_modal');
+      assert.strictEqual(fbOpen.gameId, 'top_transfers');
+      assert.strictEqual(fbOpen.puzzleNum, 142);
+      assert.strictEqual(fbOpen.puzzleId, 'tt-142');
+    }
+    console.log(
+      '  ✓ Rejected VAR verdict renders locale-aware prefilled #var-report-error-link (EN/ES/PT) and tracks feedback_open'
+    );
+  }
+
+  // 6. Accepted VAR verdict must NOT render #var-report-error-link
+  {
+    const { sandbox, doc } = createVarSandbox({
+      lang: 'en',
+      fetchResponse: {
+        status: 'ok',
+        accepted: true,
+        reason: 'Verified in official transfer records.',
+      },
+    });
+    sandbox.FootyUI.startVarReview({
+      gameId: 'top_transfers',
+      puzzleNum: 142,
+      puzzleId: 'tt-142',
+      guess: 'Gareth Bale',
+      theme: 'Real Madrid',
+      context: 'Top 10 record transfers',
+    });
+    await flushMicrotasks();
+
+    const modal = doc.querySelector('.fa-var-modal-card');
+    assert.ok(modal.classList.contains('accepted'), 'Accepted verdict must mark card as accepted');
+    assert.strictEqual(
+      modal.querySelector('#var-report-error-link'),
+      null,
+      'Accepted VAR verdict must not render #var-report-error-link'
+    );
+    console.log('  ✓ Accepted VAR verdict does not render #var-report-error-link');
   }
 
   console.log('\n✅ All VAR rate-limit UX tests passed!');
