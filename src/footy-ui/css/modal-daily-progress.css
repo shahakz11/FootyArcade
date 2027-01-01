@@ -1112,10 +1112,10 @@
 .fa-modal-share-actions > #modal-share-btn {
   grid-column: 1 / span 3;
   grid-row: 1;
-  background: #059669 !important;
+  background: var(--fa-cta-start, #047857) !important;
   color: #ffffff !important;
   font-size: 0.875rem !important;
-  box-shadow: 0 4px 14px rgba(5, 150, 105, 0.22) !important;
+  box-shadow: 0 4px 14px rgba(var(--fa-cta-rgb, 4, 120, 87), 0.22) !important;
 }
 
 html[data-theme='dark'] .fa-modal-share-actions > #modal-share-btn {
