@@ -304,7 +304,7 @@ function run() {
     const { FootyUI } = env.sandbox;
     const todayNum = FootyUI.getGamePuzzleNum('club_connect');
     const minNum = FootyUI.getMinArchivePuzzleNum(todayNum);
-    const retainedTotal = todayNum - minNum + 1;
+    const retainedTotal = todayNum - minNum;
 
     // Seed 3 archive/daily completions: won, partial, loss
     const st = new FootyUI.FootyStorage('club_connect', { dailyOnly: true });
@@ -405,8 +405,11 @@ function run() {
     );
     const replayEv = env.tracked.find((e) => e.name === 'archive_replay_click');
     assert.ok(
-      replayEv && replayEv.params.puzzle_num === minNum,
-      'Must emit archive_replay_click with puzzle_num'
+      replayEv &&
+        replayEv.params.puzzle_num === minNum &&
+        replayEv.params.entry_source === 'direct' &&
+        replayEv.params.extraDetails === 'surface: archive_browser',
+      'Must emit archive_replay_click with puzzle_num, entry_source, and archive_browser surface'
     );
   }
   console.log('  ✓ 2. List view, Solved filter, and minArchiveNum permalink navigation verified');
@@ -570,8 +573,84 @@ function run() {
       prevHref,
       'Clicking aria-disabled dimmed link must not navigate'
     );
+
+    // Enter and Space keydown on dimmed link must preventDefault and not navigate
+    for (const key of ['Enter', ' ']) {
+      let keyPrevented = false;
+      let keyStopped = false;
+      modal.element.dispatch('keydown', {
+        key,
+        target: dimmedLink,
+        preventDefault() {
+          keyPrevented = true;
+        },
+        stopPropagation() {
+          keyStopped = true;
+        },
+      });
+      assert.strictEqual(
+        keyPrevented,
+        true,
+        `Keydown ${JSON.stringify(key)} on dimmed link must preventDefault`
+      );
+      assert.strictEqual(
+        keyStopped,
+        true,
+        `Keydown ${JSON.stringify(key)} on dimmed link must stopPropagation`
+      );
+      assert.strictEqual(
+        env.sandbox.location.href,
+        prevHref,
+        `Keydown ${JSON.stringify(key)} on dimmed link must not navigate`
+      );
+    }
+
+    // Tab focus trap in fallback keydown (_getFocusable) skips [aria-disabled="true"] and [tabindex="-1"]
+    modal.close();
+    const origDialog = FootyUI.FootyDialog;
+    FootyUI.FootyDialog = null;
+    const fallbackModal = FootyUI.openArchiveBrowser('club_connect', {
+      view: 'calendar',
+      filter: 'unplayed',
+    });
+    const closeBtn = createEl('BUTTON');
+    const activeCell = createEl('A');
+    activeCell.setAttribute('href', 'club_connect_p10.html');
+    const disabledCell = createEl('A');
+    disabledCell.setAttribute('href', 'club_connect_p11.html');
+    disabledCell.setAttribute('aria-disabled', 'true');
+    const negTabCell = createEl('A');
+    negTabCell.setAttribute('href', 'club_connect_p12.html');
+    negTabCell.setAttribute('tabindex', '-1');
+    fallbackModal.element.querySelectorAll = (sel) => {
+      assert.ok(
+        sel.includes(':not([aria-disabled="true"])') && sel.includes(':not([tabindex="-1"])'),
+        '_getFocusable selector must exclude [tabindex="-1"] and [aria-disabled="true"]'
+      );
+      return [closeBtn, activeCell, disabledCell, negTabCell];
+    };
+    env.doc.activeElement = activeCell;
+    let tabPrevented = false;
+    env.doc.dispatchDoc('keydown', {
+      key: 'Tab',
+      preventDefault() {
+        tabPrevented = true;
+      },
+    });
+    assert.strictEqual(tabPrevented, true, 'Tab at last non-dimmed element must wrap to first');
+    assert.strictEqual(
+      closeBtn.focused,
+      true,
+      'Tab wrap must focus closeBtn and skip dimmed cells'
+    );
+    assert.strictEqual(disabledCell.focused, false, 'aria-disabled cell must never receive focus');
+    assert.strictEqual(negTabCell.focused, false, 'tabindex="-1" cell must never receive focus');
+    fallbackModal.close();
+    FootyUI.FootyDialog = origDialog;
   }
-  console.log('  ✓ 6. Dimmed calendar link tabindex, aria-disabled, and click guard verified');
+  console.log(
+    '  ✓ 6. Dimmed calendar link tabindex, aria-disabled, click/keydown guard & Tab exclusion verified'
+  );
 
   // 7. Focus retention across filter, view, mode, and month renderBody() updates
   {
@@ -760,7 +839,249 @@ function run() {
   }
   console.log('  ✓ 8. Month-boundary 1st-of-month calendar and prev-month navigation verified');
 
-  // 9. Optional opts.targetDate pre-selects target UTC month (clamped to retention bounds) and marks matching cell
+  // 9. Cross-surface archive progress parity across all 12 modes (including when only today is solved)
+  {
+    const grid = createEl('DIV', 'games-grid');
+    const env = createSandbox({
+      pathname: '/',
+      includePermalink: true,
+      includeLobby: true,
+      elements: { 'games-grid': grid },
+      nowMs: Date.UTC(2026, 11, 28, 12, 0, 0),
+    });
+    const { FootyUI, FootyLobby } = env.sandbox;
+    const playableModes = FootyUI.GAMES_REGISTRY.filter(
+      (g) => g && g.id && g.status !== 'coming_soon'
+    );
+    assert.ok(playableModes.length >= 12, 'Expected at least 12 playable modes in GAMES_REGISTRY');
+
+    // Solve ONLY today's puzzle in every mode -> both lobby and modal must show 0 / (todayNum - minNum)
+    for (const mode of playableModes) {
+      const todayNum = FootyUI.getGamePuzzleNum(mode);
+      const st = new FootyUI.FootyStorage(mode.id, { dailyOnly: true });
+      st.recordResult(todayNum, true, 5, 5, false, 'win');
+    }
+
+    FootyLobby.loadGames({ lang: 'en' });
+    for (const mode of playableModes) {
+      const todayNum = FootyUI.getGamePuzzleNum(mode);
+      const minNum = FootyUI.getMinArchivePuzzleNum(todayNum);
+      const expectedTotal = Math.max(0, todayNum - minNum);
+      const card = grid.children.find((c) => c.getAttribute('data-game-id') === mode.id);
+      assert.ok(card, `${mode.id}: lobby card must render`);
+      if (expectedTotal > 0) {
+        assert.ok(
+          card.innerHTML.includes(`>0/${expectedTotal}<`),
+          `${mode.id}: lobby card pill must show 0/${expectedTotal} when only today is solved`
+        );
+      }
+      const modal = FootyUI.openArchiveBrowser(mode.id, { source: 'lobby_card' });
+      assert.ok(
+        modal.element.innerHTML.includes(`0 / ${expectedTotal} PLAYED`),
+        `${mode.id}: modal header must match lobby with 0 / ${expectedTotal} PLAYED when only today is solved`
+      );
+      assert.ok(
+        modal.element.innerHTML.includes(`data-ab-pnum="${todayNum}" data-ab-status="won"`),
+        `${mode.id}: today cell must still render with its won status`
+      );
+      modal.close();
+    }
+  }
+  console.log('  ✓ 9. Lobby and Archive Browser progress parity verified across all 12 modes');
+
+  // 10. Lobby archive chip telemetry separation (modal open vs past selection vs direct nav / fallback)
+  {
+    const grid = createEl('DIV', 'games-grid');
+    const env = createSandbox({
+      pathname: '/',
+      includePermalink: true,
+      includeLobby: true,
+      elements: { 'games-grid': grid },
+      nowMs: Date.UTC(2026, 11, 28, 12, 0, 0),
+    });
+    const { FootyUI, FootyLobby } = env.sandbox;
+    FootyLobby.loadGames({ lang: 'en' });
+
+    const archiveLink = createEl('A');
+    archiveLink.setAttribute('data-archive-game-id', 'club_connect');
+    archiveLink.setAttribute('data-days-ago', '2');
+    archiveLink.setAttribute('href', 'games/club_connect_d2.html');
+    archiveLink.closest = (sel) => (sel === 'a[data-archive-game-id]' ? archiveLink : null);
+
+    // Standard click opens modal, emits archive_browser_open (lobby_card), and emits ZERO archive_replay_click
+    let prevented = false;
+    grid.dispatch('click', {
+      target: archiveLink,
+      preventDefault() {
+        prevented = true;
+      },
+    });
+    assert.strictEqual(prevented, true, 'Standard lobby archive click must preventDefault');
+    assert.strictEqual(
+      env.tracked.filter((e) => e.name === 'archive_browser_open').length,
+      1,
+      'Must emit archive_browser_open once'
+    );
+    assert.strictEqual(
+      env.tracked.find((e) => e.name === 'archive_browser_open').params.source,
+      'lobby_card'
+    );
+    assert.strictEqual(
+      env.tracked.filter((e) => e.name === 'archive_replay_click').length,
+      0,
+      'Opening modal from lobby card must NOT emit archive_replay_click before puzzle selection'
+    );
+
+    // Selecting a past puzzle inside the opened modal emits one archive_replay_click with entry_source: lobby_card
+    const dialog = env.doc.getElementById('fa-archive-dialog');
+    assert.ok(dialog, 'Archive Browser dialog must be mounted');
+    const todayNum = FootyUI.getGamePuzzleNum('club_connect');
+    const pastLink = createEl('A');
+    pastLink.setAttribute('data-ab-pnum', String(todayNum - 2));
+    pastLink.closest = (sel) => (sel === 'a[data-ab-pnum]' ? pastLink : null);
+    dialog.dispatch('click', { target: pastLink });
+
+    const replays = env.tracked.filter((e) => e.name === 'archive_replay_click');
+    assert.strictEqual(
+      replays.length,
+      1,
+      'Selecting past puzzle must emit archive_replay_click once'
+    );
+    assert.strictEqual(replays[0].params.extraDetails, 'surface: archive_browser');
+    assert.strictEqual(replays[0].params.entry_source, 'lobby_card');
+    assert.strictEqual(replays[0].params.puzzle_num, todayNum - 2);
+
+    // Selecting today's puzzle inside modal still emits daily_return_click (no archive_replay_click)
+    env.tracked.length = 0;
+    const modal2 = FootyUI.openArchiveBrowser('club_connect', { source: 'lobby_card' });
+    const todayLink = createEl('A');
+    todayLink.setAttribute('data-ab-pnum', String(todayNum));
+    todayLink.closest = (sel) => (sel === 'a[data-ab-pnum]' ? todayLink : null);
+    modal2.element.dispatch('click', { target: todayLink });
+    assert.strictEqual(
+      env.tracked.filter((e) => e.name === 'daily_return_click').length,
+      1,
+      'Selecting today in modal must emit daily_return_click'
+    );
+    assert.strictEqual(
+      env.tracked.filter((e) => e.name === 'archive_replay_click').length,
+      0,
+      'Selecting today in modal must not emit archive_replay_click'
+    );
+
+    // Modifier-click and middle-click emit archive_replay_click with surface: lobby_card
+    for (const modEv of [{ metaKey: true }, { ctrlKey: true }, { button: 1 }]) {
+      env.tracked.length = 0;
+      let modPrevented = false;
+      grid.dispatch('click', {
+        target: archiveLink,
+        ...modEv,
+        preventDefault() {
+          modPrevented = true;
+        },
+      });
+      assert.strictEqual(modPrevented, false, 'Modifier/middle click must not preventDefault');
+      const directReplays = env.tracked.filter((e) => e.name === 'archive_replay_click');
+      assert.strictEqual(
+        directReplays.length,
+        1,
+        'Direct nav click must emit archive_replay_click'
+      );
+      assert.strictEqual(directReplays[0].params.extraDetails, 'surface: lobby_card');
+      assert.strictEqual(directReplays[0].params.days_ago, 2);
+    }
+
+    // Script-load fallback redirect emits archive_replay_click with surface: lobby_card
+    const fbGrid = createEl('DIV', 'games-grid');
+    const fbEnv = createSandbox({
+      pathname: '/',
+      includePermalink: false,
+      includeLobby: true,
+      elements: { 'games-grid': fbGrid },
+    });
+    fbEnv.sandbox.FootyLobby.loadGames({ lang: 'en' });
+    fbGrid.dispatch('click', { target: archiveLink });
+    assert.strictEqual(
+      fbEnv.tracked.filter((e) => e.name === 'archive_replay_click').length,
+      0,
+      'Lazy-load initiation must not emit archive_replay_click before fallback'
+    );
+    const scriptEl = fbEnv.head.children.find((c) =>
+      String(c.src || '').includes('footy-permalink.min.js')
+    );
+    assert.ok(scriptEl && typeof scriptEl.onerror === 'function');
+    scriptEl.onerror();
+    assert.strictEqual(fbEnv.sandbox.location.href, 'games/club_connect_d2.html');
+    const fbReplays = fbEnv.tracked.filter((e) => e.name === 'archive_replay_click');
+    assert.strictEqual(fbReplays.length, 1, 'Fallback redirect must emit archive_replay_click');
+    assert.strictEqual(fbReplays[0].params.extraDetails, 'surface: lobby_card');
+  }
+  console.log(
+    '  ✓ 10. Lobby archive telemetry separation (modal open vs replay vs direct/fallback) verified'
+  );
+
+  // 11. Trilingual retention copy hides pruning warning when minArchiveNum <= 1 and keeps it when minArchiveNum > 1
+  {
+    const unprunedModes = ['this_and_that', 'anyone_but', 'linem_up', 'teammates', 'more_or_less'];
+    const locales = [
+      {
+        lang: 'en',
+        path: '/games/club_connect.html',
+        prunedSub: 'Older puzzles are pruned.',
+        unprunedSub: 'Available puzzles: #1–#',
+      },
+      {
+        lang: 'es',
+        path: '/es/games/club_connect.html',
+        prunedSub: 'Los puzzles anteriores ya no están disponibles.',
+        unprunedSub: 'Puzzles disponibles: #1–#',
+      },
+      {
+        lang: 'pt',
+        path: '/pt/games/club_connect.html',
+        prunedSub: 'Desafios mais antigos foram arquivados.',
+        unprunedSub: 'Desafios disponíveis: #1–#',
+      },
+    ];
+    for (const loc of locales) {
+      const env = createSandbox({
+        pathname: loc.path,
+        nowMs: Date.UTC(2026, 11, 28, 12, 0, 0),
+      });
+      const { FootyUI } = env.sandbox;
+
+      // Mature mode (minArchiveNum > 1) keeps pruning warning
+      const matureModal = FootyUI.openArchiveBrowser('club_connect', { lang: loc.lang });
+      assert.ok(
+        matureModal.element.innerHTML.includes(loc.prunedSub),
+        `${loc.lang}: mature mode (club_connect) must keep pruning warning`
+      );
+      matureModal.close();
+
+      // All 5 unpruned modes (minArchiveNum <= 1) omit pruning warning and show neutral range copy
+      for (const modeId of unprunedModes) {
+        const todayNum = FootyUI.getGamePuzzleNum(modeId);
+        const minNum = FootyUI.getMinArchivePuzzleNum(todayNum);
+        assert.ok(
+          minNum <= 1,
+          `${modeId}: expected minArchiveNum <= 1 on 2026-12-28, got ${minNum}`
+        );
+        const modal = FootyUI.openArchiveBrowser(modeId, { lang: loc.lang });
+        assert.ok(
+          !modal.element.innerHTML.includes(loc.prunedSub),
+          `${loc.lang}/${modeId}: unpruned mode must NOT render pruning warning`
+        );
+        assert.ok(
+          modal.element.innerHTML.includes(`${loc.unprunedSub}${todayNum}.`),
+          `${loc.lang}/${modeId}: unpruned mode must render neutral available-range note`
+        );
+        modal.close();
+      }
+    }
+  }
+  console.log('  ✓ 11. Trilingual EN/ES/PT retention copy verified for pruned and unpruned modes');
+
+  // 12. Optional opts.targetDate pre-selects target UTC month (clamped to retention bounds) and marks matching cell
   {
     const env = createSandbox({
       pathname: '/games/club_connect.html',
@@ -808,7 +1129,7 @@ function run() {
       'Omitting opts.targetDate must not set data-ab-selected="true"'
     );
   }
-  console.log('  ✓ 9. opts.targetDate month pre-selection and clamping verified');
+  console.log('  ✓ 12. opts.targetDate month pre-selection and clamping verified');
 
   console.log('All Archive Browser modal tests passed!');
 }

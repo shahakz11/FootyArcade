@@ -1671,6 +1671,16 @@ def _load_club_connect_packs(
     seen_club_norms: set[str] = set()
     if club_index is None:
         club_index = fetch_daily._get_club_catalog_index()
+    player_index = fetch_daily._get_player_catalog_index()
+
+    def _resolve_cc_player_id(row: dict, player_name: str):
+        pid = fetch_daily.normalize_entity_id(row.get("player_id"))
+        if pid is None and player_name:
+            pid = fetch_daily._resolve_single_catalog_player_id(
+                player_name, player_index=player_index
+            )
+        return pid
+
     for day in sorted(by_day.keys()):
         rows = sorted(by_day[day], key=lambda r: float(r.get("transfer_fee", 0) or 0))
         if not rows:
@@ -1684,15 +1694,18 @@ def _load_club_connect_packs(
         if dedupe_club in club_puzzles_by_name:
             continue
         canon_club, club_id = fetch_daily._resolve_catalog_club(dedupe_club, club_index=club_index)
-        players = [
-            {
-                "player_name": (r.get("player_name") or "").strip(),
-                "from_club_name": (r.get("from_club_name") or "").strip(),
-                "transfer_fee": float(r.get("transfer_fee", 0) or 0),
-                "transfer_date": (r.get("transfer_date") or "").strip(),
-            }
-            for r in rows[:5]
-        ]
+        players = []
+        for r in rows[:5]:
+            pname = (r.get("player_name") or "").strip()
+            players.append(
+                {
+                    "player_id": _resolve_cc_player_id(r, pname),
+                    "player_name": pname,
+                    "from_club_name": (r.get("from_club_name") or "").strip(),
+                    "transfer_fee": float(r.get("transfer_fee", 0) or 0),
+                    "transfer_date": (r.get("transfer_date") or "").strip(),
+                }
+            )
         if players:
             club_puzzles_by_name[dedupe_club] = {
                 "club": canon_club,
@@ -1740,6 +1753,7 @@ def _load_club_connect_packs(
         valid_rows.sort(key=lambda item: item[0])
         players = []
         for fee_val, r in valid_rows[:5]:
+            pname = (r.get("player_name") or "").strip()
             raw_from = (r.get("from_club_name") or "").strip()
             canon_from, _ = (
                 fetch_daily._resolve_catalog_club(raw_from, club_index=club_index)
@@ -1748,7 +1762,8 @@ def _load_club_connect_packs(
             )
             players.append(
                 {
-                    "player_name": (r.get("player_name") or "").strip(),
+                    "player_id": _resolve_cc_player_id(r, pname),
+                    "player_name": pname,
                     "from_club_name": canon_from or raw_from,
                     "transfer_fee": fee_val,
                     "transfer_date": (r.get("transfer_date") or "").strip(),

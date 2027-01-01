@@ -20,7 +20,7 @@
     "chunk-W6CXWXHT.js",
     "chunk-X5PMZB7M.js",
     "chunk-ZPFE32AE.js",
-    "consent-ui-FSB3A4BS.js",
+    "consent-ui-2JO4KKMV.js",
     "daily-progress-ui-OCTRHWUG.js",
     "daily-scorecard-share-YEX3PJ6V.js",
     "delegated-analytics-AVIWXALW.js",
@@ -30,7 +30,7 @@
     "header-overflow-QWGTLNQM.js",
     "leaderboard-WXLXAE7K.js",
     "mixpanel-JBQO2QVE.js",
-    "modal-55XYU6GX.js",
+    "modal-HLJBEHXT.js",
     "onboarding-VKEGCHEG.js",
     "pwa-3GPLCXTL.js",
     "scorecard-image-VOGS6CB7.js",
@@ -43,8 +43,8 @@
     "var-VXWC3JYU.js"
   ],
   "bundles": {
-    "games/footy-ui.min.js": "bf501a36261a1ab7",
-    "games/footy-shell.min.js": "c6f5ef74e002782c",
+    "games/footy-ui.min.js": "4bb4bcb055c296fd",
+    "games/footy-shell.min.js": "88b4343263bd3f34",
     "games/footy-ui.min.css": "064cfcb3ab283c0c",
     "games/footy-lobby-critical.min.css": "21ea28bfd31202fe",
     "games/footy-ui-deferred.min.css": "a526eccb96e4bad8",
@@ -59,12 +59,12 @@
     "games/footy-i18n-modals.en.min.js": "9cc96e14adaec98e",
     "games/footy-i18n-modals.es.min.js": "850c5a7af926a810",
     "games/footy-i18n-modals.pt.min.js": "85affd8ff90f9cf3",
-    "games/footy-lobby.min.js": "3408bce4dc9147f5",
-    "games/footy-permalink.min.js": "90da9245d934bb57",
+    "games/footy-lobby.min.js": "648d1d815b295376",
+    "games/footy-permalink.min.js": "91b3e37702bebb84",
     "games/footy-league-mode.min.js": "666917a3e99e6546",
     "games/footy-league-hub.min.js": "09890419b63612cf",
-    "games/footy-engine-kit.min.js": "1e42b85444793c67",
-    "games/footy-top10-engine.min.js": "6bcf0a8c2dd352c3",
+    "games/footy-engine-kit.min.js": "feb73eeaeba68cf3",
+    "games/footy-top10-engine.min.js": "9d88faa9195f7a12",
     "games/footy-scorecard-image.min.js": "eb18544856ea6ec9",
     "games/footy-pass-and-play.min.js": "7ebb3ff0731e0803",
     "games/footy-sfx.min.js": "6f1529d3e05bde89",
@@ -82,5 +82,5 @@
     "games/engines/top_transfers.min.js": "4686d5e21c11f5aa",
     "games/engines/transfer_destination.min.js": "31701fd5b0899249"
   },
-  "runtimeFingerprint": "115d3c55e7bf2668"
+  "runtimeFingerprint": "11d33797f5103e5b"
 }
