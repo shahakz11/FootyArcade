@@ -1243,6 +1243,222 @@ class TestResponsiveReflow(unittest.TestCase):
             server.shutdown()
             server.server_close()
 
+    @unittest.skipUnless(HAS_PLAYWRIGHT, "playwright is not installed")
+    def test_mobile_44px_touch_targets_and_wordle_cards(self):
+        audit_js = """() => {
+            const sub44 = [];
+            for (const el of document.querySelectorAll('a[href], button')) {
+                const cs = getComputedStyle(el);
+                if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) {
+                    continue;
+                }
+                if (el.closest('[hidden], [aria-hidden="true"], .hidden')) continue;
+                if (el.classList.contains('sr-only') || el.classList.contains('fa-skip-link')) {
+                    continue;
+                }
+                const r = el.getBoundingClientRect();
+                if (r.width === 0 || r.height === 0) continue;
+                if (r.height < 43.5) {
+                    sub44.push({
+                        tag: el.tagName,
+                        text: (el.innerText || el.getAttribute('aria-label') || '').trim().slice(0, 60),
+                        href: el.getAttribute('href') || '',
+                        w: Math.round(r.width * 10) / 10,
+                        h: Math.round(r.height * 10) / 10,
+                    });
+                }
+            }
+            const mobileCards = Array.from(
+                document.querySelectorAll('[data-wordle-mobile-cards]')
+            ).map((el) => {
+                const r = el.getBoundingClientRect();
+                const cs = getComputedStyle(el);
+                return {
+                    kind: el.getAttribute('data-wordle-mobile-cards'),
+                    display: cs.display,
+                    height: r.height,
+                    scrollWidth: el.scrollWidth,
+                    clientWidth: el.clientWidth,
+                };
+            });
+            const wordleTables = Array.from(
+                document.querySelectorAll(
+                    '.fa-scroll-region[aria-labelledby="wordle-format-comparison-heading"], '
+                    + '.fa-scroll-region[aria-labelledby="playmaker-modes-comparison-heading"]'
+                )
+            ).map((el) => {
+                const r = el.getBoundingClientRect();
+                const tableSub44 = Array.from(el.querySelectorAll('a[href], button'))
+                    .map((link) => {
+                        const lr = link.getBoundingClientRect();
+                        return {
+                            text: (link.innerText || '').trim().slice(0, 60),
+                            w: Math.round(lr.width * 10) / 10,
+                            h: Math.round(lr.height * 10) / 10,
+                        };
+                    })
+                    .filter((item) => item.h > 0 && item.h < 43.5);
+                return {
+                    labelledBy: el.getAttribute('aria-labelledby'),
+                    height: r.height,
+                    width: r.width,
+                    tableSub44,
+                };
+            });
+            return {
+                innerWidth: window.innerWidth,
+                scrollWidth: document.documentElement.scrollWidth,
+                sub44,
+                mobileCards,
+                wordleTables,
+            };
+        }"""
+
+        mobile_routes = (
+            "/guides/football-wordle-games/",
+            "/es/guias/juegos-wordle-futbol/",
+            "/pt/guias/alternativas-trivia-futebol-diaria/",
+            "/pt/guias/como-jogar/",
+            "/pt/guias/jogos-wordle-futebol/",
+            "/pt/guias/trivia-futebol-2-jogadores/",
+            "/pt/guias/verificacao-dados-transferencias/",
+            "/games/passport_fc.html",
+            "/es/games/passport_fc.html",
+            "/",
+            "/es/",
+        )
+        wordle_routes = {
+            "/guides/football-wordle-games/",
+            "/es/guias/juegos-wordle-futbol/",
+        }
+
+        server = _ThreadedHTTPServer(("127.0.0.1", 0), _QuietHandler)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-gpu"])
+                try:
+                    from tests._playwright_e2e_helpers import (
+                        install_external_route_blocker,
+                        open_guarded_page,
+                    )
+
+                    for width, height in ((320, 568), (390, 844)):
+                        ctx = browser.new_context(
+                            viewport={"width": width, "height": height},
+                            service_workers="block",
+                        )
+                        try:
+                            install_external_route_blocker(ctx)
+                            ctx.add_init_script(
+                                "localStorage.setItem('playmaker_cookie_consent', 'accepted');"
+                                "localStorage.setItem('footy_cookie_consent', 'accepted');"
+                            )
+                            page, guard = open_guarded_page(ctx)
+                            for route in mobile_routes:
+                                page.goto(
+                                    f"http://127.0.0.1:{port}{route}", wait_until="networkidle"
+                                )
+                                if "/games/" in route:
+                                    page.evaluate(
+                                        "document.querySelectorAll('#rules-modal, .modal-backdrop')"
+                                        ".forEach((el) => { el.style.display = 'none'; });"
+                                    )
+                                metrics = page.evaluate(audit_js)
+                                guard.assert_no_errors(f"{route} {width}x{height}")
+
+                                label = f"{route} {width}x{height}"
+                                self.assertLessEqual(
+                                    metrics["scrollWidth"],
+                                    width,
+                                    f"{label} horizontal overflow (scrollWidth={metrics['scrollWidth']})",
+                                )
+                                self.assertEqual(
+                                    metrics["sub44"],
+                                    [],
+                                    f"{label} found sub-44px interactive targets: {metrics['sub44']}",
+                                )
+                                if route in wordle_routes:
+                                    self.assertEqual(
+                                        len(metrics["mobileCards"]),
+                                        2,
+                                        f"{label} expected 2 mobile stacked card sections",
+                                    )
+                                    for card_group in metrics["mobileCards"]:
+                                        self.assertNotEqual(
+                                            card_group["display"],
+                                            "none",
+                                            f"{label} mobile cards ({card_group['kind']}) must be visible below 640px",
+                                        )
+                                        self.assertGreater(
+                                            card_group["height"],
+                                            0.0,
+                                            f"{label} mobile cards ({card_group['kind']}) rendered with 0 height",
+                                        )
+                                        self.assertLessEqual(
+                                            card_group["scrollWidth"],
+                                            card_group["clientWidth"],
+                                            f"{label} mobile cards ({card_group['kind']}) overflow horizontally",
+                                        )
+                                    self.assertEqual(
+                                        len(metrics["wordleTables"]),
+                                        2,
+                                        f"{label} expected 2 desktop comparison table wrappers",
+                                    )
+                                    for tbl in metrics["wordleTables"]:
+                                        self.assertEqual(
+                                            tbl["height"],
+                                            0.0,
+                                            f"{label} desktop table ({tbl['labelledBy']}) must be hidden below 640px",
+                                        )
+                        finally:
+                            ctx.close()
+
+                    # Verify desktop (>= 640px) retains semantic 5-column tables with 44px links
+                    ctx = browser.new_context(
+                        viewport={"width": 1280, "height": 800},
+                        service_workers="block",
+                    )
+                    try:
+                        install_external_route_blocker(ctx)
+                        ctx.add_init_script(
+                            "localStorage.setItem('playmaker_cookie_consent', 'accepted');"
+                            "localStorage.setItem('footy_cookie_consent', 'accepted');"
+                        )
+                        page, guard = open_guarded_page(ctx)
+                        for route in sorted(wordle_routes):
+                            page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
+                            metrics = page.evaluate(audit_js)
+                            guard.assert_no_errors(f"{route} 1280x800")
+
+                            label = f"{route} 1280x800"
+                            for card_group in metrics["mobileCards"]:
+                                self.assertEqual(
+                                    card_group["display"],
+                                    "none",
+                                    f"{label} mobile cards ({card_group['kind']}) must be hidden at >= 640px",
+                                )
+                            for tbl in metrics["wordleTables"]:
+                                self.assertGreater(
+                                    tbl["height"],
+                                    0.0,
+                                    f"{label} desktop table ({tbl['labelledBy']}) must be visible at >= 640px",
+                                )
+                                self.assertEqual(
+                                    tbl["tableSub44"],
+                                    [],
+                                    f"{label} desktop table ({tbl['labelledBy']}) has sub-44px links: {tbl['tableSub44']}",
+                                )
+                    finally:
+                        ctx.close()
+                finally:
+                    browser.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()
