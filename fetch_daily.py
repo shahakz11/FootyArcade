@@ -2649,6 +2649,7 @@ OFFLINE_ESSENTIAL_CHUNK_PREFIXES = (
 
 PRECACHE_BOOT_CHUNK_PREFIXES = (
     "delegated-analytics",
+    "focus-handoff",
     "header-overflow",
 )
 

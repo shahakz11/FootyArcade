@@ -98,6 +98,36 @@
     return true;
   }
 
+  // ── Module: src/footy-ui/js/dom-visibility.js ──
+  // Zero-dependency DOM visibility helper shared across footy-ui, footy-shell, and footy-pass-and-play.
+  const isHiddenStyle = (s) => s?.display === 'none' || s?.visibility === 'hidden';
+  const hasHiddenAttr = (el) =>
+    typeof el.hasAttribute === 'function'
+      ? el.hasAttribute('hidden')
+      : el.getAttribute?.('hidden') !== null && el.getAttribute?.('hidden') !== undefined;
+
+  function isElementVisible(el, boundary) {
+    if (!el || el.disabled || el.hidden === true || hasHiddenAttr(el)) return false;
+    const gcs =
+      typeof window !== 'undefined' && typeof window.getComputedStyle === 'function'
+        ? window.getComputedStyle
+        : null;
+    const hasHtmlEl = typeof HTMLElement !== 'undefined';
+    for (let cur = el; cur && cur !== boundary; cur = cur.parentNode) {
+      if (
+        cur.hidden === true ||
+        cur.classList?.contains?.('hidden') ||
+        hasHiddenAttr(cur) ||
+        cur.getAttribute?.('aria-hidden') === 'true' ||
+        isHiddenStyle(cur.style) ||
+        (gcs && hasHtmlEl && cur instanceof HTMLElement && isHiddenStyle(gcs(cur)))
+      ) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   // ── Module: src/footy-pass-and-play.js ──
   /**
    * FootyPassAndPlay — Standalone lazy-loaded local 2-player Pass & Play controller.
@@ -3579,34 +3609,7 @@
     if (typeof footyDialog?.isElementVisible === 'function') {
       return Boolean(footyDialog.isElementVisible(el, boundary));
     }
-    let cur = el;
-    while (cur && cur !== boundary) {
-      const hasHiddenAttr =
-        typeof cur.hasAttribute === 'function'
-          ? cur.hasAttribute('hidden')
-          : cur.getAttribute?.('hidden') !== null && cur.getAttribute?.('hidden') !== undefined;
-      if (
-        cur.classList?.contains?.('hidden') ||
-        hasHiddenAttr ||
-        cur.hidden === true ||
-        cur.getAttribute?.('aria-hidden') === 'true' ||
-        cur.style?.display === 'none' ||
-        cur.style?.visibility === 'hidden'
-      ) {
-        return false;
-      }
-      if (
-        typeof window !== 'undefined' &&
-        typeof window.getComputedStyle === 'function' &&
-        typeof HTMLElement !== 'undefined' &&
-        cur instanceof HTMLElement
-      ) {
-        const cs = window.getComputedStyle(cur);
-        if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
-      }
-      cur = cur.parentNode;
-    }
-    return true;
+    return isElementVisible(el, boundary);
   }
 
   function isAnyModalOpen() {
@@ -4606,26 +4609,15 @@
     if (!el || typeof el.focus !== 'function' || el.disabled || el.isConnected === false) {
       return false;
     }
+    const boundary = typeof document !== 'undefined' ? document.body : null;
     const dlg = getFootyDialog();
     if (dlg && typeof dlg.isElementVisible === 'function') {
-      return dlg.isElementVisible(el, typeof document !== 'undefined' ? document.body : null);
+      return dlg.isElementVisible(el, boundary);
     }
-    let cur = el;
-    const boundary = typeof document !== 'undefined' ? document.body : null;
-    while (cur && cur !== boundary) {
-      if (
-        cur.hidden ||
-        cur.inert ||
-        cur.classList?.contains?.('hidden') ||
-        cur.style?.display === 'none' ||
-        cur.style?.visibility === 'hidden' ||
-        cur.getAttribute?.('aria-hidden') === 'true'
-      ) {
-        return false;
-      }
-      cur = cur.parentNode;
+    for (let cur = el; cur && cur !== boundary; cur = cur.parentNode) {
+      if (cur.inert) return false;
     }
-    return true;
+    return isElementVisible(el, boundary);
   }
 
   function findFirstMatchControl() {

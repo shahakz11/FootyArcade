@@ -21,12 +21,8 @@ import {
 import { FootyCatalog } from './catalog.js';
 import { FootyStorage } from './storage.js';
 import { FootyDailyProgress } from './daily-progress.js';
-import {
-  FootyAnnouncer,
-  showGuessError,
-  moveFocusSafely,
-  preserveFocusOnRemoval,
-} from './accessibility.js';
+import { FootyAnnouncer, showGuessError } from './accessibility.js';
+import { moveFocusSafely, preserveFocusOnRemoval } from './focus-handoff.js';
 import { FootyDropdown, formatPlayerBadge, reportCatalogError } from './dropdown.js';
 import {
   FootyLives,

@@ -2,6 +2,7 @@
 import '../css/shortcuts.css';
 import { $id, $el, uiT, escapeStatsHtml, faIconSvg, ICON_CLOSE } from './core.js';
 import { FootyDialogProxy, focusSafely } from './accessibility.js';
+import { isElementVisible } from './dom-visibility.js';
 import { runtimeState } from './state.js';
 
 const NON_MODAL_OVERLAY_IDS = new Set(['fa-toast-container', 'fa-cookie-consent-banner']);
@@ -36,38 +37,14 @@ export const FootyShortcuts = (() => {
     );
   }
 
-  function isElementVisible(el) {
+  function isVisibleElement(el) {
     if (!el || el.isConnected === false) return false;
     const dlg = getDialog();
     const boundary = typeof document !== 'undefined' ? document.body || null : null;
     if (typeof dlg?.isElementVisible === 'function' && runtimeState._footyDialog) {
       return Boolean(dlg.isElementVisible(el, boundary));
     }
-    if (el.disabled || el.hasAttribute?.('hidden') || el.hidden === true) return false;
-    let cur = el;
-    while (cur && cur !== boundary) {
-      if (
-        cur.classList?.contains?.('hidden') ||
-        cur.hasAttribute?.('hidden') ||
-        cur.hidden === true ||
-        cur.getAttribute?.('aria-hidden') === 'true' ||
-        cur.style?.display === 'none' ||
-        cur.style?.visibility === 'hidden'
-      ) {
-        return false;
-      }
-      if (
-        typeof window !== 'undefined' &&
-        typeof window.getComputedStyle === 'function' &&
-        typeof HTMLElement !== 'undefined' &&
-        cur instanceof HTMLElement
-      ) {
-        const cs = window.getComputedStyle(cur);
-        if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
-      }
-      cur = cur.parentNode;
-    }
-    return true;
+    return isElementVisible(el, boundary);
   }
 
   function isInteractable(el) {
@@ -75,7 +52,7 @@ export const FootyShortcuts = (() => {
     if (el.hasAttribute?.('disabled') || el.getAttribute?.('aria-disabled') === 'true') {
       return false;
     }
-    return isElementVisible(el);
+    return isVisibleElement(el);
   }
 
   function isTypingTarget(el) {
@@ -102,12 +79,12 @@ export const FootyShortcuts = (() => {
         ) {
           continue;
         }
-        if (isElementVisible(el)) return true;
+        if (isVisibleElement(el)) return true;
       }
     }
     for (const id of LEGACY_MODAL_IDS) {
       const el = $id(id);
-      if (el && isElementVisible(el)) return true;
+      if (el && isVisibleElement(el)) return true;
     }
     return false;
   }

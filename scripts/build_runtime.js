@@ -25,6 +25,8 @@ const FOOTY_UI_JS_MODULES = [
   'registry.js',
   'catalog.js',
   'accessibility.js',
+  'dom-visibility.js',
+  'focus-handoff.js',
   'dialog.js',
   'notifications.js',
   'dropdown.js',
@@ -77,6 +79,8 @@ const FOOTY_SHELL_JS_MODULES = [
   'lazy-utils.js',
   'registry.js',
   'accessibility.js',
+  'dom-visibility.js',
+  'focus-handoff.js',
   'dialog.js',
   'notifications.js',
   'date-utils.js',
@@ -220,7 +224,11 @@ const STANDALONE_TARGETS = [
     src: 'src/footy-pass-and-play.js',
     out: 'games/footy-pass-and-play.min.js',
     compatOut: 'games/footy-pass-and-play.js',
-    compatModules: ['src/league-shared/pack-pool.js', 'src/footy-pass-and-play.js'],
+    compatModules: [
+      'src/league-shared/pack-pool.js',
+      'src/footy-ui/js/dom-visibility.js',
+      'src/footy-pass-and-play.js',
+    ],
     js: true,
     bundle: true,
     format: 'iife',
@@ -2906,7 +2914,7 @@ const OFFLINE_ESSENTIAL_CHUNK_PREFIXES = [
   'var',
 ];
 
-const PRECACHE_BOOT_CHUNK_PREFIXES = ['delegated-analytics', 'header-overflow'];
+const PRECACHE_BOOT_CHUNK_PREFIXES = ['delegated-analytics', 'focus-handoff', 'header-overflow'];
 
 function isOfflineEssentialChunkName(chunkName) {
   return OFFLINE_ESSENTIAL_CHUNK_PREFIXES.some((prefix) => chunkName.startsWith(`${prefix}-`));
