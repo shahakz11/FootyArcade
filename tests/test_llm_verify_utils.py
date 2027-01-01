@@ -918,11 +918,17 @@ class TestLlmVerifyUtils(unittest.TestCase):
         with open(csv_path, "rb") as f:
             self.assertEqual(f.read(), original_content)
 
-    def test_default_gemini_models_includes_gemini_2_5_fallbacks(self):
+    def test_default_gemini_models_prunes_retired_gemini_2_5_and_prioritizes_3_5_flash_lite(self):
         from scripts.llm_verify_utils import supports_gemini_thinking_level
 
-        self.assertIn("gemini-2.5-flash", DEFAULT_GEMINI_MODELS)
-        self.assertIn("gemini-2.5-flash-lite", DEFAULT_GEMINI_MODELS)
+        self.assertFalse(
+            any(m.startswith("gemini-2.5-") for m in DEFAULT_GEMINI_MODELS),
+            f"Retired gemini-2.5-* models must not appear in DEFAULT_GEMINI_MODELS: {DEFAULT_GEMINI_MODELS}",
+        )
+        self.assertEqual(DEFAULT_GEMINI_MODELS[0], "gemini-3.5-flash-lite")
+        self.assertEqual(DEFAULT_GEMINI_MODELS[1], "gemini-3.1-flash-lite")
+        self.assertTrue(supports_gemini_thinking_level("gemini-3.5-flash-lite"))
+        self.assertTrue(supports_gemini_thinking_level("gemini-3.1-flash-lite"))
         self.assertFalse(supports_gemini_thinking_level("gemini-2.5-flash"))
         self.assertFalse(supports_gemini_thinking_level("gemini-2.5-flash-lite"))
 
@@ -1414,7 +1420,7 @@ class TestLlmVerifyUtils(unittest.TestCase):
             is_rpm_rate_limit,
         )
 
-        self.assertEqual(DEFAULT_GEMINI_MODELS[0], "gemini-2.5-flash-lite")
+        self.assertEqual(DEFAULT_GEMINI_MODELS[0], "gemini-3.5-flash-lite")
         self.assertGreaterEqual(DEFAULT_PROVIDER_MIN_INTERVAL_SEC, 6.5)
 
         with patch.dict(os.environ, {"GEMINI_MIN_INTERVAL_SEC": "8.2"}, clear=False):
@@ -1769,6 +1775,217 @@ class TestLlmVerifyUtils(unittest.TestCase):
             career_stats_lookup=lookup,
         )
         self.assertEqual(dec_pass, "pass")
+
+    def test_call_gemini_fast_fails_without_sleep_and_marks_provider_unhealthy_on_full_outage(self):
+        from scripts.llm_verify_utils import (
+            DEFAULT_PROVIDER_MIN_INTERVAL_SEC,
+            NON_RETRYABLE_HTTP_CODES,
+            ModelHealthTracker,
+            ProviderRateLimiter,
+        )
+
+        tracker = ModelHealthTracker()
+        limiter = ProviderRateLimiter(min_interval_sec=DEFAULT_PROVIDER_MIN_INTERVAL_SEC)
+        models = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3-flash-preview"]
+        requested_models = []
+
+        daily_429_body = json.dumps(
+            {
+                "error": {
+                    "code": 429,
+                    "status": "RESOURCE_EXHAUSTED",
+                    "message": "You exceeded your current quota, please check your plan and billing details.",
+                }
+            }
+        ).encode("utf-8")
+        not_found_body = json.dumps(
+            {
+                "error": {
+                    "code": 404,
+                    "status": "NOT_FOUND",
+                    "message": "models/gemini-3.5-flash-lite is not found for API version v1beta.",
+                }
+            }
+        ).encode("utf-8")
+
+        def fake_urlopen(req, timeout=25):
+            model_name = req.full_url.split("/models/")[1].split(":")[0]
+            requested_models.append(model_name)
+            if model_name == models[0]:
+                raise urllib.error.HTTPError(
+                    req.full_url, 404, "Not Found", Message(), io.BytesIO(not_found_body)
+                )
+            raise urllib.error.HTTPError(
+                req.full_url, 429, "Too Many Requests", Message(), io.BytesIO(daily_429_body)
+            )
+
+        with (
+            patch("urllib.request.urlopen", side_effect=fake_urlopen),
+            patch("scripts.llm_verify_utils.time.sleep") as mock_sleep,
+            self.assertLogs("scripts.llm_verify_utils", level="WARNING"),
+        ):
+            res1 = call_gemini(
+                "sys",
+                "usr1",
+                api_key="KEY",
+                models=models,
+                max_attempts=2,
+                health_tracker=tracker,
+                rate_limiter=limiter,
+                non_retryable_codes=NON_RETRYABLE_HTTP_CODES,
+            )
+            res2 = call_gemini(
+                "sys",
+                "usr2",
+                api_key="KEY",
+                models=models,
+                max_attempts=2,
+                health_tracker=tracker,
+                rate_limiter=limiter,
+                non_retryable_codes=NON_RETRYABLE_HTTP_CODES,
+            )
+
+        self.assertEqual(requested_models, models)
+        self.assertEqual(mock_sleep.call_count, 0)
+        self.assertTrue(tracker.is_provider_unhealthy("gemini"))
+        self.assertEqual(res1["status"], "error")
+        self.assertEqual(res2["status"], "error")
+        self.assertIn("provider unhealthy", res2["reason"])
+
+    def test_call_gemini_subset_exhaustion_preserves_provider_health_when_primary_succeeded(self):
+        from scripts.llm_verify_utils import NON_RETRYABLE_HTTP_CODES, ModelHealthTracker
+
+        tracker = ModelHealthTracker()
+        daily_429_body = json.dumps(
+            {
+                "error": {
+                    "code": 429,
+                    "status": "RESOURCE_EXHAUSTED",
+                    "message": "You exceeded your current quota, please check your plan and billing details.",
+                }
+            }
+        ).encode("utf-8")
+
+        def fake_urlopen(req, timeout=25):
+            model_name = req.full_url.split("/models/")[1].split(":")[0]
+            if model_name == "gemini-3.5-flash-lite":
+                return _FakeResponse('{"ok": true}')
+            raise urllib.error.HTTPError(
+                req.full_url, 429, "Too Many Requests", Message(), io.BytesIO(daily_429_body)
+            )
+
+        with (
+            patch("urllib.request.urlopen", side_effect=fake_urlopen),
+            self.assertLogs("scripts.llm_verify_utils", level="WARNING"),
+        ):
+            primary_res = call_gemini(
+                "sys",
+                "usr",
+                api_key="KEY",
+                models=["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
+                health_tracker=tracker,
+                non_retryable_codes=NON_RETRYABLE_HTTP_CODES,
+            )
+            consensus_res = call_gemini(
+                "sys",
+                "usr",
+                api_key="KEY",
+                models=["gemini-3.1-flash-lite", "gemini-3-flash-preview"],
+                health_tracker=tracker,
+                non_retryable_codes=NON_RETRYABLE_HTTP_CODES,
+            )
+
+        self.assertEqual(primary_res, {"ok": True, "model_used": "gemini-3.5-flash-lite"})
+        self.assertEqual(consensus_res["status"], "error")
+        self.assertFalse(tracker.is_provider_unhealthy("gemini"))
+
+    def test_summarize_audit_reports_writes_step_summary_and_warns_on_degraded_status(self):
+        from scripts.llm_verify_utils import summarize_audit_reports
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            reports_dir = os.path.join(tmpdir, "reports")
+            os.makedirs(reports_dir)
+            summary_path = os.path.join(tmpdir, "step_summary.md")
+
+            outage_path = os.path.join(reports_dir, "audit_2027-01-01.json")
+            with open(outage_path, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "targetDate": "2027-01-01",
+                        "status": "AI_OUTAGE",
+                        "aiErrorCount": 20,
+                        "aiSkippedCount": 0,
+                        "issues": [],
+                        "ai_checks": [{"result": {"status": "error"}}] * 20,
+                        "execTimeSec": 8.4,
+                    },
+                    f,
+                )
+
+            degraded_path = os.path.join(reports_dir, "audit_league_packs_2027-01-01.json")
+            with open(degraded_path, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "targetDate": "2027-01-01",
+                        "status": "AI_DEGRADED",
+                        "aiErrorCount": 4,
+                        "aiSkippedCount": 0,
+                        "issues": [{"severity": "WARNING", "message": "Advisory note"}],
+                        "ai_checks": [{"result": {"status": "error"}}] * 4
+                        + [{"result": {"status": "ok"}}] * 2,
+                        "execTimeSec": 12.1,
+                    },
+                    f,
+                )
+
+            buf = io.StringIO()
+            records = summarize_audit_reports(
+                report_glob=os.path.join(reports_dir, "audit_*.json"),
+                step_summary_path=summary_path,
+                title="Daily Puzzle AI Audit",
+                stream=buf,
+            )
+
+            self.assertEqual(len(records), 2)
+            output = buf.getvalue()
+            self.assertIn(
+                "::warning::Daily Puzzle AI Audit completed in degraded advisory mode", output
+            )
+            self.assertIn("status=AI_OUTAGE", output)
+            self.assertIn("status=AI_DEGRADED", output)
+
+            with open(summary_path, encoding="utf-8") as f:
+                summary_text = f.read()
+            self.assertIn("### Daily Puzzle AI Audit", summary_text)
+            self.assertIn("`AI_OUTAGE`", summary_text)
+            self.assertIn("`AI_DEGRADED`", summary_text)
+
+            # PASS report writes summary without ::warning:: annotation
+            pass_dir = os.path.join(tmpdir, "pass_reports")
+            os.makedirs(pass_dir)
+            pass_path = os.path.join(pass_dir, "audit_2027-01-02.json")
+            with open(pass_path, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "targetDate": "2027-01-02",
+                        "status": "PASS",
+                        "aiErrorCount": 0,
+                        "aiSkippedCount": 0,
+                        "issues": [],
+                        "ai_checks": [{"result": {"status": "ok"}}],
+                        "execTimeSec": 5.0,
+                    },
+                    f,
+                )
+            pass_buf = io.StringIO()
+            summarize_audit_reports(
+                report_glob=os.path.join(pass_dir, "audit_*.json"),
+                step_summary_path=summary_path,
+                title="Daily Puzzle AI Audit",
+                stream=pass_buf,
+            )
+            self.assertNotIn("::warning::", pass_buf.getvalue())
+            self.assertIn("status=PASS", pass_buf.getvalue())
 
 
 if __name__ == "__main__":

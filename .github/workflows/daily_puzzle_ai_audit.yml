@@ -44,7 +44,15 @@ jobs:
           OFFSETS: ${{ inputs.offsets || vars.DAILY_AUDIT_OFFSETS || '3' }}
         run: |
           rm -f reports/audit_*.json
-          python scripts/verify_daily_puzzles.py --offsets "${OFFSETS}" --no-fix --report-sheet --fail-on-ai-outage
+          python scripts/verify_daily_puzzles.py --offsets "${OFFSETS}" --no-fix --report-sheet
+
+      - name: Summarize AI audit status
+        if: always()
+        run: |
+          python scripts/llm_verify_utils.py \
+            --summarize-audit-reports "reports/audit_*.json" \
+            --step-summary "${GITHUB_STEP_SUMMARY:-}" \
+            --summary-title "Daily Puzzle AI Audit"
 
       - name: Upload puzzle audit report artifact
         if: always()
