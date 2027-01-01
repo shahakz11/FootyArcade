@@ -8,6 +8,7 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 ALL_12_MODES = (
     "anyone_but",
+    "career_flight",
     "club_connect",
     "linem_up",
     "more_or_less",
@@ -593,7 +594,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         with open(os.path.join(REPO_ROOT, "games.json"), encoding="utf-8") as f:
             games = json.load(f)
 
-        self.assertEqual(len(games), 12, f"Expected 12 games in games.json, found {len(games)}")
+        self.assertEqual(len(games), 13, f"Expected 13 games in games.json, found {len(games)}")
 
         checked = 0
         for g in games:
@@ -659,7 +660,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                     self._assert_track_calls_contract(track_target_path, track_target_content)
                     checked += 1
 
-        self.assertEqual(checked, 24)
+        self.assertEqual(checked, 26)
 
     def test_puzzle_id_injection_and_template_definitions(self):
         """Verify fetch_daily.py compiles PUZZLE_ID and game engines define puzzleId / PUZZLE_ID."""

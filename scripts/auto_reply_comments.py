@@ -92,7 +92,7 @@ SUPPORTED_AUTO_REPLY_MODES: frozenset[str] = frozenset(
         "played_with",
         "this_and_that",
         "linem_up",
-        "transfer_destination",  # loaded via 'career_flight' alias
+        "career_flight",
         "anyone_but",
         "top_scorers",
         "teammates",
@@ -105,6 +105,10 @@ UNSUPPORTED_AUTO_REPLY_MODES: dict[str, str] = {
     "more_or_less": (
         "Procedural binary higher/lower comparison mode without a static daily "
         "player or club answer pool."
+    ),
+    "transfer_destination": (
+        "Dedicated daily transfer destination web mode; Shorts career-route videos "
+        "now route directly to the standalone career_flight mode."
     ),
 }
 

@@ -274,6 +274,8 @@ def collect_today_exclusion_context(games, puzzle_for_offset_fn, live_puzzles=No
             elif gid == "more_or_less":
                 for node in gd.get("chain") or []:
                     mode_targets.add(_norm(node.get("name")))
+            elif gid == "career_flight":
+                mode_targets.add(_norm(gd.get("player_name")))
 
         mode_targets.discard("")
         today_targets_by_mode[gid] = mode_targets
@@ -1123,6 +1125,54 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
             medium.append(card)
             mol_added += 1
 
+    # --- Career Flight (Flight Map Geography) — 3 curated medium cards ---
+    import fetch_daily
+
+    cf_added = 0
+    for gday in range(101, 220):
+        if cf_added >= 3:
+            break
+        if gday in excl_days.get("career_flight", set()):
+            continue
+        if gday in excl_days.get("transfer_destination", set()):
+            continue
+        loaded = fetch_daily.load_career_flight(gday)
+        puzzle = loaded[0] if isinstance(loaded, tuple) else loaded
+        if not isinstance(puzzle, dict) or not puzzle.get("legs"):
+            continue
+        pname = (puzzle.get("player_name") or "").strip()
+        if not pname or _norm(pname) in used_subjects:
+            continue
+        legs = puzzle.get("legs") or []
+        origin_loc = puzzle.get("origin_loc") or {}
+        origin_city = origin_loc.get("city") or puzzle.get("origin_club", "")
+        dest_loc = (legs[-1].get("to_loc") or {}) if legs else {}
+        dest_city = dest_loc.get("city") or legs[-1].get("to_club", "")
+        total_km = int(puzzle.get("total_distance_km") or 0)
+        if not origin_city or not dest_city or total_km <= 0:
+            continue
+        route_cities = [origin_city] + [
+            (leg.get("to_loc") or {}).get("city") or leg.get("to_club", "") for leg in legs
+        ]
+        route_str = " → ".join(c for c in route_cities if c)
+        card = {
+            "difficulty": "medium",
+            "topic_en": "Career Flight Route",
+            "topic_es": "Ruta de Vuelo",
+            "mode_id": "career_flight",
+            "mode_en": "Career Flight",
+            "mode_es": "Vuelo de Carrera",
+            "source_csv": "daily_destination_games.csv",
+            "q_en": f"Which footballer flew {total_km:,} km across {len(legs)} transfer legs along the route {route_str}?",
+            "a_en": f"{pname} completed the {len(legs)}-leg transfer route ({route_str}) totaling {total_km:,} km (Transfermarkt verified).",
+            "q_es": f"¿Qué futbolista recorrió {total_km:,} km en {len(legs)} tramos de traspaso siguiendo la ruta {route_str}?",
+            "a_es": f"{pname} completó la ruta de {len(legs)} tramos ({route_str}) con un total de {total_km:,} km (verificado en Transfermarkt).",
+        }
+        if _is_card_clean(card):
+            used_subjects.add(_norm(pname))
+            medium.append(card)
+            cf_added += 1
+
     return {"easy": easy, "medium": medium, "hard": hard}
 
 
@@ -1474,6 +1524,31 @@ def _summarize_yesterday_mode(gid, gd, is_es=False, compact=False, lang=None):
                 bullets.append(
                     f"R{idx + 1}: {b.get('name', '')} ({b_lbl}: {b.get('stat_value', 0)}) vs {a.get('name', '')} ({a_lbl}: {a.get('stat_value', 0)}) → {ans}"
                 )
+        return prompt, bullets
+
+    if gid == "career_flight":
+        pname = gd.get("player_name", "")
+        legs = gd.get("legs") or []
+        total_km = int(gd.get("total_distance_km") or 0)
+        origin_club = gd.get("origin_club", "")
+        if is_pt:
+            prompt = f"Deduza o jogador pela rota de {len(legs)} voos ({total_km:,} km a partir de {origin_club})"
+            ans_bullet = f"Jogador: {pname} ({total_km:,} km em {len(legs)} trechos)"
+        elif is_es:
+            prompt = f"Deduce al futbolista por su ruta de {len(legs)} tramos ({total_km:,} km desde {origin_club})"
+            ans_bullet = f"Jugador: {pname} ({total_km:,} km en {len(legs)} tramos)"
+        else:
+            prompt = (
+                f"Deduce the mystery footballer from {len(legs)} flight legs "
+                f"({total_km:,} km starting from {origin_club})"
+            )
+            ans_bullet = f"Player: {pname} ({total_km:,} km across {len(legs)} legs)"
+        bullets = [ans_bullet]
+        for idx, leg in enumerate(legs, start=1):
+            from_c = leg.get("from_club", "")
+            to_c = leg.get("to_club", "")
+            km = int(leg.get("distance_km") or 0)
+            bullets.append(f"#{idx} {from_c} → {to_c} ({km:,} km)")
         return prompt, bullets
 
     return "", []

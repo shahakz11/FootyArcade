@@ -47,20 +47,20 @@
     <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(()=>{const o=window,n=o.document,r=(e,t,a)=>e?.setAttribute?.(t,a);let s="light",h,c;try{const e=a=>localStorage.getItem(a);try{const a=JSON.parse(e("footy_v2_display_prefs")||"0");a?.theme==="dark"&&(s="dark"),h=a?.contrast==="high"}catch{}const t=e("playmaker_cookie_consent");c=t?t==="granted":e("footy_consent")==="accepted"}catch{}const i=n?.documentElement;if(i&&(r(i,"data-theme",s),r(i,"data-contrast",h?"high":"default"),i.classList?.[s==="dark"?"add":"remove"]("dark")),n?.querySelector){let e=n.querySelector('meta[name="theme-color"]');!e&&n.head&&n.createElement&&(e=n.createElement("meta"),r(e,"name","theme-color"),n.head.appendChild(e)),r(e,"content",s==="dark"?"#0f172a":"#f8fafc")}const l=c?"granted":"denied",u={ad_storage:l,ad_user_data:l,ad_personalization:l,analytics_storage:"denied",...!c&&{wait_for_update:500}};c&&(u.analytics_storage=l),gtag("consent","default",u),gtag("js",new Date);let p="";try{const e=new URL(o.location.href);e.pathname=e.pathname.replace(/\/index\.html$/i,"/");const t=/^(?:(?:premier|champions|europa)-league|la-liga|serie-a|bundesliga|ligue-1|world-cup|mundial|copa-do-mundo|copa-libertadores|brasileirao)$/i,a=(m,w)=>{if(!m.includes("="))return m;const d=new URLSearchParams(m);if(w&&d.has("c"))return"";for(const[f,g]of[...d])(/^(?:c|(?:fb|g|tt|tw)clid|msclkid)$/i.test(f)||f==="league"&&!t.test(g.trim()))&&d.delete(f,g);return""+d};e.search&&(e.search=a(e.search.slice(1))),e.hash&&(e.hash=a(e.hash.slice(1),1)),p=""+e}catch{}if(gtag("config","G-8BC1041NX3",...p?[{page_location:p}]:[]),o.addEventListener){const e=o.__faPwaBuffer={prompt:null,installed:!1,onPrompt:t=>{t.preventDefault(),e.prompt=t},onInstalled:()=>{e.installed=!0,e.prompt=null}};o.addEventListener("beforeinstallprompt",e.onPrompt),o.addEventListener("appinstalled",e.onInstalled)}})();</script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700-italic.woff2?v=222"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700.woff2?v=222"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-400.woff2?v=222"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-700.woff2?v=222"/>
-    <link rel="stylesheet" href="../games/tailwind.min.css?v=222"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=222"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700-italic.woff2?v=223"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700.woff2?v=223"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-400.woff2?v=223"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-700.woff2?v=223"/>
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=223"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=223"/>
     <link rel="modulepreload" href="../games/chunks/chunk-J23BWNJL.js"/>
     <link rel="modulepreload" href="../games/chunks/chunk-XUOVLUQO.js"/>
-    <link rel="stylesheet" href="../games/footy-lobby-critical.min.css?v=222"/>
-    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=222" media="print" onload="this.media='all'"/>
-    <link rel="stylesheet" href="../games/footy-lobby-deferred.min.css?v=222" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/footy-lobby-critical.min.css?v=223"/>
+    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=223" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/footy-lobby-deferred.min.css?v=223" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=222"/>
-        <link rel="stylesheet" href="../games/footy-lobby-deferred.min.css?v=222"/>
+        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=223"/>
+        <link rel="stylesheet" href="../games/footy-lobby-deferred.min.css?v=223"/>
     </noscript>
     <style>
         :root { --fa-accent-rgb: 5,150,105; } :root[data-theme="dark"] { --fa-accent-rgb: 52,211,153; --fa-text-glow-color: rgba(52,211,153,0.28); }
@@ -118,7 +118,7 @@
           },
           "description": "Playmaker es un juego de fútbol y trivia diaria gratis en navegador sin registro: 13 modos de fichajes, alineaciones y goleadores. Juega ya.",
           "datePublished": "2026-06-01",
-          "dateModified": "2026-12-31"
+          "dateModified": "2027-01-01"
         },
         {
           "@type": "WebApplication",
@@ -315,7 +315,7 @@
               "name": "¿Cómo funcionan la Clasificación Global y las Referencias Diarias de la Comunidad?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "La Clasificación Global Diaria y Semanal combina tus puntuaciones normalizadas en los 13 juegos diarios hasta un máximo de 1.200 puntos diarios sin crear cuenta. Además, al terminar cada reto, las Referencias Diarias de la Comunidad muestran el porcentaje de victoria global, la puntuación media y tu percentil Top X% del día."
+                "text": "La Clasificación Global Diaria y Semanal combina tus puntuaciones normalizadas en los 13 juegos diarios hasta un máximo de 1.300 puntos diarios sin crear cuenta. Además, al terminar cada reto, las Referencias Diarias de la Comunidad muestran el porcentaje de victoria global, la puntuación media y tu percentil Top X% del día."
               }
             },
             {
@@ -454,8 +454,8 @@
                             <h4 class="font-headline text-2xl uppercase italic fa-accent-rose">MÁS O MENOS</h4>
                             <p class="text-on-surface-variant text-sm mt-2">Juega al quiz diario de fútbol Mayor o Menor: compara estadísticas verificadas en una cadena deslizante de 10 rondas y predice Más o Menos con 5 vidas.</p>
                         </a>
-                        <a href="games/career_flight.html" class="glass-card rounded-2xl p-6 block fa-accent-hover-green transition-colors">
-                            <h4 class="font-headline text-2xl uppercase italic fa-accent-green">VUELO DE CARRERA</h4>
+                        <a href="games/career_flight.html" class="glass-card rounded-2xl p-6 block fa-accent-hover-blue transition-colors">
+                            <h4 class="font-headline text-2xl uppercase italic fa-accent-blue">VUELO DE CARRERA</h4>
                             <p class="text-on-surface-variant text-sm mt-2">Sigue el mapa cronológico de vuelos y traslados de un futbolista misterioso por ciudades y países y adivina quién es con 5 vidas.</p>
                         </a>
                     </div>
@@ -514,7 +514,7 @@
             <div class="fa-lb-header">
                 <div class="fa-lb-title-group">
                     <h2 id="fa-lb-title" class="fa-lb-title">CLASIFICACIÓN DIARIA</h2>
-                    <p id="fa-lb-subtitle" class="fa-lb-subtitle">Puntuación normalizada combinada en los 12 juegos diarios (máx. 1.200 pts)</p>
+                    <p id="fa-lb-subtitle" class="fa-lb-subtitle">Puntuación normalizada combinada en los 13 juegos diarios (máx. 1.300 pts)</p>
                 </div>
                 <div class="fa-lb-tabs" role="tablist" aria-label="Periodo de clasificación">
                     <button id="fa-lb-tab-daily" type="button" class="fa-lb-tab is-active min-h-[44px] min-w-[44px]" role="tab" aria-selected="true" aria-controls="fa-lb-preview-panel" tabindex="0" data-lb-period="daily">Diaria</button>
@@ -535,7 +535,7 @@
             </div>
             <div id="fa-lb-personal-bar" class="fa-lb-personal-bar"></div>
             <p class="mt-3 text-xs text-on-surface-variant leading-relaxed">
-                Compite sin registro en la <strong>Clasificación Global Diaria y Semanal</strong> con puntuación normalizada en los 12 modos diarios (hasta 1.200 puntos al día), y compara cada partida terminada con las <strong>Referencias Diarias de la Comunidad</strong>: porcentaje de victoria global, puntuación media y tu percentil <strong>Top X%</strong>.
+                Compite sin registro en la <strong>Clasificación Global Diaria y Semanal</strong> con puntuación normalizada en los 13 modos diarios (hasta 1.300 puntos al día), y compara cada partida terminada con las <strong>Referencias Diarias de la Comunidad</strong>: porcentaje de victoria global, puntuación media y tu percentil <strong>Top X%</strong>.
             </p>
         </section>
 
@@ -770,7 +770,7 @@
                             <td class="py-2.5 pl-2 sm:py-3 sm:pl-4">Cadena deslizante de 10 rondas comparando estadísticas de distintos jugadores con 5 vidas</td>
                         </tr>
                         <tr>
-                            <td class="py-1 pr-2 sm:pr-4 font-bold fa-accent-green"><a href="games/career_flight.html" class="inline-flex items-center min-h-[44px] hover:underline">Vuelo de Carrera</a></td>
+                            <td class="py-1 pr-2 sm:pr-4 font-bold fa-accent-blue"><a href="games/career_flight.html" class="inline-flex items-center min-h-[44px] hover:underline">Vuelo de Carrera</a></td>
                             <td class="py-2.5 px-2 sm:py-3 sm:px-4">Sigue el mapa cronológico de vuelos de un futbolista misterioso y adivina su identidad con 5 vidas.</td>
                             <td class="py-2.5 px-2 sm:py-3 sm:px-4 text-center font-bold text-on-background whitespace-nowrap">5 Vidas</td>
                             <td class="py-2.5 pl-2 sm:py-3 sm:pl-4">Mapa SVG cronológico de vuelos con 1 tramo revelado por fallo, odómetro de km y pistas de temporada y coste</td>
@@ -843,7 +843,7 @@
                 <details class="glass-card rounded-xl px-4 py-1.5 group">
                     <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Cómo funcionan la Clasificación Global y las Referencias Diarias de la Comunidad?</summary>
                     <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed">
-                        <p>La Clasificación Global Diaria y Semanal combina tus puntuaciones normalizadas en los 13 juegos diarios hasta un máximo de 1.200 puntos diarios sin crear cuenta. Además, al terminar cada reto, las Referencias Diarias de la Comunidad muestran el porcentaje de victoria global, la puntuación media y tu percentil Top X% del día.</p>
+                        <p>La Clasificación Global Diaria y Semanal combina tus puntuaciones normalizadas en los 13 juegos diarios hasta un máximo de 1.300 puntos diarios sin crear cuenta. Además, al terminar cada reto, las Referencias Diarias de la Comunidad muestran el porcentaje de victoria global, la puntuación media y tu percentil Top X% del día.</p>
                     </div>
                 </details>
                 <details class="glass-card rounded-xl px-4 py-1.5 group">
@@ -1061,9 +1061,9 @@
 <!-- GEO:HOME_FOOTER_LINKS_END -->
     </footer>
 
-    <script defer src="../games/footy-i18n.es.min.js?v=222"></script>
-    <script type="module" src="../games/footy-shell.min.js?v=222"></script>
-    <script defer src="../games/footy-lobby.min.js?v=222"></script>
+    <script defer src="../games/footy-i18n.es.min.js?v=223"></script>
+    <script type="module" src="../games/footy-shell.min.js?v=223"></script>
+    <script defer src="../games/footy-lobby.min.js?v=223"></script>
     <script>
         (function () {
             function bootLobby() {

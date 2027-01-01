@@ -436,7 +436,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
     def test_guides_exist_have_valid_schema_and_cover_all_active_modes(self):
         games_manifest = json.loads((REPO_ROOT / "games.json").read_text(encoding="utf-8"))
         active_games = [g for g in games_manifest if g.get("active", True)]
-        self.assertEqual(len(active_games), 12, "Expected 12 active games in games.json")
+        self.assertEqual(len(active_games), 13, "Expected 13 active games in games.json")
 
         for en_rel, es_rel, en_path, es_path in GUIDE_PAIRS:
             en_url = f"{SITE_ORIGIN}{en_path}"
@@ -723,7 +723,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         )
         self.assertGreaterEqual(len(dated_dirs), 7)
         self.assertLessEqual(len(dated_dirs), 90)
-        expected_total = 608 + 3 * len(dated_dirs)
+        expected_total = 611 + 3 * len(dated_dirs)
         self.assertEqual(
             len(locs),
             expected_total,

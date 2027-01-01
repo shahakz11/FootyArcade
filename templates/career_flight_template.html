@@ -44,24 +44,24 @@
     <!-- Google tag (gtag.js) with Google Consent Mode v2 -->
     <script data-footy-consent-init></script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700-italic.woff2?v=222"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700.woff2?v=222"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-400.woff2?v=222"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-700.woff2?v=222"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700-italic.woff2?v=223"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700.woff2?v=223"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-400.woff2?v=223"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-700.woff2?v=223"/>
 
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../games/tailwind.min.css?v=222"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=222"/>
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=223"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=223"/>
     <link rel="modulepreload" href="../games/chunks/chunk-J23BWNJL.js"/>
     <link rel="modulepreload" href="../games/chunks/chunk-RNDWDEXD.js"/>
     <link rel="modulepreload" href="../games/chunks/chunk-XUOVLUQO.js"/>
-    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=222" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=223" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=222"/>
+        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=223"/>
     </noscript>
-    <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=222" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=223" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=222"/>
+        <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=223"/>
     </noscript>
     <script data-footy-route-prefetch></script>
 
@@ -150,7 +150,7 @@
         }
 
         .cf-pin-pulse {
-            animation: cfPinPulse 1.8s ease-out infinite;
+            animation: cfPinPulse 1.8s ease-out 2;
             transform-box: fill-box;
             transform-origin: center;
         }
@@ -353,7 +353,7 @@
                         />
                         <div id="autocomplete-list" class="absolute left-0 right-0 mt-2 bg-surface border border-white/15 rounded-xl shadow-2xl overflow-y-auto max-h-60 z-50 hidden"></div>
                     </div>
-                    <button id="submit-btn" type="button" class="h-12 px-5 bg-accent text-white font-headline text-lg uppercase italic tracking-wide rounded-xl hover:brightness-110 active:scale-95 transition-all shrink-0 cursor-pointer">
+                    <button id="submit-btn" type="button" class="h-12 px-5 bg-accent text-black font-headline text-lg uppercase italic tracking-wide rounded-xl hover:brightness-110 active:scale-95 transition-all shrink-0 cursor-pointer">
                         {{t.tpl_guess_btn}}
                     </button>
                 </div>
@@ -491,15 +491,6 @@
                             <p>You start with 5 lives and 1 flight leg revealed. Each wrong guess deducts 1 life and animates the next chronological transfer leg with updated distance on the odometer.</p>
                         </div>
                     </details>
-                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
-                        <summary class="min-h-[44px] flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
-                            <span>What hints are available in Career Flight?</span>
-                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
-                        </summary>
-                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
-                            <p>You can optionally toggle transfer season and transfer fee hints at any time to narrow down the mystery player without spoiling their name.</p>
-                        </div>
-                    </details>
                 </div>
             </section>
 <!-- GEO:HOWTO_FAQ_END -->
@@ -538,12 +529,12 @@
     <!-- /PARTIAL:result_modal -->
 
     <!-- Shared Playmaker JS library -->
-    <script defer src="../games/footy-i18n.en.min.js?v=222"></script>
-    <script type="module" src="../games/footy-ui.min.js?v=222"></script>
-    <script defer src="../games/footy-permalink.min.js?v=222"></script>
+    <script defer src="../games/footy-i18n.en.min.js?v=223"></script>
+    <script type="module" src="../games/footy-ui.min.js?v=223"></script>
+    <script defer src="../games/footy-permalink.min.js?v=223"></script>
 
 <!-- Micro-interaction Script -->
-<script defer src="../games/footy-engine-kit.min.js?v=222"></script>
-<script defer src="../games/engines/career_flight.min.js?v=222"></script>
+<script defer src="../games/footy-engine-kit.min.js?v=223"></script>
+<script defer src="../games/engines/career_flight.min.js?v=223"></script>
 </body>
 </html>

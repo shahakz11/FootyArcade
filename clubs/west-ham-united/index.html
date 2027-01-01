@@ -42,17 +42,17 @@
     <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(()=>{const o=window,n=o.document,r=(e,t,a)=>e?.setAttribute?.(t,a);let s="light",h,c;try{const e=a=>localStorage.getItem(a);try{const a=JSON.parse(e("footy_v2_display_prefs")||"0");a?.theme==="dark"&&(s="dark"),h=a?.contrast==="high"}catch{}const t=e("playmaker_cookie_consent");c=t?t==="granted":e("footy_consent")==="accepted"}catch{}const i=n?.documentElement;if(i&&(r(i,"data-theme",s),r(i,"data-contrast",h?"high":"default"),i.classList?.[s==="dark"?"add":"remove"]("dark")),n?.querySelector){let e=n.querySelector('meta[name="theme-color"]');!e&&n.head&&n.createElement&&(e=n.createElement("meta"),r(e,"name","theme-color"),n.head.appendChild(e)),r(e,"content",s==="dark"?"#0f172a":"#f8fafc")}const l=c?"granted":"denied",u={ad_storage:l,ad_user_data:l,ad_personalization:l,analytics_storage:"denied",...!c&&{wait_for_update:500}};c&&(u.analytics_storage=l),gtag("consent","default",u),gtag("js",new Date);let p="";try{const e=new URL(o.location.href);e.pathname=e.pathname.replace(/\/index\.html$/i,"/");const t=/^(?:(?:premier|champions|europa)-league|la-liga|serie-a|bundesliga|ligue-1|world-cup|mundial|copa-do-mundo|copa-libertadores|brasileirao)$/i,a=(m,w)=>{if(!m.includes("="))return m;const d=new URLSearchParams(m);if(w&&d.has("c"))return"";for(const[f,g]of[...d])(/^(?:c|(?:fb|g|tt|tw)clid|msclkid)$/i.test(f)||f==="league"&&!t.test(g.trim()))&&d.delete(f,g);return""+d};e.search&&(e.search=a(e.search.slice(1))),e.hash&&(e.hash=a(e.hash.slice(1),1)),p=""+e}catch{}if(gtag("config","G-8BC1041NX3",...p?[{page_location:p}]:[]),o.addEventListener){const e=o.__faPwaBuffer={prompt:null,installed:!1,onPrompt:t=>{t.preventDefault(),e.prompt=t},onInstalled:()=>{e.installed=!0,e.prompt=null}};o.addEventListener("beforeinstallprompt",e.onPrompt),o.addEventListener("appinstalled",e.onInstalled)}})();</script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../games/fonts/barlow-condensed-700-italic.woff2?v=222"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../games/fonts/barlow-condensed-700.woff2?v=222"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../games/fonts/plus-jakarta-sans-400.woff2?v=222"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../games/fonts/plus-jakarta-sans-700.woff2?v=222"/>
-    <link rel="stylesheet" href="../../games/tailwind.min.css?v=222"/>
-    <link rel="stylesheet" href="../../games/footy-ui.min.css?v=222"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../games/fonts/barlow-condensed-700-italic.woff2?v=223"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../games/fonts/barlow-condensed-700.woff2?v=223"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../games/fonts/plus-jakarta-sans-400.woff2?v=223"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../games/fonts/plus-jakarta-sans-700.woff2?v=223"/>
+    <link rel="stylesheet" href="../../games/tailwind.min.css?v=223"/>
+    <link rel="stylesheet" href="../../games/footy-ui.min.css?v=223"/>
     <link rel="modulepreload" href="../../games/chunks/chunk-J23BWNJL.js"/>
     <link rel="modulepreload" href="../../games/chunks/chunk-XUOVLUQO.js"/>
-    <link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=222" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=223" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=222"/>
+        <link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=223"/>
     </noscript>
     <style>
         :root {
@@ -126,7 +126,7 @@
           "url": "https://playmaker.best/clubs/west-ham-united/",
           "inLanguage": "en",
           "datePublished": "2026-06-01",
-          "dateModified": "2026-12-31",
+          "dateModified": "2027-01-01",
           "isPartOf": {
             "@id": "https://playmaker.best/#website"
           },
@@ -179,7 +179,7 @@
             "url": "https://www.transfermarkt.com/"
           },
           "temporalCoverage": "1990/2026-06",
-          "dateModified": "2026-12-31",
+          "dateModified": "2027-01-01",
           "keywords": [
             "football trivia",
             "Transfermarkt",
@@ -501,7 +501,7 @@
                 </div>
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
                     <a href="/leagues/premier-league/top-transfers/" class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-accent text-black font-headline text-base italic uppercase tracking-wide hover:brightness-110 transition-all">Premier League Top Transfers</a>
-                    <a href="/" class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl border border-white/15 bg-surface-container text-on-background hover:border-accent/50 font-mono text-xs uppercase tracking-wider transition-colors">Explore All 12 Daily Modes</a>
+                    <a href="/" class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl border border-white/15 bg-surface-container text-on-background hover:border-accent/50 font-mono text-xs uppercase tracking-wider transition-colors">Explore All 13 Daily Modes</a>
                 </div>
             </div>
 
@@ -523,7 +523,7 @@
                 </div>
             </noscript>
 
-            <script type="application/json" id="fa-entity-micro-trivia-data">{"lang":"en","entityType":"club","entitySlug":"west-ham-united","entityName":"West Ham United","prompt":"Name 5 verified West Ham United record signings or club legends","targetCount":5,"totalPool":32,"ctaHref":"/leagues/premier-league/top-transfers/","ctaLabel":"Premier League Top Transfers","secondaryCtaHref":"/","secondaryCtaLabel":"Explore All 12 Daily Modes","answers":[{"n":"Sébastien Haller","h":"€50.0M · 2019"},{"n":"Maximilian Kilman","h":"€47.5M · 2024"},{"n":"Mateus Fernandes","h":"€44.0M · 2025"},{"n":"Mohammed Kudus","h":"€43.0M · 2023"},{"n":"Lucas Paquetá","h":"€43.0M · 2022"},{"n":"Jean-Clair Todibo","h":"€40.0M · 2025"},{"n":"Gianluca Scamacca","h":"€38.6M · 2022"},{"n":"Edson Álvarez","h":"€38.0M · 2023"},{"n":"Felipe Anderson","h":"€38.0M · 2018"},{"n":"Nayef Aguerd","h":"€35.0M · 2022"},{"n":"Bernard Lama","h":"World Cup"},{"n":"Teddy Sheringham","h":"UCL"},{"n":"Patrice Evra","h":"UCL"},{"n":"Carlos Tevez","h":"UCL"},{"n":"Javier Mascherano","h":"UCL"},{"n":"Frank Lampard","h":"UCL"},{"n":"Michael Carrick","h":"UCL"},{"n":"Rio Ferdinand","h":"UCL"},{"n":"Pablo Zabaleta","h":"Argentina"},{"n":"Emerson Palmieri","h":"Italy"},{"n":"Simone Zaza","h":"Italy"},{"n":"André Ayew","h":"Ghana"},{"n":"Joseph Anang","h":"Ghana"},{"n":"Victor Moses","h":"Nigeria"},{"n":"Emmanuel Emenike","h":"Nigeria"},{"n":"Victor Obinna","h":"Nigeria"},{"n":"Marko Arnautovic","h":"Austria"},{"n":"Emanuel Pogatetz","h":"Austria"},{"n":"Rigobert Song","h":"Cameroon"},{"n":"Alex Song","h":"Cameroon"},{"n":"Enner Valencia","h":"Ecuador"},{"n":"Mido","h":"Egypt"}]}</script>
+            <script type="application/json" id="fa-entity-micro-trivia-data">{"lang":"en","entityType":"club","entitySlug":"west-ham-united","entityName":"West Ham United","prompt":"Name 5 verified West Ham United record signings or club legends","targetCount":5,"totalPool":32,"ctaHref":"/leagues/premier-league/top-transfers/","ctaLabel":"Premier League Top Transfers","secondaryCtaHref":"/","secondaryCtaLabel":"Explore All 13 Daily Modes","answers":[{"n":"Sébastien Haller","h":"€50.0M · 2019"},{"n":"Maximilian Kilman","h":"€47.5M · 2024"},{"n":"Mateus Fernandes","h":"€44.0M · 2025"},{"n":"Mohammed Kudus","h":"€43.0M · 2023"},{"n":"Lucas Paquetá","h":"€43.0M · 2022"},{"n":"Jean-Clair Todibo","h":"€40.0M · 2025"},{"n":"Gianluca Scamacca","h":"€38.6M · 2022"},{"n":"Edson Álvarez","h":"€38.0M · 2023"},{"n":"Felipe Anderson","h":"€38.0M · 2018"},{"n":"Nayef Aguerd","h":"€35.0M · 2022"},{"n":"Bernard Lama","h":"World Cup"},{"n":"Teddy Sheringham","h":"UCL"},{"n":"Patrice Evra","h":"UCL"},{"n":"Carlos Tevez","h":"UCL"},{"n":"Javier Mascherano","h":"UCL"},{"n":"Frank Lampard","h":"UCL"},{"n":"Michael Carrick","h":"UCL"},{"n":"Rio Ferdinand","h":"UCL"},{"n":"Pablo Zabaleta","h":"Argentina"},{"n":"Emerson Palmieri","h":"Italy"},{"n":"Simone Zaza","h":"Italy"},{"n":"André Ayew","h":"Ghana"},{"n":"Joseph Anang","h":"Ghana"},{"n":"Victor Moses","h":"Nigeria"},{"n":"Emmanuel Emenike","h":"Nigeria"},{"n":"Victor Obinna","h":"Nigeria"},{"n":"Marko Arnautovic","h":"Austria"},{"n":"Emanuel Pogatetz","h":"Austria"},{"n":"Rigobert Song","h":"Cameroon"},{"n":"Alex Song","h":"Cameroon"},{"n":"Enner Valencia","h":"Ecuador"},{"n":"Mido","h":"Egypt"}]}</script>
         </section>
 
         <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -893,8 +893,8 @@
         <div class="fa-footer-links"><a href="/leagues/">All Leagues</a> <span aria-hidden="true">·</span> <a href="/leagues/premier-league/">Premier League Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/la-liga/">La Liga Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/champions-league/">Champions League Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/europa-league/">Europa League Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/serie-a/">Serie A Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/bundesliga/">Bundesliga Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/ligue-1/">Ligue 1 Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/world-cup/">World Cup Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/brasileirao/">Brasileirão Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/copa-libertadores/">Copa Libertadores Trivia</a> <span aria-hidden="true">·</span> <a href="/trivia/">Football Trivia Bank</a> <span aria-hidden="true">·</span> <a href="/answers/">Yesterday's Answers</a> <span aria-hidden="true">·</span> <a href="/games/more_or_less.html">More or Less (Higher or Lower)</a></div>
         <div class="fa-footer-links"><a href="/guides/">All Guides</a> <span aria-hidden="true">·</span> <a href="/guides/football-wordle-games/">Football Wordle Guide</a> <span aria-hidden="true">·</span> <a href="/guides/how-to-play/">How to Play</a> <span aria-hidden="true">·</span> <a href="/guides/transfer-trivia-fact-check/">Transfer Fact-Check</a> <span aria-hidden="true">·</span> <a href="/guides/football-trivia-mistakes/">Trivia Mistakes &amp; VAR Traps</a> <span aria-hidden="true">·</span> <a href="/guides/more-or-less-strategy/">More or Less Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/transfer-destination-strategy/">Transfer Destination Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/linem-up-strategy/">Lin'em Up Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/top-transfers-strategy/">Top Transfers Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/club-connect-strategy/">Club Connect Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/player-chain-strategy/">Player Chain Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/teammates-strategy/">Teammates Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/top-scorers-strategy/">Top Scorers Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/this-and-that-strategy/">This &amp; That Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/played-with-strategy/">Played With Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/passport-fc-strategy/">Passport FC Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/anyone-but-strategy/">Anyone But Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/daily-football-trivia-alternatives/">Daily Trivia Alternatives</a> <span aria-hidden="true">·</span> <a href="/guides/2-player-football-trivia/">2-Player Football Trivia</a></div>
     </footer>
-    <script defer src="../../games/footy-i18n-shell.en.min.js?v=222"></script>
-    <script type="module" src="../../games/footy-shell.min.js?v=222"></script>
-    <script defer src="../../games/entity-micro-trivia.js?v=222"></script>
+    <script defer src="../../games/footy-i18n-shell.en.min.js?v=223"></script>
+    <script type="module" src="../../games/footy-shell.min.js?v=223"></script>
+    <script defer src="../../games/entity-micro-trivia.js?v=223"></script>
 </body>
 </html>

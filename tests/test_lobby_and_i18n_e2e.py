@@ -27,11 +27,11 @@ COUNTDOWN_RE = re.compile(r"^\d{2}:\d{2}:\d{2}$")
 PUZZLE_JSON_RE = re.compile(r"^/games/puzzles/([a-z0-9_]+)/p(\d+)\.json$")
 
 CATEGORY_EXPECTATIONS = (
-    ("transfers", 3),
+    ("transfers", 4),
     ("connections", 3),
     ("records", 3),
     ("logic", 3),
-    ("all", 12),
+    ("all", 13),
 )
 
 
@@ -215,7 +215,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
             with self.subTest(lang=lang, route=route):
                 page, guard = self._new_guarded_page()
                 page.goto(f"{self.base_url}{route}", wait_until="networkidle")
-                self._wait_for_lobby_cards(page, 12)
+                self._wait_for_lobby_cards(page, 13)
 
                 filters_el = page.locator("#fa-lobby-filters")
                 self.assertEqual(
@@ -279,14 +279,14 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
     def test_lobby_fresh_hydration_en_and_es(self):
         """Fresh /index.html and /es/index.html hydrate 12 cards, progress strip, and live reset timer."""
         cases = (
-            ("en", "/index.html", "0 / 12 PLAYED TODAY", "Showing 12 of 12", "games/"),
-            ("es", "/es/index.html", "0 / 12 JUGADOS HOY", "Mostrando 12 de 12", "games/"),
+            ("en", "/index.html", "0 / 13 PLAYED TODAY", "Showing 13 of 13", "games/"),
+            ("es", "/es/index.html", "0 / 13 JUGADOS HOY", "Mostrando 13 de 13", "games/"),
         )
         for lang, route, expected_strip_label, expected_showing, expected_href_prefix in cases:
             with self.subTest(lang=lang, route=route):
                 page, guard = self._new_guarded_page()
                 page.goto(f"{self.base_url}{route}", wait_until="networkidle")
-                self._wait_for_lobby_cards(page, 12)
+                self._wait_for_lobby_cards(page, 13)
 
                 cards = page.evaluate(
                     """() => Array.from(document.querySelectorAll('#games-grid a[data-game-id]')).map((el) => ({
@@ -350,7 +350,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
             with self.subTest(lang=lang, route=route):
                 page, guard = self._new_guarded_page()
                 page.goto(f"{self.base_url}{route}", wait_until="networkidle")
-                self._wait_for_lobby_cards(page, 12)
+                self._wait_for_lobby_cards(page, 13)
 
                 page.evaluate(
                     """() => {
@@ -373,7 +373,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     )
                     self.assertEqual(
                         page.locator("#fa-lobby-filters .fa-filter-count").inner_text().strip(),
-                        showing_fmt(expected_count, 12),
+                        showing_fmt(expected_count, 13),
                         f"{route} showing count mismatch for category {cat}",
                     )
                     dom_check = page.evaluate(
@@ -441,7 +441,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
             with self.subTest(lang=lang, route=route):
                 page, guard = self._new_guarded_page()
                 page.goto(f"{self.base_url}{route}", wait_until="networkidle")
-                self._wait_for_lobby_cards(page, 12)
+                self._wait_for_lobby_cards(page, 13)
 
                 chip_2p = page.locator(
                     "#fa-lobby-filters button.fa-filter-chip-2p[data-category='two_player']"
@@ -467,7 +467,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
 
                 # Activate 2-Player filter chip
                 chip_2p.click()
-                self._wait_for_lobby_cards(page, 12)
+                self._wait_for_lobby_cards(page, 13)
                 self.assertEqual(
                     chip_2p.get_attribute("aria-pressed"),
                     "true",
@@ -504,7 +504,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
 
                 # Switching back to All restores 12 cards and strips ?mode=pass-and-play from hrefs
                 page.locator("#fa-lobby-filters button[data-category='all']").click()
-                self._wait_for_lobby_cards(page, 12)
+                self._wait_for_lobby_cards(page, 13)
                 self.assertEqual(
                     page.locator("#fa-lobby-filters .fa-filter-count").inner_text().strip(),
                     expected_all_showing,
@@ -527,7 +527,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 "route": "/index.html",
                 "won_badge": "Solved (10/10)",
                 "partial_badge": "Partial (7/10)",
-                "strip_count": "2 / 12 PLAYED TODAY",
+                "strip_count": "2 / 13 PLAYED TODAY",
                 "streak_pill": "1-DAY STREAK",
                 "scorecard_title": "Playmaker Daily Scorecard",
                 "scorecard_completed": "2/12 Completed",
@@ -540,7 +540,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 "route": "/es/index.html",
                 "won_badge": "Completado (10/10)",
                 "partial_badge": "Parcial (7/10)",
-                "strip_count": "2 / 12 JUGADOS HOY",
+                "strip_count": "2 / 13 JUGADOS HOY",
                 "streak_pill": "RACHA DE 1 DÍA",
                 "scorecard_title": "Resumen Diario de Playmaker",
                 "scorecard_completed": "2/12 Completados",
@@ -553,7 +553,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 "route": "/pt/index.html",
                 "won_badge": "Resolvido (10/10)",
                 "partial_badge": "Parcial (7/10)",
-                "strip_count": "2 / 12 JOGADOS HOJE",
+                "strip_count": "2 / 13 JOGADOS HOJE",
                 "streak_pill": "SEQUÊNCIA DE 1 DIA",
                 "scorecard_title": "Placar Diário Playmaker",
                 "scorecard_completed": "2/12 Concluídos",
@@ -567,7 +567,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
             with self.subTest(lang=cfg["lang"], route=route):
                 page, guard = self._new_guarded_page()
                 page.goto(f"{self.base_url}{route}", wait_until="networkidle")
-                self._wait_for_lobby_cards(page, 12)
+                self._wait_for_lobby_cards(page, 13)
 
                 # Seed 2 completed daily games (one won, one partial) via FootyStorage
                 page.evaluate(
@@ -579,7 +579,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     }"""
                 )
                 page.reload(wait_until="networkidle")
-                self._wait_for_lobby_cards(page, 12)
+                self._wait_for_lobby_cards(page, 13)
 
                 cards = page.evaluate(
                     """() => Array.from(document.querySelectorAll('#games-grid a[data-game-id]')).map((el) => ({
@@ -589,7 +589,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                         partialBadge: el.querySelector('.fa-status-badge-partial')?.textContent?.trim() || '',
                     }))"""
                 )
-                self.assertEqual(len(cards), 12)
+                self.assertEqual(len(cards), 13)
                 # First 10 cards must be unplayed, last 2 must be bottom-sorted completed games (won, then partial)
                 self.assertTrue(
                     all(c["status"] == "unplayed" for c in cards[:10]),
@@ -676,7 +676,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 with self.subTest(lang=lang, route=route, viewport=vp_name):
                     page, guard = self._new_guarded_page(viewport=vp)
                     page.goto(f"{self.base_url}{route}", wait_until="networkidle")
-                    self._wait_for_lobby_cards(page, 12)
+                    self._wait_for_lobby_cards(page, 13)
 
                     # Store references to mounted filter controls and live region
                     page.evaluate(
@@ -719,7 +719,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     )
                     self.assertEqual(chip_state["ariaLive"], "polite")
                     self.assertEqual(chip_state["ariaPressed"], "true")
-                    self.assertEqual(chip_state["countText"], showing_fmt(len(conn_ids), 12))
+                    self.assertEqual(chip_state["countText"], showing_fmt(len(conn_ids), 13))
 
                     # Keyboard-activate Unplayed toggle -> focus and live-region node stay mounted
                     page.locator("#fa-lobby-filters button[data-filter-unplayed]").focus()
@@ -809,7 +809,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                         conn_ids,
                     )
                     page.reload(wait_until="networkidle")
-                    self._wait_for_lobby_cards(page, 12)
+                    self._wait_for_lobby_cards(page, 13)
                     page.evaluate(
                         """() => {
                             window.__faAllChipReset = document.querySelector("#fa-lobby-filters button[data-category='all']");
@@ -822,7 +822,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     reset_btn.wait_for(state="visible", timeout=3000)
                     reset_btn.focus()
                     page.keyboard.press("Enter")
-                    self._wait_for_lobby_cards(page, 12)
+                    self._wait_for_lobby_cards(page, 13)
 
                     reset_state = page.evaluate(
                         """() => ({
@@ -836,7 +836,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                         f"{route} ({vp_name}): focus must move to All chip after reset: {reset_state}",
                     )
                     self.assertTrue(reset_state["countNodeSame"])
-                    self.assertEqual(reset_state["countText"], showing_fmt(12, 12))
+                    self.assertEqual(reset_state["countText"], showing_fmt(13, 13))
 
                     guard.assert_no_errors(f"filter focus a11y {route} ({vp_name})")
 
@@ -1155,7 +1155,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
             with self.subTest(lang=lang, route=route):
                 page, guard = self._new_guarded_page(viewport={"width": 390, "height": 844})
                 page.goto(f"{self.base_url}{route}", wait_until="networkidle")
-                self._wait_for_lobby_cards(page, 12)
+                self._wait_for_lobby_cards(page, 13)
 
                 page.evaluate(
                     """() => {
@@ -1166,7 +1166,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     }"""
                 )
                 page.reload(wait_until="networkidle")
-                self._wait_for_lobby_cards(page, 12)
+                self._wait_for_lobby_cards(page, 13)
 
                 stats_btn = page.locator("#lobby-stats-btn")
                 stats_btn.wait_for(state="visible", timeout=5000)
@@ -1242,7 +1242,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
             with self.subTest(lang=lang, route=route):
                 page, guard = self._new_guarded_page()
                 page.goto(f"{self.base_url}{route}", wait_until="networkidle")
-                self._wait_for_lobby_cards(page, 12)
+                self._wait_for_lobby_cards(page, 13)
 
                 page.evaluate(
                     """() => {
@@ -1251,7 +1251,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     }"""
                 )
                 page.reload(wait_until="networkidle")
-                self._wait_for_lobby_cards(page, 12)
+                self._wait_for_lobby_cards(page, 13)
 
                 image_btn = page.locator("#fa-hub-share-image-btn")
                 image_btn.wait_for(state="visible", timeout=5000)
@@ -1285,7 +1285,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
             with self.subTest(lang=lang, route=route):
                 page, guard = self._new_guarded_page()
                 page.goto(f"{self.base_url}{route}", wait_until="networkidle")
-                self._wait_for_lobby_cards(page, 12)
+                self._wait_for_lobby_cards(page, 13)
 
                 settings_btn = page.locator("#fa-settings-btn")
                 settings_btn.wait_for(state="visible", timeout=5000)
@@ -1445,7 +1445,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                         """
                         )
                         page.goto(f"{self.base_url}{route}", wait_until="load")
-                        self._wait_for_lobby_cards(page, 12)
+                        self._wait_for_lobby_cards(page, 13)
 
                         expected_pill_text, expected_tag_text = expected_copy[lang]
                         pill = page.locator("#fa-hub-arcade-streak-pill")
@@ -1517,7 +1517,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     page.clock.install(time="2026-12-23T12:00:00Z")
                     page.add_init_script(risk_seed)
                     page.goto(f"{self.base_url}{route}", wait_until="load")
-                    self._wait_for_lobby_cards(page, 12)
+                    self._wait_for_lobby_cards(page, 13)
 
                     play_btn = page.locator("#fa-streak-risk-play-btn")
                     play_btn.wait_for(state="visible", timeout=5000)
@@ -1543,7 +1543,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     page.clock.install(time="2026-12-23T12:00:00Z")
                     page.add_init_script(risk_seed)
                     page.goto(f"{self.base_url}{route}", wait_until="load")
-                    self._wait_for_lobby_cards(page, 12)
+                    self._wait_for_lobby_cards(page, 13)
 
                     page.locator("#lobby-stats-btn").click()
                     stats_play_btn = page.locator("#stats-streak-risk-play-btn")
@@ -1600,7 +1600,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 page.clock.install(time="2026-12-23T12:00:00Z")
                 page.add_init_script(day1_seed)
                 page.goto(f"{self.base_url}{route}", wait_until="networkidle")
-                self._wait_for_lobby_cards(page, 12)
+                self._wait_for_lobby_cards(page, 13)
 
                 lobby_banner = page.locator("#fa-streak-risk-banner")
                 lobby_banner.wait_for(state="visible", timeout=5000)
@@ -1641,7 +1641,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 page.clock.install(time="2026-12-23T12:00:00Z")
                 page.add_init_script(day1_seed)
                 page.goto(f"{self.base_url}{route}", wait_until="networkidle")
-                self._wait_for_lobby_cards(page, 12)
+                self._wait_for_lobby_cards(page, 13)
 
                 play_btn = page.locator("#fa-streak-risk-play-btn")
                 play_btn.wait_for(state="visible", timeout=5000)
@@ -1698,7 +1698,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                         page.clock.install(time="2026-12-23T12:00:00Z")
                         page.add_init_script(day1_seed)
                         page.goto(f"{self.base_url}{route}", wait_until="load")
-                        self._wait_for_lobby_cards(page, 12)
+                        self._wait_for_lobby_cards(page, 13)
                         page.wait_for_function(
                             """() => {
                                 const link = document.querySelector('link[href*="footy-lobby-deferred"]');
@@ -2027,7 +2027,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                             page.clock.install(time="2026-12-23T12:00:00Z")
                             page.add_init_script(seed)
                             page.goto(f"{self.base_url}{route}", wait_until="load")
-                            self._wait_for_lobby_cards(page, 12)
+                            self._wait_for_lobby_cards(page, 13)
                             page.wait_for_function(
                                 """() => {
                                     const link = document.querySelector('link[href*="footy-lobby-deferred"]');
@@ -2112,7 +2112,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     page, guard = self._new_guarded_page(viewport=viewport)
                     self._seed_lobby_comeback_repair_state(page)
                     page.goto(f"{self.base_url}{route}", wait_until="networkidle")
-                    self._wait_for_lobby_cards(page, 12)
+                    self._wait_for_lobby_cards(page, 13)
                     page.wait_for_function(
                         """() => {
                             const link = document.querySelector('link[href*="footy-lobby-deferred"]');
@@ -2316,11 +2316,11 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
         )
 
         page.goto(f"{self.base_url}/index.html", wait_until="domcontentloaded")
-        self._wait_for_lobby_cards(page, 12)
+        self._wait_for_lobby_cards(page, 13)
         page.wait_for_selector("#fa-hub-reset-timer", timeout=5000)
 
         strip = page.locator("#fa-daily-progress-strip")
-        self.assertIn("2 / 12", strip.inner_text())
+        self.assertIn("2 / 13", strip.inner_text())
         self.assertEqual(
             page.locator('#games-grid a[data-game-id="top_transfers"]').get_attribute(
                 "data-card-status"
@@ -2334,7 +2334,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
         page.wait_for_function(
             """() => {
                 const strip = document.getElementById('fa-daily-progress-strip');
-                return strip && strip.textContent.includes('0 / 12');
+                return strip && strip.textContent.includes('0 / 13');
             }""",
             timeout=5000,
         )
@@ -2367,7 +2367,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 window.dispatchEvent(new StorageEvent('storage', { key, newValue: val }));
             }"""
         )
-        self.assertIn("1 / 12", strip.inner_text())
+        self.assertIn("1 / 13", strip.inner_text())
         self.assertEqual(
             page.locator('#games-grid a[data-game-id="top_transfers"]').get_attribute(
                 "data-card-status"
@@ -2390,7 +2390,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
             }"""
         )
-        self.assertIn("2 / 12", strip.inner_text())
+        self.assertIn("2 / 13", strip.inner_text())
         self.assertEqual(
             page.locator('#games-grid a[data-game-id="club_connect"]').get_attribute(
                 "data-card-status"
@@ -2431,7 +2431,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 )
 
                 page.goto(f"{self.base_url}{route}", wait_until="domcontentloaded")
-                self._wait_for_lobby_cards(page, 12)
+                self._wait_for_lobby_cards(page, 13)
                 page.wait_for_selector(
                     '#games-grid a[data-archive-game-id="top_transfers"]',
                     timeout=5000,
@@ -2951,7 +2951,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
             with self.subTest(lang=lang):
                 page, guard = self._new_guarded_page()
                 page.goto(f"{self.base_url}{lobby_route}", wait_until="networkidle")
-                self._wait_for_lobby_cards(page, 12)
+                self._wait_for_lobby_cards(page, 13)
 
                 # Phase 1: Cold-start lobby CTA shows PLAY NEXT / SIGUIENTE / PRÓXIMO for a low-friction game (not top_transfers)
                 hub_cta = page.locator("#fa-hub-next-game-cta")
@@ -2983,7 +2983,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     }"""
                 )
                 page.reload(wait_until="networkidle")
-                self._wait_for_lobby_cards(page, 12)
+                self._wait_for_lobby_cards(page, 13)
 
                 hub_cta = page.locator("#fa-hub-next-game-cta")
                 self.assertEqual(
@@ -3078,7 +3078,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
             with self.subTest(lang=lang, route=lobby_route):
                 page, guard = self._new_guarded_page()
                 page.goto(f"{self.base_url}{lobby_route}", wait_until="networkidle")
-                self._wait_for_lobby_cards(page, 12)
+                self._wait_for_lobby_cards(page, 13)
 
                 puzzle_num = page.evaluate(
                     """() => {
@@ -3097,7 +3097,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 )
 
                 page.reload(wait_until="networkidle")
-                self._wait_for_lobby_cards(page, 12)
+                self._wait_for_lobby_cards(page, 13)
 
                 archive_link = page.locator(
                     'a.fa-card-archive-link[data-archive-game-id="top_transfers"]'
@@ -3167,7 +3167,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
             lobby_state["hasLeaderboardSection"],
             "/pt/index.html missing #fa-daily-leaderboard-section",
         )
-        self.assertEqual(len(lobby_state["cards"]), 12)
+        self.assertEqual(len(lobby_state["cards"]), 13)
         rendered_ids = {c["id"] for c in lobby_state["cards"]}
         self.assertEqual(rendered_ids, self.expected_game_ids)
         for card in lobby_state["cards"]:
@@ -3246,7 +3246,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
         self.assertIsNotNone(resp)
         self.assertEqual(resp.status, 200)
         league_page.wait_for_function(
-            "() => document.querySelectorAll('#games-grid a[data-game-id]').length === 12",
+            "() => document.querySelectorAll('#games-grid a[data-game-id]').length === 13",
             timeout=5000,
         )
         league_page.wait_for_function(
@@ -3302,7 +3302,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
         self.assertIsNotNone(resp)
         self.assertEqual(resp.status, 200)
         oc_page.wait_for_function(
-            "() => document.querySelectorAll('#games-grid a[data-game-id]').length === 12",
+            "() => document.querySelectorAll('#games-grid a[data-game-id]').length === 13",
             timeout=5000,
         )
         oc_state = oc_page.evaluate(
@@ -3325,7 +3325,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
         self.assertEqual(oc_state["chipPressed"], "true")
         self.assertFalse(oc_state["hintHidden"])
         self.assertIn("Compartilhe", oc_state["hintText"])
-        self.assertEqual(oc_state["cardCount"], 12)
+        self.assertEqual(oc_state["cardCount"], 13)
         self.assertEqual(oc_state["sampleCta"], "CRIAR DESAFIO ABERTO")
         self.assertTrue(oc_state["allHaveOcMode"])
         oc_guard.assert_no_errors("pt ?cat=open_challenge hydration")
@@ -3350,7 +3350,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     f"/pt/index.html ({vp_label}): expected HTTP 200, got {resp.status}",
                 )
                 page.locator("#fa-settings-btn").wait_for(state="visible", timeout=5000)
-                self._wait_for_lobby_cards(page, 12)
+                self._wait_for_lobby_cards(page, 13)
 
                 pt_state = page.evaluate(
                     """() => ({

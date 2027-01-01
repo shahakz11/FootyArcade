@@ -2622,10 +2622,6 @@
       {
         "question": "How many lives do I get in Career Flight?",
         "answer": "You start with 5 lives and 1 flight leg revealed. Each wrong guess deducts 1 life and animates the next chronological transfer leg with updated distance on the odometer."
-      },
-      {
-        "question": "What hints are available in Career Flight?",
-        "answer": "You can optionally toggle transfer season and transfer fee hints at any time to narrow down the mystery player without spoiling their name."
       }
     ],
     "faqs_es": [
@@ -2693,10 +2689,6 @@
           {
             "question": "How many lives do I get in Career Flight?",
             "answer": "You start with 5 lives and 1 flight leg revealed. Each wrong guess deducts 1 life and animates the next chronological transfer leg with updated distance on the odometer."
-          },
-          {
-            "question": "What hints are available in Career Flight?",
-            "answer": "You can optionally toggle transfer season and transfer fee hints at any time to narrow down the mystery player without spoiling their name."
           }
         ],
         "articleBody": "Career Flight is a daily football and soccer geography deduction game by Playmaker where fans identify a hidden star from their chronological transfer flight path. Built on verified stadium coordinates across 290 clubs in 55 countries, each puzzle opens with the mystery footballer's first club move drawn on a lightweight inline SVG map showing city pins, country flags, travel mode, and cumulative kilometers flown or driven. You have 5 lives to guess the player using autocomplete search; each miss unlocks the next chronological leg, and optional season or transfer fee hints help crack tough journeys. Fresh puzzles reset daily at 00:00 UTC with a 7-day archive.",
@@ -2741,10 +2733,6 @@
           {
             "question": "¿Cuántas vidas tengo en Vuelo de Carrera?",
             "answer": "Empiezas con 5 vidas y el primer tramo revelado. Cada fallo resta 1 vida y anima el siguiente tramo cronológico con la distancia acumulada en el odómetro."
-          },
-          {
-            "question": "¿Qué pistas ofrece Vuelo de Carrera?",
-            "answer": "Puedes activar en cualquier momento pistas opcionales de temporada y coste del traspaso para acotar al futbolista misterioso sin revelar su nombre."
           }
         ],
         "articleBody": "Vuelo de Carrera es un juego diario de deducción geográfica de fútbol de Playmaker donde identificas a una estrella oculta a partir de su ruta cronológica de traspasos. Basado en coordenadas verificadas de 290 clubes en 55 países, cada reto comienza mostrando el primer viaje del futbolista misterioso en un mapa SVG ligero con ciudades, banderas, medio de transporte y kilómetros acumulados. Dispones de 5 vidas para adivinar al jugador con el buscador; cada fallo desbloquea el siguiente tramo cronológico y las pistas opcionales de temporada o coste te ayudan a resolver rutas exigentes. Se renueva a las 00:00 UTC con archivo de 7 días.",
@@ -2788,10 +2776,6 @@
           {
             "question": "Como as distâncias são calculadas no Voo de Carreira?",
             "answer": "As distâncias entre cidades são calculadas em quilômetros via fórmula de Haversine. Transferências internacionais aparecem como arcos de voo e nacionais como trajetos rodoviários."
-          },
-          {
-            "question": "Posso jogar dias anteriores no Voo de Carreira?",
-            "answer": "Sim. Voo de Carreira conta com arquivo de 7 dias para jogar rotas diárias recentes."
           }
         ],
         "articleBody": "Voo de Carreira é um jogo diário de geografia e carreiras do futebol no Playmaker em que você identifica um craque oculto a partir de sua rota cronológica de transferências. Com coordenadas verificadas de 290 clubes em 55 países, cada desafio começa com o primeiro trecho do jogador misterioso traçado em um mapa SVG leve com cidades, bandeiras, meio de transporte e quilômetros acumulados. Você tem 5 vidas para adivinhar o jogador na busca com preenchimento automático; cada erro libera o próximo trecho cronológico e dicas opcionais de temporada ou valor ajudam a resolver rotas difíceis. Novos desafios diários reiniciam às 00:00 UTC com arquivo de 7 dias.",

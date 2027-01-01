@@ -53,6 +53,7 @@ ALL_TEN_MODES = [
     "linem_up",
     "teammates",
     "more_or_less",
+    "career_flight",
 ]
 
 

@@ -173,7 +173,7 @@ def build_homepage_faqs(games, lang="en", root_dir=None):
                 "question": "Como funcionam a Classificação Global e as Referências Diárias da Comunidade?",
                 "answer": (
                     f"A Classificação Global Diária e Semanal combina suas pontuações normalizadas nos {mode_count} "
-                    "jogos diários até o máximo de 1.200 pontos por dia sem criar conta. Ao concluir cada modo, "
+                    "jogos diários até o máximo de 1.300 pontos por dia sem criar conta. Ao concluir cada modo, "
                     "as Referências da Comunidade mostram a taxa global de vitória, a média do dia e seu percentil Top X%."
                 ),
             },
@@ -276,7 +276,7 @@ def build_homepage_faqs(games, lang="en", root_dir=None):
                 "question": "¿Cómo funcionan la Clasificación Global y las Referencias Diarias de la Comunidad?",
                 "answer": (
                     f"La Clasificación Global Diaria y Semanal combina tus puntuaciones normalizadas en los {mode_count} "
-                    "juegos diarios hasta un máximo de 1.200 puntos diarios sin crear cuenta. Además, al terminar cada "
+                    "juegos diarios hasta un máximo de 1.300 puntos diarios sin crear cuenta. Además, al terminar cada "
                     "reto, las Referencias Diarias de la Comunidad muestran el porcentaje de victoria global, la "
                     "puntuación media y tu percentil Top X% del día."
                 ),
@@ -366,7 +366,7 @@ def build_homepage_faqs(games, lang="en", root_dir=None):
             "question": "How do the Global Leaderboard and Daily Community Benchmarks work?",
             "answer": (
                 f"Playmaker's zero-sign-up Global Daily and Weekly Leaderboard combines normalized scores across all {mode_count} "
-                "daily modes (up to 1,200 points per day). After finishing any daily puzzle, Daily Community Benchmarks "
+                "daily modes (up to 1,300 points per day). After finishing any daily puzzle, Daily Community Benchmarks "
                 "display today's community win rate, average score, and your Top X% percentile rank."
             ),
         },
@@ -761,13 +761,13 @@ def render_llms_txt(games, root_dir=None, build_date=None):
             "- **Access & Privacy:** 100% free, zero sign-up/paywalls; stats stay in localStorage.",
             (
                 f"- **Global Daily & Weekly Leaderboard & Daily Community Benchmarks:** All {len(live_games)} modes "
-                "(up to 1,200 points/day): win rate, average score, Top X% percentile."
+                "(up to 1,300 points/day): win rate, average score, Top X% percentile."
             ),
             "- **Private Friend Leagues:** Zero-sign-up groups, 6-character codes, `?league=CODE` invites, daily/weekly standings.",
             "- **Live Per-Slot Pick Rarity:** Real-time percentage badges (Unicorn, Deep Cut, Cult Hero, Crowd Favorite, Household Name).",
             "- **18 Milestone Badges & Trophy Shelf:** 18 browser-saved badges (Arcade Streak, Total Wins, Clean Sweep, Precision Master, Mode Explorer).",
             (
-                f"- **2-Player Pass & Play & Open Challenge:** Pass & Play (Pasar y Jugar) across all {len(pnp_modes_en)} modes "
+                f"- **2-Player Pass & Play & Open Challenge:** Pass & Play (Pasar y Jugar) across {len(pnp_modes_en)} turn-based modes "
                 "(3/5/7 lives, Off/15s/30s/45s shot clock, tie-breakers, series counter, Turn-by-Turn, cross-game switcher). Open Challenge: 200 entries."
             ),
             (
@@ -1239,13 +1239,13 @@ LLMS_FULL_GUIDES = [
         "Best Daily Football Wordle Games / Juegos Wordle de Fútbol",
         "/guides/football-wordle-games/",
         "/es/guias/juegos-wordle-futbol/",
-        "Objective comparison of 6 daily football Wordle formats (Career Path, Missing XI, Teammates, Transfer Fees, Dual-Criteria Grid, Inverse Trivia) across all 12 Playmaker modes.",
+        "Objective comparison of 6 daily football Wordle formats (Career Path, Missing XI, Teammates, Transfer Fees, Dual-Criteria Grid, Inverse Trivia) across all 13 Playmaker modes.",
     ),
     (
-        "How to Play All 12 Modes / Cómo Jugar los 12 Modos",
+        "How to Play All 13 Modes / Cómo Jugar los 13 Modos",
         "/guides/how-to-play/",
         "/es/guias/como-jugar/",
-        "Complete rules manual covering lives labels, hint mechanics, 00:00 UTC resets, 7-day archive, and VAR appeals across all 12 daily modes.",
+        "Complete rules manual covering lives labels, hint mechanics, 00:00 UTC resets, 7-day archive, and VAR appeals across all 13 daily modes.",
     ),
     (
         "Transfer Trivia Fact-Check / Verificación de Datos de Fichajes",
@@ -1807,7 +1807,7 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
         f"- **Full Knowledge Base:** {SITE_URL}/llms-full.txt",
         f"- **Sitemap:** {SITE_URL}/sitemap.xml (index: {SITE_URL}/sitemap-core.xml + {SITE_URL}/sitemap-archive.xml — {total_urls} canonical EN/ES URLs: {core_urls} core pages + {dated_archive_urls} rolling dated answer archives; zero playable archive URL leaks)",
         "- **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).",
-        f"- **Global Daily & Weekly Leaderboard:** Zero-sign-up arcade leaderboard combining 12-mode normalized scoring (up to 1,200 points per day across all {mode_count} daily games) with Daily and Weekly standings views.",
+        f"- **Global Daily & Weekly Leaderboard:** Zero-sign-up arcade leaderboard combining {mode_count}-mode normalized scoring (up to {mode_count * 100:,} points per day across all {mode_count} daily games) with Daily and Weekly standings views.",
         "- **Daily Community Benchmarks:** Real-time daily puzzle benchmarks in the post-game stats modal showing today's community win rate, average score, and each player's Top X% percentile rank.",
         "- **Private Friend Leagues:** Zero-sign-up private groups with 6-character join codes, `?league=CODE` invite links, and daily or weekly standings synced across completed daily puzzles.",
         "- **Live Per-Slot Pick Rarity:** Real-time per-slot rarity percentage badges and rarity score tiers (Unicorn, Deep Cut, Cult Hero, Crowd Favorite, Household Name) showing how rare each guess is against live community picks.",
@@ -2980,6 +2980,7 @@ ACCENT_HEX_TO_HUE = {
     "#06b6d4": "teal",
     "#f43f5e": "rose",
     "#fb7185": "rose",
+    "#0284c7": "blue",
 }
 
 

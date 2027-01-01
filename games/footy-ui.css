@@ -46,54 +46,54 @@
   font-style: normal;
   font-weight: 400 700;
   font-display: optional;
-  src: url(./fonts/barlow-condensed-700.woff2?v=222) format("woff2");
+  src: url(./fonts/barlow-condensed-700.woff2?v=223) format("woff2");
 }
 @font-face {
   font-family: "Barlow Condensed";
   font-style: italic;
   font-weight: 400 700;
   font-display: optional;
-  src: url(./fonts/barlow-condensed-700-italic.woff2?v=222) format("woff2");
+  src: url(./fonts/barlow-condensed-700-italic.woff2?v=223) format("woff2");
 }
 @font-face {
   font-family: "Barlow Condensed";
   font-style: normal;
   font-weight: 800;
   font-display: optional;
-  src: url(./fonts/barlow-condensed-800.woff2?v=222) format("woff2");
+  src: url(./fonts/barlow-condensed-800.woff2?v=223) format("woff2");
 }
 @font-face {
   font-family: "Barlow Condensed";
   font-style: italic;
   font-weight: 800;
   font-display: optional;
-  src: url(./fonts/barlow-condensed-800-italic.woff2?v=222) format("woff2");
+  src: url(./fonts/barlow-condensed-800-italic.woff2?v=223) format("woff2");
 }
 @font-face {
   font-family: "Plus Jakarta Sans";
   font-style: normal;
   font-weight: 400;
   font-display: optional;
-  src: url(./fonts/plus-jakarta-sans-400.woff2?v=222) format("woff2");
+  src: url(./fonts/plus-jakarta-sans-400.woff2?v=223) format("woff2");
 }
 @font-face {
   font-family: "Plus Jakarta Sans";
   font-style: normal;
   font-weight: 600;
   font-display: optional;
-  src: url(./fonts/plus-jakarta-sans-600.woff2?v=222) format("woff2");
+  src: url(./fonts/plus-jakarta-sans-600.woff2?v=223) format("woff2");
 }
 @font-face {
   font-family: "Plus Jakarta Sans";
   font-style: normal;
   font-weight: 700;
   font-display: optional;
-  src: url(./fonts/plus-jakarta-sans-700.woff2?v=222) format("woff2");
+  src: url(./fonts/plus-jakarta-sans-700.woff2?v=223) format("woff2");
 }
 @font-face {
   font-family: "Material Symbols Outlined";
   font-display: block;
-  src: url(./fonts/material-symbols-outlined.woff2?v=222) format("woff2");
+  src: url(./fonts/material-symbols-outlined.woff2?v=223) format("woff2");
 }
 .material-symbols-outlined {
   font-family: "Material Symbols Outlined";
@@ -316,6 +316,11 @@
     190,
     18,
     60;
+  --fa-accent-blue: #1d4ed8;
+  --fa-accent-blue-rgb:
+    29,
+    78,
+    216;
 }
 :root:not([data-theme=dark]) {
   --fa-accent-rgb:
@@ -508,6 +513,11 @@
     251,
     113,
     133;
+  --fa-accent-blue: #60a5fa;
+  --fa-accent-blue-rgb:
+    96,
+    165,
+    250;
 }
 :root[data-contrast=high] {
   --fa-cta-start: #8c2d0b;
@@ -632,6 +642,11 @@
     159,
     18,
     57;
+  --fa-accent-blue: #1e3a8a;
+  --fa-accent-blue-rgb:
+    30,
+    58,
+    138;
 }
 :root[data-theme=dark][data-contrast=high] {
   --fa-accent-rgb:
@@ -756,6 +771,11 @@
     253,
     164,
     175;
+  --fa-accent-blue: #93c5fd;
+  --fa-accent-blue-rgb:
+    147,
+    197,
+    253;
 }
 html {
   scroll-padding-top: var(--fa-scroll-padding-top);
@@ -937,6 +957,9 @@ body.fa-consent-open :is(#fa-guess-panel, #guess-input, #submit-btn) {
 .fa-accent-rose {
   color: var(--fa-accent-rose);
 }
+.fa-accent-blue {
+  color: var(--fa-accent-blue);
+}
 [class*=fa-accent-badge-] {
   color: var(--_fa-c);
   background-color: rgba(var(--_fa-rgb), var(--fa-accent-badge-bg-alpha, 0.12));
@@ -990,6 +1013,10 @@ body.fa-consent-open :is(#fa-guess-panel, #guess-input, #submit-btn) {
   --_fa-c: var(--fa-accent-rose);
   --_fa-rgb: var(--fa-accent-rose-rgb);
 }
+.fa-accent-badge-blue {
+  --_fa-c: var(--fa-accent-blue);
+  --_fa-rgb: var(--fa-accent-blue-rgb);
+}
 .fa-accent-border-cyan {
   border-color: var(--fa-accent-cyan);
 }
@@ -1025,6 +1052,9 @@ body.fa-consent-open :is(#fa-guess-panel, #guess-input, #submit-btn) {
 }
 .fa-accent-border-rose {
   border-color: var(--fa-accent-rose);
+}
+.fa-accent-border-blue {
+  border-color: var(--fa-accent-blue);
 }
 [class*=fa-accent-hover-]:hover {
   border-color: rgba(var(--_fa-h), var(--fa-accent-hover-border-alpha, 0.4));
@@ -1064,6 +1094,9 @@ body.fa-consent-open :is(#fa-guess-panel, #guess-input, #submit-btn) {
 }
 .fa-accent-hover-rose {
   --_fa-h: var(--fa-accent-rose-rgb);
+}
+.fa-accent-hover-blue {
+  --_fa-h: var(--fa-accent-blue-rgb);
 }
 
 /* src/footy-ui/css/lobby-and-bars.css */

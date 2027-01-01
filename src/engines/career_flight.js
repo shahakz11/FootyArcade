@@ -673,7 +673,7 @@ FootyUI.bootGamePermalink(
           }
           if (showFeeHint) {
             hintPills.push(
-              `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-[11px] font-mono font-bold">${escapeHtml(formatFee(leg.fee))}</span>`
+              `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-[11px] font-mono font-bold">${escapeHtml(formatFee(leg.fee))}</span>`
             );
           }
 
@@ -694,7 +694,7 @@ FootyUI.bootGamePermalink(
                   </div>
                 </div>
                 <div class="text-right shrink-0">
-                  <div class="inline-flex items-center gap-1 text-xs font-mono font-bold ${isCar ? 'text-amber-600 dark:text-amber-400' : 'text-accent'}">
+                  <div class="inline-flex items-center gap-1 text-xs font-mono font-bold ${isCar ? 'text-amber-800 dark:text-amber-300' : 'text-accent'}">
                     ${modeIcon}
                     <span>${legKm} ${escapeHtml(tr('cf_odometer_unit', 'km'))}</span>
                   </div>
@@ -929,23 +929,6 @@ FootyUI.bootGamePermalink(
           ? FootyUI.buildBackInTimeLinks(GAME_ID, puzzleNum, maxBackDays, storage)
           : [];
 
-      if (typeof FootyUI.trackEvent === 'function') {
-        FootyUI.trackEvent('game_complete', {
-          gameId: GAME_ID,
-          puzzleNum,
-          won: isWon,
-          outcome,
-          score: finalScore,
-          maxScore: INITIAL_LIVES,
-          lives: livesLeft,
-          totalDistanceKm: Math.round(activeGameData?.total_distance_km || 0),
-          revealedLegs: revealedLegCount,
-          totalLegs: getLegs().length,
-          usedSeasonHint: showSeasonHint,
-          usedFeeHint: showFeeHint,
-        });
-      }
-
       modal.show({
         gameId: GAME_ID,
         puzzleNum,
@@ -1005,6 +988,18 @@ FootyUI.bootGamePermalink(
 
       const alreadyTried = wrongGuessesList.some((g) => FootyUI.isPlayerMatch(g, selected));
       if (alreadyTried) {
+        if (typeof FootyUI.trackGuess === 'function') {
+          FootyUI.trackGuess({
+            guess: selected.Name,
+            isCorrect: false,
+            isDuplicate: true,
+            step: revealedLegCount,
+            target: activeGameData.player_name,
+            lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
+            score: 0,
+            maxScore: INITIAL_LIVES,
+          });
+        }
         showError(
           tr('cf_already_guessed', `You already guessed ${selected.Name}!`, {
             name: selected.Name,
@@ -1027,6 +1022,18 @@ FootyUI.bootGamePermalink(
       document.getElementById('error-message')?.classList.add('hidden');
 
       if (matched) {
+        const livesLeft = livesCtrl ? livesCtrl.get() : INITIAL_LIVES;
+        if (typeof FootyUI.trackGuess === 'function') {
+          FootyUI.trackGuess({
+            guess: selected.Name,
+            isCorrect: true,
+            step: revealedLegCount,
+            target: activeGameData.player_name,
+            lives: livesLeft,
+            score: Math.max(1, livesLeft),
+            maxScore: INITIAL_LIVES,
+          });
+        }
         recordTimelineStep({ type: 'correct', label: selected.Name });
         if (typeof FootyUI?.sfx?.correct === 'function') FootyUI.sfx.correct();
         endGame(true);
@@ -1044,6 +1051,17 @@ FootyUI.bootGamePermalink(
       if (typeof FootyUI?.sfx?.wrong === 'function') FootyUI.sfx.wrong();
 
       const remaining = livesCtrl ? livesCtrl.lose() : 0;
+      if (typeof FootyUI.trackGuess === 'function') {
+        FootyUI.trackGuess({
+          guess: selected.Name,
+          isCorrect: false,
+          step: revealedLegCount,
+          target: activeGameData.player_name,
+          lives: remaining,
+          score: 0,
+          maxScore: INITIAL_LIVES,
+        });
+      }
       if (remaining <= 0) {
         endGame(false);
         return;
@@ -1098,6 +1116,14 @@ FootyUI.bootGamePermalink(
 
       document.getElementById('hint-season-btn')?.addEventListener('click', () => {
         showSeasonHint = !showSeasonHint;
+        if (showSeasonHint && typeof FootyUI.trackHint === 'function') {
+          FootyUI.trackHint({
+            hintType: 'season',
+            hintText: 'seasons',
+            step: revealedLegCount,
+            lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
+          });
+        }
         syncHintButtons();
         renderFlightLog(false);
         if (!gameOver) persistence.save();
@@ -1105,6 +1131,14 @@ FootyUI.bootGamePermalink(
 
       document.getElementById('hint-fee-btn')?.addEventListener('click', () => {
         showFeeHint = !showFeeHint;
+        if (showFeeHint && typeof FootyUI.trackHint === 'function') {
+          FootyUI.trackHint({
+            hintType: 'fee',
+            hintText: 'fees',
+            step: revealedLegCount,
+            lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
+          });
+        }
         syncHintButtons();
         renderFlightLog(false);
         if (!gameOver) persistence.save();
@@ -1116,14 +1150,23 @@ FootyUI.bootGamePermalink(
           'give_up_confirm',
           'Are you sure you want to give up this match? Your current score will be recorded.'
         );
-        if (typeof FootyUI?.confirm === 'function') {
-          FootyUI.confirm(msg, () => {
-            if (livesCtrl) livesCtrl.set(0, { silent: true });
-            endGame(false);
-          });
-        } else {
+        const performGiveUp = () => {
+          if (typeof FootyUI.trackGiveUp === 'function') {
+            FootyUI.trackGiveUp({
+              step: revealedLegCount,
+              target: activeGameData?.player_name || '',
+              lives: livesCtrl ? livesCtrl.get() : 0,
+              score: 0,
+              maxScore: INITIAL_LIVES,
+            });
+          }
           if (livesCtrl) livesCtrl.set(0, { silent: true });
           endGame(false);
+        };
+        if (typeof FootyUI?.confirm === 'function') {
+          FootyUI.confirm(msg, performGiveUp);
+        } else {
+          performGiveUp();
         }
       });
 

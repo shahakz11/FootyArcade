@@ -457,7 +457,7 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
         active_games = social_config.load_active_games()
         pnp_count = sum(1 for g in active_games if g.get("supportsPassAndPlay"))
         total_modes = len(active_games)
-        self.assertEqual(total_modes, 12)
+        self.assertEqual(total_modes, 13)
         self.assertEqual(pnp_count, 12)
 
         en_html = (REPO_ROOT / "marketing.html").read_text(encoding="utf-8")

@@ -7,7 +7,7 @@
 - **Full Knowledge Base:** https://playmaker.best/llms-full.txt
 - **Sitemap:** https://playmaker.best/sitemap.xml (index: https://playmaker.best/sitemap-core.xml + https://playmaker.best/sitemap-archive.xml — 881 canonical EN/ES URLs: 611 core pages + 270 rolling dated answer archives; zero playable archive URL leaks)
 - **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).
-- **Global Daily & Weekly Leaderboard:** Zero-sign-up arcade leaderboard combining 12-mode normalized scoring (up to 1,200 points per day across all 13 daily games) with Daily and Weekly standings views.
+- **Global Daily & Weekly Leaderboard:** Zero-sign-up arcade leaderboard combining 13-mode normalized scoring (up to 1,300 points per day across all 13 daily games) with Daily and Weekly standings views.
 - **Daily Community Benchmarks:** Real-time daily puzzle benchmarks in the post-game stats modal showing today's community win rate, average score, and each player's Top X% percentile rank.
 - **Private Friend Leagues:** Zero-sign-up private groups with 6-character join codes, `?league=CODE` invite links, and daily or weekly standings synced across completed daily puzzles.
 - **Live Per-Slot Pick Rarity:** Real-time per-slot rarity percentage badges and rarity score tiers (Unicorn, Deep Cut, Cult Hero, Crowd Favorite, Household Name) showing how rare each guess is against live community picks.
@@ -44,8 +44,8 @@
 ## Editorial Guides, Strategy Playbooks, Trivia & Answers (EN / ES)
 
 - **Guides Index / Índice de Guías:** https://playmaker.best/guides/ | https://playmaker.best/es/guias/ — Directory of all 18 bilingual editorial, rules, fact-check, comparison, and per-mode strategy guides.
-- **Best Daily Football Wordle Games / Juegos Wordle de Fútbol:** https://playmaker.best/guides/football-wordle-games/ | https://playmaker.best/es/guias/juegos-wordle-futbol/ — Objective comparison of 6 daily football Wordle formats (Career Path, Missing XI, Teammates, Transfer Fees, Dual-Criteria Grid, Inverse Trivia) across all 12 Playmaker modes.
-- **How to Play All 12 Modes / Cómo Jugar los 12 Modos:** https://playmaker.best/guides/how-to-play/ | https://playmaker.best/es/guias/como-jugar/ — Complete rules manual covering lives labels, hint mechanics, 00:00 UTC resets, 7-day archive, and VAR appeals across all 12 daily modes.
+- **Best Daily Football Wordle Games / Juegos Wordle de Fútbol:** https://playmaker.best/guides/football-wordle-games/ | https://playmaker.best/es/guias/juegos-wordle-futbol/ — Objective comparison of 6 daily football Wordle formats (Career Path, Missing XI, Teammates, Transfer Fees, Dual-Criteria Grid, Inverse Trivia) across all 13 Playmaker modes.
+- **How to Play All 13 Modes / Cómo Jugar los 13 Modos:** https://playmaker.best/guides/how-to-play/ | https://playmaker.best/es/guias/como-jugar/ — Complete rules manual covering lives labels, hint mechanics, 00:00 UTC resets, 7-day archive, and VAR appeals across all 13 daily modes.
 - **Transfer Trivia Fact-Check / Verificación de Datos de Fichajes:** https://playmaker.best/guides/transfer-trivia-fact-check/ | https://playmaker.best/es/guias/verificacion-datos-fichajes/ — Transfermarkt-grounded myth-buster covering Euro (€) vs. GBP (£) fees, loan exclusions, Passport FC primary FIFA nationalities, goalkeeper (arquero) records, and Copa América, Copa Libertadores, and Liga MX transfer benchmarks.
 - **More or Less Strategy Guide / Estrategia de Más o Menos:** https://playmaker.best/guides/more-or-less-strategy/ | https://playmaker.best/es/guias/estrategia-mas-o-menos/ — Deep tactical playbook for Playmaker's 10-round sliding stat chain: all 8 comparable integer metrics, non-tie guarantee, anchor carryover, and verified Transfermarkt career benchmarks.
 - **Transfer Destination Strategy Guide / Estrategia de Destino de Fichaje:** https://playmaker.best/guides/transfer-destination-strategy/ | https://playmaker.best/es/guias/estrategia-destino-de-fichaje/ — Step-by-step reverse-chronological career tracing tactics, Euro fee and year decoding, stepping-stone club identification, and worked Transfermarkt examples.
@@ -253,6 +253,7 @@
 
 ## Dated Answer Archives (90 Trilingual Triplets)
 
+- **2026-12-31 UTC:** https://playmaker.best/answers/2026-12-31/ | https://playmaker.best/es/respuestas/2026-12-31/ | https://playmaker.best/pt/respostas/2026-12-31/
 - **2026-12-30 UTC:** https://playmaker.best/answers/2026-12-30/ | https://playmaker.best/es/respuestas/2026-12-30/ | https://playmaker.best/pt/respostas/2026-12-30/
 - **2026-12-29 UTC:** https://playmaker.best/answers/2026-12-29/ | https://playmaker.best/es/respuestas/2026-12-29/ | https://playmaker.best/pt/respostas/2026-12-29/
 - **2026-12-28 UTC:** https://playmaker.best/answers/2026-12-28/ | https://playmaker.best/es/respuestas/2026-12-28/ | https://playmaker.best/pt/respostas/2026-12-28/
@@ -342,7 +343,6 @@
 - **2026-10-05 UTC:** https://playmaker.best/answers/2026-10-05/ | https://playmaker.best/es/respuestas/2026-10-05/ | https://playmaker.best/pt/respostas/2026-10-05/
 - **2026-10-04 UTC:** https://playmaker.best/answers/2026-10-04/ | https://playmaker.best/es/respuestas/2026-10-04/ | https://playmaker.best/pt/respostas/2026-10-04/
 - **2026-10-03 UTC:** https://playmaker.best/answers/2026-10-03/ | https://playmaker.best/es/respuestas/2026-10-03/ | https://playmaker.best/pt/respostas/2026-10-03/
-- **2026-10-02 UTC:** https://playmaker.best/answers/2026-10-02/ | https://playmaker.best/es/respuestas/2026-10-02/ | https://playmaker.best/pt/respostas/2026-10-02/
 
 ## Complete English Game Catalog (13 Live Modes)
 
@@ -603,7 +603,6 @@
   - **Q:** What is Career Flight? **A:** Career Flight is a free daily football geography quiz by Playmaker where you deduce a hidden footballer from their chronological transfer flight path on an interactive SVG map.
   - **Q:** How is Career Flight different from Transfer Destination? **A:** Transfer Destination reveals the player upfront and asks you to name their previous clubs in reverse order. Career Flight hides the player's identity and plots their chronological flight route on a map so you deduce who made the journey.
   - **Q:** How many lives do I get in Career Flight? **A:** You start with 5 lives and 1 flight leg revealed. Each wrong guess deducts 1 life and animates the next chronological transfer leg with updated distance on the odometer.
-  - **Q:** What hints are available in Career Flight? **A:** You can optionally toggle transfer season and transfer fee hints at any time to narrow down the mystery player without spoiling their name.
 
 ## Catálogo Completo en Español (13 Modos Activos)
 
