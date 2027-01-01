@@ -82,6 +82,18 @@ STUB_SETUP_SCRIPT = textwrap.dedent(
         print("\\n✨ All active Playmaker jobs are synchronized in cron-job.org!")
         sys.exit(0)
 
+    if "--disable-all" in args:
+        if scenario == "disable_auth_401":
+            print("  ❌ Could not fetch existing jobs: HTTP 401 - Unauthorized")
+            sys.exit(1)
+        if scenario == "disable_fail":
+            print("  ❌ Standby disable completed with 1 error(s).")
+            sys.exit(1)
+        for i in range(1, 8):
+            print(f"  ✅ Disabled 'Job {i}' (Job ID: {i})")
+        print("\\n✨ Standby mode ready: 7 disabled, 0 already disabled, 0 absent (out of 7 JOB_SPECS).")
+        sys.exit(0)
+
     print(f"Unexpected args: {args}", file=sys.stderr)
     sys.exit(2)
     """
@@ -145,6 +157,7 @@ class TestSyncCronjobOrgWorkflowConfig(unittest.TestCase):
         self.assertIn("default: 'check'", self.workflow_text)
         self.assertRegex(self.workflow_text, r"(?m)^\s*- check\s*$")
         self.assertRegex(self.workflow_text, r"(?m)^\s*- sync\s*$")
+        self.assertRegex(self.workflow_text, r"(?m)^\s*- disable\s*$")
         self.assertRegex(
             self.workflow_text,
             r"(?ms)^\s+force:\s*\n(?:\s+[^\n]+\n)*?\s+default:\s*false\s*\n\s+type:\s*boolean\s*$",
@@ -350,6 +363,43 @@ class TestSyncCronjobOrgWorkflowRouting(unittest.TestCase):
         self.assertIn("| Operation mode | `sync` |", summary)
         self.assertIn("| Sync outcome | Synced and verified |", summary)
         self.assertIn("| Verified jobs | 12 / 12 |", summary)
+
+    def test_workflow_dispatch_disable_runs_disable_all_without_github_token(self) -> None:
+        proc, calls, summary = self._run_workflow_step(
+            event_name="workflow_dispatch",
+            input_action="disable",
+            github_cron_token="",
+            disable_cronjob_org_sync="true",
+            scenario="in_sync",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(calls, ["--disable-all"])
+        self.assertIn("| Trigger event | `workflow_dispatch` |", summary)
+        self.assertIn("| Operation mode | `disable` |", summary)
+        self.assertIn("| Sync outcome | Disabled in standby mode |", summary)
+        self.assertIn("| Verified jobs | 7 disabled |", summary)
+        self.assertIn("DISABLE_CRONJOB_ORG_SYNC=true", summary)
+
+    def test_workflow_dispatch_disable_fails_loudly_on_missing_or_rejected_api_key(self) -> None:
+        proc_missing, calls_missing, summary_missing = self._run_workflow_step(
+            event_name="workflow_dispatch",
+            input_action="disable",
+            cronjob_api_key="",
+        )
+        self.assertEqual(proc_missing.returncode, 1)
+        self.assertEqual(calls_missing, [])
+        self.assertIn("::error::CRONJOB_API_KEY", proc_missing.stderr)
+        self.assertIn("Failed: missing CRONJOB_API_KEY", summary_missing)
+
+        proc_auth, calls_auth, summary_auth = self._run_workflow_step(
+            event_name="workflow_dispatch",
+            input_action="disable",
+            scenario="disable_auth_401",
+        )
+        self.assertEqual(proc_auth.returncode, 1)
+        self.assertEqual(calls_auth, ["--disable-all"])
+        self.assertIn("HTTP 401/403", proc_auth.stderr)
+        self.assertIn("Failed: CRONJOB_API_KEY rejected (HTTP 401/403)", summary_auth)
 
     def test_workflow_dispatch_invalid_action_fails_loudly(self) -> None:
         proc, calls, summary = self._run_workflow_step(
@@ -932,6 +982,116 @@ class TestSetupCronjobOrgJobSpecsAndIdempotency(unittest.TestCase):
             cron.check_publish_window("this_and_that", before_minutes=-1)
         with self.assertRaises(ValueError):
             cron.check_publish_window("this_and_that", after_minutes=-5)
+
+    def test_disable_all_sets_enabled_false_without_deleting_and_is_idempotent_and_reversible(
+        self,
+    ) -> None:
+        api_key = "TEST_STANDBY_API_KEY"
+        gh_token = "TEST_STANDBY_GH_PAT"
+
+        stored_jobs: list[dict] = []
+        for idx, spec in enumerate(cron.JOB_SPECS, start=200):
+            job_obj = json.loads(json.dumps(cron._build_job_payload(spec, gh_token)["job"]))
+            job_obj["jobId"] = idx
+            stored_jobs.append(job_obj)
+
+        # Unrelated non-Playmaker job must remain untouched
+        stored_jobs.append(
+            {
+                "jobId": 999,
+                "title": "Personal Uptime Ping",
+                "url": "https://example.com/healthz",
+                "enabled": True,
+                "saveResponses": False,
+                "requestMethod": 0,
+                "schedule": {
+                    "timezone": "UTC",
+                    "hours": [-1],
+                    "minutes": [0],
+                    "mdays": [-1],
+                    "months": [-1],
+                    "wdays": [-1],
+                },
+                "extendedData": {"headers": {}, "body": ""},
+            }
+        )
+
+        patch_payloads: list[tuple[int, dict]] = []
+        call_methods: list[str] = []
+
+        def fake_urlopen(req, timeout=None):
+            method = req.get_method()
+            call_methods.append(method)
+            resp = mock.MagicMock()
+            if method == "GET" and req.full_url.endswith("/jobs"):
+                payload = {"jobs": [json.loads(json.dumps(j)) for j in stored_jobs]}
+            elif method == "PATCH":
+                jid = int(req.full_url.rsplit("/", 1)[1])
+                body = json.loads(req.data.decode("utf-8"))
+                patch_payloads.append((jid, body))
+                for existing in stored_jobs:
+                    if existing["jobId"] == jid:
+                        existing.update(body["job"])
+                        break
+                payload = {}
+            else:
+                raise AssertionError(f"Unexpected HTTP call: {method} {req.full_url}")
+
+            resp.read.return_value = json.dumps(payload).encode("utf-8")
+            resp.__enter__.return_value = resp
+            resp.__exit__.return_value = None
+            return resp
+
+        with (
+            mock.patch("urllib.request.urlopen", side_effect=fake_urlopen),
+            mock.patch("time.sleep", return_value=None),
+        ):
+            # 1. --disable-all disables all 7 JOB_SPECS jobs via PATCH without deleting any
+            self.assertTrue(cron.disable_via_cronjob_api(api_key))
+            self.assertNotIn("DELETE", call_methods)
+            self.assertEqual(len(patch_payloads), 7)
+            for _jid, body in patch_payloads:
+                self.assertEqual(body, {"job": {"enabled": False}})
+            playmaker_jobs = [j for j in stored_jobs if j["jobId"] != 999]
+            self.assertEqual(len(playmaker_jobs), 7)
+            self.assertTrue(all(j["enabled"] is False for j in playmaker_jobs))
+            unrelated = next(j for j in stored_jobs if j["jobId"] == 999)
+            self.assertTrue(unrelated["enabled"])
+
+            # 2. Second --disable-all is idempotent (0 PATCH calls)
+            call_methods.clear()
+            patch_payloads.clear()
+            self.assertTrue(cron.disable_via_cronjob_api(api_key))
+            self.assertEqual(call_methods, ["GET"])
+            self.assertEqual(patch_payloads, [])
+
+            # 3. Emergency rollback via --sync re-enables all 7 jobs
+            call_methods.clear()
+            self.assertTrue(cron.deploy_via_cronjob_api(api_key, gh_token))
+            self.assertEqual(call_methods.count("PATCH"), 7)
+            self.assertTrue(all(j["enabled"] is True for j in playmaker_jobs))
+            self.assertTrue(cron.check_cronjob_api(api_key, github_token=gh_token))
+
+    def test_disable_all_cli_requires_api_key_and_rejects_force(self) -> None:
+        script_path = REPO_ROOT / "scripts" / "setup_cronjob_org.py"
+        env_no_key = {k: v for k, v in os.environ.items() if k != "CRONJOB_API_KEY"}
+        proc_missing = subprocess.run(
+            [sys.executable, str(script_path), "--disable-all"],
+            env=env_no_key,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(proc_missing.returncode, 1)
+        self.assertIn("Missing CRONJOB_API_KEY", proc_missing.stdout)
+
+        proc_force = subprocess.run(
+            [sys.executable, str(script_path), "--disable-all", "--force"],
+            env=env_no_key,
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(proc_force.returncode, 0)
+        self.assertIn("--force can only be used with --sync", proc_force.stderr)
 
 
 if __name__ == "__main__":

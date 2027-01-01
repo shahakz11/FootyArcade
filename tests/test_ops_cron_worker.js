@@ -589,6 +589,358 @@ async function runTests() {
     );
   }
 
+  // 9. Pre-dispatch workflow run deduplication & fail-open behavior
+  {
+    const job = CRON_DISPATCH_JOBS.find((j) => j.id === 'social_auto_reply_bot');
+    const env = {
+      GITHUB_DISPATCH_TOKEN: 'ghp_dedupe_test',
+      GITHUB_OWNER: 'shahakz11',
+      GITHUB_REPO: 'FootyArcade',
+    };
+    const nowMs = Date.UTC(2026, 11, 31, 15, 30, 0);
+    const origLog = console.log;
+    const origWarn = console.warn;
+    let logCalls = [];
+    let warnCalls = [];
+    console.log = (...args) => logCalls.push(args.join(' '));
+    console.warn = (...args) => warnCalls.push(args.join(' '));
+
+    try {
+      // 9a. In-flight queued & in_progress runs skip dispatch and log { ok: true, skipped: true, reason }
+      for (const activeStatus of ['queued', 'in_progress']) {
+        logCalls = [];
+        let postCalled = false;
+        const res = await dispatchGitHubWorkflow(
+          job,
+          env,
+          async (url, opts) => {
+            if (opts.method === 'GET' && url.includes('/runs?per_page=5')) {
+              return new Response(
+                JSON.stringify({
+                  workflow_runs: [
+                    {
+                      id: 99001,
+                      status: activeStatus,
+                      event: 'workflow_dispatch',
+                      head_branch: 'main',
+                      created_at: new Date(nowMs - 60_000).toISOString(),
+                    },
+                  ],
+                }),
+                { status: 200 }
+              );
+            }
+            postCalled = true;
+            return new Response(null, { status: 204 });
+          },
+          { nowMs }
+        );
+        assert.strictEqual(postCalled, false, `Should not POST when run is ${activeStatus}`);
+        assert.strictEqual(res.ok, true);
+        assert.strictEqual(res.skipped, true);
+        assert.strictEqual(res.reason, `in_flight_${activeStatus}`);
+        assert.strictEqual(res.existingRunId, 99001);
+        assert.strictEqual(logCalls.length, 1);
+        const logged = JSON.parse(logCalls[0]);
+        assert.strictEqual(logged.ok, true);
+        assert.strictEqual(logged.skipped, true);
+        assert.strictEqual(logged.reason, `in_flight_${activeStatus}`);
+      }
+
+      // 9b. Completed run started within dedupe window skips dispatch
+      logCalls = [];
+      let postCalledRecent = false;
+      const recentRes = await dispatchGitHubWorkflow(
+        job,
+        env,
+        async (url, opts) => {
+          if (opts.method === 'GET' && url.includes('/runs?per_page=5')) {
+            return new Response(
+              JSON.stringify({
+                workflow_runs: [
+                  {
+                    id: 99002,
+                    status: 'completed',
+                    conclusion: 'success',
+                    event: 'workflow_dispatch',
+                    head_branch: 'main',
+                    run_started_at: new Date(nowMs - 5 * 60 * 1000).toISOString(),
+                  },
+                ],
+              }),
+              { status: 200 }
+            );
+          }
+          postCalledRecent = true;
+          return new Response(null, { status: 204 });
+        },
+        { nowMs, dedupeWindowSeconds: 1800 }
+      );
+      assert.strictEqual(postCalledRecent, false);
+      assert.strictEqual(recentRes.ok, true);
+      assert.strictEqual(recentRes.skipped, true);
+      assert.strictEqual(recentRes.reason, 'recent_run_within_dedupe_window');
+      assert.strictEqual(logCalls.length, 1);
+
+      // 9c. Old run, pull_request run, and cancelled run do NOT block dispatch
+      let postCallsNonBlocking = 0;
+      const allowRes = await dispatchGitHubWorkflow(
+        job,
+        env,
+        async (url, opts) => {
+          if (opts.method === 'GET' && url.includes('/runs?per_page=5')) {
+            return new Response(
+              JSON.stringify({
+                workflow_runs: [
+                  {
+                    id: 1,
+                    status: 'in_progress',
+                    event: 'pull_request',
+                    head_branch: 'feature-pr',
+                    created_at: new Date(nowMs - 30_000).toISOString(),
+                  },
+                  {
+                    id: 2,
+                    status: 'completed',
+                    conclusion: 'cancelled',
+                    event: 'workflow_dispatch',
+                    head_branch: 'main',
+                    run_started_at: new Date(nowMs - 60_000).toISOString(),
+                  },
+                  {
+                    id: 3,
+                    status: 'completed',
+                    conclusion: 'success',
+                    event: 'workflow_dispatch',
+                    head_branch: 'main',
+                    run_started_at: new Date(nowMs - 2 * 3600 * 1000).toISOString(),
+                  },
+                ],
+              }),
+              { status: 200 }
+            );
+          }
+          postCallsNonBlocking++;
+          return new Response(null, { status: 204 });
+        },
+        { nowMs, dedupeWindowSeconds: 1800 }
+      );
+      assert.strictEqual(postCallsNonBlocking, 1);
+      assert.strictEqual(allowRes.ok, true);
+      assert.strictEqual(allowRes.status, 204);
+
+      // 9d. Fail-open when pre-dispatch lookup returns HTTP 500 or throws a network error
+      for (const mode of ['http_500', 'network_error']) {
+        warnCalls = [];
+        let postCalls = 0;
+        const failOpenRes = await dispatchGitHubWorkflow(
+          job,
+          env,
+          async (url, opts) => {
+            if (opts.method === 'GET' && url.includes('/runs?per_page=5')) {
+              if (mode === 'http_500') {
+                return new Response('Internal Server Error', { status: 500 });
+              }
+              throw new Error('lookup_network_reset');
+            }
+            postCalls++;
+            return new Response(null, { status: 204 });
+          },
+          { nowMs }
+        );
+        assert.strictEqual(postCalls, 1, `Fail-open (${mode}) must still POST dispatch`);
+        assert.strictEqual(failOpenRes.ok, true);
+        assert.strictEqual(failOpenRes.status, 204);
+        assert.strictEqual(warnCalls.length, 1, `Fail-open (${mode}) must log a warning`);
+        const warnPayload = JSON.parse(warnCalls[0]);
+        assert.strictEqual(warnPayload.action, 'fail_open');
+      }
+    } finally {
+      console.log = origLog;
+      console.warn = origWarn;
+    }
+    console.log('  ✓ Pre-dispatch deduplication (in-flight, recent, fail-open) verified');
+  }
+
+  // 10. Bounded retries on 429/5xx/timeout/network and immediate failure on permanent 4xx
+  {
+    const job = CRON_DISPATCH_JOBS[1];
+    const env = {
+      GITHUB_DISPATCH_TOKEN: 'ghp_retry_test',
+      GITHUB_OWNER: 'shahakz11',
+      GITHUB_REPO: 'FootyArcade',
+    };
+
+    // 10a. HTTP 429 twice then 204 succeeds on attempt 3 with bounded backoff
+    {
+      let postAttempts = 0;
+      const sleepDelays = [];
+      const res = await dispatchGitHubWorkflow(
+        job,
+        env,
+        async (url, opts) => {
+          if (opts.method === 'GET') {
+            return new Response(JSON.stringify({ workflow_runs: [] }), { status: 200 });
+          }
+          postAttempts++;
+          if (postAttempts === 1) {
+            return new Response('Rate limited', {
+              status: 429,
+              headers: { 'Retry-After': '1' },
+            });
+          }
+          if (postAttempts === 2) {
+            return new Response('Rate limited again', {
+              status: 429,
+              headers: { 'Retry-After': '120' },
+            });
+          }
+          return new Response(null, { status: 204 });
+        },
+        {
+          baseDelayMs: 500,
+          maxDelayMs: 2000,
+          sleepImpl: async (ms) => {
+            sleepDelays.push(ms);
+          },
+        }
+      );
+      assert.strictEqual(res.ok, true);
+      assert.strictEqual(res.status, 204);
+      assert.strictEqual(res.attempts, 3);
+      assert.strictEqual(postAttempts, 3);
+      assert.deepStrictEqual(sleepDelays, [1000, 2000]);
+    }
+
+    // 10b. HTTP 503 twice then 204 succeeds on attempt 3 with exponential backoff
+    {
+      let postAttempts = 0;
+      const sleepDelays = [];
+      const res = await dispatchGitHubWorkflow(
+        job,
+        env,
+        async (url, opts) => {
+          if (opts.method === 'GET') {
+            return new Response(JSON.stringify({ workflow_runs: [] }), { status: 200 });
+          }
+          postAttempts++;
+          if (postAttempts < 3) {
+            return new Response('Service Unavailable', { status: 503 });
+          }
+          return new Response(null, { status: 204 });
+        },
+        {
+          baseDelayMs: 500,
+          maxDelayMs: 2000,
+          sleepImpl: async (ms) => {
+            sleepDelays.push(ms);
+          },
+        }
+      );
+      assert.strictEqual(res.ok, true);
+      assert.strictEqual(res.attempts, 3);
+      assert.deepStrictEqual(sleepDelays, [500, 1000]);
+    }
+
+    // 10c. AbortError timeout retries up to 3 attempts and succeeds if recovered
+    {
+      let postAttempts = 0;
+      const sleepDelays = [];
+      const res = await dispatchGitHubWorkflow(
+        job,
+        env,
+        async (url, opts) => {
+          if (opts.method === 'GET') {
+            return new Response(JSON.stringify({ workflow_runs: [] }), { status: 200 });
+          }
+          postAttempts++;
+          if (postAttempts < 3) {
+            const abortErr = new Error('The operation was aborted');
+            abortErr.name = 'AbortError';
+            throw abortErr;
+          }
+          return new Response(null, { status: 204 });
+        },
+        {
+          baseDelayMs: 500,
+          maxDelayMs: 2000,
+          sleepImpl: async (ms) => {
+            sleepDelays.push(ms);
+          },
+        }
+      );
+      assert.strictEqual(res.ok, true);
+      assert.strictEqual(res.attempts, 3);
+      assert.deepStrictEqual(sleepDelays, [500, 1000]);
+    }
+
+    // 10d. Persistent timeout fails after exactly 3 attempts
+    {
+      let postAttempts = 0;
+      const sleepDelays = [];
+      const res = await dispatchGitHubWorkflow(
+        job,
+        env,
+        async (url, opts) => {
+          if (opts.method === 'GET') {
+            return new Response(JSON.stringify({ workflow_runs: [] }), { status: 200 });
+          }
+          postAttempts++;
+          const abortErr = new Error('The operation was aborted');
+          abortErr.name = 'AbortError';
+          throw abortErr;
+        },
+        {
+          baseDelayMs: 500,
+          maxDelayMs: 2000,
+          sleepImpl: async (ms) => {
+            sleepDelays.push(ms);
+          },
+        }
+      );
+      assert.strictEqual(res.ok, false);
+      assert.strictEqual(res.error, 'timeout');
+      assert.strictEqual(res.attempts, 3);
+      assert.strictEqual(postAttempts, 3);
+      assert.deepStrictEqual(sleepDelays, [500, 1000]);
+    }
+
+    // 10e. Permanent client errors (401, 403, 404, 422) fail immediately on attempt 1 without retry
+    for (const permanentStatus of [401, 403, 404, 422]) {
+      let postAttempts = 0;
+      const sleepDelays = [];
+      const res = await dispatchGitHubWorkflow(
+        job,
+        env,
+        async (url, opts) => {
+          if (opts.method === 'GET') {
+            return new Response(JSON.stringify({ workflow_runs: [] }), { status: 200 });
+          }
+          postAttempts++;
+          return new Response(`{"message":"client_${permanentStatus}"}`, {
+            status: permanentStatus,
+          });
+        },
+        {
+          baseDelayMs: 500,
+          maxDelayMs: 2000,
+          sleepImpl: async (ms) => {
+            sleepDelays.push(ms);
+          },
+        }
+      );
+      assert.strictEqual(res.ok, false);
+      assert.strictEqual(res.status, permanentStatus);
+      assert.strictEqual(res.attempts, 1, `HTTP ${permanentStatus} must not retry`);
+      assert.strictEqual(postAttempts, 1, `HTTP ${permanentStatus} must not retry`);
+      assert.deepStrictEqual(sleepDelays, []);
+    }
+
+    console.log(
+      '  ✓ Bounded retries on 429/5xx/timeout and immediate failure on 401/403/404/422 verified'
+    );
+  }
+
   console.log('\n✅ All Ops Cron Worker tests passed!');
 }
 

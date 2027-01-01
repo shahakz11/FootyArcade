@@ -20,6 +20,7 @@ on:
         options:
           - check
           - sync
+          - disable
       force:
         description: 'Force PATCH updates for all matched jobs during sync (e.g. after token rotation)'
         required: false
@@ -215,12 +216,12 @@ jobs:
             fi
           }
 
-          if [ "$MODE" != "check" ] && [ "$MODE" != "sync" ] && [ "$MODE" != "auto-remediate" ]; then
-            echo "::error::Unsupported action '${MODE}'. Expected 'check' or 'sync'." >&2
+          if [ "$MODE" != "check" ] && [ "$MODE" != "sync" ] && [ "$MODE" != "disable" ] && [ "$MODE" != "auto-remediate" ]; then
+            echo "::error::Unsupported action '${MODE}'. Expected 'check', 'sync', or 'disable'." >&2
             write_summary \
               "Failed: unsupported action '${MODE}'" \
               "0 (not run)" \
-              "Re-run this workflow with \`action\` set to \`check\` or \`sync\`."
+              "Re-run this workflow with \`action\` set to \`check\`, \`sync\`, or \`disable\`."
             exit 1
           fi
 
@@ -256,6 +257,24 @@ jobs:
               "0 (not run)" \
               "Create a fine-grained GitHub PAT scoped to Actions (Read & Write) and store it as **Settings -> Secrets and variables -> Actions -> \`GITHUB_CRON_TOKEN\`**, or set repository variable \`DISABLE_CRONJOB_ORG_SYNC=true\` if external sync is intentionally disabled, then re-run this workflow."
             exit 1
+          fi
+
+          if [ "$MODE" = "disable" ]; then
+            DISABLE_LOG="${TMP_DIR}/disable.log"
+            run_sync_and_fail_on_error \
+              "$DISABLE_LOG" \
+              "CRONJOB_API_KEY was rejected by cron-job.org (HTTP 401/403). Verify or rotate the CRONJOB_API_KEY repository secret." \
+              "cron-job.org disable-all failed" \
+              "Failed: disable-all error" \
+              "Inspect the disable-all output above and verify the \`CRONJOB_API_KEY\` secret." \
+              --disable-all
+
+            DISABLED_COUNT="$(grep -cE '✅ Disabled|is already disabled' "$DISABLE_LOG" || true)"
+            write_summary \
+              "Disabled in standby mode" \
+              "${DISABLED_COUNT} disabled" \
+              "All matched legacy cron-job.org jobs are now disabled in standby mode. Ensure repository variable \`DISABLE_CRONJOB_ORG_SYNC=true\` is set so daily drift checks do not re-enable them. To roll back to cron-job.org in an emergency, run this workflow with \`action: sync\`."
+            exit 0
           fi
 
           if [ "$MODE" = "sync" ]; then
