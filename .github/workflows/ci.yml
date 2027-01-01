@@ -48,6 +48,7 @@ jobs:
             tests/test_career_flight_web_game.py \
             tests/test_ci_state_sync.py \
             tests/test_clasp_deploy_utils.py \
+            tests/test_coappearance_dataset_utils.py \
             tests/test_conmebol_league_pages_and_pt_geo_parity.py \
             tests.test_csv_prefix_utils.TestReadExistingCsvPrefix \
             tests.test_csv_prefix_utils.TestReadExistingCsvPrefixDfStub \
