@@ -458,8 +458,240 @@ def canonicalize_existing_puzzles(csv_path: str | None = None, all_players_path:
     return rows
 
 
+def seed_conmebol_played_with_puzzles(
+    csv_path=None,
+    base_dir=None,
+    preserve_max_day=180,
+    freeze_before="2027-01-01",
+):
+    """Seed verified CONMEBOL career stars from daily_teammates_games.csv into
+    unscheduled future rows of daily_played_with_games.csv offline."""
+    from build_passport_fc_datasets import (
+        load_offline_career_club_index,
+        normalize_passport_club_key,
+    )
+    from scripts.csv_prefix_utils import read_existing_csv_prefix
+    from scripts.sync_fixtures_calendar import SOUTH_AMERICAN_TOP_TEAMS, normalize_club_name
+
+    root = base_dir or os.path.dirname(os.path.abspath(__file__))
+    out_csv = csv_path or os.path.join(root, "daily_played_with_games.csv")
+    tm_csv = os.path.join(root, "daily_teammates_games.csv")
+    ledger_file = os.path.join(root, "data", "puzzle_schedule_ledger.json")
+
+    published_ids = set(range(1, preserve_max_day + 1))
+    if os.path.exists(ledger_file):
+        with open(ledger_file, encoding="utf-8") as f:
+            ledger = json.load(f)
+        for d_str, entry in ledger.items():
+            if d_str <= str(freeze_before):
+                pid = (entry.get("puzzles") or {}).get("played_with")
+                if isinstance(pid, int):
+                    published_ids.add(pid)
+
+    raw_prefix, fieldnames, existing_max_day = read_existing_csv_prefix(
+        out_csv, preserve_max_day=preserve_max_day
+    )
+    with open(out_csv, encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        fieldnames = reader.fieldnames or fieldnames
+        all_rows = list(reader)
+
+    by_day = defaultdict(list)
+    existing_mystery_ids = set()
+    for row in all_rows:
+        gday = int(float(row["game_day"]))
+        by_day[gday].append(row)
+        mid = str(row.get("mystery_id") or "").strip()
+        if mid:
+            existing_mystery_ids.add(mid)
+
+    entity_to_clubs, club_alias_norm = load_offline_career_club_index(base_dir=root)
+    sa_clubs = sorted({normalize_club_name(c) for c in SOUTH_AMERICAN_TOP_TEAMS})
+    sa_key_to_name = {normalize_passport_club_key(c, club_alias_norm): c for c in sa_clubs}
+
+    with open(os.path.join(root, "all_players.json"), encoding="utf-8") as f:
+        ap_by_id = {
+            str(p["player_id"]): p
+            for p in json.load(f)
+            if isinstance(p, dict) and p.get("player_id")
+        }
+
+    # Collect verified CONMEBOL candidates from daily_teammates_games.csv not yet in played_with
+    candidates = []
+    with open(tm_csv, encoding="utf-8", newline="") as f:
+        for r in csv.DictReader(f):
+            pid = str(r.get("player_id") or "").strip()
+            if not pid or pid in existing_mystery_ids or pid not in ap_by_id:
+                continue
+            sa_hits = {
+                sa_key_to_name[ck] for ck in entity_to_clubs.get(pid, ()) if ck in sa_key_to_name
+            }
+            if not sa_hits:
+                continue
+            try:
+                tms = json.loads(r.get("teammates") or "[]")
+            except json.JSONDecodeError:
+                continue
+            # Filter valid teammates in all_players.json with apps > 0 and shared_clubs
+            valid_tms = []
+            seen_tids = set()
+            for tm in tms:
+                if not isinstance(tm, dict):
+                    continue
+                tid = str(tm.get("player_id") or "").strip()
+                if not tid or tid == pid or tid in seen_tids or tid not in ap_by_id:
+                    continue
+                apps = int(tm.get("matches_together") or tm.get("appearances_together") or 0)
+                sclubs = [str(c).strip() for c in (tm.get("shared_clubs") or []) if str(c).strip()]
+                t_cat = ap_by_id[tid]
+                t_nat = normalize_nationality(
+                    t_cat.get("Nationality") or tm.get("nationality") or ""
+                )
+                if apps <= 0 or not sclubs or not t_nat:
+                    continue
+                seen_tids.add(tid)
+                valid_tms.append(
+                    {
+                        "teammate_id": tid,
+                        "teammate_name": t_cat["Name"],
+                        "teammate_nationality": t_nat,
+                        "teammate_position": t_cat.get("Position")
+                        or tm.get("position")
+                        or "Midfield",
+                        "shared_clubs": sclubs,
+                        "appearances_together": apps,
+                    }
+                )
+            if len(valid_tms) < 5:
+                continue
+            valid_tms.sort(key=lambda x: (x["appearances_together"], x["teammate_name"]))
+            # Pick 5 evenly spaced teammates in ascending appearances_together order
+            idxs = [
+                0,
+                max(1, len(valid_tms) // 4),
+                max(2, len(valid_tms) // 2),
+                max(3, (3 * len(valid_tms)) // 4),
+                len(valid_tms) - 1,
+            ]
+            chosen = []
+            used_ix = set()
+            for ix in idxs:
+                if ix not in used_ix:
+                    chosen.append(valid_tms[ix])
+                    used_ix.add(ix)
+            for ix in range(len(valid_tms)):
+                if len(chosen) >= 5:
+                    break
+                if ix not in used_ix:
+                    chosen.append(valid_tms[ix])
+                    used_ix.add(ix)
+            chosen.sort(key=lambda x: (x["appearances_together"], x["teammate_name"]))
+            m_cat = ap_by_id[pid]
+            m_nat = normalize_nationality(m_cat.get("Nationality") or r.get("nationality") or "")
+            if not m_nat:
+                continue
+            candidates.append(
+                {
+                    "mystery_id": pid,
+                    "mystery_player": m_cat["Name"],
+                    "mystery_nationality": m_nat,
+                    "mystery_position": m_cat.get("Position") or r.get("position") or "Midfield",
+                    "mystery_peak_value": int(
+                        float(
+                            m_cat.get("peak_market_value") or m_cat.get("MarketValue") or 30000000
+                        )
+                    ),
+                    "sa_clubs": sorted(sa_hits),
+                    "steps": chosen[:5],
+                }
+            )
+
+    if not candidates:
+        print("✅ No additional CONMEBOL Played With candidates to seed.")
+        return []
+
+    # Replace unscheduled future game_days (> existing_max_day, not in published_ids)
+    # whose mystery_id does NOT already cover any CONMEBOL club.
+    replaceable_days = []
+    for gday in sorted(by_day.keys()):
+        if gday <= existing_max_day or gday in published_ids:
+            continue
+        mid = str(by_day[gday][0].get("mystery_id") or "").strip()
+        if any(ck in sa_key_to_name for ck in entity_to_clubs.get(mid, ())):
+            continue
+        replaceable_days.append(gday)
+
+    tiers = [
+        "Least Frequent",
+        "Low-Mid Tier",
+        "Mid Tier",
+        "High Tier",
+        "Most Frequent",
+    ]
+    selected = candidates[: len(replaceable_days)]
+    replaced_summary = []
+    for cand, gday in zip(selected, replaceable_days):
+        new_rows = []
+        for s_idx, st in enumerate(cand["steps"], start=1):
+            new_rows.append(
+                {
+                    "game_day": str(gday),
+                    "mystery_player": cand["mystery_player"],
+                    "mystery_id": cand["mystery_id"],
+                    "mystery_nationality": cand["mystery_nationality"],
+                    "mystery_position": cand["mystery_position"],
+                    "mystery_peak_value": str(cand["mystery_peak_value"]),
+                    "step_number": str(s_idx),
+                    "total_steps": "5",
+                    "clue_tier": tiers[s_idx - 1],
+                    "teammate_name": st["teammate_name"],
+                    "teammate_id": st["teammate_id"],
+                    "teammate_nationality": st["teammate_nationality"],
+                    "teammate_position": st["teammate_position"],
+                    "shared_clubs": json.dumps(st["shared_clubs"], ensure_ascii=False),
+                    "appearances_together": str(st["appearances_together"]),
+                }
+            )
+        by_day[gday] = new_rows
+        replaced_summary.append((gday, cand["mystery_player"], cand["sa_clubs"]))
+
+    tail_rows = []
+    for gday in sorted(by_day.keys()):
+        if gday > existing_max_day:
+            tail_rows.extend(by_day[gday])
+
+    with open(out_csv, "w", encoding="utf-8", newline="") as f:
+        f.write(raw_prefix)
+        writer = csv.DictWriter(
+            f, fieldnames=fieldnames, extrasaction="ignore", lineterminator="\n"
+        )
+        writer.writerows(tail_rows)
+
+    print(f"✅ Seeded {len(replaced_summary)} CONMEBOL Played With puzzles into {out_csv}:")
+    for gday, pname, clubs in replaced_summary:
+        print(f"  Day {gday}: {pname} ({clubs})")
+    return replaced_summary
+
+
 def main():
     parser = argparse.ArgumentParser(description="Played With Dataset Builder")
+    parser.add_argument(
+        "--seed-conmebol",
+        action="store_true",
+        help="Seed verified CONMEBOL career players into unscheduled future rows of daily_played_with_games.csv offline",
+    )
+    parser.add_argument(
+        "--freeze-before",
+        type=str,
+        default="2027-01-01",
+        help="Preserve puzzle IDs published on or before YYYY-MM-DD when seeding (default: 2027-01-01)",
+    )
+    parser.add_argument(
+        "--preserve-days",
+        type=int,
+        default=180,
+        help="Preserve existing Days 1..N verbatim (default: 180)",
+    )
     parser.add_argument(
         "--dataset-path",
         default=None,
@@ -471,6 +703,12 @@ def main():
         help="Backfill missing/non-canonical nationalities in daily_played_with_games.csv offline",
     )
     args = parser.parse_args()
+    if args.seed_conmebol:
+        seed_conmebol_played_with_puzzles(
+            preserve_max_day=args.preserve_days,
+            freeze_before=args.freeze_before,
+        )
+        return
     if args.canonicalize_existing:
         canonicalize_existing_puzzles()
         return

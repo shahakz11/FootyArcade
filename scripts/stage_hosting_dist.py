@@ -157,7 +157,7 @@ PUZZLES_ARCHIVE_SUBDIR: str = "games/puzzles"
 PUZZLE_ARCHIVE_RETENTION_DAYS: int = 90
 # Explicitly allowlisted subdirectory inside games/ for static League Mode JSON packs.
 LEAGUE_PACKS_SUBDIR: str = "games/league-packs"
-EXPECTED_LEAGUE_PACK_COUNT: int = 109
+EXPECTED_LEAGUE_PACK_COUNT: int = 115
 # Byte-size and file-count budgets for staged games/league-packs/ (chunked packs + shared pools).
 MAX_LEAGUE_PACKS_BYTES: int = 17_500_000
 MAX_LEAGUE_PACKS_FILES: int = 1000
