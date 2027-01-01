@@ -742,9 +742,9 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
   );
 }
 
-// 3. Requirement 3: setup_es and setup_en webhook dispatch uses withOutreachWriteLock_
+// 3. Requirement 3: setup_es, setup_en, and setup_pt webhook dispatch use withOutreachExclusiveMutationLock_
 {
-  for (const action of ['setup_es', 'setup_en']) {
+  for (const action of ['setup_es', 'setup_en', 'setup_pt']) {
     const okEnv = loadOutreachSandbox({ apiToken: 'tok-123' });
     const okResp = JSON.parse(
       okEnv.sandbox
@@ -755,8 +755,14 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     );
     assert.strictEqual(okResp.status, 'ok', `${action} must succeed when lock is free`);
     assert.strictEqual(okResp.action, action);
-    assert.strictEqual(okEnv.lockEvents.filter((e) => e.action === 'tryLock').length, 1);
-    assert.strictEqual(okEnv.lockEvents.filter((e) => e.action === 'releaseLock').length, 1);
+    // Lease acquire (1) + write lock (1) + owner-verified lease release (1)
+    assert.strictEqual(okEnv.lockEvents.filter((e) => e.action === 'tryLock').length, 3);
+    assert.strictEqual(okEnv.lockEvents.filter((e) => e.action === 'releaseLock').length, 3);
+    assert.strictEqual(
+      okEnv.scriptProps.OUTREACH_SEND_LEASE,
+      undefined,
+      `${action} must release OUTREACH_SEND_LEASE after completion`
+    );
 
     const lockedEnv = loadOutreachSandbox({ apiToken: 'tok-123', forceLockContention: true });
     const lockedResp = JSON.parse(
@@ -771,7 +777,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     assert.strictEqual(lockedResp.retryable, true);
   }
   console.log(
-    '  ✓ doPost setup_es and setup_en serialize under withOutreachWriteLock_ and return retryable locked error on contention'
+    '  ✓ doPost setup_es, setup_en, and setup_pt serialize under withOutreachExclusiveMutationLock_ and return retryable locked error on contention'
   );
 }
 
@@ -1764,13 +1770,29 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     assert.strictEqual(res.cancelled, false);
     assert.strictEqual(env.alertCalls[0].lockHeldAtAlert, false);
     const alertIdx = env.timeline.findIndex((e) => e.event === 'alert');
-    const tryLockIdx = env.timeline.findIndex((e) => e.event === 'tryLock');
+    const firstTryLockIdx = env.timeline.findIndex((e) => e.event === 'tryLock');
+    const tryLockIndices = env.timeline
+      .map((e, idx) => (e.event === 'tryLock' ? idx : -1))
+      .filter((idx) => idx !== -1);
+    const releaseIndices = env.timeline
+      .map((e, idx) => (e.event === 'releaseLock' ? idx : -1))
+      .filter((idx) => idx !== -1);
     const flushIdx = env.timeline.findIndex((e) => e.event === 'flush');
-    const releaseIdx = env.timeline.findIndex((e) => e.event === 'releaseLock');
-    assert.ok(alertIdx < tryLockIdx, 'Confirmation alert must complete before tryLock');
+    assert.ok(alertIdx < firstTryLockIdx, 'Confirmation alert must complete before lease/lock');
+    assert.strictEqual(
+      tryLockIndices.length,
+      3,
+      'Expected lease acquire, write lock, lease release'
+    );
+    assert.strictEqual(releaseIndices.length, 3, 'Expected matching ScriptLock releases');
     assert.ok(
-      tryLockIdx < flushIdx && flushIdx < releaseIdx,
-      'Flush must happen inside ScriptLock'
+      tryLockIndices[1] < flushIdx && flushIdx < releaseIndices[1],
+      'Flush must happen inside write ScriptLock'
+    );
+    assert.strictEqual(
+      env.scriptProps.OUTREACH_SEND_LEASE,
+      undefined,
+      'resetErrorsToReady must release OUTREACH_SEND_LEASE after completion'
     );
     assert.deepStrictEqual(sheet._rangeListCalls, [{ a1Notations: ['A4:A5'], val: 'READY' }]);
     assert.strictEqual(sheet._rows[1][0], 'UNSUBSCRIBED', 'Concurrent UNSUBSCRIBED must survive');
@@ -1823,27 +1845,36 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
 // 12. Locked setupSpanishOutreachTab / setupEnglishOutreachTab without nested deadlock
 // ---------------------------------------------------------------------------
 {
-  // 12a: Direct menu calls acquire & release ScriptLock and show alert strictly after release
+  // 12a: Direct menu calls acquire OUTREACH_SEND_LEASE + ScriptLock, release both, and show alert strictly after release
   for (const [fnName, expectedTab] of [
     ['setupSpanishOutreachTab', 'Outreach - Spanish'],
     ['setupEnglishOutreachTab', 'Outreach - English'],
+    ['setupPortugueseOutreachTab', 'Outreach - Portuguese'],
   ]) {
     const env = loadOutreachSandbox({ uiAvailable: true });
     const res = env.sandbox[fnName]();
     assert.strictEqual(res.tabName, expectedTab);
-    assert.strictEqual(env.lockEvents.filter((e) => e.action === 'tryLock').length, 1);
-    assert.strictEqual(env.lockEvents.filter((e) => e.action === 'releaseLock').length, 1);
+    // Lease acquire (1) + write lock (1) + owner-verified lease release (1)
+    assert.strictEqual(env.lockEvents.filter((e) => e.action === 'tryLock').length, 3);
+    assert.strictEqual(env.lockEvents.filter((e) => e.action === 'releaseLock').length, 3);
+    assert.strictEqual(
+      env.scriptProps.OUTREACH_SEND_LEASE,
+      undefined,
+      `${fnName} must release OUTREACH_SEND_LEASE after completion`
+    );
     assert.strictEqual(env.alertCalls.length, 1);
     assert.strictEqual(env.alertCalls[0].lockHeldAtAlert, false);
-    const releaseIdx = env.timeline.findIndex((e) => e.event === 'releaseLock');
+    const lastReleaseIdx = env.timeline.map((e) => e.event).lastIndexOf('releaseLock');
     const alertIdx = env.timeline.findIndex((e) => e.event === 'alert');
-    assert.ok(releaseIdx !== -1 && alertIdx > releaseIdx);
+    assert.ok(lastReleaseIdx !== -1 && alertIdx > lastReleaseIdx);
 
-    const lockedEnv = loadOutreachSandbox({ forceLockContention: true });
-    assert.throws(
-      () => lockedEnv.sandbox[fnName](),
-      (err) => err && err.code === 'locked'
-    );
+    const lockedEnv = loadOutreachSandbox({ uiAvailable: true, forceLockContention: true });
+    const lockedRes = lockedEnv.sandbox[fnName]();
+    assert.strictEqual(lockedRes.locked, true);
+    assert.strictEqual(lockedRes.skipped, true);
+    assert.strictEqual(lockedRes.stoppedReason, 'locked');
+    assert.strictEqual(lockedEnv.alertCalls.length, 1);
+    assert.strictEqual(lockedEnv.alertCalls[0].lockHeldAtAlert, false);
   }
 
   // 12b: ingestVerifiedProspects initializes missing tabs inside its single ScriptLock without double-locking
@@ -5226,6 +5257,388 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
 
   console.log(
     '  ✓ Batched dirty-row writes, coalesced descending deleteRows, and conditional tab formatting verified'
+  );
+}
+
+// ============================================================================
+// TEST 19: Centralized withOutreachExclusiveMutationLock_ lease contention,
+//          dry-run bypass, interactive alerts, and clean lease release
+// ============================================================================
+{
+  const LEGACY_ES_HEADERS = [
+    'Status',
+    'Company / Entity',
+    'Category',
+    'Recipient Email',
+    'Subject',
+    'Email Body',
+    'Sent Timestamp',
+    'Notes / Log',
+  ];
+  const CANONICAL_HEADERS = [
+    'Status',
+    'Company / Entity',
+    'Category',
+    'Recipient Email',
+    'Fallback Channel',
+    'Fallback URL / Handle',
+    'Subject',
+    'Email Body',
+    'Sent Timestamp',
+    'Notes / Log',
+    'Follow-up Stage',
+    'Last Contacted',
+    'Next Action Date',
+  ];
+
+  const makeActiveLease = () =>
+    JSON.stringify({
+      ownerId: 'batchSendActiveTabOutreach-active-99',
+      runner: 'batchSendActiveTabOutreach',
+      acquiredAtMs: Date.now() - 4000,
+      expiresAtMs: Date.now() + 180000,
+    });
+
+  const makeLegacySpanishSheet = () =>
+    createMockSheet('Outreach - Spanish', [
+      LEGACY_ES_HEADERS,
+      [
+        'ERROR',
+        'Marca Test Partner',
+        'Media',
+        'redaccion@marcatest.example',
+        'Propuesta Playmaker',
+        'Hola equipo,\nQueremos proponer una colaboración.',
+        '',
+        'Domain: marcatest.example',
+        '',
+        'Blocked send: blank email subject',
+      ],
+      [
+        'READY',
+        'AS Test Partner',
+        'Media',
+        'contacto@astest.example',
+        'Propuesta Playmaker',
+        'Hola equipo,\nQueremos proponer una colaboración.',
+        '',
+        'Domain: astest.example',
+      ],
+    ]);
+
+  const callDoPostJson = (env, body) =>
+    JSON.parse(
+      env.sandbox
+        .doPost({
+          postData: { contents: JSON.stringify(body) },
+        })
+        .getContent()
+    );
+
+  // 19a. Helper acquires OUTREACH_SEND_LEASE before ScriptLock and releases lease even on callback error
+  {
+    const env = loadOutreachSandbox();
+    let leaseSeenInsideCallback = null;
+    const okVal = env.sandbox.withOutreachExclusiveMutationLock_(
+      {
+        runner: 'testExclusiveRunner',
+        contextLabel: 'test exclusive runner',
+        throwOnLocked: true,
+      },
+      (leaseHandle) => {
+        leaseSeenInsideCallback = env.scriptProps.OUTREACH_SEND_LEASE;
+        assert.ok(leaseHandle && leaseHandle.lease && leaseHandle.lease.ownerId);
+        return 'ok-result';
+      }
+    );
+    assert.strictEqual(okVal, 'ok-result');
+    assert.ok(leaseSeenInsideCallback, 'OUTREACH_SEND_LEASE must be held before callback executes');
+    assert.strictEqual(
+      JSON.parse(leaseSeenInsideCallback).runner,
+      'testExclusiveRunner',
+      'Lease runner must match caller'
+    );
+    assert.strictEqual(env.lockEvents.filter((e) => e.action === 'tryLock').length, 3);
+    assert.strictEqual(env.lockEvents.filter((e) => e.action === 'releaseLock').length, 3);
+    assert.strictEqual(
+      env.scriptProps.OUTREACH_SEND_LEASE,
+      undefined,
+      'OUTREACH_SEND_LEASE must be released in finally after normal completion'
+    );
+
+    assert.throws(
+      () =>
+        env.sandbox.withOutreachExclusiveMutationLock_(
+          {
+            runner: 'testExclusiveErrorRunner',
+            contextLabel: 'test exclusive error runner',
+            throwOnLocked: true,
+          },
+          () => {
+            assert.ok(env.scriptProps.OUTREACH_SEND_LEASE);
+            throw new Error('simulated mutation boom');
+          }
+        ),
+      /simulated mutation boom/
+    );
+    assert.strictEqual(
+      env.scriptProps.OUTREACH_SEND_LEASE,
+      undefined,
+      'OUTREACH_SEND_LEASE must be released in finally even when callback throws'
+    );
+  }
+
+  // 19b. Active OUTREACH_SEND_LEASE blocks doPost setup_es, setup_en, setup_pt, and
+  //      repair_legacy_spanish_outreach_schema with retryable locked JSON, zero writes, intact lease
+  {
+    const activeLeaseJson = makeActiveLease();
+    const esSheet = makeLegacySpanishSheet();
+    const enSheet = createMockSheet('Outreach - English', [
+      CANONICAL_HEADERS,
+      [
+        'READY',
+        'Initial EN',
+        'Media',
+        'init@en.example',
+        '',
+        '',
+        'Subj',
+        'Body',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+    ]);
+    const ptSheet = createMockSheet('Outreach - Portuguese', [
+      CANONICAL_HEADERS,
+      [
+        'READY',
+        'Initial PT',
+        'Media',
+        'init@pt.example',
+        '',
+        '',
+        'Subj',
+        'Body',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+    ]);
+    const env = loadOutreachSandbox({
+      apiToken: 'excl-token',
+      sheets: {
+        'Outreach - Spanish': esSheet,
+        'Outreach - English': enSheet,
+        'Outreach - Portuguese': ptSheet,
+      },
+      scriptProps: { OUTREACH_SEND_LEASE: activeLeaseJson },
+    });
+    const beforeEs = JSON.stringify(esSheet._rows);
+    const beforeEn = JSON.stringify(enSheet._rows);
+    const beforePt = JSON.stringify(ptSheet._rows);
+
+    for (const payload of [
+      { action: 'setup_es', token: 'excl-token' },
+      { action: 'setup_en', token: 'excl-token' },
+      { action: 'setup_pt', token: 'excl-token' },
+      { action: 'repair_legacy_spanish_outreach_schema', token: 'excl-token', dryRun: false },
+    ]) {
+      const resp = callDoPostJson(env, payload);
+      assert.strictEqual(resp.status, 'error', `${payload.action} must return error when leased`);
+      assert.strictEqual(resp.code, 'locked', `${payload.action} must return code=locked`);
+      assert.strictEqual(resp.retryable, true, `${payload.action} must be retryable`);
+      assert.strictEqual(JSON.stringify(esSheet._rows), beforeEs);
+      assert.strictEqual(JSON.stringify(enSheet._rows), beforeEn);
+      assert.strictEqual(JSON.stringify(ptSheet._rows), beforePt);
+      assert.strictEqual(esSheet._writeLog.length, 0);
+      assert.strictEqual(enSheet._writeLog.length, 0);
+      assert.strictEqual(ptSheet._writeLog.length, 0);
+      assert.strictEqual(env.scriptProps.OUTREACH_SEND_LEASE, activeLeaseJson);
+    }
+
+    // 19c. Dry-run calls succeed while OUTREACH_SEND_LEASE is active with zero writes and intact lease
+    const dryPost = callDoPostJson(env, {
+      action: 'repair_legacy_spanish_outreach_schema',
+      token: 'excl-token',
+      dryRun: true,
+    });
+    assert.strictEqual(dryPost.status, 'ok');
+    assert.strictEqual(dryPost.result.dryRun, true);
+    assert.ok(dryPost.result.totalMutations > 0);
+    assert.strictEqual(JSON.stringify(esSheet._rows), beforeEs);
+    assert.strictEqual(esSheet._writeLog.length, 0);
+    assert.strictEqual(env.scriptProps.OUTREACH_SEND_LEASE, activeLeaseJson);
+
+    const dryMenu = env.sandbox.repairLegacySpanishOutreachSchemaDryRun();
+    assert.strictEqual(dryMenu.dryRun, true);
+    assert.ok(dryMenu.totalMutations > 0);
+    assert.strictEqual(JSON.stringify(esSheet._rows), beforeEs);
+    assert.strictEqual(esSheet._writeLog.length, 0);
+    assert.strictEqual(env.scriptProps.OUTREACH_SEND_LEASE, activeLeaseJson);
+
+    const dryReconcile = env.sandbox.reconcileLiveOutreachSheets({ dryRun: true });
+    assert.strictEqual(dryReconcile.dryRun, true);
+    assert.strictEqual(JSON.stringify(esSheet._rows), beforeEs);
+    assert.strictEqual(JSON.stringify(enSheet._rows), beforeEn);
+    assert.strictEqual(JSON.stringify(ptSheet._rows), beforePt);
+    assert.strictEqual(env.scriptProps.OUTREACH_SEND_LEASE, activeLeaseJson);
+  }
+
+  // 19d. Active OUTREACH_SEND_LEASE blocks interactive menu actions with zero sheet writes,
+  //      intact lease, locked UI alert, and no uncaught error
+  {
+    const activeLeaseJson = makeActiveLease();
+    const esSheet = makeLegacySpanishSheet();
+    const enSheet = createMockSheet('Outreach - English', [
+      CANONICAL_HEADERS,
+      [
+        'ERROR',
+        'Err Partner',
+        'Media',
+        'err@en.example',
+        '',
+        '',
+        'Subj',
+        'Body',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+      [
+        'SENDING',
+        'InFlight',
+        'Media',
+        'fly@en.example',
+        '',
+        '',
+        'Subj',
+        'Body',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+    ]);
+    const ptSheet = createMockSheet('Outreach - Portuguese', [
+      CANONICAL_HEADERS,
+      ['READY', 'Init PT', 'Media', 'init@pt.example', '', '', 'Subj', 'Body', '', '', '', '', ''],
+    ]);
+    const env = loadOutreachSandbox({
+      sheets: {
+        'Outreach - Spanish': esSheet,
+        'Outreach - English': enSheet,
+        'Outreach - Portuguese': ptSheet,
+      },
+      activeSheetName: 'Outreach - English',
+      uiAvailable: true,
+      confirmResponse: 'YES',
+      scriptProps: { OUTREACH_SEND_LEASE: activeLeaseJson },
+    });
+    const beforeEs = JSON.stringify(esSheet._rows);
+    const beforeEn = JSON.stringify(enSheet._rows);
+    const beforePt = JSON.stringify(ptSheet._rows);
+
+    for (const fnName of [
+      'setupSpanishOutreachTab',
+      'setupEnglishOutreachTab',
+      'setupPortugueseOutreachTab',
+      'repairLegacySpanishOutreachSchema',
+    ]) {
+      const prevAlerts = env.alertCalls.length;
+      const res = env.sandbox[fnName]();
+      assert.strictEqual(res.locked, true, `${fnName} must return locked: true when leased`);
+      assert.strictEqual(res.skipped, true, `${fnName} must return skipped: true when leased`);
+      assert.strictEqual(res.stoppedReason, 'locked');
+      assert.strictEqual(
+        env.alertCalls.length,
+        prevAlerts + 1,
+        `${fnName} must surface a single locked UI alert (not a completion alert)`
+      );
+      assert.strictEqual(env.alertCalls[env.alertCalls.length - 1].lockHeldAtAlert, false);
+      assert.strictEqual(JSON.stringify(esSheet._rows), beforeEs);
+      assert.strictEqual(JSON.stringify(enSheet._rows), beforeEn);
+      assert.strictEqual(JSON.stringify(ptSheet._rows), beforePt);
+      assert.strictEqual(env.scriptProps.OUTREACH_SEND_LEASE, activeLeaseJson);
+    }
+
+    // resetErrorsToReady: confirmation alert happens first, then locked alert after YES
+    const prevAlertsBeforeReset = env.alertCalls.length;
+    const resetLockedRes = env.sandbox.resetErrorsToReady();
+    assert.strictEqual(resetLockedRes.reset, 0);
+    assert.strictEqual(resetLockedRes.cancelled, false);
+    assert.strictEqual(resetLockedRes.locked, true);
+    assert.strictEqual(resetLockedRes.skipped, true);
+    assert.strictEqual(resetLockedRes.stoppedReason, 'locked');
+    assert.strictEqual(
+      env.alertCalls.length,
+      prevAlertsBeforeReset + 2,
+      'resetErrorsToReady must show confirmation modal first, then locked alert'
+    );
+    assert.strictEqual(env.alertCalls[prevAlertsBeforeReset].lockHeldAtAlert, false);
+    assert.strictEqual(env.alertCalls[prevAlertsBeforeReset + 1].lockHeldAtAlert, false);
+    assert.strictEqual(JSON.stringify(enSheet._rows), beforeEn);
+    assert.strictEqual(enSheet._rangeListCalls.length, 0);
+    assert.strictEqual(env.scriptProps.OUTREACH_SEND_LEASE, activeLeaseJson);
+
+    // 19e. Once the active send lease clears, every guarded interactive and doPost entry point
+    //      succeeds and releases its own OUTREACH_SEND_LEASE cleanly
+    delete env.scriptProps.OUTREACH_SEND_LEASE;
+
+    const resetOk = env.sandbox.resetErrorsToReady();
+    assert.strictEqual(resetOk.reset, 1);
+    assert.strictEqual(resetOk.cancelled, false);
+    assert.strictEqual(enSheet._rows[1][0], 'READY');
+    assert.strictEqual(enSheet._rows[2][0], 'SENDING');
+    assert.strictEqual(env.scriptProps.OUTREACH_SEND_LEASE, undefined);
+
+    const repairMenuOk = env.sandbox.repairLegacySpanishOutreachSchema();
+    assert.strictEqual(repairMenuOk.locked, undefined);
+    assert.strictEqual(repairMenuOk.headerMigrated, true);
+    assert.strictEqual(repairMenuOk.shiftedRows.length, 2);
+    assert.strictEqual(env.scriptProps.OUTREACH_SEND_LEASE, undefined);
+
+    for (const fnName of [
+      'setupSpanishOutreachTab',
+      'setupEnglishOutreachTab',
+      'setupPortugueseOutreachTab',
+    ]) {
+      const setupOk = env.sandbox[fnName]();
+      assert.strictEqual(setupOk.locked, undefined);
+      assert.ok(setupOk.totalLeads > 0);
+      assert.strictEqual(env.scriptProps.OUTREACH_SEND_LEASE, undefined);
+    }
+
+    // Also verify doPost endpoints succeed and release OUTREACH_SEND_LEASE once lease clears
+    const postEnv = loadOutreachSandbox({
+      apiToken: 'excl-token',
+      sheets: { 'Outreach - Spanish': makeLegacySpanishSheet() },
+    });
+    for (const payload of [
+      { action: 'repair_legacy_spanish_outreach_schema', token: 'excl-token', dryRun: false },
+      { action: 'setup_es', token: 'excl-token' },
+      { action: 'setup_en', token: 'excl-token' },
+      { action: 'setup_pt', token: 'excl-token' },
+    ]) {
+      const okResp = callDoPostJson(postEnv, payload);
+      assert.strictEqual(okResp.status, 'ok', `${payload.action} must succeed once lease clears`);
+      assert.strictEqual(
+        postEnv.scriptProps.OUTREACH_SEND_LEASE,
+        undefined,
+        `${payload.action} must release OUTREACH_SEND_LEASE on completion`
+      );
+    }
+  }
+
+  console.log(
+    '  ✓ Centralized withOutreachExclusiveMutationLock_ verified across all 8 newly guarded endpoints/menu actions, dry-run bypass, and clean lease release'
   );
 }
 

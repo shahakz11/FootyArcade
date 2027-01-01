@@ -4503,28 +4503,67 @@ function formatSetupTabAlertBody_(result) {
   );
 }
 
-function setupSpanishOutreachTab() {
-  const result = withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'setup Spanish outreach tab', () =>
-    setupSheetTab(OUTREACH_TAB_ES, SPANISH_LEADS, { suppressAlert: true, skipFlush: true })
+function runInteractiveSetupOutreachTab_(runnerName, contextLabel, tabName, leads) {
+  const lockedResult = {
+    tabName: tabName,
+    tabCreated: false,
+    added: 0,
+    updated: 0,
+    preserved: 0,
+    totalLeads: Array.isArray(leads) ? leads.length : 0,
+    locked: true,
+    skipped: true,
+    stoppedReason: 'locked',
+  };
+  const result = withOutreachExclusiveMutationLock_(
+    {
+      runner: runnerName,
+      contextLabel: contextLabel,
+      lockWaitMs: INGEST_LOCK_WAIT_MS,
+      throwOnLocked: false,
+      showAlert: true,
+      lockedLogMessage:
+        runnerName + ' skipped: OUTREACH_SEND_LEASE is currently held by an active send run.',
+      lockedAlertTitle: 'Sync omitido — Envío activo',
+      lockedAlertBody:
+        'Hay un envío de outreach activo en este momento. Espera a que termine y vuelve a sincronizar la pestaña ' +
+        tabName +
+        '.',
+      lockedResult: lockedResult,
+    },
+    () => setupSheetTab(tabName, leads, { suppressAlert: true, skipFlush: true })
   );
-  showUiAlertIfAvailable('Sync Complete — ' + result.tabName, formatSetupTabAlertBody_(result));
+  if (result && !result.locked) {
+    showUiAlertIfAvailable('Sync Complete — ' + result.tabName, formatSetupTabAlertBody_(result));
+  }
   return result;
+}
+
+function setupSpanishOutreachTab() {
+  return runInteractiveSetupOutreachTab_(
+    'setupSpanishOutreachTab',
+    'setup Spanish outreach tab',
+    OUTREACH_TAB_ES,
+    SPANISH_LEADS
+  );
 }
 
 function setupEnglishOutreachTab() {
-  const result = withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'setup English outreach tab', () =>
-    setupSheetTab(OUTREACH_TAB_EN, ENGLISH_LEADS, { suppressAlert: true, skipFlush: true })
+  return runInteractiveSetupOutreachTab_(
+    'setupEnglishOutreachTab',
+    'setup English outreach tab',
+    OUTREACH_TAB_EN,
+    ENGLISH_LEADS
   );
-  showUiAlertIfAvailable('Sync Complete — ' + result.tabName, formatSetupTabAlertBody_(result));
-  return result;
 }
 
 function setupPortugueseOutreachTab() {
-  const result = withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'setup Portuguese outreach tab', () =>
-    setupSheetTab(OUTREACH_TAB_PT, PORTUGUESE_LEADS, { suppressAlert: true, skipFlush: true })
+  return runInteractiveSetupOutreachTab_(
+    'setupPortugueseOutreachTab',
+    'setup Portuguese outreach tab',
+    OUTREACH_TAB_PT,
+    PORTUGUESE_LEADS
   );
-  showUiAlertIfAvailable('Sync Complete — ' + result.tabName, formatSetupTabAlertBody_(result));
-  return result;
 }
 
 /**
@@ -4954,16 +4993,43 @@ function repairLegacySpanishOutreachSchema(options) {
     };
   };
 
+  const lockedResult = {
+    dryRun: false,
+    tabName: tabName,
+    found: false,
+    headerMigrated: false,
+    shiftedRows: [],
+    untouchedRows: [],
+    reconciledDuplicates: [],
+    totalMutations: 0,
+    locked: true,
+    skipped: true,
+    stoppedReason: 'locked',
+  };
+
   const result =
     dryRun || skipLock
       ? executeRepair()
-      : withOutreachWriteLock_(
-          INGEST_LOCK_WAIT_MS,
-          'repair legacy Spanish outreach schema',
+      : withOutreachExclusiveMutationLock_(
+          {
+            runner: 'repairLegacySpanishOutreachSchema',
+            contextLabel: 'repair legacy Spanish outreach schema',
+            lockWaitMs: INGEST_LOCK_WAIT_MS,
+            throwOnLocked: Boolean(opts.throwOnLocked),
+            showAlert: !suppressAlert,
+            lockedLogMessage:
+              'repairLegacySpanishOutreachSchema skipped: OUTREACH_SEND_LEASE is currently held by an active send run.',
+            lockedErrorMessage:
+              'Could not acquire OUTREACH_SEND_LEASE for repair legacy Spanish outreach schema; an outreach send batch is active, retry shortly',
+            lockedAlertTitle: 'Reparación omitida — Envío activo',
+            lockedAlertBody:
+              'Hay un envío de outreach activo en este momento. Espera a que termine y vuelve a intentar la reparación de esquema.',
+            lockedResult: lockedResult,
+          },
           executeRepair
         );
 
-  if (!suppressAlert) {
+  if (!suppressAlert && !(result && result.locked)) {
     const modeLabel = dryRun ? 'Dry-Run Preview' : 'Repair Complete';
     showUiAlertIfAvailable(
       modeLabel + ' — ' + result.tabName,
@@ -6707,6 +6773,71 @@ function withOutreachWriteLock_(waitMs, contextLabel, callback, options) {
     }
     lock.releaseLock();
   }
+}
+
+/**
+ * Acquires OUTREACH_SEND_LEASE first (via withOutreachSendLease_) and then ScriptLock
+ * (via withOutreachWriteLock_) for exclusive outreach maintenance mutations that may alter
+ * sheet structure, headers, or row statuses concurrently with send runners.
+ *
+ * Supports two contention modes:
+ * - throwOnLocked: true  (for doPost / programmatic callers): throws a retryable Error
+ *   with code === 'locked' and retryable === true so doPost returns the standard locked JSON.
+ * - throwOnLocked: false (default, for interactive menu callers): suppresses uncaught lock
+ *   errors, logs lockedLogMessage, optionally displays a UI alert (outside any lock), and
+ *   returns lockedResult (or { result, alertTitle, alertBody } when returnOutcome is true).
+ */
+function withOutreachExclusiveMutationLock_(options, callback) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const waitMs =
+    typeof opts.lockWaitMs === 'number' && Number.isFinite(opts.lockWaitMs) && opts.lockWaitMs >= 0
+      ? opts.lockWaitMs
+      : INGEST_LOCK_WAIT_MS;
+  const contextLabel = opts.contextLabel || opts.runner || 'outreach exclusive mutation';
+  const throwOnLocked = Boolean(opts.throwOnLocked);
+  const writeLockOptions = opts.flush === false ? { flush: false } : undefined;
+
+  let writeLockContended = false;
+  const outcome = withOutreachSendLease_(
+    {
+      runner: opts.runner || 'outreachMaintenance',
+      ttlMs: opts.ttlMs,
+      lockWaitMs: waitMs,
+      throwOnLocked: throwOnLocked,
+      showAlert: opts.showAlert,
+      returnOutcome: opts.returnOutcome,
+      lockedLogMessage: opts.lockedLogMessage,
+      lockedErrorMessage: opts.lockedErrorMessage,
+      lockedAlertTitle: opts.lockedAlertTitle,
+      lockedAlertBody: opts.lockedAlertBody,
+      lockedResult: opts.lockedResult,
+    },
+    (leaseHandle) => {
+      try {
+        return withOutreachWriteLock_(
+          waitMs,
+          contextLabel,
+          () => callback(leaseHandle),
+          writeLockOptions
+        );
+      } catch (err) {
+        if (err && err.code === 'locked') {
+          if (throwOnLocked) {
+            err.retryable = true;
+            throw err;
+          }
+          writeLockContended = true;
+          return undefined;
+        }
+        throw err;
+      }
+    }
+  );
+
+  if (writeLockContended) {
+    return buildOutreachSendLockedOutcome_(opts);
+  }
+  return outcome;
 }
 
 /**
@@ -14392,56 +14523,79 @@ function resetErrorsToReady() {
   }
 
   const tabName = sheet.getName();
-  return withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'reset ERROR rows to READY', () => {
-    const lockedSheet = ss.getSheetByName(tabName) || sheet;
-    let resetCount = 0;
-    const lastRow = lockedSheet.getLastRow();
-    if (lastRow > 1) {
-      const statusRange = lockedSheet.getRange(2, 1, lastRow - 1, 1);
-      const statusValues = statusRange.getValues();
-      const errorRuns = [];
-      let currentRun = null;
-      for (let i = 0; i < statusValues.length; i++) {
-        const current = String(statusValues[i][0] || '')
-          .trim()
-          .toUpperCase();
-        if (current === 'ERROR') {
-          const rowIndex = i + 2;
-          resetCount++;
-          if (currentRun && currentRun.start + currentRun.length === rowIndex) {
-            currentRun.length++;
-          } else {
-            currentRun = { start: rowIndex, length: 1 };
-            errorRuns.push(currentRun);
-          }
-        } else {
-          currentRun = null;
-        }
-      }
-      if (resetCount > 0) {
-        if (typeof lockedSheet.getRangeList === 'function') {
-          const a1Ranges = errorRuns.map((run) =>
-            run.length === 1
-              ? 'A' + run.start
-              : 'A' + run.start + ':A' + (run.start + run.length - 1)
-          );
-          lockedSheet.getRangeList(a1Ranges).setValue('READY');
-        } else {
-          for (let r = 0; r < errorRuns.length; r++) {
-            const run = errorRuns[r];
-            const readyValues = [];
-            for (let k = 0; k < run.length; k++) {
-              readyValues.push(['READY']);
+  return withOutreachExclusiveMutationLock_(
+    {
+      runner: 'resetErrorsToReady',
+      contextLabel: 'reset ERROR rows to READY',
+      lockWaitMs: INGEST_LOCK_WAIT_MS,
+      throwOnLocked: false,
+      showAlert: true,
+      lockedLogMessage:
+        'resetErrorsToReady skipped: OUTREACH_SEND_LEASE is currently held by an active send run.',
+      lockedAlertTitle: 'Reseteo omitido — Envío activo',
+      lockedAlertBody:
+        'Hay un envío de outreach activo en este momento. Espera a que termine antes de resetear filas ERROR a READY en ' +
+        tabName +
+        '.',
+      lockedResult: {
+        reset: 0,
+        cancelled: false,
+        locked: true,
+        skipped: true,
+        stoppedReason: 'locked',
+      },
+    },
+    () => {
+      const lockedSheet = ss.getSheetByName(tabName) || sheet;
+      let resetCount = 0;
+      const lastRow = lockedSheet.getLastRow();
+      if (lastRow > 1) {
+        const statusRange = lockedSheet.getRange(2, 1, lastRow - 1, 1);
+        const statusValues = statusRange.getValues();
+        const errorRuns = [];
+        let currentRun = null;
+        for (let i = 0; i < statusValues.length; i++) {
+          const current = String(statusValues[i][0] || '')
+            .trim()
+            .toUpperCase();
+          if (current === 'ERROR') {
+            const rowIndex = i + 2;
+            resetCount++;
+            if (currentRun && currentRun.start + currentRun.length === rowIndex) {
+              currentRun.length++;
+            } else {
+              currentRun = { start: rowIndex, length: 1 };
+              errorRuns.push(currentRun);
             }
-            lockedSheet.getRange(run.start, 1, run.length, 1).setValues(readyValues);
+          } else {
+            currentRun = null;
+          }
+        }
+        if (resetCount > 0) {
+          if (typeof lockedSheet.getRangeList === 'function') {
+            const a1Ranges = errorRuns.map((run) =>
+              run.length === 1
+                ? 'A' + run.start
+                : 'A' + run.start + ':A' + (run.start + run.length - 1)
+            );
+            lockedSheet.getRangeList(a1Ranges).setValue('READY');
+          } else {
+            for (let r = 0; r < errorRuns.length; r++) {
+              const run = errorRuns[r];
+              const readyValues = [];
+              for (let k = 0; k < run.length; k++) {
+                readyValues.push(['READY']);
+              }
+              lockedSheet.getRange(run.start, 1, run.length, 1).setValues(readyValues);
+            }
           }
         }
       }
-    }
 
-    Logger.log('resetErrorsToReady complete on ' + tabName + '. Reset: ' + resetCount);
-    return { reset: resetCount, cancelled: false };
-  });
+      Logger.log('resetErrorsToReady complete on ' + tabName + '. Reset: ' + resetCount);
+      return { reset: resetCount, cancelled: false };
+    }
+  );
 }
 
 /**
@@ -14575,8 +14729,18 @@ function dispatchGetAction(action) {
   }
 
   if (action === 'setup_es') {
-    const res = withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'setup Spanish outreach tab', () =>
-      setupSheetTab(OUTREACH_TAB_ES, SPANISH_LEADS, { suppressAlert: true, skipFlush: true })
+    const res = withOutreachExclusiveMutationLock_(
+      {
+        runner: 'setup_es',
+        contextLabel: 'setup Spanish outreach tab',
+        lockWaitMs: INGEST_LOCK_WAIT_MS,
+        throwOnLocked: true,
+        lockedLogMessage:
+          'setup_es blocked: OUTREACH_SEND_LEASE is currently held by an active send run.',
+        lockedErrorMessage:
+          'Could not acquire OUTREACH_SEND_LEASE for setup Spanish outreach tab; an outreach send batch is active, retry shortly',
+      },
+      () => setupSheetTab(OUTREACH_TAB_ES, SPANISH_LEADS, { suppressAlert: true, skipFlush: true })
     );
     return ContentService.createTextOutput(
       JSON.stringify({ status: 'ok', action: 'setup_es', result: res })
@@ -14584,8 +14748,18 @@ function dispatchGetAction(action) {
   }
 
   if (action === 'setup_en') {
-    const res = withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'setup English outreach tab', () =>
-      setupSheetTab(OUTREACH_TAB_EN, ENGLISH_LEADS, { suppressAlert: true, skipFlush: true })
+    const res = withOutreachExclusiveMutationLock_(
+      {
+        runner: 'setup_en',
+        contextLabel: 'setup English outreach tab',
+        lockWaitMs: INGEST_LOCK_WAIT_MS,
+        throwOnLocked: true,
+        lockedLogMessage:
+          'setup_en blocked: OUTREACH_SEND_LEASE is currently held by an active send run.',
+        lockedErrorMessage:
+          'Could not acquire OUTREACH_SEND_LEASE for setup English outreach tab; an outreach send batch is active, retry shortly',
+      },
+      () => setupSheetTab(OUTREACH_TAB_EN, ENGLISH_LEADS, { suppressAlert: true, skipFlush: true })
     );
     return ContentService.createTextOutput(
       JSON.stringify({ status: 'ok', action: 'setup_en', result: res })
@@ -14593,8 +14767,19 @@ function dispatchGetAction(action) {
   }
 
   if (action === 'setup_pt') {
-    const res = withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'setup Portuguese outreach tab', () =>
-      setupSheetTab(OUTREACH_TAB_PT, PORTUGUESE_LEADS, { suppressAlert: true, skipFlush: true })
+    const res = withOutreachExclusiveMutationLock_(
+      {
+        runner: 'setup_pt',
+        contextLabel: 'setup Portuguese outreach tab',
+        lockWaitMs: INGEST_LOCK_WAIT_MS,
+        throwOnLocked: true,
+        lockedLogMessage:
+          'setup_pt blocked: OUTREACH_SEND_LEASE is currently held by an active send run.',
+        lockedErrorMessage:
+          'Could not acquire OUTREACH_SEND_LEASE for setup Portuguese outreach tab; an outreach send batch is active, retry shortly',
+      },
+      () =>
+        setupSheetTab(OUTREACH_TAB_PT, PORTUGUESE_LEADS, { suppressAlert: true, skipFlush: true })
     );
     return ContentService.createTextOutput(
       JSON.stringify({ status: 'ok', action: 'setup_pt', result: res })
@@ -14753,9 +14938,10 @@ function reconcileLiveOutreachSheets(options) {
   if (dryRun) {
     return runSteps();
   }
-  return withOutreachSendLease_(
+  return withOutreachExclusiveMutationLock_(
     {
       runner: 'reconcileLiveOutreachSheets',
+      contextLabel: 'reconcile live outreach sheets',
       lockWaitMs: INGEST_LOCK_WAIT_MS,
       throwOnLocked: true,
       lockedLogMessage:
@@ -14763,7 +14949,7 @@ function reconcileLiveOutreachSheets(options) {
       lockedErrorMessage:
         'Could not acquire OUTREACH_SEND_LEASE for reconcile live outreach sheets; an outreach send batch is active, retry shortly',
     },
-    () => withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'reconcile live outreach sheets', runSteps)
+    runSteps
   );
 }
 
@@ -14903,6 +15089,7 @@ function doPost(e) {
         tabName:
           payload.tabName !== undefined ? payload.tabName : e && e.parameter && e.parameter.tabName,
         suppressAlert: true,
+        throwOnLocked: true,
       });
       return ContentService.createTextOutput(
         JSON.stringify({
@@ -15837,33 +16024,19 @@ function cleanupDirtyProspectRows(options) {
     return execute();
   }
 
-  return withOutreachSendLease_(
+  return withOutreachExclusiveMutationLock_(
     {
       runner: 'cleanupDirtyProspectRows',
+      contextLabel: 'prospect cleanup',
       lockWaitMs: INGEST_LOCK_WAIT_MS,
       throwOnLocked: true,
+      flush: false,
       lockedLogMessage:
         'cleanupDirtyProspectRows blocked: OUTREACH_SEND_LEASE is currently held by an active send run.',
       lockedErrorMessage:
         'Could not acquire OUTREACH_SEND_LEASE for prospect cleanup; an outreach send batch is active, retry shortly',
     },
-    () => {
-      const lock = LockService.getScriptLock();
-      if (!lock || !lock.tryLock(INGEST_LOCK_WAIT_MS)) {
-        const lockErr = new Error(
-          'Could not acquire script lock for prospect cleanup after waiting ' +
-            INGEST_LOCK_WAIT_MS +
-            'ms; retry shortly'
-        );
-        lockErr.code = 'locked';
-        throw lockErr;
-      }
-      try {
-        return execute();
-      } finally {
-        lock.releaseLock();
-      }
-    }
+    execute
   );
 }
 
