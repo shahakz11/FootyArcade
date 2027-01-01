@@ -9,6 +9,7 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ALL_12_MODES = (
     "anyone_but",
     "club_connect",
+    "footy_grid",
     "linem_up",
     "more_or_less",
     "passport_fc",
@@ -21,7 +22,7 @@ ALL_12_MODES = (
     "transfer_destination",
 )
 
-HINT_AND_GIVE_UP_EXCLUDED_MODES = ("more_or_less",)
+HINT_AND_GIVE_UP_EXCLUDED_MODES = ("footy_grid", "more_or_less")
 
 SKIP_TRACKED_MODES = (
     "passport_fc",
@@ -540,6 +541,12 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                         track_target_content,
                         f"{track_target_path} missing checkAlreadyPlayed",
                     )
+                elif mode == "footy_grid":
+                    self.assertIn(
+                        "persistence.hydrate",
+                        track_target_content,
+                        f"{track_target_path} missing persistence.hydrate",
+                    )
                 else:
                     self.assertIn(
                         "persistence.hydrate()",
@@ -593,7 +600,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         with open(os.path.join(REPO_ROOT, "games.json"), encoding="utf-8") as f:
             games = json.load(f)
 
-        self.assertEqual(len(games), 12, f"Expected 12 games in games.json, found {len(games)}")
+        self.assertEqual(len(games), 13, f"Expected 13 games in games.json, found {len(games)}")
 
         checked = 0
         for g in games:
@@ -659,7 +666,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                     self._assert_track_calls_contract(track_target_path, track_target_content)
                     checked += 1
 
-        self.assertEqual(checked, 24)
+        self.assertEqual(checked, 26)
 
     def test_puzzle_id_injection_and_template_definitions(self):
         """Verify fetch_daily.py compiles PUZZLE_ID and game engines define puzzleId / PUZZLE_ID."""

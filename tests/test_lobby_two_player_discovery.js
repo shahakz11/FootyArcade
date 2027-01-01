@@ -17,6 +17,7 @@ const ROOT = path.resolve(__dirname, '..');
 const EXPECTED_PNP_IDS = [
   'anyone_but',
   'club_connect',
+  'footy_grid',
   'linem_up',
   'more_or_less',
   'passport_fc',
@@ -307,7 +308,7 @@ function runTests() {
     lobby.loadGames({ lang });
 
     const cards = grid.children.filter((c) => c.getAttribute('data-game-id'));
-    assert.strictEqual(cards.length, 12, `${lang}: should render 12 game cards`);
+    assert.strictEqual(cards.length, 13, `${lang}: should render 13 game cards`);
 
     // Exactly 10 cards carry 2P badge, and completed + NEW cards keep their existing badges
     const badgedIds = cards
@@ -353,10 +354,10 @@ function runTests() {
     // Click 2-Player filter pill
     filterEl.dispatchClick(twoPlayerBtn);
     const visible2p = cards.filter((c) => !c.hidden);
-    assert.strictEqual(visible2p.length, 12, `${lang}: 2-Player filter must show exactly 12 cards`);
+    assert.strictEqual(visible2p.length, 13, `${lang}: 2-Player filter must show exactly 13 cards`);
     assert.strictEqual(
       filterEl._faFilterNodes.countEl.textContent,
-      lang === 'es' ? 'Mostrando 12 de 12' : 'Showing 12 of 12'
+      lang === 'es' ? 'Mostrando 13 de 13' : 'Showing 13 of 13'
     );
     visible2p.forEach((c) => {
       assert.ok(
@@ -369,23 +370,23 @@ function runTests() {
       );
     });
 
-    // Compose with "Unplayed only" toggle (top_transfers is completed -> 11 visible)
+    // Compose with "Unplayed only" toggle (top_transfers is completed -> 12 visible)
     filterEl.dispatchClick(filterEl._faFilterNodes.toggleBtn);
     const visible2pUnplayed = cards.filter((c) => !c.hidden);
     assert.strictEqual(
       visible2pUnplayed.length,
-      11,
-      `${lang}: 2-Player + Unplayed only must hide completed top_transfers (11 visible)`
+      12,
+      `${lang}: 2-Player + Unplayed only must hide completed top_transfers (12 visible)`
     );
     assert.strictEqual(
       filterEl._faFilterNodes.countEl.textContent,
-      lang === 'es' ? 'Mostrando 11 de 12' : 'Showing 11 of 12'
+      lang === 'es' ? 'Mostrando 12 de 13' : 'Showing 12 of 13'
     );
 
     // Toggle Unplayed off and switch back to All -> solo hrefs and solo CTA restored
     filterEl.dispatchClick(filterEl._faFilterNodes.toggleBtn);
     filterEl.dispatchClick(filterEl._faFilterNodes.chipsByCat.all);
-    assert.strictEqual(cards.filter((c) => !c.hidden).length, 12);
+    assert.strictEqual(cards.filter((c) => !c.hidden).length, 13);
     cards.forEach((c) => {
       assert.ok(
         !c.href.includes('mode=pass-and-play'),

@@ -106,6 +106,10 @@ UNSUPPORTED_AUTO_REPLY_MODES: dict[str, str] = {
         "Procedural binary higher/lower comparison mode without a static daily "
         "player or club answer pool."
     ),
+    "footy_grid": (
+        "Multi-cell 3x3 intersection grid mode without a single canonical daily "
+        "player or club answer pool for short-form video auto-replies."
+    ),
 }
 
 
