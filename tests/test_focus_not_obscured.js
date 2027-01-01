@@ -267,6 +267,8 @@ function createHarness({ withHeader = true, withFooter = true, withMain = true }
     },
   };
   const windowListeners = {};
+  const docListeners = {};
+  const scrollCalls = [];
 
   global.document = {
     readyState: 'complete',
@@ -280,7 +282,14 @@ function createHarness({ withHeader = true, withFooter = true, withMain = true }
     getElementById: (id) => byId.get(id) || null,
     querySelector: (sel) => body.querySelector(sel),
     querySelectorAll: (sel) => body.querySelectorAll(sel),
-    addEventListener: () => {},
+    addEventListener: (evt, fn) => {
+      if (!docListeners[evt]) docListeners[evt] = [];
+      docListeners[evt].push(fn);
+    },
+    removeEventListener: (evt, fn) => {
+      if (!docListeners[evt]) return;
+      docListeners[evt] = docListeners[evt].filter((f) => f !== fn);
+    },
   };
   global.window = {
     innerHeight: 844,
@@ -289,6 +298,10 @@ function createHarness({ withHeader = true, withFooter = true, withMain = true }
       hostname: 'localhost',
       href: 'http://localhost/index.html',
       search: '',
+    },
+    scrollBy: (arg1, arg2) => {
+      if (typeof arg1 === 'object' && arg1 !== null) scrollCalls.push(arg1.top);
+      else scrollCalls.push(arg2);
     },
     addEventListener: (evt, fn) => {
       if (!windowListeners[evt]) windowListeners[evt] = [];
@@ -318,6 +331,9 @@ function createHarness({ withHeader = true, withFooter = true, withMain = true }
     doc: global.document,
     rootCssVars,
     windowListeners,
+    docListeners,
+    scrollCalls,
+    makeEl,
   };
 }
 
@@ -441,6 +457,72 @@ function createHarness({ withHeader = true, withFooter = true, withMain = true }
   const fbBtn = h.doc.getElementById('fa-feedback-btn');
   assert(h.main.contains(fbBtn), 'Without <footer>, feedback button falls back to <main>');
   console.log('✓ Test 4 passed: Graceful fallbacks when <header> or <footer> is absent');
+}
+
+// Test 5: Zero initial scroll jump on mount; focusin on overlapped #guess-input / #submit-btn scrolls clear
+{
+  const h = createHarness();
+  assert.strictEqual(
+    h.scrollCalls.length,
+    0,
+    'Initial consent banner mount must not call window.scrollBy'
+  );
+  const banner = h.doc.getElementById('fa-cookie-consent-banner');
+  banner.offsetHeight = 164;
+  banner.getBoundingClientRect = () => ({
+    top: 680,
+    bottom: 844,
+    left: 0,
+    right: 390,
+    height: 164,
+  });
+
+  const guessInput = h.makeEl('input', 'guess-input');
+  guessInput.getBoundingClientRect = () => ({
+    top: 660,
+    bottom: 710,
+    left: 20,
+    right: 260,
+    height: 50,
+  });
+  h.main.appendChild(guessInput);
+
+  guessInput.focus();
+  (h.docListeners.focusin || []).forEach((fn) => fn({ target: guessInput }));
+  assert.deepStrictEqual(
+    h.scrollCalls,
+    [42],
+    'Focusing overlapped #guess-input must scroll clear by ceil(710 - 680 + 12) = 42px'
+  );
+
+  const submitBtn = h.makeEl('button', 'submit-btn');
+  submitBtn.getBoundingClientRect = () => ({
+    top: 670,
+    bottom: 720,
+    left: 270,
+    right: 370,
+    height: 50,
+  });
+  h.main.appendChild(submitBtn);
+  h.scrollCalls.length = 0;
+  submitBtn.focus();
+  (h.docListeners.focusin || []).forEach((fn) => fn({ target: submitBtn }));
+  assert.deepStrictEqual(
+    h.scrollCalls,
+    [52],
+    'Focusing overlapped #submit-btn must scroll clear by ceil(720 - 680 + 12) = 52px'
+  );
+
+  // Dismissing banner cleans up focusin listener
+  h.doc.getElementById('fa-consent-accept').click();
+  assert.strictEqual(
+    (h.docListeners.focusin || []).length,
+    0,
+    'Dismissing consent banner must remove document focusin listener'
+  );
+  console.log(
+    '✓ Test 5 passed: Zero initial scroll jump on mount and focusin clearance on #guess-input / #submit-btn'
+  );
 }
 
 console.log('ALL FOCUS NOT OBSCURED TESTS PASSED!');
