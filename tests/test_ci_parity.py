@@ -4434,84 +4434,77 @@ jobs:
             "auto-update-prs.yml must define a configurable MAX_UPDATES_PER_RUN batch cap",
         )
         self.assertIn(
-            "listWorkflowRunsForRepo",
+            "PR_AUTO_UPDATE_TOKEN",
             workflow_text,
-            "auto-update-prs.yml must check active workflow runs via actions.listWorkflowRunsForRepo on push",
-        )
-        self.assertIn(
-            "auto_merge_enabled",
-            workflow_text,
-            "auto-update-prs.yml must preserve single-PR pull_request auto_merge_enabled trigger",
-        )
-        self.assertIn(
-            "labeled",
-            workflow_text,
-            "auto-update-prs.yml must preserve single-PR pull_request labeled trigger",
+            "auto-update-prs.yml must still require PR_AUTO_UPDATE_TOKEN for manual branch updates",
         )
 
-    def test_auto_update_prs_workflow_recovery_triggers_and_prioritization(self):
+    def test_auto_update_prs_workflow_manual_dispatch_and_ruleset_alignment(self):
         auto_update_path = WORKFLOWS_DIR / "auto-update-prs.yml"
         workflow_text = auto_update_path.read_text(encoding="utf-8")
 
-        # Recovery triggers: workflow_run (CI + Deploy only, never self-triggering) and 30-min schedule
+        ruleset_spec = load_ruleset_spec(MAIN_RULESET_PATH)
+        strict_policy = ruleset_spec["rules"][0]["parameters"][
+            "strict_required_status_checks_policy"
+        ]
+
         on_start = workflow_text.index("\non:\n")
         jobs_start = workflow_text.index("\njobs:\n")
         top_level_block = workflow_text[on_start:jobs_start]
+        permissions_start = top_level_block.index("\npermissions:")
+        on_block = top_level_block[:permissions_start]
 
         self.assertIn(
-            "workflow_run:",
-            top_level_block,
-            "auto-update-prs.yml must define a workflow_run recovery trigger",
+            "workflow_dispatch:",
+            on_block,
+            "auto-update-prs.yml must retain manual workflow_dispatch trigger",
         )
         self.assertIn(
-            "CI — Tests & Builds",
-            top_level_block,
-            "auto-update-prs.yml workflow_run must trigger on 'CI — Tests & Builds'",
-        )
-        self.assertIn(
-            "Deploy Playmaker to Firebase Hosting",
-            top_level_block,
-            "auto-update-prs.yml workflow_run must trigger on 'Deploy Playmaker to Firebase Hosting'",
-        )
-        self.assertNotIn(
-            "Auto-Update Open PRs",
-            top_level_block,
-            "auto-update-prs.yml must not self-trigger on its own workflow_run completions",
-        )
-        self.assertIn(
-            "completed",
-            top_level_block,
-            "auto-update-prs.yml workflow_run must listen on completed runs",
-        )
-        self.assertIn(
-            "schedule:",
-            top_level_block,
-            "auto-update-prs.yml must define a schedule fallback trigger",
-        )
-        self.assertIn(
-            "*/30 * * * *",
-            top_level_block,
-            "auto-update-prs.yml schedule trigger must run every 30 minutes (*/30 * * * *)",
-        )
-        self.assertIn(
-            "cancel-in-progress: ${{ github.event_name == 'pull_request' }}",
-            top_level_block,
-            "auto-update-prs.yml must disable cancel-in-progress for bulk triggers while keeping per-PR concurrency",
+            "max_updates:",
+            on_block,
+            "auto-update-prs.yml workflow_dispatch must expose the max_updates input",
         )
 
-        # Job condition must restrict workflow_run to successful runs
-        self.assertIn(
-            "github.event.workflow_run.conclusion == 'success'",
-            workflow_text,
-            "auto-update-prs.yml must filter workflow_run runs to conclusion == 'success'",
+        automated_triggers = re.findall(
+            r"(?m)^  (push|workflow_run|schedule|pull_request):",
+            on_block,
         )
-
-        # Pool-budget guard must cover push, workflow_run, and schedule (excluding workflow_dispatch and pull_request)
-        self.assertRegex(
-            workflow_text,
-            r"\['push',\s*'workflow_run',\s*'schedule'\]\.includes\(\s*context\.eventName\s*\)",
-            "auto-update-prs.yml must enforce MAX_ACTIVE_WORKFLOW_RUNS on push, workflow_run, and schedule",
-        )
+        if not strict_policy:
+            self.assertEqual(
+                automated_triggers,
+                [],
+                "auto-update-prs.yml must remain manual workflow_dispatch-only while "
+                "strict_required_status_checks_policy is false in "
+                ".github/rulesets/main-branch-protection.json (found automated triggers: "
+                f"{automated_triggers})",
+            )
+            self.assertIn(
+                "group: auto-update-prs-${{ github.ref }}",
+                top_level_block,
+                "auto-update-prs.yml must use simplified ref-scoped concurrency group",
+            )
+            self.assertIn(
+                "cancel-in-progress: false",
+                top_level_block,
+                "auto-update-prs.yml must set cancel-in-progress: false",
+            )
+            self.assertNotIn(
+                "github.event.workflow_run.conclusion",
+                workflow_text,
+                "auto-update-prs.yml must not retain dead workflow_run job conditions",
+            )
+            self.assertNotIn(
+                "github.event.pull_request",
+                workflow_text,
+                "auto-update-prs.yml must not retain dead pull_request job or concurrency expressions",
+            )
+        else:
+            self.assertTrue(
+                bool(automated_triggers),
+                "strict_required_status_checks_policy is true in "
+                ".github/rulesets/main-branch-protection.json; update auto-update-prs.yml "
+                "triggers and this parity test intentionally to stay aligned",
+            )
 
         # Passing-check prioritization across the three required gates via checks.listForRef
         self.assertIn(
@@ -4530,12 +4523,42 @@ jobs:
                 f"auto-update-prs.yml must prioritize PRs passing {required_gate!r}",
             )
 
-        # AGENTS.md documents recovery triggers, prioritization, and local test command
+        # auto-merge-prs.yml uses github.token (not PR_AUTO_UPDATE_TOKEN) with job-scoped write perms
+        auto_merge_path = WORKFLOWS_DIR / "auto-merge-prs.yml"
+        auto_merge_text = auto_merge_path.read_text(encoding="utf-8")
+        self.assertIn(
+            "github-token: ${{ github.token }}",
+            auto_merge_text,
+            "auto-merge-prs.yml must use github.token for enablePullRequestAutoMerge",
+        )
+        self.assertNotIn(
+            "PR_AUTO_UPDATE_TOKEN",
+            auto_merge_text,
+            "auto-merge-prs.yml must not pass PR_AUTO_UPDATE_TOKEN now that auto-update-prs.yml is manual-only",
+        )
+        self.assertIn(
+            "contents: write",
+            auto_merge_text,
+            "auto-merge-prs.yml must preserve job-scoped contents: write permission",
+        )
+        self.assertIn(
+            "pull-requests: write",
+            auto_merge_text,
+            "auto-merge-prs.yml must preserve job-scoped pull-requests: write permission",
+        )
+
+        # AGENTS.md documents non-strict ruleset policy, manual workflow_dispatch, and local tests
         agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+        self.assertNotIn(
+            "strict_required_status_checks_policy: true",
+            agents_text,
+            "AGENTS.md must not contradict main-branch-protection.json with strict_required_status_checks_policy: true",
+        )
         for expected in (
-            "workflow_run",
-            "*/30 * * * *",
+            "strict_required_status_checks_policy: false",
+            "workflow_dispatch",
             "tests/test_auto_update_prs.js",
+            "tests/test_auto_merge_prs.js",
         ):
             self.assertIn(
                 expected,

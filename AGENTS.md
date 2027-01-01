@@ -360,24 +360,27 @@ python3 -c "import glob, yaml; [yaml.safe_load(open(p)) for p in glob.glob('.git
 
 ## PR Auto-Update & Auto-Merge Workflow
 
-Standard merge workflow on `main`: GitHub blocks manual merge while any required aggregator check is pending or failing. Maintainers should enable **GitHub Auto-Merge** on PRs targeting `main` rather than polling shards manually; `.github/workflows/auto-update-prs.yml` keeps the PR branch up to date with `main`, and GitHub merges the PR automatically once `CI Gate (All Tests & Builds)`, `Lint Gate (All Checks)`, and `Deploy PR Verification Gate` all pass.
+Standard merge workflow on `main`: GitHub blocks manual merge while any required aggregator check is pending or failing. `.github/rulesets/main-branch-protection.json` enforces `strict_required_status_checks_policy: false`, so conflict-free PRs targeting `main` do not require branch updates before merge. `.github/workflows/auto-merge-prs.yml` enables native **GitHub Auto-Merge** using `GITHUB_TOKEN` (with job-scoped `contents: write` and `pull-requests: write`), and GitHub merges the PR automatically once `CI Gate (All Tests & Builds)`, `Lint Gate (All Checks)`, and `Deploy PR Verification Gate` all pass.
 
-`.github/workflows/auto-update-prs.yml` runs on every `push` to `main`, on successful `workflow_run` completions of `CI — Tests & Builds` and `Deploy Playmaker to Firebase Hosting` (to recover skipped or deferred updates as soon as runner capacity frees up, without self-triggering on `Auto-Update Open PRs`), on a 30-minute `schedule` fallback (`*/30 * * * *`), when auto-merge is enabled or the `auto-update` label is added on a PR targeting `main`, and via `workflow_dispatch`, to keep open, non-draft, conflict-free PRs targeting `main` up to date (`mergeable_state === 'behind'`). To avoid saturating the 20-runner GitHub Actions pool on merges to `main`:
-- Bulk `push`, `workflow_run`, `schedule`, and `workflow_dispatch` runs cap updates at `MAX_UPDATES_PER_RUN` (default `2`, configurable via `workflow_dispatch` input `max_updates` or repository variable `AUTO_UPDATE_MAX_PRS_PER_RUN`) and use `cancel-in-progress: false` (`${{ github.event_name == 'pull_request' }}`) so recovery events never abort an in-flight branch update.
+`.github/workflows/auto-update-prs.yml` runs on manual `workflow_dispatch` only (automated `push`, `workflow_run`, `schedule`, and `pull_request` triggers are disabled while `strict_required_status_checks_policy` is `false` so PR bursts do not queue no-op runs):
+- Maintainers can invoke **Actions → Auto-Update Open PRs → Run workflow** (`workflow_dispatch`) with an optional `max_updates` input (default `2`, or repository variable `AUTO_UPDATE_MAX_PRS_PER_RUN`) to sync eligible open, non-draft, `behind` PRs targeting `main` using `PR_AUTO_UPDATE_TOKEN` while capping updates at `MAX_UPDATES_PER_RUN` and using `cancel-in-progress: false`.
 - Eligible candidates are prioritized with `auto_merge` PRs ahead of `auto-update` labeled PRs. Among `auto_merge` PRs, those whose three required checks (`CI Gate (All Tests & Builds)`, `Lint Gate (All Checks)`, and `Deploy PR Verification Gate`) have already concluded with `success` via `checks.listForRef` sort ahead of failing or pending PRs, ordered by oldest update first. If `checks.listForRef` returns HTTP 403 or another non-401 error, the workflow emits a warning and falls back cleanly to the `auto_merge` + oldest-updated sort order.
-- On automated bulk triggers (`push`, `workflow_run`, and `schedule`), the workflow checks active `queued` and `in_progress` workflow runs via `actions.listWorkflowRunsForRepo` and skips bulk updates when active runs already meet or exceed the pool budget (`MAX_ACTIVE_WORKFLOW_RUNS`, default `4`, configurable via `AUTO_UPDATE_MAX_ACTIVE_RUNS`).
-- Single-PR `pull_request` triggers (`auto_merge_enabled` and `labeled`) and manual `workflow_dispatch` runs bypass the bulk queue guard so direct maintainer actions still update branches immediately.
+- HTTP 401 errors fail fast, while HTTP 403 errors (including PRs modifying `.github/workflows/*` without `workflow` scope) emit a warning and skip cleanly without aborting remaining PRs.
 
-Validate auto-update workflow behavior locally:
+Validate auto-update, auto-merge, and branch protection parity locally:
 
 ```bash
+actionlint
+npm run check:hygiene
 node tests/test_auto_update_prs.js
+node tests/test_auto_merge_prs.js
 npm run test:js
-python3 scripts/run_unittest.py --fail-on-skip tests/test_ci_parity.py
+python3 scripts/sync_branch_protection.py --validate
+python3 scripts/run_unittest.py --fail-on-skip tests/test_sync_branch_protection.py tests/test_ci_parity.py
 ```
 
 Required GitHub repository settings (personal account, no organization transfer needed):
-1. **Settings → Rules → Rulesets** (versioned specification at `.github/rulesets/main-branch-protection.json`): Enable **Require status checks to pass before merging** and **Require branches to be up to date before merging** (`strict_required_status_checks_policy: true`) targeting `~DEFAULT_BRANCH` with GitHub Actions (`integration_id: 15368`) and no default administrator bypass (`bypass_actors: []`), requiring the three per-workflow aggregator checks:
+1. **Settings → Rules → Rulesets** (versioned specification at `.github/rulesets/main-branch-protection.json`): Enable **Require status checks to pass before merging** with **Require branches to be up to date before merging** disabled (`strict_required_status_checks_policy: false`) targeting `~DEFAULT_BRANCH` with GitHub Actions (`integration_id: 15368`) and no default administrator bypass (`bypass_actors: []`), requiring the three per-workflow aggregator checks:
    - From `.github/workflows/ci.yml` (`ci-gate`): `CI Gate (All Tests & Builds)` — aggregates `python-stdlib-tests`, `js-tests`, `css-build-check`, `video-engine-build`, `python-pipeline-tests`, and `playwright-e2e-shard`.
    - From `.github/workflows/lint.yml` (`lint-gate`): `Lint Gate (All Checks)` — aggregates `python`, `javascript`, `typescript`, and `repo-hygiene` (which runs `python3 scripts/sync_branch_protection.py --validate` on every `pull_request` so broken ruleset or aggregator edits fail before merge).
    - From `.github/workflows/deploy.yml` (`deploy-pr-gate`): `Deploy PR Verification Gate` — aggregates `detect_changes`, `compile_and_stage`, `verify_daily_puzzles`, and `verify_puzzle_integrity` on `pull_request` runs.

@@ -1,23 +1,6 @@
 name: Auto-Update Open PRs
 
 on:
-  push:
-    branches:
-      - main
-  workflow_run:
-    workflows:
-      - 'CI — Tests & Builds'
-      - 'Deploy Playmaker to Firebase Hosting'
-    types:
-      - completed
-  schedule:
-    - cron: '*/30 * * * *'
-  pull_request:
-    branches:
-      - main
-    types:
-      - auto_merge_enabled
-      - labeled
   workflow_dispatch:
     inputs:
       max_updates:
@@ -31,22 +14,14 @@ on:
 permissions: {}
 
 concurrency:
-  group: >-
-    auto-update-prs-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: auto-update-prs-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   update_open_prs:
     name: Update Eligible Open PRs Targeting main
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    if: >-
-      (github.event_name != 'pull_request' && github.event_name != 'workflow_run') ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
-      (github.event_name == 'pull_request' &&
-        github.event.pull_request.head.repo.full_name == github.repository &&
-        (github.event.action == 'auto_merge_enabled' ||
-          (github.event.action == 'labeled' && github.event.label.name == 'auto-update')))
     steps:
       - name: Verify PR_AUTO_UPDATE_TOKEN secret
         env:

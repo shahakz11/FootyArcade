@@ -55,8 +55,9 @@ jobs:
         env:
           MERGE_METHOD: ${{ inputs.merge_method || 'SQUASH' }}
         with:
-          # Prefer PR_AUTO_UPDATE_TOKEN so auto_merge_enabled webhooks trigger auto-update-prs.yml.
-          github-token: ${{ secrets.PR_AUTO_UPDATE_TOKEN || github.token }}
+          # Use the default GITHUB_TOKEN (with job-scoped contents/pull-requests write permissions)
+          # because auto_merge_enabled webhooks no longer need to trigger auto-update-prs.yml.
+          github-token: ${{ github.token }}
           script: |
             const { owner, repo } = context.repo;
             const repoFullName = `${owner}/${repo}`;
@@ -141,7 +142,7 @@ jobs:
                   const status = getError?.status || 'unknown';
                   if (status === 401) {
                     core.setFailed(
-                      `Authentication error (401) fetching PR #${pr.number}. Check PR_AUTO_UPDATE_TOKEN.`
+                      `Authentication error (401) fetching PR #${pr.number}. Check GITHUB_TOKEN permissions.`
                     );
                     return;
                   }
@@ -167,7 +168,7 @@ jobs:
 
                 if (status === 401) {
                   core.setFailed(
-                    `Authentication error (401) enabling auto-merge on PR #${pr.number}. Check PR_AUTO_UPDATE_TOKEN.`
+                    `Authentication error (401) enabling auto-merge on PR #${pr.number}. Check GITHUB_TOKEN permissions.`
                   );
                   return;
                 }
