@@ -12,6 +12,7 @@ import {
   flushPreConsentEvents,
   getActiveGameMetadata,
   replayOfflineTelemetryQueue,
+  syncMixpanelConsent,
   trackEvent,
   withBatchHold,
 } from './analytics.js';
@@ -29,6 +30,7 @@ function updateGtagConsent(status) {
       analytics_storage: status,
     });
   }
+  syncMixpanelConsent(status);
 }
 
 export const FootyConsent = {

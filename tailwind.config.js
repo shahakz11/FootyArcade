@@ -76,7 +76,7 @@ module.exports = {
         headline: ['Barlow Condensed', 'Barlow Condensed Fallback', 'sans-serif'],
         title: ['Barlow Condensed', 'Barlow Condensed Fallback', 'sans-serif'],
         body: ['Plus Jakarta Sans', 'Plus Jakarta Sans Fallback', 'sans-serif'],
-        mono: ['Plus Jakarta Sans', 'Plus Jakarta Sans Fallback', 'ui-monospace', 'monospace'],
+        mono: ['Plus Jakarta Sans', 'Plus Jakarta Sans Fallback', 'system-ui', 'sans-serif'],
       },
     },
   },
