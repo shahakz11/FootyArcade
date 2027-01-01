@@ -2556,7 +2556,7 @@
     "description": "Solve today's 3x3 football grid in 9 guesses using unique players for the lowest rarity score — or battle a friend in Pass & Play Tiki-Taka-Toe.",
     "link": "games/footy_grid.html",
     "icon": "grid_view",
-    "accentHex": "#059669",
+    "accentHex": "#a5b4fc",
     "initialLives": 9,
     "maxBackDays": 7,
     "templateFile": "footy_grid_template.html",

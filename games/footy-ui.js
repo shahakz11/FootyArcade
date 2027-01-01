@@ -3061,7 +3061,7 @@
     {
       id: 'footy_grid',
       icon: 'grid_view',
-      color: '#059669',
+      color: '#a5b4fc',
       defaultName: 'Footy Grid',
       defaultTagline: 'Solve the 3x3 football grid in 9 guesses or duel in Pass & Play',
       launchDate: '2026-12-23',

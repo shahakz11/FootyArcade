@@ -2982,6 +2982,10 @@ ACCENT_HEX_TO_HUE = {
     "#06b6d4": "teal",
     "#f43f5e": "rose",
     "#fb7185": "rose",
+    "#a5b4fc": "indigo",
+    "#818cf8": "indigo",
+    "#6366f1": "indigo",
+    "#4338ca": "indigo",
 }
 
 

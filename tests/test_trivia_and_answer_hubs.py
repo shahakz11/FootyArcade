@@ -776,9 +776,9 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
         )
         self.assertGreaterEqual(len(dated_dirs), 7)
         self.assertLessEqual(len(dated_dirs), build_trivia_and_answers.DATED_ARCHIVE_RETENTION_DAYS)
-        self.assertEqual(len(core_locs), 608)
+        self.assertEqual(len(core_locs), 611)
         self.assertEqual(len(archive_locs), 3 * len(dated_dirs))
-        self.assertEqual(len(locs), 608 + 3 * len(dated_dirs))
+        self.assertEqual(len(locs), 611 + 3 * len(dated_dirs))
         for loc in locs:
             self.assertNotRegex(loc, r"_d[1-7]\.html$")
         for path in ("/trivia/", "/es/trivia/", "/answers/", "/es/respuestas/", "/pt/respostas/"):
@@ -1730,9 +1730,9 @@ class TestFetchDailyHubBuildGuard(unittest.TestCase):
             if m_live:
                 self.assertNotIn(f"DESAFIO #{m_live.group(1)}", pt_html)
 
-        # All 96 PT-BR game pages (12 daily + 84 _d1.._d7) must link to /pt/respostas/
+        # All 104 PT-BR game pages (13 daily + 91 _d1.._d7) must link to /pt/respostas/
         pt_game_pages = sorted((REPO_ROOT / "pt" / "games").glob("*.html"))
-        self.assertEqual(len(pt_game_pages), 96)
+        self.assertEqual(len(pt_game_pages), 104)
         for page_path in pt_game_pages:
             self.assertIn(
                 'href="/pt/respostas/"',
