@@ -529,7 +529,7 @@ async function runTests() {
     const emojiPreview = env.byId.get('modal-emoji-preview');
     const readyBadge = emojiPreview?.querySelector('.fa-png-ready-badge');
     assert.ok(imageBtn, '#modal-image-btn must exist');
-    assert.ok(readyBadge, '.fa-png-ready-badge must exist');
+    assert.strictEqual(readyBadge, null, '.fa-png-ready-badge must not be rendered');
 
     // Open via #modal-image-btn
     imageBtn.onclick({ preventDefault: () => {} });
@@ -549,14 +549,14 @@ async function runTests() {
     assert.strictEqual(closeEvents1[0].reason, 'toggle_btn');
     assert.strictEqual(closeEvents1[0].duration_ms, 450);
 
-    // Open via .fa-png-ready-badge
-    readyBadge.onclick({ preventDefault: () => {}, stopPropagation: () => {} });
+    // Re-open via #modal-image-btn and close via #fa-png-close-btn after 1200ms
+    imageBtn.onclick({ preventDefault: () => {} });
     await new Promise((r) => setImmediate(r));
 
     const openEvents2 = env.webhookEvents.filter((e) => e.eventName === 'png_preview_open');
     assert.strictEqual(openEvents2.length, 2);
-    assert.strictEqual(openEvents2[1].entry_source, 'result_modal_png_ready_badge');
-    assert.strictEqual(receivedPreviewOpts[1].entrySource, 'result_modal_png_ready_badge');
+    assert.strictEqual(openEvents2[1].entry_source, 'result_modal_image_btn');
+    assert.strictEqual(receivedPreviewOpts[1].entrySource, 'result_modal_image_btn');
 
     // Close via #fa-png-close-btn after 1200ms
     env.advanceTime(1200);
@@ -566,14 +566,14 @@ async function runTests() {
 
     const closeEvents2 = env.webhookEvents.filter((e) => e.eventName === 'png_preview_close');
     assert.strictEqual(closeEvents2.length, 2);
-    assert.strictEqual(closeEvents2[1].entry_source, 'result_modal_png_ready_badge');
+    assert.strictEqual(closeEvents2[1].entry_source, 'result_modal_image_btn');
     assert.strictEqual(closeEvents2[1].reason, 'close_btn');
     assert.strictEqual(closeEvents2[1].duration_ms, 1200);
 
     // Verify GA4 forwarding includes entry_source, reason, duration_ms
     const gaClose = env.gtagCalls.filter((c) => c[0] === 'event' && c[1] === 'png_preview_close');
     assert.strictEqual(gaClose.length, 2);
-    assert.strictEqual(gaClose[1][2].entry_source, 'result_modal_png_ready_badge');
+    assert.strictEqual(gaClose[1][2].entry_source, 'result_modal_image_btn');
     assert.strictEqual(gaClose[1][2].reason, 'close_btn');
     assert.strictEqual(gaClose[1][2].duration_ms, 1200);
 
@@ -644,7 +644,6 @@ async function runTests() {
       puzzleNum: 142,
     });
     const imageBtn = env.byId.get('modal-image-btn');
-    const readyBadge = env.byId.get('modal-emoji-preview')?.querySelector('.fa-png-ready-badge');
 
     // 2a. empty_data_url
     env.FootyUI.renderScorecardPreview = async () => ({ dataUrl: '' });
@@ -662,12 +661,12 @@ async function runTests() {
     env.FootyUI.renderScorecardPreview = async () => {
       throw new Error('Canvas tainted');
     };
-    readyBadge.onclick({ preventDefault: () => {}, stopPropagation: () => {} });
+    imageBtn.onclick({ preventDefault: () => {} });
     await new Promise((r) => setImmediate(r));
     errEvents = env.webhookEvents.filter((e) => e.eventName === 'png_preview_error');
     assert.strictEqual(errEvents.length, 2);
     assert.strictEqual(errEvents[1].outcome_reason, 'render_exception');
-    assert.strictEqual(errEvents[1].entry_source, 'result_modal_png_ready_badge');
+    assert.strictEqual(errEvents[1].entry_source, 'result_modal_image_btn');
 
     // Close sheet
     env.byId.get('fa-png-close-btn').onclick({ preventDefault: () => {} });
@@ -712,8 +711,8 @@ async function runTests() {
       },
     });
 
-    const readyBadge = env.byId.get('modal-emoji-preview')?.querySelector('.fa-png-ready-badge');
-    readyBadge.onclick({ preventDefault: () => {}, stopPropagation: () => {} });
+    const imageBtn = env.byId.get('modal-image-btn');
+    imageBtn.onclick({ preventDefault: () => {} });
     await new Promise((r) => setImmediate(r));
     await new Promise((r) => setImmediate(r));
 
@@ -744,11 +743,11 @@ async function runTests() {
     );
     assert.strictEqual(shareEvents[0].method, 'image_download');
     assert.strictEqual(shareEvents[0].share_surface, 'png_preview_save_btn');
-    assert.strictEqual(shareEvents[0].entry_source, 'result_modal_png_ready_badge');
+    assert.strictEqual(shareEvents[0].entry_source, 'result_modal_image_btn');
 
     assert.strictEqual(shareEvents[1].method, 'image_download');
     assert.strictEqual(shareEvents[1].share_surface, 'png_preview_share_btn');
-    assert.strictEqual(shareEvents[1].entry_source, 'result_modal_png_ready_badge');
+    assert.strictEqual(shareEvents[1].entry_source, 'result_modal_image_btn');
     assert.strictEqual(downloads.length, 2);
 
     // Verify direct shareImage() call outside inline preview remains backward compatible

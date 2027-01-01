@@ -1525,10 +1525,15 @@
       nextMonth: 'Next month',
       close: 'Close archive browser',
       retentionNote: (minN, maxN) =>
-        `90-day archive window: #${minN}–#${maxN}. Older puzzles are pruned.`,
+        minN > 1
+          ? `90-day archive window: #${minN}–#${maxN}. Older puzzles are pruned.`
+          : `Available puzzles: #${minN}–#${maxN}.`,
       jumpLabel: 'Jump to #',
       jumpBtn: 'Go',
       jumpError: (minN, maxN) => `Enter a puzzle number between #${minN} and #${maxN}.`,
+      randomBtn: 'Random Unplayed',
+      randomAllPlayed: 'Random Replay',
+      randomAria: 'Play a random unplayed archive puzzle',
       today: 'Today',
       empty: 'No puzzles match this filter.',
       weekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
@@ -1574,10 +1579,15 @@
       nextMonth: 'Mes siguiente',
       close: 'Cerrar archivo',
       retentionNote: (minN, maxN) =>
-        `Archivo de 90 días: #${minN}–#${maxN}. Los puzzles anteriores ya no están disponibles.`,
+        minN > 1
+          ? `Archivo de 90 días: #${minN}–#${maxN}. Los puzzles anteriores ya no están disponibles.`
+          : `Puzzles disponibles: #${minN}–#${maxN}.`,
       jumpLabel: 'Ir al #',
       jumpBtn: 'Ir',
       jumpError: (minN, maxN) => `Introduce un número entre #${minN} y #${maxN}.`,
+      randomBtn: 'Aleatorio sin jugar',
+      randomAllPlayed: 'Repetir al azar',
+      randomAria: 'Jugar un puzzle del archivo sin jugar al azar',
       today: 'Hoy',
       empty: 'No hay puzzles para este filtro.',
       weekdays: ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'],
@@ -1623,10 +1633,15 @@
       nextMonth: 'Próximo mês',
       close: 'Fechar arquivo',
       retentionNote: (minN, maxN) =>
-        `Arquivo de 90 dias: #${minN}–#${maxN}. Desafios mais antigos foram arquivados.`,
+        minN > 1
+          ? `Arquivo de 90 dias: #${minN}–#${maxN}. Desafios mais antigos foram arquivados.`
+          : `Desafios disponíveis: #${minN}–#${maxN}.`,
       jumpLabel: 'Ir para #',
       jumpBtn: 'Ir',
       jumpError: (minN, maxN) => `Digite um número entre #${minN} e #${maxN}.`,
+      randomBtn: 'Aleatório não jogado',
+      randomAllPlayed: 'Repetir aleatório',
+      randomAria: 'Jogar um desafio do arquivo ainda não jogado',
       today: 'Hoje',
       empty: 'Nenhum desafio corresponde a este filtro.',
       weekdays: ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'],
@@ -1691,7 +1706,7 @@ html[data-theme="dark"] .fa-ab-hdr{border-color:rgba(255,255,255,.1)}
 .fa-ab-sub{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--fa-positive-text,#065f46);letter-spacing:.04em}
 .fa-ab-close{display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:40px;border-radius:10px;border:1px solid #E2E8F0;background:#F8FAFC;color:#0F172A;cursor:pointer;flex-shrink:0}
 .fa-ab-close:hover{background:#F1F5F9}
-.fa-ab-close:focus-visible,.fa-ab-select:focus-visible,.fa-ab-pill:focus-visible,.fa-ab-mbtn:focus-visible,.fa-ab-cell:focus-visible,.fa-ab-row:focus-visible,.fa-ab-jinput:focus-visible,.fa-ab-jbtn:focus-visible{outline:2px solid rgb(var(--fa-accent-rgb,4,120,87));outline-offset:2px;box-shadow:0 0 0 2px var(--fa-focus-ring-inner,#ffffff)}
+.fa-ab-close:focus-visible,.fa-ab-select:focus-visible,.fa-ab-pill:focus-visible,.fa-ab-mbtn:focus-visible,.fa-ab-cell:focus-visible,.fa-ab-row:focus-visible,.fa-ab-jinput:focus-visible,.fa-ab-jbtn:focus-visible,.fa-ab-rbtn:focus-visible{outline:2px solid rgb(var(--fa-accent-rgb,4,120,87));outline-offset:2px;box-shadow:0 0 0 2px var(--fa-focus-ring-inner,#ffffff)}
 html[data-theme="dark"] .fa-ab-close{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.12);color:#F8FAFC}
 .fa-ab-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 18px;background:#F8FAFC;border-bottom:1px solid #E2E8F0}
 html[data-theme="dark"] .fa-ab-controls{background:#0F172A;border-color:rgba(255,255,255,.1)}
@@ -1777,6 +1792,12 @@ html[data-theme="dark"] .fa-ab-jlabel{color:#CBD5E1}
 html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,255,255,.18);color:#F8FAFC}
 .fa-ab-jbtn{min-height:38px;padding:0 14px;border:0;border-radius:8px;background:var(--fa-cta-start,#047857);color:var(--fa-cta-text,#ffffff);font-size:13px;font-weight:700;cursor:pointer}
 .fa-ab-jbtn:hover{background:var(--fa-cta-end,#065f46)}
+.fa-ab-rbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:0 12px;border-radius:8px;border:1px solid rgba(var(--fa-accent-rgb,4,120,87),.35);background:rgba(var(--fa-accent-rgb,4,120,87),.1);color:var(--fa-positive-text,#065f46);font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0}
+.fa-ab-rbtn:hover{background:rgba(var(--fa-accent-rgb,4,120,87),.18);border-color:rgb(var(--fa-accent-rgb,4,120,87))}
+.fa-ab-rbtn:disabled{opacity:.45;cursor:not-allowed}
+html[data-theme="dark"] .fa-ab-rbtn{background:rgba(var(--fa-accent-rgb,52,211,153),.16);border-color:rgba(var(--fa-accent-rgb,52,211,153),.4);color:#A7F3D0}
+html[data-theme="dark"] .fa-ab-rbtn:hover{background:rgba(var(--fa-accent-rgb,52,211,153),.26);border-color:rgb(var(--fa-accent-rgb,52,211,153))}
+html[data-contrast="high"] .fa-ab-rbtn{background:var(--fa-badge-solved-bg,#fff7ed);border-color:var(--fa-positive-text,#8c2d0b);color:var(--fa-positive-text,#8c2d0b)}
 .fa-ab-jerr{width:100%;font-size:11px;font-weight:600;color:var(--fa-error-text,#991b1b);margin:0}
 .fa-ab-jerr[hidden]{display:none}
 @media (max-width:480px){.fa-ab-hdr,.fa-ab-controls,.fa-ab-body,.fa-ab-ftr{padding-left:12px;padding-right:12px}.fa-ab-cell{min-height:44px}.fa-ab-title{font-size:22px}}
@@ -1868,9 +1889,11 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
         _readNavTargetStatus(modeId, { puzzleNum: n, isArchive: !isToday, isToday }, storage) ||
         'unplayed';
       map[n] = status;
-      if (status === 'won' || status === 'partial' || status === 'loss') completed += 1;
+      if (!isToday && (status === 'won' || status === 'partial' || status === 'loss')) {
+        completed += 1;
+      }
     }
-    return { statuses: map, completed, retainedTotal: Math.max(1, todayNum - minArchiveNum + 1) };
+    return { statuses: map, completed, retainedTotal: Math.max(0, todayNum - minArchiveNum) };
   }
 
   function _buildArchivePuzzleUrl(modeId, puzzleNum, todayNum, lang) {
@@ -1906,9 +1929,13 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
   function _getFocusable(root) {
     if (!root || typeof root.querySelectorAll !== 'function') return [];
     const sel =
-      'a[href]:not([tabindex="-1"]),button:not([disabled]):not([tabindex="-1"]),input:not([disabled]):not([tabindex="-1"]),select:not([disabled]):not([tabindex="-1"]),[tabindex]:not([tabindex="-1"])';
+      'a[href]:not([tabindex="-1"]):not([aria-disabled="true"]),button:not([disabled]):not([tabindex="-1"]):not([aria-disabled="true"]),input:not([disabled]):not([tabindex="-1"]):not([aria-disabled="true"]),select:not([disabled]):not([tabindex="-1"]):not([aria-disabled="true"]),[tabindex]:not([tabindex="-1"]):not([aria-disabled="true"])';
     return Array.from(root.querySelectorAll(sel)).filter(
-      (el) => !el.disabled && !el.hidden && el.getAttribute?.('tabindex') !== '-1'
+      (el) =>
+        !el.disabled &&
+        !el.hidden &&
+        el.getAttribute?.('tabindex') !== '-1' &&
+        el.getAttribute?.('aria-disabled') !== 'true'
     );
   }
 
@@ -1938,14 +1965,15 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
     }
   }
 
-  function _navigateToArchivePuzzle(modeId, puzzleNum, todayNum, lang) {
+  function _navigateToArchivePuzzle(modeId, puzzleNum, todayNum, lang, source, surface) {
+    const navSurface = surface || 'archive_browser';
     const href = _buildArchivePuzzleUrl(modeId, puzzleNum, todayNum, lang);
     const ui = typeof window !== 'undefined' ? window.FootyUI : null;
     if (puzzleNum === todayNum) {
       ui?.trackEvent?.('daily_return_click', {
         game_id: modeId,
         locale: lang,
-        extraDetails: 'surface: archive_browser',
+        extraDetails: `surface: ${navSurface}`,
       });
     } else {
       ui?.trackEvent?.('archive_replay_click', {
@@ -1953,7 +1981,8 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
         days_ago: Math.max(1, todayNum - puzzleNum),
         puzzle_num: puzzleNum,
         locale: lang,
-        extraDetails: 'surface: archive_browser',
+        entry_source: source || 'direct',
+        extraDetails: `surface: ${navSurface}`,
       });
     }
     closeArchiveBrowser();
@@ -1961,6 +1990,30 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
       window.location.href = href;
     }
     return href;
+  }
+
+  function _getRandomArchiveCandidates(data) {
+    const pastUnplayed = [];
+    const pastAll = [];
+    for (let n = data.minArchiveNum; n <= data.todayNum; n++) {
+      const st = data.statuses[n] || 'unplayed';
+      const isUnplayed = st === 'unplayed' || st === 'in_progress';
+      if (n < data.todayNum) {
+        pastAll.push(n);
+        if (isUnplayed) pastUnplayed.push(n);
+      }
+    }
+    if (pastUnplayed.length > 0) {
+      return { candidates: pastUnplayed, allPlayed: false };
+    }
+    const todaySt = data.statuses[data.todayNum] || 'unplayed';
+    if (todaySt === 'unplayed' || todaySt === 'in_progress') {
+      return { candidates: [data.todayNum], allPlayed: false };
+    }
+    return {
+      candidates: pastAll.length > 0 ? pastAll : [data.todayNum],
+      allPlayed: true,
+    };
   }
 
   function openArchiveBrowser(gameId, opts = {}) {
@@ -2000,6 +2053,7 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
       dialog,
       triggerEl,
       lang,
+      source: opts.source || 'direct',
       modeId: initialId,
       filter: opts.filter || 'all',
       view: opts.view === 'list' ? 'list' : 'calendar',
@@ -2118,6 +2172,9 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
 
     const buildShellMarkup = (data, bodyMarkup) => {
       const modeName = _getModeDisplayName(data.modeObj.id, lang);
+      const { allPlayed } = _getRandomArchiveCandidates(data);
+      const randomLabel = allPlayed ? copy.randomAllPlayed : copy.randomBtn;
+      const randomAria = allPlayed ? copy.randomAllPlayed : copy.randomAria;
       const modeOptionsHtml = modes
         .map(
           (m) =>
@@ -2153,6 +2210,10 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
             <input id="fa-ab-jump-input" class="fa-ab-jinput" type="number" inputmode="numeric" min="${data.minArchiveNum}" max="${data.todayNum}" placeholder="${data.minArchiveNum}–${data.todayNum}" />
             <button type="submit" class="fa-ab-jbtn">${copy.jumpBtn}</button>
           </div>
+          <button type="button" class="fa-ab-rbtn" data-ab-random="true" data-ab-random-mode="${allPlayed ? 'replay' : 'unplayed'}" aria-label="${randomAria}">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22"/><path d="m18 2 4 4-4 4"/><path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"/><path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"/><path d="m18 14 4 4-4 4"/></svg>
+            <span data-ab-random-label="true">${randomLabel}</span>
+          </button>
           <p class="fa-ab-jerr" data-ab-jump-error="true" role="alert"${state.jumpError ? '' : ' hidden'}>${state.jumpError || ''}</p>
         </form>
       `;
@@ -2181,7 +2242,7 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
             dialog.querySelector?.('#fa-ab-jump-input')?.focus?.();
             return;
           }
-          _navigateToArchivePuzzle(data.modeObj.id, val, data.todayNum, lang);
+          _navigateToArchivePuzzle(data.modeObj.id, val, data.todayNum, lang, state.source);
         });
       }
     };
@@ -2243,6 +2304,16 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
         jumpErrEl.textContent = state.jumpError || '';
         jumpErrEl.hidden = !state.jumpError;
       }
+      const randomBtnEl = dialog.querySelector?.('[data-ab-random]');
+      if (randomBtnEl) {
+        const { allPlayed } = _getRandomArchiveCandidates(data);
+        const randomLabel = allPlayed ? copy.randomAllPlayed : copy.randomBtn;
+        const randomAria = allPlayed ? copy.randomAllPlayed : copy.randomAria;
+        randomBtnEl.setAttribute?.('data-ab-random-mode', allPlayed ? 'replay' : 'unplayed');
+        randomBtnEl.setAttribute?.('aria-label', randomAria);
+        const randomLabelEl = randomBtnEl.querySelector?.('[data-ab-random-label]');
+        if (randomLabelEl) randomLabelEl.textContent = randomLabel;
+      }
 
       bodyEl.innerHTML = bodyMarkup;
 
@@ -2289,18 +2360,60 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
         renderBody();
         return;
       }
+      const randomBtn = target?.closest?.('[data-ab-random]');
+      if (randomBtn && !randomBtn.disabled) {
+        ev?.preventDefault?.();
+        const data = getModeData();
+        const { candidates } = _getRandomArchiveCandidates(data);
+        if (candidates.length > 0) {
+          const picked = candidates[Math.floor(Math.random() * candidates.length)];
+          _navigateToArchivePuzzle(
+            data.modeObj.id,
+            picked,
+            data.todayNum,
+            lang,
+            state.source,
+            'archive_browser_random'
+          );
+        }
+        return;
+      }
       const puzzleLink = target?.closest?.('a[data-ab-pnum]');
-      if (puzzleLink && !ev.metaKey && !ev.ctrlKey && !ev.shiftKey && !ev.altKey) {
-        if (puzzleLink.getAttribute?.('aria-disabled') === 'true') {
+      if (puzzleLink) {
+        if (
+          puzzleLink.getAttribute?.('aria-disabled') === 'true' ||
+          puzzleLink.classList?.contains?.('fa-ab-cell--dim')
+        ) {
           ev?.preventDefault?.();
           return;
         }
-        const pNum = parseInt(puzzleLink.getAttribute('data-ab-pnum'), 10);
-        const data = getModeData();
-        if (Number.isFinite(pNum) && pNum >= data.minArchiveNum && pNum <= data.todayNum) {
-          ev?.preventDefault?.();
-          _navigateToArchivePuzzle(data.modeObj.id, pNum, data.todayNum, lang);
+        if (!ev.metaKey && !ev.ctrlKey && !ev.shiftKey && !ev.altKey) {
+          const pNum = parseInt(puzzleLink.getAttribute('data-ab-pnum'), 10);
+          const data = getModeData();
+          if (Number.isFinite(pNum) && pNum >= data.minArchiveNum && pNum <= data.todayNum) {
+            ev?.preventDefault?.();
+            _navigateToArchivePuzzle(data.modeObj.id, pNum, data.todayNum, lang, state.source);
+          }
         }
+      }
+    });
+
+    const isDimmedPuzzleLink = (target) => {
+      const puzzleLink = target?.closest?.('a[data-ab-pnum]');
+      return Boolean(
+        puzzleLink &&
+        (puzzleLink.getAttribute?.('aria-disabled') === 'true' ||
+          puzzleLink.classList?.contains?.('fa-ab-cell--dim'))
+      );
+    };
+
+    dialog.addEventListener?.('keydown', (ev) => {
+      if (
+        (ev?.key === 'Enter' || ev?.key === ' ' || ev?.key === 'Spacebar') &&
+        isDimmedPuzzleLink(ev?.target)
+      ) {
+        ev?.preventDefault?.();
+        ev?.stopPropagation?.();
       }
     });
 
@@ -2319,6 +2432,14 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
       if (state.onKeydown) return;
       state.onKeydown = (ev) => {
         if (!archiveState || archiveState !== state) return;
+        if (
+          (ev?.key === 'Enter' || ev?.key === ' ' || ev?.key === 'Spacebar') &&
+          isDimmedPuzzleLink(ev?.target)
+        ) {
+          ev.preventDefault?.();
+          ev.stopPropagation?.();
+          return;
+        }
         if (ev?.key === 'Escape') {
           ev.preventDefault?.();
           ev.stopPropagation?.();
@@ -2401,7 +2522,7 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
     if (typeof window !== 'undefined') {
       window.FootyUI?.trackEvent?.('archive_browser_open', {
         game_id: state.modeId,
-        source: opts.source || 'direct',
+        source: state.source,
         locale: lang,
       });
     }

@@ -62,6 +62,10 @@ for (const relPath of [
     ),
     `${relPath} must set border-width: 2px on .fa-note-toggle in high-contrast mode`
   );
+  assert(
+    /#fa-lives-actions-menu\s*\{[^}]*position\s*:\s*absolute/.test(css),
+    `${relPath} must anchor #fa-lives-actions-menu with position: absolute`
+  );
 }
 
 console.log(
@@ -289,10 +293,30 @@ async function runRuntimeTests() {
   const modUrl = pathToFileURL(path.join(CHUNKS_DIR, HEADER_OVERFLOW_CHUNK));
   const { mountHeaderOverflowMenu, toggleHeaderOverflowMenu } = await import(modUrl.href);
 
+  const i18nEn = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'data', 'i18n', 'en.json'), 'utf8')
+  ).runtime;
+  const i18nEs = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'data', 'i18n', 'es.json'), 'utf8')
+  ).runtime;
+  const i18nPt = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'data', 'i18n', 'pt.json'), 'utf8')
+  ).runtime;
+  assert.strictEqual(i18nEn.ho_match_actions, 'Match actions');
+  assert.strictEqual(i18nEn.ho_match_short, 'Match');
+  assert.strictEqual(i18nEs.ho_match_actions, 'Acciones del partido');
+  assert.strictEqual(i18nEs.ho_match_short, 'Partido');
+  assert.strictEqual(i18nPt.ho_match_actions, 'Ações da partida');
+  assert.strictEqual(i18nPt.ho_match_short, 'Partida');
+
   // ── Test 2: Pre-mounted hidden menu before aria-controls is set ─────────
   const h1 = createDomHarness({ lang: 'en' });
   global.document = h1.doc;
-  global.window = { location: { pathname: '/games/club_connect.html' } };
+  global.FootyI18n = { t: (k) => i18nEn[k] || k };
+  global.window = {
+    location: { pathname: '/games/club_connect.html' },
+    FootyI18n: global.FootyI18n,
+  };
 
   mountHeaderOverflowMenu();
 
@@ -466,11 +490,51 @@ async function runRuntimeTests() {
 
   const actionsBtn = h3.doc.getElementById('fa-lives-actions-btn');
   const actionsMenu = h3.doc.getElementById('fa-lives-actions-menu');
+  const headerMoreBtn3 = h3.doc.getElementById('fa-header-more-btn');
+  const headerOverflowMenu3 = h3.doc.getElementById('fa-header-overflow-menu');
   assert(
     actionsBtn,
     'mountHeaderOverflowMenu must mount #fa-lives-actions-btn inside #fa-lives-bar'
   );
   assert(actionsMenu, 'mountHeaderOverflowMenu must pre-mount #fa-lives-actions-menu');
+  assert.notStrictEqual(
+    actionsBtn.getAttribute('aria-label'),
+    headerMoreBtn3.getAttribute('aria-label'),
+    '#fa-lives-actions-btn must have a distinct aria-label from #fa-header-more-btn'
+  );
+  assert.strictEqual(
+    actionsBtn.getAttribute('aria-label'),
+    'Match actions',
+    '#fa-lives-actions-btn must use Match actions aria-label in EN'
+  );
+  assert(
+    actionsBtn.innerHTML.includes('fa-lives-actions-label') &&
+      actionsBtn.innerHTML.includes('Match'),
+    '#fa-lives-actions-btn must include compact Match pill label'
+  );
+  assert.notStrictEqual(
+    (actionsBtn.innerHTML.match(/d="([^"]+)"/) || [])[1],
+    (headerMoreBtn3.innerHTML.match(/d="([^"]+)"/) || [])[1],
+    '#fa-lives-actions-btn must use a distinct SVG icon path from #fa-header-more-btn'
+  );
+
+  // Header overflow menu must omit Open Challenge when #fa-lives-bar is present
+  headerMoreBtn3.click();
+  const headerMenu3SourceIds = headerOverflowMenu3
+    .querySelectorAll('[role="menuitem"]')
+    .map((el) => el.getAttribute('data-source-id'));
+  assert.strictEqual(
+    headerMenu3SourceIds.includes('fa-open-challenge-btn'),
+    false,
+    '#fa-header-overflow-menu must omit Open Challenge when #fa-lives-bar is present'
+  );
+  headerOverflowMenu3.dispatch('keydown', { key: 'Escape' });
+
+  // Without #fa-lives-bar (e.g. teammates / more_or_less), Open Challenge stays in header overflow menu
+  assert(
+    items.some((el) => el.getAttribute('data-source-id') === 'fa-open-challenge-btn'),
+    '#fa-header-overflow-menu must retain Open Challenge when #fa-lives-bar is absent'
+  );
   assert.strictEqual(
     actionsMenu.parentNode,
     livesBar,
@@ -498,6 +562,13 @@ async function runRuntimeTests() {
     actionItems.length,
     3,
     'Lives actions menu must expose Pass & Play, Open Challenge, and Give Up'
+  );
+  const giveUpMenuItem = actionItems.find(
+    (el) => el.getAttribute('data-source-id') === 'give-up-btn'
+  );
+  assert(
+    giveUpMenuItem && giveUpMenuItem.innerHTML.includes('>flag<'),
+    'Give Up menuitem in #fa-lives-actions-menu must render flag icon fallback even if #give-up-btn has no icon'
   );
   assert.strictEqual(
     h3.doc.activeElement,

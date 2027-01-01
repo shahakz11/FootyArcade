@@ -2520,7 +2520,9 @@ export function FootyModal(cfg, facade) {
           if (pid == null) return null;
           const sid = String(pid).trim();
           if (!/^[1-9]\d*$/.test(sid)) return null;
-          return `https://www.transfermarkt.${getLocale() === 'es' ? 'es' : 'com'}/profil/spieler/${sid}`;
+          const lang = getLocale();
+          const tld = lang === 'es' ? 'es' : lang === 'pt' ? 'com.br' : 'com';
+          return `https://www.transfermarkt.${tld}/profil/spieler/${sid}`;
         };
         const profileUrl = opts.extraPlayerId != null ? _buildUrl(opts.extraPlayerId) : null;
         if (profileUrl) {
@@ -2528,14 +2530,15 @@ export function FootyModal(cfg, facade) {
             el.innerHTML = window.FootyUI.renderPlayerProfileLink(linkName, opts.extraPlayerId);
           } else {
             const safeName = escapeStatsHtml(`${linkName ?? ''}`);
+            const lang = getLocale();
+            const fallbackAria =
+              lang === 'es'
+                ? `Ver perfil de ${linkName ?? ''} en Transfermarkt`
+                : lang === 'pt'
+                  ? `Ver perfil de ${linkName ?? ''} no Transfermarkt`
+                  : `View ${linkName ?? ''} on Transfermarkt`;
             const aria = escapeStatsHtml(
-              _tKey(
-                'player_profile_link_aria',
-                getLocale() === 'es'
-                  ? `Ver perfil de ${linkName ?? ''} en Transfermarkt`
-                  : `View ${linkName ?? ''} on Transfermarkt`,
-                { name: `${linkName ?? ''}` }
-              )
+              _tKey('player_profile_link_aria', fallbackAria, { name: `${linkName ?? ''}` })
             );
             const iconSvg = faIconSvg(
               'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3',
@@ -2856,35 +2859,9 @@ export function FootyModal(cfg, facade) {
         resolvedPuzzleNum > 0
           ? ` ${faIconSvg(ICON_LINK, 13, 'inline-block align-middle opacity-75')}`
           : '';
-      const pngBadgeLabel = _mPick(lang, 'PNG CARD', 'TARJETA PNG', 'CARTÃO PNG');
-      const pngReadyLabel = _mPick(lang, 'READY', 'LISTA', 'PRONTO');
-      const pngOpenAria = uiT(
-        'png_preview_open_aria',
-        _mPick(
-          lang,
-          'PNG Card Ready: Open scorecard preview',
-          'Tarjeta PNG Lista: Abrir vista previa',
-          'Cartão PNG Pronto: Abrir pré-visualização'
-        )
-      );
-      const emojiShareAria = _mPick(
-        lang,
-        'Share emoji result',
-        'Compartir resultado con emojis',
-        'Compartilhar resultado com emojis'
-      );
-      const scoreBadge =
-        opts.score !== undefined && opts.maxScore !== undefined
-          ? `${opts.score}/${opts.maxScore}`
-          : 'PNG';
-      emojiPreviewEl.innerHTML = `<div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-1.5 flex items-center justify-center gap-1"><span>${cardLabel}</span>${linkGlyph}</div><div class="fa-emoji-preview-body"><button type="button" class="fa-emoji-preview-share" aria-label="${escapeStatsHtml(emojiShareAria)}"><span class="whitespace-pre-line font-medium" aria-hidden="true">${emojiGrid}</span></button><button type="button" class="fa-png-ready-badge" aria-label="${escapeStatsHtml(pngOpenAria)}"><span class="fa-png-mini-card" aria-hidden="true"><span class="fa-png-mini-bar"></span><span class="fa-png-mini-score" data-score="${escapeStatsHtml(scoreBadge)}"></span><span class="fa-png-mini-line"></span></span><span class="fa-png-ready-text"><span class="fa-png-ready-title">${escapeStatsHtml(pngBadgeLabel)}</span> <span class="fa-png-ready-sub">${escapeStatsHtml(pngReadyLabel)}</span></span></button></div>`;
+      emojiPreviewEl.innerHTML = `<div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-1.5 flex items-center justify-center gap-1"><span>${cardLabel}</span>${linkGlyph}</div><div class="fa-emoji-preview-body"><span class="fa-emoji-preview-grid whitespace-pre-line font-medium">${emojiGrid}</span></div>`;
       emojiPreviewEl.onclick = null;
       emojiPreviewEl.removeAttribute?.('title');
-      const emojiShareBtn = emojiPreviewEl.querySelector?.('.fa-emoji-preview-share');
-      if (emojiShareBtn) {
-        emojiShareBtn.onclick = () =>
-          window.FootyUI?.share?.({ ...opts, shareSurface: 'result_modal_emoji_preview' });
-      }
     }
 
     // Hide any stale inline PNG preview sheet on modal show
@@ -2894,7 +2871,7 @@ export function FootyModal(cfg, facade) {
     pngPreviewOpenedAt = 0;
     pngPreviewEntrySource = '';
 
-    // Share Action Row: 2x2 grid (SHARE | COPY / WHATSAPP | POST ON X) + full-width IMAGE preview button
+    // Share Action Row: full-width primary SHARE CTA on row 1 + compact 4-button secondary row (COPY | IMAGE | WHATSAPP | X) on row 2
     const shareBtn = $id('modal-share-btn');
     let copyBtn = $id('modal-copy-btn');
     let waBtn = $id('modal-whatsapp-btn');
@@ -2906,10 +2883,7 @@ export function FootyModal(cfg, facade) {
       const shareLabel = uiT('share', 'SHARE').toUpperCase();
       const imageLabel = uiT('img_btn', 'IMAGE').toUpperCase();
       const copyLabel = uiT('copy_btn', 'COPY');
-      const xLabel = uiT(
-        'x_btn',
-        _mPick(lang, 'POST ON X', 'PUBLICAR EN X', 'PUBLICAR NO X')
-      ).toUpperCase();
+      const xLabel = uiT('x_btn', _mPick(lang, 'X', 'X', 'X')).toUpperCase();
       const imageIconPath = 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3';
       const xIconSvg =
         '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>';
@@ -2974,9 +2948,9 @@ export function FootyModal(cfg, facade) {
       xBtn.removeAttribute?.('aria-label');
 
       // Keep DOM / keyboard focus order aligned with 2-row visual grid:
-      // Row 1: SHARE | IMAGE — Row 2: COPY | WHATSAPP | POST ON X
+      // Row 1: SHARE (full-width) — Row 2: COPY | IMAGE | WHATSAPP | X
       if (shareActionRow.appendChild) {
-        [shareBtn, imageBtn, copyBtn, waBtn, xBtn].forEach((btn) => {
+        [shareBtn, copyBtn, imageBtn, waBtn, xBtn].forEach((btn) => {
           if (btn && btn.parentElement === shareActionRow) {
             shareActionRow.appendChild(btn);
           }
@@ -4073,11 +4047,7 @@ export function FootyModal(cfg, facade) {
             ? openOpts.entrySource || ''
             : '';
       const resolvedEntrySource =
-        explicitEntrySource ||
-        (refresh && pngPreviewEntrySource) ||
-        (triggerEl === pngReadyBadgeBtn
-          ? 'result_modal_png_ready_badge'
-          : 'result_modal_image_btn');
+        explicitEntrySource || (refresh && pngPreviewEntrySource) || 'result_modal_image_btn';
       if (!modalCard || typeof document.createElement !== 'function') {
         window.FootyUI?.shareImage?.({
           ...opts,
@@ -4289,14 +4259,6 @@ export function FootyModal(cfg, facade) {
           window.FootyUI?.toast?.(errLabel, 'error');
         });
     };
-
-    const pngReadyBadgeBtn = emojiPreviewEl?.querySelector?.('.fa-png-ready-badge');
-    if (pngReadyBadgeBtn) {
-      pngReadyBadgeBtn.onclick = (e) => {
-        e?.preventDefault?.();
-        openPngPreviewSheet(pngReadyBadgeBtn, 'result_modal_png_ready_badge');
-      };
-    }
 
     runtimeState._preloadShare?.();
     bindShare(waBtn, () =>

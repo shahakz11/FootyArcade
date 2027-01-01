@@ -122,7 +122,7 @@ ES_OUTPUT_DIR = os.path.join("es", "games")
 PT_OUTPUT_DIR = os.path.join("pt", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "225"
+ASSET_VERSION = "226"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1
@@ -4996,6 +4996,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         "play/pass-and-play/": "pt/jogar/passa-e-joga/",
         "play/online-challenge/": "pt/jogar/desafio-online/",
         "play/practice/": "pt/jogar/pratica/",
+        "play/create/": "pt/jogar/criar/",
         "nations/": "pt/selecoes/",
         "nations/brazil/": "pt/selecoes/brasil/",
         "nations/portugal/": "pt/selecoes/portugal/",

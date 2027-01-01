@@ -46,24 +46,24 @@
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
     <!-- Tailwind & Google Fonts -->
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700-italic.woff2?v=225"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700.woff2?v=225"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-400.woff2?v=225"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-700.woff2?v=225"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700-italic.woff2?v=226"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700.woff2?v=226"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-400.woff2?v=226"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-700.woff2?v=226"/>
     
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../games/tailwind.min.css?v=225"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=225"/>
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=226"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=226"/>
     <link rel="modulepreload" href="../games/chunks/chunk-A3YKTVS6.js"/>
     <link rel="modulepreload" href="../games/chunks/chunk-PRRM7QGR.js"/>
     <link rel="modulepreload" href="../games/chunks/chunk-SWTWXFKM.js"/>
-    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=225" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=226" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=225"/>
+        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=226"/>
     </noscript>
-    <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=225" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=226" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=225"/>
+        <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=226"/>
     </noscript>
     <script data-footy-route-prefetch></script>
 
@@ -182,7 +182,7 @@
                     <span id="solved-label" class="text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-on-surface-variant leading-none block">{{t.tpl_solved_9a9e10}}</span>
                     <span id="progress-counter" class="font-headline text-base sm:text-xl text-accent leading-tight">0 / 6</span>
                 </div>
-                <button id="give-up-btn" class="text-xs font-mono uppercase tracking-wider text-on-surface-variant hover:text-error transition-colors px-2.5 sm:px-3 py-1.5 rounded-lg bg-surface-container hover:bg-error/10 border border-white/5 cursor-pointer">{{t.tpl_give_up_749225}}</button>
+                <button id="give-up-btn" class="inline-flex items-center gap-1 text-xs font-mono uppercase tracking-wider text-on-surface-variant hover:text-error transition-colors px-2.5 sm:px-3 py-1.5 rounded-lg bg-surface-container hover:bg-error/10 border border-white/5 cursor-pointer"><span class="material-symbols-outlined text-xs" aria-hidden="true">flag</span> {{t.tpl_give_up_749225}}</button>
                 <button id="pnp-trigger-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-accent/15 border border-accent/35 text-accent hover:bg-accent/25 hover:border-accent/50 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer" {{t.tpl_title_local_2_player_pass_play}}>
                     <span class="material-symbols-outlined text-xs" aria-hidden="true">group</span>{{t.tpl_pass_play}}
                 </button>
@@ -222,9 +222,9 @@
                 <!-- Home Club -->
                 <div class="flex-1 flex flex-col-reverse items-center text-center gap-1.5 sm:flex-row sm:justify-end sm:text-right sm:gap-3 min-w-0">
                     <div class="min-w-0 max-w-full">
-                        <h2 id="home-club-name" class="font-headline text-xs sm:text-xl md:text-2xl text-white tracking-wide fa-wrap-club-name">
+                        <div id="home-club-name" class="font-headline text-xs sm:text-xl md:text-2xl text-white tracking-wide fa-wrap-club-name">
                             REAL MADRID
-                        </h2>
+                        </div>
                         <div class="flex flex-col items-center sm:flex-row sm:justify-end gap-1 mt-1 sm:mt-0.5">
                             <span id="home-formation-badge" class="text-[9px] sm:text-[10px] font-mono text-on-surface-variant bg-surface px-1 py-0.5 rounded border border-white/5 whitespace-nowrap max-w-full">
                                 4-3-3
@@ -249,9 +249,9 @@
                 <div class="flex-1 flex flex-col items-center text-center gap-1.5 sm:flex-row sm:justify-start sm:text-left sm:gap-3 min-w-0">
                     <img loading="eager" id="away-club-crest" src="../assets/badges/atletico_madrid.png" alt="" width="48" height="48" class="w-8 h-8 sm:w-12 sm:h-12 object-contain shrink-0 drop-shadow-md" onerror="if(!this.src.endsWith('mystery_origin.png')) this.src=(/\/(?:es|pt)\//.test(window.location.pathname)?'../../':'../')+'assets/badges/mystery_origin.png';"/>
                     <div class="min-w-0 max-w-full">
-                        <h2 id="away-club-name" class="font-headline text-xs sm:text-xl md:text-2xl text-white tracking-wide fa-wrap-club-name">
+                        <div id="away-club-name" class="font-headline text-xs sm:text-xl md:text-2xl text-white tracking-wide fa-wrap-club-name">
                             ATLÉTICO DE MADRID
-                        </h2>
+                        </div>
                         <div class="flex flex-col items-center sm:flex-row sm:justify-start gap-1 mt-1 sm:mt-0.5">
                             <span id="away-formation-badge" class="text-[9px] sm:text-[10px] font-mono text-on-surface-variant bg-surface px-1 py-0.5 rounded border border-white/5 whitespace-nowrap max-w-full">
                                 4-4-2
@@ -295,9 +295,9 @@
         <section id="game-over-banner" class="bg-surface border border-white/10 rounded-3xl p-4 sm:p-5 shadow-xl hidden">
             <div class="flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
                 <div>
-                    <h3 id="game-over-headline" class="font-headline text-lg sm:text-xl text-white tracking-wide uppercase italic">
+                    <h2 id="game-over-headline" class="font-headline text-lg sm:text-xl text-white tracking-wide uppercase italic">
                         {{t.tpl_match_completed}}
-                    </h3>
+                    </h2>
                     <p class="text-xs text-on-surface-variant font-mono">
                         {{t.tpl_review_all_22_starters}}
                     </p>
@@ -554,12 +554,12 @@
     <!-- /PARTIAL:result_modal -->
 
     <!-- Shared Static Libraries -->
-    <script defer src="../games/footy-i18n.en.min.js?v=225"></script>
-    <script type="module" src="../games/footy-ui.min.js?v=225"></script>
-    <script defer src="../games/footy-permalink.min.js?v=225"></script>
+    <script defer src="../games/footy-i18n.en.min.js?v=226"></script>
+    <script type="module" src="../games/footy-ui.min.js?v=226"></script>
+    <script defer src="../games/footy-permalink.min.js?v=226"></script>
 
     <!-- Micro-interaction Script -->
-    <script defer src="../games/footy-engine-kit.min.js?v=225"></script>
-    <script defer src="../games/engines/linem_up.min.js?v=225"></script>
+    <script defer src="../games/footy-engine-kit.min.js?v=226"></script>
+    <script defer src="../games/engines/linem_up.min.js?v=226"></script>
 </body>
 </html>

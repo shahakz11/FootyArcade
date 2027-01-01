@@ -516,6 +516,12 @@
   const _sc = () => FootyShortcuts;
 
   const _moreLabel = () => _tKey('ho_more', 'More options');
+  const _matchActionsLabel = () => _tKey('ho_match_actions', 'Match actions');
+  const _matchShortLabel = () => _tKey('ho_match_short', 'Match');
+  const _ICON_MATCH_SLIDERS =
+    'M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4';
+  const _GIVE_UP_ICON_FALLBACK =
+    '<span class="material-symbols-outlined text-xs" aria-hidden="true">flag</span>';
   const _btnText = (el, fallback) => {
     if (!el) return fallback;
     const clone = el.cloneNode?.(true);
@@ -599,12 +605,13 @@
       menu.innerHTML = '';
       addAction(_tKey('stats_title', 'Statistics'), $id('stats-btn'));
       addAction(_tKey('settings_title', 'Settings'), $id('fa-settings-btn'));
-      addAction(_tKey('oc_title', 'Open Challenge'), $id('fa-open-challenge-btn'));
       if (!$id('fa-lives-bar')) {
+        addAction(_tKey('oc_title', 'Open Challenge'), $id('fa-open-challenge-btn'));
         const pnpBtn = $id('pnp-trigger-btn');
         if (!isHiddenOrDisabled(pnpBtn)) addAction(_btnText(pnpBtn, 'Pass & Play'), pnpBtn);
         const giveUpBtn = $id('give-up-btn');
-        if (!isHiddenOrDisabled(giveUpBtn)) addAction(_tKey('give_up', 'Give Up'), giveUpBtn);
+        if (!isHiddenOrDisabled(giveUpBtn))
+          addAction(_tKey('give_up', 'Give Up'), giveUpBtn, _GIVE_UP_ICON_FALLBACK);
       }
       addAction(
         _tKey('feedback_report_issue_link', 'Report Issue'),
@@ -772,16 +779,18 @@
     if (!livesBar || $id('fa-lives-actions-btn') || typeof document.createElement !== 'function')
       return;
 
-    const actionsLabel = _moreLabel();
+    const actionsLabel = _matchActionsLabel();
+    const shortLabel = _matchShortLabel();
     const menuId = 'fa-lives-actions-menu';
     const btn = createHeaderIconBtn(
       'fa-lives-actions-btn',
       'fa-lives-actions-btn',
       actionsLabel,
       actionsLabel,
-      'M5 12h.01M12 12h.01M19 12h.01',
+      _ICON_MATCH_SLIDERS,
       () => {}
     );
+    btn.innerHTML = `${faIconSvg(_ICON_MATCH_SLIDERS, 16)}<span class="fa-lives-actions-label" aria-hidden="true">${shortLabel}</span>`;
     _hoAttr(btn, 'aria-haspopup', 'menu');
     _hoAttr(btn, 'aria-expanded', 'false');
 
@@ -809,14 +818,19 @@
       if (restoreFocus) btn.focus?.();
     };
 
-    const addItem = (label, srcEl) => {
+    const addItem = (label, srcEl, iconFallback) => {
       if (isUnavailable(srcEl)) return;
       const item = _hoMk('button', 'fa-overflow-item', 'menuitem');
       item.type = 'button';
       if (srcEl.id) _hoAttr(item, 'data-source-id', srcEl.id);
       const iconSvg = srcEl.querySelector?.('svg');
       const iconMat = !iconSvg ? srcEl.querySelector?.('.material-symbols-outlined') : null;
-      item.innerHTML = `${iconSvg ? iconSvg.outerHTML : iconMat ? iconMat.outerHTML : ''}<span>${label}</span>`;
+      const iconHtml = iconSvg
+        ? iconSvg.outerHTML
+        : iconMat
+          ? iconMat.outerHTML
+          : iconFallback || '';
+      item.innerHTML = `${iconHtml}<span>${label}</span>`;
       item.addEventListener('click', () => {
         close(false);
         srcEl._faEntrySourceOverride = 'mobile_lives_actions_menu';
@@ -837,31 +851,36 @@
         _tKey('oc_title', 'Open Challenge'),
         $id('fa-oc-lobby-btn') || $id('fa-open-challenge-btn')
       );
-      addItem(_tKey('give_up', 'Give Up'), $id('give-up-btn'));
+      addItem(_tKey('give_up', 'Give Up'), $id('give-up-btn'), _GIVE_UP_ICON_FALLBACK);
     };
 
     const positionMenu = () => {
-      if (typeof btn.getBoundingClientRect !== 'function') return;
-      const r = btn.getBoundingClientRect();
-      const vw = typeof window !== 'undefined' ? window.innerWidth || 390 : 390;
-      const topPx = Math.max(8, Math.round(r.bottom + 6));
-      const rightPx = Math.max(8, Math.round(vw - r.right));
-      if (menu.style) {
-        menu.style.top = `${topPx}px`;
-        menu.style.right = `${rightPx}px`;
+      if (!menu.style) return;
+      menu.style.top = '';
+      menu.style.right = '0px';
+      if (typeof menu.getBoundingClientRect !== 'function') return;
+      const mr = menu.getBoundingClientRect();
+      if (mr.width > 0 && mr.left < 8) {
+        menu.style.right = `${Math.round(mr.left - 8)}px`;
       }
     };
 
     const open = () => {
       populate();
       if (!menu.children?.length && !menu.querySelector?.('[role="menuitem"]')) return;
-      positionMenu();
       isOpen = true;
       menu.classList.remove('hidden');
+      positionMenu();
       _hoAttr(btn, 'aria-expanded', 'true');
       menu.querySelector?.('[role="menuitem"]')?.focus?.();
       trackEvent('lives_actions_menu_open', { entry_source: 'lives_actions_btn' });
     };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener?.('resize', () => {
+        if (isOpen) positionMenu();
+      });
+    }
 
     btn.onclick = null;
     btn.addEventListener('click', () => {
@@ -8842,6 +8861,10 @@
       window.removeEventListener?.('resize', ctx._resizeHandler);
       ctx._resizeHandler = null;
     }
+    if (ctx._focusInHandler && typeof document !== 'undefined') {
+      document.removeEventListener?.('focusin', ctx._focusInHandler);
+      ctx._focusInHandler = null;
+    }
   }
 
   function _focusNoScroll(el) {
@@ -8892,7 +8915,15 @@
     banner.style.boxSizing = 'border-box';
   }
 
-  function _ensureGameplayInputClear(ctx, banner) {
+  function _isGameplayInputTarget(el) {
+    if (!el || typeof document === 'undefined') return false;
+    if (el.id === 'guess-input' || el.id === 'submit-btn') return true;
+    const guessPanel = $id('fa-guess-panel');
+    if (guessPanel && (el === guessPanel || guessPanel.contains?.(el))) return true;
+    return Boolean(el.closest?.('#fa-guess-panel'));
+  }
+
+  function _ensureGameplayInputClear(ctx, banner, targetEl) {
     if (
       !banner ||
       banner.hidden ||
@@ -8905,31 +8936,69 @@
     ) {
       return;
     }
+    const target = targetEl || document.activeElement || null;
+    if (!_isGameplayInputTarget(target)) return;
+
     const bannerRect = banner.getBoundingClientRect?.();
     if (!bannerRect || !(bannerRect.height > 0)) return;
     const restingHeight = Math.max(bannerRect.height, banner.offsetHeight || 0);
     const bannerTop = Math.min(bannerRect.top, window.innerHeight - restingHeight);
-    const targets = [$id('guess-input'), $id('submit-btn')].filter(Boolean);
-    if (targets.length === 0) return;
+    const r = target.getBoundingClientRect?.();
+    if (!r || !(r.height > 0) || r.bottom <= 0 || r.top >= window.innerHeight) return;
 
-    let maxBottom = -Infinity;
-    let minTop = Infinity;
-    for (const el of targets) {
-      const r = el.getBoundingClientRect?.();
-      if (!r || !(r.height > 0) || r.bottom <= 0 || r.top >= window.innerHeight) continue;
-      if (r.bottom > maxBottom) maxBottom = r.bottom;
-      if (r.top < minTop) minTop = r.top;
+    const bannerBottom =
+      typeof bannerRect.bottom === 'number' ? bannerRect.bottom : window.innerHeight;
+    if (r.bottom <= bannerTop || r.top >= bannerBottom) return;
+
+    if (
+      typeof bannerRect.left === 'number' &&
+      typeof bannerRect.right === 'number' &&
+      typeof r.left === 'number' &&
+      typeof r.right === 'number' &&
+      (r.right <= bannerRect.left || r.left >= bannerRect.right)
+    ) {
+      return;
     }
-    if (maxBottom <= bannerTop) return;
 
-    const needed = Math.ceil(maxBottom - bannerTop + 12);
-    const maxSafe = Math.max(0, Math.floor(minTop - 76));
+    const needed = Math.ceil(r.bottom - bannerTop + 12);
+    const maxSafe = Math.max(0, Math.floor(r.top - 76));
     const delta = Math.min(needed, maxSafe);
     if (delta <= 0) return;
     try {
       window.scrollBy({ top: delta, left: 0, behavior: 'instant' });
     } catch (_) {
       window.scrollBy(0, delta);
+    }
+  }
+
+  function _bindBannerListeners(ctx) {
+    if (typeof window !== 'undefined') {
+      if (ctx._resizeHandler) window.removeEventListener?.('resize', ctx._resizeHandler);
+      const onResize = () => {
+        const liveBanner = $id(BANNER_ID);
+        if (liveBanner && !liveBanner.hidden && !liveBanner.classList?.contains?.('hidden')) {
+          _syncBannerMetrics(ctx, liveBanner);
+          const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+          if (_isGameplayInputTarget(activeEl)) {
+            _ensureGameplayInputClear(ctx, liveBanner, activeEl);
+          }
+        }
+      };
+      ctx._resizeHandler = onResize;
+      window.addEventListener?.('resize', onResize);
+    }
+    if (typeof document !== 'undefined') {
+      if (ctx._focusInHandler) document.removeEventListener?.('focusin', ctx._focusInHandler);
+      const onFocusIn = (e) => {
+        const target = e?.target || document.activeElement || null;
+        if (!_isGameplayInputTarget(target)) return;
+        const liveBanner = $id(BANNER_ID);
+        if (liveBanner && !liveBanner.hidden && !liveBanner.classList?.contains?.('hidden')) {
+          _ensureGameplayInputClear(ctx, liveBanner, target);
+        }
+      };
+      ctx._focusInHandler = onFocusIn;
+      document.addEventListener?.('focusin', onFocusIn);
     }
   }
 
@@ -9006,7 +9075,7 @@
       existing.style.opacity = '';
       existing.style.transform = '';
       _syncBannerMetrics(ctx, existing);
-      _ensureGameplayInputClear(ctx, existing);
+      _bindBannerListeners(ctx);
       _focusAndScrollBanner(existing, opts);
       return;
     }
@@ -9036,12 +9105,10 @@
     document.body?.appendChild?.(banner);
 
     _syncBannerMetrics(ctx, banner);
-    _ensureGameplayInputClear(ctx, banner);
-    const syncLive = () => {
+    const syncMetrics = () => {
       const liveBanner = $id(BANNER_ID);
       if (liveBanner && !liveBanner.hidden && !liveBanner.classList?.contains?.('hidden')) {
         _syncBannerMetrics(ctx, liveBanner);
-        _ensureGameplayInputClear(ctx, liveBanner);
       }
     };
     banner.addEventListener?.(
@@ -9054,17 +9121,14 @@
           !banner.classList?.contains?.('hidden')
         ) {
           _syncBannerMetrics(ctx, banner);
-          _ensureGameplayInputClear(ctx, banner);
         }
       },
       { once: true }
     );
     if (typeof window !== 'undefined') {
-      window.requestAnimationFrame?.(syncLive);
-      if (ctx._resizeHandler) window.removeEventListener?.('resize', ctx._resizeHandler);
-      ctx._resizeHandler = syncLive;
-      window.addEventListener?.('resize', syncLive);
+      window.requestAnimationFrame?.(syncMetrics);
     }
+    _bindBannerListeners(ctx);
 
     $id('fa-consent-accept')?.addEventListener('click', () => ctx.setConsent('granted'));
     $id('fa-consent-decline')?.addEventListener('click', () => ctx.setConsent('denied'));
@@ -9113,17 +9177,7 @@
     el.style.opacity = '';
     el.style.transform = '';
     _syncBannerMetrics(ctx, el);
-    _ensureGameplayInputClear(ctx, el);
-    if (typeof window !== 'undefined' && !ctx._resizeHandler) {
-      const syncLive = () => {
-        const liveBanner = $id(BANNER_ID);
-        if (liveBanner && !liveBanner.hidden && !liveBanner.classList?.contains?.('hidden')) {
-          _syncBannerMetrics(ctx, liveBanner);
-        }
-      };
-      ctx._resizeHandler = syncLive;
-      window.addEventListener?.('resize', syncLive);
-    }
+    _bindBannerListeners(ctx);
     return true;
   }
 
@@ -12103,12 +12157,25 @@
     const qPuzzle = gp('puzzle') || gp('puzzleNum');
     const qPuzzleId = gp('puzzleId');
     const qGuess = gp('guess');
+    const qCategoryRaw = gp('category');
+    const qCategory =
+      qCategoryRaw.toLowerCase() === 'data' ? 'Player / Transfer Data Error' : qCategoryRaw;
+    const qVarReason = gp('varReason').slice(0, 300);
     const isBackInTime = /^(?:1|true)$/.test(gp('backInTime'));
 
     selectIfValid(gameEl, qGame);
     if (qPuzzle && puzzleEl && /^\d+$/.test(qPuzzle)) puzzleEl.value = qPuzzle;
     if (qGuess && guessEl) guessEl.value = qGuess;
-    selectIfValid(categoryEl, gp('category'));
+    selectIfValid(categoryEl, qCategory);
+    if (qVarReason && messageEl && !String(messageEl.value || '').trim()) {
+      const varPrefix = _fbPick(
+        lang,
+        'VAR rejected my appeal with reason:',
+        'El VAR rechazó mi apelación con el motivo:',
+        'O VAR rejeitou minha apelação com o motivo:'
+      );
+      messageEl.value = `${varPrefix} ${qVarReason}`;
+    }
 
     const archiveBadge = t('feedback_archive_badge', 'Archive');
     const guessLabel = t('feedback_guess_label', 'Guess');
@@ -34856,6 +34923,49 @@
           dismissBtn.textContent = varT('var_close_btn', 'CLOSE');
           dismissBtn.className = 'fa-var-close-btn';
         }
+        if (actionCont) {
+          const existingReportLink = actionCont.querySelector('#var-report-error-link');
+          if (existingReportLink) existingReportLink.remove();
+          const reportEntries = [];
+          if (gameId && gameId !== 'lobby') reportEntries.push(['game', String(gameId)]);
+          const pNumStr = puzzleNum != null ? String(puzzleNum).trim() : '';
+          if (/^\d+$/.test(pNumStr) && Number(pNumStr) > 0) reportEntries.push(['puzzle', pNumStr]);
+          const pIdStr = puzzleId != null ? String(puzzleId).trim() : '';
+          if (pIdStr) reportEntries.push(['puzzleId', pIdStr]);
+          const guessStr = opts.guess != null ? String(opts.guess).trim() : '';
+          if (guessStr) reportEntries.push(['guess', guessStr]);
+          reportEntries.push(['category', 'Player / Transfer Data Error']);
+          if (meta.isBackInTime) reportEntries.push(['backInTime', '1']);
+          const trimmedReason = String(rejectedReason || '')
+            .trim()
+            .slice(0, 300);
+          if (trimmedReason) reportEntries.push(['varReason', trimmedReason]);
+          const queryStr =
+            typeof URLSearchParams === 'function'
+              ? new URLSearchParams(reportEntries).toString()
+              : reportEntries
+                  .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+                  .join('&');
+          const reportLink = $el('a');
+          reportLink.id = 'var-report-error-link';
+          reportLink.className = 'fa-var-report-link';
+          reportLink.setAttribute('href', `${getLocalePrefix()}/report-bug.html?${queryStr}`);
+          reportLink.setAttribute('target', '_blank');
+          reportLink.setAttribute('rel', 'noopener noreferrer');
+          reportLink.innerHTML = faIconSvg(ICON_FLAG, 15, 'shrink-0 fa-var-report-link-ico');
+          const reportLbl = $el('span');
+          reportLbl.textContent = varT('var_report_data_error_btn', 'Report Data Error');
+          reportLink.appendChild(reportLbl);
+          reportLink.addEventListener('click', () => {
+            trackEvent('feedback_open', {
+              entry_source: 'var_rejection_modal',
+              gameId,
+              puzzleNum,
+              puzzleId,
+            });
+          });
+          actionCont.appendChild(reportLink);
+        }
         if (opts.onVarRejected) opts.onVarRejected(result);
         FootyAnnouncer.announce(
           varT('a11y_var_rejected', { reason: rejectedReason }, rejectedReason),
@@ -37347,7 +37457,9 @@
             if (pid == null) return null;
             const sid = String(pid).trim();
             if (!/^[1-9]\d*$/.test(sid)) return null;
-            return `https://www.transfermarkt.${getLocale() === 'es' ? 'es' : 'com'}/profil/spieler/${sid}`;
+            const lang = getLocale();
+            const tld = lang === 'es' ? 'es' : lang === 'pt' ? 'com.br' : 'com';
+            return `https://www.transfermarkt.${tld}/profil/spieler/${sid}`;
           };
           const profileUrl = opts.extraPlayerId != null ? _buildUrl(opts.extraPlayerId) : null;
           if (profileUrl) {
@@ -37355,14 +37467,15 @@
               el.innerHTML = window.FootyUI.renderPlayerProfileLink(linkName, opts.extraPlayerId);
             } else {
               const safeName = escapeStatsHtml(`${linkName ?? ''}`);
+              const lang = getLocale();
+              const fallbackAria =
+                lang === 'es'
+                  ? `Ver perfil de ${linkName ?? ''} en Transfermarkt`
+                  : lang === 'pt'
+                    ? `Ver perfil de ${linkName ?? ''} no Transfermarkt`
+                    : `View ${linkName ?? ''} on Transfermarkt`;
               const aria = escapeStatsHtml(
-                _tKey(
-                  'player_profile_link_aria',
-                  getLocale() === 'es'
-                    ? `Ver perfil de ${linkName ?? ''} en Transfermarkt`
-                    : `View ${linkName ?? ''} on Transfermarkt`,
-                  { name: `${linkName ?? ''}` }
-                )
+                _tKey('player_profile_link_aria', fallbackAria, { name: `${linkName ?? ''}` })
               );
               const iconSvg = faIconSvg(
                 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3',
@@ -37688,35 +37801,9 @@
           resolvedPuzzleNum > 0
             ? ` ${faIconSvg(ICON_LINK, 13, 'inline-block align-middle opacity-75')}`
             : '';
-        const pngBadgeLabel = _mPick(lang, 'PNG CARD', 'TARJETA PNG', 'CARTÃO PNG');
-        const pngReadyLabel = _mPick(lang, 'READY', 'LISTA', 'PRONTO');
-        const pngOpenAria = uiT(
-          'png_preview_open_aria',
-          _mPick(
-            lang,
-            'PNG Card Ready: Open scorecard preview',
-            'Tarjeta PNG Lista: Abrir vista previa',
-            'Cartão PNG Pronto: Abrir pré-visualização'
-          )
-        );
-        const emojiShareAria = _mPick(
-          lang,
-          'Share emoji result',
-          'Compartir resultado con emojis',
-          'Compartilhar resultado com emojis'
-        );
-        const scoreBadge =
-          opts.score !== undefined && opts.maxScore !== undefined
-            ? `${opts.score}/${opts.maxScore}`
-            : 'PNG';
-        emojiPreviewEl.innerHTML = `<div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-1.5 flex items-center justify-center gap-1"><span>${cardLabel}</span>${linkGlyph}</div><div class="fa-emoji-preview-body"><button type="button" class="fa-emoji-preview-share" aria-label="${escapeStatsHtml(emojiShareAria)}"><span class="whitespace-pre-line font-medium" aria-hidden="true">${emojiGrid}</span></button><button type="button" class="fa-png-ready-badge" aria-label="${escapeStatsHtml(pngOpenAria)}"><span class="fa-png-mini-card" aria-hidden="true"><span class="fa-png-mini-bar"></span><span class="fa-png-mini-score" data-score="${escapeStatsHtml(scoreBadge)}"></span><span class="fa-png-mini-line"></span></span><span class="fa-png-ready-text"><span class="fa-png-ready-title">${escapeStatsHtml(pngBadgeLabel)}</span> <span class="fa-png-ready-sub">${escapeStatsHtml(pngReadyLabel)}</span></span></button></div>`;
+        emojiPreviewEl.innerHTML = `<div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-1.5 flex items-center justify-center gap-1"><span>${cardLabel}</span>${linkGlyph}</div><div class="fa-emoji-preview-body"><span class="fa-emoji-preview-grid whitespace-pre-line font-medium">${emojiGrid}</span></div>`;
         emojiPreviewEl.onclick = null;
         emojiPreviewEl.removeAttribute?.('title');
-        const emojiShareBtn = emojiPreviewEl.querySelector?.('.fa-emoji-preview-share');
-        if (emojiShareBtn) {
-          emojiShareBtn.onclick = () =>
-            window.FootyUI?.share?.({ ...opts, shareSurface: 'result_modal_emoji_preview' });
-        }
       }
 
       // Hide any stale inline PNG preview sheet on modal show
@@ -37726,7 +37813,7 @@
       pngPreviewOpenedAt = 0;
       pngPreviewEntrySource = '';
 
-      // Share Action Row: 2x2 grid (SHARE | COPY / WHATSAPP | POST ON X) + full-width IMAGE preview button
+      // Share Action Row: full-width primary SHARE CTA on row 1 + compact 4-button secondary row (COPY | IMAGE | WHATSAPP | X) on row 2
       const shareBtn = $id('modal-share-btn');
       let copyBtn = $id('modal-copy-btn');
       let waBtn = $id('modal-whatsapp-btn');
@@ -37738,10 +37825,7 @@
         const shareLabel = uiT('share', 'SHARE').toUpperCase();
         const imageLabel = uiT('img_btn', 'IMAGE').toUpperCase();
         const copyLabel = uiT('copy_btn', 'COPY');
-        const xLabel = uiT(
-          'x_btn',
-          _mPick(lang, 'POST ON X', 'PUBLICAR EN X', 'PUBLICAR NO X')
-        ).toUpperCase();
+        const xLabel = uiT('x_btn', _mPick(lang, 'X', 'X', 'X')).toUpperCase();
         const imageIconPath = 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3';
         const xIconSvg =
           '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>';
@@ -37806,9 +37890,9 @@
         xBtn.removeAttribute?.('aria-label');
 
         // Keep DOM / keyboard focus order aligned with 2-row visual grid:
-        // Row 1: SHARE | IMAGE — Row 2: COPY | WHATSAPP | POST ON X
+        // Row 1: SHARE (full-width) — Row 2: COPY | IMAGE | WHATSAPP | X
         if (shareActionRow.appendChild) {
-          [shareBtn, imageBtn, copyBtn, waBtn, xBtn].forEach((btn) => {
+          [shareBtn, copyBtn, imageBtn, waBtn, xBtn].forEach((btn) => {
             if (btn && btn.parentElement === shareActionRow) {
               shareActionRow.appendChild(btn);
             }
@@ -38925,11 +39009,7 @@
               ? openOpts.entrySource || ''
               : '';
         const resolvedEntrySource =
-          explicitEntrySource ||
-          (refresh && pngPreviewEntrySource) ||
-          (triggerEl === pngReadyBadgeBtn
-            ? 'result_modal_png_ready_badge'
-            : 'result_modal_image_btn');
+          explicitEntrySource || (refresh && pngPreviewEntrySource) || 'result_modal_image_btn';
         if (!modalCard || typeof document.createElement !== 'function') {
           window.FootyUI?.shareImage?.({
             ...opts,
@@ -39141,14 +39221,6 @@
             window.FootyUI?.toast?.(errLabel, 'error');
           });
       };
-
-      const pngReadyBadgeBtn = emojiPreviewEl?.querySelector?.('.fa-png-ready-badge');
-      if (pngReadyBadgeBtn) {
-        pngReadyBadgeBtn.onclick = (e) => {
-          e?.preventDefault?.();
-          openPngPreviewSheet(pngReadyBadgeBtn, 'result_modal_png_ready_badge');
-        };
-      }
 
       runtimeState._preloadShare?.();
       bindShare(waBtn, () =>

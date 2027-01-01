@@ -956,8 +956,9 @@
     if (playerId == null) return null;
     const id = String(playerId).trim();
     if (!_TM_ID_RE.test(id)) return null;
-    const isEs = _resolveLocaleCode(opts?.locale) === 'es';
-    return `https://www.transfermarkt.${isEs ? 'es' : 'com'}/profil/spieler/${id}`;
+    const lang = _resolveLocaleCode(opts?.locale);
+    const tld = lang === 'es' ? 'es' : lang === 'pt' ? 'com.br' : 'com';
+    return `https://www.transfermarkt.${tld}/profil/spieler/${id}`;
   }
 
   function renderPlayerProfileLink(playerName, playerId, opts) {

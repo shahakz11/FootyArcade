@@ -1040,6 +1040,18 @@ async function runTests() {
       puzzleEl.setAttribute('id', 'rb-puzzle');
       const categoryEl = doc.createElement('select');
       categoryEl.setAttribute('id', 'rb-category');
+      const catSelectMatch = html.match(/<select[^>]*id="rb-category"[^>]*>([\s\S]*?)<\/select>/i);
+      if (catSelectMatch) {
+        for (const m of catSelectMatch[1].matchAll(
+          /<option\s+value="([^"]+)">([^<]+)<\/option>/gi
+        )) {
+          const opt = doc.createElement('option');
+          opt.value = decodeEntities(m[1]);
+          opt.textContent = decodeEntities(m[2]);
+          categoryEl.appendChild(opt);
+        }
+        if (categoryEl.options.length > 0) categoryEl.value = categoryEl.options[0].value;
+      }
       const guessEl = doc.createElement('input');
       guessEl.setAttribute('id', 'rb-guess');
       const messageEl = doc.createElement('textarea');
@@ -1066,7 +1078,7 @@ async function runTests() {
         submitBtn,
       ].forEach((child) => form.appendChild(child));
       doc.body.appendChild(form);
-      return { gameEl, puzzleEl, pillEl };
+      return { gameEl, puzzleEl, categoryEl, guessEl, messageEl, pillEl };
     }
 
     for (const [lang, relPath, routePath, expectedPill] of [
@@ -1143,6 +1155,98 @@ async function runTests() {
     console.log(
       '✓ 13. initReportBugForm hydrates more_or_less, localizes puzzle_pill via shell i18n (EN/ES/PT-BR), and handles fallbacks'
     );
+
+    // 14. initReportBugForm prefills #rb-message from ?varReason=, maps category=data, and updates #rb-context-pill
+    {
+      const longReason = 'X'.repeat(350);
+      for (const [lang, relPath, routePath, expectedPrefix, expectedPill] of [
+        [
+          'en',
+          'report-bug.html',
+          '/report-bug.html',
+          'VAR rejected my appeal with reason:',
+          'Top Transfers · Puzzle #142 · Archive · Guess: Luka Modric',
+        ],
+        [
+          'es',
+          'es/report-bug.html',
+          '/es/report-bug.html',
+          'El VAR rechazó mi apelación con el motivo:',
+          'Top Fichajes · Puzzle #142 · Archivo · Respuesta: Luka Modric',
+        ],
+        [
+          'pt',
+          'pt/report-bug.html',
+          '/pt/report-bug.html',
+          'O VAR rejeitou minha apelação com o motivo:',
+          'Top Transferências · Desafio #142 · Arquivo · Palpite: Luka Modric',
+        ],
+      ]) {
+        const qs =
+          `?game=top_transfers&puzzle=142&puzzleId=tt-142&guess=${encodeURIComponent('Luka Modric')}` +
+          `&category=${encodeURIComponent('Player / Transfer Data Error')}&backInTime=1&varReason=${encodeURIComponent(longReason)}`;
+        const { doc, FootyUI } = createHarness({
+          lang,
+          hostname: 'playmaker.best',
+          pathname: routePath,
+          search: qs,
+          withI18n: true,
+          useShellI18n: true,
+        });
+        const { gameEl, puzzleEl, categoryEl, guessEl, messageEl, pillEl } = mountReportBugDom(
+          doc,
+          relPath
+        );
+        FootyUI.initReportBugForm();
+
+        assert.strictEqual(gameEl.value, 'top_transfers');
+        assert.strictEqual(puzzleEl.value, '142');
+        assert.strictEqual(categoryEl.value, 'Player / Transfer Data Error');
+        assert.strictEqual(guessEl.value, 'Luka Modric');
+        assert.strictEqual(messageEl.value, `${expectedPrefix} ${'X'.repeat(300)}`);
+        assert.ok(!pillEl.classList.contains('hidden'));
+        assert.strictEqual(pillEl.textContent, expectedPill);
+      }
+
+      // category=data alias maps to Player / Transfer Data Error
+      {
+        const { doc, FootyUI } = createHarness({
+          lang: 'en',
+          hostname: 'playmaker.best',
+          pathname: '/report-bug.html',
+          search: '?game=top_transfers&puzzle=10&category=data&varReason=Club%20record%20mismatch',
+          withI18n: true,
+          useShellI18n: true,
+        });
+        const { categoryEl, messageEl } = mountReportBugDom(doc, 'report-bug.html');
+        FootyUI.initReportBugForm();
+        assert.strictEqual(categoryEl.value, 'Player / Transfer Data Error');
+        assert.strictEqual(
+          messageEl.value,
+          'VAR rejected my appeal with reason: Club record mismatch'
+        );
+      }
+
+      // Existing non-empty #rb-message is preserved rather than overwritten
+      {
+        const { doc, FootyUI } = createHarness({
+          lang: 'en',
+          hostname: 'playmaker.best',
+          pathname: '/report-bug.html',
+          search: '?game=top_transfers&varReason=Ignored%20reason',
+          withI18n: true,
+          useShellI18n: true,
+        });
+        const { messageEl } = mountReportBugDom(doc, 'report-bug.html');
+        messageEl.value = 'User typed message';
+        FootyUI.initReportBugForm();
+        assert.strictEqual(messageEl.value, 'User typed message');
+      }
+
+      console.log(
+        '✓ 14. initReportBugForm prefills #rb-message from ?varReason=, maps category=data, and updates #rb-context-pill (EN/ES/PT-BR)'
+      );
+    }
   }
 
   console.log('ALL FEEDBACK MODAL LOCALIZATION TESTS PASSED!');

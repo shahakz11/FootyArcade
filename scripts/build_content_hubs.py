@@ -2902,12 +2902,13 @@ def _get_league_pack_total(league_slug, game_id):
 
 
 def get_league_pack_summary():
-    """Return (league_count, total_packs, packs_by_slug) derived from LEAGUE_CONFIGS."""
+    """Return (league_count, total_packs, packs_by_slug) derived from LEAGUE_CONFIGS and LATAM_LEAGUE_CONFIGS."""
     from scripts import build_league_packs
 
+    all_configs = [*LEAGUE_CONFIGS, *LATAM_LEAGUE_CONFIGS]
     packs_by_slug = {}
     total_packs = 0
-    for cfg in LEAGUE_CONFIGS:
+    for cfg in all_configs:
         slug = cfg["slug"]
         modes = (
             build_league_packs.INTERNATIONAL_MODES
@@ -2917,7 +2918,7 @@ def get_league_pack_summary():
         count = sum(1 for mode_id in modes if _get_league_pack_total(slug, mode_id) > 0)
         packs_by_slug[slug] = count
         total_packs += count
-    return len(LEAGUE_CONFIGS), total_packs, packs_by_slug
+    return len(all_configs), total_packs, packs_by_slug
 
 
 def _build_pt_league_editorial_and_faqs(cfg, records, fmt_ctx):
@@ -4384,7 +4385,7 @@ def render_wordle_guide(games, lang, date_modified=None, transfers_by_club=None)
                 "Completar titulares ocultos de una alineación oficial de un partido histórico",
                 "Formación táctica en campo, dorsal y bandera de nacionalidad",
                 "Memoria táctica de finales, clásicos y dorsales históricos",
-                [("Once Inicial", f"{game_prefix}linem_up.html")],
+                [("Once Inicial (Quiz Missing XI)", f"{game_prefix}linem_up.html")],
             ),
             (
                 "Compañeros de Equipo",
@@ -4527,7 +4528,7 @@ def render_wordle_guide(games, lang, date_modified=None, transfers_by_club=None)
                 "Fill in hidden starters from an official historic match starting lineup",
                 "Pitch formation slots, shirt numbers, and nationality flags",
                 "Tactical memory of classic matches, finals, and squad numbers",
-                [("Lin'em Up", f"{game_prefix}linem_up.html")],
+                [("Lin'em Up (Missing XI Football Quiz)", f"{game_prefix}linem_up.html")],
             ),
             (
                 "Teammates",
@@ -7783,7 +7784,7 @@ def _render_structured_guide_page(
     ]
     if item_list_games:
         list_name = (
-            "Modos de Trivia de Fútbol para 2 Jugadores (Pasar y Jugar) en Playmaker"
+            "Modos de Trivia de Fútbol para 2 Jugadores (Pasa y Juega) en Playmaker"
             if is_es
             else "Playmaker 2-Player Pass & Play Football Trivia Modes"
         )
@@ -7872,6 +7873,13 @@ def _render_structured_guide_page(
             f'                <p class="font-body text-base text-on-surface-variant leading-relaxed">{esc(p)}</p>'
             for p in sec["paragraphs"]
         )
+        sec_cta_html = ""
+        if sec.get("cta_href") and sec.get("cta_text"):
+            sec_cta_html = (
+                '\n                <div class="pt-1">'
+                f'<a href="{esc_attr(sec["cta_href"])}" class="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider font-bold fa-accent-{accent_hue} hover:underline">'
+                f"<span>{esc(sec['cta_text'])}</span></a></div>"
+            )
         section_cards.append(
             f"""            <article id="section-{sec["num"]}" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
@@ -7882,7 +7890,7 @@ def _render_structured_guide_page(
 {paras_html}
                 <p class="font-mono text-xs text-on-surface-variant bg-black/40 border border-white/5 rounded-xl px-4 py-3">
                     <strong class="fa-accent-{accent_hue}">{tip_lbl}</strong> {esc(sec["tip"])}
-                </p>
+                </p>{sec_cta_html}
             </article>"""
         )
     sections_html = "\n".join(section_cards)
@@ -7946,7 +7954,7 @@ def _render_structured_guide_page(
         lang,
         query_suffix="?mode=pass-and-play" if item_list_games else "",
         label_suffix=(
-            " · Pasar y Jugar 2P"
+            " · Pasa y Juega 2P"
             if (item_list_games and is_es)
             else (" · 2P Pass & Play" if item_list_games else "")
         ),
@@ -8312,13 +8320,13 @@ def render_guides_index(games, lang, date_modified=None):
             {
                 "href": linem_up_path,
                 "url": f"{SITE_URL}{linem_up_path}",
-                "badge": "ESTRATEGIA · ONCE INICIAL",
-                "title": "Estrategia de Once Inicial",
+                "badge": "ESTRATEGIA · MISSING XI · ONCE INICIAL",
+                "title": "Estrategia de Once Inicial (Missing XI)",
                 "desc": (
-                    "Resuelve los 6 titulares faltantes en 360 partidos históricos combinando "
-                    "formación táctica, dorsales, banderas y actas UEFA y FIFA."
+                    "Resuelve los 6 titulares faltantes en 360 partidos históricos verificados "
+                    "combinando formación táctica, dorsales, banderas y actas UEFA y FIFA."
                 ),
-                "cta": "Leer Estrategia",
+                "cta": "Leer Guía Missing XI",
                 "accent": "#a3e635",
                 "icon": "scoreboard",
             },
@@ -8458,7 +8466,7 @@ def render_guides_index(games, lang, date_modified=None):
                 "badge": f"MULTIJUGADOR · {pnp_count} MODOS 2P",
                 "title": "Trivia de Fútbol para 2 Jugadores",
                 "desc": (
-                    f"Reglas y estrategia para Pasar y Jugar en un mismo dispositivo ({pnp_count} modos), "
+                    f"Reglas y estrategia para Pasa y Juega en un mismo dispositivo ({pnp_count} modos), "
                     "reloj de turno opcional, serie acumulada, Desafío Abierto en vivo (hasta 200 entradas), "
                     "recordatorios .ics y tarjetas PNG."
                 ),
@@ -8567,13 +8575,13 @@ def render_guides_index(games, lang, date_modified=None):
             {
                 "href": linem_up_path,
                 "url": f"{SITE_URL}{linem_up_path}",
-                "badge": "STRATEGY · LIN'EM UP",
-                "title": "Lin'em Up Strategy Guide",
+                "badge": "STRATEGY · MISSING XI · LIN'EM UP",
+                "title": "Lin'em Up Missing XI Strategy Guide",
                 "desc": (
-                    "Identify all 6 missing starters across 360 historic matches using "
+                    "Identify all 6 missing starters across 360 verified historic matches using "
                     "formation geometry, shirt numbers, and UEFA/FIFA match sheets."
                 ),
-                "cta": "Read Strategy",
+                "cta": "Read Missing XI Guide",
                 "accent": "#a3e635",
                 "icon": "scoreboard",
             },
@@ -8776,6 +8784,17 @@ def render_guides_index(games, lang, date_modified=None):
         build_entity_hubs.NATION_HUB_CONFIGS, is_es, "fa-accent-amber"
     )
 
+    missing_xi_spotlight_html = f"""        <section class="glass-card rounded-2xl p-5 sm:p-6 border border-accent/25 bg-accent/5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="space-y-1">
+                <div class="font-mono text-[11px] uppercase tracking-widest text-accent font-bold">{"MISSING XI · ALINEACIONES ICÓNICAS" if is_es else "MISSING XI · ICONIC LINEUPS"}</div>
+                <p class="font-body text-sm sm:text-base text-on-background">{"Pon a prueba tu memoria táctica con 6 titulares ocultos en 360 partidos históricos verificados con Transfermarkt y actas UEFA y FIFA." if is_es else "Test your tactical memory on 6 missing starters across 360 verified historic matches backed by Transfermarkt and official UEFA/FIFA match sheets."}</p>
+            </div>
+            <a href="{game_prefix}linem_up.html" class="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-mono text-xs font-bold uppercase tracking-wider border transition-colors hover:bg-white/10 fa-accent-badge-lime">
+                <span>{"Jugar Missing XI (Once Inicial)" if is_es else "Play Missing XI Football Quiz (Lin'em Up)"}</span>
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+            </a>
+        </section>"""
+
     main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-4">
             <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" data-breadcrumb="true" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
@@ -8785,6 +8804,8 @@ def render_guides_index(games, lang, date_modified=None):
             <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">{h1_html}</h1>
             <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">{esc(subtitle)}</p>
         </section>
+
+{missing_xi_spotlight_html}
 
         <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
 {guide_cards_html}

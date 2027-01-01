@@ -266,7 +266,7 @@ def build_homepage_faqs(games, lang="en", root_dir=None):
             {
                 "question": "¿Se puede jugar en modo multijugador o para 2 jugadores?",
                 "answer": (
-                    "Sí. Playmaker incluye Pasar y Jugar local para 2 jugadores en un mismo dispositivo "
+                    "Sí. Playmaker incluye Pasa y Juega local para 2 jugadores en un mismo dispositivo "
                     f"sin registro en {pnp_count} modos ({pnp_es_str}) con reloj de turno opcional, "
                     "desempates deterministas y contador de serie, además de Desafío Abierto con "
                     "clasificaciones en vivo de hasta 200 participantes mediante enlace compartido."
@@ -570,8 +570,8 @@ def compute_canonical_sitemap_counts(games, root_dir=None, build_date=None):
     guide_trivia_answers_urls = len(LLMS_FULL_GUIDES) * 2
     latam_hub_en_es_urls = 4  # Brasileirao & Copa Libertadores EN + ES
     # PT-BR home (1) + live daily games + 8 League Mode hubs + 2 LatAm hubs + 7 Lusophone entity hubs
-    # + /pt/ligas/, /pt/clubes/, /pt/selecoes/ (3) + 3 /pt/jogar/ hubs + 6 /pt/guias/ pages + 1 /pt/respostas/ hub + 95 flagship league-mode pages
-    pt_pilot_urls = 18 + len(live_games) + 3 + 3 + 6 + 1 + len(CURATED_LEAGUE_MODE_ROUTES)
+    # + /pt/ligas/, /pt/clubes/, /pt/selecoes/ (3) + 4 /pt/jogar/ hubs + 6 /pt/guias/ pages + 1 /pt/respostas/ hub + 95 flagship league-mode pages
+    pt_pilot_urls = 18 + len(live_games) + 3 + 4 + 6 + 1 + len(CURATED_LEAGUE_MODE_ROUTES)
     core_urls = (
         home_urls
         + live_game_urls
@@ -638,6 +638,20 @@ def render_llms_txt(games, root_dir=None, build_date=None):
     dated_archive_dates = _resolve_dated_archive_dates(root_dir=root_dir, build_date=build_date)
     pnp_modes_en, _ = get_pass_and_play_mode_lists(live_games, lang="en")
 
+    try:
+        from scripts.jsonld_graph import CURATED_LEAGUE_MODE_PT_BY_EN
+    except ImportError:
+        from jsonld_graph import CURATED_LEAGUE_MODE_PT_BY_EN
+    try:
+        from scripts.build_entity_hubs import PT_PILOT_ENTITY_ROUTES
+    except ImportError:
+        from build_entity_hubs import PT_PILOT_ENTITY_ROUTES
+
+    total_league_mode_pages = len(CURATED_LEAGUE_MODE_ROUTES) * 2 + len(
+        CURATED_LEAGUE_MODE_PT_BY_EN
+    )
+    total_entity_hubs = len(LLMS_FULL_ENTITY_HUBS) * 2 + len(PT_PILOT_ENTITY_ROUTES)
+
     curated_entity_dir_urls = " | ".join(
         f"{SITE_URL}{path}"
         for _, en_path, es_path, _ in LLMS_FULL_ENTITY_DIRECTORY_HUBS
@@ -647,6 +661,66 @@ def render_llms_txt(games, root_dir=None, build_date=None):
         f"{SITE_URL}{path}"
         for _, en_path, es_path, _ in LLMS_FULL_PLAY_MODIFIER_HUBS
         for path in (en_path, es_path)
+    )
+    pt_play_modifier_urls = " | ".join(
+        f"{SITE_URL}{path}"
+        for path in (
+            "/pt/jogar/passa-e-joga/",
+            "/pt/jogar/desafio-online/",
+            "/pt/jogar/pratica/",
+            "/pt/jogar/criar/",
+        )
+    )
+    league_hub_urls = " | ".join(
+        f"{SITE_URL}{path}"
+        for path in (
+            "/leagues/",
+            "/es/ligas/",
+            "/pt/ligas/",
+            "/leagues/premier-league/",
+            "/es/ligas/premier-league/",
+            "/pt/ligas/premier-league/",
+            "/leagues/la-liga/",
+            "/es/ligas/la-liga/",
+            "/pt/ligas/la-liga/",
+            "/leagues/champions-league/",
+            "/es/ligas/champions-league/",
+            "/pt/ligas/champions-league/",
+            "/leagues/europa-league/",
+            "/es/ligas/europa-league/",
+            "/pt/ligas/europa-league/",
+            "/leagues/serie-a/",
+            "/es/ligas/serie-a/",
+            "/pt/ligas/serie-a/",
+            "/leagues/bundesliga/",
+            "/es/ligas/bundesliga/",
+            "/pt/ligas/bundesliga/",
+            "/leagues/ligue-1/",
+            "/es/ligas/ligue-1/",
+            "/pt/ligas/ligue-1/",
+            "/leagues/world-cup/",
+            "/es/ligas/mundial/",
+            "/pt/ligas/copa-do-mundo/",
+        )
+    )
+    guide_hub_urls = " | ".join(
+        f"{SITE_URL}{path}"
+        for path in (
+            "/guides/",
+            "/es/guias/",
+            "/pt/guias/",
+            "/guides/football-wordle-games/",
+            "/es/guias/juegos-wordle-futbol/",
+            "/pt/guias/jogos-wordle-futebol/",
+            "/guides/how-to-play/",
+            "/es/guias/como-jugar/",
+            "/pt/guias/como-jogar/",
+            "/pt/guias/alternativas-trivia-futebol-diaria/",
+            "/guides/transfer-trivia-fact-check/",
+            "/es/guias/verificacion-datos-fichajes/",
+            "/guides/2-player-football-trivia/",
+            "/es/guias/trivia-futbol-2-jugadores/",
+        )
     )
 
     has_mol_override_en = mol_freshness_en != freshness_en
@@ -662,13 +736,13 @@ def render_llms_txt(games, root_dir=None, build_date=None):
         "",
         "## Hubs, Directories & Sitemaps",
         f"- **Primary Hubs (EN/ES/PT-BR):** {SITE_URL}/ | {SITE_URL}/es/ | {SITE_URL}/pt/",
-        f"- **LatAm & Lusophone Hubs:** {SITE_URL}/pt/ligas/brasileirao/ | {SITE_URL}/pt/ligas/copa-libertadores/ | {SITE_URL}/leagues/brasileirao/ | {SITE_URL}/leagues/copa-libertadores/ | {SITE_URL}/es/ligas/brasileirao/ | {SITE_URL}/es/ligas/copa-libertadores/ (plus Brazil, Portugal, Flamengo, Palmeiras, Benfica, Porto & Sporting CP hubs in {SITE_URL}/llms-full.txt)",
-        f"- **Support & Legal (EN/ES/PT-BR):** {SITE_URL}/about.html | {SITE_URL}/contact.html | {SITE_URL}/marketing.html | {SITE_URL}/es/about.html | {SITE_URL}/es/contact.html | {SITE_URL}/es/marketing.html | {SITE_URL}/pt/about.html | {SITE_URL}/pt/contact.html | {SITE_URL}/pt/marketing.html | {SITE_URL}/pt/report-bug.html | {SITE_URL}/pt/privacy.html | {SITE_URL}/pt/terms.html (full EN/ES/PT legal & bug-report index in {SITE_URL}/llms-full.txt)",
-        f"- **Leagues ({len(CURATED_LEAGUE_MODE_ROUTES) * 2} League x Mode Pages, EN/ES/PT; incl. LaLiga / La Liga):** {SITE_URL}/leagues/ | {SITE_URL}/es/ligas/ | {SITE_URL}/pt/ligas/ | {SITE_URL}/pt/ligas/premier-league/ | {SITE_URL}/pt/ligas/la-liga/ | {SITE_URL}/pt/ligas/champions-league/ | {SITE_URL}/pt/ligas/copa-do-mundo/ — `/leagues/premier-league/`, `/es/ligas/premier-league/`, `/leagues/la-liga/`, `/es/ligas/la-liga/`, `/leagues/champions-league/`, `/es/ligas/champions-league/`, `/leagues/europa-league/`, `/es/ligas/europa-league/`, `/leagues/serie-a/`, `/es/ligas/serie-a/`, `/leagues/bundesliga/`, `/es/ligas/bundesliga/`, `/leagues/ligue-1/`, `/es/ligas/ligue-1/`, `/leagues/world-cup/`, `/es/ligas/mundial/`",
-        f"- **Directories ({len(LLMS_FULL_ENTITY_HUBS) * 2} Hubs, EN/ES/PT):** {curated_entity_dir_urls} | {SITE_URL}/pt/clubes/ | {SITE_URL}/pt/selecoes/",
+        f"- **LatAm & Lusophone Hubs:** {SITE_URL}/pt/ligas/brasileirao/ | {SITE_URL}/pt/ligas/copa-libertadores/ | {SITE_URL}/leagues/brasileirao/ | {SITE_URL}/leagues/copa-libertadores/ | {SITE_URL}/es/ligas/brasileirao/ | {SITE_URL}/es/ligas/copa-libertadores/",
+        f"- **Support & Legal (EN/ES/PT-BR):** {SITE_URL}/about.html | {SITE_URL}/contact.html | {SITE_URL}/marketing.html | {SITE_URL}/es/about.html | {SITE_URL}/es/contact.html | {SITE_URL}/es/marketing.html | {SITE_URL}/pt/about.html | {SITE_URL}/pt/contact.html | {SITE_URL}/pt/marketing.html | {SITE_URL}/pt/report-bug.html | {SITE_URL}/pt/privacy.html | {SITE_URL}/pt/terms.html",
+        f"- **Leagues ({total_league_mode_pages} League x Mode Pages, EN/ES/PT; LaLiga / La Liga):** {league_hub_urls}",
+        f"- **Directories ({total_entity_hubs} Hubs, EN/ES/PT):** {curated_entity_dir_urls} | {SITE_URL}/pt/clubes/ | {SITE_URL}/pt/selecoes/",
         f"- **Honours & Awards (EN/ES):** {SITE_URL}/awards/ballon-dor/ | {SITE_URL}/es/premios/balon-de-oro/ | {SITE_URL}/awards/champions-league-winners/ | {SITE_URL}/es/premios/ganadores-champions-league/ | {SITE_URL}/awards/world-cup-winners/ | {SITE_URL}/es/premios/ganadores-mundial/",
-        f"- **Modifier Hubs & World Cup Packs ({len(LLMS_FULL_PLAY_MODIFIER_HUBS)} EN/{len(LLMS_FULL_PLAY_MODIFIER_HUBS)} ES):** {curated_play_modifier_urls}",
-        f"- **Guides (EN/ES/PT):** `/guides/` | `/es/guias/` | {SITE_URL}/pt/guias/ | `/guides/football-wordle-games/` | `/es/guias/juegos-wordle-futbol/` | {SITE_URL}/pt/guias/jogos-wordle-futebol/ | `/guides/how-to-play/` | `/es/guias/como-jugar/` | {SITE_URL}/pt/guias/como-jogar/ | {SITE_URL}/pt/guias/alternativas-trivia-futebol-diaria/ | `/guides/transfer-trivia-fact-check/` | `/es/guias/verificacion-datos-fichajes/` | {SITE_URL}/guides/2-player-football-trivia/ | {SITE_URL}/es/guias/trivia-futbol-2-jugadores/",
+        f"- **Modifier Hubs, World Cup Packs & Custom Studio (EN/ES/PT):** {curated_play_modifier_urls} | {pt_play_modifier_urls}",
+        f"- **Guides (EN/ES/PT):** {guide_hub_urls}",
         f"- **Trivia & Archives ({len(dated_archive_dates)}d EN/ES/PT):** {SITE_URL}/trivia/ | {SITE_URL}/es/trivia/ | {SITE_URL}/answers/ | {SITE_URL}/es/respuestas/ | {SITE_URL}/pt/respostas/",
         f"- **Catalog & Sitemaps:** {SITE_URL}/llms-full.txt | {SITE_URL}/sitemap.xml | {SITE_URL}/sitemap-core.xml | {SITE_URL}/sitemap-archive.xml",
     ]
@@ -746,33 +820,30 @@ def render_llms_txt(games, root_dir=None, build_date=None):
             "",
             "## Key Facts, Social Features & Verification",
             (
-                "- **Data & Freshness:** Verified Transfermarkt club appearances, transfers, and goals "
-                "since 1990 through "
+                "- **Data & Freshness:** Transfermarkt records since 1990 through "
                 + (
-                    f"{freshness_en} ({freshness_es} / {freshness_pt}) for {len(live_games) - 1} modes and "
-                    f"{mol_freshness_en} ({mol_freshness_es} / {mol_freshness_pt}) "
-                    f"for More or Less / Más o Menos / Mais ou Menos "
+                    f"{freshness_en} ({freshness_es} / {freshness_pt}) for {len(live_games) - 1} modes, "
+                    f"{mol_freshness_en} ({mol_freshness_es} / {mol_freshness_pt}) for More or Less "
                     if has_mol_override
                     else f"{freshness_en} ({freshness_es} / {freshness_pt}) across all {len(live_games)} modes "
                 )
-                + "(plus official UEFA/FIFA/league sheets for Lin'em Up). "
-                f"Review: {review_en} ({review_es} / {review_pt}). Built-in VAR appeals."
+                + "(+ UEFA/FIFA sheets for Lin'em Up). "
+                f"Review: {review_en} ({review_es} / {review_pt}); VAR appeals."
             ),
-            "- **Access & Privacy:** 100% free, zero sign-up/paywalls; stats stay in localStorage.",
+            "- **Access:** 100% free, zero sign-up; localStorage stats.",
             (
-                f"- **Global Daily & Weekly Leaderboard & Daily Community Benchmarks:** All {len(live_games)} modes "
-                "(up to 1,400 points/day): win rate, average score, Top X% percentile."
+                f"- **Global Daily, Weekly & All-Time Leaderboard & Community Benchmarks:** {len(live_games)} modes "
+                "(1,400 pts/day): win rate, avg score, Top X%."
             ),
-            "- **Private Friend Leagues:** Zero-sign-up groups, 6-character codes, `?league=CODE` invites, daily/weekly standings.",
-            "- **Live Per-Slot Pick Rarity:** Real-time percentage badges (Unicorn, Deep Cut, Cult Hero, Crowd Favorite, Household Name).",
-            "- **18 Milestone Badges & Trophy Shelf:** 18 browser-saved badges (Arcade Streak, Total Wins, Clean Sweep, Precision Master, Mode Explorer).",
+            "- **Private Friend Leagues:** Zero-sign-up 6-char codes, `?league=CODE` invites, daily/weekly standings.",
+            "- **Live Pick Rarity & Badges:** Real-time % pick rarity tiers; 18 Milestone Badges in Trophy Shelf.",
             (
-                f"- **2-Player Pass & Play & Open Challenge:** Pass & Play (Pasar y Jugar) across {len(pnp_modes_en)} turn-based modes "
-                "(3/5/7 lives, Off/15s/30s/45s shot clock, tie-breakers, series counter, Turn-by-Turn, cross-game switcher). Open Challenge: 200 entries."
+                f"- **2-Player Pass & Play & Open Challenge:** Pass & Play (Pasa y Juega) on {len(pnp_modes_en)} modes "
+                "(3/5/7 lives, shot clock, tie-breakers, series, Turn-by-Turn, cross-game switcher); Open Challenge (200 entries)."
             ),
             (
-                "- **Reminders, Scorecards & Archives:** `.ics`/Calendar reminders, PNG scorecards, 00:00 UTC resets, "
-                f"7-day archive, {len(dated_archive_dates)} EN/ES/PT answer archives ({SITE_URL}/sitemap-archive.xml)."
+                "- **Archives, Studio & Sharing:** 00:00 UTC resets, 90-day Archive Browser modal, Custom Puzzle Studio, "
+                f"`.ics` reminders, PNG scorecards, {len(dated_archive_dates)} EN/ES/PT answer archives ({SITE_URL}/sitemap-archive.xml)."
             ),
             "",
         ]
@@ -1398,6 +1469,12 @@ LLMS_FULL_PLAY_MODIFIER_HUBS = [
         "/es/jugar/practica/",
         "Unlimited practice launcher across 7 competitions and 83 Transfermarkt-verified league-mode packs.",
     ),
+    (
+        "Custom Puzzle Studio (Stateless #cp= Builder) / Estudio de Retos Personalizados",
+        "/play/create/",
+        "/es/jugar/crear/",
+        "Zero-sign-up custom football trivia builder for Club Connect, Played With, and Transfer Destination with verified catalog validation and stateless #cp= share links.",
+    ),
 ]
 
 LLMS_FULL_ENTITY_HUBS = [
@@ -1807,15 +1884,16 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
         f"- **Full Knowledge Base:** {SITE_URL}/llms-full.txt",
         f"- **Sitemap:** {SITE_URL}/sitemap.xml (index: {SITE_URL}/sitemap-core.xml + {SITE_URL}/sitemap-archive.xml — {total_urls} canonical EN/ES URLs: {core_urls} core pages + {dated_archive_urls} rolling dated answer archives; zero playable archive URL leaks)",
         "- **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).",
-        f"- **Global Daily & Weekly Leaderboard:** Zero-sign-up arcade leaderboard combining {mode_count}-mode normalized scoring (up to {mode_count * 100:,} points per day across all {mode_count} daily games) with Daily and Weekly standings views.",
+        f"- **Global Daily, Weekly & All-Time Leaderboard:** Zero-sign-up arcade leaderboard combining {mode_count}-mode normalized scoring (up to {mode_count * 100:,} points per day across all {mode_count} daily games) with Daily, Weekly, and All-Time standings views.",
         "- **Daily Community Benchmarks:** Real-time daily puzzle benchmarks in the post-game stats modal showing today's community win rate, average score, and each player's Top X% percentile rank.",
         "- **Private Friend Leagues:** Zero-sign-up private groups with 6-character join codes, `?league=CODE` invite links, and daily or weekly standings synced across completed daily puzzles.",
         "- **Live Per-Slot Pick Rarity:** Real-time per-slot rarity percentage badges and rarity score tiers (Unicorn, Deep Cut, Cult Hero, Crowd Favorite, Household Name) showing how rare each guess is against live community picks.",
         "- **18 Milestone Badges & Trophy Shelf:** 18 browser-saved badges (`localStorage`) across 5 categories (Arcade Streak, Total Wins, Clean Sweep, Precision Master, and Mode Explorer) displayed in the Trophy Shelf.",
-        f"- **2-Player Pass & Play ({pnp_count} Modes):** Local same-device 2-Player Pass & Play (Pasar y Jugar) is supported on {pnp_modes_bilingual_str} with in-memory turn state, configurable lives (3, 5, or 7), 1 hint per player per round, optional turn shot clock (Off, 15s, 30s, or 45s), deterministic tie-breakers (more lives left, then fewer hints used), cumulative session series counter, result-modal cross-game switcher, and optional league packs.",
+        f"- **2-Player Pass & Play ({pnp_count} Modes):** Local same-device 2-Player Pass & Play (Pasa y Juega) is supported on {pnp_modes_bilingual_str} with in-memory turn state, configurable lives (3, 5, or 7), 1 hint per player per round, optional turn shot clock (Off, 15s, 30s, or 45s), deterministic tie-breakers (more lives left, then fewer hints used), cumulative session series counter, result-modal cross-game switcher, and optional league packs.",
         "- **Open Challenge Live Leaderboards:** Players can generate shareable Open Challenge links for any daily board with live group leaderboards supporting up to 200 entries per challenge without requiring accounts.",
+        f"- **Custom Puzzle Studio:** Zero-sign-up browser puzzle builder ({SITE_URL}/play/create/ | {SITE_URL}/es/jugar/crear/ | {SITE_URL}/pt/jogar/criar/) for authoring and sharing custom football trivia challenges via encoded permalinks.",
         "- **Daily Calendar Reminders & PNG Scorecards:** Built-in recurring RFC 5545 `.ics` file download and Google Calendar deep links remind players of daily resets, while Canvas 2D PNG scorecards and emoji grids support instant social sharing.",
-        f"- **Daily Schedule & Archive:** All {mode_count} daily puzzles reset simultaneously at {cadence} every day, with a playable 7-day back-in-time archive.",
+        f"- **Daily Schedule & Archive:** All {mode_count} daily puzzles reset simultaneously at {cadence} every day, with a playable 90-day Archive Browser modal.",
         (
             f"- **Data Freshness vs. Daily Cadence:** Daily puzzles rotate every day at {cadence}; "
             f"underlying Transfermarkt dataset snapshot covers records through {cutoff_summary_phrase} "
@@ -1999,13 +2077,13 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
             f"- **Índice de Ligas PT-BR:** {SITE_URL}/pt/ligas/",
             f"- **Hubs LatAm (EN / ES / PT-BR):** {SITE_URL}/leagues/brasileirao/ | {SITE_URL}/es/ligas/brasileirao/ | {SITE_URL}/pt/ligas/brasileirao/ | {SITE_URL}/leagues/copa-libertadores/ | {SITE_URL}/es/ligas/copa-libertadores/ | {SITE_URL}/pt/ligas/copa-libertadores/",
             f"- **Hubs de Ligas & Torneios (PT-BR):** {SITE_URL}/pt/ligas/premier-league/ | {SITE_URL}/pt/ligas/la-liga/ | {SITE_URL}/pt/ligas/bundesliga/ | {SITE_URL}/pt/ligas/serie-a/ | {SITE_URL}/pt/ligas/ligue-1/ | {SITE_URL}/pt/ligas/champions-league/ | {SITE_URL}/pt/ligas/europa-league/ | {SITE_URL}/pt/ligas/copa-do-mundo/",
-            f"- **Modos de Jogo PT-BR (Passa e Joga, Desafio Online, Prática):** {SITE_URL}/pt/jogar/passa-e-joga/ | {SITE_URL}/pt/jogar/desafio-online/ | {SITE_URL}/pt/jogar/pratica/",
+            f"- **Modos de Jogo PT-BR (Passa e Joga, Desafio Online, Prática, Criar Desafio):** {SITE_URL}/pt/jogar/passa-e-joga/ | {SITE_URL}/pt/jogar/desafio-online/ | {SITE_URL}/pt/jogar/pratica/ | {SITE_URL}/pt/jogar/criar/",
             f"- **Guias PT-BR:** {SITE_URL}/pt/guias/ | {SITE_URL}/pt/guias/jogos-wordle-futebol/ | {SITE_URL}/pt/guias/como-jogar/ | {SITE_URL}/pt/guias/verificacao-dados-transferencias/ | {SITE_URL}/pt/guias/alternativas-trivia-futebol-diaria/ | {SITE_URL}/pt/guias/trivia-futebol-2-jogadores/",
             f"- **Respostas de Ontem & Arquivo PT-BR:** {SITE_URL}/pt/respostas/",
             f"- **Seleções & Clubes Lusófonos (PT-BR):** {SITE_URL}/pt/clubes/ | {SITE_URL}/pt/selecoes/ | {SITE_URL}/pt/selecoes/brasil/ | {SITE_URL}/pt/selecoes/portugal/ | {SITE_URL}/pt/clubes/flamengo/ | {SITE_URL}/pt/clubes/palmeiras/ | {SITE_URL}/pt/clubes/benfica/ | {SITE_URL}/pt/clubes/porto/ | {SITE_URL}/pt/clubes/sporting-cp/",
             f"- **{mode_count} Modos Diários PT-BR:** "
             + " | ".join(f"{SITE_URL}/pt/games/{g['id']}.html" for g in live_games),
-            f"- **95 Pacotes Jogáveis Liga × Modo PT-BR:** {pt_league_mode_urls_str}",
+            f"- **{len(CURATED_LEAGUE_MODE_PT_BY_EN)} Pacotes Jogáveis Liga × Modo PT-BR:** {pt_league_mode_urls_str}",
             f"- **Suporte, Imprensa & Páginas Legais PT-BR:** {SITE_URL}/pt/about.html | {SITE_URL}/pt/contact.html | {SITE_URL}/pt/marketing.html | {SITE_URL}/pt/report-bug.html | {SITE_URL}/pt/privacy.html | {SITE_URL}/pt/terms.html",
             f"- **Cobertura de Dados Verificados:** Registros verificados do Transfermarkt até {freshness_pt} (Brasileirão Série A `BRA1`, Copa Libertadores `CLI`, clubes lusófonos e seleções Brasil/Portugal).",
             "",
@@ -2889,7 +2967,7 @@ def build_homepage_jsonld(games, lang="en", date_modified=None):
             f"{mode_count} modos diarios gratuitos de trivia de fútbol",
             "Reinicio diario sincronizado a las 00:00 UTC",
             "Archivo jugable de los últimos 7 días",
-            "Modo Pasar y Jugar para 2 jugadores en un mismo dispositivo",
+            "Modo Pasa y Juega para 2 jugadores en un mismo dispositivo",
             "Reto Abierto con tabla compartible en directo",
             "Ligas Privadas de Amigos sin registro con códigos de 6 caracteres y enlaces ?league=CODE",
             "Rareza de Elección en vivo por casilla con porcentajes y niveles de rareza",
@@ -3921,6 +3999,7 @@ def _render_hub_and_guide_footer_lines(lang="en"):
                 ("/pt/jogar/passa-e-joga/", "Passa e Joga"),
                 ("/pt/jogar/desafio-online/", "Desafio Online"),
                 ("/pt/jogar/pratica/", "Prática"),
+                ("/pt/jogar/criar/", "Criar Desafio"),
                 ("/pt/respostas/", "Respostas de Ontem"),
             ],
             [

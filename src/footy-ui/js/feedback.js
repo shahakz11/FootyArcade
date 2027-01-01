@@ -660,12 +660,25 @@ export function initReportBugForm() {
   const qPuzzle = gp('puzzle') || gp('puzzleNum');
   const qPuzzleId = gp('puzzleId');
   const qGuess = gp('guess');
+  const qCategoryRaw = gp('category');
+  const qCategory =
+    qCategoryRaw.toLowerCase() === 'data' ? 'Player / Transfer Data Error' : qCategoryRaw;
+  const qVarReason = gp('varReason').slice(0, 300);
   const isBackInTime = /^(?:1|true)$/.test(gp('backInTime'));
 
   selectIfValid(gameEl, qGame);
   if (qPuzzle && puzzleEl && /^\d+$/.test(qPuzzle)) puzzleEl.value = qPuzzle;
   if (qGuess && guessEl) guessEl.value = qGuess;
-  selectIfValid(categoryEl, gp('category'));
+  selectIfValid(categoryEl, qCategory);
+  if (qVarReason && messageEl && !String(messageEl.value || '').trim()) {
+    const varPrefix = _fbPick(
+      lang,
+      'VAR rejected my appeal with reason:',
+      'El VAR rechazó mi apelación con el motivo:',
+      'O VAR rejeitou minha apelação com o motivo:'
+    );
+    messageEl.value = `${varPrefix} ${qVarReason}`;
+  }
 
   const archiveBadge = t('feedback_archive_badge', 'Archive');
   const guessLabel = t('feedback_guess_label', 'Guess');

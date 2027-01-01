@@ -615,8 +615,9 @@ async function runTests() {
     );
     const previewEl = elements.get('modal-emoji-preview');
     assert.ok(
-      previewEl.innerHTML.includes('fa-png-ready-badge'),
-      'FootyModal.show() must render PNG readiness badge inside #modal-emoji-preview'
+      !previewEl.innerHTML.includes('fa-png-ready-badge') &&
+        !previewEl.innerHTML.includes('<button'),
+      'FootyModal.show() must render static #modal-emoji-preview without .fa-png-ready-badge or <button> elements'
     );
   }
 

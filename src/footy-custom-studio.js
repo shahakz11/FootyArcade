@@ -14,22 +14,26 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
   const isEs =
     (document.documentElement.lang || '').toLowerCase().startsWith('es') ||
     (typeof location !== 'undefined' && /^\/es(?:\/|$)/i.test(location.pathname || ''));
+  const isPt =
+    !isEs &&
+    ((document.documentElement.lang || '').toLowerCase().startsWith('pt') ||
+      (typeof location !== 'undefined' && /^\/pt(?:\/|$)/i.test(location.pathname || '')));
 
   const T = isEs
     ? {
         modes: {
           club_connect: {
-            title: 'Club Connect',
+            title: 'Conexión de Clubes',
             desc: '1 club misterioso + 5 futbolistas',
             icon: '🛡️',
           },
           played_with: {
-            title: 'Played With',
+            title: 'Jugó Con',
             desc: '1 jugador misterioso + 5 compañeros',
             icon: '🤝',
           },
           transfer_destination: {
-            title: 'Transfer Destination',
+            title: 'Destino de Fichaje',
             desc: '1 jugador + 3 a 6 fichajes seguidos',
             icon: '🧭',
           },
@@ -99,89 +103,173 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
         undo: 'Deshacer',
         dismiss: 'Cerrar',
       }
-    : {
-        modes: {
-          club_connect: {
-            title: 'Club Connect',
-            desc: '1 mystery club + 5 players',
-            icon: '🛡️',
+    : isPt
+      ? {
+          modes: {
+            club_connect: {
+              title: 'Conexão de Clubes',
+              desc: '1 clube misterioso + 5 jogadores',
+              icon: '🛡️',
+            },
+            played_with: {
+              title: 'Jogou Com',
+              desc: '1 jogador misterioso + 5 companheiros',
+              icon: '🤝',
+            },
+            transfer_destination: {
+              title: 'Destino da Transferência',
+              desc: '1 jogador + 3 a 6 transferências',
+              icon: '🧭',
+            },
           },
-          played_with: {
-            title: 'Played With',
-            desc: '1 mystery player + 5 teammates',
-            icon: '🤝',
+          buildTitle: 'Monte Seu Tabuleiro',
+          buildSubtitle: 'Todos os jogadores e clubes são validados pelo catálogo oficial.',
+          loadExample: 'Carregar Exemplo',
+          reset: 'Limpar',
+          previewTitle: 'Prévia do Amigo',
+          friendView: 'Visão Amigo',
+          answerPeek: 'Ver Resposta',
+          customPuzzlePill: 'DESAFIO PERSONALIZADO',
+          byCreator: 'Por',
+          anonymous: 'Anônimo',
+          mysteryClubLabel: 'Clube Misterioso (Resposta oculta)',
+          mysteryClubPlaceholder: 'Busque um clube (ex. Flamengo, Arsenal)...',
+          mysteryPlayerLabel: 'Jogador Misterioso (Resposta oculta)',
+          mysteryPlayerPlaceholder: 'Busque um jogador (ex. Luka Modric)...',
+          featuredPlayerLabel: 'Jogador em Destaque',
+          featuredPlayerPlaceholder: 'Busque o jogador desta trajetória...',
+          connectedPlayersSection: '5 Jogadores Conectados (Pistas 1 a 5)',
+          teammatesSection: '5 Companheiros de Equipe (Pistas 1 a 5)',
+          careerPathSection: 'Trajetória Cronológica (4 a 7 Clubes = 3 a 6 Transferências)',
+          playerPlaceholder: 'Digite ao menos 2 letras para buscar...',
+          clubPlaceholder: 'Digite para buscar um clube...',
+          optionalFromClub: 'Clube anterior (opcional)',
+          optionalSharedClub: 'Clube em comum (opcional)',
+          optionalYear: 'Ano (opc.)',
+          addClubStep: '+ Adicionar Clube',
+          remove: 'Remover',
+          verified: '✓ Verificado',
+          selectFromList: 'Escolha do catálogo',
+          creatorSection: 'Crédito e Nota (Opcional)',
+          creatorNameLabel: 'Seu Nome (máx. 16)',
+          creatorNamePlaceholder: 'Ex. Lucas',
+          noteLabel: 'Dica ou Nota (máx. 60)',
+          notePlaceholder: 'Ex. Duvido acertar em 2 pistas!',
+          urlLengthLabel: 'Tamanho do link sem servidor',
+          readyMsg: 'Tabuleiro validado e pronto para compartilhar.',
+          copyLink: 'Copiar Link do Desafio',
+          copiedLink: 'Link Copiado! ✓',
+          whatsappShare: 'WhatsApp',
+          nativeShare: 'Compartilhar',
+          testPlay: 'Testar Desafio',
+          hiddenAnswer: '??? (Oculto para seu amigo)',
+          mysteryClubKicker: 'CLUBE MISTERIOSO PARA ADIVINHAR',
+          mysteryPlayerKicker: 'JOGADOR MISTERIOSO PARA ADIVINHAR',
+          careerKicker: 'TRAJETÓRIA INVERSA PARA ADIVINHAR',
+          fromUnknown: 'De qual clube?',
+          emptySlot: 'Não selecionado...',
+          clubStepLabel: 'Clube',
+          clueLabel: 'Pista',
+          teammateLabel: 'Companheiro',
+          errNeedClub: 'Selecione um Clube Misterioso verificado do catálogo.',
+          errNeedPlayer: 'Selecione um Jogador Misterioso verificado do catálogo.',
+          errNeedFeatured: 'Selecione o Jogador em Destaque verificado do catálogo.',
+          errNeed5Players: 'Preencha todos os 5 espaços de jogadores pelo catálogo.',
+          errDupPlayers: 'Todos os 5 espaços devem ter jogadores diferentes.',
+          errAnswerInClues: 'O Jogador Misterioso não pode repetir entre os companheiros.',
+          errNeedMinClubs: 'Selecione ao menos 4 clubes (3 transferências) na trajetória.',
+          errConsecutiveClub: 'Dois clubes consecutivos na trajetória não podem ser iguais.',
+          errTooLong: 'O link excede 1.200 caracteres. Encurte a nota ou os detalhes opcionais.',
+          waInvitePrefix:
+            '🧩 Criei um desafio personalizado de futebol no Playmaker! Consegue resolver?',
+          boardCleared: 'Tabuleiro limpo.',
+          exampleLoaded: 'Exemplo carregado.',
+          undo: 'Desfazer',
+          dismiss: 'Fechar',
+        }
+      : {
+          modes: {
+            club_connect: {
+              title: 'Club Connect',
+              desc: '1 mystery club + 5 players',
+              icon: '🛡️',
+            },
+            played_with: {
+              title: 'Played With',
+              desc: '1 mystery player + 5 teammates',
+              icon: '🤝',
+            },
+            transfer_destination: {
+              title: 'Transfer Destination',
+              desc: '1 player + 3–6 sequential transfers',
+              icon: '🧭',
+            },
           },
-          transfer_destination: {
-            title: 'Transfer Destination',
-            desc: '1 player + 3–6 sequential transfers',
-            icon: '🧭',
-          },
-        },
-        buildTitle: 'Build Your Board',
-        buildSubtitle: 'Every player and club is verified against Playmaker’s official catalog.',
-        loadExample: 'Load Example',
-        reset: 'Reset',
-        previewTitle: 'Live Friend Preview',
-        friendView: 'Friend View',
-        answerPeek: 'Answer Peek',
-        customPuzzlePill: 'CUSTOM PUZZLE',
-        byCreator: 'By',
-        anonymous: 'Anonymous',
-        mysteryClubLabel: 'Mystery Club (Hidden Answer)',
-        mysteryClubPlaceholder: 'Search a club (e.g. Arsenal, Real Madrid)...',
-        mysteryPlayerLabel: 'Mystery Player (Hidden Answer)',
-        mysteryPlayerPlaceholder: 'Search a player (e.g. Luka Modric)...',
-        featuredPlayerLabel: 'Featured Player',
-        featuredPlayerPlaceholder: 'Search the player for this career path...',
-        connectedPlayersSection: '5 Connected Players (Clues 1 to 5)',
-        teammatesSection: '5 Teammates (Clues 1 to 5)',
-        careerPathSection: 'Chronological Career Path (4–7 Clubs = 3–6 Transfers)',
-        playerPlaceholder: 'Type at least 2 letters to search...',
-        clubPlaceholder: 'Type to search a club...',
-        optionalFromClub: 'From club (optional)',
-        optionalSharedClub: 'Shared club (optional)',
-        optionalYear: 'Year (opt.)',
-        addClubStep: '+ Add Club',
-        remove: 'Remove',
-        verified: '✓ Verified',
-        selectFromList: 'Pick from catalog',
-        creatorSection: 'Creator Attribution & Note (Optional)',
-        creatorNameLabel: 'Your Name (max 16)',
-        creatorNamePlaceholder: 'e.g. Alex',
-        noteLabel: 'Optional Hint / Note (max 60)',
-        notePlaceholder: 'e.g. Bet you cannot guess this in 2 clues!',
-        urlLengthLabel: 'Stateless link budget',
-        readyMsg: 'Board verified and ready to share.',
-        copyLink: 'Copy Puzzle Link',
-        copiedLink: 'Link Copied! ✓',
-        whatsappShare: 'WhatsApp',
-        nativeShare: 'Share',
-        testPlay: 'Test Play',
-        hiddenAnswer: '??? (Hidden from friend)',
-        mysteryClubKicker: 'MYSTERY CLUB TO GUESS',
-        mysteryPlayerKicker: 'MYSTERY PLAYER TO GUESS',
-        careerKicker: 'REVERSE CAREER PATH TO GUESS',
-        fromUnknown: 'From which club?',
-        emptySlot: 'Not selected yet...',
-        clubStepLabel: 'Club',
-        clueLabel: 'Clue',
-        teammateLabel: 'Teammate',
-        errNeedClub: 'Select a verified Mystery Club from the catalog.',
-        errNeedPlayer: 'Select a verified Mystery Player from the catalog.',
-        errNeedFeatured: 'Select a verified Featured Player from the catalog.',
-        errNeed5Players: 'Fill all 5 player slots from the verified catalog.',
-        errDupPlayers: 'All 5 player slots must be distinct players.',
-        errAnswerInClues: 'The Mystery Player cannot also appear as one of the 5 teammates.',
-        errNeedMinClubs: 'Select at least 4 verified clubs (3 transfers) in the career path.',
-        errConsecutiveClub: 'Consecutive clubs in the career path cannot be identical.',
-        errTooLong: 'Encoded link exceeds 1,200 characters. Shorten optional details or note.',
-        waInvitePrefix:
-          '🧩 I built a custom football trivia puzzle on Playmaker! Can you solve it?',
-        boardCleared: 'Board cleared.',
-        exampleLoaded: 'Example loaded.',
-        undo: 'Undo',
-        dismiss: 'Dismiss',
-      };
+          buildTitle: 'Build Your Board',
+          buildSubtitle: 'Every player and club is verified against Playmaker’s official catalog.',
+          loadExample: 'Load Example',
+          reset: 'Reset',
+          previewTitle: 'Live Friend Preview',
+          friendView: 'Friend View',
+          answerPeek: 'Answer Peek',
+          customPuzzlePill: 'CUSTOM PUZZLE',
+          byCreator: 'By',
+          anonymous: 'Anonymous',
+          mysteryClubLabel: 'Mystery Club (Hidden Answer)',
+          mysteryClubPlaceholder: 'Search a club (e.g. Arsenal, Real Madrid)...',
+          mysteryPlayerLabel: 'Mystery Player (Hidden Answer)',
+          mysteryPlayerPlaceholder: 'Search a player (e.g. Luka Modric)...',
+          featuredPlayerLabel: 'Featured Player',
+          featuredPlayerPlaceholder: 'Search the player for this career path...',
+          connectedPlayersSection: '5 Connected Players (Clues 1 to 5)',
+          teammatesSection: '5 Teammates (Clues 1 to 5)',
+          careerPathSection: 'Chronological Career Path (4–7 Clubs = 3–6 Transfers)',
+          playerPlaceholder: 'Type at least 2 letters to search...',
+          clubPlaceholder: 'Type to search a club...',
+          optionalFromClub: 'From club (optional)',
+          optionalSharedClub: 'Shared club (optional)',
+          optionalYear: 'Year (opt.)',
+          addClubStep: '+ Add Club',
+          remove: 'Remove',
+          verified: '✓ Verified',
+          selectFromList: 'Pick from catalog',
+          creatorSection: 'Creator Attribution & Note (Optional)',
+          creatorNameLabel: 'Your Name (max 16)',
+          creatorNamePlaceholder: 'e.g. Alex',
+          noteLabel: 'Optional Hint / Note (max 60)',
+          notePlaceholder: 'e.g. Bet you cannot guess this in 2 clues!',
+          urlLengthLabel: 'Stateless link budget',
+          readyMsg: 'Board verified and ready to share.',
+          copyLink: 'Copy Puzzle Link',
+          copiedLink: 'Link Copied! ✓',
+          whatsappShare: 'WhatsApp',
+          nativeShare: 'Share',
+          testPlay: 'Test Play',
+          hiddenAnswer: '??? (Hidden from friend)',
+          mysteryClubKicker: 'MYSTERY CLUB TO GUESS',
+          mysteryPlayerKicker: 'MYSTERY PLAYER TO GUESS',
+          careerKicker: 'REVERSE CAREER PATH TO GUESS',
+          fromUnknown: 'From which club?',
+          emptySlot: 'Not selected yet...',
+          clubStepLabel: 'Club',
+          clueLabel: 'Clue',
+          teammateLabel: 'Teammate',
+          errNeedClub: 'Select a verified Mystery Club from the catalog.',
+          errNeedPlayer: 'Select a verified Mystery Player from the catalog.',
+          errNeedFeatured: 'Select a verified Featured Player from the catalog.',
+          errNeed5Players: 'Fill all 5 player slots from the verified catalog.',
+          errDupPlayers: 'All 5 player slots must be distinct players.',
+          errAnswerInClues: 'The Mystery Player cannot also appear as one of the 5 teammates.',
+          errNeedMinClubs: 'Select at least 4 verified clubs (3 transfers) in the career path.',
+          errConsecutiveClub: 'Consecutive clubs in the career path cannot be identical.',
+          errTooLong: 'Encoded link exceeds 1,200 characters. Shorten optional details or note.',
+          waInvitePrefix:
+            '🧩 I built a custom football trivia puzzle on Playmaker! Can you solve it?',
+          boardCleared: 'Board cleared.',
+          exampleLoaded: 'Example loaded.',
+          undo: 'Undo',
+          dismiss: 'Dismiss',
+        };
 
   const EXAMPLES = {
     club_connect: {
@@ -193,7 +281,11 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
         { name: 'Cesc Fabregas', fromClub: 'FC Barcelona', year: '2003' },
         { name: 'Bukayo Saka', fromClub: 'Arsenal U18', year: '2019' },
       ],
-      note: isEs ? '¿Lo adivinas con 2 pistas?' : 'Can you spot this club in 2 clues?',
+      note: isEs
+        ? '¿Lo adivinas con 2 pistas?'
+        : isPt
+          ? 'Consegue acertar em 2 pistas?'
+          : 'Can you spot this club in 2 clues?',
     },
     played_with: {
       mysteryPlayer: 'Luka Modric',
@@ -204,7 +296,11 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
         { name: 'Karim Benzema', club: 'Real Madrid' },
         { name: 'Ivan Rakitic', club: 'Croatia' },
       ],
-      note: isEs ? 'Leyenda del mediocampo' : 'Midfield maestro edition',
+      note: isEs
+        ? 'Leyenda del mediocampo'
+        : isPt
+          ? 'Lenda do meio-campo'
+          : 'Midfield maestro edition',
     },
     transfer_destination: {
       player: 'Zlatan Ibrahimovic',
@@ -215,7 +311,7 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
         { name: 'FC Barcelona', year: '2009' },
         { name: 'AC Milan', year: '2010' },
       ],
-      note: isEs ? 'Trayectoria mítica' : 'Iconic European tour',
+      note: isEs ? 'Trayectoria mítica' : isPt ? 'Trajetória histórica' : 'Iconic European tour',
     },
   };
 
@@ -453,7 +549,7 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
           typeof location !== 'undefined' && location.origin && location.origin !== 'null'
             ? location.origin
             : 'https://playmaker.best';
-        const localePrefix = isEs ? '/es' : '';
+        const localePrefix = isEs ? '/es' : isPt ? '/pt' : '';
         shareUrl = `${origin}${localePrefix}/games/${mode}.html#cp=${encoded}`;
       } else {
         errors.push(T.errTooLong);
@@ -532,7 +628,7 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
   function renderModeTabs() {
     const modes = ['club_connect', 'played_with', 'transfer_destination'];
     return `
-      <div class="cps-mode-tabs" role="tablist" aria-label="${isEs ? 'Modos de juego' : 'Game modes'}">
+      <div class="cps-mode-tabs" role="tablist" aria-label="${isEs ? 'Modos de juego' : isPt ? 'Modos de jogo' : 'Game modes'}">
         ${modes
           .map((m) => {
             const info = T.modes[m];
@@ -735,7 +831,7 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
 
         <div class="cps-section-label">
           <span>${esc(T.careerPathSection)}</span>
-          <span>${b.clubs.length - 1} ${isEs ? 'fichajes' : 'transfers'}</span>
+          <span>${b.clubs.length - 1} ${isEs ? 'fichajes' : isPt ? 'transferências' : 'transfers'}</span>
         </div>
         <div class="cps-field-group">
           ${b.clubs
@@ -745,7 +841,7 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
                 <div class="cps-slot-top">
                   <label for="cps-td-c-${idx}" class="cps-slot-label">
                     <span class="cps-slot-num">${idx + 1}</span>
-                    <span>${esc(T.clubStepLabel)} ${idx + 1}${idx === 0 ? (isEs ? ' (Inicio)' : ' (Start)') : idx === b.clubs.length - 1 ? (isEs ? ' (Destino final)' : ' (Latest)') : ''}</span>
+                    <span>${esc(T.clubStepLabel)} ${idx + 1}${idx === 0 ? (isEs ? ' (Inicio)' : isPt ? ' (Início)' : ' (Start)') : idx === b.clubs.length - 1 ? (isEs ? ' (Destino final)' : isPt ? ' (Destino final)' : ' (Latest)') : ''}</span>
                   </label>
                   <div style="display:flex;align-items:center;gap:0.4rem;">
                     <span data-badge-for="td-c-${idx}">${renderSlotStatusBadge(c.verified)}</span>
@@ -961,7 +1057,7 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
     const meterText = document.getElementById('cps-meter-text');
     const meterFill = document.getElementById('cps-meter-fill');
     if (meterText) {
-      meterText.textContent = `${res.encodedLen} / ${res.maxLen} ${isEs ? 'caracteres' : 'chars'}`;
+      meterText.textContent = `${res.encodedLen} / ${res.maxLen} ${isEs || isPt ? 'caracteres' : 'chars'}`;
     }
     if (meterFill) {
       const pct = Math.min(100, Math.round((res.encodedLen / res.maxLen) * 100));
@@ -995,7 +1091,9 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
         ? res.shareUrl
         : isEs
           ? 'Completa los campos verificados para generar tu enlace #cp=...'
-          : 'Complete all verified fields to generate your #cp= link...';
+          : isPt
+            ? 'Preencha os campos verificados para gerar seu link #cp=...'
+            : 'Complete all verified fields to generate your #cp= link...';
     }
   }
 

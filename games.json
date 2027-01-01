@@ -92,12 +92,12 @@
         "answer": "Todos los importes y registros oficiales de fichajes sin cesiones provienen de Transfermarkt y están actualizados a junio de 2026."
       },
       {
-        "question": "¿Se puede jugar Top Fichajes en modo Pasar y Jugar para 2 jugadores?",
-        "answer": "Sí. Pulsa Pasar y Jugar en Top Fichajes para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
+        "question": "¿Se puede jugar Top Fichajes en modo Pasa y Juega para 2 jugadores?",
+        "answer": "Sí. Pulsa Pasa y Juega en Top Fichajes para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
       }
     ],
     "articleBody": "Top Transfers is a daily football and soccer transfer quiz by Playmaker where fans guess the top 10 all-time record signings for a featured club or nationality. Each daily challenge presents ten hidden leaderboard slots ordered from the most expensive signing down to the tenth largest fee. Enter footballer names before losing 5 lives to reveal verified Transfermarkt fees in Euros, buying and selling clubs, and signing years, excluding loan moves. Play solo, duel in 2-Player Pass & Play on one device, or share an Open Challenge live leaderboard. Hints unlock fees or years, and fresh puzzles reset daily at 00:00 UTC.",
-    "articleBody_es": "Top Fichajes es un quiz diario de traspasos de fútbol de Playmaker donde adivinas los 10 fichajes récord históricos de un club o una selección destacada. Cada reto presenta diez casillas ocultas desde el traspaso más caro hasta el décimo mayor importe. Introduce futbolistas antes de perder tus 5 vidas para revelar costes verificados en Transfermarkt en euros, clubes y año del fichaje, sin cesiones. Juega solo, compite en Pasar y Jugar para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Las pistas muestran importes o años y se renueva a las 00:00 UTC.",
+    "articleBody_es": "Top Fichajes es un quiz diario de traspasos de fútbol de Playmaker donde adivinas los 10 fichajes récord históricos de un club o una selección destacada. Cada reto presenta diez casillas ocultas desde el traspaso más caro hasta el décimo mayor importe. Introduce futbolistas antes de perder tus 5 vidas para revelar costes verificados en Transfermarkt en euros, clubes y año del fichaje, sin cesiones. Juega solo, compite en Pasa y Juega para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Las pistas muestran importes o años y se renueva a las 00:00 UTC.",
     "databaseCoverage": "Verified senior club transfers sourced from Transfermarkt, updated to June 2026. Loan moves are excluded.",
     "databaseCoverage_es": "Fichajes oficiales de clubes sénior verificados en Transfermarkt, actualizados a junio de 2026. No incluye cesiones.",
     "rulesSummary": "Name the top 10 all-time record transfer signings for a featured club or nationality.",
@@ -192,11 +192,11 @@
             "answer": "Todos los importes y registros oficiales de fichajes sin cesiones provienen de Transfermarkt y están actualizados a junio de 2026."
           },
           {
-            "question": "¿Se puede jugar Top Fichajes en modo Pasar y Jugar para 2 jugadores?",
-            "answer": "Sí. Pulsa Pasar y Jugar en Top Fichajes para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
+            "question": "¿Se puede jugar Top Fichajes en modo Pasa y Juega para 2 jugadores?",
+            "answer": "Sí. Pulsa Pasa y Juega en Top Fichajes para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
           }
         ],
-        "articleBody": "Top Fichajes es un quiz diario de traspasos de fútbol de Playmaker donde adivinas los 10 fichajes récord históricos de un club o una selección destacada. Cada reto presenta diez casillas ocultas desde el traspaso más caro hasta el décimo mayor importe. Introduce futbolistas antes de perder tus 5 vidas para revelar costes verificados en Transfermarkt en euros, clubes y año del fichaje, sin cesiones. Juega solo, compite en Pasar y Jugar para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Las pistas muestran importes o años y se renueva a las 00:00 UTC.",
+        "articleBody": "Top Fichajes es un quiz diario de traspasos de fútbol de Playmaker donde adivinas los 10 fichajes récord históricos de un club o una selección destacada. Cada reto presenta diez casillas ocultas desde el traspaso más caro hasta el décimo mayor importe. Introduce futbolistas antes de perder tus 5 vidas para revelar costes verificados en Transfermarkt en euros, clubes y año del fichaje, sin cesiones. Juega solo, compite en Pasa y Juega para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Las pistas muestran importes o años y se renueva a las 00:00 UTC.",
         "databaseCoverage": "Fichajes oficiales de clubes sénior verificados en Transfermarkt, actualizados a junio de 2026. No incluye cesiones.",
         "rulesSummary": "Adivina los 10 fichajes récord históricos de un club o nacionalidad destacada.",
         "rulesFormat": "Top 10 histórico de fichajes con pistas de coste y año"
@@ -304,8 +304,8 @@
         "answer": "Destino de Fichaje utiliza registros de Transfermarkt actualizados a junio de 2026 y cubre traspasos sénior permanentes con coste verificado, excluyendo cesiones y agentes libres."
       },
       {
-        "question": "¿Se puede jugar Destino de Fichaje en modo Pasar y Jugar para 2 jugadores?",
-        "answer": "Sí. Pulsa Pasar y Jugar en Destino de Fichaje para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
+        "question": "¿Se puede jugar Destino de Fichaje en modo Pasa y Juega para 2 jugadores?",
+        "answer": "Sí. Pulsa Pasa y Juega en Destino de Fichaje para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
       }
     ],
     "articleBody": "Transfer Destination is a daily football and soccer career path quiz by Playmaker where players predict a star footballer's previous clubs in reverse chronological order. Inspired by daily Wordle puzzles, each challenge starts from the footballer's most recent club and asks you to work backward through every qualifying career move until you reach where their journey began. You have 5 lives to complete the career timeline using transfer years and fee hints. Verified Transfermarkt records cover paid permanent senior transfers updated to June 2026 and exclude loans and free transfers across top leagues. Track your daily streak and browse and replay the last 90 days with daily resets at 00:00 UTC.",
@@ -404,8 +404,8 @@
             "answer": "Destino de Fichaje utiliza registros de Transfermarkt actualizados a junio de 2026 y cubre traspasos sénior permanentes con coste verificado, excluyendo cesiones y agentes libres."
           },
           {
-            "question": "¿Se puede jugar Destino de Fichaje en modo Pasar y Jugar para 2 jugadores?",
-            "answer": "Sí. Pulsa Pasar y Jugar en Destino de Fichaje para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
+            "question": "¿Se puede jugar Destino de Fichaje en modo Pasa y Juega para 2 jugadores?",
+            "answer": "Sí. Pulsa Pasa y Juega en Destino de Fichaje para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
           }
         ],
         "articleBody": "Destino de Fichaje es un quiz diario de trayectorias de fútbol de Playmaker donde adivinas los clubes anteriores de una estrella paso a paso en orden cronológico inverso. Cada reto comienza en el club más reciente del futbolista y te desafía a retroceder por cada movimiento válido hasta sus inicios. Dispones de 5 vidas para completar la línea temporal apoyándote en pistas de años e importes. Los registros verificados de Transfermarkt cubren traspasos sénior permanentes con coste actualizados a junio de 2026 y excluyen cesiones y agentes libres. Mantén tu racha diaria, comparte resultados sin spoilers y disfruta de un archivo explorable de 90 días con reinicio a las 00:00 UTC.",
@@ -516,12 +516,12 @@
         "answer": "Todos los registros oficiales de goles y partidos sénior provienen de Transfermarkt y están actualizados a junio de 2026."
       },
       {
-        "question": "¿Se puede jugar Máximos Goleadores en modo Pasar y Jugar para 2 jugadores?",
-        "answer": "Sí. Pulsa Pasar y Jugar en Máximos Goleadores para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
+        "question": "¿Se puede jugar Máximos Goleadores en modo Pasa y Juega para 2 jugadores?",
+        "answer": "Sí. Pulsa Pasa y Juega en Máximos Goleadores para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
       }
     ],
     "articleBody": "Top Scorers is a daily football and soccer top scorers quiz by Playmaker celebrating Europe's prolific strikers. Each puzzle features a 2012/13–2025/26 top 10 table across the Premier League, La Liga, Serie A, Bundesliga, Ligue 1, Champions League, Europa League, or post-2012 club charts. Name qualifying footballers before losing 6 lives to reveal Transfermarkt goal totals, appearances, and nationalities. Play solo, duel in 2-Player Pass & Play on one device, or share an Open Challenge live leaderboard. Puzzles reset daily at 00:00 UTC with a browsable 90-day archive.",
-    "articleBody_es": "Máximos Goleadores es un quiz diario de Playmaker dedicado a los artilleros de Europa. Cada reto presenta el top 10 de goleadores entre 2012/13 y 2025/26 en Premier League, La Liga, Serie A, Bundesliga, Ligue 1, Champions League, Europa League o clubes desde 2012. Completa la tabla antes de perder tus 6 vidas para ver goles, partidos y nacionalidades de Transfermarkt. Juega solo, compite en Pasar y Jugar para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Se renueva a las 00:00 UTC con un archivo explorable de 90 días.",
+    "articleBody_es": "Máximos Goleadores es un quiz diario de Playmaker dedicado a los artilleros de Europa. Cada reto presenta el top 10 de goleadores entre 2012/13 y 2025/26 en Premier League, La Liga, Serie A, Bundesliga, Ligue 1, Champions League, Europa League o clubes desde 2012. Completa la tabla antes de perder tus 6 vidas para ver goles, partidos y nacionalidades de Transfermarkt. Juega solo, compite en Pasa y Juega para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Se renueva a las 00:00 UTC con un archivo explorable de 90 días.",
     "databaseCoverage": "Verified top 10 goalscoring tables across Europe's top five leagues, UEFA Champions League, UEFA Europa League, and post-2012 club-era leaderboards (2012/13–2025/26), sourced from Transfermarkt and updated to June 2026.",
     "databaseCoverage_es": "Tablas oficiales del top 10 en las cinco grandes ligas europeas, Champions League, Europa League y rankings de clubes desde 2012 (2012/13–2025/26), verificadas en Transfermarkt hasta junio de 2026.",
     "rulesSummary": "Name the top 10 goalscorers across Europe's top five domestic leagues, UEFA competitions, and post-2012 club-era tables (2012/13 to 2025/26).",
@@ -616,11 +616,11 @@
             "answer": "Todos los registros oficiales de goles y partidos sénior provienen de Transfermarkt y están actualizados a junio de 2026."
           },
           {
-            "question": "¿Se puede jugar Máximos Goleadores en modo Pasar y Jugar para 2 jugadores?",
-            "answer": "Sí. Pulsa Pasar y Jugar en Máximos Goleadores para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
+            "question": "¿Se puede jugar Máximos Goleadores en modo Pasa y Juega para 2 jugadores?",
+            "answer": "Sí. Pulsa Pasa y Juega en Máximos Goleadores para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
           }
         ],
-        "articleBody": "Máximos Goleadores es un quiz diario de Playmaker dedicado a los artilleros de Europa. Cada reto presenta el top 10 de goleadores entre 2012/13 y 2025/26 en Premier League, La Liga, Serie A, Bundesliga, Ligue 1, Champions League, Europa League o clubes desde 2012. Completa la tabla antes de perder tus 6 vidas para ver goles, partidos y nacionalidades de Transfermarkt. Juega solo, compite en Pasar y Jugar para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Se renueva a las 00:00 UTC con un archivo explorable de 90 días.",
+        "articleBody": "Máximos Goleadores es un quiz diario de Playmaker dedicado a los artilleros de Europa. Cada reto presenta el top 10 de goleadores entre 2012/13 y 2025/26 en Premier League, La Liga, Serie A, Bundesliga, Ligue 1, Champions League, Europa League o clubes desde 2012. Completa la tabla antes de perder tus 6 vidas para ver goles, partidos y nacionalidades de Transfermarkt. Juega solo, compite en Pasa y Juega para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Se renueva a las 00:00 UTC con un archivo explorable de 90 días.",
         "databaseCoverage": "Tablas oficiales del top 10 en las cinco grandes ligas europeas, Champions League, Europa League y rankings de clubes desde 2012 (2012/13–2025/26), verificadas en Transfermarkt hasta junio de 2026.",
         "rulesSummary": "Adivina los 10 máximos goleadores en las cinco grandes ligas europeas, competiciones UEFA y rankings de clubes desde 2012 (2012/13 a 2025/26).",
         "rulesFormat": "Tabla de máximos goleadores con pistas de goles y nacionalidad"
@@ -728,8 +728,8 @@
         "answer": "Los cinco fichajes se ordenan del traspaso más barato al más caro según datos de Transfermarkt actualizados a junio de 2026."
       },
       {
-        "question": "¿Se puede jugar Conexión de Clubes en modo Pasar y Jugar para 2 jugadores?",
-        "answer": "Sí. Pulsa Pasar y Jugar en Conexión de Clubes para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
+        "question": "¿Se puede jugar Conexión de Clubes en modo Pasa y Juega para 2 jugadores?",
+        "answer": "Sí. Pulsa Pasa y Juega en Conexión de Clubes para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
       }
     ],
     "articleBody": "Club Connect is a daily football and guess the soccer club quiz by Playmaker that challenges fans to deduce the single mystery club that signed five revealed footballers. Designed like a daily Wordle deduction puzzle, each board displays five signing cards ordered from the cheapest transfer fee up to the marquee signing. One player is revealed immediately as your starting clue. Players submit club guesses before exhausting 3 lives, with every wrong guess deducting a life and flipping the next player card to reveal fee, year, and position details. Built on verified Transfermarkt transfer histories, Club Connect resets daily at 00:00 UTC.",
@@ -828,8 +828,8 @@
             "answer": "Los cinco fichajes se ordenan del traspaso más barato al más caro según datos de Transfermarkt actualizados a junio de 2026."
           },
           {
-            "question": "¿Se puede jugar Conexión de Clubes en modo Pasar y Jugar para 2 jugadores?",
-            "answer": "Sí. Pulsa Pasar y Jugar en Conexión de Clubes para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
+            "question": "¿Se puede jugar Conexión de Clubes en modo Pasa y Juega para 2 jugadores?",
+            "answer": "Sí. Pulsa Pasa y Juega en Conexión de Clubes para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
           }
         ],
         "articleBody": "Conexión de Clubes es un puzzle diario de fútbol de Playmaker: ¿Qué Club Fichó a los 5 Jugadores? Cada reto diario muestra cinco cartas de fichajes ordenadas desde el traspaso más barato hasta la contratación estrella. Un futbolista aparece revelado desde el inicio como primera pista. Envía el nombre del club antes de agotar tus 3 vidas; cada error resta una vida y destapa la siguiente carta con detalles de coste, año y posición. Basado en historiales verificados de Transfermarkt, el juego se actualiza diariamente a las 00:00 UTC con rachas locales y un archivo explorable de 90 días.",
@@ -940,8 +940,8 @@
         "answer": "Cadena de Jugadores utiliza historiales verificados de trayectorias y traspasos sénior de Transfermarkt, actualizados a junio de 2026."
       },
       {
-        "question": "¿Se puede jugar Cadena de Jugadores en modo Pasar y Jugar para 2 jugadores?",
-        "answer": "Sí. Pulsa Pasar y Jugar en Cadena de Jugadores para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
+        "question": "¿Se puede jugar Cadena de Jugadores en modo Pasa y Juega para 2 jugadores?",
+        "answer": "Sí. Pulsa Pasa y Juega en Cadena de Jugadores para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
       }
     ],
     "articleBody": "Player Chain is a daily Guess the Football Player and football & soccer Wordle career chain puzzle by Playmaker where fans deduce the Mystery Player of the Day through an expanding chain of career clubs. Starting from a single anchor club, players advance step-by-step by naming footballers who played for all clubs currently listed in the chain. Each validated link reveals the next club plus optional nationality and position clues. You have 5 lives to climb the full ladder or trigger an instant win by naming the Mystery Player early. Powered by verified Transfermarkt career histories across top leagues, Player Chain resets daily at 00:00 UTC with a browsable 90-day archive.",
@@ -1040,8 +1040,8 @@
             "answer": "Cadena de Jugadores utiliza historiales verificados de trayectorias y traspasos sénior de Transfermarkt, actualizados a junio de 2026."
           },
           {
-            "question": "¿Se puede jugar Cadena de Jugadores en modo Pasar y Jugar para 2 jugadores?",
-            "answer": "Sí. Pulsa Pasar y Jugar en Cadena de Jugadores para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
+            "question": "¿Se puede jugar Cadena de Jugadores en modo Pasa y Juega para 2 jugadores?",
+            "answer": "Sí. Pulsa Pasa y Juega en Cadena de Jugadores para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
           }
         ],
         "articleBody": "Cadena de Jugadores es un puzzle diario Adivina el Jugador de trayectorias de Playmaker donde los aficionados deducen al Jugador Misterioso del Día a través de una cadena creciente de clubes. Partiendo de un club inicial, avanzas paso a paso nombrando futbolistas que jugaron en todos los clubes mostrados. Cada acierto desbloquea el siguiente club junto con pistas opcionales de nacionalidad y posición. Dispones de 5 vidas para completar la escalera o lograr una victoria directa si identificas al jugador antes del final. Basado en historiales verificados de Transfermarkt, el juego se reinicia a las 00:00 UTC con un archivo explorable de 90 días.",
@@ -1077,7 +1077,7 @@
     "note": "Post-2012 competitive club co-appearances in top domestic and European competitions (updated to June 2026).",
     "name_es": "Jugó Con",
     "name_pt": "Jogou Com",
-    "title_es": "Jugó Con: Adivina el Jugador por 5 Compañeros | Playmaker",
+    "title_es": "Jugó Con: Quiz de Compañeros de Fútbol | Playmaker",
     "description_es": "5 compañeros revelados por partidos juntos de menor a mayor. ¡Adivina el jugador misterioso!",
     "link_es": "es/games/played_with.html",
     "link_pt": "pt/games/played_with.html",
@@ -1152,8 +1152,8 @@
         "answer": "Jugó Con contabiliza partidos oficiales sénior juntos en clubes desde 2012 en grandes ligas y competiciones europeas de Transfermarkt, actualizados a junio de 2026."
       },
       {
-        "question": "¿Se puede jugar Jugó Con en modo Pasar y Jugar para 2 jugadores?",
-        "answer": "Sí. Pulsa Pasar y Jugar en Jugó Con para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
+        "question": "¿Se puede jugar Jugó Con en modo Pasa y Juega para 2 jugadores?",
+        "answer": "Sí. Pulsa Pasa y Juega en Jugó Con para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
       }
     ],
     "articleBody": "Played With is a daily Guess the Football Player and football & soccer teammate guessing game by Playmaker where fans identify a mystery star player through five teammates revealed in ascending order of post-2012 club co-appearances: their 20th, 10th, 5th, 2nd, and #1 most frequent club partners. Players submit guesses via an autocomplete catalog with 5 lives to solve the puzzle. Every incorrect guess deducts a life and unlocks the next closer teammate, or players can skip forward to inspect additional clues. Powered by verified Transfermarkt post-2012 match appearance records across top domestic and European club competitions, Played With resets daily at 00:00 UTC with a browsable 90-day archive.",
@@ -1216,7 +1216,7 @@
       },
       "es": {
         "name": "Jugó Con",
-        "title": "Jugó Con: Adivina el Jugador por 5 Compañeros | Playmaker",
+        "title": "Jugó Con: Quiz de Compañeros de Fútbol | Playmaker",
         "description": "5 compañeros revelados por partidos juntos de menor a mayor. ¡Adivina el jugador misterioso!",
         "link": "es/games/played_with.html",
         "note": "Partidos oficiales juntos en clubes desde 2012 en grandes ligas y competiciones europeas (actualizado a junio de 2026).",
@@ -1252,8 +1252,8 @@
             "answer": "Jugó Con contabiliza partidos oficiales sénior juntos en clubes desde 2012 en grandes ligas y competiciones europeas de Transfermarkt, actualizados a junio de 2026."
           },
           {
-            "question": "¿Se puede jugar Jugó Con en modo Pasar y Jugar para 2 jugadores?",
-            "answer": "Sí. Pulsa Pasar y Jugar en Jugó Con para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
+            "question": "¿Se puede jugar Jugó Con en modo Pasa y Juega para 2 jugadores?",
+            "answer": "Sí. Pulsa Pasa y Juega en Jugó Con para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
           }
         ],
         "articleBody": "Jugó Con es un reto diario Adivina el Jugador de deducción futbolística de Playmaker donde identificas a una estrella misteriosa mediante cinco compañeros revelados en orden ascendente de partidos oficiales juntos en clubes desde 2012: su 20.º, 10.º, 5.º, 2.º y #1 socio más frecuente. Envía tus respuestas desde el buscador con autocompletado antes de agotar tus 5 vidas. Cada fallo resta una vida y destapa al siguiente compañero, y también puedes saltar para ver una pista más cercana. Respaldado por registros oficiales de partidos en clubes desde 2012 de Transfermarkt en ligas domésticas y torneos europeos, se renueva cada día a las 00:00 UTC con archivo de 90 días.",
@@ -1364,12 +1364,12 @@
         "answer": "Se incluyen fichajes y partidos oficiales desde 1990 más leyendas históricas verificadas de Transfermarkt, actualizados a junio de 2026."
       },
       {
-        "question": "¿Se puede jugar Pasaporte FC en modo Pasar y Jugar para 2 jugadores?",
-        "answer": "Sí. Pulsa Pasar y Jugar en Pasaporte FC para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
+        "question": "¿Se puede jugar Pasaporte FC en modo Pasa y Juega para 2 jugadores?",
+        "answer": "Sí. Pulsa Pasa y Juega en Pasaporte FC para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
       }
     ],
     "articleBody": "Passport FC is a daily football and soccer nationality quiz by Playmaker where fans collect four progressive nationality stamps for an anchor club. Each challenge pairs one iconic club with four escalating tiers, from major footballing nations up to The Unicorn—a rare country with only one or two eligible legends in club history. With 5 lives, name any footballer who made senior appearances or signed for that club while representing the active nation. Play solo, duel in 2-Player Pass & Play on one device, or share an Open Challenge live leaderboard. Grounded in Transfermarkt records, it resets at 00:00 UTC.",
-    "articleBody_es": "Pasaporte FC es un puzzle diario de nacionalidades de Playmaker donde reúnes cuatro sellos progresivos para un club destacado. Con 5 vidas, nombra a cualquier futbolista que haya jugado en el primer equipo o fichado por ese club representando a la nación activa, desde grandes potencias hasta El Unicornio, un país con solo uno o dos jugadores en la historia del club. Juega solo, compite en Pasar y Jugar para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Basado en Transfermarkt, se renueva a las 00:00 UTC.",
+    "articleBody_es": "Pasaporte FC es un puzzle diario de nacionalidades de Playmaker donde reúnes cuatro sellos progresivos para un club destacado. Con 5 vidas, nombra a cualquier futbolista que haya jugado en el primer equipo o fichado por ese club representando a la nación activa, desde grandes potencias hasta El Unicornio, un país con solo uno o dos jugadores en la historia del club. Juega solo, compite en Pasa y Juega para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Basado en Transfermarkt, se renueva a las 00:00 UTC.",
     "databaseCoverage": "Official senior appearances and transfers since 1990 plus verified historic legends sourced from Transfermarkt, updated to June 2026.",
     "databaseCoverage_es": "Partidos oficiales y fichajes sénior desde 1990 más leyendas históricas verificadas en Transfermarkt, actualizados a junio de 2026.",
     "rulesSummary": "Collect 4 progressive nationality stamps for today's anchor club, from common nations to rare 1-player unicorns.",
@@ -1464,11 +1464,11 @@
             "answer": "Se incluyen fichajes y partidos oficiales desde 1990 más leyendas históricas verificadas de Transfermarkt, actualizados a junio de 2026."
           },
           {
-            "question": "¿Se puede jugar Pasaporte FC en modo Pasar y Jugar para 2 jugadores?",
-            "answer": "Sí. Pulsa Pasar y Jugar en Pasaporte FC para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
+            "question": "¿Se puede jugar Pasaporte FC en modo Pasa y Juega para 2 jugadores?",
+            "answer": "Sí. Pulsa Pasa y Juega en Pasaporte FC para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
           }
         ],
-        "articleBody": "Pasaporte FC es un puzzle diario de nacionalidades de Playmaker donde reúnes cuatro sellos progresivos para un club destacado. Con 5 vidas, nombra a cualquier futbolista que haya jugado en el primer equipo o fichado por ese club representando a la nación activa, desde grandes potencias hasta El Unicornio, un país con solo uno o dos jugadores en la historia del club. Juega solo, compite en Pasar y Jugar para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Basado en Transfermarkt, se renueva a las 00:00 UTC.",
+        "articleBody": "Pasaporte FC es un puzzle diario de nacionalidades de Playmaker donde reúnes cuatro sellos progresivos para un club destacado. Con 5 vidas, nombra a cualquier futbolista que haya jugado en el primer equipo o fichado por ese club representando a la nación activa, desde grandes potencias hasta El Unicornio, un país con solo uno o dos jugadores en la historia del club. Juega solo, compite en Pasa y Juega para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Basado en Transfermarkt, se renueva a las 00:00 UTC.",
         "databaseCoverage": "Partidos oficiales y fichajes sénior desde 1990 más leyendas históricas verificadas en Transfermarkt, actualizados a junio de 2026.",
         "rulesSummary": "Consigue 4 sellos progresivos de nacionalidad para el club ancla, desde potencias hasta unicornios únicos.",
         "rulesFormat": "4 niveles progresivos desde grandes potencias hasta Unicornios de 1 jugador"
@@ -1576,12 +1576,12 @@
         "answer": "Todos los pasos por clubes, nacionalidades y plantillas de liga están verificados en Transfermarkt hasta junio de 2026, con títulos de UEFA Champions League, Copa del Mundo (1990–2026) y Balón de Oro (1956–2026) sincronizados desde Wikidata."
       },
       {
-        "question": "¿Se puede jugar Esto y Aquello en modo Pasar y Jugar para 2 jugadores?",
-        "answer": "Sí. Pulsa Pasar y Jugar en Esto y Aquello para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
+        "question": "¿Se puede jugar Esto y Aquello en modo Pasa y Juega para 2 jugadores?",
+        "answer": "Sí. Pulsa Pasa y Juega en Esto y Aquello para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
       }
     ],
     "articleBody": "This & That is Playmaker's daily football grid and soccer Immaculate Grid-style trivia quiz where fans name every footballer satisfying two career criteria simultaneously. Daily boards feature dual-club rivalries, club-and-nationality pairings, MLS and Saudi Pro League spells, and major honour winners (UEFA Champions League & FIFA World Cup 1990–2026, Ballon d'Or 1956–2026). Search qualifying names to clear every slot before losing 5 lives. Play solo, duel in 2-Player Pass & Play on one device, or share an Open Challenge live leaderboard. Fresh puzzles publish daily at 00:00 UTC with a browsable 90-day archive.",
-    "articleBody_es": "Esto y Aquello es la Cuadrícula de Fútbol diaria de Playmaker donde nombras a todos los futbolistas que cumplen dos criterios a la vez. Los tableros incluyen pasos por dos clubes, club y nacionalidad, MLS, Liga Pro Saudí y campeones de grandes títulos (Champions League y Mundial 1990–2026, Balón de Oro 1956–2026). Completa cada casilla antes de perder 5 vidas. Juega solo, compite en Pasar y Jugar para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Nuevos retos diarios a las 00:00 UTC con un archivo explorable de 90 días.",
+    "articleBody_es": "Esto y Aquello es la Cuadrícula de Fútbol diaria de Playmaker donde nombras a todos los futbolistas que cumplen dos criterios a la vez. Los tableros incluyen pasos por dos clubes, club y nacionalidad, MLS, Liga Pro Saudí y campeones de grandes títulos (Champions League y Mundial 1990–2026, Balón de Oro 1956–2026). Completa cada casilla antes de perder 5 vidas. Juega solo, compite en Pasa y Juega para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Nuevos retos diarios a las 00:00 UTC con un archivo explorable de 90 días.",
     "databaseCoverage": "Senior club spells, nationalities, and MLS/Saudi Pro League rosters from Transfermarkt (1990–June 2026), plus UCL & World Cup (1990–2026) and Ballon d'Or (1956–2026) honours from Wikidata.",
     "databaseCoverage_es": "Etapas en clubes sénior, nacionalidades y plantillas de MLS/Liga Pro Saudí de Transfermarkt (1990–junio de 2026), más Champions League y Mundial (1990–2026) y Balón de Oro (1956–2026) de Wikidata.",
     "rulesSummary": "Name all footballers who satisfy two overlapping career criteria simultaneously.",
@@ -1676,11 +1676,11 @@
             "answer": "Todos los pasos por clubes, nacionalidades y plantillas de liga están verificados en Transfermarkt hasta junio de 2026, con títulos de UEFA Champions League, Copa del Mundo (1990–2026) y Balón de Oro (1956–2026) sincronizados desde Wikidata."
           },
           {
-            "question": "¿Se puede jugar Esto y Aquello en modo Pasar y Jugar para 2 jugadores?",
-            "answer": "Sí. Pulsa Pasar y Jugar en Esto y Aquello para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
+            "question": "¿Se puede jugar Esto y Aquello en modo Pasa y Juega para 2 jugadores?",
+            "answer": "Sí. Pulsa Pasa y Juega en Esto y Aquello para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
           }
         ],
-        "articleBody": "Esto y Aquello es la Cuadrícula de Fútbol diaria de Playmaker donde nombras a todos los futbolistas que cumplen dos criterios a la vez. Los tableros incluyen pasos por dos clubes, club y nacionalidad, MLS, Liga Pro Saudí y campeones de grandes títulos (Champions League y Mundial 1990–2026, Balón de Oro 1956–2026). Completa cada casilla antes de perder 5 vidas. Juega solo, compite en Pasar y Jugar para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Nuevos retos diarios a las 00:00 UTC con un archivo explorable de 90 días.",
+        "articleBody": "Esto y Aquello es la Cuadrícula de Fútbol diaria de Playmaker donde nombras a todos los futbolistas que cumplen dos criterios a la vez. Los tableros incluyen pasos por dos clubes, club y nacionalidad, MLS, Liga Pro Saudí y campeones de grandes títulos (Champions League y Mundial 1990–2026, Balón de Oro 1956–2026). Completa cada casilla antes de perder 5 vidas. Juega solo, compite en Pasa y Juega para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Nuevos retos diarios a las 00:00 UTC con un archivo explorable de 90 días.",
         "databaseCoverage": "Etapas en clubes sénior, nacionalidades y plantillas de MLS/Liga Pro Saudí de Transfermarkt (1990–junio de 2026), más Champions League y Mundial (1990–2026) y Balón de Oro (1956–2026) de Wikidata.",
         "rulesSummary": "Nombra a todos los futbolistas que cumplen dos condiciones deportivas simultáneamente.",
         "rulesFormat": "Tablero de doble intersección con pistas de club y posición"
@@ -1788,12 +1788,12 @@
         "answer": "Todas las apariciones, clubes e hitos están verificados con datos de Transfermarkt desde 1990 hasta junio de 2026."
       },
       {
-        "question": "¿Se puede jugar Cualquiera Menos en modo Pasar y Jugar para 2 jugadores?",
-        "answer": "Sí. Pulsa Pasar y Jugar en Cualquiera Menos para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
+        "question": "¿Se puede jugar Cualquiera Menos en modo Pasa y Juega para 2 jugadores?",
+        "answer": "Sí. Pulsa Pasa y Juega en Cualquiera Menos para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
       }
     ],
     "articleBody": "Anyone But is a daily inverse football and soccer trivia quiz by Playmaker where fans name footballers satisfying three career criteria tables while avoiding one excluded superstar. Each daily puzzle pairs an excluded icon with three categories such as shared club spells, transfer milestones, or goal tallies. Submit qualifying names with 5 lives to clear all three tables, triggering multi-hit combos when one player fits multiple categories. Play solo, duel in 2-Player Pass & Play on one device, or share an Open Challenge live leaderboard. Powered by Transfermarkt records from 1990 onward, it resets daily at 00:00 UTC.",
-    "articleBody_es": "Cualquiera Menos es un puzzle diario de trivia inversa de Playmaker donde nombras futbolistas que cumplen tres tablas de criterios evitando a una estrella excluida emblemática. Cada reto combina al jugador excluido con tres categorías como clubes compartidos, traspasos o goles. Con 5 vidas, completa las tres tablas activando combos múltiples cuando un acierto encaja en varias filas. Juega solo, compite en Pasar y Jugar para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Basado en Transfermarkt desde 1990, se renueva a las 00:00 UTC.",
+    "articleBody_es": "Cualquiera Menos es un puzzle diario de trivia inversa de Playmaker donde nombras futbolistas que cumplen tres tablas de criterios evitando a una estrella excluida emblemática. Cada reto combina al jugador excluido con tres categorías como clubes compartidos, traspasos o goles. Con 5 vidas, completa las tres tablas activando combos múltiples cuando un acierto encaja en varias filas. Juega solo, compite en Pasa y Juega para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Basado en Transfermarkt desde 1990, se renueva a las 00:00 UTC.",
     "databaseCoverage": "Official senior appearances and transfers from 1990 up to June 2026 sourced from Transfermarkt.",
     "databaseCoverage_es": "Apariciones y traspasos oficiales sénior desde 1990 hasta junio de 2026 verificados en Transfermarkt.",
     "rulesSummary": "Inverse football trivia: fill 3 criteria tables while avoiding today's excluded superstar.",
@@ -1888,11 +1888,11 @@
             "answer": "Todas las apariciones, clubes e hitos están verificados con datos de Transfermarkt desde 1990 hasta junio de 2026."
           },
           {
-            "question": "¿Se puede jugar Cualquiera Menos en modo Pasar y Jugar para 2 jugadores?",
-            "answer": "Sí. Pulsa Pasar y Jugar en Cualquiera Menos para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
+            "question": "¿Se puede jugar Cualquiera Menos en modo Pasa y Juega para 2 jugadores?",
+            "answer": "Sí. Pulsa Pasa y Juega en Cualquiera Menos para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
           }
         ],
-        "articleBody": "Cualquiera Menos es un puzzle diario de trivia inversa de Playmaker donde nombras futbolistas que cumplen tres tablas de criterios evitando a una estrella excluida emblemática. Cada reto combina al jugador excluido con tres categorías como clubes compartidos, traspasos o goles. Con 5 vidas, completa las tres tablas activando combos múltiples cuando un acierto encaja en varias filas. Juega solo, compite en Pasar y Jugar para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Basado en Transfermarkt desde 1990, se renueva a las 00:00 UTC.",
+        "articleBody": "Cualquiera Menos es un puzzle diario de trivia inversa de Playmaker donde nombras futbolistas que cumplen tres tablas de criterios evitando a una estrella excluida emblemática. Cada reto combina al jugador excluido con tres categorías como clubes compartidos, traspasos o goles. Con 5 vidas, completa las tres tablas activando combos múltiples cuando un acierto encaja en varias filas. Juega solo, compite en Pasa y Juega para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Basado en Transfermarkt desde 1990, se renueva a las 00:00 UTC.",
         "databaseCoverage": "Apariciones y traspasos oficiales sénior desde 1990 hasta junio de 2026 verificados en Transfermarkt.",
         "rulesSummary": "Trivia inversa de fútbol: completa 3 tablas de criterios evitando a la estrella excluida del día.",
         "rulesFormat": "Matriz cruzada de 3 tablas con aciertos múltiples simultáneos"
@@ -2000,8 +2000,8 @@
         "answer": "Las alineaciones se verifican en Transfermarkt junto con registros oficiales de la UEFA, la FIFA y ligas domésticas actualizados a junio de 2026."
       },
       {
-        "question": "¿Se puede jugar Once Inicial en modo Pasar y Jugar para 2 jugadores?",
-        "answer": "Sí. Pulsa Pasar y Jugar en Once Inicial para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
+        "question": "¿Se puede jugar Once Inicial en modo Pasa y Juega para 2 jugadores?",
+        "answer": "Sí. Pulsa Pasa y Juega en Once Inicial para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
       }
     ],
     "articleBody": "Lin'em Up is a daily missing 11 football and soccer lineup quiz by Playmaker where fans reconstruct starting XIs from iconic historic matches. Each puzzle displays both teams in their tactical formations with six missing starters, three per side, shown as blank slots. Using position, shirt number, and optional nationality hints, players search and submit names checked against both teams simultaneously before running out of 5 lives. Verified through Transfermarkt alongside official UEFA, FIFA, and domestic league match records, Lin'em Up covers Champions League finals, World Cup classics, and famous derbies, resetting daily at 00:00 UTC with a browsable 90-day archive.",
@@ -2100,8 +2100,8 @@
             "answer": "Las alineaciones se verifican en Transfermarkt junto con registros oficiales de la UEFA, la FIFA y ligas domésticas actualizados a junio de 2026."
           },
           {
-            "question": "¿Se puede jugar Once Inicial en modo Pasar y Jugar para 2 jugadores?",
-            "answer": "Sí. Pulsa Pasar y Jugar en Once Inicial para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
+            "question": "¿Se puede jugar Once Inicial en modo Pasa y Juega para 2 jugadores?",
+            "answer": "Sí. Pulsa Pasa y Juega en Once Inicial para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
           }
         ],
         "articleBody": "Once Inicial es un quiz diario de alineaciones históricas de fútbol de Playmaker donde los aficionados reconstruyen los onces iniciales de partidos legendarios. Cada desafío muestra a ambos equipos en su formación táctica con seis titulares faltantes, tres por bando, en casillas vacías. Con pistas de posición, dorsal y nacionalidad, envía futbolistas que se comprueban en ambos equipos a la vez antes de agotar tus 5 vidas. Verificado en Transfermarkt junto con registros oficiales de la UEFA, la FIFA y ligas domésticas, incluye finales de Champions, clásicos mundialistas y derbis, con reinicio diario a las 00:00 UTC.",
@@ -2215,8 +2215,8 @@
         "answer": "Los retratos de jugadores, valores de mercado y partidos competitivos juntos proceden de registros de Transfermarkt."
       },
       {
-        "question": "¿Se puede jugar Compañeros en modo Pasar y Jugar para 2 jugadores?",
-        "answer": "Sí. Pulsa Pasar y Jugar en Compañeros para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
+        "question": "¿Se puede jugar Compañeros en modo Pasa y Juega para 2 jugadores?",
+        "answer": "Sí. Pulsa Pasa y Juega en Compañeros para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
       }
     ],
     "articleBody": "Teammates is a daily 10-round football and soccer portrait challenge by Playmaker. Each day spotlights one elite star from Europe's top five leagues and 10 of their verified career teammates, sorted in descending order of peak market value from Round 1 (easiest) to Round 10 (hardest). Examine each Transfermarkt portrait, type the footballer's name using fast autocomplete, or skip when stumped. Need a clue? Tap the Hint button to reveal the shared club or clubs where both players appeared together, along with their co-appearance count and playing position. Complete all 10 rounds to view your round-by-round breakdown and share your daily emoji grid. A new puzzle unlocks daily at 00:00 UTC with a browsable 90-day archive.",
@@ -2317,8 +2317,8 @@
             "answer": "Los retratos de jugadores, valores de mercado y partidos competitivos juntos proceden de registros de Transfermarkt."
           },
           {
-            "question": "¿Se puede jugar Compañeros en modo Pasar y Jugar para 2 jugadores?",
-            "answer": "Sí. Pulsa Pasar y Jugar en Compañeros para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
+            "question": "¿Se puede jugar Compañeros en modo Pasa y Juega para 2 jugadores?",
+            "answer": "Sí. Pulsa Pasa y Juega en Compañeros para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
           }
         ],
         "articleBody": "Compañeros es un reto diario de 10 rondas de retratos de fútbol de Playmaker. Cada día destaca a una estrella de las cinco grandes ligas europeas y a 10 compañeros verificados de su carrera, ordenados de mayor a menor valor de mercado máximo desde la Ronda 1 (más fácil) hasta la Ronda 10 (más difícil). Examina cada foto de Transfermarkt, escribe el nombre del futbolista con autocompletado rápido o salta la ronda si te atascas. Usa el botón de pista para revelar los clubes compartidos, los partidos juntos y la posición. Un nuevo puzzle diario se desbloquea a las 00:00 UTC con un archivo explorable de 90 días.",
@@ -2430,12 +2430,12 @@
         "answer": "Más o Menos compara métricas oficiales verificadas en Transfermarkt y Wikidata CC0 hasta junio de 2026: goles, partidos y asistencias en clubes, partidos y goles internacionales, y partidos y goles totales de carrera."
       },
       {
-        "question": "¿Se puede jugar Más o Menos en modo Pasar y Jugar para 2 jugadores?",
-        "answer": "Sí. Pulsa Pasar y Jugar en Más o Menos para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
+        "question": "¿Se puede jugar Más o Menos en modo Pasa y Juega para 2 jugadores?",
+        "answer": "Sí. Pulsa Pasa y Juega en Más o Menos para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
       }
     ],
     "articleBody": "More or Less is a daily football and soccer stats comparison puzzle by Playmaker. Each puzzle builds a deterministic 10-round sliding chain of football stars from verified Transfermarkt career profiles. Round 1 shows the Anchor player's active stat against a Challenger with a hidden comparable count metric. Predict More or Less before losing 5 lives; every matchup pairs distinct players, distinct stats, and unequal values before the Challenger slides into the Anchor slot. Play solo, duel in 2-Player Pass & Play on one device, or share an Open Challenge live leaderboard. Resets daily at 00:00 UTC.",
-    "articleBody_es": "Más o Menos es un puzzle diario de estadísticas de Playmaker con una cadena deslizante de 10 rondas basada en perfiles verificados de Transfermarkt. La Ronda 1 muestra la métrica del jugador base frente a un retador con otra estadística oculta. Predice Más o Menos antes de perder 5 vidas; tras cada duelo sin empates, el retador pasa al puesto base. Juega solo, compite en Pasar y Jugar para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Se reinicia a las 00:00 UTC con un archivo explorable de 90 días.",
+    "articleBody_es": "Más o Menos es un puzzle diario de estadísticas de Playmaker con una cadena deslizante de 10 rondas basada en perfiles verificados de Transfermarkt. La Ronda 1 muestra la métrica del jugador base frente a un retador con otra estadística oculta. Predice Más o Menos antes de perder 5 vidas; tras cada duelo sin empates, el retador pasa al puesto base. Juega solo, compite en Pasa y Juega para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Se reinicia a las 00:00 UTC con un archivo explorable de 90 días.",
     "databaseCoverage": "Verified senior club appearances, goals, assists, international caps and goals, and career appearances and goals sourced from Transfermarkt & Wikidata CC0, updated to June 2026.",
     "databaseCoverage_es": "Partidos, goles y asistencias oficiales en clubes, partidos y goles internacionales y totales de carrera verificados en Transfermarkt y Wikidata CC0, actualizados a junio de 2026.",
     "rulesSummary": "Compare verified career football stats in a 10-round Higher or Lower sliding chain and predict More or Less with 5 lives.",
@@ -2530,11 +2530,11 @@
             "answer": "Más o Menos compara métricas oficiales verificadas en Transfermarkt y Wikidata CC0 hasta junio de 2026: goles, partidos y asistencias en clubes, partidos y goles internacionales, y partidos y goles totales de carrera."
           },
           {
-            "question": "¿Se puede jugar Más o Menos en modo Pasar y Jugar para 2 jugadores?",
-            "answer": "Sí. Pulsa Pasar y Jugar en Más o Menos para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
+            "question": "¿Se puede jugar Más o Menos en modo Pasa y Juega para 2 jugadores?",
+            "answer": "Sí. Pulsa Pasa y Juega en Más o Menos para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
           }
         ],
-        "articleBody": "Más o Menos es un puzzle diario de estadísticas de Playmaker con una cadena deslizante de 10 rondas basada en perfiles verificados de Transfermarkt. La Ronda 1 muestra la métrica del jugador base frente a un retador con otra estadística oculta. Predice Más o Menos antes de perder 5 vidas; tras cada duelo sin empates, el retador pasa al puesto base. Juega solo, compite en Pasar y Jugar para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Se reinicia a las 00:00 UTC con un archivo explorable de 90 días.",
+        "articleBody": "Más o Menos es un puzzle diario de estadísticas de Playmaker con una cadena deslizante de 10 rondas basada en perfiles verificados de Transfermarkt. La Ronda 1 muestra la métrica del jugador base frente a un retador con otra estadística oculta. Predice Más o Menos antes de perder 5 vidas; tras cada duelo sin empates, el retador pasa al puesto base. Juega solo, compite en Pasa y Juega para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Se reinicia a las 00:00 UTC con un archivo explorable de 90 días.",
         "databaseCoverage": "Partidos, goles y asistencias oficiales en clubes, partidos y goles internacionales y totales de carrera verificados en Transfermarkt y Wikidata CC0, actualizados a junio de 2026.",
         "rulesSummary": "Compara estadísticas verificadas de fútbol en una cadena deslizante de 10 rondas de Mayor o Menor y predice Más o Menos con 5 vidas.",
         "rulesFormat": "Cadena deslizante de 10 rondas comparando estadísticas de distintos jugadores con 5 vidas"
@@ -2579,9 +2579,9 @@
     "dataSource": "Transfermarkt & Wikidata",
     "dataSource_es": "Transfermarkt y Wikidata",
     "geoSummary": "Complete a daily 3x3 football grid in 9 guesses with unique players and rarity scoring, or play 2-player local Pass & Play Tiki-Taka-Toe.",
-    "geoSummary_es": "Completa una cuadrícula 3x3 de fútbol diaria en 9 intentos con jugadores únicos y puntuación de rareza, o juega Pasar y Jugar 3 en raya.",
+    "geoSummary_es": "Completa una cuadrícula 3x3 de fútbol diaria en 9 intentos con jugadores únicos y puntuación de rareza, o juega Pasa y Juega 3 en raya.",
     "difficultyFormat": "3x3 football matrix with 9 guesses, rarity scoring (0-900), and Pass & Play Tiki-Taka-Toe",
-    "difficultyFormat_es": "Matriz 3x3 de fútbol con 9 intentos, puntuación de rareza (0-900) y Pasar y Jugar 3 en raya",
+    "difficultyFormat_es": "Matriz 3x3 de fútbol con 9 intentos, puntuación de rareza (0-900) y Pasa y Juega 3 en raya",
     "howToSteps": [
       {
         "name": "Select Any Cell on the 3x3 Grid",
@@ -2607,7 +2607,7 @@
       },
       {
         "name": "Consigue baja rareza o juega 3 en raya",
-        "text": "Los jugadores menos obvios dan menor rareza en la puntuación 0-900, o pulsa Pasar y Jugar para un duelo X contra O en un dispositivo."
+        "text": "Los jugadores menos obvios dan menor rareza en la puntuación 0-900, o pulsa Pasa y Juega para un duelo X contra O en un dispositivo."
       }
     ],
     "faqs": [
@@ -2638,8 +2638,8 @@
         "answer": "Cada casilla acertada suma su porcentaje de rareza determinista (5% a 95%, cuanto menor más raro) y cada casilla sin resolver suma 100, formando una puntuación total de 0 a 900."
       },
       {
-        "question": "¿Se puede jugar Cuadrícula Fútbol en modo Pasar y Jugar 3 en raya?",
-        "answer": "Sí. Pulsa Pasar y Jugar para retar a un amigo en el mismo dispositivo como X contra O. Alternad turnos hasta lograr 3 en línea o más casillas al llenarse el tablero."
+        "question": "¿Se puede jugar Cuadrícula Fútbol en modo Pasa y Juega 3 en raya?",
+        "answer": "Sí. Pulsa Pasa y Juega para retar a un amigo en el mismo dispositivo como X contra O. Alternad turnos hasta lograr 3 en línea o más casillas al llenarse el tablero."
       },
       {
         "question": "¿Con qué base de datos se verifica Cuadrícula Fútbol?",
@@ -2647,13 +2647,13 @@
       }
     ],
     "articleBody": "Footy Grid is Playmaker's daily 3x3 football and soccer trivia grid where you fill nine intersections across major clubs, national teams, top leagues, and honours including the Champions League, World Cup, and Ballon d'Or. Tap any open cell, pick a unique verified footballer in 9 total guesses without repeating names, and chase a low 0-900 rarity score where elite pulls under 15% glow amber. Every daily grid guarantees at least five valid players per cell and a nine-player solution. Switch to 2-Player Pass & Play Tiki-Taka-Toe anytime for X vs O duels with 00:00 UTC resets and a 7-day archive.",
-    "articleBody_es": "Cuadrícula Fútbol es la cuadrícula diaria 3x3 de trivia de fútbol de Playmaker donde completas nueve intersecciones entre clubes, selecciones, ligas europeas y títulos como la Champions League, el Mundial y el Balón de Oro. Pulsa una casilla libre, elige un futbolista único verificado en 9 intentos sin repetir nombres y busca la puntuación de rareza más baja de 0 a 900, con brillo ámbar para joyas bajo 15%. Cada tablero diario garantiza al menos cinco jugadores válidos por casilla. Activa Pasar y Jugar 3 en Raya para duelos X contra O con reinicio a las 00:00 UTC.",
+    "articleBody_es": "Cuadrícula Fútbol es la cuadrícula diaria 3x3 de trivia de fútbol de Playmaker donde completas nueve intersecciones entre clubes, selecciones, ligas europeas y títulos como la Champions League, el Mundial y el Balón de Oro. Pulsa una casilla libre, elige un futbolista único verificado en 9 intentos sin repetir nombres y busca la puntuación de rareza más baja de 0 a 900, con brillo ámbar para joyas bajo 15%. Cada tablero diario garantiza al menos cinco jugadores válidos por casilla. Activa Pasa y Juega 3 en Raya para duelos X contra O con reinicio a las 00:00 UTC.",
     "databaseCoverage": "Senior club spells, nationalities, and 11 league rosters verified from Transfermarkt (updated to June 2026), plus UEFA Champions League, FIFA World Cup, and Ballon d'Or honours from Wikidata.",
     "databaseCoverage_es": "Clubes sénior, selecciones y 11 ligas verificadas en Transfermarkt hasta junio de 2026, además de títulos de Champions League, Mundial y Balón de Oro de Wikidata.",
     "rulesSummary": "Complete a daily 3x3 football grid in 9 guesses with unique players and rarity scoring, or play 2-player local Pass & Play Tiki-Taka-Toe.",
-    "rulesSummary_es": "Completa una cuadrícula 3x3 de fútbol diaria en 9 intentos con jugadores únicos y puntuación de rareza, o juega Pasar y Jugar 3 en raya.",
+    "rulesSummary_es": "Completa una cuadrícula 3x3 de fútbol diaria en 9 intentos con jugadores únicos y puntuación de rareza, o juega Pasa y Juega 3 en raya.",
     "rulesFormat": "3x3 football matrix with 9 guesses, rarity scoring (0-900), and Pass & Play Tiki-Taka-Toe",
-    "rulesFormat_es": "Matriz 3x3 de fútbol con 9 intentos, puntuación de rareza (0-900) y Pasar y Jugar 3 en raya",
+    "rulesFormat_es": "Matriz 3x3 de fútbol con 9 intentos, puntuación de rareza (0-900) y Pasa y Juega 3 en raya",
     "supportsVar": true,
     "lowerIsBetter": false,
     "supportsPassAndPlay": true,
@@ -2713,8 +2713,8 @@
         "note": "Datos actualizados a junio de 2026.",
         "freshnessDate": "junio de 2026",
         "dataSource": "Transfermarkt y Wikidata",
-        "geoSummary": "Completa una cuadrícula 3x3 de fútbol diaria en 9 intentos con jugadores únicos y puntuación de rareza, o juega Pasar y Jugar 3 en raya.",
-        "difficultyFormat": "Matriz 3x3 de fútbol con 9 intentos, puntuación de rareza (0-900) y Pasar y Jugar 3 en raya",
+        "geoSummary": "Completa una cuadrícula 3x3 de fútbol diaria en 9 intentos con jugadores únicos y puntuación de rareza, o juega Pasa y Juega 3 en raya.",
+        "difficultyFormat": "Matriz 3x3 de fútbol con 9 intentos, puntuación de rareza (0-900) y Pasa y Juega 3 en raya",
         "howToSteps": [
           {
             "name": "Elige una casilla de la cuadrícula 3x3",
@@ -2726,7 +2726,7 @@
           },
           {
             "name": "Consigue baja rareza o juega 3 en raya",
-            "text": "Los jugadores menos obvios dan menor rareza en la puntuación 0-900, o pulsa Pasar y Jugar para un duelo X contra O en un dispositivo."
+            "text": "Los jugadores menos obvios dan menor rareza en la puntuación 0-900, o pulsa Pasa y Juega para un duelo X contra O en un dispositivo."
           }
         ],
         "faqs": [
@@ -2739,18 +2739,18 @@
             "answer": "Cada casilla acertada suma su porcentaje de rareza determinista (5% a 95%, cuanto menor más raro) y cada casilla sin resolver suma 100, formando una puntuación total de 0 a 900."
           },
           {
-            "question": "¿Se puede jugar Cuadrícula Fútbol en modo Pasar y Jugar 3 en raya?",
-            "answer": "Sí. Pulsa Pasar y Jugar para retar a un amigo en el mismo dispositivo como X contra O. Alternad turnos hasta lograr 3 en línea o más casillas al llenarse el tablero."
+            "question": "¿Se puede jugar Cuadrícula Fútbol en modo Pasa y Juega 3 en raya?",
+            "answer": "Sí. Pulsa Pasa y Juega para retar a un amigo en el mismo dispositivo como X contra O. Alternad turnos hasta lograr 3 en línea o más casillas al llenarse el tablero."
           },
           {
             "question": "¿Con qué base de datos se verifica Cuadrícula Fútbol?",
             "answer": "Todos los clubes, selecciones y ligas están verificados con Transfermarkt hasta junio de 2026, junto con títulos de Champions League, Mundial y Balón de Oro desde Wikidata."
           }
         ],
-        "articleBody": "Cuadrícula Fútbol es la cuadrícula diaria 3x3 de trivia de fútbol de Playmaker donde completas nueve intersecciones entre clubes, selecciones, ligas europeas y títulos como la Champions League, el Mundial y el Balón de Oro. Pulsa una casilla libre, elige un futbolista único verificado en 9 intentos sin repetir nombres y busca la puntuación de rareza más baja de 0 a 900, con brillo ámbar para joyas bajo 15%. Cada tablero diario garantiza al menos cinco jugadores válidos por casilla. Activa Pasar y Jugar 3 en Raya para duelos X contra O con reinicio a las 00:00 UTC.",
+        "articleBody": "Cuadrícula Fútbol es la cuadrícula diaria 3x3 de trivia de fútbol de Playmaker donde completas nueve intersecciones entre clubes, selecciones, ligas europeas y títulos como la Champions League, el Mundial y el Balón de Oro. Pulsa una casilla libre, elige un futbolista único verificado en 9 intentos sin repetir nombres y busca la puntuación de rareza más baja de 0 a 900, con brillo ámbar para joyas bajo 15%. Cada tablero diario garantiza al menos cinco jugadores válidos por casilla. Activa Pasa y Juega 3 en Raya para duelos X contra O con reinicio a las 00:00 UTC.",
         "databaseCoverage": "Clubes sénior, selecciones y 11 ligas verificadas en Transfermarkt hasta junio de 2026, además de títulos de Champions League, Mundial y Balón de Oro de Wikidata.",
-        "rulesSummary": "Completa una cuadrícula 3x3 de fútbol diaria en 9 intentos con jugadores únicos y puntuación de rareza, o juega Pasar y Jugar 3 en raya.",
-        "rulesFormat": "Matriz 3x3 de fútbol con 9 intentos, puntuación de rareza (0-900) y Pasar y Jugar 3 en raya"
+        "rulesSummary": "Completa una cuadrícula 3x3 de fútbol diaria en 9 intentos con jugadores únicos y puntuación de rareza, o juega Pasa y Juega 3 en raya.",
+        "rulesFormat": "Matriz 3x3 de fútbol con 9 intentos, puntuación de rareza (0-900) y Pasa y Juega 3 en raya"
       },
       "pt": {
         "name": "Grade Futebol",
