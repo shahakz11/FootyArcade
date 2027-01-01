@@ -1130,7 +1130,7 @@ class TestDay7PermalinkBridge(unittest.TestCase):
 
     def test_all_compiled_en_and_es_d7_pages_have_valid_static_back_bridge(self):
         games = _active_games()
-        self.assertEqual(len(games), 12)
+        self.assertEqual(len(games), 13)
         pnum_re = re.compile(r"\bPUZZLE_NUM(?:BER)?\s*=\s*(\d+)\b")
         back_tag_re = re.compile(r'<a\b[^>]*\bid=["\']nav-back-btn["\'][^>]*>', re.IGNORECASE)
 
@@ -1161,7 +1161,7 @@ class TestDay7PermalinkBridge(unittest.TestCase):
 
     def test_strip_patterns_remove_stale_puzzle_date_declarations_for_all_12_games(self):
         games = _active_games()
-        self.assertEqual(len(games), 12)
+        self.assertEqual(len(games), 13)
         sample = (
             '<script id="daily-game-data">\n'
             "        const PUZZLE_NUMBER    = 150;\n"
@@ -1185,7 +1185,7 @@ class TestDay7PermalinkBridge(unittest.TestCase):
 
     def test_all_12_compiled_games_emit_valid_iso_puzzle_date_across_locales(self):
         games = _active_games()
-        self.assertEqual(len(games), 12)
+        self.assertEqual(len(games), 13)
         iso_const_re = re.compile(r'const\s+PUZZLE_DATE\s*=\s*"(\d{4}-\d{2}-\d{2})";')
         win_assign_re = re.compile(r"window\.PUZZLE_DATE\s*=\s*PUZZLE_DATE;")
 

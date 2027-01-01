@@ -1585,16 +1585,16 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
         )
 
     def test_daily_sweep_scorecard_share_ctas_and_archive_suppression_mobile_en_es(self):
-        """12/12 Daily Sweep elevates inline scorecard CTAs above the fold on mobile EN/ES/PT, exports a 1080x1080 PNG, and suppresses CTAs on _d1 archive routes."""
+        """13/13 Daily Sweep elevates inline scorecard CTAs above the fold on mobile EN/ES/PT, exports a 1080x1080 PNG, and suppresses CTAs on _d1 archive routes."""
         cases = (
-            ("en", "/games/played_with.html", "/games/played_with_d1.html", "12/12"),
-            ("es", "/es/games/played_with.html", "/es/games/played_with_d1.html", "12/12"),
-            ("pt", "/pt/games/played_with.html", "/pt/games/played_with_d1.html", "12/12"),
+            ("en", "/games/played_with.html", "/games/played_with_d1.html", "13/13"),
+            ("es", "/es/games/played_with.html", "/es/games/played_with_d1.html", "13/13"),
+            ("pt", "/pt/games/played_with.html", "/pt/games/played_with_d1.html", "13/13"),
         )
         expected_scorecard_fragments = {
             "pt": (
                 "Placar Diário Playmaker",
-                "12/12 Concluídos",
+                "13/13 Concluídos",
                 "playmaker.best/pt/?",
             ),
         }
@@ -1603,10 +1603,10 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                 page, guard = self._open_game_page(daily_route, viewport=MOBILE_VIEWPORT)
                 seeded = self._seed_all_daily_games_completed(page)
                 self.assertEqual(
-                    seeded["completed"], 12, f"{daily_route}: expected 12 completed games"
+                    seeded["completed"], 13, f"{daily_route}: expected 13 completed games"
                 )
                 self.assertEqual(
-                    seeded["total"], 12, f"{daily_route}: expected 12 total daily games"
+                    seeded["total"], 13, f"{daily_route}: expected 13 total daily games"
                 )
                 self.assertEqual(seeded["allCompleted"], 1)
 

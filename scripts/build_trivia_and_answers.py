@@ -274,6 +274,15 @@ def collect_today_exclusion_context(games, puzzle_for_offset_fn, live_puzzles=No
             elif gid == "more_or_less":
                 for node in gd.get("chain") or []:
                     mode_targets.add(_norm(node.get("name")))
+            elif gid == "footy_grid":
+                for axis in (gd.get("rows") or []) + (gd.get("cols") or []):
+                    mode_targets.add(_norm(axis.get("label")))
+                    mode_targets.add(_norm(axis.get("label_en")))
+                for cell in gd.get("cells") or []:
+                    for name in cell.get("sample_players") or []:
+                        mode_targets.add(_norm(name))
+                    if cell.get("rarest_player"):
+                        mode_targets.add(_norm(cell.get("rarest_player")))
 
         mode_targets.discard("")
         today_targets_by_mode[gid] = mode_targets
@@ -1123,6 +1132,77 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
             medium.append(card)
             mol_added += 1
 
+    # --- Footy Grid (3x3 Intersection Matrix) — 3 curated medium cards ---
+    fg_csv_path = os.path.join(root_dir, "daily_footy_grid_games.csv")
+    fg_rows = _read_csv("daily_footy_grid_games.csv") if os.path.isfile(fg_csv_path) else []
+    fg_added = 0
+    for row in fg_rows:
+        if fg_added >= 3:
+            break
+        try:
+            gday = int(row.get("game_day", 0))
+        except (TypeError, ValueError):
+            continue
+        if gday <= 100 or gday in excl_days.get("footy_grid", set()):
+            continue
+        try:
+            rows_meta = json.loads(row.get("rows_json", "[]"))
+            cols_meta = json.loads(row.get("cols_json", "[]"))
+            cells_meta = json.loads(row.get("cells_json", "[]"))
+        except (TypeError, ValueError):
+            continue
+        if len(rows_meta) < 3 or len(cols_meta) < 3 or not cells_meta:
+            continue
+        chosen = None
+        for cell in cells_meta:
+            r_idx = int(cell.get("r", 0))
+            c_idx = int(cell.get("c", 0))
+            top_players = cell.get("top_players") or []
+            if not top_players or r_idx >= len(rows_meta) or c_idx >= len(cols_meta):
+                continue
+            r_en = str(rows_meta[r_idx].get("label_en", "")).strip()
+            c_en = str(cols_meta[c_idx].get("label_en", "")).strip()
+            r_es = str(rows_meta[r_idx].get("label_es", r_en)).strip()
+            c_es = str(cols_meta[c_idx].get("label_es", c_en)).strip()
+            pair_key = _norm(f"{r_en} {c_en}")
+            if not r_en or not c_en or pair_key in used_subjects:
+                continue
+            if any(_norm(p) in used_subjects for p in top_players[:3]):
+                continue
+            chosen = (
+                r_en,
+                c_en,
+                r_es,
+                c_es,
+                top_players[:3],
+                int(cell.get("total", len(top_players))),
+                pair_key,
+            )
+            break
+        if not chosen:
+            continue
+        r_en, c_en, r_es, c_es, samples, total_cnt, pair_key = chosen
+        examples = ", ".join(samples)
+        card = {
+            "difficulty": "medium",
+            "topic_en": "3x3 Grid Intersections",
+            "topic_es": "Intersecciones 3x3",
+            "mode_id": "footy_grid",
+            "mode_en": "Footy Grid",
+            "mode_es": "Cuadrícula Fútbol",
+            "source_csv": "daily_footy_grid_games.csv",
+            "q_en": f"Which verified footballers satisfy BOTH {r_en} AND {c_en} in a 3x3 Footy Grid square?",
+            "a_en": f"Verified matches include {examples} ({total_cnt} total verified players in the Transfermarkt database).",
+            "q_es": f"¿Qué futbolistas verificados cumplen a la vez {r_es} y {c_es} en una casilla de Cuadrícula Fútbol 3x3?",
+            "a_es": f"Entre las coincidencias verificadas figuran {examples} ({total_cnt} jugadores verificados en la base de Transfermarkt).",
+        }
+        if _is_card_clean(card):
+            used_subjects.add(pair_key)
+            for p in samples:
+                used_subjects.add(_norm(p))
+            medium.append(card)
+            fg_added += 1
+
     return {"easy": easy, "medium": medium, "hard": hard}
 
 
@@ -1474,6 +1554,35 @@ def _summarize_yesterday_mode(gid, gd, is_es=False, compact=False, lang=None):
                 bullets.append(
                     f"R{idx + 1}: {b.get('name', '')} ({b_lbl}: {b.get('stat_value', 0)}) vs {a.get('name', '')} ({a_lbl}: {a.get('stat_value', 0)}) → {ans}"
                 )
+        return prompt, bullets
+
+    if gid == "footy_grid":
+        rows = gd.get("rows") or []
+        cols = gd.get("cols") or []
+        cells = gd.get("cells") or []
+        lbl_key = "label_pt" if is_pt else ("label_es" if is_es else "label_en")
+        row_labels = [
+            str(r.get(lbl_key) or r.get("label") or r.get("label_en") or "") for r in rows
+        ]
+        col_labels = [
+            str(c.get(lbl_key) or c.get("label") or c.get("label_en") or "") for c in cols
+        ]
+        if is_pt:
+            prompt = f"Grade 3×3: {' · '.join(row_labels)} × {' · '.join(col_labels)}"
+        elif is_es:
+            prompt = f"Cuadrícula 3×3: {' · '.join(row_labels)} × {' · '.join(col_labels)}"
+        else:
+            prompt = f"3×3 Grid: {' · '.join(row_labels)} × {' · '.join(col_labels)}"
+        bullets = []
+        for cell in cells:
+            r_idx = int(cell.get("r", 0))
+            c_idx = int(cell.get("c", 0))
+            r_lbl = row_labels[r_idx] if r_idx < len(row_labels) else f"R{r_idx + 1}"
+            c_lbl = col_labels[c_idx] if c_idx < len(col_labels) else f"C{c_idx + 1}"
+            samples = cell.get("sample_players") or cell.get("top_players") or []
+            sample_txt = ", ".join(samples[:2] if compact else samples[:3])
+            if sample_txt:
+                bullets.append(f"{r_lbl} × {c_lbl}: {sample_txt}")
         return prompt, bullets
 
     return "", []
@@ -2167,7 +2276,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
     else:
         title = f"Daily Answers Today & Yesterday ({yest_str}) | Playmaker"
         description = (
-            f"Looking for Playmaker daily answers today? Today's live boards stay spoiler-free until "
+            f"Looking for Playmaker daily answers today? Today's {mode_count} live boards stay spoiler-free until "
             f"00:00 UTC—check yesterday's ({yest_str}) solutions and guides."
         )
         h1 = "YESTERDAY'S PLAYMAKER ANSWERS"
