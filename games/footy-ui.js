@@ -8876,6 +8876,10 @@
       window.removeEventListener?.('resize', ctx._resizeHandler);
       ctx._resizeHandler = null;
     }
+    if (ctx._focusInHandler && typeof document !== 'undefined') {
+      document.removeEventListener?.('focusin', ctx._focusInHandler);
+      ctx._focusInHandler = null;
+    }
   }
 
   function _focusNoScroll(el) {
@@ -8926,7 +8930,15 @@
     banner.style.boxSizing = 'border-box';
   }
 
-  function _ensureGameplayInputClear(ctx, banner) {
+  function _isGameplayInputTarget(el) {
+    if (!el || typeof document === 'undefined') return false;
+    if (el.id === 'guess-input' || el.id === 'submit-btn') return true;
+    const guessPanel = $id('fa-guess-panel');
+    if (guessPanel && (el === guessPanel || guessPanel.contains?.(el))) return true;
+    return Boolean(el.closest?.('#fa-guess-panel'));
+  }
+
+  function _ensureGameplayInputClear(ctx, banner, targetEl) {
     if (
       !banner ||
       banner.hidden ||
@@ -8939,31 +8951,69 @@
     ) {
       return;
     }
+    const target = targetEl || document.activeElement || null;
+    if (!_isGameplayInputTarget(target)) return;
+
     const bannerRect = banner.getBoundingClientRect?.();
     if (!bannerRect || !(bannerRect.height > 0)) return;
     const restingHeight = Math.max(bannerRect.height, banner.offsetHeight || 0);
     const bannerTop = Math.min(bannerRect.top, window.innerHeight - restingHeight);
-    const targets = [$id('guess-input'), $id('submit-btn')].filter(Boolean);
-    if (targets.length === 0) return;
+    const r = target.getBoundingClientRect?.();
+    if (!r || !(r.height > 0) || r.bottom <= 0 || r.top >= window.innerHeight) return;
 
-    let maxBottom = -Infinity;
-    let minTop = Infinity;
-    for (const el of targets) {
-      const r = el.getBoundingClientRect?.();
-      if (!r || !(r.height > 0) || r.bottom <= 0 || r.top >= window.innerHeight) continue;
-      if (r.bottom > maxBottom) maxBottom = r.bottom;
-      if (r.top < minTop) minTop = r.top;
+    const bannerBottom =
+      typeof bannerRect.bottom === 'number' ? bannerRect.bottom : window.innerHeight;
+    if (r.bottom <= bannerTop || r.top >= bannerBottom) return;
+
+    if (
+      typeof bannerRect.left === 'number' &&
+      typeof bannerRect.right === 'number' &&
+      typeof r.left === 'number' &&
+      typeof r.right === 'number' &&
+      (r.right <= bannerRect.left || r.left >= bannerRect.right)
+    ) {
+      return;
     }
-    if (maxBottom <= bannerTop) return;
 
-    const needed = Math.ceil(maxBottom - bannerTop + 12);
-    const maxSafe = Math.max(0, Math.floor(minTop - 76));
+    const needed = Math.ceil(r.bottom - bannerTop + 12);
+    const maxSafe = Math.max(0, Math.floor(r.top - 76));
     const delta = Math.min(needed, maxSafe);
     if (delta <= 0) return;
     try {
       window.scrollBy({ top: delta, left: 0, behavior: 'instant' });
     } catch (_) {
       window.scrollBy(0, delta);
+    }
+  }
+
+  function _bindBannerListeners(ctx) {
+    if (typeof window !== 'undefined') {
+      if (ctx._resizeHandler) window.removeEventListener?.('resize', ctx._resizeHandler);
+      const onResize = () => {
+        const liveBanner = $id(BANNER_ID);
+        if (liveBanner && !liveBanner.hidden && !liveBanner.classList?.contains?.('hidden')) {
+          _syncBannerMetrics(ctx, liveBanner);
+          const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+          if (_isGameplayInputTarget(activeEl)) {
+            _ensureGameplayInputClear(ctx, liveBanner, activeEl);
+          }
+        }
+      };
+      ctx._resizeHandler = onResize;
+      window.addEventListener?.('resize', onResize);
+    }
+    if (typeof document !== 'undefined') {
+      if (ctx._focusInHandler) document.removeEventListener?.('focusin', ctx._focusInHandler);
+      const onFocusIn = (e) => {
+        const target = e?.target || document.activeElement || null;
+        if (!_isGameplayInputTarget(target)) return;
+        const liveBanner = $id(BANNER_ID);
+        if (liveBanner && !liveBanner.hidden && !liveBanner.classList?.contains?.('hidden')) {
+          _ensureGameplayInputClear(ctx, liveBanner, target);
+        }
+      };
+      ctx._focusInHandler = onFocusIn;
+      document.addEventListener?.('focusin', onFocusIn);
     }
   }
 
@@ -9040,7 +9090,7 @@
       existing.style.opacity = '';
       existing.style.transform = '';
       _syncBannerMetrics(ctx, existing);
-      _ensureGameplayInputClear(ctx, existing);
+      _bindBannerListeners(ctx);
       _focusAndScrollBanner(existing, opts);
       return;
     }
@@ -9070,12 +9120,10 @@
     document.body?.appendChild?.(banner);
 
     _syncBannerMetrics(ctx, banner);
-    _ensureGameplayInputClear(ctx, banner);
-    const syncLive = () => {
+    const syncMetrics = () => {
       const liveBanner = $id(BANNER_ID);
       if (liveBanner && !liveBanner.hidden && !liveBanner.classList?.contains?.('hidden')) {
         _syncBannerMetrics(ctx, liveBanner);
-        _ensureGameplayInputClear(ctx, liveBanner);
       }
     };
     banner.addEventListener?.(
@@ -9088,17 +9136,14 @@
           !banner.classList?.contains?.('hidden')
         ) {
           _syncBannerMetrics(ctx, banner);
-          _ensureGameplayInputClear(ctx, banner);
         }
       },
       { once: true }
     );
     if (typeof window !== 'undefined') {
-      window.requestAnimationFrame?.(syncLive);
-      if (ctx._resizeHandler) window.removeEventListener?.('resize', ctx._resizeHandler);
-      ctx._resizeHandler = syncLive;
-      window.addEventListener?.('resize', syncLive);
+      window.requestAnimationFrame?.(syncMetrics);
     }
+    _bindBannerListeners(ctx);
 
     $id('fa-consent-accept')?.addEventListener('click', () => ctx.setConsent('granted'));
     $id('fa-consent-decline')?.addEventListener('click', () => ctx.setConsent('denied'));
@@ -9147,17 +9192,7 @@
     el.style.opacity = '';
     el.style.transform = '';
     _syncBannerMetrics(ctx, el);
-    _ensureGameplayInputClear(ctx, el);
-    if (typeof window !== 'undefined' && !ctx._resizeHandler) {
-      const syncLive = () => {
-        const liveBanner = $id(BANNER_ID);
-        if (liveBanner && !liveBanner.hidden && !liveBanner.classList?.contains?.('hidden')) {
-          _syncBannerMetrics(ctx, liveBanner);
-        }
-      };
-      ctx._resizeHandler = syncLive;
-      window.addEventListener?.('resize', syncLive);
-    }
+    _bindBannerListeners(ctx);
     return true;
   }
 
@@ -37541,7 +37576,9 @@
             if (pid == null) return null;
             const sid = String(pid).trim();
             if (!/^[1-9]\d*$/.test(sid)) return null;
-            return `https://www.transfermarkt.${getLocale() === 'es' ? 'es' : 'com'}/profil/spieler/${sid}`;
+            const lang = getLocale();
+            const tld = lang === 'es' ? 'es' : lang === 'pt' ? 'com.br' : 'com';
+            return `https://www.transfermarkt.${tld}/profil/spieler/${sid}`;
           };
           const profileUrl = opts.extraPlayerId != null ? _buildUrl(opts.extraPlayerId) : null;
           if (profileUrl) {
@@ -37549,14 +37586,15 @@
               el.innerHTML = window.FootyUI.renderPlayerProfileLink(linkName, opts.extraPlayerId);
             } else {
               const safeName = escapeStatsHtml(`${linkName ?? ''}`);
+              const lang = getLocale();
+              const fallbackAria =
+                lang === 'es'
+                  ? `Ver perfil de ${linkName ?? ''} en Transfermarkt`
+                  : lang === 'pt'
+                    ? `Ver perfil de ${linkName ?? ''} no Transfermarkt`
+                    : `View ${linkName ?? ''} on Transfermarkt`;
               const aria = escapeStatsHtml(
-                _tKey(
-                  'player_profile_link_aria',
-                  getLocale() === 'es'
-                    ? `Ver perfil de ${linkName ?? ''} en Transfermarkt`
-                    : `View ${linkName ?? ''} on Transfermarkt`,
-                  { name: `${linkName ?? ''}` }
-                )
+                _tKey('player_profile_link_aria', fallbackAria, { name: `${linkName ?? ''}` })
               );
               const iconSvg = faIconSvg(
                 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3',

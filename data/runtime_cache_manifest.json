@@ -1,5 +1,5 @@
 {
-  "assetVersion": "226",
+  "assetVersion": "227",
   "chunks": [
     "board-player-GGHRVZ53.js",
     "challenge-DI7I7JN2.js",
@@ -21,7 +21,7 @@
     "chunk-X5PMZB7M.js",
     "chunk-Y6RD426R.js",
     "chunk-ZPFE32AE.js",
-    "consent-ui-UWPMZSNK.js",
+    "consent-ui-4FKNN6CV.js",
     "daily-progress-ui-FLX2PUJI.js",
     "daily-scorecard-share-WAGY6DTJ.js",
     "delegated-analytics-FAH33ARX.js",
@@ -32,7 +32,7 @@
     "leaderboard-UDHHXWT2.js",
     "locale-prompt-5FSJM3I5.js",
     "mixpanel-JBQO2QVE.js",
-    "modal-IR6SKLRK.js",
+    "modal-NWLMRSAO.js",
     "onboarding-KXTFLKDV.js",
     "pwa-2OQXQPLI.js",
     "scorecard-image-VOGS6CB7.js",
@@ -45,9 +45,9 @@
     "var-ZNU2JY6D.js"
   ],
   "bundles": {
-    "games/footy-ui.min.js": "47cdf289b744cbd7",
-    "games/footy-shell.min.js": "fb4796d6671933e6",
-    "games/footy-ui.min.css": "f49eae3304546665",
+    "games/footy-ui.min.js": "3d92546ba95c0fcb",
+    "games/footy-shell.min.js": "a32c4d3a13ba1849",
+    "games/footy-ui.min.css": "442a11e7156614e3",
     "games/footy-lobby-critical.min.css": "21ea28bfd31202fe",
     "games/footy-ui-deferred.min.css": "a526eccb96e4bad8",
     "games/footy-lobby-deferred.min.css": "06e4cc26396e8a05",
@@ -61,12 +61,12 @@
     "games/footy-i18n-modals.en.min.js": "4bcece89948d0c29",
     "games/footy-i18n-modals.es.min.js": "cca9ed856b581d2e",
     "games/footy-i18n-modals.pt.min.js": "71035af619ad16b7",
-    "games/footy-lobby.min.js": "37e4d513cf984dbc",
-    "games/footy-permalink.min.js": "a807be3d67476c3c",
+    "games/footy-lobby.min.js": "6ad6e4ceb5748b61",
+    "games/footy-permalink.min.js": "34f1b0a8a6075105",
     "games/footy-league-mode.min.js": "666917a3e99e6546",
     "games/footy-league-hub.min.js": "09890419b63612cf",
-    "games/footy-engine-kit.min.js": "1e42b85444793c67",
-    "games/footy-top10-engine.min.js": "6bcf0a8c2dd352c3",
+    "games/footy-engine-kit.min.js": "feb73eeaeba68cf3",
+    "games/footy-top10-engine.min.js": "9d88faa9195f7a12",
     "games/footy-scorecard-image.min.js": "eb18544856ea6ec9",
     "games/footy-pass-and-play.min.js": "7ebb3ff0731e0803",
     "games/footy-sfx.min.js": "6f1529d3e05bde89",
@@ -84,5 +84,5 @@
     "games/engines/top_transfers.min.js": "4686d5e21c11f5aa",
     "games/engines/transfer_destination.min.js": "31701fd5b0899249"
   },
-  "runtimeFingerprint": "5605a75d51ffb339"
+  "runtimeFingerprint": "85e5e06eb0f63f24"
 }
