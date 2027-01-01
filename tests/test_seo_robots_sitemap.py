@@ -1121,6 +1121,11 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/pt/guias/alternativas-trivia-futebol-diaria/",
             "https://playmaker.best/pt/guias/trivia-futebol-2-jogadores/",
             "https://playmaker.best/pt/respostas/",
+            "https://playmaker.best/pt/trivia/",
+            "https://playmaker.best/pt/premios/",
+            "https://playmaker.best/pt/premios/bola-de-ouro/",
+            "https://playmaker.best/pt/premios/campeoes-champions-league/",
+            "https://playmaker.best/pt/premios/campeoes-copa-do-mundo/",
             "https://playmaker.best/pt/jogar/passa-e-joga/",
             "https://playmaker.best/pt/jogar/desafio-online/",
             "https://playmaker.best/pt/jogar/pratica/",
@@ -1149,13 +1154,12 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/pt/ligas/europa-league/",
             "https://playmaker.best/pt/ligas/brasileirao/",
             "https://playmaker.best/pt/ligas/copa-libertadores/",
-            "https://playmaker.best/pt/selecoes/brasil/",
-            "https://playmaker.best/pt/selecoes/portugal/",
-            "https://playmaker.best/pt/clubes/flamengo/",
-            "https://playmaker.best/pt/clubes/palmeiras/",
-            "https://playmaker.best/pt/clubes/benfica/",
-            "https://playmaker.best/pt/clubes/porto/",
-            "https://playmaker.best/pt/clubes/sporting-cp/",
+            *(
+                f"https://playmaker.best{pt_p}"
+                for _, _, pt_p in __import__(
+                    "scripts.build_entity_hubs", fromlist=["PT_PILOT_ENTITY_ROUTES"]
+                ).PT_PILOT_ENTITY_ROUTES
+            ),
             "https://playmaker.best/pt/about.html",
             "https://playmaker.best/pt/contact.html",
             "https://playmaker.best/pt/report-bug.html",
@@ -1343,9 +1347,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 .getroot()
                 .findall("sm:url", ns)
             )
-            self.assertEqual(len(core_nodes), 617)
+            self.assertEqual(len(core_nodes), 647)
             self.assertEqual(len(archive_nodes), 3 * len(retained_dates))
-            self.assertEqual(len(url_nodes), 617 + 3 * len(retained_dates))
+            self.assertEqual(len(url_nodes), 647 + 3 * len(retained_dates))
 
             by_loc = {}
             for node in url_nodes:
@@ -1633,7 +1637,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "pt", "respostas", d, "index.html"))
         ]
-        expected_canonical_count = 617 + 3 * len(dated_dirs)
+        expected_canonical_count = 647 + 3 * len(dated_dirs)
         self.assertEqual(
             len(url_nodes),
             expected_canonical_count,
@@ -2087,7 +2091,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "pt", "respostas", d, "index.html"))
         ]
-        self.assertEqual(len(url_nodes), 617 + 3 * len(dated_dirs))
+        self.assertEqual(len(url_nodes), 647 + 3 * len(dated_dirs))
 
         locs = []
         for node in url_nodes:
@@ -2515,8 +2519,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         routes = manifest.get("routes", {})
         self.assertEqual(
             len(routes),
-            569,
-            f"Expected exactly 569 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
+            599,
+            f"Expected exactly 599 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
         )
         self.assertEqual(
             set(routes.keys()),
@@ -2580,7 +2584,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 n.findtext("sm:loc", namespaces=ns): n.findtext("sm:lastmod", namespaces=ns)
                 for n in future_nodes
             }
-            self.assertEqual(len(future_locs), 638)
+            self.assertEqual(len(future_locs), 668)
 
             future_base_dt = date.fromisoformat(future_date)
             future_dated_urls = {}
@@ -2845,7 +2849,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "pt", "respostas", d, "index.html"))
         ]
-        expected_canonical_count = 617 + 3 * len(dated_dirs)
+        expected_canonical_count = 647 + 3 * len(dated_dirs)
         self.assertEqual(
             len(locs),
             expected_canonical_count,

@@ -267,16 +267,20 @@
     }
   }
 
-  function formatHonourTags(flags, isEs) {
+  function formatHonourTags(flags, lang) {
     const raw = String(flags || '');
+    const isEs = lang === 'es' || lang === true;
+    const isPt = lang === 'pt';
     const tags = [];
     if (raw.includes('u')) tags.push('UCL');
-    if (raw.includes('w')) tags.push(isEs ? 'Mundial' : 'World Cup');
-    if (raw.includes('b')) tags.push(isEs ? 'Balón de Oro' : "Ballon d'Or");
+    if (raw.includes('w')) tags.push(isPt ? 'Copa do Mundo' : isEs ? 'Mundial' : 'World Cup');
+    if (raw.includes('b')) tags.push(isPt ? 'Bola de Ouro' : isEs ? 'Balón de Oro' : "Ballon d'Or");
     return tags.length ? tags.join(' · ') : '—';
   }
 
-  function createHonoursRowElement(doc, item, rank, isEs) {
+  function createHonoursRowElement(doc, item, rank, lang) {
+    const isEs = lang === 'es' || lang === true;
+    const isPt = lang === 'pt';
     const tr = doc.createElement('tr');
     tr.setAttribute('data-nation', item.nat || '');
 
@@ -289,7 +293,11 @@
     tr.appendChild(nameTd);
 
     const natTd = doc.createElement('td');
-    natTd.textContent = isEs ? item.natEs || item.nat || '' : item.nat || '';
+    natTd.textContent = isPt
+      ? item.natPt || item.nat || ''
+      : isEs
+        ? item.natEs || item.nat || ''
+        : item.nat || '';
     tr.appendChild(natTd);
 
     const clubsTd = doc.createElement('td');
@@ -299,7 +307,7 @@
 
     const honoursTd = doc.createElement('td');
     honoursTd.className = 'fa-accent-amber';
-    honoursTd.textContent = formatHonourTags(item.h, isEs);
+    honoursTd.textContent = formatHonourTags(item.h, isPt ? 'pt' : isEs ? 'es' : 'en');
     tr.appendChild(honoursTd);
 
     return tr;
@@ -364,7 +372,10 @@
       const pageSize = Number.isFinite(pageSizeAttr) && pageSizeAttr > 0 ? pageSizeAttr : 50;
       const langAttr =
         typeof tbody.getAttribute === 'function' ? tbody.getAttribute('data-honours-lang') : '';
-      const isEs = (langAttr || doc.documentElement?.lang || 'en').toLowerCase().startsWith('es');
+      const resolvedLang = (langAttr || doc.documentElement?.lang || 'en').toLowerCase();
+      const isPt = resolvedLang.startsWith('pt');
+      const isEs = !isPt && resolvedLang.startsWith('es');
+      const rowLang = isPt ? 'pt' : isEs ? 'es' : 'en';
       const statusEl =
         countEl && typeof countEl.closest === 'function'
           ? countEl.closest('[role="status"]') || countEl.parentNode || null
@@ -411,15 +422,21 @@
           errorEl.className = 'text-error font-semibold';
           statusEl.appendChild(errorEl);
         }
-        errorEl.textContent = isEs
-          ? ' · No se pudieron cargar más filas. Inténtalo de nuevo.'
-          : ' · Could not load more rows. Try again.';
+        errorEl.textContent = isPt
+          ? ' · Não foi possível carregar mais linhas. Tente novamente.'
+          : isEs
+            ? ' · No se pudieron cargar más filas. Inténtalo de nuevo.'
+            : ' · Could not load more rows. Try again.';
       }
 
       function showLoadMoreRetry() {
         const container = loadMoreWrap || loadMoreBtn;
         if (loadMoreBtn) {
-          loadMoreBtn.textContent = isEs ? 'Reintentar cargar más' : 'Retry loading more';
+          loadMoreBtn.textContent = isPt
+            ? 'Tentar carregar mais'
+            : isEs
+              ? 'Reintentar cargar más'
+              : 'Retry loading more';
           if (loadMoreBtn.classList) {
             loadMoreBtn.classList.remove('hidden');
           }
@@ -451,7 +468,11 @@
         if (!loadMoreBtn) return;
         if (remaining > 0) {
           const nextBatch = Math.min(pageSize, remaining);
-          loadMoreBtn.textContent = isEs ? `Mostrar ${nextBatch} más` : `Show ${nextBatch} more`;
+          loadMoreBtn.textContent = isPt
+            ? `Mostrar mais ${nextBatch}`
+            : isEs
+              ? `Mostrar ${nextBatch} más`
+              : `Show ${nextBatch} more`;
           if (container && container.classList) {
             container.classList.remove('hidden');
           }
@@ -534,7 +555,7 @@
           typeof doc.createDocumentFragment === 'function' ? doc.createDocumentFragment() : null;
         let firstAppendedRow = null;
         for (let i = startIdx; i < targetCount; i += 1) {
-          const rowEl = createHonoursRowElement(doc, filtered[i], i + 1, isEs);
+          const rowEl = createHonoursRowElement(doc, filtered[i], i + 1, rowLang);
           if (appendOnly && firstAppendedRow === null) {
             firstAppendedRow = rowEl;
           }

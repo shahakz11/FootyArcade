@@ -43,12 +43,15 @@ Allow: /pt/ligas/$
 Allow: /pt/ligas/*/$
 Allow: /pt/guias/$
 Allow: /pt/guias/*/$
+Allow: /pt/trivia/$
 Allow: /pt/respostas/$
 Allow: /pt/respostas/*/$
 Allow: /pt/clubes/$
 Allow: /pt/clubes/*/$
 Allow: /pt/selecoes/$
 Allow: /pt/selecoes/*/$
+Allow: /pt/premios/$
+Allow: /pt/premios/*/$
 Allow: /pt/jogar/*/$
 
 # Block parameterized challenge, league, day, share, and UTM URL variants to preserve crawl budget
@@ -116,12 +119,15 @@ Allow: /pt/ligas/$
 Allow: /pt/ligas/*/$
 Allow: /pt/guias/$
 Allow: /pt/guias/*/$
+Allow: /pt/trivia/$
 Allow: /pt/respostas/$
 Allow: /pt/respostas/*/$
 Allow: /pt/clubes/$
 Allow: /pt/clubes/*/$
 Allow: /pt/selecoes/$
 Allow: /pt/selecoes/*/$
+Allow: /pt/premios/$
+Allow: /pt/premios/*/$
 Allow: /pt/jogar/*/$
 Disallow: /*?c=
 Disallow: /*&c=

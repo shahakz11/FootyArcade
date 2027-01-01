@@ -368,6 +368,15 @@
         ]
       },
       {
+        "source": "/pt/trivia/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=0, must-revalidate"
+          }
+        ]
+      },
+      {
         "source": "/clubs/**",
         "headers": [
           {
@@ -468,6 +477,15 @@
       },
       {
         "source": "/es/premios/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=0, must-revalidate"
+          }
+        ]
+      },
+      {
+        "source": "/pt/premios/**",
         "headers": [
           {
             "key": "Cache-Control",

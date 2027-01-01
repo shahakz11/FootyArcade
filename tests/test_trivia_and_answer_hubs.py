@@ -772,17 +772,31 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
         )
         self.assertGreaterEqual(len(dated_dirs), 7)
         self.assertLessEqual(len(dated_dirs), build_trivia_and_answers.DATED_ARCHIVE_RETENTION_DAYS)
-        self.assertEqual(len(core_locs), 617)
+        self.assertEqual(len(core_locs), 647)
         self.assertEqual(len(archive_locs), 3 * len(dated_dirs))
-        self.assertEqual(len(locs), 617 + 3 * len(dated_dirs))
+        self.assertEqual(len(locs), 647 + 3 * len(dated_dirs))
         for loc in locs:
             self.assertNotRegex(loc, r"_d[1-7]\.html$")
-        for path in ("/trivia/", "/es/trivia/", "/answers/", "/es/respuestas/", "/pt/respostas/"):
+        for path in (
+            "/trivia/",
+            "/es/trivia/",
+            "/pt/trivia/",
+            "/answers/",
+            "/es/respuestas/",
+            "/pt/respostas/",
+        ):
             self.assertIn(f"{SITE_ORIGIN}{path}", core_locs)
 
-        # llms.txt lists all 5 hubs
+        # llms.txt lists all 6 hubs
         llms = (REPO_ROOT / "llms.txt").read_text(encoding="utf-8")
-        for path in ("/trivia/", "/es/trivia/", "/answers/", "/es/respuestas/", "/pt/respostas/"):
+        for path in (
+            "/trivia/",
+            "/es/trivia/",
+            "/pt/trivia/",
+            "/answers/",
+            "/es/respuestas/",
+            "/pt/respostas/",
+        ):
             self.assertIn(f"{SITE_ORIGIN}{path}", llms)
 
         # robots.txt explicitly allows all 5 hubs plus dated archive routes
@@ -1660,7 +1674,7 @@ class TestFetchDailyHubBuildGuard(unittest.TestCase):
             self.assertIn(
                 f'<link rel="alternate" hreflang="{hl}" href="{SITE_ORIGIN}{path}"', pt_html
             )
-        self.assertNotIn("/pt/trivia/", pt_html)
+        self.assertIn("/pt/trivia/", pt_html)
         self.assertLess(len(pt_html.encode("utf-8")), 50 * 1024)
 
         # Dated archive parity across EN, ES, and PT
@@ -1690,7 +1704,7 @@ class TestFetchDailyHubBuildGuard(unittest.TestCase):
         self.assertGreaterEqual(len(pt_dates), 7)
         self.assertLessEqual(len(pt_dates), build_trivia_and_answers.DATED_ARCHIVE_RETENTION_DAYS)
 
-        # Spot-check latest dated PT page for reciprocal hreflang and zero /pt/trivia/ links
+        # Spot-check latest dated PT page for reciprocal hreflang and /pt/trivia/ footer link
         latest_date = pt_dates[-1]
         latest_pt_html = (REPO_ROOT / "pt" / "respostas" / latest_date / "index.html").read_text(
             encoding="utf-8"
@@ -1710,7 +1724,7 @@ class TestFetchDailyHubBuildGuard(unittest.TestCase):
                 f'<link rel="alternate" hreflang="{hl}" href="{SITE_ORIGIN}{path}"',
                 latest_pt_html,
             )
-        self.assertNotIn("/pt/trivia/", latest_pt_html)
+        self.assertIn("/pt/trivia/", latest_pt_html)
 
         # Zero live today (day_offset=0) puzzle numbers on /pt/respostas/
         live_games = [

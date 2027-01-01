@@ -569,9 +569,36 @@ def compute_canonical_sitemap_counts(games, root_dir=None, build_date=None):
     play_modifier_urls = len(LLMS_FULL_PLAY_MODIFIER_HUBS) * 2
     guide_trivia_answers_urls = len(LLMS_FULL_GUIDES) * 2
     latam_hub_en_es_urls = 4  # Brasileirao & Copa Libertadores EN + ES
-    # PT-BR home (1) + live daily games + 8 League Mode hubs + 2 LatAm hubs + 7 Lusophone entity hubs
-    # + /pt/ligas/, /pt/clubes/, /pt/selecoes/ (3) + 4 /pt/jogar/ hubs + 6 /pt/guias/ pages + 1 /pt/respostas/ hub + 95 flagship league-mode pages
-    pt_pilot_urls = 18 + len(live_games) + 3 + 4 + 6 + 1 + len(CURATED_LEAGUE_MODE_ROUTES)
+    try:
+        from scripts.build_entity_hubs import (
+            PT_AWARD_ROUTES,
+            PT_ENTITY_DIRECTORY_ROUTES,
+            PT_PILOT_ENTITY_ROUTES,
+        )
+    except ImportError:
+        from build_entity_hubs import (
+            PT_AWARD_ROUTES,
+            PT_ENTITY_DIRECTORY_ROUTES,
+            PT_PILOT_ENTITY_ROUTES,
+        )
+
+    # PT-BR home (1) + live daily games + 8 League Mode hubs + 2 LatAm hubs + PT entity hubs + PT awards
+    # + /pt/ligas/ (1) + PT entity dirs (3) + 4 /pt/jogar/ hubs + 6 /pt/guias/ pages + /pt/trivia/ (1) + /pt/respostas/ (1) + flagship league-mode pages
+    pt_pilot_urls = (
+        1
+        + len(live_games)
+        + 8
+        + 2
+        + len(PT_PILOT_ENTITY_ROUTES)
+        + len(PT_AWARD_ROUTES)
+        + 1
+        + len(PT_ENTITY_DIRECTORY_ROUTES)
+        + 4
+        + 6
+        + 1
+        + 1
+        + len(CURATED_LEAGUE_MODE_ROUTES)
+    )
     core_urls = (
         home_urls
         + live_game_urls
@@ -728,10 +755,10 @@ def render_llms_txt(games, root_dir=None, build_date=None):
     lines = [
         "# Playmaker — Daily Football & Soccer Trivia Arcade",
         (
-            f"> Playmaker ({SITE_URL}/) is a free daily football and soccer trivia arcade "
-            f"and football Wordle platform with {len(live_games)} daily browser puzzles in English ({SITE_URL}/), "
-            f"Spanish ({SITE_URL}/es/), and Portuguese ({SITE_URL}/pt/). Resets at {cadence}; Transfermarkt "
-            f"records through {freshness_en}{mol_summary_clause}."
+            f"> Playmaker ({SITE_URL}/) is a free daily football & soccer trivia arcade "
+            f"and football Wordle platform ({len(live_games)} daily puzzles in English ({SITE_URL}/), "
+            f"Spanish ({SITE_URL}/es/), Portuguese ({SITE_URL}/pt/)). Resets {cadence}; Transfermarkt "
+            f"through {freshness_en}{mol_summary_clause}."
         ),
         "",
         "## Hubs, Directories & Sitemaps",
@@ -739,11 +766,11 @@ def render_llms_txt(games, root_dir=None, build_date=None):
         f"- **LatAm & Lusophone Hubs:** {SITE_URL}/pt/ligas/brasileirao/ | {SITE_URL}/pt/ligas/copa-libertadores/ | {SITE_URL}/leagues/brasileirao/ | {SITE_URL}/leagues/copa-libertadores/ | {SITE_URL}/es/ligas/brasileirao/ | {SITE_URL}/es/ligas/copa-libertadores/",
         f"- **Support & Legal (EN/ES/PT-BR):** {SITE_URL}/about.html | {SITE_URL}/contact.html | {SITE_URL}/marketing.html | {SITE_URL}/es/about.html | {SITE_URL}/es/contact.html | {SITE_URL}/es/marketing.html | {SITE_URL}/pt/about.html | {SITE_URL}/pt/contact.html | {SITE_URL}/pt/marketing.html | {SITE_URL}/pt/report-bug.html | {SITE_URL}/pt/privacy.html | {SITE_URL}/pt/terms.html",
         f"- **Leagues ({total_league_mode_pages} League x Mode Pages, EN/ES/PT; LaLiga / La Liga):** {league_hub_urls}",
-        f"- **Directories ({total_entity_hubs} Hubs, EN/ES/PT):** {curated_entity_dir_urls} | {SITE_URL}/pt/clubes/ | {SITE_URL}/pt/selecoes/",
-        f"- **Honours & Awards (EN/ES):** {SITE_URL}/awards/ballon-dor/ | {SITE_URL}/es/premios/balon-de-oro/ | {SITE_URL}/awards/champions-league-winners/ | {SITE_URL}/es/premios/ganadores-champions-league/ | {SITE_URL}/awards/world-cup-winners/ | {SITE_URL}/es/premios/ganadores-mundial/",
-        f"- **Modifier Hubs, World Cup Packs & Custom Studio (EN/ES/PT):** {curated_play_modifier_urls} | {pt_play_modifier_urls}",
+        f"- **Directories ({total_entity_hubs} Hubs, EN/ES/PT):** {curated_entity_dir_urls} | {SITE_URL}/pt/clubes/ | {SITE_URL}/pt/selecoes/ | {SITE_URL}/pt/premios/",
+        f"- **Honours & Awards (EN/ES/PT):** {SITE_URL}/awards/ballon-dor/ | {SITE_URL}/es/premios/balon-de-oro/ | {SITE_URL}/pt/premios/bola-de-ouro/ | {SITE_URL}/awards/champions-league-winners/ | {SITE_URL}/es/premios/ganadores-champions-league/ | {SITE_URL}/pt/premios/campeoes-champions-league/ | {SITE_URL}/awards/world-cup-winners/ | {SITE_URL}/es/premios/ganadores-mundial/ | {SITE_URL}/pt/premios/campeoes-copa-do-mundo/",
+        f"- **Modifiers, World Cup Packs & Studio (EN/ES/PT):** {curated_play_modifier_urls} | {pt_play_modifier_urls}",
         f"- **Guides (EN/ES/PT):** {guide_hub_urls}",
-        f"- **Trivia & Archives ({len(dated_archive_dates)}d EN/ES/PT):** {SITE_URL}/trivia/ | {SITE_URL}/es/trivia/ | {SITE_URL}/answers/ | {SITE_URL}/es/respuestas/ | {SITE_URL}/pt/respostas/",
+        f"- **Trivia & Archives ({len(dated_archive_dates)}d EN/ES/PT):** {SITE_URL}/trivia/ | {SITE_URL}/es/trivia/ | {SITE_URL}/pt/trivia/ | {SITE_URL}/answers/ | {SITE_URL}/es/respuestas/ | {SITE_URL}/pt/respostas/",
         f"- **Catalog & Sitemaps:** {SITE_URL}/llms-full.txt | {SITE_URL}/sitemap.xml | {SITE_URL}/sitemap-core.xml | {SITE_URL}/sitemap-archive.xml",
     ]
     try:
@@ -762,9 +789,9 @@ def render_llms_txt(games, root_dir=None, build_date=None):
     lines.extend(
         [
             "",
-            "## Locales & URL Prefixes",
+            "## Locales",
             "",
-            "| Locale | Code | Prefix | Hub URL | Game URL Pattern |",
+            "| Locale | Code | Prefix | Hub URL | Game URL |",
             "|---|:---:|:---:|---|---|",
         ]
     )
@@ -788,9 +815,9 @@ def render_llms_txt(games, root_dir=None, build_date=None):
     lines.extend(
         [
             "",
-            f"## Daily Game Modes ({len(live_games)} Live Modes — EN / ES / PT-BR)",
+            f"## Daily Modes ({len(live_games)} — EN / ES / PT-BR)",
             "",
-            "| Game Mode (EN) | Español (ES) | Português (PT-BR) | Lives | EN URL | ES URL | PT-BR URL |",
+            "| EN | ES | PT-BR | Lives | EN URL | ES URL | PT-BR URL |",
             "|---|---|---|:---:|---|---|---|",
         ]
     )
@@ -818,32 +845,31 @@ def render_llms_txt(games, root_dir=None, build_date=None):
     lines.extend(
         [
             "",
-            "## Key Facts, Social Features & Verification",
+            "## Key Facts & Verification",
             (
-                "- **Data & Freshness:** Transfermarkt records since 1990 through "
+                "- **Data:** Transfermarkt since 1990 through "
                 + (
                     f"{freshness_en} ({freshness_es} / {freshness_pt}) for {len(live_games) - 1} modes, "
                     f"{mol_freshness_en} ({mol_freshness_es} / {mol_freshness_pt}) for More or Less "
                     if has_mol_override
                     else f"{freshness_en} ({freshness_es} / {freshness_pt}) across all {len(live_games)} modes "
                 )
-                + "(+ UEFA/FIFA sheets for Lin'em Up). "
-                f"Review: {review_en} ({review_es} / {review_pt}); VAR appeals."
+                + "(+ UEFA/FIFA for Lin'em Up). "
+                f"Review: {review_en} ({review_es} / {review_pt}); VAR."
             ),
             "- **Access:** 100% free, zero sign-up; localStorage stats.",
             (
-                f"- **Global Daily, Weekly & All-Time Leaderboard & Community Benchmarks:** {len(live_games)} modes "
-                "(1,400 pts/day): win rate, avg score, Top X%."
+                f"- **Daily/Weekly/All-Time Leaderboards & Community Benchmarks:** {len(live_games)} modes "
+                "(1,400 pts/day), win rate, avg, Top X%."
             ),
-            "- **Private Friend Leagues:** Zero-sign-up 6-char codes, `?league=CODE` invites, daily/weekly standings.",
-            "- **Live Pick Rarity & Badges:** Real-time % pick rarity tiers; 18 Milestone Badges in Trophy Shelf.",
+            "- **Private Friend Leagues & Badges:** 6-char `?league=CODE` invites; % pick rarity; 18 Milestone Badges (Trophy Shelf).",
             (
-                f"- **2-Player Pass & Play & Open Challenge:** Pass & Play (Pasa y Juega) on {len(pnp_modes_en)} modes "
-                "(3/5/7 lives, shot clock, tie-breakers, series, Turn-by-Turn, cross-game switcher); Open Challenge (200 entries)."
+                f"- **2-Player Pass & Play & Challenges:** Pass & Play (Pasa y Juega) on {len(pnp_modes_en)} modes "
+                "(3/5/7 lives, shot clock, tie-breakers, Turn-by-Turn, series, cross-game switcher); Open Challenge (200 entries)."
             ),
             (
-                "- **Archives, Studio & Sharing:** 00:00 UTC resets, 90-day Archive Browser modal, Custom Puzzle Studio, "
-                f"`.ics` reminders, PNG scorecards, {len(dated_archive_dates)} EN/ES/PT answer archives ({SITE_URL}/sitemap-archive.xml)."
+                "- **Archives & Studio:** 00:00 UTC resets, 90-day Archive Browser, Custom Puzzle Studio, "
+                f"`.ics`, PNG scorecards, {len(dated_archive_dates)} EN/ES/PT archives ({SITE_URL}/sitemap-archive.xml)."
             ),
             "",
         ]
@@ -2063,10 +2089,24 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
             lines.append(f"  - **P:** {faq['question']} **R:** {faq['answer']}")
         lines.append("")
 
+    from scripts.build_entity_hubs import PT_AWARD_ROUTES, PT_PILOT_ENTITY_ROUTES
     from scripts.jsonld_graph import CURATED_LEAGUE_MODE_PT_BY_EN
 
     pt_league_mode_urls_str = " | ".join(
         f"{SITE_URL}{pt_p}" for pt_p in CURATED_LEAGUE_MODE_PT_BY_EN.values()
+    )
+    pt_entity_urls_str = " | ".join(
+        [
+            f"{SITE_URL}/pt/clubes/",
+            f"{SITE_URL}/pt/selecoes/",
+            *[f"{SITE_URL}{pt_p}" for _, _, pt_p in PT_PILOT_ENTITY_ROUTES],
+        ]
+    )
+    pt_award_urls_str = " | ".join(
+        [
+            f"{SITE_URL}/pt/premios/",
+            *[f"{SITE_URL}{pt_p}" for _, _, pt_p in PT_AWARD_ROUTES],
+        ]
     )
     freshness_pt = get_dataset_cutoff(lang="pt", root_dir=root_dir)
     lines.extend(
@@ -2079,13 +2119,14 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
             f"- **Hubs de Ligas & Torneios (PT-BR):** {SITE_URL}/pt/ligas/premier-league/ | {SITE_URL}/pt/ligas/la-liga/ | {SITE_URL}/pt/ligas/bundesliga/ | {SITE_URL}/pt/ligas/serie-a/ | {SITE_URL}/pt/ligas/ligue-1/ | {SITE_URL}/pt/ligas/champions-league/ | {SITE_URL}/pt/ligas/europa-league/ | {SITE_URL}/pt/ligas/copa-do-mundo/",
             f"- **Modos de Jogo PT-BR (Passa e Joga, Desafio Online, Prática, Criar Desafio):** {SITE_URL}/pt/jogar/passa-e-joga/ | {SITE_URL}/pt/jogar/desafio-online/ | {SITE_URL}/pt/jogar/pratica/ | {SITE_URL}/pt/jogar/criar/",
             f"- **Guias PT-BR:** {SITE_URL}/pt/guias/ | {SITE_URL}/pt/guias/jogos-wordle-futebol/ | {SITE_URL}/pt/guias/como-jogar/ | {SITE_URL}/pt/guias/verificacao-dados-transferencias/ | {SITE_URL}/pt/guias/alternativas-trivia-futebol-diaria/ | {SITE_URL}/pt/guias/trivia-futebol-2-jogadores/",
-            f"- **Respostas de Ontem & Arquivo PT-BR:** {SITE_URL}/pt/respostas/",
-            f"- **Seleções & Clubes Lusófonos (PT-BR):** {SITE_URL}/pt/clubes/ | {SITE_URL}/pt/selecoes/ | {SITE_URL}/pt/selecoes/brasil/ | {SITE_URL}/pt/selecoes/portugal/ | {SITE_URL}/pt/clubes/flamengo/ | {SITE_URL}/pt/clubes/palmeiras/ | {SITE_URL}/pt/clubes/benfica/ | {SITE_URL}/pt/clubes/porto/ | {SITE_URL}/pt/clubes/sporting-cp/",
+            f"- **Banco de Trivia & Respostas de Ontem PT-BR:** {SITE_URL}/pt/trivia/ | {SITE_URL}/pt/respostas/",
+            f"- **Prêmios & Títulos (PT-BR):** {pt_award_urls_str}",
+            f"- **Seleções & Clubes (PT-BR):** {pt_entity_urls_str}",
             f"- **{mode_count} Modos Diários PT-BR:** "
             + " | ".join(f"{SITE_URL}/pt/games/{g['id']}.html" for g in live_games),
             f"- **{len(CURATED_LEAGUE_MODE_PT_BY_EN)} Pacotes Jogáveis Liga × Modo PT-BR:** {pt_league_mode_urls_str}",
             f"- **Suporte, Imprensa & Páginas Legais PT-BR:** {SITE_URL}/pt/about.html | {SITE_URL}/pt/contact.html | {SITE_URL}/pt/marketing.html | {SITE_URL}/pt/report-bug.html | {SITE_URL}/pt/privacy.html | {SITE_URL}/pt/terms.html",
-            f"- **Cobertura de Dados Verificados:** Registros verificados do Transfermarkt até {freshness_pt} (Brasileirão Série A `BRA1`, Copa Libertadores `CLI`, clubes lusófonos e seleções Brasil/Portugal).",
+            f"- **Cobertura de Dados Verificados:** Registros verificados do Transfermarkt até {freshness_pt} (Brasileirão Série A `BRA1`, Copa Libertadores `CLI`, 20 clubes, 12 seleções da Copa e registros de Bola de Ouro, Champions League e Copa do Mundo).",
             "",
         ]
     )
@@ -3994,24 +4035,23 @@ def _render_hub_and_guide_footer_lines(lang="en"):
             [
                 ("/pt/", "Arcade PT-BR"),
                 ("/pt/ligas/", "Todas as Ligas"),
-                ("/pt/ligas/brasileirao/", "Brasileirão Série A"),
-                ("/pt/ligas/copa-libertadores/", "Copa Libertadores"),
+                ("/pt/clubes/", "Clubes"),
+                ("/pt/selecoes/", "Seleções"),
+                ("/pt/premios/", "Prêmios e Títulos"),
+                ("/pt/trivia/", "Banco de Trivia"),
+                ("/pt/respostas/", "Respostas de Ontem"),
                 ("/pt/jogar/passa-e-joga/", "Passa e Joga"),
                 ("/pt/jogar/desafio-online/", "Desafio Online"),
-                ("/pt/jogar/pratica/", "Prática"),
-                ("/pt/jogar/criar/", "Criar Desafio"),
-                ("/pt/respostas/", "Respostas de Ontem"),
             ],
             [
                 ("/pt/guias/", "Guias PT-BR"),
                 ("/pt/guias/como-jogar/", "Como Jogar"),
+                ("/pt/ligas/brasileirao/", "Brasileirão Série A"),
+                ("/pt/ligas/copa-libertadores/", "Copa Libertadores"),
                 ("/pt/selecoes/brasil/", "Seleção Brasileira"),
-                ("/pt/selecoes/portugal/", "Seleção de Portugal"),
                 ("/pt/clubes/flamengo/", "Flamengo"),
-                ("/pt/clubes/palmeiras/", "Palmeiras"),
-                ("/pt/clubes/benfica/", "Benfica"),
-                ("/pt/clubes/porto/", "FC Porto"),
-                ("/pt/clubes/sporting-cp/", "Sporting CP"),
+                ("/pt/clubes/real-madrid/", "Real Madrid"),
+                ("/pt/premios/bola-de-ouro/", "Bola de Ouro"),
                 ("/pt/about.html", "Metodologia e Dados"),
             ],
         ]

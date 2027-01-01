@@ -4912,6 +4912,8 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         for archive_date in discovered_dates
     ]
 
+    from scripts.build_entity_hubs import PT_AWARD_ROUTES, PT_PILOT_ENTITY_ROUTES
+
     pt_hub_by_en_path = {
         "leagues/": "pt/ligas/",
         "leagues/premier-league/": "pt/ligas/premier-league/",
@@ -4935,15 +4937,12 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         "play/practice/": "pt/jogar/pratica/",
         "play/create/": "pt/jogar/criar/",
         "nations/": "pt/selecoes/",
-        "nations/brazil/": "pt/selecoes/brasil/",
-        "nations/portugal/": "pt/selecoes/portugal/",
         "clubs/": "pt/clubes/",
-        "clubs/flamengo/": "pt/clubes/flamengo/",
-        "clubs/palmeiras/": "pt/clubes/palmeiras/",
-        "clubs/benfica/": "pt/clubes/benfica/",
-        "clubs/porto/": "pt/clubes/porto/",
-        "clubs/sporting-cp/": "pt/clubes/sporting-cp/",
+        "awards/": "pt/premios/",
+        "trivia/": "pt/trivia/",
         "answers/": "pt/respostas/",
+        **{en_p.lstrip("/"): pt_p.lstrip("/") for en_p, _, pt_p in PT_PILOT_ENTITY_ROUTES},
+        **{en_p.lstrip("/"): pt_p.lstrip("/") for en_p, _, pt_p in PT_AWARD_ROUTES},
         **{
             en_p.lstrip("/"): pt_p.lstrip("/")
             for en_p, pt_p in CURATED_LEAGUE_MODE_PT_BY_EN.items()

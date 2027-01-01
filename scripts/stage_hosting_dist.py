@@ -2106,6 +2106,8 @@ def _verify_pt_pilot_and_latam_hubs(
         ("/leagues/", "/es/ligas/", "/pt/ligas/"),
         ("/clubs/", "/es/clubes/", "/pt/clubes/"),
         ("/nations/", "/es/selecciones/", "/pt/selecoes/"),
+        ("/awards/", "/es/premios/", "/pt/premios/"),
+        ("/trivia/", "/es/trivia/", "/pt/trivia/"),
         ("/guides/", "/es/guias/", "/pt/guias/"),
         (
             "/guides/football-wordle-games/",
@@ -2142,7 +2144,11 @@ def _verify_pt_pilot_and_latam_hubs(
             trilingual_groups.append((cfg["en_path"], cfg["es_path"], cfg["pt_path"]))
     for cfg in LATAM_LEAGUE_CONFIGS:
         trilingual_groups.append((cfg["en_path"], cfg["es_path"], cfg["pt_path"]))
+    from scripts.build_entity_hubs import PT_AWARD_ROUTES
+
     for en_path, es_path, pt_path in PT_PILOT_ENTITY_ROUTES:
+        trilingual_groups.append((en_path, es_path, pt_path))
+    for en_path, es_path, pt_path in PT_AWARD_ROUTES:
         trilingual_groups.append((en_path, es_path, pt_path))
     from scripts.jsonld_graph import CURATED_LEAGUE_MODE_PT_BY_EN, CURATED_LEAGUE_MODE_ROUTES
 
@@ -2168,6 +2174,8 @@ def _verify_pt_pilot_and_latam_hubs(
         f"{SITE_URL}/pt/ligas/",
         f"{SITE_URL}/pt/clubes/",
         f"{SITE_URL}/pt/selecoes/",
+        f"{SITE_URL}/pt/premios/",
+        f"{SITE_URL}/pt/trivia/",
         f"{SITE_URL}/pt/guias/",
         f"{SITE_URL}/pt/ligas/brasileirao/",
         f"{SITE_URL}/pt/ligas/copa-libertadores/",
