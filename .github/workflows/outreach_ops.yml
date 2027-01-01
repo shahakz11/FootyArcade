@@ -1,0 +1,80 @@
+name: Outreach Operations
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'Outreach operation to run (status, reconcile_dry_run, reconcile, reconcile_and_reset, reset_only)'
+        type: choice
+        required: true
+        default: 'status'
+        options:
+          - status
+          - reconcile_dry_run
+          - reconcile
+          - reconcile_and_reset
+          - reset_only
+      lang:
+        description: 'Target language scope for bounce breaker reset (all, en, es, pt)'
+        type: choice
+        required: false
+        default: 'all'
+        options:
+          - all
+          - en
+          - es
+          - pt
+
+permissions:
+  contents: read
+
+concurrency:
+  group: outreach-ops
+  cancel-in-progress: false
+
+jobs:
+  outreach_ops:
+    name: Run Outreach Operation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: '.python-version'
+
+      - name: Execute Outreach operation
+        env:
+          OUTREACH_DEPLOYMENT_ID: ${{ secrets.OUTREACH_DEPLOYMENT_ID }}
+          OUTREACH_WEBAPP_URL: ${{ secrets.OUTREACH_WEBAPP_URL }}
+          OUTREACH_API_TOKEN: ${{ secrets.OUTREACH_API_TOKEN }}
+          OPS_ACTION: ${{ inputs.action }}
+          OPS_LANG: ${{ inputs.lang }}
+        run: |
+          set -euo pipefail
+          case "$OPS_ACTION" in
+            status)
+              python3 scripts/reconcile_outreach_sheets.py --breaker-status-only
+              ;;
+            reconcile_dry_run)
+              python3 scripts/reconcile_outreach_sheets.py --dry-run
+              ;;
+            reconcile)
+              python3 scripts/reconcile_outreach_sheets.py
+              ;;
+            reconcile_and_reset)
+              python3 scripts/reconcile_outreach_sheets.py --reset-bounce-breaker --lang "$OPS_LANG"
+              ;;
+            reset_only)
+              python3 scripts/reconcile_outreach_sheets.py --reset-only --lang "$OPS_LANG"
+              ;;
+            *)
+              echo "::error::Unsupported outreach_ops action: $OPS_ACTION"
+              exit 1
+              ;;
+          esac

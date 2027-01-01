@@ -968,6 +968,27 @@ FootyUI.bootGamePermalink(
         persistence.save();
       });
 
+      FootyUI?.FootyShortcuts?.registerModeShortcuts?.({
+        onHint: () => {
+          if (gameOver) return false;
+          const candidates = [
+            document.getElementById('hint-nat-btn'),
+            document.getElementById('hint-pos-btn'),
+          ].filter(
+            (btn) =>
+              btn &&
+              !btn.disabled &&
+              !btn.classList?.contains('hidden') &&
+              btn.style?.display !== 'none'
+          );
+          if (candidates.length === 0) return false;
+          const active = document.activeElement;
+          const target = candidates.includes(active) ? active : candidates[0];
+          target.click();
+          return true;
+        },
+      });
+
       FootyEngineKit.bindGiveUpButton({
         isGameOver: () => gameOver,
         messageKey: 'pc_give_up_msg',

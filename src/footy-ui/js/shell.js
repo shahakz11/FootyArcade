@@ -47,8 +47,19 @@ const loadStats = _once(() => import('./stats.js'));
 const loadSettings = _once(() => import('./settings.js'));
 const loadPwa = _once(() => import('./pwa.js'));
 const loadLeaderboard = _once(() => import('./leaderboard.js'));
+const loadShortcuts = _once(() => import('./shortcuts.js'));
 const loadDelegatedAnalytics = _once(() => import('./delegated-analytics.js'));
 const ensureStreakRiskBannerCss = _once(() => import('../css/streak-risk-banner.css'));
+const FootyShortcuts = new Proxy(
+  { isModalOpen: () => false },
+  {
+    get: (t, k) =>
+      t[k] ??
+      (k !== 'then'
+        ? (...a) => _withI18n(loadShortcuts()).then((m) => m.FootyShortcuts[k](...a), _noop)
+        : undefined),
+  }
+);
 
 const mountSettingsTrigger = () =>
   _mountSettingsTrigger((b) => _open(loadSettings, (m) => m.openSettingsModal(b)));
@@ -59,6 +70,7 @@ bootstrapFootyRuntime(
   {
     FootyStorage,
     FootyDailyProgress,
+    FootyShortcuts,
     initDisplaySettings: mountSettingsTrigger,
     ensureStreakRiskBannerCss,
   },
@@ -140,6 +152,7 @@ bootstrapFootyRuntime(
   () => {
     if (getActiveGameMetadata()?.gameId === 'lobby') {
       _mountStatsTrigger('lobby', _openLobbyStats);
+      bootLazyModules([[_i18n(loadShortcuts), (m) => m.FootyShortcuts.init()]]);
     }
     mountSettingsTrigger();
     autoInitSuggestions();

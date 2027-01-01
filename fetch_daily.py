@@ -2707,6 +2707,7 @@ OFFLINE_ESSENTIAL_CHUNK_PREFIXES = (
     "settings",
     "share",
     "shell-i18n",
+    "shortcuts",
     "stats",
     "var",
 )
