@@ -5204,6 +5204,207 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
             finally:
                 consent_ctx.close()
 
+    def test_archive_browser_contrast_focus_and_dialog_isolation(self):
+        """Verify Archive Browser WCAG 2.2 AA contrast (>= 4.5:1) across all 4 themes, FootyDialog inert isolation, focus retention, and dimmed link Tab-order exclusion."""
+        browser, port = self._require_browser()
+        themes = [
+            ("light", "normal"),
+            ("dark", "normal"),
+            ("light", "high"),
+            ("dark", "high"),
+        ]
+
+        measure_js = """(selector) => {
+            const el = document.querySelector(selector);
+            if (!el) return null;
+            const cs = getComputedStyle(el);
+            const layers = [];
+            let cur = el;
+            while (cur && cur.nodeType === 1) {
+                const bg = getComputedStyle(cur).backgroundColor;
+                if (bg && bg !== 'transparent' && bg !== 'rgba(0, 0, 0, 0)') {
+                    layers.push(bg);
+                }
+                cur = cur.parentElement;
+            }
+            return { color: cs.color, layers };
+        }"""
+
+        def effective_bg(layers, theme):
+            base = (15, 23, 42) if theme == "dark" else (255, 255, 255)
+            for layer in reversed(layers):
+                base = _composite_rgba_over_rgb(_parse_css_rgba(layer), base)
+            return base
+
+        for theme, contrast in themes:
+            ctx = self._new_context(
+                browser,
+                viewport={"width": 1280, "height": 800},
+                service_workers="block",
+                reduced_motion="reduce",
+            )
+            try:
+                ctx.add_init_script(
+                    f"""
+                    localStorage.setItem('htp_seen_club_connect', '1');
+                    localStorage.setItem('footy_v2_display_prefs', JSON.stringify({{theme: '{theme}', contrast: '{contrast}'}}));
+                    localStorage.setItem('playmaker_cookie_consent', 'accepted');
+                    """
+                )
+                page, guard = self._open_guarded_page(ctx)
+                page.goto(
+                    f"http://127.0.0.1:{port}/games/club_connect.html",
+                    wait_until="domcontentloaded",
+                )
+                page.wait_for_load_state("networkidle")
+                page.evaluate(
+                    f"""() => {{
+                        document.documentElement.dataset.theme = '{theme}';
+                        if ('{contrast}' === 'high') document.documentElement.dataset.contrast = 'high';
+                        else delete document.documentElement.dataset.contrast;
+                        const st = new window.FootyUI.FootyStorage('club_connect', {{ dailyOnly: true }});
+                        const today = window.FootyUI.getGamePuzzleNum('club_connect');
+                        st.recordResult(today, true, 5, 5, true, 'win');
+                        st.recordResult(today - 1, true, 5, 5, true, 'win');
+                        st.recordResult(today - 2, false, 3, 5, true, 'partial');
+                        st.recordResult(today - 3, false, 0, 5, true, 'loss');
+                    }}"""
+                )
+
+                # Open Archive Browser via #puzzle-badge
+                page.click("#puzzle-badge")
+                page.locator("#fa-archive-dialog").wait_for(state="visible", timeout=5000)
+                page.wait_for_function(
+                    "() => Boolean(window.FootyUI?.FootyDialog?.isOpen?.())",
+                    timeout=5000,
+                )
+
+                # Verify FootyDialog sibling inert isolation
+                isolation = page.evaluate(
+                    """() => {
+                        const backdrop = document.getElementById('fa-archive-backdrop');
+                        const skipIds = new Set(['fa-toast-container', 'fa-live-polite', 'fa-live-assertive']);
+                        const skipTags = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'TEMPLATE', 'NOSCRIPT']);
+                        const siblings = Array.from(document.body.children).filter(
+                            (el) => el !== backdrop && !skipTags.has(el.tagName) && !skipIds.has(el.id)
+                        );
+                        const inertCount = siblings.filter(
+                            (el) => el.inert || el.getAttribute('aria-hidden') === 'true'
+                        ).length;
+                        return { total: siblings.length, inertCount };
+                    }"""
+                )
+                self.assertGreater(isolation["total"], 0)
+                self.assertEqual(
+                    isolation["inertCount"],
+                    isolation["total"],
+                    f"[{theme}+{contrast}] All background siblings must be inert/aria-hidden: {isolation}",
+                )
+
+                # Trigger jump validation error so .fa-ab-jerr is visible
+                page.fill("#fa-ab-jump-input", "99999")
+                page.click(".fa-ab-jbtn")
+                page.locator(".fa-ab-jerr").wait_for(state="visible", timeout=3000)
+
+                # Assert WCAG AA (>= 4.5:1) contrast on 4 visible calendar-view selectors
+                for sel in (
+                    ".fa-ab-sub",
+                    ".fa-ab-jbtn",
+                    '.fa-ab-pill[aria-pressed="true"]',
+                    ".fa-ab-jerr",
+                ):
+                    info = page.evaluate(measure_js, sel)
+                    self.assertIsNotNone(info, f"[{theme}+{contrast}] Missing selector {sel}")
+                    bg_rgb = effective_bg(info["layers"], theme)
+                    fg_rgb = _composite_rgba_over_rgb(_parse_css_rgba(info["color"]), bg_rgb)
+                    ratio = contrast_ratio(fg_rgb, bg_rgb)
+                    self.assertGreaterEqual(
+                        ratio,
+                        4.5,
+                        f"[{theme}+{contrast}] {sel} contrast {ratio:.2f}:1 < 4.5:1 (fg={fg_rgb}, bg={bg_rgb})",
+                    )
+
+                # On light+normal, also verify focus retention and dimmed link Tab-order exclusion
+                if theme == "light" and contrast == "normal":
+                    page.focus('[data-ab-filter="unplayed"]')
+                    page.keyboard.press("Enter")
+                    focus_state = page.evaluate(
+                        """() => {
+                            const active = document.activeElement;
+                            const dialog = document.getElementById('fa-archive-dialog');
+                            const dimmed = Array.from(dialog.querySelectorAll('.fa-ab-cell--dim'));
+                            return {
+                                activeFilter: active?.getAttribute?.('data-ab-filter'),
+                                inDialog: Boolean(dialog?.contains(active)),
+                                dimmedCount: dimmed.length,
+                                badTabIndex: dimmed.filter((el) => el.getAttribute('tabindex') !== '-1').length,
+                                badAriaDisabled: dimmed.filter((el) => el.getAttribute('aria-disabled') !== 'true').length,
+                            };
+                        }"""
+                    )
+                    self.assertEqual(focus_state["activeFilter"], "unplayed")
+                    self.assertTrue(focus_state["inDialog"])
+                    self.assertGreater(focus_state["dimmedCount"], 0)
+                    self.assertEqual(focus_state["badTabIndex"], 0)
+                    self.assertEqual(focus_state["badAriaDisabled"], 0)
+
+                    # Month navigation retains focus inside dialog (and moves to next button when prev disables)
+                    page.focus('[data-ab-month="-1"]')
+                    for _ in range(4):
+                        disabled = page.evaluate(
+                            "() => Boolean(document.querySelector('[data-ab-month=\"-1\"]')?.disabled)"
+                        )
+                        if disabled:
+                            break
+                        page.keyboard.press("Enter")
+                    month_focus = page.evaluate(
+                        """() => {
+                            const active = document.activeElement;
+                            const dialog = document.getElementById('fa-archive-dialog');
+                            return {
+                                inDialog: Boolean(dialog?.contains(active)),
+                                monthAttr: active?.getAttribute?.('data-ab-month'),
+                                prevDisabled: Boolean(dialog?.querySelector('[data-ab-month="-1"]')?.disabled),
+                            };
+                        }"""
+                    )
+                    self.assertTrue(month_focus["inDialog"])
+                    self.assertTrue(month_focus["prevDisabled"])
+                    self.assertEqual(month_focus["monthAttr"], "1")
+
+                # Switch to List view + Solved filter on an unplayed mode to measure .fa-ab-empty contrast
+                page.select_option("[data-ab-mode]", "teammates")
+                page.click('[data-ab-filter="solved"]')
+                page.click('[data-ab-view="list"]')
+                page.locator(".fa-ab-empty").wait_for(state="visible", timeout=3000)
+                empty_info = page.evaluate(measure_js, ".fa-ab-empty")
+                self.assertIsNotNone(empty_info, f"[{theme}+{contrast}] Missing .fa-ab-empty")
+                empty_bg = effective_bg(empty_info["layers"], theme)
+                empty_fg = _composite_rgba_over_rgb(_parse_css_rgba(empty_info["color"]), empty_bg)
+                empty_ratio = contrast_ratio(empty_fg, empty_bg)
+                self.assertGreaterEqual(
+                    empty_ratio,
+                    4.5,
+                    f"[{theme}+{contrast}] .fa-ab-empty contrast {empty_ratio:.2f}:1 < 4.5:1 (fg={empty_fg}, bg={empty_bg})",
+                )
+
+                # Escape closes modal, clears inert, and restores focus to #puzzle-badge
+                page.keyboard.press("Escape")
+                page.locator("#fa-archive-dialog").wait_for(state="detached", timeout=3000)
+                after_close = page.evaluate(
+                    """() => ({
+                        isOpen: Boolean(window.FootyUI?.FootyDialog?.isOpen?.()),
+                        inertCount: document.querySelectorAll('body > [inert]').length,
+                        activeId: document.activeElement?.id || null,
+                    })"""
+                )
+                self.assertFalse(after_close["isOpen"])
+                self.assertEqual(after_close["inertCount"], 0)
+                self.assertEqual(after_close["activeId"], "puzzle-badge")
+                guard.assert_no_errors(f"/games/club_connect.html archive ({theme}+{contrast})")
+            finally:
+                ctx.close()
+
     def test_custom_studio_contrast_all_themes(self):
         """WCAG 2.2 SC 1.4.3: verify Custom Puzzle Studio (/play/create/) contrast >= 4.5:1 across all 4 themes."""
         browser, port = self._require_browser()
@@ -5312,6 +5513,197 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                     )
 
                 guard.assert_no_errors(label)
+            finally:
+                ctx.close()
+
+    def test_modal_share_btn_cta_token_and_contrast_static(self):
+        """WCAG 2.2 SC 1.4.3: verify default light #modal-share-btn uses #047857 / var(--fa-cta-start, #047857) in source & compiled modal chunk and meets >=4.5:1 across all four themes (resting & hover)."""
+        css_path = os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "modal-daily-progress.css")
+        with open(css_path, encoding="utf-8") as f:
+            modal_css = f.read()
+
+        default_block = re.search(
+            r"(?m)^\.fa-modal-share-actions\s*>\s*#modal-share-btn\s*\{([^}]+)\}",
+            modal_css,
+        )
+        self.assertIsNotNone(
+            default_block,
+            "Missing default .fa-modal-share-actions > #modal-share-btn rule in modal-daily-progress.css",
+        )
+        block_body = default_block.group(1)
+        self.assertRegex(
+            block_body,
+            r"background:\s*(?:var\(--fa-cta-start,\s*#047857\)|#047857)\s*!important",
+            "Default light #modal-share-btn must use var(--fa-cta-start, #047857) or #047857",
+        )
+        self.assertNotIn(
+            "#059669",
+            block_body,
+            "Default light #modal-share-btn must not regress to low-contrast #059669",
+        )
+
+        modal_chunk_paths = sorted(
+            glob.glob(os.path.join(PROJECT_ROOT, "games", "chunks", "modal-*.js"))
+        )
+        self.assertTrue(
+            modal_chunk_paths,
+            "Expected compiled lazy modal chunk under games/chunks/modal-*.js",
+        )
+        with open(modal_chunk_paths[0], encoding="utf-8") as f:
+            modal_chunk_js = f.read()
+        self.assertRegex(
+            modal_chunk_js,
+            r"\.fa-modal-share-actions>#modal-share-btn\{[^}]*background:(?:var\(--fa-cta-start,#047857\)|#047857)!important",
+            "Compiled games/chunks/modal-*.js must ship the compliant #modal-share-btn CTA token",
+        )
+
+        # Verify resting and hover (filter: brightness(1.06)) contrast across all four themes
+        theme_palettes = [
+            ("light", "#ffffff", "#047857"),
+            ("dark", "#022c22", "#10b981"),
+            ("light+high", "#ffffff", "#047857"),
+            ("dark+high", "#020617", "#34d399"),
+        ]
+        for label, fg_hex, bg_hex in theme_palettes:
+            fg_rgb = hex_to_rgb(fg_hex)
+            bg_rgb = hex_to_rgb(bg_hex)
+            rest_ratio = contrast_ratio(fg_rgb, bg_rgb)
+            self.assertGreaterEqual(
+                rest_ratio,
+                4.5,
+                f"[{label}] #modal-share-btn resting contrast {rest_ratio:.2f}:1 < 4.5:1",
+            )
+            hover_bg = tuple(min(255, round(c * 1.06)) for c in bg_rgb)
+            hover_fg = tuple(min(255, round(c * 1.06)) for c in fg_rgb)
+            hover_ratio = contrast_ratio(hover_fg, hover_bg)
+            self.assertGreaterEqual(
+                hover_ratio,
+                4.5,
+                f"[{label}] #modal-share-btn hover brightness(1.06) contrast {hover_ratio:.2f}:1 < 4.5:1",
+            )
+
+    def test_modal_share_btn_contrast_all_themes_playwright(self):
+        """WCAG 2.2 SC 1.4.3: Playwright + axe-core check that #modal-share-btn meets >=4.5:1 at rest and on hover across Light, Dark, Light HC, and Dark HC."""
+        browser, port = self._require_browser()
+        axe_path = self._require_axe_path()
+        with open(axe_path, encoding="utf-8") as f:
+            axe_src = f.read()
+
+        expected_bgs = {
+            ("light", "normal"): (4, 120, 87),
+            ("dark", "normal"): (16, 185, 129),
+            ("light", "high"): (4, 120, 87),
+            ("dark", "high"): (52, 211, 153),
+        }
+
+        for (theme, contrast), expected_bg in expected_bgs.items():
+            ctx = self._new_context(
+                browser,
+                viewport={"width": 1280, "height": 800},
+                service_workers="block",
+                reduced_motion="reduce",
+            )
+            try:
+                ctx.add_init_script(
+                    f"""
+                    localStorage.setItem('playmaker_cookie_consent', 'granted');
+                    localStorage.setItem('footy_consent', 'accepted');
+                    localStorage.setItem('footy_v2_display_prefs', JSON.stringify({{theme: '{theme}', contrast: '{contrast}'}}));
+                    """
+                )
+                page, guard = self._open_guarded_page(ctx)
+                page.goto(
+                    f"http://127.0.0.1:{port}/games/top_transfers.html",
+                    wait_until="domcontentloaded",
+                )
+                page.wait_for_load_state("networkidle")
+                page.evaluate(
+                    f"""() => {{
+                        document.documentElement.setAttribute('data-theme', '{theme}');
+                        if ('{contrast}' === 'high') {{
+                            document.documentElement.setAttribute('data-contrast', 'high');
+                        }} else {{
+                            document.documentElement.removeAttribute('data-contrast');
+                        }}
+                        const htp = document.getElementById('how-to-play-modal');
+                        if (htp) htp.classList.add('hidden');
+                        const main = document.querySelector('main');
+                        if (main) main.inert = false;
+                    }}"""
+                )
+                page.click("#give-up-btn")
+                confirm_btn = page.locator(
+                    "#fa-confirm-ok, #fa-confirm-yes, #confirm-modal-ok"
+                ).first
+                confirm_btn.wait_for(state="visible", timeout=5000)
+                confirm_btn.click()
+                page.locator("#modal-share-btn").wait_for(state="visible", timeout=10000)
+                page.wait_for_timeout(120)
+
+                rest_styles = page.evaluate(
+                    """() => {
+                        const el = document.getElementById('modal-share-btn');
+                        const cs = getComputedStyle(el);
+                        return { color: cs.color, bg: cs.backgroundColor, filter: cs.filter };
+                    }"""
+                )
+                fg_rgb = _parse_css_rgba(rest_styles["color"])[:3]
+                bg_rgb = _parse_css_rgba(rest_styles["bg"])[:3]
+                self.assertEqual(
+                    bg_rgb,
+                    expected_bg,
+                    f"[{theme}+{contrast}] unexpected #modal-share-btn background {bg_rgb}, expected {expected_bg}",
+                )
+                rest_ratio = contrast_ratio(fg_rgb, bg_rgb)
+                self.assertGreaterEqual(
+                    rest_ratio,
+                    4.5,
+                    f"[{theme}+{contrast}] #modal-share-btn resting contrast {rest_ratio:.2f}:1 < 4.5:1",
+                )
+
+                # Verify hover state contrast including CSS filter: brightness(...)
+                page.hover("#modal-share-btn")
+                page.wait_for_timeout(120)
+                hover_styles = page.evaluate(
+                    """() => {
+                        const el = document.getElementById('modal-share-btn');
+                        const cs = getComputedStyle(el);
+                        return { color: cs.color, bg: cs.backgroundColor, filter: cs.filter };
+                    }"""
+                )
+                h_fg = _parse_css_rgba(hover_styles["color"])[:3]
+                h_bg = _parse_css_rgba(hover_styles["bg"])[:3]
+                m_bright = re.search(r"brightness\(([\d.]+)\)", hover_styles["filter"] or "")
+                if m_bright:
+                    factor = float(m_bright.group(1))
+                    h_fg = tuple(min(255, round(c * factor)) for c in h_fg)
+                    h_bg = tuple(min(255, round(c * factor)) for c in h_bg)
+                hover_ratio = contrast_ratio(h_fg, h_bg)
+                self.assertGreaterEqual(
+                    hover_ratio,
+                    4.5,
+                    f"[{theme}+{contrast}] #modal-share-btn hover contrast {hover_ratio:.2f}:1 < 4.5:1 "
+                    f"(filter={hover_styles['filter']!r})",
+                )
+
+                # Verify axe-core color-contrast passes on #modal-share-btn
+                page.add_script_tag(content=axe_src)
+                violations = page.evaluate(
+                    """async () => {
+                        const res = await axe.run('#modal-share-btn', {
+                            runOnly: { type: 'rule', values: ['color-contrast'] }
+                        });
+                        return res.violations;
+                    }"""
+                )
+                self.assertEqual(
+                    violations,
+                    [],
+                    f"[{theme}+{contrast}] axe color-contrast violations on #modal-share-btn: {violations}",
+                )
+                guard.assert_no_errors(
+                    f"/games/top_transfers.html #modal-share-btn ({theme}+{contrast})"
+                )
             finally:
                 ctx.close()
 

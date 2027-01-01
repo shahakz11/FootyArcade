@@ -131,8 +131,29 @@ function createEl(tagName = 'DIV', id = '') {
   return el;
 }
 
+function createFakeDateClass(initialMs) {
+  let currentMs = initialMs;
+  const RealDate = Date;
+  class FakeDate extends RealDate {
+    constructor(...args) {
+      if (args.length === 0) super(currentMs);
+      else super(...args);
+    }
+    static now() {
+      return currentMs;
+    }
+    static setNow(isoOrMs) {
+      currentMs = typeof isoOrMs === 'string' ? RealDate.parse(isoOrMs) : isoOrMs;
+    }
+  }
+  return FakeDate;
+}
+
 function createSandbox(opts = {}) {
   const pathname = opts.pathname || '/games/club_connect.html';
+  const initialMs =
+    typeof opts.nowMs === 'number' ? opts.nowMs : Date.parse(opts.nowIso || '2026-12-15T12:00:00Z');
+  const FakeDate = createFakeDateClass(initialMs);
   const lsMap = {};
   const tracked = [];
   const docListeners = {};
@@ -187,25 +208,9 @@ function createSandbox(opts = {}) {
     },
   };
 
-  const RealDate = Date;
-  const SandboxDate =
-    typeof opts.nowMs === 'number'
-      ? (() => {
-          function MockDate(...args) {
-            if (!(this instanceof MockDate)) return new RealDate(opts.nowMs).toString();
-            return args.length === 0 ? new RealDate(opts.nowMs) : new RealDate(...args);
-          }
-          MockDate.now = () => opts.nowMs;
-          MockDate.parse = RealDate.parse;
-          MockDate.UTC = RealDate.UTC;
-          MockDate.prototype = RealDate.prototype;
-          return MockDate;
-        })()
-      : RealDate;
-
   const sandbox = {
     console,
-    Date: SandboxDate,
+    Date: FakeDate,
     Math,
     JSON,
     Set,
@@ -325,15 +330,28 @@ function run() {
       `${tc.lang}: jump input must enforce [${minNum}..${todayNum}] bounds`
     );
     assert.ok(
-      modal.element.innerHTML.includes(`data-ab-pnum="${todayNum - 1}" data-ab-status="won"`),
+      modal.element.innerHTML.includes(`data-ab-pnum="${todayNum}"`),
+      `${tc.lang}: today puzzle cell missing in current calendar month`
+    );
+    // On UTC days 1-3 of any month, todayNum - 1..3 span into the previous calendar month.
+    let calendarHtml = modal.element.innerHTML;
+    if (!calendarHtml.includes(`data-ab-pnum="${todayNum - 3}"`)) {
+      const prevMonthBtn = createEl('BUTTON');
+      prevMonthBtn.setAttribute('data-ab-month', '-1');
+      prevMonthBtn.closest = (sel) => (sel === '[data-ab-month]' ? prevMonthBtn : null);
+      modal.element.dispatch('click', { target: prevMonthBtn });
+      calendarHtml += modal.element.innerHTML;
+    }
+    assert.ok(
+      calendarHtml.includes(`data-ab-pnum="${todayNum - 1}" data-ab-status="won"`),
       `${tc.lang}: solved puzzle badge missing`
     );
     assert.ok(
-      modal.element.innerHTML.includes(`data-ab-pnum="${todayNum - 2}" data-ab-status="partial"`),
+      calendarHtml.includes(`data-ab-pnum="${todayNum - 2}" data-ab-status="partial"`),
       `${tc.lang}: partial puzzle badge missing`
     );
     assert.ok(
-      modal.element.innerHTML.includes(`data-ab-pnum="${todayNum - 3}" data-ab-status="loss"`),
+      calendarHtml.includes(`data-ab-pnum="${todayNum - 3}" data-ab-status="loss"`),
       `${tc.lang}: missed puzzle badge missing`
     );
     const openEv = env.tracked.find((e) => e.name === 'archive_browser_open');
@@ -444,7 +462,263 @@ function run() {
   }
   console.log('  ✓ 4. Lobby 90-Day Archive click lazy-load verified');
 
-  // 5. Month-boundary behavior on the 1st of a UTC month (prev-month navigation reveals yesterday's badges)
+  // 5. FootyDialog.open / FootyDialog.close delegation (sync & lazy Promise cancellation)
+  {
+    const triggerBtn = createEl('BUTTON', 'puzzle-badge');
+    const env = createSandbox({ pathname: '/games/club_connect.html', activeElement: triggerBtn });
+    const { FootyUI } = env.sandbox;
+    const calls = { open: [], close: [] };
+    FootyUI.FootyDialog = {
+      open(el, opts) {
+        calls.open.push({ el, opts });
+        return { el, opts };
+      },
+      close(el, opts) {
+        calls.close.push({ el, opts });
+        if (opts?.restoreFocus !== false) triggerBtn.focus();
+        return true;
+      },
+    };
+
+    const modal = FootyUI.openArchiveBrowser('club_connect', { triggerEl: triggerBtn });
+    assert.strictEqual(calls.open.length, 1, 'Sync FootyDialog.open must be called once');
+    assert.strictEqual(calls.open[0].el, modal.element, 'FootyDialog.open must receive dialog');
+    assert.strictEqual(calls.open[0].opts.triggerEl, triggerBtn);
+    assert.strictEqual(calls.open[0].opts.initialFocus, '[data-ab-close]');
+    assert.strictEqual(calls.open[0].opts.labelledBy, 'fa-ab-title');
+    assert.strictEqual(typeof calls.open[0].opts.onRequestClose, 'function');
+
+    // Escape via FootyDialog onRequestClose delegates to FootyDialog.close
+    calls.open[0].opts.onRequestClose();
+    assert.strictEqual(
+      calls.close.length,
+      1,
+      'closeArchiveBrowser must delegate to FootyDialog.close'
+    );
+    assert.strictEqual(calls.close[0].el, modal.element);
+    assert.strictEqual(triggerBtn.focused, true);
+
+    // Lazy Promise FootyDialogProxy: Escape before Promise resolves closes cleanly without lingering inert
+    let resolveOpen;
+    const lazyCalls = { open: 0, close: 0 };
+    const trigger2 = createEl('BUTTON', 'puzzle-badge-2');
+    FootyUI.FootyDialog = {
+      open() {
+        lazyCalls.open += 1;
+        return new Promise((r) => {
+          resolveOpen = r;
+        });
+      },
+      close() {
+        lazyCalls.close += 1;
+        return false;
+      },
+    };
+    const lazyModal = FootyUI.openArchiveBrowser('club_connect', { triggerEl: trigger2 });
+    assert.strictEqual(lazyCalls.open, 1, 'Lazy FootyDialog.open must be invoked');
+    env.doc.dispatchDoc('keydown', { key: 'Escape' });
+    assert.strictEqual(
+      env.body.children.includes(lazyModal.backdrop),
+      false,
+      'Fallback Escape must close modal while lazy FootyDialog Promise is pending'
+    );
+    assert.strictEqual(trigger2.focused, true, 'Fallback close must restore focus to trigger');
+    assert.strictEqual(
+      lazyCalls.close,
+      1,
+      'closeArchiveBrowser must cancel pending FootyDialog open'
+    );
+    resolveOpen({ el: lazyModal.element });
+  }
+  console.log('  ✓ 5. FootyDialog sync & lazy Promise delegation verified');
+
+  // 6. Dimmed calendar links get tabindex="-1" + aria-disabled="true" and click guard
+  {
+    const env = createSandbox({ pathname: '/games/club_connect.html' });
+    const { FootyUI } = env.sandbox;
+    const todayNum = FootyUI.getGamePuzzleNum('club_connect');
+    const st = new FootyUI.FootyStorage('club_connect', { dailyOnly: true });
+    st.recordResult(todayNum - 1, true, 5, 5, true, 'win');
+
+    const modal = FootyUI.openArchiveBrowser('club_connect', {
+      view: 'calendar',
+      filter: 'unplayed',
+    });
+    assert.ok(
+      modal.element.innerHTML.includes(
+        'fa-ab-cell--dim" tabindex="-1" aria-disabled="true" data-ab-pnum="' + (todayNum - 1) + '"'
+      ),
+      'Dimmed calendar links must have tabindex="-1" and aria-disabled="true"'
+    );
+
+    const prevHref = env.sandbox.location.href;
+    const dimmedLink = createEl('A');
+    dimmedLink.setAttribute('data-ab-pnum', String(todayNum - 1));
+    dimmedLink.setAttribute('aria-disabled', 'true');
+    dimmedLink.setAttribute('tabindex', '-1');
+    dimmedLink.closest = (sel) => (sel === 'a[data-ab-pnum]' ? dimmedLink : null);
+    let prevented = false;
+    modal.element.dispatch('click', {
+      target: dimmedLink,
+      preventDefault() {
+        prevented = true;
+      },
+    });
+    assert.strictEqual(prevented, true, 'Clicking aria-disabled dimmed link must preventDefault');
+    assert.strictEqual(
+      env.sandbox.location.href,
+      prevHref,
+      'Clicking aria-disabled dimmed link must not navigate'
+    );
+  }
+  console.log('  ✓ 6. Dimmed calendar link tabindex, aria-disabled, and click guard verified');
+
+  // 7. Focus retention across filter, view, mode, and month renderBody() updates
+  {
+    const env = createSandbox({ pathname: '/games/club_connect.html' });
+    const { FootyUI } = env.sandbox;
+
+    // Build a DOM-aware dialog stub so renderBody() updates .fa-ab-body in place
+    const origCreate = env.doc.createElement;
+    let bodyEl;
+    let titleEl;
+    let counterEl;
+    let closeBtn;
+    let filterAllBtn;
+    let filterUnplayedBtn;
+    let viewListBtn;
+    let modeSel;
+    let jumpInput;
+    let jumpErrEl;
+    let prevMonthBtn;
+    let nextMonthBtn;
+
+    env.doc.createElement = (tag) => {
+      const el = origCreate(tag);
+      if (tag === 'div') {
+        const origSetAttr = el.setAttribute;
+        el.setAttribute = (k, v) => {
+          origSetAttr(k, v);
+          if (k === 'role' && v === 'dialog' && !bodyEl) {
+            titleEl = createEl('H2', 'fa-ab-title');
+            counterEl = createEl('DIV');
+            closeBtn = createEl('BUTTON');
+            filterAllBtn = createEl('BUTTON');
+            filterAllBtn.setAttribute('data-ab-filter', 'all');
+            filterUnplayedBtn = createEl('BUTTON');
+            filterUnplayedBtn.setAttribute('data-ab-filter', 'unplayed');
+            filterUnplayedBtn.closest = (s) =>
+              s === '[data-ab-filter]' ? filterUnplayedBtn : null;
+            viewListBtn = createEl('BUTTON');
+            viewListBtn.setAttribute('data-ab-view', 'list');
+            viewListBtn.closest = (s) => (s === '[data-ab-view]' ? viewListBtn : null);
+            modeSel = createEl('SELECT');
+            modeSel.value = 'club_connect';
+            jumpInput = createEl('INPUT', 'fa-ab-jump-input');
+            jumpErrEl = createEl('P');
+            bodyEl = createEl('DIV');
+
+            const syncMonthButtons = () => {
+              const html = bodyEl.innerHTML;
+              prevMonthBtn = createEl('BUTTON');
+              prevMonthBtn.setAttribute('data-ab-month', '-1');
+              prevMonthBtn.disabled = /data-ab-month="-1"[^>]*disabled/.test(html);
+              prevMonthBtn.closest = (s) => (s === '[data-ab-month]' ? prevMonthBtn : null);
+              nextMonthBtn = createEl('BUTTON');
+              nextMonthBtn.setAttribute('data-ab-month', '1');
+              nextMonthBtn.disabled = /data-ab-month="1"[^>]*disabled/.test(html);
+              nextMonthBtn.closest = (s) => (s === '[data-ab-month]' ? nextMonthBtn : null);
+              bodyEl.children = [prevMonthBtn, nextMonthBtn];
+            };
+
+            const origBodyHtml = Object.getOwnPropertyDescriptor(bodyEl, 'innerHTML');
+            Object.defineProperty(bodyEl, 'innerHTML', {
+              get: () => origBodyHtml.get(),
+              set: (v) => {
+                origBodyHtml.set(v);
+                syncMonthButtons();
+              },
+            });
+            bodyEl.querySelector = (s) => {
+              if (s === '[data-ab-month="-1"]') return prevMonthBtn;
+              if (s === '[data-ab-month="1"]') return nextMonthBtn;
+              return null;
+            };
+
+            const origDialogHtml = Object.getOwnPropertyDescriptor(el, 'innerHTML');
+            Object.defineProperty(el, 'innerHTML', {
+              get: () => origDialogHtml.get(),
+              set: (v) => {
+                origDialogHtml.set(v);
+                bodyEl.innerHTML = String(v);
+              },
+            });
+            el.querySelector = (s) => {
+              if (s === '.fa-ab-body') return bodyEl;
+              if (s === '#fa-ab-title') return titleEl;
+              if (s === '[data-ab-counter]') return counterEl;
+              if (s === '[data-ab-close]') return closeBtn;
+              if (s === '[data-ab-mode]') return modeSel;
+              if (s === '#fa-ab-jump-input') return jumpInput;
+              if (s === '[data-ab-jump-error]') return jumpErrEl;
+              return null;
+            };
+            el.querySelectorAll = (s) => {
+              if (s === '[data-ab-filter]') return [filterAllBtn, filterUnplayedBtn];
+              if (s === '[data-ab-view]') return [viewListBtn];
+              return [];
+            };
+          }
+        };
+      }
+      return el;
+    };
+
+    const modal = FootyUI.openArchiveBrowser('club_connect');
+    // Filter update preserves focus on filter button without replacing dialog shell
+    env.doc.activeElement = filterUnplayedBtn;
+    const origShellHtml = modal.element.innerHTML;
+    modal.element.dispatch('click', { target: filterUnplayedBtn });
+    assert.strictEqual(
+      modal.element.innerHTML,
+      origShellHtml,
+      'Filter click must update .fa-ab-body without replacing dialog.innerHTML'
+    );
+    assert.strictEqual(filterUnplayedBtn.getAttribute('aria-pressed'), 'true');
+    assert.strictEqual(env.doc.activeElement, filterUnplayedBtn);
+
+    // Month navigation restores focus to clicked month button (or opposite when disabled)
+    let safety = 0;
+    while (!prevMonthBtn.disabled && safety < 6) {
+      const btn = prevMonthBtn;
+      env.doc.activeElement = btn;
+      modal.element.dispatch('click', { target: btn });
+      safety += 1;
+    }
+    assert.ok(safety > 0, 'Must navigate at least one month back');
+    assert.strictEqual(prevMonthBtn.disabled, true, 'Earliest month must disable prev button');
+    assert.strictEqual(
+      nextMonthBtn.focused,
+      true,
+      'When prev month button becomes disabled, focus must move to enabled next month button'
+    );
+
+    // Mode change preserves focus on select and updates title
+    env.doc.activeElement = modeSel;
+    modeSel.value = 'teammates';
+    modeSel.dispatch('change');
+    assert.ok(titleEl.textContent.includes('Teammates'), 'Mode change must update #fa-ab-title');
+    assert.strictEqual(env.doc.activeElement, modeSel);
+
+    // View toggle preserves focus on view button
+    env.doc.activeElement = viewListBtn;
+    modal.element.dispatch('click', { target: viewListBtn });
+    assert.strictEqual(viewListBtn.getAttribute('aria-pressed'), 'true');
+    assert.strictEqual(env.doc.activeElement, viewListBtn);
+  }
+  console.log('  ✓ 7. Focus retention across filter, mode, month, and view updates verified');
+
+  // 8. Month-boundary behavior on the 1st of a UTC month (prev-month navigation reveals yesterday's badges)
   {
     const env = createSandbox({
       pathname: '/games/club_connect.html',
@@ -484,7 +758,7 @@ function run() {
       'Prev-month navigation from 1st of month must reveal loss badge'
     );
   }
-  console.log('  ✓ 5. Month-boundary 1st-of-month calendar and prev-month navigation verified');
+  console.log('  ✓ 8. Month-boundary 1st-of-month calendar and prev-month navigation verified');
 
   console.log('All Archive Browser modal tests passed!');
 }

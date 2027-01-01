@@ -1688,10 +1688,10 @@ html[data-theme="dark"] .fa-ab-dialog{background:#111827;color:#F8FAFC;border-co
 .fa-ab-hdr{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 18px 12px;border-bottom:1px solid #E2E8F0}
 html[data-theme="dark"] .fa-ab-hdr{border-color:rgba(255,255,255,.1)}
 .fa-ab-title{margin:0;font-family:'Barlow Condensed',system-ui,sans-serif;font-size:26px;font-weight:800;line-height:1.1;text-transform:uppercase;letter-spacing:.02em;color:inherit}
-.fa-ab-sub{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;color:#059669;letter-spacing:.04em}
+.fa-ab-sub{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--fa-positive-text,#065f46);letter-spacing:.04em}
 .fa-ab-close{display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:40px;border-radius:10px;border:1px solid #E2E8F0;background:#F8FAFC;color:#0F172A;cursor:pointer;flex-shrink:0}
 .fa-ab-close:hover{background:#F1F5F9}
-.fa-ab-close:focus-visible,.fa-ab-select:focus-visible,.fa-ab-pill:focus-visible,.fa-ab-mbtn:focus-visible,.fa-ab-cell:focus-visible,.fa-ab-row:focus-visible,.fa-ab-jinput:focus-visible,.fa-ab-jbtn:focus-visible{outline:2px solid #059669;outline-offset:2px}
+.fa-ab-close:focus-visible,.fa-ab-select:focus-visible,.fa-ab-pill:focus-visible,.fa-ab-mbtn:focus-visible,.fa-ab-cell:focus-visible,.fa-ab-row:focus-visible,.fa-ab-jinput:focus-visible,.fa-ab-jbtn:focus-visible{outline:2px solid rgb(var(--fa-accent-rgb,4,120,87));outline-offset:2px;box-shadow:0 0 0 2px var(--fa-focus-ring-inner,#ffffff)}
 html[data-theme="dark"] .fa-ab-close{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.12);color:#F8FAFC}
 .fa-ab-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 18px;background:#F8FAFC;border-bottom:1px solid #E2E8F0}
 html[data-theme="dark"] .fa-ab-controls{background:#0F172A;border-color:rgba(255,255,255,.1)}
@@ -1702,7 +1702,7 @@ html[data-theme="dark"] .fa-ab-pills,html[data-theme="dark"] .fa-ab-views{backgr
 .fa-ab-pill{min-height:32px;padding:4px 10px;border:0;border-radius:8px;background:transparent;color:#475569;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
 .fa-ab-pill[aria-pressed="true"]{background:#FFFFFF;color:#0F172A;box-shadow:0 1px 2px rgba(15,23,42,.1)}
 html[data-theme="dark"] .fa-ab-pill{color:#CBD5E1}
-html[data-theme="dark"] .fa-ab-pill[aria-pressed="true"]{background:#059669;color:#FFFFFF}
+html[data-theme="dark"] .fa-ab-pill[aria-pressed="true"]{background:var(--fa-cta-start,#10b981);color:var(--fa-cta-text,#020617)}
 .fa-ab-body{padding:14px 18px;overflow-y:auto;flex:1 1 auto;min-height:240px}
 .fa-ab-mnav{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 .fa-ab-mlabel{font-size:15px;font-weight:700;color:inherit}
@@ -1713,16 +1713,17 @@ html[data-theme="dark"] .fa-ab-mbtn{background:#1E293B;border-color:rgba(255,255
 html[data-theme="dark"] .fa-ab-wk{color:#94A3B8}
 .fa-ab-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .fa-ab-cell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:48px;padding:4px 2px;border-radius:10px;border:1px solid #E2E8F0;background:#FFFFFF;color:#0F172A;text-decoration:none;cursor:pointer;position:relative;font-variant-numeric:tabular-nums}
-.fa-ab-cell:hover{border-color:#059669;background:#ECFDF5}
+.fa-ab-cell:hover{border-color:rgb(var(--fa-accent-rgb,4,120,87));background:rgba(var(--fa-accent-rgb,4,120,87),.08)}
 .fa-ab-cell--dim{opacity:.32;pointer-events:none}
 .fa-ab-cell--disabled{border-style:dashed;border-color:#E2E8F0;background:#F8FAFC;color:#94A3B8;cursor:not-allowed}
 .fa-ab-cell--empty{border:0;background:transparent;pointer-events:none}
-.fa-ab-cell--today{border-color:#059669;box-shadow:inset 0 0 0 1px #059669}
+.fa-ab-cell--today{border-color:rgb(var(--fa-accent-rgb,4,120,87));box-shadow:inset 0 0 0 1px rgb(var(--fa-accent-rgb,4,120,87))}
 .fa-ab-cell--won{background:#ECFDF5;border-color:#10B981;color:#064E3B}
 .fa-ab-cell--partial{background:#FFFBEB;border-color:#F59E0B;color:#78350F}
 .fa-ab-cell--loss{background:#FEF2F2;border-color:#EF4444;color:#7F1D1D}
 .fa-ab-cell--in_progress{background:#FFF7ED;border-color:#F97316;color:#7C2D12}
 html[data-theme="dark"] .fa-ab-cell{background:#1E293B;border-color:rgba(255,255,255,.1);color:#F8FAFC}
+html[data-theme="dark"] .fa-ab-cell:hover{border-color:rgb(var(--fa-accent-rgb,52,211,153));background:rgba(var(--fa-accent-rgb,52,211,153),.14)}
 html[data-theme="dark"] .fa-ab-cell--disabled{background:#0F172A;color:#475569;border-color:rgba(255,255,255,.06)}
 html[data-theme="dark"] .fa-ab-cell--won{background:rgba(16,185,129,.18);border-color:#10B981;color:#A7F3D0}
 html[data-theme="dark"] .fa-ab-cell--partial{background:rgba(245,158,11,.18);border-color:#F59E0B;color:#FDE68A}
@@ -1738,8 +1739,9 @@ html[data-theme="dark"] .fa-ab-cell--in_progress{background:rgba(249,115,22,.18)
 .fa-ab-dot--unplayed{background:#CBD5E1}
 .fa-ab-list{display:flex;flex-direction:column;gap:6px}
 .fa-ab-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid #E2E8F0;background:#FFFFFF;color:#0F172A;text-decoration:none;font-variant-numeric:tabular-nums}
-.fa-ab-row:hover{border-color:#059669;background:#ECFDF5}
+.fa-ab-row:hover{border-color:rgb(var(--fa-accent-rgb,4,120,87));background:rgba(var(--fa-accent-rgb,4,120,87),.08)}
 html[data-theme="dark"] .fa-ab-row{background:#1E293B;border-color:rgba(255,255,255,.1);color:#F8FAFC}
+html[data-theme="dark"] .fa-ab-row:hover{border-color:rgb(var(--fa-accent-rgb,52,211,153));background:rgba(var(--fa-accent-rgb,52,211,153),.14)}
 .fa-ab-row-left{display:flex;align-items:center;gap:10px;min-width:0}
 .fa-ab-row-num{font-weight:800;font-size:13px}
 .fa-ab-row-date{font-size:12px;color:#475569}
@@ -1750,9 +1752,22 @@ html[data-theme="dark"] .fa-ab-row-date{color:#94A3B8}
 .fa-ab-badge--loss{background:#FEF2F2;color:#991B1B;border:1px solid #FECACA}
 .fa-ab-badge--in_progress{background:#FFF7ED;color:#9A3412;border:1px solid #FED7AA}
 .fa-ab-badge--unplayed{background:#F1F5F9;color:#475569;border:1px solid #CBD5E1}
+html[data-contrast="high"] .fa-ab-cell--won{background:var(--fa-badge-solved-bg,#fff7ed);border-color:var(--fa-positive-text,#8c2d0b);color:var(--fa-positive-text,#8c2d0b)}
+html[data-contrast="high"] .fa-ab-cell--partial{background:rgba(var(--fa-partial-rgb,7,89,133),.14);border-color:var(--fa-partial-text,#075985);color:var(--fa-partial-text,#075985)}
+html[data-contrast="high"] .fa-ab-cell--loss{background:rgba(var(--fa-negative-rgb,3,105,161),.14);border-color:var(--fa-negative-text,#075985);color:var(--fa-negative-text,#075985)}
+html[data-contrast="high"] .fa-ab-cell--in_progress{background:rgba(var(--fa-in-progress-rgb,7,89,133),.14);border-color:var(--fa-in-progress-text,#075985);color:var(--fa-in-progress-text,#075985)}
+html[data-contrast="high"] .fa-ab-dot--won{background:var(--fa-positive-text,#8c2d0b)}
+html[data-contrast="high"] .fa-ab-dot--partial{background:var(--fa-partial-text,#075985)}
+html[data-contrast="high"] .fa-ab-dot--loss{background:var(--fa-negative-text,#075985)}
+html[data-contrast="high"] .fa-ab-dot--in_progress{background:var(--fa-in-progress-text,#075985)}
+html[data-contrast="high"] .fa-ab-badge--won{background:var(--fa-badge-solved-bg,#fff7ed);color:var(--fa-badge-solved-text,#9a3412);border-color:var(--fa-badge-solved-border,rgba(194,65,12,.45))}
+html[data-contrast="high"] .fa-ab-badge--partial{background:rgba(var(--fa-partial-rgb,7,89,133),.14);color:var(--fa-partial-text,#075985);border-color:var(--fa-partial-text,#075985)}
+html[data-contrast="high"] .fa-ab-badge--loss{background:rgba(var(--fa-negative-rgb,3,105,161),.14);color:var(--fa-negative-text,#075985);border-color:var(--fa-negative-text,#075985)}
+html[data-contrast="high"] .fa-ab-badge--in_progress{background:rgba(var(--fa-in-progress-rgb,7,89,133),.14);color:var(--fa-in-progress-text,#075985);border-color:var(--fa-in-progress-text,#075985)}
+html[data-contrast="high"] .fa-ab-badge--unplayed{background:var(--fa-surface-subtle-bg,rgba(15,23,42,.04));color:var(--fa-text-primary,#0f172a);border-color:var(--fa-border-strong,rgba(15,23,42,.3))}
 .fa-ab-note{margin:10px 0 0;font-size:11px;color:#475569;text-align:center}
 html[data-theme="dark"] .fa-ab-note{color:#94A3B8}
-.fa-ab-empty{padding:28px 12px;text-align:center;font-size:13px;color:#475569}
+.fa-ab-empty{padding:28px 12px;text-align:center;font-size:13px;color:var(--fa-text-muted,#475569)}
 .fa-ab-ftr{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:12px 18px;background:#F8FAFC;border-top:1px solid #E2E8F0}
 html[data-theme="dark"] .fa-ab-ftr{background:#0F172A;border-color:rgba(255,255,255,.1)}
 .fa-ab-jump{display:flex;align-items:center;gap:8px;flex:1 1 auto}
@@ -1760,9 +1775,10 @@ html[data-theme="dark"] .fa-ab-ftr{background:#0F172A;border-color:rgba(255,255,
 html[data-theme="dark"] .fa-ab-jlabel{color:#CBD5E1}
 .fa-ab-jinput{width:88px;min-height:38px;padding:4px 10px;border-radius:8px;border:1px solid #CBD5E1;background:#FFFFFF;color:#0F172A;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
 html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,255,255,.18);color:#F8FAFC}
-.fa-ab-jbtn{min-height:38px;padding:0 14px;border:0;border-radius:8px;background:#059669;color:#FFFFFF;font-size:13px;font-weight:700;cursor:pointer}
-.fa-ab-jbtn:hover{background:#047857}
-.fa-ab-jerr{width:100%;font-size:11px;font-weight:600;color:#DC2626;margin:0}
+.fa-ab-jbtn{min-height:38px;padding:0 14px;border:0;border-radius:8px;background:var(--fa-cta-start,#047857);color:var(--fa-cta-text,#ffffff);font-size:13px;font-weight:700;cursor:pointer}
+.fa-ab-jbtn:hover{background:var(--fa-cta-end,#065f46)}
+.fa-ab-jerr{width:100%;font-size:11px;font-weight:600;color:var(--fa-error-text,#991b1b);margin:0}
+.fa-ab-jerr[hidden]{display:none}
 @media (max-width:480px){.fa-ab-hdr,.fa-ab-controls,.fa-ab-body,.fa-ab-ftr{padding-left:12px;padding-right:12px}.fa-ab-cell{min-height:44px}.fa-ab-title{font-size:22px}}
 `;
 
@@ -1882,27 +1898,44 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
     return true;
   }
 
+  function _getFootyDialog() {
+    const dlg = typeof window !== 'undefined' ? window.FootyUI?.FootyDialog : null;
+    return dlg && typeof dlg.open === 'function' && typeof dlg.close === 'function' ? dlg : null;
+  }
+
   function _getFocusable(root) {
     if (!root || typeof root.querySelectorAll !== 'function') return [];
     const sel =
-      'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
-    return Array.from(root.querySelectorAll(sel)).filter((el) => !el.disabled && !el.hidden);
+      'a[href]:not([tabindex="-1"]),button:not([disabled]):not([tabindex="-1"]),input:not([disabled]):not([tabindex="-1"]),select:not([disabled]):not([tabindex="-1"]),[tabindex]:not([tabindex="-1"])';
+    return Array.from(root.querySelectorAll(sel)).filter(
+      (el) => !el.disabled && !el.hidden && el.getAttribute?.('tabindex') !== '-1'
+    );
   }
 
-  function closeArchiveBrowser() {
+  function closeArchiveBrowser(opts) {
     if (!archiveState) return;
-    const { backdrop, onKeydown, triggerEl } = archiveState;
+    const state = archiveState;
+    archiveState = null;
+    const { backdrop, dialog, onKeydown, onPendingFocusIn, triggerEl } = state;
     if (typeof document !== 'undefined' && onKeydown) {
       document.removeEventListener?.('keydown', onKeydown, true);
+      state.onKeydown = null;
     }
+    if (dialog && onPendingFocusIn) {
+      dialog.removeEventListener?.('focusin', onPendingFocusIn);
+      state.onPendingFocusIn = null;
+    }
+    const footyDialog = _getFootyDialog();
+    const closedByDialog = Boolean(footyDialog && dialog && footyDialog.close(dialog, opts));
     if (backdrop) {
       backdrop.classList?.add?.('hidden');
       backdrop.remove?.();
     }
-    archiveState = null;
-    try {
-      if (triggerEl && typeof triggerEl.focus === 'function') triggerEl.focus();
-    } catch (_) {}
+    if (!closedByDialog && opts?.restoreFocus !== false) {
+      try {
+        if (triggerEl && typeof triggerEl.focus === 'function') triggerEl.focus();
+      } catch (_) {}
+    }
   }
 
   function _navigateToArchivePuzzle(modeId, puzzleNum, todayNum, lang) {
@@ -1973,6 +2006,7 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
       monthYear: null,
       jumpError: '',
       onKeydown: null,
+      onPendingFocusIn: null,
     };
 
     const getModeData = () => {
@@ -2008,8 +2042,7 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
       };
     };
 
-    const render = () => {
-      const data = getModeData();
+    const buildBodyMarkup = (data) => {
       if (
         state.monthYear === null ||
         state.monthYear < data.minMonthIdx ||
@@ -2019,14 +2052,6 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
       }
       const curY = Math.floor(state.monthYear / 12);
       const curM = state.monthYear % 12;
-      const modeName = _getModeDisplayName(data.modeObj.id, lang);
-
-      const modeOptionsHtml = modes
-        .map(
-          (m) =>
-            `<option value="${m.id}"${m.id === data.modeObj.id ? ' selected' : ''}>${_getModeDisplayName(m.id, lang)}</option>`
-        )
-        .join('');
 
       let bodyHtml;
       if (state.view === 'calendar') {
@@ -2045,8 +2070,9 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
             const href = _buildArchivePuzzleUrl(data.modeObj.id, pNum, data.todayNum, lang);
             const isToday = pNum === data.todayNum;
             const aria = `#${pNum} (${_formatShortDate(iso, copy)}) — ${statusLabels[st] || st}`;
+            const dimAttrs = matches ? '' : ' tabindex="-1" aria-disabled="true"';
             cells.push(
-              `<a href="${href}" class="fa-ab-cell fa-ab-cell--${st}${isToday ? ' fa-ab-cell--today' : ''}${matches ? '' : ' fa-ab-cell--dim'}" data-ab-pnum="${pNum}" data-ab-status="${st}" aria-label="${aria}"><span class="fa-ab-day">${day}</span><span class="fa-ab-pnum">#${pNum}</span><span class="fa-ab-dot fa-ab-dot--${st}" aria-hidden="true"></span></a>`
+              `<a href="${href}" class="fa-ab-cell fa-ab-cell--${st}${isToday ? ' fa-ab-cell--today' : ''}${matches ? '' : ' fa-ab-cell--dim'}"${dimAttrs} data-ab-pnum="${pNum}" data-ab-status="${st}" aria-label="${aria}"><span class="fa-ab-day">${day}</span><span class="fa-ab-pnum">#${pNum}</span><span class="fa-ab-dot fa-ab-dot--${st}" aria-hidden="true"></span></a>`
             );
           } else {
             cells.push(
@@ -2087,7 +2113,18 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
           : `<div class="fa-ab-empty">${copy.empty}</div>`;
       }
 
-      dialog.innerHTML = `
+      return `${bodyHtml}<p id="fa-ab-retention-note" class="fa-ab-note">${copy.retentionNote(data.minArchiveNum, data.todayNum)}</p>`;
+    };
+
+    const buildShellMarkup = (data, bodyMarkup) => {
+      const modeName = _getModeDisplayName(data.modeObj.id, lang);
+      const modeOptionsHtml = modes
+        .map(
+          (m) =>
+            `<option value="${m.id}"${m.id === data.modeObj.id ? ' selected' : ''}>${_getModeDisplayName(m.id, lang)}</option>`
+        )
+        .join('');
+      return `
         <div class="fa-ab-hdr">
           <div>
             <h2 id="fa-ab-title" class="fa-ab-title">${copy.title(modeName)}</h2>
@@ -2109,43 +2146,118 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
             <button type="button" class="fa-ab-pill" data-ab-view="list" aria-pressed="${state.view === 'list'}">${copy.list}</button>
           </div>
         </div>
-        <div class="fa-ab-body">
-          ${bodyHtml}
-          <p id="fa-ab-retention-note" class="fa-ab-note">${copy.retentionNote(data.minArchiveNum, data.todayNum)}</p>
-        </div>
+        <div class="fa-ab-body" data-ab-body="true">${bodyMarkup}</div>
         <form class="fa-ab-ftr" data-ab-jump-form="true" novalidate>
           <div class="fa-ab-jump">
             <label for="fa-ab-jump-input" class="fa-ab-jlabel">${copy.jumpLabel}</label>
             <input id="fa-ab-jump-input" class="fa-ab-jinput" type="number" inputmode="numeric" min="${data.minArchiveNum}" max="${data.todayNum}" placeholder="${data.minArchiveNum}–${data.todayNum}" />
             <button type="submit" class="fa-ab-jbtn">${copy.jumpBtn}</button>
           </div>
-          ${state.jumpError ? `<p class="fa-ab-jerr" role="alert">${state.jumpError}</p>` : ''}
+          <p class="fa-ab-jerr" data-ab-jump-error="true" role="alert"${state.jumpError ? '' : ' hidden'}>${state.jumpError || ''}</p>
         </form>
       `;
+    };
 
+    const bindShellControls = () => {
       const modeSel = dialog.querySelector?.('[data-ab-mode]');
       if (modeSel) {
         modeSel.addEventListener?.('change', () => {
           state.modeId = modeSel.value;
           state.monthYear = null;
           state.jumpError = '';
-          render();
+          renderBody();
         });
       }
       const jumpForm = dialog.querySelector?.('[data-ab-jump-form]');
       if (jumpForm) {
         jumpForm.addEventListener?.('submit', (ev) => {
           ev?.preventDefault?.();
+          const data = getModeData();
           const input = dialog.querySelector?.('#fa-ab-jump-input');
           const val = parseInt(String(input?.value || '').trim(), 10);
           if (!Number.isFinite(val) || val < data.minArchiveNum || val > data.todayNum) {
             state.jumpError = copy.jumpError(data.minArchiveNum, data.todayNum);
-            render();
+            renderBody();
             dialog.querySelector?.('#fa-ab-jump-input')?.focus?.();
             return;
           }
           _navigateToArchivePuzzle(data.modeObj.id, val, data.todayNum, lang);
         });
+      }
+    };
+
+    const mountShell = () => {
+      const data = getModeData();
+      const bodyMarkup = buildBodyMarkup(data);
+      dialog.innerHTML = buildShellMarkup(data, bodyMarkup);
+      bindShellControls();
+    };
+
+    const renderBody = () => {
+      const data = getModeData();
+      const bodyMarkup = buildBodyMarkup(data);
+      const bodyEl = dialog.querySelector?.('.fa-ab-body');
+      if (!bodyEl) {
+        dialog.innerHTML = buildShellMarkup(data, bodyMarkup);
+        bindShellControls();
+        return;
+      }
+
+      const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+      const activeMonthBtn =
+        activeEl && bodyEl.contains?.(activeEl)
+          ? activeEl.closest?.('[data-ab-month]') ||
+            (activeEl.getAttribute?.('data-ab-month') ? activeEl : null)
+          : null;
+      const activeMonthDelta = activeMonthBtn ? activeMonthBtn.getAttribute('data-ab-month') : null;
+
+      const modeName = _getModeDisplayName(data.modeObj.id, lang);
+      const titleEl = dialog.querySelector?.('#fa-ab-title');
+      if (titleEl) titleEl.textContent = copy.title(modeName);
+      const counterEl = dialog.querySelector?.('[data-ab-counter]');
+      if (counterEl) counterEl.textContent = copy.played(data.completed, data.retainedTotal);
+      const modeSel = dialog.querySelector?.('[data-ab-mode]');
+      if (modeSel && modeSel.value !== data.modeObj.id) modeSel.value = data.modeObj.id;
+
+      Array.from(dialog.querySelectorAll?.('[data-ab-filter]') || []).forEach((btn) => {
+        btn.setAttribute?.(
+          'aria-pressed',
+          String(btn.getAttribute?.('data-ab-filter') === state.filter)
+        );
+      });
+      Array.from(dialog.querySelectorAll?.('[data-ab-view]') || []).forEach((btn) => {
+        btn.setAttribute?.(
+          'aria-pressed',
+          String(btn.getAttribute?.('data-ab-view') === state.view)
+        );
+      });
+
+      const jumpInput = dialog.querySelector?.('#fa-ab-jump-input');
+      if (jumpInput) {
+        jumpInput.setAttribute?.('min', String(data.minArchiveNum));
+        jumpInput.setAttribute?.('max', String(data.todayNum));
+        jumpInput.setAttribute?.('placeholder', `${data.minArchiveNum}–${data.todayNum}`);
+      }
+      const jumpErrEl = dialog.querySelector?.('[data-ab-jump-error]');
+      if (jumpErrEl) {
+        jumpErrEl.textContent = state.jumpError || '';
+        jumpErrEl.hidden = !state.jumpError;
+      }
+
+      bodyEl.innerHTML = bodyMarkup;
+
+      if (activeMonthDelta) {
+        const sameBtn = bodyEl.querySelector?.(`[data-ab-month="${activeMonthDelta}"]`);
+        const oppDelta = activeMonthDelta === '-1' ? '1' : '-1';
+        const oppBtn = bodyEl.querySelector?.(`[data-ab-month="${oppDelta}"]`);
+        const target =
+          (sameBtn && !sameBtn.disabled && sameBtn) ||
+          (oppBtn && !oppBtn.disabled && oppBtn) ||
+          dialog.querySelector?.('[data-ab-close]') ||
+          dialog;
+        try {
+          target?.focus?.();
+        } catch (_) {}
       }
     };
 
@@ -2161,24 +2273,28 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
       const filterBtn = target?.closest?.('[data-ab-filter]');
       if (filterBtn) {
         state.filter = filterBtn.getAttribute('data-ab-filter') || 'all';
-        render();
+        renderBody();
         return;
       }
       const viewBtn = target?.closest?.('[data-ab-view]');
       if (viewBtn) {
         state.view = viewBtn.getAttribute('data-ab-view') || 'calendar';
-        render();
+        renderBody();
         return;
       }
       const monthBtn = target?.closest?.('[data-ab-month]');
       if (monthBtn && !monthBtn.disabled) {
         const delta = parseInt(monthBtn.getAttribute('data-ab-month'), 10) || 0;
         state.monthYear = (state.monthYear ?? 0) + delta;
-        render();
+        renderBody();
         return;
       }
       const puzzleLink = target?.closest?.('a[data-ab-pnum]');
       if (puzzleLink && !ev.metaKey && !ev.ctrlKey && !ev.shiftKey && !ev.altKey) {
+        if (puzzleLink.getAttribute?.('aria-disabled') === 'true') {
+          ev?.preventDefault?.();
+          return;
+        }
         const pNum = parseInt(puzzleLink.getAttribute('data-ab-pnum'), 10);
         const data = getModeData();
         if (Number.isFinite(pNum) && pNum >= data.minArchiveNum && pNum <= data.todayNum) {
@@ -2192,39 +2308,95 @@ html[data-theme="dark"] .fa-ab-jinput{background:#1E293B;border-color:rgba(255,2
       if (ev?.target === backdrop) closeArchiveBrowser();
     });
 
-    state.onKeydown = (ev) => {
-      if (!archiveState) return;
-      if (ev?.key === 'Escape') {
-        ev.preventDefault?.();
-        ev.stopPropagation?.();
-        closeArchiveBrowser();
-        return;
-      }
-      if (ev?.key === 'Tab') {
-        const focusable = _getFocusable(dialog);
-        if (!focusable.length) return;
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        const active = document.activeElement;
-        if (ev.shiftKey && (active === first || !dialog.contains?.(active))) {
-          ev.preventDefault?.();
-          last.focus?.();
-        } else if (!ev.shiftKey && active === last) {
-          ev.preventDefault?.();
-          first.focus?.();
-        }
-      }
+    const focusInitialTarget = () => {
+      const closeFocusTarget = dialog.querySelector?.('[data-ab-close]') || dialog;
+      try {
+        closeFocusTarget.focus?.();
+      } catch (_) {}
     };
-    document.addEventListener?.('keydown', state.onKeydown, true);
+
+    const bindFallbackKeydown = () => {
+      if (state.onKeydown) return;
+      state.onKeydown = (ev) => {
+        if (!archiveState || archiveState !== state) return;
+        if (ev?.key === 'Escape') {
+          ev.preventDefault?.();
+          ev.stopPropagation?.();
+          closeArchiveBrowser();
+          return;
+        }
+        if (ev?.key === 'Tab') {
+          const focusable = _getFocusable(dialog);
+          if (!focusable.length) return;
+          const first = focusable[0];
+          const last = focusable[focusable.length - 1];
+          const active = document.activeElement;
+          if (ev.shiftKey && (active === first || !dialog.contains?.(active))) {
+            ev.preventDefault?.();
+            last.focus?.();
+          } else if (!ev.shiftKey && active === last) {
+            ev.preventDefault?.();
+            first.focus?.();
+          }
+        }
+      };
+      document.addEventListener?.('keydown', state.onKeydown, true);
+      focusInitialTarget();
+    };
 
     archiveState = state;
-    render();
+    mountShell();
     document.body.appendChild(backdrop);
 
-    const closeFocusTarget = dialog.querySelector?.('[data-ab-close]') || dialog;
-    try {
-      closeFocusTarget.focus?.();
-    } catch (_) {}
+    const footyDialog = _getFootyDialog();
+    if (footyDialog) {
+      const openOpts = {
+        triggerEl,
+        initialFocus: '[data-ab-close]',
+        labelledBy: 'fa-ab-title',
+        onRequestClose: () => closeArchiveBrowser(),
+      };
+      const openRes = footyDialog.open(dialog, openOpts);
+      if (openRes && typeof openRes.then === 'function') {
+        bindFallbackKeydown();
+        state.onPendingFocusIn = (ev) => {
+          if (ev?.target && ev.target !== dialog && dialog.contains?.(ev.target)) {
+            openOpts.initialFocus = ev.target;
+          }
+        };
+        dialog.addEventListener?.('focusin', state.onPendingFocusIn);
+        openRes.then(
+          (entry) => {
+            if (state.onPendingFocusIn) {
+              dialog.removeEventListener?.('focusin', state.onPendingFocusIn);
+              state.onPendingFocusIn = null;
+            }
+            if (archiveState !== state || dialog.isConnected === false || !backdrop.parentNode) {
+              if (state.onKeydown) {
+                document.removeEventListener?.('keydown', state.onKeydown, true);
+                state.onKeydown = null;
+              }
+              _getFootyDialog()?.close(dialog, { restoreFocus: false });
+              return;
+            }
+            if (entry && state.onKeydown) {
+              document.removeEventListener?.('keydown', state.onKeydown, true);
+              state.onKeydown = null;
+            }
+          },
+          () => {
+            if (state.onPendingFocusIn) {
+              dialog.removeEventListener?.('focusin', state.onPendingFocusIn);
+              state.onPendingFocusIn = null;
+            }
+          }
+        );
+      } else if (!openRes) {
+        bindFallbackKeydown();
+      }
+    } else {
+      bindFallbackKeydown();
+    }
 
     if (typeof window !== 'undefined') {
       window.FootyUI?.trackEvent?.('archive_browser_open', {

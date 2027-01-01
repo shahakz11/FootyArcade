@@ -2773,7 +2773,7 @@ def render_game_howto_faq(game_cfg, lang="en", indent="            ", seo_metada
                 "            </h2>",
                 f'            <p class="font-body text-sm text-on-surface-variant leading-relaxed">{_escape_text(le_summary)}</p>',
                 "        </div>",
-                f'        <a href="{all_leagues_href}" class="shrink-0 font-mono text-xs uppercase tracking-wider text-accent hover:underline font-bold">{_escape_text(all_leagues_label)} →</a>',
+                f'        <a href="{all_leagues_href}" class="inline-flex items-center min-h-[44px] shrink-0 font-mono text-xs uppercase tracking-wider text-accent hover:underline font-bold">{_escape_text(all_leagues_label)} →</a>',
                 "    </div>",
                 '    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">',
                 *pill_lines,

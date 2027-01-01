@@ -4657,6 +4657,7 @@ def render_wordle_guide(games, lang, date_modified=None, transfers_by_club=None)
     }
 
     rows_html = []
+    mode_cards_html = []
     for g in games:
         gid = g["id"]
         name = g["name_es"] if is_es else g["name"]
@@ -4666,12 +4667,24 @@ def render_wordle_guide(games, lang, date_modified=None, transfers_by_club=None)
         lives_txt = esc(format_lives_label(g, lang=lang))
         play_txt = "Jugar" if is_es else "Play"
         rows_html.append(f"""                        <tr class="hover:bg-white/5 transition-colors">
-                            <td class="py-3 pr-4 font-bold fa-accent-{hue}"><a href="{game_prefix}{gid}.html" class="hover:underline">{esc(name)}</a></td>
+                            <td class="py-1 pr-4 font-bold fa-accent-{hue}"><a href="{game_prefix}{gid}.html" class="inline-flex items-center min-h-[44px] hover:underline">{esc(name)}</a></td>
                             <td class="py-3 px-4 text-on-surface-variant">{esc(obj)}</td>
                             <td class="py-3 px-4 text-center font-mono text-xs text-on-background">{lives_txt}</td>
                             <td class="py-3 px-4 text-on-surface-variant text-xs">{esc(fmt)}</td>
-                            <td class="py-3 pl-4 text-right"><a href="{game_prefix}{gid}.html" class="inline-flex items-center gap-1 px-3 py-1 rounded-full font-mono text-[11px] uppercase border transition-colors fa-accent-badge-{hue}">{play_txt}</a></td>
+                            <td class="py-1 pl-4 text-right"><a href="{game_prefix}{gid}.html" class="inline-flex items-center justify-center gap-1 min-h-[44px] px-3 py-2 rounded-full font-mono text-[11px] uppercase border transition-colors fa-accent-badge-{hue}">{play_txt}</a></td>
                         </tr>""")
+        mode_cards_html.append(f"""                <article class="rounded-xl border border-white/10 bg-white/5 p-4 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <h3 class="font-bold text-sm fa-accent-{hue}"><a href="{game_prefix}{gid}.html" class="inline-flex items-center min-h-[44px] hover:underline">{esc(name)}</a></h3>
+                        <a href="{game_prefix}{gid}.html" class="inline-flex items-center justify-center gap-1 min-h-[44px] px-4 py-2 rounded-full font-mono text-[11px] uppercase border transition-colors shrink-0 fa-accent-badge-{hue}">{play_txt}</a>
+                    </div>
+                    <p class="text-xs leading-relaxed text-on-surface-variant">{esc(obj)}</p>
+                    <div class="flex flex-wrap items-center gap-2 font-mono text-[11px] text-on-surface-variant pt-1">
+                        <span class="font-semibold text-on-background">{lives_txt}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{esc(fmt)}</span>
+                    </div>
+                </article>""")
 
     editorial_html = "\n".join(
         f"""                <div class="space-y-2">
@@ -4697,9 +4710,14 @@ def render_wordle_guide(games, lang, date_modified=None, transfers_by_club=None)
     )
 
     comparison_rows_html = []
+    comparison_cards_html = []
     for fmt_name, mechanic, clues, skill, mode_links in comparison_rows:
         links_html = " · ".join(
-            f'<a href="{href}" class="text-accent hover:underline font-semibold">{esc(lbl)}</a>'
+            f'<a href="{href}" class="inline-flex items-center min-h-[44px] text-accent hover:underline font-semibold">{esc(lbl)}</a>'
+            for lbl, href in mode_links
+        )
+        card_pills_html = "\n".join(
+            f'                        <a href="{href}" class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-full border border-accent/30 bg-accent/10 text-accent text-xs font-semibold hover:bg-accent/20 transition-colors">{esc(lbl)} →</a>'
             for lbl, href in mode_links
         )
         comparison_rows_html.append(f"""                        <tr class="hover:bg-white/5 transition-colors">
@@ -4707,8 +4725,25 @@ def render_wordle_guide(games, lang, date_modified=None, transfers_by_club=None)
                             <td class="py-3 px-4 text-on-surface-variant">{esc(mechanic)}</td>
                             <td class="py-3 px-4 text-on-surface-variant">{esc(clues)}</td>
                             <td class="py-3 px-4 text-on-surface-variant">{esc(skill)}</td>
-                            <td class="py-3 pl-4 whitespace-nowrap">{links_html}</td>
+                            <td class="py-1 pl-4 whitespace-nowrap">{links_html}</td>
                         </tr>""")
+        comparison_cards_html.append(f"""                <article class="rounded-xl border border-white/10 bg-white/5 p-4 space-y-2.5">
+                    <h3 class="text-sm font-bold text-on-background">{esc(fmt_name)}</h3>
+                    <p class="text-xs leading-relaxed text-on-surface-variant">{esc(mechanic)}</p>
+                    <p class="text-xs leading-relaxed text-on-surface-variant"><span class="font-semibold text-on-background">{esc(comparison_cols[2])}:</span> {esc(clues)}</p>
+                    <p class="text-xs leading-relaxed text-on-surface-variant"><span class="font-semibold text-on-background">{esc(comparison_cols[3])}:</span> {esc(skill)}</p>
+                    <div class="flex flex-wrap gap-2 pt-1">
+{card_pills_html}
+                    </div>
+                </article>""")
+
+    comparison_mobile_cards_html = f"""            <div class="sm:hidden space-y-3" data-wordle-mobile-cards="formats">
+{chr(10).join(comparison_cards_html)}
+            </div>"""
+
+    playmaker_modes_mobile_cards_html = f"""            <div class="sm:hidden space-y-3" data-wordle-mobile-cards="modes">
+{chr(10).join(mode_cards_html)}
+            </div>"""
 
     comparison_table_html = f"""                <table class="w-full text-left border-collapse text-sm">
                     <thead>
@@ -4818,7 +4853,10 @@ def render_wordle_guide(games, lang, date_modified=None, transfers_by_club=None)
                 <h2 id="wordle-format-comparison-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(comparison_h2)}</h2>
                 <span class="font-mono text-xs fa-accent-cyan uppercase">{esc(comparison_pill)}</span>
             </div>
+{comparison_mobile_cards_html}
+            <div class="hidden sm:block">
 {render_scrollable_table_wrapper(comparison_table_html, "wordle-format-comparison-heading")}
+            </div>
         </section>
 
         <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
@@ -4826,7 +4864,10 @@ def render_wordle_guide(games, lang, date_modified=None, transfers_by_club=None)
                 <h2 id="playmaker-modes-comparison-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{f"LOS {mode_count} MODOS DIARIOS DE PLAYMAKER" if is_es else f"ALL {mode_count} PLAYMAKER DAILY MODES COMPARED"}</h2>
                 <span class="font-mono text-xs text-accent uppercase">{"GRATIS · SIN REGISTRO" if is_es else "FREE · ZERO SIGN-UP"}</span>
             </div>
+{playmaker_modes_mobile_cards_html}
+            <div class="hidden sm:block">
 {render_scrollable_table_wrapper(playmaker_modes_table_html, "playmaker-modes-comparison-heading")}
+            </div>
         </section>
 
         <article class="glass-card rounded-2xl p-6 sm:p-8 space-y-6 border border-white/10">
