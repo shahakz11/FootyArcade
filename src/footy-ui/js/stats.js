@@ -1,6 +1,7 @@
 // Shared Runtime Statistics Modal (#stats-btn & #stats-modal)
 import '../css/lazy-tokens.css';
 import '../css/modals.css';
+import '../css/modal-shell.css';
 import '../css/streak-risk-banner.css';
 import '../css/stats-modal.css';
 import {
@@ -397,7 +398,7 @@ function ensureStatsModalContainer() {
   if (!modal) {
     modal = $el('div');
     modal.id = 'stats-modal';
-    modal.className = 'hidden';
+    modal.className = 'fa-dialog-backdrop hidden';
     modal.addEventListener('click', (e) => {
       if (e.target === modal) closeStatsModal();
     });
@@ -1374,16 +1375,16 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
   const trophyShelfHtml = renderTrophyShelfHtml(trophyData);
 
   modal.innerHTML =
-    `<section class="fa-modal-card fa-stats-card fa-stats-card--lobby${emptyCardCls}${isTrophyInitial ? ' is-trophy-view' : ''}${isCalendarInitial ? ' is-calendar-view' : ''}" data-stats-game="lobby" data-lobby-view="${initialView}">` +
-    `<div class="fa-stats-header fa-lobby-stats-header"><div><h2 id="stats-modal-title" class="font-headline fa-stats-title">${escapeStatsHtml(title)}</h2>` +
-    `<p class="fa-stats-subtitle">${escapeStatsHtml(subtitle)}</p></div>` +
+    `<section class="fa-modal-card fa-dialog-card fa-stats-card fa-stats-card--lobby${emptyCardCls}${isTrophyInitial ? ' is-trophy-view' : ''}${isCalendarInitial ? ' is-calendar-view' : ''}" data-stats-game="lobby" data-lobby-view="${initialView}">` +
+    `<div class="fa-dialog-header fa-stats-header fa-lobby-stats-header"><div><h2 id="stats-modal-title" class="font-headline fa-dialog-title fa-stats-title">${escapeStatsHtml(title)}</h2>` +
+    `<p class="fa-dialog-subtitle fa-stats-subtitle">${escapeStatsHtml(subtitle)}</p></div>` +
     `<div class="fa-lobby-header-controls">` +
     `<div class="fa-lobby-view-tabs" role="tablist" aria-label="${escapeStatsHtml(tabsAria)}">` +
     `<button id="stats-tab-overview" type="button" role="tab" aria-selected="${isOverviewInitial ? 'true' : 'false'}" aria-controls="stats-lobby-body" class="fa-lobby-view-tab${isOverviewInitial ? ' is-active' : ''}" data-lobby-tab="overview">${escapeStatsHtml(overviewTabLabel)}</button>` +
     `<button id="stats-tab-calendar" type="button" role="tab" aria-selected="${isCalendarInitial ? 'true' : 'false'}" aria-controls="stats-streak-calendar" class="fa-lobby-view-tab${isCalendarInitial ? ' is-active' : ''}" data-lobby-tab="calendar">${escapeStatsHtml(calendarTabLabel)}</button>` +
     `<button id="stats-tab-trophies" type="button" role="tab" aria-selected="${isTrophyInitial ? 'true' : 'false'}" aria-controls="stats-trophy-shelf" class="fa-lobby-view-tab${isTrophyInitial ? ' is-active' : ''}" data-lobby-tab="trophies">${escapeStatsHtml(trophyTabLabel)}</button>` +
     `</div>` +
-    `<button id="stats-close-btn" type="button" class="fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${statsSvg(20, 2, ICON_CLOSE)}</button></div></div>` +
+    `<button id="stats-close-btn" type="button" class="fa-dialog-close-btn fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${statsSvg(20, 2, ICON_CLOSE)}</button></div></div>` +
     riskBannerHtml +
     `<div class="fa-stats-strip fa-lobby-stats-strip fa-lobby-stats-strip--5" role="group" aria-label="${escapeStatsHtml(title)}">${summaryHtml}` +
     `<div class="fa-lobby-badges-summary-row"><span id="stats-badges-count-pill" class="fa-lobby-badges-count-pill">${escapeStatsHtml(badgesCountLabel)}</span></div></div>` +
@@ -2008,10 +2009,10 @@ export function openStatsModal(explicitGameId, triggerEl, opts) {
   const communityAvgLabel = statsT('b_ca', 'Community Avg');
 
   modal.innerHTML =
-    `<section class="fa-modal-card fa-stats-card" data-stats-game="${escapeStatsHtml(gameId)}"${leagueAttr}>` +
-    `<div class="fa-stats-header"><div><h2 id="stats-modal-title" class="font-headline fa-stats-title">${escapeStatsHtml(gameTitle)}</h2>` +
-    `<p class="fa-stats-subtitle">${escapeStatsHtml(modalSubtitle)}</p></div>` +
-    `<button id="stats-close-btn" type="button" class="fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${statsSvg(20, 2, ICON_CLOSE)}</button></div>` +
+    `<section class="fa-modal-card fa-dialog-card fa-stats-card" data-stats-game="${escapeStatsHtml(gameId)}"${leagueAttr}>` +
+    `<div class="fa-dialog-header fa-stats-header"><div><h2 id="stats-modal-title" class="font-headline fa-dialog-title fa-stats-title">${escapeStatsHtml(gameTitle)}</h2>` +
+    `<p class="fa-dialog-subtitle fa-stats-subtitle">${escapeStatsHtml(modalSubtitle)}</p></div>` +
+    `<button id="stats-close-btn" type="button" class="fa-dialog-close-btn fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${statsSvg(20, 2, ICON_CLOSE)}</button></div>` +
     `<div class="fa-stats-strip" role="group" aria-label="${escapeStatsHtml(statsTitle)}">${metricsHtml}</div>` +
     speedRowHtml +
     `<section id="stats-community-benchmark" class="fa-community-bench hidden" aria-label="${escapeStatsHtml(benchTitle)}"></section>` +

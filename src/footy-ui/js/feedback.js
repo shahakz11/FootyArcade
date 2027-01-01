@@ -1,6 +1,7 @@
 // User feedback modal and webhook submission
 import '../css/lazy-tokens.css';
 import '../css/modals.css';
+import '../css/modal-shell.css';
 import '../css/feedback-modal.css';
 import {
   $id,
@@ -213,7 +214,7 @@ export function initFeedbackSystem() {
 
   // Create modal
   const modal = $el('div');
-  modal.className = 'fa-feedback-modal-backdrop hidden';
+  modal.className = 'fa-dialog-backdrop fa-feedback-modal-backdrop hidden';
   modal.id = 'fa-feedback-modal';
   modal.setAttribute('role', 'dialog');
   modal.setAttribute('aria-modal', 'true');
@@ -228,7 +229,7 @@ export function initFeedbackSystem() {
     ['General Contact', 'feedback_cat_general_contact'],
   ];
   modal.innerHTML =
-    `<div class="fa-feedback-modal-card">` +
+    `<div class="fa-dialog-card fa-feedback-modal-card">` +
     `<button id="fa-feedback-close" aria-label="${t('feedback_close_aria', 'Close')}" class="absolute top-4 right-4 text-on-surface-variant hover:text-white transition-colors" type="button">${faIconSvg(ICON_CLOSE, 22)}</button>` +
     `<h2 id="fa-feedback-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${t('feedback_modal_title_puzzle', '')}</h2>` +
     `<div id="fa-feedback-context-pill" class="fa-feedback-context-pill hidden" aria-live="polite"></div>` +

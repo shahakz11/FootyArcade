@@ -1,6 +1,7 @@
 // Global & Private Friend League Daily/Weekly Arcade Leaderboard (zero sign-up via fa_oc_participant_id)
 import '../css/lazy-tokens.css';
 import '../css/modal-leaderboard-card.css';
+import '../css/modal-shell.css';
 import '../css/leaderboard.css';
 import {
   $id,
@@ -2954,7 +2955,7 @@ function _ensureFullModalEl(lang) {
   if (modal) return modal;
   modal = $el('div');
   modal.id = 'fa-daily-leaderboard-modal';
-  modal.className = 'fa-lb-modal-backdrop hidden';
+  modal.className = 'fa-dialog-backdrop fa-lb-modal-backdrop hidden';
   modal.setAttribute('role', 'dialog');
   modal.setAttribute('aria-modal', 'true');
   modal.setAttribute('aria-labelledby', 'fa-lb-modal-heading');
@@ -2973,10 +2974,10 @@ function _ensureFullModalEl(lang) {
     lang
   );
   modal.innerHTML =
-    `<div class="fa-lb-modal-panel" tabindex="-1">` +
-    `<div class="fa-lb-modal-header">` +
-    `<div><h2 id="fa-lb-modal-heading" class="fa-lb-modal-title"></h2><p id="fa-lb-modal-subtitle" class="fa-lb-modal-subtitle"></p></div>` +
-    `<button type="button" id="fa-lb-modal-close" class="fa-lb-modal-close" aria-label="${escapeStatsHtml(_t('lb_close_aria', 'Close leaderboard', 'Cerrar clasificación', null, lang))}">&times;</button>` +
+    `<div class="fa-dialog-card fa-lb-modal-panel" tabindex="-1">` +
+    `<div class="fa-dialog-header fa-lb-modal-header">` +
+    `<div><h2 id="fa-lb-modal-heading" class="fa-dialog-title fa-lb-modal-title"></h2><p id="fa-lb-modal-subtitle" class="fa-dialog-subtitle fa-lb-modal-subtitle"></p></div>` +
+    `<button type="button" id="fa-lb-modal-close" class="fa-dialog-close-btn fa-lb-modal-close" aria-label="${escapeStatsHtml(_t('lb_close_aria', 'Close leaderboard', 'Cerrar clasificación', null, lang))}">&times;</button>` +
     `</div>` +
     `<nav id="fa-lb-modal-scope-bar" class="fa-lb-scope-bar" aria-label="${escapeStatsHtml(_t('lb_scope_switcher_aria', 'League switcher', 'Selector de liga', null, lang))}"></nav>` +
     `<div id="fa-lb-modal-toolbar" class="fa-lb-modal-toolbar">` +
