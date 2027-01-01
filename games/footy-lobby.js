@@ -604,7 +604,7 @@
     'modal-BCPBBHXU.js',
     'onboarding-ULMSLP7Y.js',
     'pwa-HPCFZT3O.js',
-    'settings-3S7EIZX5.js',
+    'settings-5PXNJOPS.js',
     'share-FOCTJGBO.js',
     'shell-i18n-BRUTL5K6.js',
     'stats-PU375IDO.js',

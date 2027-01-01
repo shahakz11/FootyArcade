@@ -115,6 +115,8 @@ function createHarness(pathname, opts = {}) {
           syncAttr('tabindex');
           syncAttr('aria-hidden');
           syncAttr('aria-label');
+          syncAttr('aria-labelledby');
+          syncAttr('aria-describedby');
           syncAttr('type');
           syncAttr('href');
           const classMatch = rawAttrs.match(/\bclass="([^"]*)"/);
@@ -1040,8 +1042,26 @@ test('renders Offline Daily Pack row in Settings (EN/ES/PT), triggers caching, a
 
     const row = h.document.getElementById('fa-settings-offline-row');
     const btn = h.document.getElementById('fa-settings-offline-btn');
+    const assertOfflineBtnAccessibleNameAttrs = (phase) => {
+      assert.strictEqual(
+        btn.hasAttribute('aria-labelledby'),
+        false,
+        `${c.lang} (${phase}): #fa-settings-offline-btn must omit aria-labelledby so visible text sets accessible name`
+      );
+      assert.strictEqual(
+        btn.getAttribute('aria-labelledby'),
+        null,
+        `${c.lang} (${phase}): #fa-settings-offline-btn aria-labelledby must be null`
+      );
+      assert.strictEqual(
+        btn.getAttribute('aria-describedby'),
+        'fa-setting-offline-label fa-setting-offline-desc',
+        `${c.lang} (${phase}): #fa-settings-offline-btn must reference row heading and description via aria-describedby`
+      );
+    };
     assert.ok(row, `${c.lang}: Settings must render #fa-settings-offline-row`);
     assert.ok(btn, `${c.lang}: Settings must render #fa-settings-offline-btn`);
+    assertOfflineBtnAccessibleNameAttrs('initial save');
     assert.ok(
       h.document.getElementById('fa-settings-modal').innerHTML.includes(c.title),
       `${c.lang}: Settings must include localized Offline Daily Pack title`
@@ -1063,6 +1083,7 @@ test('renders Offline Daily Pack row in Settings (EN/ES/PT), triggers caching, a
     assert.strictEqual(btn.getAttribute('aria-busy'), 'true');
     assert.strictEqual(btn.disabled, true);
     assert.ok(btn.innerHTML.includes(c.savingLabel));
+    assertOfflineBtnAccessibleNameAttrs('saving');
 
     // Transition to ready via live state event
     status = 'ready';
@@ -1072,6 +1093,7 @@ test('renders Offline Daily Pack row in Settings (EN/ES/PT), triggers caching, a
     assert.strictEqual(btn.disabled, false);
     assert.ok(btn.className.includes('is-ready'));
     assert.ok(btn.innerHTML.includes(c.readyLabel));
+    assertOfflineBtnAccessibleNameAttrs('ready');
 
     // Fallback back to save on timeout/error
     status = 'save';
@@ -1079,6 +1101,7 @@ test('renders Offline Daily Pack row in Settings (EN/ES/PT), triggers caching, a
     assert.strictEqual(row.getAttribute('data-offline-state'), 'save');
     assert.strictEqual(btn.className.includes('is-ready'), false);
     assert.ok(btn.innerHTML.includes(c.saveLabel));
+    assertOfflineBtnAccessibleNameAttrs('fallback save');
 
     // Closing modal removes live listener
     h.document.getElementById('fa-settings-close-btn').click();
