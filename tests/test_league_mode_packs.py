@@ -2507,6 +2507,107 @@ class TestBuildPerformanceRegressions(unittest.TestCase):
             self.assertEqual(tdata["statement_a_es"], "Jugó en el Manchester United")
             self.assertEqual(tdata["statement_a_pt"], "Jogou pelo Manchester United")
 
+    def test_top_scorers_unit_labels_world_cup_guard_and_es_pl_quiz_title(self) -> None:
+        """Non-World-Cup top-scorer pages use season+club board labels, World Cup keeps tournament units, and ES Premier League keeps Quiz."""
+        non_wc_leagues = (
+            "premier-league",
+            "la-liga",
+            "champions-league",
+            "europa-league",
+            "serie-a",
+            "bundesliga",
+            "ligue-1",
+        )
+        for slug in non_wc_leagues:
+            manifest = json.loads(
+                (PACKS_ROOT / slug / "top_scorers" / "index.json").read_text(encoding="utf-8")
+            )
+            pack_total = manifest["count"]
+            club_boards = pack_total - 14
+
+            en_html = (REPO_ROOT / "leagues" / slug / "top-scorers" / "index.html").read_text(
+                encoding="utf-8"
+            )
+            es_html = (
+                REPO_ROOT / "es" / "ligas" / slug / "maximos-goleadores" / "index.html"
+            ).read_text(encoding="utf-8")
+            pt_html = (REPO_ROOT / "pt" / "ligas" / slug / "artilheiros" / "index.html").read_text(
+                encoding="utf-8"
+            )
+
+            # Accurate season and club board unit labels across EN, ES, PT
+            self.assertIn(f"{pack_total} season and club boards", en_html)
+            self.assertIn(f"{pack_total} tablas de temporadas y clubes", es_html)
+            self.assertIn(f"{pack_total} tabelas de temporadas e clubes", pt_html)
+
+            # Never mislabel pack_total as seasons/campaigns on any non-World-Cup page
+            for bad_en in (
+                f"{pack_total} seasons",
+                f"{pack_total} consecutive",
+                f"{pack_total} verified Transfermarkt seasons",
+                f"{pack_total} complete ",
+                f"{pack_total} verified ",
+            ):
+                if bad_en == f"{pack_total} verified ":
+                    self.assertNotIn(f"{pack_total} verified Spanish campaigns", en_html)
+                    self.assertNotIn(f"{pack_total} verified Bundesliga seasons", en_html)
+                    self.assertNotIn(f"{pack_total} verified Ligue 1 seasons", en_html)
+                else:
+                    self.assertNotIn(bad_en, en_html, f"EN {slug} mislabeled pack_total: {bad_en}")
+            for bad_es in (
+                f"{pack_total} temporadas",
+                f"{pack_total} campañas",
+            ):
+                self.assertNotIn(bad_es, es_html, f"ES {slug} mislabeled pack_total: {bad_es}")
+            self.assertNotIn(
+                f"{pack_total} temporadas",
+                pt_html,
+                f"PT {slug} mislabeled pack_total as temporadas",
+            )
+
+            # EN and ES FAQs report 14 verified seasons plus club_boards
+            self.assertIn(f"{club_boards} club boards", en_html)
+            self.assertIn(f"{club_boards} tablas de clubes", es_html)
+
+            # Meta descriptions stay within 100..160 chars
+            for lang_code, page_html in (("en", en_html), ("es", es_html), ("pt", pt_html)):
+                desc_m = re.search(r'<meta name="description" content="(.*?)"', page_html, re.S)
+                self.assertIsNotNone(desc_m, f"{lang_code} {slug} missing meta description")
+                desc_val = html_lib.unescape(desc_m.group(1))
+                self.assertGreaterEqual(
+                    len(desc_val), 100, f"{lang_code} {slug} description too short: {desc_val}"
+                )
+                self.assertLessEqual(
+                    len(desc_val), 160, f"{lang_code} {slug} description too long: {desc_val}"
+                )
+
+        # World Cup top-scorers pages keep tournament/edition units across EN, ES, PT
+        wc_en = (REPO_ROOT / "leagues" / "world-cup" / "top-scorers" / "index.html").read_text(
+            encoding="utf-8"
+        )
+        wc_es = (
+            REPO_ROOT / "es" / "ligas" / "mundial" / "maximos-goleadores" / "index.html"
+        ).read_text(encoding="utf-8")
+        wc_pt = (
+            REPO_ROOT / "pt" / "ligas" / "copa-do-mundo" / "artilheiros" / "index.html"
+        ).read_text(encoding="utf-8")
+        self.assertIn("World Cup tournaments", wc_en)
+        self.assertNotIn("season and club boards", wc_en)
+        self.assertIn("ediciones mundialistas", wc_es)
+        self.assertNotIn("tablas de temporadas y clubes", wc_es)
+        self.assertIn("torneios da Copa do Mundo", wc_pt)
+        self.assertNotIn("tabelas de temporadas e clubes", wc_pt)
+
+        # Spanish Premier League top-scorers restores Quiz within 60 chars
+        es_pl = (
+            REPO_ROOT / "es" / "ligas" / "premier-league" / "maximos-goleadores" / "index.html"
+        ).read_text(encoding="utf-8")
+        pl_title_m = re.search(r"<title>(.*?)</title>", es_pl, re.S)
+        self.assertIsNotNone(pl_title_m)
+        pl_title = pl_title_m.group(1).strip()
+        self.assertEqual(pl_title, "Quiz Máximos Goleadores Premier League | Playmaker")
+        self.assertLessEqual(len(pl_title), 60)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -69,6 +69,7 @@ from scripts.league_mode_pt_content import (
     build_howto_pt,
     build_tactics_pt,
     build_title_and_desc_pt,
+    resolve_mode_unit_pt,
 )
 from scripts.league_mode_expansion_data import (
     EXPANSION_MODES,
@@ -249,9 +250,9 @@ PROMOTED_MODES = (
         "guide_en": "/guides/top-scorers-strategy/",
         "guide_es": "/es/guias/estrategia-maximos-goleadores/",
         "guide_pt": "/pt/guias/como-jogar/",
-        "unit_en": "seasons",
-        "unit_es": "temporadas verificadas",
-        "unit_pt": "temporadas verificadas",
+        "unit_en": "season and club boards",
+        "unit_es": "tablas de temporadas y clubes",
+        "unit_pt": "tabelas de temporadas e clubes",
     },
     {
         "game_id": "linem_up",
@@ -1971,6 +1972,8 @@ def _build_title_and_desc(league_slug, mode, pack_total, is_es):
         if len(title) > 60:
             title = f"{lshort} {mname} – Trivia Fútbol | Playmaker"
         if len(title) > 60:
+            title = f"Quiz {mname} {lshort} | Playmaker"
+        if len(title) > 60:
             title = f"{lshort} {mname} | Playmaker"
         if league_slug == "world-cup":
             desc_templates = {
@@ -2006,8 +2009,8 @@ def _build_title_and_desc(league_slug, mode, pack_total, is_es):
                     "récord en euros (€) verificados en Transfermarkt. Sin registro."
                 ),
                 "top_scorers": (
-                    f"Juega gratis a Máximos Goleadores {prep_es} {lname}: {pack_total} temporadas "
-                    "verificadas en Transfermarkt. Adivina el Top 10 con 6 vidas."
+                    f"Juega gratis a Máximos Goleadores {prep_es} {lname}: {pack_total} tablas de "
+                    "temporadas y clubes verificadas en Transfermarkt. Adivina el Top 10."
                 ),
                 "linem_up": (
                     f"Juega gratis a Once Inicial {prep_es} {lname}: {pack_total} alineaciones clásicas "
@@ -2063,8 +2066,8 @@ def _build_title_and_desc(league_slug, mode, pack_total, is_es):
                     "verified Transfermarkt Euros (€), excluding loans. Instant play."
                 ),
                 "top_scorers": (
-                    f"Play {lname} Top Scorers free: {pack_total} verified Transfermarkt seasons. "
-                    f"Name the {lmeta['award_en']} Top 10 with 6 lives and zero sign-up."
+                    f"Play {lname} Top Scorers free: {pack_total} season and club boards verified "
+                    f"via Transfermarkt. Name the {lmeta['award_en']} Top 10 with 6 lives."
                 ),
                 "linem_up": (
                     f"Play {lname} Lin'em Up free: {pack_total} verified historic match lineups. "
@@ -2480,11 +2483,12 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
             return en_map[league_slug]
 
         if gid == "top_scorers":
+            club_boards = max(0, pack_total - 14)
             en_map = {
                 "premier-league": [
                     (
                         "Which seasons are included in Premier League Top Scorers?",
-                        f"This English archive covers {pack_total} consecutive Premier League seasons ({lmeta['era_en']}), from {row_last[0]} through {row0[0]}, each requiring the verified {award} Top 10.",
+                        f"This English archive combines 14 verified Premier League seasons ({lmeta['era_en']}), from {row_last[0]} through {row0[0]}, with {club_boards} club boards ({pack_total} boards total), each requiring the verified {award} Top 10.",
                     ),
                     (
                         "Who holds the single-season Premier League scoring record in Playmaker?",
@@ -2502,7 +2506,7 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
                 "la-liga": [
                     (
                         "What seasons does Playmaker's La Liga Top Scorers archive span?",
-                        f"You can play {pack_total} verified Spanish campaigns ({lmeta['era_en']}), tracking every {award} Top 10 leaderboard from {row_last[0]} up to {row0[0]}.",
+                        f"You can play 14 verified Spanish seasons ({lmeta['era_en']}) plus {club_boards} club boards ({pack_total} boards total), tracking every {award} Top 10 leaderboard from {row_last[0]} up to {row0[0]}.",
                     ),
                     (
                         "What is the highest Pichichi total recorded in this La Liga pack?",
@@ -2520,7 +2524,7 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
                 "champions-league": [
                     (
                         "Which UEFA Champions League campaigns are playable in Top Scorers?",
-                        f"This European pack includes {pack_total} complete Champions League seasons ({lmeta['era_en']}), from {row_last[0]} through {row0[0]}, verified via Transfermarkt.",
+                        f"This European pack combines 14 verified Champions League seasons ({lmeta['era_en']}), from {row_last[0]} through {row0[0]}, with {club_boards} club boards ({pack_total} boards total) verified via Transfermarkt.",
                     ),
                     (
                         "Who holds the single-season Champions League goal record here?",
@@ -2538,7 +2542,7 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
                 "europa-league": [
                     (
                         "Which UEFA Europa League campaigns are playable in Top Scorers?",
-                        f"This European pack includes {pack_total} complete UEFA Europa League seasons ({lmeta['era_en']}), from {row_last[0]} through {row0[0]}, backed by 140 verified Transfermarkt rows.",
+                        f"This European pack combines 14 verified UEFA Europa League seasons ({lmeta['era_en']}), from {row_last[0]} through {row0[0]}, with {club_boards} club boards ({pack_total} boards total) backed by verified Transfermarkt rows.",
                     ),
                     (
                         "Who holds the single-season UEFA Europa League goal record here?",
@@ -2574,7 +2578,7 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
                 "serie-a": [
                     (
                         "Which Italian campaigns appear in Serie A Top Scorers?",
-                        f"Playmaker's Calcio archive spans {pack_total} consecutive Serie A seasons ({lmeta['era_en']}), covering every {award} Top 10 from {row_last[0]} to {row0[0]}.",
+                        f"Playmaker's Calcio archive pairs 14 verified Serie A seasons ({lmeta['era_en']}) with {club_boards} club boards ({pack_total} boards total), covering every {award} Top 10 from {row_last[0]} to {row0[0]}.",
                     ),
                     (
                         "Who owns the peak Capocannoniere season in our Serie A dataset?",
@@ -2592,7 +2596,7 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
                 "bundesliga": [
                     (
                         "Which German seasons are playable in Bundesliga Top Scorers?",
-                        f"Germany's pack features {pack_total} verified Bundesliga seasons ({lmeta['era_en']}), covering every {award} Top 10 leaderboard from {row_last[0]} through {row0[0]}.",
+                        f"Germany's pack features 14 verified Bundesliga seasons ({lmeta['era_en']}) plus {club_boards} club boards ({pack_total} boards total), covering every {award} Top 10 leaderboard from {row_last[0]} through {row0[0]}.",
                     ),
                     (
                         "Who set the all-time Bundesliga single-season record in this archive?",
@@ -2610,7 +2614,7 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
                 "ligue-1": [
                     (
                         "Which French campaigns are included in Ligue 1 Top Scorers?",
-                        f"This French edition tracks {pack_total} verified Ligue 1 seasons ({lmeta['era_en']}), from {row_last[0]} through {row0[0]}, using official Transfermarkt totals.",
+                        f"This French edition tracks 14 verified Ligue 1 seasons ({lmeta['era_en']}) alongside {club_boards} club boards ({pack_total} boards total), from {row_last[0]} through {row0[0]}, using official Transfermarkt totals.",
                     ),
                     (
                         "Who holds the highest single-season goal tally in our Ligue 1 pack?",
@@ -3465,11 +3469,12 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
         return es_map[league_slug]
 
     if gid == "top_scorers":
+        club_boards = max(0, pack_total - 14)
         es_map = {
             "premier-league": [
                 (
                     "¿Qué temporadas abarca Máximos Goleadores de la Premier League?",
-                    f"El archivo inglés recorre {pack_total} campañas seguidas ({lmeta['era_es']}), desde {row_last[0]} hasta {row0[0]}, con el Top 10 oficial de la {award}.",
+                    f"El archivo inglés combina 14 temporadas verificadas ({lmeta['era_es']}), desde {row_last[0]} hasta {row0[0]}, con {club_boards} tablas de clubes ({pack_total} tablas en total) y el Top 10 oficial de la {award}.",
                 ),
                 (
                     "¿Quién tiene el récord de goles en una campaña de la Premier League aquí?",
@@ -3487,7 +3492,7 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
             "la-liga": [
                 (
                     "¿Qué campañas incluye Máximos Goleadores de LaLiga?",
-                    f"Puedes jugar {pack_total} temporadas españolas verificadas ({lmeta['era_es']}), repasando cada tabla del {award} desde {row_last[0]} hasta {row0[0]}.",
+                    f"Puedes jugar 14 temporadas españolas verificadas ({lmeta['era_es']}) más {club_boards} tablas de clubes ({pack_total} tablas en total), repasando cada tabla del {award} desde {row_last[0]} hasta {row0[0]}.",
                 ),
                 (
                     "¿Cuál es la marca más alta del Pichichi en este archivo de LaLiga?",
@@ -3505,7 +3510,7 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
             "champions-league": [
                 (
                     "¿Qué ediciones cubre Máximos Goleadores de la Champions League?",
-                    f"El paquete europeo reúne {pack_total} campañas completas ({lmeta['era_es']}), desde {row_last[0]} hasta {row0[0]}, verificadas con registros de Transfermarkt.",
+                    f"El paquete europeo reúne 14 temporadas verificadas ({lmeta['era_es']}), desde {row_last[0]} hasta {row0[0]}, junto a {club_boards} tablas de clubes ({pack_total} tablas en total) verificadas en Transfermarkt.",
                 ),
                 (
                     "¿Quién ostenta el récord goleador de una temporada en Champions League?",
@@ -3523,7 +3528,7 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
             "europa-league": [
                 (
                     "¿Qué ediciones cubre Máximos Goleadores de la UEFA Europa League?",
-                    f"El paquete europeo reúne {pack_total} campañas completas ({lmeta['era_es']}), desde {row_last[0]} hasta {row0[0]}, respaldadas por 140 filas verificadas de Transfermarkt.",
+                    f"El paquete europeo reúne 14 temporadas verificadas ({lmeta['era_es']}), desde {row_last[0]} hasta {row0[0]}, más {club_boards} tablas de clubes ({pack_total} tablas en total) respaldadas por Transfermarkt.",
                 ),
                 (
                     "¿Quién posee el récord goleador de una temporada en la Europa League?",
@@ -3559,7 +3564,7 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
             "serie-a": [
                 (
                     "¿Qué temporadas cubre Máximos Goleadores de la Serie A?",
-                    f"El archivo del Calcio abarca {pack_total} campañas consecutivas ({lmeta['era_es']}), con cada Top 10 verificado del {award} desde {row_last[0]} hasta {row0[0]}.",
+                    f"El archivo del Calcio combina 14 temporadas verificadas ({lmeta['era_es']}) con {club_boards} tablas de clubes ({pack_total} tablas en total), con cada Top 10 del {award} desde {row_last[0]} hasta {row0[0]}.",
                 ),
                 (
                     "¿Quién ostenta el récord goleador de una campaña en Serie A aquí?",
@@ -3577,7 +3582,7 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
             "bundesliga": [
                 (
                     "¿Qué campañas abarca Máximos Goleadores de la Bundesliga?",
-                    f"El paquete alemán cubre {pack_total} temporadas verificadas ({lmeta['era_es']}), siguiendo cada Top 10 de la {award} desde {row_last[0]} hasta {row0[0]}.",
+                    f"El paquete alemán cubre 14 temporadas verificadas ({lmeta['era_es']}) junto a {club_boards} tablas de clubes ({pack_total} tablas en total), siguiendo cada Top 10 de la {award} desde {row_last[0]} hasta {row0[0]}.",
                 ),
                 (
                     "¿Quién tiene la marca histórica de una temporada en la Bundesliga?",
@@ -3595,7 +3600,7 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
             "ligue-1": [
                 (
                     "¿Qué temporadas incluye Máximos Goleadores de la Ligue 1?",
-                    f"La edición francesa reúne {pack_total} campañas verificadas ({lmeta['era_es']}), desde {row_last[0]} hasta {row0[0]}, con datos oficiales de Transfermarkt.",
+                    f"La edición francesa reúne 14 temporadas verificadas ({lmeta['era_es']}) más {club_boards} tablas de clubes ({pack_total} tablas en total), desde {row_last[0]} hasta {row0[0]}, con datos oficiales de Transfermarkt.",
                 ),
                 (
                     "¿Quién sostiene la mayor cifra goleadora en este archivo de Ligue 1?",
@@ -6067,8 +6072,9 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es, lan
                     f"Umbral #10 más alto {prep_es} {lname}: en {lbl10} hicieron falta {g10} goles para figurar décimo ({p10}, {c10})."
                 )
             if len(top_clubs_sc) >= 2:
+                es_table_unit = "ediciones" if league_slug == "world-cup" else "tablas"
                 factoids.append(
-                    f"Clubes protagonistas en {lname}: {top_clubs_sc[0][0]} ({top_clubs_sc[0][1]} entradas) y {top_clubs_sc[1][0]} ({top_clubs_sc[1][1]}) lideran las {len(entries)} temporadas ({total_rows} registros)."
+                    f"Clubes protagonistas en {lname}: {top_clubs_sc[0][0]} ({top_clubs_sc[0][1]} entradas) y {top_clubs_sc[1][0]} ({top_clubs_sc[1][1]}) lideran las {len(entries)} {es_table_unit} ({total_rows} registros)."
                 )
         else:
             heading_map = {
@@ -6609,7 +6615,11 @@ def _render_editorial_article(
     mname = mode["name_pt"] if is_pt else (mode["name_es"] if is_es else mode["name_en"])
     gid = mode["game_id"]
     prep_es = lmeta["prep_es"]
-    unit = mode["unit_pt"] if is_pt else _mode_unit(league_slug, mode, is_es=is_es)
+    unit = (
+        resolve_mode_unit_pt(league_slug, mode)
+        if is_pt
+        else _mode_unit(league_slug, mode, is_es=is_es)
+    )
     hub_href = lmeta["hub_pt"] if is_pt else (lmeta["hub_es"] if is_es else lmeta["hub_en"])
     guide_href = mode["guide_pt"] if is_pt else (mode["guide_es"] if is_es else mode["guide_en"])
     base_game_href = (
@@ -6643,7 +6653,9 @@ def _render_editorial_article(
     # League-specific editorial intro frames to avoid boilerplate 5-gram overlap
     if is_pt:
         heading = f"{lname} {mname}: Arquivo e Estratégia"
-        stats_p = build_editorial_intro_pt(lmeta, mode, records, pack_total)
+        stats_p = build_editorial_intro_pt(
+            lmeta, mode, records, pack_total, league_slug=league_slug
+        )
         tactics_heading = f"Estratégia · {mname} ({lname})"
         cov_label = "Cobertura Verificada:"
         cov_text = f"{pack_total} {unit} verificados no Transfermarkt (junho de 2026)."
@@ -7043,7 +7055,11 @@ def _render_howto_faq(entry, mode, pack_total, lives_label, faqs, howto, is_es, 
     lmeta = LEAGUE_META[league_slug]
     lname = lmeta["name_pt"] if is_pt else (lmeta["name_es"] if is_es else lmeta["name_en"])
     mname = mode["name_pt"] if is_pt else (mode["name_es"] if is_es else mode["name_en"])
-    unit = mode["unit_pt"] if is_pt else _mode_unit(league_slug, mode, is_es=is_es)
+    unit = (
+        resolve_mode_unit_pt(league_slug, mode)
+        if is_pt
+        else _mode_unit(league_slug, mode, is_es=is_es)
+    )
     era = lmeta["era_pt"] if is_pt else (lmeta["era_es"] if is_es else lmeta["era_en"])
 
     if is_pt:
@@ -7479,7 +7495,7 @@ def render_league_mode_page(
                 f"League x Mode quality gate failed for {league_slug}/{game_id} (pt): "
                 + "; ".join(gate_errors)
             )
-        howto = build_howto_pt(lmeta, mode, pack_total, lives_label)
+        howto = build_howto_pt(lmeta, mode, pack_total, lives_label, league_slug=league_slug)
     else:
         title, desc = _build_title_and_desc(league_slug, mode, pack_total, is_es=is_es)
         faqs = _build_faqs(
@@ -7745,7 +7761,9 @@ def render_league_mode_page(
     )
 
     if is_pt:
-        factoids_heading, factoids = build_factoids_pt(lmeta, mode, records, pack_total)
+        factoids_heading, factoids = build_factoids_pt(
+            lmeta, mode, records, pack_total, league_slug=league_slug
+        )
     else:
         factoids_heading, factoids = _build_verified_factoids(
             root_dir=root_dir,

@@ -425,6 +425,90 @@ class TestEntityMicroTriviaAndHonoursHubs(unittest.TestCase):
             bdo_html = (REPO_ROOT / bdo_rel).read_text(encoding="utf-8")
             self.assertNotIn("data-honours-src", bdo_html)
 
+    def test_world_cup_hub_official_palmares_order_kpi_and_es_metadata(self) -> None:
+        """World Cup hubs render all 8 champions in FIFA title order (with Uruguay), KPI 8, and Spanish palmarés metadata."""
+        expected_order = [
+            ("Brazil", "Brasil", 5, "1958, 1962, 1970, 1994, 2002"),
+            ("Germany", "Alemania", 4, "1954, 1974, 1990, 2014"),
+            ("Italy", "Italia", 4, "1934, 1938, 1982, 2006"),
+            ("Argentina", "Argentina", 3, "1978, 1986, 2022"),
+            ("France", "Francia", 2, "1998, 2018"),
+            ("Uruguay", "Uruguay", 2, "1930, 1950"),
+            ("England", "Inglaterra", 1, "1966"),
+            ("Spain", "España", 1, "2010"),
+        ]
+        self.assertEqual(
+            [(n, t, y) for n, _, t, y in expected_order],
+            list(build_entity_hubs.FIFA_WORLD_CUP_PALMARES),
+        )
+
+        wc_es = (REPO_ROOT / "es" / "premios" / "ganadores-mundial" / "index.html").read_text(
+            encoding="utf-8"
+        )
+        wc_en = (REPO_ROOT / "awards" / "world-cup-winners" / "index.html").read_text(
+            encoding="utf-8"
+        )
+
+        # Spanish title & meta description lead with Palmarés and obey SEO length limits
+        es_title_m = re.search(r"<title>(.*?)</title>", wc_es, re.S)
+        es_desc_m = re.search(r'<meta name="description" content="(.*?)"', wc_es, re.S)
+        self.assertIsNotNone(es_title_m)
+        self.assertIsNotNone(es_desc_m)
+        es_title = es_title_m.group(1).strip()
+        es_desc = es_desc_m.group(1).strip()
+        self.assertTrue(es_title.startswith("Palmarés y Campeones del Mundial FIFA"))
+        self.assertLessEqual(len(es_title), 60, f"ES title too long ({len(es_title)}): {es_title}")
+        self.assertTrue(es_desc.startswith("Palmarés oficial del Mundial FIFA"))
+        self.assertGreaterEqual(len(es_desc), 100)
+        self.assertLessEqual(len(es_desc), 160)
+
+        # KPI cards report 8 champion nations on both EN and ES hubs
+        self.assertIn(
+            'SELECCIONES CAMPEONAS</div>\n                    <div class="font-headline text-xl italic uppercase text-on-background mt-1">8</div>',
+            wc_es,
+        )
+        self.assertIn(
+            'CHAMPION NATIONS</div>\n                    <div class="font-headline text-xl italic uppercase text-on-background mt-1">8</div>',
+            wc_en,
+        )
+
+        for lang, html in (("es", wc_es), ("en", wc_en)):
+            # Palmarés table precedes the 249-player filterable table
+            palmares_pos = html.find('id="wc-nations-heading"')
+            players_pos = html.find('id="wc-winners-heading"')
+            self.assertGreater(palmares_pos, 0, f"{lang} missing #wc-nations-heading")
+            self.assertGreater(players_pos, 0, f"{lang} missing #wc-winners-heading")
+            self.assertLess(
+                palmares_pos,
+                players_pos,
+                f"{lang} palmarés table must render before the 249-player table",
+            )
+
+            # Extract the palmarés section and assert all 8 champions in exact FIFA title order
+            palmares_chunk = html[palmares_pos:players_pos]
+            last_idx = -1
+            for rank, (en_name, es_name, titles, years) in enumerate(expected_order, start=1):
+                nation_label = es_name if lang == "es" else en_name
+                row_pattern = (
+                    rf"#{rank}</td>\s*<td[^>]*>{re.escape(nation_label)}</td>\s*"
+                    rf"<td[^>]*>{titles}</td>\s*<td[^>]*>{re.escape(years)}</td>\s*"
+                    rf"<td[^>]*>(\d+)</td>"
+                )
+                m = re.search(row_pattern, palmares_chunk, re.S)
+                self.assertIsNotNone(
+                    m,
+                    f"{lang} palmarés table missing row #{rank} {nation_label} ({titles} titles, {years})",
+                )
+                self.assertGreater(m.start(), last_idx)
+                last_idx = m.start()
+                if en_name == "Uruguay":
+                    self.assertEqual(
+                        m.group(1), "0", f"{lang} Uruguay must show 0 registry players"
+                    )
+
+            # Uruguay must not create an empty filter chip in the player table
+            self.assertNotIn('data-honours-filter="Uruguay"', html)
+
 
 if __name__ == "__main__":
     unittest.main()
