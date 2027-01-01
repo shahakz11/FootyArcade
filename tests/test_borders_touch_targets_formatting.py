@@ -320,6 +320,11 @@ class TestBordersTouchTargetsFormatting(unittest.TestCase):
                 "serie-a",
                 "bundesliga",
                 "ligue-1",
+                "uefa-europa-league",
+                "eredivisie",
+                "copa-libertadores",
+                "brasileirao",
+                "argentine-primera-division",
             },
         )
 

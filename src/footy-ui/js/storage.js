@@ -100,7 +100,7 @@ const normalizeMain = (p) => {
   };
 };
 
-export function setStorageScopeResolver(fn) {
+function setStorageScopeResolver(fn) {
   storageScopeResolver = typeof fn === 'function' ? fn : null;
 }
 

@@ -48,10 +48,9 @@ import {
   renderPostGameLeaderboardFormView,
 } from './lazy-utils.js';
 
-export const DAILY_LEADERBOARD_PARTICIPANT_KEY = 'fa_oc_participant_id';
+const DAILY_LEADERBOARD_PARTICIPANT_KEY = 'fa_oc_participant_id';
 export {
   DAILY_LEADERBOARD_NICKNAME_KEY,
-  DAILY_LEADERBOARD_SYNC_QUEUE_KEY,
   sanitizeLeaderboardNickname,
   getDailyLeaderboardNickname,
   getPendingDailyLeaderboardSync,
@@ -59,12 +58,12 @@ export {
   enqueuePendingDailyLeaderboardSync,
   clearPendingDailyLeaderboardSync,
 } from './lazy-utils.js';
-export const DAILY_LEADERBOARD_LEAGUES_KEY = 'fa_private_leagues_v1';
-export const DAILY_LEADERBOARD_SCOPE_KEY = 'fa_daily_lb_scope';
-export const PRIVATE_LEAGUE_MAX_JOINED = 10;
+const DAILY_LEADERBOARD_LEAGUES_KEY = 'fa_private_leagues_v1';
+const DAILY_LEADERBOARD_SCOPE_KEY = 'fa_daily_lb_scope';
+const PRIVATE_LEAGUE_MAX_JOINED = 10;
 
 // Keep in sync with OPEN_CHALLENGE_GAME_RULES in google-apps-script.js
-export const DAILY_LEADERBOARD_GAME_RULES = {
+const DAILY_LEADERBOARD_GAME_RULES = {
   top_transfers: { maxScore: 10 },
   transfer_destination: { maxScore: 10 },
   top_scorers: { maxScore: 10 },
@@ -81,24 +80,7 @@ export const DAILY_LEADERBOARD_GAME_RULES = {
   career_flight: { maxScore: 5 },
 };
 
-export const DAILY_LEADERBOARD_GAME_MAX_SCORES = {
-  top_transfers: 10,
-  transfer_destination: 10,
-  top_scorers: 10,
-  club_connect: 5,
-  player_chain: 8,
-  played_with: 5,
-  passport_fc: 6,
-  this_and_that: 12,
-  anyone_but: 60,
-  linem_up: 11,
-  teammates: 10,
-  more_or_less: 10,
-  footy_grid: 9,
-  career_flight: 5,
-};
-
-export const DAILY_LEADERBOARD_CLIENT_CACHE_TTL_MS = 60000;
+const DAILY_LEADERBOARD_CLIENT_CACHE_TTL_MS = 60000;
 
 const _state = {
   period: 'daily',

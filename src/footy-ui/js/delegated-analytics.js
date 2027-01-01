@@ -94,7 +94,7 @@ function resolveLanguageSwitchTargetLocale(linkEl) {
 const OVERFLOW_ID = 'fa-header-overflow-menu';
 const hasParentId = (el, id) => findAncestor(el, (p) => p.id === id);
 
-export function handleLanguageSwitcherClick(linkEl, event) {
+function handleLanguageSwitcherClick(linkEl, event) {
   if (!linkEl || linkEl._faSkipLangSwitchTrack || event?.__faLangSwitchTracked) return;
   if (isAObj(event)) event.__faLangSwitchTracked = true;
   const sourceLocale = getActiveLocale();

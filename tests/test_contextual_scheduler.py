@@ -2314,7 +2314,7 @@ class TestContextualScheduler(unittest.TestCase):
         self.assertEqual(len(cps.ENTITY_FREEZE_CONFIG), 16)
         self.assertEqual(cps.ENTITY_FREEZE_CONFIG["linem_up_club"]["entity_type"], "club_secondary")
         self.assertEqual(cps.ENTITY_FREEZE_CONFIG["linem_up_club"]["min_days"], 3)
-        self.assertEqual(cps.ENTITY_FREEZE_CONFIG["linem_up"]["min_days"], 27)
+        self.assertEqual(cps.ENTITY_FREEZE_CONFIG["linem_up"]["min_days"], 30)
         self.assertEqual(cps.ENTITY_FREEZE_CONFIG["anyone_but_table_label"]["min_days"], 14)
         self.assertEqual(cps.ENTITY_FREEZE_CONFIG["this_and_that_statement"]["min_days"], 7)
         self.assertEqual(cps.ENTITY_FREEZE_CONFIG["more_or_less_player"]["min_days"], 7)
@@ -2828,8 +2828,8 @@ class TestContextualScheduler(unittest.TestCase):
         from scripts import contextual_puzzle_scheduler as cps
 
         meta = load_puzzle_metadata()
-        self.assertIn("more_or_less", cps.CROSS_MODE_PLAYER_GAMES)
-        self.assertNotIn("more_or_less", cps.CROSS_MODE_CLUB_GAMES)
+        self.assertTrue(cps._cross_mode_players_for_puzzle("more_or_less", 1, meta))
+        self.assertEqual(cps._cross_mode_clubs_for_puzzle("more_or_less", 1, meta), [])
 
         mol_clubs = meta["puzzle_to_more_or_less_clubs"]
         mol_nats = meta["puzzle_to_more_or_less_nats"]
@@ -3158,11 +3158,11 @@ class TestContextualScheduler(unittest.TestCase):
         comp_map = meta.get("puzzle_to_scorers_comp", {})
         club_map = meta.get("puzzle_to_scorers_club", {})
 
-        # 1. All 98 competition puzzles across 7 leagues are extracted with zero overlap against 262 club puzzles
-        self.assertEqual(len(comp_map), 98)
-        self.assertEqual(len(club_map), 262)
+        # 1. All 119 competition puzzles across 10 leagues (7 European + 3 CONMEBOL) are extracted with zero overlap against 241 club puzzles
+        self.assertEqual(len(comp_map), 119)
+        self.assertEqual(len(club_map), 241)
         self.assertEqual(set(comp_map.keys()) & set(club_map.keys()), set())
-        self.assertEqual(len(set(comp_map.values())), 7)
+        self.assertEqual(len(set(comp_map.values())), 10)
 
         for pnum, expected_comp in comp_map.items():
             ents = cps._entities_for_puzzle("top_scorers", pnum, meta)
@@ -3936,9 +3936,9 @@ class TestContextualScheduler(unittest.TestCase):
         active_games = cps.load_active_games()
         stats = cps.compute_entity_pool_stats(meta, active_games=active_games)
 
-        # 1. clash_pair freq_cap: linem_up (max_freq=13, cycle=360) -> 27d theoretical ceiling
-        self.assertEqual(stats["linem_up"]["max_freq"], 13)
-        self.assertEqual(stats["linem_up"]["theoretical_ceiling"], 27)
+        # 1. clash_pair freq_cap: linem_up (max_freq=12, cycle=360) -> 30d theoretical ceiling
+        self.assertEqual(stats["linem_up"]["max_freq"], 12)
+        self.assertEqual(stats["linem_up"]["theoretical_ceiling"], 30)
         self.assertEqual(stats["passport_fc"]["theoretical_ceiling"], 90)
 
         infeasible_lu_cfg = copy.deepcopy(cps.ENTITY_FREEZE_CONFIG)
@@ -4243,8 +4243,8 @@ class TestContextualScheduler(unittest.TestCase):
         # 2b. Adjacent-day club repeat across a matchday -> non-matchday boundary
         md_day_clubs = [
             c
-            for g in cps.CROSS_MODE_CLUB_GAMES
-            for c, _ in cps._cross_mode_clubs_for_puzzle(g, self.ledger[md_day]["puzzles"][g], meta)
+            for g, pnum in self.ledger[md_day]["puzzles"].items()
+            for c, _ in cps._cross_mode_clubs_for_puzzle(g, pnum, meta)
             if c and meta["passport_club_puzzles"].get(c)
         ]
         self.assertTrue(md_day_clubs, "Expected a matchday club present in passport_fc pool")
@@ -5451,6 +5451,228 @@ class TestContextualScheduler(unittest.TestCase):
         self.assertEqual(meta_fast["puzzle_to_more_or_less_player_names"], expected_names)
         self.assertEqual(meta_fast["puzzle_to_more_or_less_clubs"], expected_clubs)
         self.assertEqual(meta_fast["puzzle_to_more_or_less_nats"], expected_nats)
+
+    def test_load_puzzle_metadata_indexes_career_clubs_with_direct_precedence(self):
+        """played_with (mystery_id) and teammates (player_id) index career clubs with direct shared_clubs ranked first."""
+        import csv
+        import tempfile
+
+        from scripts.contextual_puzzle_scheduler import canonicalize_club_name, load_puzzle_metadata
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            os.makedirs(os.path.join(tmpdir, "data"), exist_ok=True)
+            # Career summary with clubs + primary_club for player 101 (Flamengo + Palmeiras)
+            with open(
+                os.path.join(tmpdir, "data", "player_career_stats_summary.json"),
+                "w",
+                encoding="utf-8",
+            ) as f:
+                json.dump(
+                    {
+                        "profiles": {
+                            "101": {
+                                "name": "Star Summary",
+                                "club": {
+                                    "primary_club": "Flamengo",
+                                    "clubs": ["Real Madrid", "Palmeiras"],
+                                },
+                            }
+                        }
+                    },
+                    f,
+                )
+            # Historical careers for player 202 (Boca Juniors)
+            with open(
+                os.path.join(tmpdir, "historical_careers.json"),
+                "w",
+                encoding="utf-8",
+            ) as f:
+                json.dump(
+                    {
+                        "Legend Historical": {
+                            "player_id": "202",
+                            "nationality": "Argentina",
+                            "clubs": ["Boca Juniors", "Barcelona"],
+                        }
+                    },
+                    f,
+                )
+
+            # played_with: Day 1 has career-only Flamengo (shared_clubs=Real Madrid);
+            # Day 2 has direct shared_clubs=Flamengo; Day 3 has historical career-only Boca Juniors
+            with open(
+                os.path.join(tmpdir, "daily_played_with_games.csv"),
+                "w",
+                encoding="utf-8",
+                newline="",
+            ) as f:
+                w = csv.writer(f)
+                w.writerow(
+                    [
+                        "game_day",
+                        "mystery_id",
+                        "mystery_player",
+                        "mystery_nationality",
+                        "teammate_id",
+                        "teammate_name",
+                        "shared_clubs",
+                    ]
+                )
+                w.writerow([1, "101", "Star Summary", "Brazil", "901", "Mate A", "Real Madrid"])
+                w.writerow([2, "303", "Direct Star", "Brazil", "902", "Mate B", "Flamengo"])
+                w.writerow(
+                    [3, "202", "Legend Historical", "Argentina", "903", "Mate C", "Barcelona"]
+                )
+
+            # teammates: Day 1 has career-only Flamengo (shared_clubs=Real Madrid);
+            # Day 2 has direct shared_clubs=Flamengo; Day 3 has historical career-only Boca Juniors
+            with open(
+                os.path.join(tmpdir, "daily_teammates_games.csv"),
+                "w",
+                encoding="utf-8",
+                newline="",
+            ) as f:
+                w = csv.writer(f)
+                w.writerow(["game_day", "player_id", "name", "nationality", "teammates"])
+                w.writerow(
+                    [
+                        1,
+                        "101",
+                        "Star Summary",
+                        "Brazil",
+                        json.dumps(
+                            [
+                                {
+                                    "player_id": "901",
+                                    "name": "Mate A",
+                                    "shared_clubs": ["Real Madrid"],
+                                }
+                            ]
+                        ),
+                    ]
+                )
+                w.writerow(
+                    [
+                        2,
+                        "303",
+                        "Direct Star",
+                        "Brazil",
+                        json.dumps(
+                            [{"player_id": "902", "name": "Mate B", "shared_clubs": ["Flamengo"]}]
+                        ),
+                    ]
+                )
+                w.writerow(
+                    [
+                        3,
+                        "202",
+                        "Legend Historical",
+                        "Argentina",
+                        json.dumps(
+                            [{"player_id": "903", "name": "Mate C", "shared_clubs": ["Barcelona"]}]
+                        ),
+                    ]
+                )
+
+            meta = load_puzzle_metadata(base_dir=tmpdir)
+            flamengo_key = canonicalize_club_name("Flamengo")
+            palmeiras_key = canonicalize_club_name("Palmeiras")
+            boca_key = canonicalize_club_name("Boca Juniors")
+
+            # Direct shared_clubs match (Day 2) MUST precede career-only match (Day 1)
+            self.assertEqual(meta["played_with_club_puzzles"][flamengo_key], [2, 1])
+            self.assertEqual(meta["teammates_club_puzzles"][flamengo_key], [2, 1])
+            # Career-only clubs from both player_career_stats_summary.json and historical_careers.json
+            self.assertEqual(meta["played_with_club_puzzles"][palmeiras_key], [1])
+            self.assertEqual(meta["teammates_club_puzzles"][palmeiras_key], [1])
+            self.assertEqual(meta["played_with_club_puzzles"][boca_key], [3])
+            self.assertEqual(meta["teammates_club_puzzles"][boca_key], [3])
+
+    def test_audit_cross_csv_aliases_and_coverage_enforces_conmebol_across_all_pools(self):
+        """audit_cross_csv_aliases_and_coverage checks CONMEBOL + European TOP_TEAMS across all 5 club-indexed pools."""
+        import csv
+        import tempfile
+
+        from scripts.contextual_puzzle_scheduler import audit_cross_csv_aliases_and_coverage
+
+        # 1. Live repo must pass with 0 issues across all 5 pools
+        live_issues = audit_cross_csv_aliases_and_coverage()
+        self.assertEqual(
+            live_issues, [], f"Live cross-CSV audit returned issues: {live_issues[:5]}"
+        )
+
+        # 2. Synthetic temp dir with a CONMEBOL fixture club (Flamengo) missing from all 5 pools must flag all 5
+        with tempfile.TemporaryDirectory() as tmpdir:
+            os.makedirs(os.path.join(tmpdir, "data"), exist_ok=True)
+            with open(
+                os.path.join(tmpdir, "data", "fixtures_calendar.json"),
+                "w",
+                encoding="utf-8",
+            ) as f:
+                json.dump(
+                    {
+                        "2027-09-01": {
+                            "competition": "Brasileirão",
+                            "home_club": "Flamengo",
+                            "away_club": "Palmeiras",
+                        }
+                    },
+                    f,
+                )
+            # Write minimal CSVs covering Palmeiras only (missing Flamengo in all 5 pools)
+            csv_specs = {
+                "daily_this_and_that_games.csv": (
+                    ["game_day", "statement_a", "statement_b"],
+                    [[1, "Played for Palmeiras", "Played for Real Madrid"]],
+                ),
+                "daily_passport_fc_games.csv": (
+                    ["game_day", "club"],
+                    [[1, "Palmeiras"]],
+                ),
+                "daily_scorers_games.csv": (
+                    ["game_day", "selected_target", "club_name"],
+                    [[1, "Palmeiras (2012–2026)", "Palmeiras"]],
+                ),
+                "daily_played_with_games.csv": (
+                    ["game_day", "mystery_id", "mystery_player", "shared_clubs"],
+                    [[1, "1", "Test Star", "Palmeiras"]],
+                ),
+                "daily_linem_up_games.csv": (
+                    ["game_day", "home_club_name", "away_club_name", "competition"],
+                    [[1, "Palmeiras", "Real Madrid", "copa-libertadores"]],
+                ),
+            }
+            for fname, (header, rows) in csv_specs.items():
+                with open(os.path.join(tmpdir, fname), "w", encoding="utf-8", newline="") as f:
+                    w = csv.writer(f)
+                    w.writerow(header)
+                    w.writerows(rows)
+
+            issues = audit_cross_csv_aliases_and_coverage(base_dir=tmpdir)
+            for fname in csv_specs:
+                self.assertTrue(
+                    any(fname in msg and "Flamengo" in msg for msg in issues),
+                    f"Expected missing Flamengo coverage alert for {fname}, got: {issues}",
+                )
+            self.assertFalse(
+                any("Palmeiras" in msg for msg in issues),
+                f"Covered club Palmeiras should not be flagged: {issues}",
+            )
+
+    def test_canonicalize_competition_name_argentine_primera_division(self):
+        """Argentine Primera División must not be misclassified as La Liga via 'primera division' substring."""
+        from scripts.contextual_puzzle_scheduler import canonicalize_competition_name
+
+        self.assertEqual(
+            canonicalize_competition_name("Argentine Primera División"),
+            "argentine primera division",
+        )
+        self.assertEqual(
+            canonicalize_competition_name("Argentine Primera División 2024"),
+            "argentine primera division",
+        )
+        self.assertEqual(canonicalize_competition_name("La Liga"), "la liga")
+        self.assertEqual(canonicalize_competition_name("Primera División"), "la liga")
 
 
 if __name__ == "__main__":

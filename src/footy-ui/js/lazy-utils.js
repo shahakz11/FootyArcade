@@ -14,7 +14,7 @@ import { trackEvent } from './analytics.js';
 import { fetchGasJson } from './gas-client.js';
 
 export const ICON_ARROW_BACK = 'M19 12H5m7 7-7-7 7-7';
-export const ICON_CLOUD_OFF =
+const ICON_CLOUD_OFF =
   'M22.61 16.95A5 5 0 0 0 18 10h-1.26a8 8 0 0 0-7.05-6M5 5a8 8 0 0 0 4 15h9a5 5 0 0 0 1.7-.3M1 1l22 22';
 export const ICON_DOWNLOAD = 'M4 17v3h16v-3M7 10l5 5 5-5m-5 5V3';
 export const ICON_LEADERBOARD = 'M18 20V10M12 20V4M6 20v-6';
@@ -320,7 +320,7 @@ export function computeArcadeStreakFromRecords(records, referenceDate, opts) {
 }
 
 export const DAILY_LEADERBOARD_NICKNAME_KEY = 'fa_daily_lb_nickname';
-export const DAILY_LEADERBOARD_SYNC_QUEUE_KEY = 'fa_daily_lb_sync_queue_v1';
+const DAILY_LEADERBOARD_SYNC_QUEUE_KEY = 'fa_daily_lb_sync_queue_v1';
 const DAILY_LEADERBOARD_SYNC_QUEUE_TTL_DAYS = 7;
 const DAILY_LEADERBOARD_SYNC_QUEUE_TTL_MS = DAILY_LEADERBOARD_SYNC_QUEUE_TTL_DAYS * 86400000;
 

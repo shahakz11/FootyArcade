@@ -1277,10 +1277,6 @@ def _read_pack_manifest_meta(root_dir, league_slug, game_id):
         return {"total": 0, "chunk_size": 10, "c0_hash": ""}
 
 
-def _read_pack_total(root_dir, league_slug, game_id):
-    return _read_pack_manifest_meta(root_dir, league_slug, game_id)["total"]
-
-
 def _load_pack_puzzles(root_dir, league_slug, game_id):
     """Load all compiled puzzles from games/league-packs/{league}/{mode}/c*.json in order."""
     pack_dir = os.path.join(root_dir, "games", "league-packs", league_slug, game_id)

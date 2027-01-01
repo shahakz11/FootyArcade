@@ -564,7 +564,6 @@ def footy_canonical_club(s):
 
 
 FEEDBACK_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA/exec"
-DEFAULT_LAUNCH_DATE = datetime(2026, 7, 27)
 
 
 def build_primary_ai_models(models=None):
