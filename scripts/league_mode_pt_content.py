@@ -168,6 +168,12 @@ def localize_table_headers_pt(headers: list[str]) -> list[str]:
     return [_HEADER_EN_TO_PT.get(h, h) for h in headers]
 
 
+def resolve_mode_unit_pt(league_slug: str, mode: dict) -> str:
+    if league_slug == "world-cup" and mode.get("game_id") == "top_scorers":
+        return "torneios da Copa do Mundo"
+    return mode["unit_pt"]
+
+
 def build_title_and_desc_pt(
     league_slug: str, lmeta: dict, mode: dict, pack_total: int
 ) -> tuple[str, str]:
@@ -175,7 +181,7 @@ def build_title_and_desc_pt(
     short_lname = lname.replace("UEFA ", "")
     mname = mode["name_pt"]
     prep = lmeta["prep_pt"]
-    unit = mode["unit_pt"]
+    unit = resolve_mode_unit_pt(league_slug, mode)
     title = f"{mname} {prep} {short_lname} ({pack_total} Desafios) | Playmaker"
     if len(title) > 60:
         title = f"{mname} {prep} {short_lname} | Playmaker"
@@ -197,7 +203,7 @@ def build_tactics_pt(league_slug: str, lmeta: dict, mode: dict, pack_total: int)
     lname = lmeta["name_pt"]
     mname = mode["name_pt"]
     prep = lmeta["prep_pt"]
-    unit = mode["unit_pt"]
+    unit = resolve_mode_unit_pt(league_slug, mode)
     gid = mode["game_id"]
     if gid == "top_transfers":
         return (
@@ -242,7 +248,7 @@ def build_faqs_pt(
     lname = lmeta["name_pt"]
     mname = mode["name_pt"]
     prep = lmeta["prep_pt"]
-    unit = mode["unit_pt"]
+    unit = resolve_mode_unit_pt(league_slug, mode)
     top_tr = records["top_transfer"]
     peak = records.get("peak")
     if peak and peak.get("goals"):
@@ -288,11 +294,16 @@ def build_faqs_pt(
     ]
 
 
-def build_howto_pt(lmeta: dict, mode: dict, pack_total: int, lives_label: str) -> dict:
+def build_howto_pt(
+    lmeta: dict, mode: dict, pack_total: int, lives_label: str, league_slug: str = ""
+) -> dict:
     lname = lmeta["name_pt"]
     mname = mode["name_pt"]
     prep = lmeta["prep_pt"]
-    unit = mode["unit_pt"]
+    resolved_slug = league_slug or (
+        "world-cup" if lmeta.get("hub_pt") == "/pt/ligas/copa-do-mundo/" else ""
+    )
+    unit = resolve_mode_unit_pt(resolved_slug, mode)
     return {
         "name": f"Como Jogar {mname} {prep} {lname}",
         "description": (
@@ -326,12 +337,15 @@ def build_howto_pt(lmeta: dict, mode: dict, pack_total: int, lives_label: str) -
 
 
 def build_factoids_pt(
-    lmeta: dict, mode: dict, records: dict, pack_total: int
+    lmeta: dict, mode: dict, records: dict, pack_total: int, league_slug: str = ""
 ) -> tuple[str, list[str]]:
     lname = lmeta["name_pt"]
     mname = mode["name_pt"]
     prep = lmeta["prep_pt"]
-    unit = mode["unit_pt"]
+    resolved_slug = league_slug or (
+        "world-cup" if lmeta.get("hub_pt") == "/pt/ligas/copa-do-mundo/" else ""
+    )
+    unit = resolve_mode_unit_pt(resolved_slug, mode)
     top_tr = records["top_transfer"]
     peak = records.get("peak")
     linem_count = records.get("linem_count", 0)
@@ -361,11 +375,16 @@ def build_factoids_pt(
     return heading, factoids
 
 
-def build_editorial_intro_pt(lmeta: dict, mode: dict, records: dict, pack_total: int) -> str:
+def build_editorial_intro_pt(
+    lmeta: dict, mode: dict, records: dict, pack_total: int, league_slug: str = ""
+) -> str:
     lname = lmeta["name_pt"]
     mname = mode["name_pt"]
     prep = lmeta["prep_pt"]
-    unit = mode["unit_pt"]
+    resolved_slug = league_slug or (
+        "world-cup" if lmeta.get("hub_pt") == "/pt/ligas/copa-do-mundo/" else ""
+    )
+    unit = resolve_mode_unit_pt(resolved_slug, mode)
     peak = records.get("peak")
     top_tr = records["top_transfer"]
     linem_count = records.get("linem_count", 0)

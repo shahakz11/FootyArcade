@@ -5637,6 +5637,18 @@ def render_ucl_winners_hub(hubs_mod, datasets, games, lang, date_modified=None):
     )
 
 
+FIFA_WORLD_CUP_PALMARES = (
+    ("Brazil", 5, "1958, 1962, 1970, 1994, 2002"),
+    ("Germany", 4, "1954, 1974, 1990, 2014"),
+    ("Italy", 4, "1934, 1938, 1982, 2006"),
+    ("Argentina", 3, "1978, 1986, 2022"),
+    ("France", 2, "1998, 2018"),
+    ("Uruguay", 2, "1930, 1950"),
+    ("England", 1, "1966"),
+    ("Spain", 1, "2010"),
+)
+
+
 def render_world_cup_winners_hub(hubs_mod, datasets, games, lang, date_modified=None):
     """Renders bilingual FIFA World Cup Winners hubs (/awards/world-cup-winners/ & ES)."""
     resolved_date_modified = resolve_date_modified(date_modified)
@@ -5648,15 +5660,19 @@ def render_world_cup_winners_hub(hubs_mod, datasets, games, lang, date_modified=
     game_prefix = "/es/games/" if is_es else "/games/"
 
     enriched, nat_counts = _enrich_honour_entries(datasets, "world_cup_winner_honour")
-    top_nations = sorted(nat_counts.items(), key=lambda kv: (-kv[1], kv[0]))[:10]
+    top_nations = [
+        (nat, cnt)
+        for nat, cnt in sorted(nat_counts.items(), key=lambda kv: (-kv[1], kv[0]))
+        if cnt > 0
+    ][:10]
     ucl_overlap = sum(1 for x in enriched if x["ucl"])
     bdo_overlap = sum(1 for x in enriched if x["bdo"])
 
     if is_es:
-        title = f"Campeones del Mundial: {len(enriched)} Leyendas y Trivia | Playmaker"
+        title = "Palmarés y Campeones del Mundial FIFA | Playmaker"
         description = (
-            f"Explora {len(enriched)} campeones de la Copa Mundial de la FIFA verificados en "
-            "Wikidata y Transfermarkt: filtro por país, reto instantáneo y modos del Mundial."
+            f"Palmarés oficial del Mundial FIFA (1930–2022) con las {len(FIFA_WORLD_CUP_PALMARES)} "
+            f"selecciones campeonas y {len(enriched)} jugadores verificados: filtro por país y trivia."
         )
         h1_html = (
             'CAMPEONES DEL <span class="text-primary-container neon-text-glow">MUNDIAL FIFA</span>'
@@ -5668,15 +5684,15 @@ def render_world_cup_winners_hub(hubs_mod, datasets, games, lang, date_modified=
         badge_text = f"REGISTRO DE HONORES · {len(enriched)} CAMPEONES DEL MUNDO"
         kpis = [
             ("CAMPEONES VERIFICADOS", str(len(enriched))),
-            ("SELECCIONES CAMPEONAS", str(len(nat_counts))),
+            ("SELECCIONES CAMPEONAS", str(len(FIFA_WORLD_CUP_PALMARES))),
             ("TAMBIÉN CHAMPIONS LEAGUE", str(ucl_overlap)),
             ("TAMBIÉN BALÓN DE ORO", str(bdo_overlap)),
         ]
         play_h2 = "MODOS DEL MUNDIAL Y DIARIOS CON CAMPEONES DEL MUNDO"
         winners_h2 = f"LOS {len(enriched)} CAMPEONES DEL MUNDO VERIFICADOS (FIFA)"
         winners_pill = "WIKIDATA CC0 + TRANSFERMARKT · FILTRABLE"
-        nations_h2 = "SELECCIONES CON MÁS CAMPEONES DEL MUNDO EN EL REGISTRO"
-        nations_pill = "NACIONALIDAD FIFA PRINCIPAL"
+        nations_h2 = "PALMARÉS OFICIAL DEL MUNDIAL FIFA POR SELECCIÓN"
+        nations_pill = f"1930–2022 · {len(FIFA_WORLD_CUP_PALMARES)} SELECCIONES CAMPEONAS"
         tactics_title = "CLAVES TÁCTICAS PARA TABLEROS DE CAMPEONES DEL MUNDO"
         tactics_body = (
             f"El registro de Playmaker reúne {len(enriched)} campeones de la Copa Mundial de la FIFA, "
@@ -5726,15 +5742,15 @@ def render_world_cup_winners_hub(hubs_mod, datasets, games, lang, date_modified=
         badge_text = f"VERIFIED HONOURS REGISTRY · {len(enriched)} WORLD CUP WINNERS"
         kpis = [
             ("VERIFIED WC WINNERS", str(len(enriched))),
-            ("CHAMPION NATIONS", str(len(nat_counts))),
+            ("CHAMPION NATIONS", str(len(FIFA_WORLD_CUP_PALMARES))),
             ("ALSO CHAMPIONS LEAGUE", str(ucl_overlap)),
             ("ALSO BALLON D'OR", str(bdo_overlap)),
         ]
         play_h2 = "PLAY WORLD CUP & DAILY MODES FEATURING WORLD CHAMPIONS"
         winners_h2 = f"ALL {len(enriched)} VERIFIED FIFA WORLD CUP WINNERS"
         winners_pill = "WIKIDATA CC0 + TRANSFERMARKT · FILTERABLE"
-        nations_h2 = "TOP NATIONS BY VERIFIED WORLD CUP WINNERS"
-        nations_pill = "PRIMARY FIFA NATIONALITY"
+        nations_h2 = "OFFICIAL FIFA WORLD CUP PALMARÉS BY NATION"
+        nations_pill = f"1930–2022 · {len(FIFA_WORLD_CUP_PALMARES)} CHAMPION NATIONS"
         tactics_title = "HOW TO USE WORLD CUP HONOURS IN FOOTBALL TRIVIA"
         tactics_body = (
             f"Playmaker's honours registry verifies {len(enriched)} FIFA World Cup winners, "
@@ -5794,15 +5810,19 @@ def render_world_cup_winners_hub(hubs_mod, datasets, games, lang, date_modified=
         f"""                        <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-mono text-xs text-on-surface-variant">#{idx}</td>
                             <td class="py-3 px-4 font-bold text-on-background whitespace-nowrap">{_esc(translate_nationality_es(nat) if is_es else nat)}</td>
-                            <td class="py-3 pl-4 font-mono font-bold fa-accent-cyan">{cnt}</td>
+                            <td class="py-3 px-4 font-mono font-bold fa-accent-lime">{titles}</td>
+                            <td class="py-3 px-4 font-mono text-xs text-on-surface-variant whitespace-nowrap">{_esc(years)}</td>
+                            <td class="py-3 pl-4 font-mono font-bold fa-accent-cyan">{nat_counts.get(nat, 0)}</td>
                         </tr>"""
-        for idx, (nat, cnt) in enumerate(top_nations, start=1)
+        for idx, (nat, titles, years) in enumerate(FIFA_WORLD_CUP_PALMARES, start=1)
     )
     nations_table = _render_data_table(
         [
             "#",
-            "País" if is_es else "Nation",
-            "Campeones Verificados" if is_es else "Verified Winners",
+            "Selección" if is_es else "Nation",
+            "Títulos FIFA" if is_es else "FIFA Titles",
+            "Años Campeón" if is_es else "Winning Years",
+            "Jugadores en Registro" if is_es else "Registry Players",
         ],
         nat_rows_html,
     )
@@ -5895,7 +5915,7 @@ def render_world_cup_winners_hub(hubs_mod, datasets, games, lang, date_modified=
         featured_links=featured_links,
         tactics_title=tactics_title,
         tactics_body=tactics_body,
-        data_sections_html=f"{winners_section}\n\n{nations_section}",
+        data_sections_html=f"{nations_section}\n\n{winners_section}",
         faqs=faqs,
         explore_h2="EXPLORA MÁS HUBS VERIFICADOS" if is_es else "EXPLORE MORE VERIFIED HUBS",
         explore_entries=explore_entries,
