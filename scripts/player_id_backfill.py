@@ -26,14 +26,14 @@ ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
-from scripts.alias_utils import (  # noqa: E402
+from scripts.alias_utils import (
     canonicalize_club_key,
     make_custom_player_id,
     normalize_entity_id,
     normalize_nationality,
     normalize_search_text,
 )
-from scripts.nationality_utils import (  # noqa: E402
+from scripts.nationality_utils import (
     get_canonical_nationalities,
     is_entity_allowed_for_country,
 )

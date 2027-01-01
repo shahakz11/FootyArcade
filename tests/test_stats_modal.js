@@ -1615,4 +1615,242 @@ test('stats streak-risk remind button falls back to Settings when push is unavai
   );
 });
 
+test('interactive streak calendar renders buttons in 90-day window, static future/old cells, and updates day-detail strip', () => {
+  const h = createHarness('/index.html');
+  h.localStorage.setItem('playmaker_cookie_consent', 'granted');
+  const refDate = '2026-12-28';
+  h.localStorage.setItem(
+    'footy_v2_arcade_streak',
+    JSON.stringify({
+      version: 1,
+      current: 0,
+      best: 5,
+      lastPlayedDate: '2026-12-26',
+      freezes: 0,
+      maxFreezes: 2,
+      lastEarnedAtStreak: 0,
+      frozenDates: ['2026-12-16'],
+      repairedDates: ['2026-12-10'],
+      playedDates: ['2026-12-10', '2026-12-25', '2026-12-26'],
+      previousStreak: 5,
+    })
+  );
+  h.localStorage.setItem(
+    'footy_v2_top_transfers',
+    JSON.stringify({
+      played: 2,
+      won: 1,
+      streak: 0,
+      bestStreak: 1,
+      lastPlayedDate: '2026-12-26',
+      lastPuzzleNum: 153,
+      history: {
+        152: { date: '2026-12-25', won: false, outcome: 'loss', score: 2, maxScore: 5 },
+        153: { date: '2026-12-26', won: true, outcome: 'win', score: 5, maxScore: 5 },
+      },
+    })
+  );
+  h.localStorage.setItem(
+    'footy_v2_club_connect',
+    JSON.stringify({
+      played: 1,
+      won: 1,
+      streak: 0,
+      bestStreak: 1,
+      lastPlayedDate: '2026-12-26',
+      lastPuzzleNum: 149,
+      history: {
+        149: { date: '2026-12-26', won: true, outcome: 'win', score: 2, maxScore: 5 },
+      },
+    })
+  );
+
+  const lobbyData = h.FootyUI.computeLobbyStatsData(refDate);
+  assert.ok(lobbyData.activityByDate, 'computeLobbyStatsData must expose activityByDate map');
+  assert.strictEqual(
+    lobbyData.activityByDate['2026-12-26'].length,
+    2,
+    '2026-12-26 must index both played games'
+  );
+  assert.deepStrictEqual(
+    Array.from(lobbyData.activityByDate['2026-12-26'], (e) => `${e.gameId}:${e.outcome}`),
+    ['top_transfers:won', 'club_connect:won']
+  );
+
+  h.FootyUI.openStatsModal('lobby', null, { view: 'calendar', referenceDate: refDate });
+  const modal = h.document.getElementById('stats-modal');
+  const calEl = h.document.getElementById('stats-streak-calendar');
+  const getDetailHtml = () => {
+    const d = h.document.getElementById('stats-cal-day-detail');
+    return d && d.innerHTML ? d.innerHTML : calEl.innerHTML;
+  };
+
+  // Playable dates within 90-day window render as <button type="button" class="fa-cal-cell ..."> with aria-pressed
+  assert.ok(
+    modal.innerHTML.includes(
+      '<button type="button" class="fa-cal-cell is-missed is-interactive" data-cal-date="2026-12-27" data-cal-state="missed" aria-pressed="false"'
+    ),
+    'Yesterday missed date inside 90-day window must render as an interactive button with aria-pressed="false"'
+  );
+  assert.ok(
+    modal.innerHTML.includes(
+      '<button type="button" class="fa-cal-cell is-played is-interactive" data-cal-date="2026-12-26" data-cal-state="played" aria-pressed="false"'
+    ),
+    'Played date inside 90-day window must render as an interactive button'
+  );
+  // Future dates remain static <div>
+  assert.ok(
+    modal.innerHTML.includes(
+      'data-cal-date="2026-12-29" data-cal-state="future" aria-label="December 29, 2026, Upcoming" title="December 29, 2026, Upcoming"><div class="fa-cal-cell is-future">'
+    ),
+    'Future date must render as a static <div>'
+  );
+  assert.ok(
+    modal.innerHTML.includes('id="stats-cal-day-detail"'),
+    '#stats-cal-day-detail container must render below #stats-cal-grid'
+  );
+
+  // Select yesterday (2026-12-27) when repair_available -> shows repair CTA (_d1.html)
+  modal._faLobbySelectCalendarDate('2026-12-27');
+  const yesterdayHtml = getDetailHtml();
+  assert.ok(
+    yesterdayHtml.includes('id="stats-cal-repair-cta"') && yesterdayHtml.includes('_d1.html'),
+    'Selecting yesterday with repair_available must surface streak-repair _d1.html CTA'
+  );
+  assert.ok(
+    !yesterdayHtml.includes('id="stats-cal-browse-archive-btn"'),
+    'Archive Browser button must stay hidden when window.FootyUI.openArchiveBrowser is not loaded'
+  );
+
+  // Select played date (2026-12-26) -> shows played game activity chips and archive permalinks
+  modal._faLobbySelectCalendarDate('2026-12-26');
+  const playedHtml = getDetailHtml();
+  assert.ok(
+    playedHtml.includes('data-cal-entry-game="top_transfers"') &&
+      playedHtml.includes('data-cal-entry-game="club_connect"'),
+    'Selecting a played date must render recorded game chips from activityByDate'
+  );
+  assert.ok(
+    playedHtml.includes('data-cal-launch="archive"') && /_p\d+\.html/.test(playedHtml),
+    'Selecting a date within 90 days must render unplayed archive permalink links'
+  );
+  // Toggling the same date clears the detail strip
+  modal._faLobbySelectCalendarDate('2026-12-26');
+  const collapsedEl = h.document.getElementById('stats-cal-day-detail');
+  assert.ok(
+    !collapsedEl || collapsedEl.innerHTML === '',
+    'Clicking the already-selected date must collapse the day-detail strip'
+  );
+
+  // Select date older than 90 days (August 2026) -> missed cells render as static <div>
+  modal._faLobbySetCalendarMonth(2026, 7); // August 2026 (> 90 days before 2026-12-28)
+  assert.ok(
+    calEl.innerHTML.includes(
+      'data-cal-date="2026-08-10" data-cal-state="missed" aria-label="August 10, 2026, Missed" title="August 10, 2026, Missed"><div class="fa-cal-cell is-missed">'
+    ),
+    'Missed dates older than 90 days without recorded activity must render as static <div>'
+  );
+
+  // Switching months clears selectedCalDate so stale detail strips do not persist
+  modal._faLobbySetCalendarMonth(2026, 11); // back to December 2026
+  modal._faLobbySelectCalendarDate('2026-12-26');
+  assert.ok(
+    getDetailHtml().includes('2026-12-26'),
+    'Detail strip should render for 2026-12-26 before month switch'
+  );
+  modal._faLobbySetCalendarMonth(2026, 10); // November 2026
+  assert.ok(
+    calEl.innerHTML.includes('id="stats-cal-day-detail" class="fa-cal-day-detail is-empty"'),
+    'Switching months must clear selectedCalDate and collapse the detail strip'
+  );
+
+  // Games not yet launched on a date (e.g., 2026-10-01: footy_grid launched 2026-12-23) must be excluded
+  modal._faLobbySetCalendarMonth(2026, 9); // October 2026 (within 90 days of 2026-12-28)
+  modal._faLobbySelectCalendarDate('2026-10-01');
+  const octDetailHtml = getDetailHtml();
+  assert.ok(
+    !octDetailHtml.includes('footy_grid_p'),
+    'Games launched after the selected date must be excluded from archive links'
+  );
+
+  // When openArchiveBrowser is loaded, detail strip shows Archive Browser button
+  let openedArchiveArgs = null;
+  h.FootyUI.openArchiveBrowser = (gid, opts) => {
+    openedArchiveArgs = { gid, opts };
+  };
+  modal._faLobbySelectCalendarDate('2026-10-02');
+  const octDetailWithAbHtml = getDetailHtml();
+  assert.ok(
+    octDetailWithAbHtml.includes('id="stats-cal-browse-archive-btn"') &&
+      octDetailWithAbHtml.includes('data-cal-archive-date="2026-10-02"'),
+    'Archive Browser button must render when window.FootyUI.openArchiveBrowser exists'
+  );
+  const selectEvents = h.gtagCalls.filter(
+    (a) => a[0] === 'event' && a[1] === 'stats_calendar_day_select'
+  );
+  assert.ok(
+    selectEvents.length >= 1,
+    'Selecting calendar days must track stats_calendar_day_select'
+  );
+  assert.strictEqual(openedArchiveArgs, null);
+
+  h.FootyUI.closeStatsModal();
+});
+
+test('localizes calendar day-detail strip in ES and PT-BR', () => {
+  for (const [pathname, expectedRepairCta, expectedArchivePrefix] of [
+    ['/es/index.html', 'Reparar Racha de Ayer', '/es/games/'],
+    ['/pt/index.html', 'Reparar Sequência de Ontem', '/pt/games/'],
+  ]) {
+    const h = createHarness(pathname);
+    const refDate = '2026-12-28';
+    h.localStorage.setItem(
+      'footy_v2_arcade_streak',
+      JSON.stringify({
+        version: 1,
+        current: 0,
+        best: 4,
+        lastPlayedDate: '2026-12-26',
+        freezes: 0,
+        maxFreezes: 2,
+        lastEarnedAtStreak: 0,
+        frozenDates: [],
+        repairedDates: [],
+        playedDates: ['2026-12-25', '2026-12-26'],
+        previousStreak: 4,
+      })
+    );
+    h.localStorage.setItem(
+      'footy_v2_top_transfers',
+      JSON.stringify({
+        played: 2,
+        won: 2,
+        streak: 0,
+        bestStreak: 2,
+        lastPlayedDate: '2026-12-26',
+        lastPuzzleNum: 153,
+        history: {
+          152: { date: '2026-12-25', won: true, outcome: 'win', score: 5, maxScore: 5 },
+          153: { date: '2026-12-26', won: true, outcome: 'win', score: 5, maxScore: 5 },
+        },
+      })
+    );
+    h.FootyUI.openStatsModal('lobby', null, { view: 'calendar', referenceDate: refDate });
+    const modal = h.document.getElementById('stats-modal');
+    const calEl = h.document.getElementById('stats-streak-calendar');
+    modal._faLobbySelectCalendarDate('2026-12-27');
+    const detailEl = h.document.getElementById('stats-cal-day-detail');
+    const detailHtml = detailEl && detailEl.innerHTML ? detailEl.innerHTML : calEl.innerHTML;
+    assert.ok(
+      detailHtml.includes(expectedRepairCta),
+      `${pathname}: expected localized repair CTA "${expectedRepairCta}"`
+    );
+    assert.ok(
+      detailHtml.includes(`href="${expectedArchivePrefix}`),
+      `${pathname}: expected locale-prefixed archive/repair href "${expectedArchivePrefix}"`
+    );
+    h.FootyUI.closeStatsModal();
+  }
+});
+
 console.log(`\nAll ${passed} tests passed!`);
