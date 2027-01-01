@@ -250,30 +250,11 @@ async function runTests() {
     assert.match(h.logs.failed[0], /401/);
   }
 
-  // 6. Single-PR pull_request_target event enables SQUASH auto-merge without paginating pulls.list
+  // 6. Single-PR pull_request failure marks step failed
   {
     const pr = makePr(601);
     const h = createHarness({
-      eventName: 'pull_request_target',
-      payload: { pull_request: pr },
-    });
-    await h.run();
-    assert.equal(h.graphqlCalls.length, 1);
-    assert.deepEqual(h.graphqlCalls[0].variables, {
-      pullRequestId: 'PR_node_601',
-      mergeMethod: 'SQUASH',
-    });
-    assert.equal(h.logs.failed.length, 0);
-    assert.ok(
-      h.logs.info.some((line) => line.includes('enabled=1, merged=0, skipped=0, failed=0'))
-    );
-  }
-
-  // 7. Single-PR pull_request_target failure marks step failed
-  {
-    const pr = makePr(701);
-    const h = createHarness({
-      eventName: 'pull_request_target',
+      eventName: 'pull_request',
       payload: { pull_request: pr },
       graphql: async () => {
         throw makeError(422, 'Pull request cannot be auto-merged');
@@ -284,32 +265,32 @@ async function runTests() {
     assert.match(h.logs.failed[0], /Failed to enable auto-merge on 1 PR/);
   }
 
-  // 8. Workflow trigger uses pull_request_target with synchronize and !auto_merge guard
+  // 7. Workflow trigger uses pull_request (not pull_request_target) with synchronize and !auto_merge guard
   {
     const workflowYaml = fs.readFileSync(WORKFLOW_PATH, 'utf8');
     assert.match(
       workflowYaml,
+      /^\s*pull_request:\s*$/m,
+      'auto-merge-prs.yml must trigger on pull_request (public repos block pull_request_target by default)'
+    );
+    assert.doesNotMatch(
+      workflowYaml,
       /^\s*pull_request_target:\s*$/m,
-      'auto-merge-prs.yml must trigger on pull_request_target so PRs opened with merge conflicts still run'
+      'auto-merge-prs.yml must not use pull_request_target (causes startup_failure on public repos)'
     );
     assert.match(
       workflowYaml,
       /^\s*-\s*synchronize\s*$/m,
-      'auto-merge-prs.yml must include synchronize as a fallback trigger'
+      'auto-merge-prs.yml must include synchronize so PRs opened with conflicts get auto-merge once resolved'
     );
     assert.match(
       workflowYaml,
       /!github\.event\.pull_request\.auto_merge/,
       'auto-merge-prs.yml job condition must skip PRs that already have auto_merge enabled'
     );
-    assert.doesNotMatch(
-      workflowYaml,
-      /actions\/checkout/,
-      'pull_request_target workflow must never check out untrusted PR code'
-    );
   }
 
-  console.log('All auto-merge-prs workflow tests passed (8/8).');
+  console.log('All auto-merge-prs workflow tests passed (7/7).');
 }
 
 runTests().catch((err) => {

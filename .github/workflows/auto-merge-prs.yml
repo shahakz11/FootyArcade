@@ -1,11 +1,11 @@
 name: Auto-Merge Eligible PRs
 
 on:
-  # Use pull_request_target so PRs opened with merge conflicts still fire on
-  # opened (GitHub skips pull_request events when a test merge cannot be built).
-  # Safe here: this workflow never checks out PR code and restricts execution
-  # to same-repo branches.
-  pull_request_target:
+  # Use pull_request (not pull_request_target, which GitHub blocks by default
+  # on public repos since Dec 2, 2026 with startup_failure). Include synchronize
+  # so PRs opened with merge conflicts get auto-merge enabled as soon as the
+  # conflict is resolved.
+  pull_request:
     branches:
       - main
     types:
@@ -30,7 +30,7 @@ permissions: {}
 
 concurrency:
   group: >-
-    auto-merge-prs-${{ github.event_name == 'pull_request_target' && format('pr-{0}', github.event.pull_request.number) || github.ref }}
+    auto-merge-prs-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -82,9 +82,7 @@ jobs:
             `;
 
             const isSinglePrEvent =
-              (context.eventName === 'pull_request' ||
-                context.eventName === 'pull_request_target') &&
-              Boolean(context.payload.pull_request);
+              context.eventName === 'pull_request' && Boolean(context.payload.pull_request);
             const openPrs = isSinglePrEvent
               ? [context.payload.pull_request]
               : await github.paginate(github.rest.pulls.list, {

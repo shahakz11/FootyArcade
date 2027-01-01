@@ -1546,6 +1546,227 @@ class TestResponsiveReflow(unittest.TestCase):
             server.shutdown()
             server.server_close()
 
+    def test_standalone_support_pages_inline_feedback_input_css(self):
+        """Verify all six EN/ES/PT support pages inline critical .fa-feedback-input CSS and sizing utilities."""
+        support_pages = (
+            "report-bug.html",
+            "es/report-bug.html",
+            "pt/report-bug.html",
+            "contact.html",
+            "es/contact.html",
+            "pt/contact.html",
+        )
+        required_declarations = (
+            "width: 100%",
+            "max-width: 100%",
+            "min-height: 44px",
+            "box-sizing: border-box",
+            "background: var(--fa-surface-input-bg)",
+            "border: 1px solid var(--fa-input-border-resting, #8a8a8a)",
+            "border-radius: 12px",
+            "padding: 10px 14px",
+            "font-size: 0.875rem",
+            "color: var(--fa-text-primary)",
+        )
+        for rel in support_pages:
+            html = read_file(rel)
+            head_match = re.search(r"<head>([\s\S]*?)</head>", html, re.IGNORECASE)
+            self.assertIsNotNone(head_match, f"{rel} missing <head> section")
+            style_blocks = re.findall(
+                r"<style[^>]*>([\s\S]*?)</style>", head_match.group(1), re.IGNORECASE
+            )
+            inline_css = "\n".join(style_blocks)
+            rule_match = re.search(r"\.fa-feedback-input\s*\{([^}]*)\}", inline_css)
+            self.assertIsNotNone(
+                rule_match,
+                f"{rel} missing inline .fa-feedback-input rule in <head><style>",
+            )
+            rule_body = rule_match.group(1)
+            for decl in required_declarations:
+                self.assertIn(
+                    decl,
+                    rule_body,
+                    f"{rel} inline .fa-feedback-input rule missing '{decl}'",
+                )
+            self.assertNotIn(
+                "!important",
+                rule_body,
+                f"{rel} inline .fa-feedback-input rule must not use !important",
+            )
+
+        report_bug_ids = (
+            "rb-game",
+            "rb-puzzle",
+            "rb-category",
+            "rb-guess",
+            "rb-message",
+            "rb-email",
+        )
+        for rel in ("report-bug.html", "es/report-bug.html", "pt/report-bug.html"):
+            html = read_file(rel)
+            for control_id in report_bug_ids:
+                tag_match = re.search(
+                    rf'<(?:input|select|textarea)\b[^>]*\bid="{re.escape(control_id)}"[^>]*>',
+                    html,
+                )
+                self.assertIsNotNone(tag_match, f"{rel} missing #{control_id} form control")
+                class_match = re.search(r'class="([^"]+)"', tag_match.group(0))
+                self.assertIsNotNone(class_match, f"{rel} #{control_id} missing class attribute")
+                classes = class_match.group(1).split()
+                for required_cls in ("fa-feedback-input", "w-full", "min-h-[44px]"):
+                    self.assertIn(
+                        required_cls,
+                        classes,
+                        f"{rel} #{control_id} missing '{required_cls}' utility class",
+                    )
+
+    @unittest.skipUnless(HAS_PLAYWRIGHT, "playwright is not installed")
+    def test_pre_hydration_reflow_on_standalone_support_pages(self):
+        """Verify zero overflow, >= 44px controls, and 0px form height shift before vs after feedback chunk hydration."""
+        server = _ThreadedHTTPServer(("127.0.0.1", 0), _QuietHandler)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-gpu"])
+                try:
+                    from tests._playwright_e2e_helpers import (
+                        install_external_route_blocker,
+                        open_guarded_page,
+                    )
+
+                    routes = (
+                        ("/report-bug.html", "#report-bug-form"),
+                        ("/es/report-bug.html", "#report-bug-form"),
+                        ("/pt/report-bug.html", "#report-bug-form"),
+                        ("/contact.html", "#contact-form"),
+                        ("/es/contact.html", "#contact-form"),
+                        ("/pt/contact.html", "#contact-form"),
+                    )
+                    viewports = ((390, 844), (320, 568))
+                    measure_js = """(formSel) => {
+                        const form = document.querySelector(formSel);
+                        const controls = Array.from(
+                            form ? form.querySelectorAll('.fa-feedback-input') : []
+                        ).map((el) => {
+                            const r = el.getBoundingClientRect();
+                            return {
+                                id: el.id || el.tagName,
+                                left: r.left,
+                                right: r.right,
+                                width: r.width,
+                                height: r.height,
+                            };
+                        });
+                        return {
+                            scrollWidth: document.documentElement.scrollWidth,
+                            clientWidth: document.documentElement.clientWidth,
+                            formHeight: form ? form.getBoundingClientRect().height : 0,
+                            controls,
+                        };
+                    }"""
+
+                    for route, form_sel in routes:
+                        for width, height in viewports:
+                            for theme in ("light", "dark"):
+                                label = f"{route} {width}x{height} ({theme})"
+                                init_script = f"""
+                                    localStorage.setItem('playmaker_cookie_consent', 'accepted');
+                                    localStorage.setItem(
+                                        'footy_v2_display_prefs',
+                                        JSON.stringify({{theme: '{theme}', contrast: 'default'}})
+                                    );
+                                """
+
+                                # 1. Pre-hydration: block lazy feedback-*.js chunk
+                                ctx_pre = browser.new_context(
+                                    viewport={"width": width, "height": height},
+                                    service_workers="block",
+                                )
+                                try:
+                                    install_external_route_blocker(ctx_pre)
+                                    ctx_pre.route(
+                                        "**/games/chunks/feedback-*.js",
+                                        lambda r: r.abort(),
+                                    )
+                                    ctx_pre.add_init_script(init_script)
+                                    page_pre = ctx_pre.new_page()
+                                    page_pre.goto(
+                                        f"http://127.0.0.1:{port}{route}",
+                                        wait_until="load",
+                                    )
+                                    page_pre.wait_for_selector(f"{form_sel} .fa-feedback-input")
+                                    pre = page_pre.evaluate(measure_js, form_sel)
+                                finally:
+                                    ctx_pre.close()
+
+                                self.assertLessEqual(
+                                    pre["scrollWidth"],
+                                    pre["clientWidth"],
+                                    f"{label} pre-hydration overflows viewport "
+                                    f"(scrollWidth={pre['scrollWidth']}, clientWidth={pre['clientWidth']})",
+                                )
+                                self.assertGreater(
+                                    len(pre["controls"]),
+                                    0,
+                                    f"{label} expected .fa-feedback-input controls inside {form_sel}",
+                                )
+                                for ctrl in pre["controls"]:
+                                    self.assertGreaterEqual(
+                                        ctrl["height"],
+                                        44.0,
+                                        f"{label} pre-hydration #{ctrl['id']} height below 44px ({ctrl['height']}px)",
+                                    )
+                                    self.assertGreaterEqual(
+                                        ctrl["left"],
+                                        0.0,
+                                        f"{label} pre-hydration #{ctrl['id']} clips left edge ({ctrl['left']})",
+                                    )
+                                    self.assertLessEqual(
+                                        ctrl["right"],
+                                        float(width),
+                                        f"{label} pre-hydration #{ctrl['id']} overflows right edge ({ctrl['right']})",
+                                    )
+
+                                # 2. Post-hydration: allow feedback-*.js chunk and verify 0px height shift
+                                ctx_post = browser.new_context(
+                                    viewport={"width": width, "height": height},
+                                    service_workers="block",
+                                )
+                                try:
+                                    install_external_route_blocker(ctx_post)
+                                    ctx_post.add_init_script(init_script)
+                                    page_post, guard = open_guarded_page(ctx_post)
+                                    page_post.goto(
+                                        f"http://127.0.0.1:{port}{route}",
+                                        wait_until="networkidle",
+                                    )
+                                    page_post.wait_for_selector(f"{form_sel} .fa-feedback-input")
+                                    post = page_post.evaluate(measure_js, form_sel)
+                                    guard.assert_no_errors(label)
+                                finally:
+                                    ctx_post.close()
+
+                                self.assertLessEqual(
+                                    post["scrollWidth"],
+                                    post["clientWidth"],
+                                    f"{label} post-hydration overflows viewport "
+                                    f"(scrollWidth={post['scrollWidth']}, clientWidth={post['clientWidth']})",
+                                )
+                                delta = round(post["formHeight"] - pre["formHeight"], 2)
+                                self.assertEqual(
+                                    delta,
+                                    0.0,
+                                    f"{label} form height shifted by {delta}px on hydration "
+                                    f"(pre={pre['formHeight']}, post={post['formHeight']})",
+                                )
+                finally:
+                    browser.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()
