@@ -458,6 +458,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/awards/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/premios/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/premios/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/awards/"/>
   </url>
   <url>
@@ -467,6 +468,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/real-madrid/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/real-madrid/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/real-madrid/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/real-madrid/"/>
   </url>
   <url>
@@ -476,6 +478,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/barcelona/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/barcelona/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/barcelona/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/barcelona/"/>
   </url>
   <url>
@@ -485,6 +488,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/arsenal/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/arsenal/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/arsenal/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/arsenal/"/>
   </url>
   <url>
@@ -494,6 +498,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/manchester-united/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/manchester-united/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/manchester-united/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/manchester-united/"/>
   </url>
   <url>
@@ -503,6 +508,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/liverpool/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/liverpool/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/liverpool/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/liverpool/"/>
   </url>
   <url>
@@ -512,6 +518,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/bayern-munich/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/bayern-munich/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/bayern-munich/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/bayern-munich/"/>
   </url>
   <url>
@@ -521,6 +528,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/ac-milan/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/ac-milan/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/ac-milan/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/ac-milan/"/>
   </url>
   <url>
@@ -530,6 +538,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/juventus/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/juventus/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/juventus/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/juventus/"/>
   </url>
   <url>
@@ -539,6 +548,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/chelsea/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/chelsea/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/chelsea/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/chelsea/"/>
   </url>
   <url>
@@ -548,6 +558,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/manchester-city/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/manchester-city/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/manchester-city/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/manchester-city/"/>
   </url>
   <url>
@@ -557,6 +568,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/paris-saint-germain/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/paris-saint-germain/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/paris-saint-germain/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/paris-saint-germain/"/>
   </url>
   <url>
@@ -566,6 +578,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/inter-milan/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/inter-milan/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/inter-milan/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/inter-milan/"/>
   </url>
   <url>
@@ -575,6 +588,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/atletico-madrid/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/atletico-madrid/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/atletico-madrid/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/atletico-madrid/"/>
   </url>
   <url>
@@ -584,6 +598,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/borussia-dortmund/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/borussia-dortmund/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/borussia-dortmund/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/borussia-dortmund/"/>
   </url>
   <url>
@@ -813,6 +828,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/river-plate/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/river-plate/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/river-plate/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/river-plate/"/>
   </url>
   <url>
@@ -842,6 +858,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/france/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/francia/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/franca/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/france/"/>
   </url>
   <url>
@@ -851,6 +868,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/england/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/inglaterra/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/inglaterra/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/england/"/>
   </url>
   <url>
@@ -860,6 +878,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/germany/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/alemania/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/alemanha/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/germany/"/>
   </url>
   <url>
@@ -869,6 +888,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/argentina/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/argentina/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/argentina/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/argentina/"/>
   </url>
   <url>
@@ -878,6 +898,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/uruguay/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/uruguay/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/uruguai/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/uruguay/"/>
   </url>
   <url>
@@ -887,6 +908,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/spain/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/espana/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/espanha/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/spain/"/>
   </url>
   <url>
@@ -896,6 +918,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/italy/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/italia/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/italia/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/italy/"/>
   </url>
   <url>
@@ -914,6 +937,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/colombia/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/colombia/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/colombia/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/colombia/"/>
   </url>
   <url>
@@ -942,6 +966,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/netherlands/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/paises-bajos/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/holanda/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/netherlands/"/>
   </url>
   <url>
@@ -951,6 +976,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/croatia/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/croacia/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/croacia/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/croatia/"/>
   </url>
   <url>
@@ -988,6 +1014,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/awards/ballon-dor/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/premios/balon-de-oro/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/premios/bola-de-ouro/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/awards/ballon-dor/"/>
   </url>
   <url>
@@ -997,6 +1024,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/awards/champions-league-winners/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/premios/ganadores-champions-league/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/premios/campeoes-champions-league/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/awards/champions-league-winners/"/>
   </url>
   <url>
@@ -1006,6 +1034,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/awards/world-cup-winners/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/premios/ganadores-mundial/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/premios/campeoes-copa-do-mundo/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/awards/world-cup-winners/"/>
   </url>
   <url>
@@ -2145,6 +2174,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/trivia/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/trivia/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/trivia/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/trivia/"/>
   </url>
   <url>
@@ -2615,6 +2645,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/awards/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/premios/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/premios/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/awards/"/>
   </url>
   <url>
@@ -2624,6 +2655,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/real-madrid/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/real-madrid/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/real-madrid/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/real-madrid/"/>
   </url>
   <url>
@@ -2633,6 +2665,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/barcelona/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/barcelona/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/barcelona/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/barcelona/"/>
   </url>
   <url>
@@ -2642,6 +2675,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/arsenal/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/arsenal/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/arsenal/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/arsenal/"/>
   </url>
   <url>
@@ -2651,6 +2685,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/manchester-united/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/manchester-united/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/manchester-united/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/manchester-united/"/>
   </url>
   <url>
@@ -2660,6 +2695,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/liverpool/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/liverpool/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/liverpool/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/liverpool/"/>
   </url>
   <url>
@@ -2669,6 +2705,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/bayern-munich/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/bayern-munich/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/bayern-munich/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/bayern-munich/"/>
   </url>
   <url>
@@ -2678,6 +2715,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/ac-milan/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/ac-milan/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/ac-milan/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/ac-milan/"/>
   </url>
   <url>
@@ -2687,6 +2725,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/juventus/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/juventus/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/juventus/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/juventus/"/>
   </url>
   <url>
@@ -2696,6 +2735,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/chelsea/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/chelsea/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/chelsea/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/chelsea/"/>
   </url>
   <url>
@@ -2705,6 +2745,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/manchester-city/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/manchester-city/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/manchester-city/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/manchester-city/"/>
   </url>
   <url>
@@ -2714,6 +2755,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/paris-saint-germain/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/paris-saint-germain/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/paris-saint-germain/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/paris-saint-germain/"/>
   </url>
   <url>
@@ -2723,6 +2765,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/inter-milan/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/inter-milan/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/inter-milan/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/inter-milan/"/>
   </url>
   <url>
@@ -2732,6 +2775,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/atletico-madrid/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/atletico-madrid/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/atletico-madrid/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/atletico-madrid/"/>
   </url>
   <url>
@@ -2741,6 +2785,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/borussia-dortmund/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/borussia-dortmund/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/borussia-dortmund/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/borussia-dortmund/"/>
   </url>
   <url>
@@ -2970,6 +3015,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/river-plate/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/river-plate/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/river-plate/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/river-plate/"/>
   </url>
   <url>
@@ -2999,6 +3045,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/france/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/francia/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/franca/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/france/"/>
   </url>
   <url>
@@ -3008,6 +3055,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/england/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/inglaterra/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/inglaterra/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/england/"/>
   </url>
   <url>
@@ -3017,6 +3065,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/germany/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/alemania/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/alemanha/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/germany/"/>
   </url>
   <url>
@@ -3026,6 +3075,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/argentina/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/argentina/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/argentina/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/argentina/"/>
   </url>
   <url>
@@ -3035,6 +3085,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/uruguay/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/uruguay/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/uruguai/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/uruguay/"/>
   </url>
   <url>
@@ -3044,6 +3095,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/spain/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/espana/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/espanha/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/spain/"/>
   </url>
   <url>
@@ -3053,6 +3105,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/italy/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/italia/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/italia/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/italy/"/>
   </url>
   <url>
@@ -3071,6 +3124,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/colombia/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/colombia/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/colombia/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/colombia/"/>
   </url>
   <url>
@@ -3099,6 +3153,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/netherlands/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/paises-bajos/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/holanda/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/netherlands/"/>
   </url>
   <url>
@@ -3108,6 +3163,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/croatia/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/croacia/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/croacia/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/croatia/"/>
   </url>
   <url>
@@ -3145,6 +3201,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/awards/ballon-dor/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/premios/balon-de-oro/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/premios/bola-de-ouro/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/awards/ballon-dor/"/>
   </url>
   <url>
@@ -3154,6 +3211,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/awards/champions-league-winners/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/premios/ganadores-champions-league/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/premios/campeoes-champions-league/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/awards/champions-league-winners/"/>
   </url>
   <url>
@@ -3163,6 +3221,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/awards/world-cup-winners/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/premios/ganadores-mundial/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/premios/campeoes-copa-do-mundo/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/awards/world-cup-winners/"/>
   </url>
   <url>
@@ -4302,6 +4361,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/trivia/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/trivia/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/trivia/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/trivia/"/>
   </url>
   <url>
@@ -4647,6 +4707,156 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/"/>
   </url>
   <url>
+    <loc>https://playmaker.best/pt/premios/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/awards/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/premios/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/premios/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/awards/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/clubes/real-madrid/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/real-madrid/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/real-madrid/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/real-madrid/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/real-madrid/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/clubes/barcelona/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/barcelona/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/barcelona/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/barcelona/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/barcelona/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/clubes/arsenal/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/arsenal/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/arsenal/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/arsenal/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/arsenal/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/clubes/manchester-united/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/manchester-united/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/manchester-united/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/manchester-united/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/manchester-united/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/clubes/liverpool/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/liverpool/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/liverpool/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/liverpool/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/liverpool/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/clubes/bayern-munich/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/bayern-munich/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/bayern-munich/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/bayern-munich/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/bayern-munich/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/clubes/ac-milan/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/ac-milan/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/ac-milan/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/ac-milan/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/ac-milan/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/clubes/juventus/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/juventus/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/juventus/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/juventus/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/juventus/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/clubes/chelsea/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/chelsea/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/chelsea/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/chelsea/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/chelsea/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/clubes/manchester-city/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/manchester-city/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/manchester-city/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/manchester-city/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/manchester-city/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/clubes/paris-saint-germain/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/paris-saint-germain/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/paris-saint-germain/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/paris-saint-germain/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/paris-saint-germain/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/clubes/inter-milan/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/inter-milan/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/inter-milan/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/inter-milan/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/inter-milan/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/clubes/atletico-madrid/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/atletico-madrid/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/atletico-madrid/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/atletico-madrid/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/atletico-madrid/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/clubes/borussia-dortmund/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/borussia-dortmund/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/borussia-dortmund/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/borussia-dortmund/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/borussia-dortmund/"/>
+  </url>
+  <url>
     <loc>https://playmaker.best/pt/clubes/benfica/</loc>
     <lastmod>2027-01-01</lastmod>
     <changefreq>weekly</changefreq>
@@ -4687,6 +4897,16 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/palmeiras/"/>
   </url>
   <url>
+    <loc>https://playmaker.best/pt/clubes/river-plate/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/river-plate/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/river-plate/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/river-plate/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/river-plate/"/>
+  </url>
+  <url>
     <loc>https://playmaker.best/pt/clubes/flamengo/</loc>
     <lastmod>2027-01-01</lastmod>
     <changefreq>weekly</changefreq>
@@ -4707,6 +4927,86 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/brazil/"/>
   </url>
   <url>
+    <loc>https://playmaker.best/pt/selecoes/franca/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/france/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/francia/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/franca/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/france/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/selecoes/inglaterra/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/england/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/inglaterra/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/inglaterra/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/england/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/selecoes/alemanha/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/germany/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/alemania/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/alemanha/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/germany/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/selecoes/argentina/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/argentina/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/argentina/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/argentina/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/argentina/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/selecoes/uruguai/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/uruguay/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/uruguay/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/uruguai/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/uruguay/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/selecoes/espanha/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/spain/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/espana/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/espanha/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/spain/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/selecoes/italia/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/italy/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/italia/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/italia/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/italy/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/selecoes/colombia/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/colombia/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/colombia/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/colombia/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/colombia/"/>
+  </url>
+  <url>
     <loc>https://playmaker.best/pt/selecoes/portugal/</loc>
     <lastmod>2027-01-01</lastmod>
     <changefreq>weekly</changefreq>
@@ -4717,6 +5017,26 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/portugal/"/>
   </url>
   <url>
+    <loc>https://playmaker.best/pt/selecoes/holanda/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/netherlands/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/paises-bajos/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/holanda/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/netherlands/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/selecoes/croacia/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/croatia/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/croacia/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/croacia/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/croatia/"/>
+  </url>
+  <url>
     <loc>https://playmaker.best/pt/ligas/europa-league/</loc>
     <lastmod>2027-01-01</lastmod>
     <changefreq>weekly</changefreq>
@@ -4725,6 +5045,36 @@
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/europa-league/"/>
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/europa-league/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/europa-league/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/premios/bola-de-ouro/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/awards/ballon-dor/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/premios/balon-de-oro/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/premios/bola-de-ouro/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/awards/ballon-dor/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/premios/campeoes-champions-league/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/awards/champions-league-winners/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/premios/ganadores-champions-league/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/premios/campeoes-champions-league/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/awards/champions-league-winners/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/premios/campeoes-copa-do-mundo/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/awards/world-cup-winners/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/premios/ganadores-mundial/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/premios/campeoes-copa-do-mundo/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/awards/world-cup-winners/"/>
   </url>
   <url>
     <loc>https://playmaker.best/pt/jogar/passa-e-joga/</loc>
@@ -5855,6 +6205,16 @@
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/copa-libertadores/mas-o-menos/"/>
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/copa-libertadores/mais-ou-menos/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/copa-libertadores/more-or-less/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/trivia/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/trivia/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/trivia/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/trivia/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/trivia/"/>
   </url>
   <url>
     <loc>https://playmaker.best/pt/respostas/</loc>

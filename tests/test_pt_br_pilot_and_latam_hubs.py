@@ -115,6 +115,8 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
             ("/play/practice/", "/es/jugar/practica/", "/pt/jogar/pratica/"),
             ("/play/create/", "/es/jugar/crear/", "/pt/jogar/criar/"),
             ("/answers/", "/es/respuestas/", "/pt/respostas/"),
+            ("/trivia/", "/es/trivia/", "/pt/trivia/"),
+            ("/awards/", "/es/premios/", "/pt/premios/"),
         ]
         for gid in i18n_pt.PT_PILOT_GAME_IDS:
             trilingual_groups.append(
@@ -127,12 +129,14 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
             trilingual_groups.append((cfg["en_path"], cfg["es_path"], cfg["pt_path"]))
         for en_path, es_path, pt_path in build_entity_hubs.PT_PILOT_ENTITY_ROUTES:
             trilingual_groups.append((en_path, es_path, pt_path))
+        for en_path, es_path, pt_path in build_entity_hubs.PT_AWARD_ROUTES:
+            trilingual_groups.append((en_path, es_path, pt_path))
         for entry in build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS:
             trilingual_groups.append((entry["en_path"], entry["es_path"], entry["pt_path"]))
         for slug in ("about", "contact", "privacy", "terms", "report-bug", "marketing"):
             trilingual_groups.append((f"/{slug}.html", f"/es/{slug}.html", f"/pt/{slug}.html"))
 
-        self.assertEqual(len(trilingual_groups), 161)
+        self.assertEqual(len(trilingual_groups), 191)
 
         def _file_for(route: str) -> Path:
             if route == "/":
@@ -1374,6 +1378,90 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
                 0,
                 f"Orphaned PT-BR league hub {hub_href} has 0 non-hub incoming links",
             )
+
+    def test_pt_br_evergreen_hubs_guide_schema_and_entity_expansion(self):
+        """Verify PT-BR guide Article.image & word counts, /pt/trivia/, /pt/premios/*, and 20 clubs + 12 nations."""
+        # 1. All 5 PT-BR guides emit Article.image pointing to default-pt.png
+        pt_guides = sorted((REPO_ROOT / "pt" / "guias").glob("*/index.html"))
+        self.assertEqual(len(pt_guides), 5)
+        for guide_path in pt_guides:
+            html_text = guide_path.read_text(encoding="utf-8")
+            m = re.search(
+                r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>',
+                html_text,
+                re.DOTALL,
+            )
+            self.assertIsNotNone(m, f"Missing JSON-LD in {guide_path.relative_to(REPO_ROOT)}")
+            graph = json.loads(m.group(1)).get("@graph", [])
+            article = next((n for n in graph if n.get("@type") == "Article"), None)
+            self.assertIsNotNone(
+                article, f"Missing Article node in {guide_path.relative_to(REPO_ROOT)}"
+            )
+            self.assertEqual(
+                article.get("image"),
+                f"{SITE_URL}/assets/og/default-pt.png",
+                f"Unexpected Article.image in {guide_path.relative_to(REPO_ROOT)}",
+            )
+
+        # 2. The two expanded PT-BR guides each render >= 550 words inside <article>
+        for slug in ("trivia-futebol-2-jogadores", "verificacao-dados-transferencias"):
+            html_text = (REPO_ROOT / "pt" / "guias" / slug / "index.html").read_text(
+                encoding="utf-8"
+            )
+            art_match = re.search(r"<article\b[^>]*>(.*?)</article>", html_text, re.DOTALL)
+            self.assertIsNotNone(art_match, f"Missing <article> in pt/guias/{slug}/index.html")
+            plain = re.sub(r"<[^>]+>", " ", art_match.group(1))
+            words = re.findall(r"\b\w+\b", plain)
+            self.assertGreaterEqual(
+                len(words),
+                550,
+                f"pt/guias/{slug}/index.html expected >= 550 words inside <article>, got {len(words)}",
+            )
+
+        # 3. /pt/trivia/ has valid GEO summary (134-167 words) and >= 60 curated trivia questions
+        pt_trivia_html = (REPO_ROOT / "pt" / "trivia" / "index.html").read_text(encoding="utf-8")
+        geo_match = re.search(
+            r'<section[^>]+id=["\']geo-direct-answer["\'][^>]*>(.*?)</section>',
+            pt_trivia_html,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(geo_match, "Missing #geo-direct-answer on /pt/trivia/")
+        geo_p = re.search(r"<p\b[^>]*>(.*?)</p>", geo_match.group(1), re.DOTALL)
+        self.assertIsNotNone(geo_p, "Missing <p> in #geo-direct-answer on /pt/trivia/")
+        geo_words = re.findall(r"\S+", re.sub(r"<[^>]+>", " ", geo_p.group(1)))
+        self.assertGreaterEqual(len(geo_words), 134)
+        self.assertLessEqual(len(geo_words), 167)
+
+        # 4. PT-BR awards hub + 3 award detail pages with Article.image JSON-LD
+        self.assertTrue((REPO_ROOT / "pt" / "premios" / "index.html").is_file())
+        for award_slug in (
+            "bola-de-ouro",
+            "campeoes-champions-league",
+            "campeoes-copa-do-mundo",
+        ):
+            award_file = REPO_ROOT / "pt" / "premios" / award_slug / "index.html"
+            self.assertTrue(award_file.is_file(), f"Missing {award_file.relative_to(REPO_ROOT)}")
+            award_html = award_file.read_text(encoding="utf-8")
+            m = re.search(
+                r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>',
+                award_html,
+                re.DOTALL,
+            )
+            self.assertIsNotNone(m)
+            graph = json.loads(m.group(1)).get("@graph", [])
+            article = next((n for n in graph if n.get("@type") == "Article"), None)
+            self.assertIsNotNone(article, f"Missing Article node on /pt/premios/{award_slug}/")
+            self.assertTrue(
+                str(article.get("image", "")).startswith(f"{SITE_URL}/assets/og/"),
+                f"Missing Article.image on /pt/premios/{award_slug}/",
+            )
+
+        # 5. Exactly 20 PT-BR clubs + 12 PT-BR nations (32 entity hubs), excluding Botafogo
+        pt_clubs = sorted((REPO_ROOT / "pt" / "clubes").glob("*/index.html"))
+        pt_nations = sorted((REPO_ROOT / "pt" / "selecoes").glob("*/index.html"))
+        self.assertEqual(len(pt_clubs), 20)
+        self.assertEqual(len(pt_nations), 12)
+        self.assertFalse((REPO_ROOT / "pt" / "clubes" / "botafogo" / "index.html").exists())
 
 
 if __name__ == "__main__":

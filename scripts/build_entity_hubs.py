@@ -60,6 +60,17 @@ def _esc(val):
     return html_lib.escape(str(val), quote=True)
 
 
+def _resolve_entity_og_image_url(og_image_slug, lang):
+    """Returns localized OG image URL if the PNG exists on disk, else falls back to default-{lang}.png."""
+    rel = f"assets/og/{og_image_slug}-{lang}.png"
+    if os.path.isfile(os.path.join(_ROOT_DIR, rel)):
+        return f"{SITE_URL}/{rel}"
+    fallback = f"assets/og/default-{lang}.png"
+    if os.path.isfile(os.path.join(_ROOT_DIR, fallback)):
+        return f"{SITE_URL}/{fallback}"
+    return f"{SITE_URL}/assets/og/default-en.png"
+
+
 CLUB_HUB_CONFIGS = [
     {
         "entity_type": "club",
@@ -2404,8 +2415,10 @@ SPECIAL_ENTITY_HUB_CONFIGS = [
         "slug": "ballon-dor",
         "en_path": "/awards/ballon-dor/",
         "es_path": "/es/premios/balon-de-oro/",
+        "pt_path": "/pt/premios/bola-de-ouro/",
         "name_en": "Ballon d'Or",
         "name_es": "Balón de Oro",
+        "name_pt": "Bola de Ouro",
         "wikidata_url": "https://www.wikidata.org/entity/Q166177",
         "accent": "#f59e0b",
         "icon": "military_tech",
@@ -2418,14 +2431,20 @@ SPECIAL_ENTITY_HUB_CONFIGS = [
             "Explora 34 leyendas del Balón de Oro verificadas en Wikidata (1956–2025) en el "
             "registro de honores de Playmaker, con clubes, nacionalidades y modos diarios."
         ),
+        "blurb_pt": (
+            "Explore lendas verificadas da Bola de Ouro (1956–2025) no registro de títulos do "
+            "Playmaker, com clubes de carreira, nacionalidades e modos diários de trivia."
+        ),
     },
     {
         "entity_type": "award",
         "slug": "champions-league-winners",
         "en_path": "/awards/champions-league-winners/",
         "es_path": "/es/premios/ganadores-champions-league/",
+        "pt_path": "/pt/premios/campeoes-champions-league/",
         "name_en": "UEFA Champions League Winners",
         "name_es": "Ganadores de la Champions League",
+        "name_pt": "Campeões da Champions League",
         "wikidata_url": "https://www.wikidata.org/entity/Q18756",
         "accent": "#0ea5e9",
         "icon": "emoji_events",
@@ -2438,14 +2457,20 @@ SPECIAL_ENTITY_HUB_CONFIGS = [
             "Explora 521 ganadores de la UEFA Champions League verificados en Wikidata en el "
             "registro de honores de Playmaker, juega un reto instantáneo y revisa clubes y países."
         ),
+        "blurb_pt": (
+            "Explore campeões verificados da UEFA Champions League no registro de títulos do "
+            "Playmaker, jogue o desafio instantâneo e filtre por país e clubes."
+        ),
     },
     {
         "entity_type": "award",
         "slug": "world-cup-winners",
         "en_path": "/awards/world-cup-winners/",
         "es_path": "/es/premios/ganadores-mundial/",
+        "pt_path": "/pt/premios/campeoes-copa-do-mundo/",
         "name_en": "FIFA World Cup Winners",
         "name_es": "Campeones del Mundial",
+        "name_pt": "Campeões da Copa do Mundo",
         "wikidata_url": "https://www.wikidata.org/entity/Q19317",
         "accent": "#10b981",
         "icon": "public",
@@ -2457,6 +2482,10 @@ SPECIAL_ENTITY_HUB_CONFIGS = [
         "blurb_es": (
             "Explora 206 campeones de la Copa Mundial de la FIFA verificados en Wikidata en el "
             "registro de honores de Playmaker, juega un reto instantáneo y revisa selecciones."
+        ),
+        "blurb_pt": (
+            "Explore campeões verificados da Copa do Mundo da FIFA no registro de títulos do "
+            "Playmaker, jogue o desafio instantâneo e consulte o palmarés oficial."
         ),
     },
 ]
@@ -2482,6 +2511,7 @@ ENTITY_DIRECTORY_ROUTES = [
 PT_ENTITY_DIRECTORY_ROUTES = [
     ("/clubs/", "/es/clubes/", "/pt/clubes/"),
     ("/nations/", "/es/selecciones/", "/pt/selecoes/"),
+    ("/awards/", "/es/premios/", "/pt/premios/"),
 ]
 ENTITY_HUB_ROUTES = [(c["en_path"], c["es_path"]) for c in ALL_ENTITY_HUB_CONFIGS]
 ALL_ENTITY_ROUTES = ENTITY_DIRECTORY_ROUTES + ENTITY_HUB_ROUTES
@@ -2582,6 +2612,7 @@ PT_ENTITY_COPY = {
     "portugal": {
         "pt_path": "/pt/selecoes/portugal/",
         "name_pt": "Portugal",
+        "best_finish_pt": "3º lugar (1966) · Eurocopa 2016",
         "blurb_pt": (
             "Explore a Seleção de Portugal no Transfermarkt: maiores transferências em euros (€), "
             "lendas verificadas da Liga dos Campeões e modos diários de trivia em português."
@@ -2593,12 +2624,399 @@ PT_ENTITY_COPY = {
             "FC e em Top Transferências."
         ),
     },
+    "real-madrid": {
+        "pt_path": "/pt/clubes/real-madrid/",
+        "name_pt": "Real Madrid",
+        "league_pt": "La Liga",
+        "league_pt_path": "/pt/ligas/la-liga/",
+        "blurb_pt": (
+            "Explore as contratações recordes verificadas do Real Madrid no Transfermarkt, selos "
+            "de Passaporte FC, escalações históricas da Champions e lendas merengues."
+        ),
+        "tactics_pt": (
+            "O arquivo do Real Madrid no Transfermarkt combina marcos da era galáctica com "
+            "contratações acima de €100M como Jude Bellingham, Eden Hazard e Gareth Bale. Todas "
+            "as taxas em Top Transferências são padronizadas em euros (€) sem empréstimos, e o "
+            "Passaporte FC premia a memória de craques brasileiros, franceses e croatas desde 1990."
+        ),
+    },
+    "barcelona": {
+        "pt_path": "/pt/clubes/barcelona/",
+        "name_pt": "Barcelona",
+        "league_pt": "La Liga",
+        "league_pt_path": "/pt/ligas/la-liga/",
+        "blurb_pt": (
+            "Domine as contratações recordes do FC Barcelona no Transfermarkt, selos internacionais "
+            "de Passaporte FC, escalações clássicas da Champions e lendas verificadas."
+        ),
+        "tactics_pt": (
+            "A tabela de Top Transferências do Barcelona destaca os investimentos pós-2017 "
+            "(Philippe Coutinho, Ousmane Dembélé, Antoine Griezmann) ao lado de Neymar, Luis "
+            "Suárez e Zlatan Ibrahimović. Em Isto & Aquilo e Corrente de Jogadores, lembre das "
+            "pontes históricas entre Brasil, Ajax, Premier League e Camp Nou."
+        ),
+    },
+    "manchester-city": {
+        "pt_path": "/pt/clubes/manchester-city/",
+        "name_pt": "Manchester City",
+        "league_pt": "Premier League",
+        "league_pt_path": "/pt/ligas/premier-league/",
+        "blurb_pt": (
+            "Confira as maiores contratações do Manchester City em euros no Transfermarkt, selos "
+            "de Passaporte FC, escalações campeãs e ídolos da era moderna."
+        ),
+        "tactics_pt": (
+            "O Manchester City concentra contratações de alto valor na Premier League padronizadas "
+            "em euros (€), como Jack Grealish, Josko Gvardiol, Kevin De Bruyne, Rodri e Erling "
+            "Haaland. Brasileiros como Ederson, Fernandinho e Gabriel Jesus conectam o clube "
+            "diretamente ao Brasileirão e à Seleção Brasileira nos desafios diários."
+        ),
+    },
+    "liverpool": {
+        "pt_path": "/pt/clubes/liverpool/",
+        "name_pt": "Liverpool",
+        "league_pt": "Premier League",
+        "league_pt_path": "/pt/ligas/premier-league/",
+        "blurb_pt": (
+            "Explore os recordes de transferência do Liverpool no Transfermarkt, selos de "
+            "Passaporte FC em Anfield, escalações épicas da Champions e lendas dos Reds."
+        ),
+        "tactics_pt": (
+            "As maiores taxas do Liverpool em euros (€) passam por Darwin Núñez, Virgil van Dijk, "
+            "Dominik Szoboszlai e Alisson Becker, sempre sem rumores de bônus. Em Passaporte FC e "
+            "Corrente de Jogadores, nomes como Alisson, Fabinho, Roberto Firmino, Philippe Coutinho "
+            "e Luis Díaz formam conexões diretas com a América do Sul."
+        ),
+    },
+    "arsenal": {
+        "pt_path": "/pt/clubes/arsenal/",
+        "name_pt": "Arsenal",
+        "league_pt": "Premier League",
+        "league_pt_path": "/pt/ligas/premier-league/",
+        "blurb_pt": (
+            "Consulte as contratações recordes do Arsenal em euros no Transfermarkt, selos de "
+            "Passaporte FC dos Invencíveis até hoje, escalações clássicas e lendas."
+        ),
+        "tactics_pt": (
+            "O ranking de transferências do Arsenal é liderado por Declan Rice, Nicolas Pépé, "
+            "Kai Havertz e Pierre-Emerick Aubameyang em euros (€). No Passaporte FC, o elenco "
+            "francês da era Wenger e a forte base brasileira recente (Gabriel Jesus, Gabriel "
+            "Martinelli, Gabriel Magalhães) resolvem múltiplos quadrantes."
+        ),
+    },
+    "chelsea": {
+        "pt_path": "/pt/clubes/chelsea/",
+        "name_pt": "Chelsea",
+        "league_pt": "Premier League",
+        "league_pt_path": "/pt/ligas/premier-league/",
+        "blurb_pt": (
+            "Explore as transferências recordes do Chelsea no Transfermarkt, selos globais de "
+            "Passaporte FC, escalações campeãs da Champions e lendas de Stamford Bridge."
+        ),
+        "tactics_pt": (
+            "O Chelsea reúne algumas das maiores taxas da história da Premier League em euros (€), "
+            "incluindo Enzo Fernández, Moisés Caicedo, Romelu Lukaku e Kepa Arrizabalaga. A lista "
+            "de brasileiros em Stamford Bridge (Thiago Silva, David Luiz, Oscar, Ramires, Willian) "
+            "é um atalho valioso em Isto & Aquilo e Jogou Com."
+        ),
+    },
+    "manchester-united": {
+        "pt_path": "/pt/clubes/manchester-united/",
+        "name_pt": "Manchester United",
+        "league_pt": "Premier League",
+        "league_pt_path": "/pt/ligas/premier-league/",
+        "blurb_pt": (
+            "Verifique os recordes de transferências do Manchester United no Transfermarkt, selos "
+            "de Passaporte FC, escalações clássicas e lendas de Old Trafford."
+        ),
+        "tactics_pt": (
+            "O top 10 de transferências do Manchester United fica concentrado entre €70M e €105M "
+            "(Paul Pogba, Antony, Harry Maguire, Jadon Sancho, Romelu Lukaku), tornando essencial "
+            "conhecer os valores em euros (€). Em Escalação e Jogou Com, revise os elencos de "
+            "1999, 2008 e os craques ingleses, portugueses, brasileiros e argentinos recentes."
+        ),
+    },
+    "paris-saint-germain": {
+        "pt_path": "/pt/clubes/paris-saint-germain/",
+        "name_pt": "Paris Saint-Germain",
+        "league_pt": "Ligue 1",
+        "league_pt_path": "/pt/ligas/ligue-1/",
+        "blurb_pt": (
+            "Explore as contratações recordes do PSG no Transfermarkt (Neymar, Mbappé), selos de "
+            "Passaporte FC, escalações da Champions e lendas do Parc des Princes."
+        ),
+        "tactics_pt": (
+            "O Paris Saint-Germain detém as duas maiores transferências da história no "
+            "Transfermarkt: Neymar (€222.0M em 2017) e Kylian Mbappé (€180.0M em 2018, na compra "
+            "definitiva). A histórica colônia brasileira do PSG (Raí, Ronaldinho, Thiago Silva, "
+            "Marquinhos, Neymar) desbloqueia inúmeras combinações nos jogos diários."
+        ),
+    },
+    "bayern-munich": {
+        "pt_path": "/pt/clubes/bayern-munich/",
+        "name_pt": "Bayern de Munique",
+        "league_pt": "Bundesliga",
+        "league_pt_path": "/pt/ligas/bundesliga/",
+        "blurb_pt": (
+            "Confira os recordes de transferências do Bayern de Munique no Transfermarkt, selos "
+            "de Passaporte FC, escalações da Champions e lendas da Bundesliga."
+        ),
+        "tactics_pt": (
+            "Harry Kane, Lucas Hernández, Matthijs de Ligt e Kim Min-jae lideram o ranking em "
+            "euros (€) do Bayern de Munique no Transfermarkt. Em Isto & Aquilo e Passaporte FC, "
+            "lembre dos brasileiros que marcaram época na Baviera (Lúcio, Zé Roberto, Élber, "
+            "Rafinha, Philippe Coutinho) e das pontes com Real Madrid e Juventus."
+        ),
+    },
+    "ac-milan": {
+        "pt_path": "/pt/clubes/ac-milan/",
+        "name_pt": "AC Milan",
+        "league_pt": "Serie A",
+        "league_pt_path": "/pt/ligas/serie-a/",
+        "blurb_pt": (
+            "Explore as contratações verificadas do AC Milan no Transfermarkt, selos de Passaporte "
+            "FC, escalações heptacampeãs europeias e lendas rossoneras."
+        ),
+        "tactics_pt": (
+            "O AC Milan conecta a era dourada da Serie A (Kaká, Ronaldo, Ronaldinho, Cafu, Dida, "
+            "Shevchenko, Maldini) a contratações modernas em euros (€) como Rafael Leão, Lucas "
+            "Paquetá e Christian Pulisic. Em Corrente de Jogadores, craques que passaram por "
+            "Milan, Inter e Juventus resolvem tabuleiros italianos com facilidade."
+        ),
+    },
+    "inter-milan": {
+        "pt_path": "/pt/clubes/inter-milan/",
+        "name_pt": "Inter de Milão",
+        "league_pt": "Serie A",
+        "league_pt_path": "/pt/ligas/serie-a/",
+        "blurb_pt": (
+            "Consulte as transferências recordes da Inter de Milão no Transfermarkt, selos de "
+            "Passaporte FC, escalações da Tríplice Coroa e lendas nerazzurras."
+        ),
+        "tactics_pt": (
+            "Romelu Lukaku, Christian Vieri, Achraf Hakimi e Nicolò Barella encabeçam o ranking "
+            "da Inter de Milão no Transfermarkt. Para jogadores brasileiros, lembrar do elenco da "
+            "Tríplice Coroa de 2010 (Júlio César, Maicon, Lúcio) além de Ronaldo Fenômeno e "
+            "Adriano desbloqueia respostas raras em Escalação e Passaporte FC."
+        ),
+    },
+    "juventus": {
+        "pt_path": "/pt/clubes/juventus/",
+        "name_pt": "Juventus",
+        "league_pt": "Serie A",
+        "league_pt_path": "/pt/ligas/serie-a/",
+        "blurb_pt": (
+            "Explore as contratações recordes da Juventus no Transfermarkt (Cristiano Ronaldo, "
+            "Higuaín), selos de Passaporte FC, escalações clássicas e lendas de Turim."
+        ),
+        "tactics_pt": (
+            "Cristiano Ronaldo (€117.0M), Gonzalo Higuaín (€90.0M), Matthijs de Ligt e Dušan "
+            "Vlahović lideram a tabela verificada da Juventus em euros (€). A Velha Senhora é "
+            "uma ponte de elite entre Serie A, Real Madrid, Premier League e seleção italiana "
+            "em Isto & Aquilo e Corrente de Jogadores."
+        ),
+    },
+    "atletico-madrid": {
+        "pt_path": "/pt/clubes/atletico-madrid/",
+        "name_pt": "Atlético de Madrid",
+        "league_pt": "La Liga",
+        "league_pt_path": "/pt/ligas/la-liga/",
+        "blurb_pt": (
+            "Confira as contratações recordes do Atlético de Madrid no Transfermarkt, selos de "
+            "Passaporte FC, escalações da era Simeone e lendas colchoneras."
+        ),
+        "tactics_pt": (
+            "João Félix (€127.2M), Julián Álvarez, Thomas Lemar e Diego Costa comandam a tabela "
+            "do Atlético de Madrid em euros (€). A forte presença de brasileiros, argentinos e "
+            "uruguaios sob Diego Simeone (Filipe Luís, Miranda, Diego Godín, Luis Suárez, "
+            "Antoine Griezmann) garante cruzamentos valiosos em todos os modos diários."
+        ),
+    },
+    "borussia-dortmund": {
+        "pt_path": "/pt/clubes/borussia-dortmund/",
+        "name_pt": "Borussia Dortmund",
+        "league_pt": "Bundesliga",
+        "league_pt_path": "/pt/ligas/bundesliga/",
+        "blurb_pt": (
+            "Explore as contratações verificadas do Borussia Dortmund no Transfermarkt, selos de "
+            "Passaporte FC, escalações europeias e lendas da Muralha Amarela."
+        ),
+        "tactics_pt": (
+            "O Borussia Dortmund combina contratações precisas na faixa de €30M–€35M (Ousmane "
+            "Dembélé, Mats Hummels, Sébastien Haller) com uma das maiores fábricas de craques da "
+            "Europa (Erling Haaland, Jude Bellingham, Robert Lewandowski). Em Destino da "
+            "Transferência, lembre das vendas diretas do BVB para Bayern, Real Madrid e Premier League."
+        ),
+    },
+    "river-plate": {
+        "pt_path": "/pt/clubes/river-plate/",
+        "name_pt": "River Plate",
+        "league_pt": "Copa Libertadores",
+        "league_pt_path": "/pt/ligas/copa-libertadores/",
+        "blurb_pt": (
+            "Explore as transferências verificadas do River Plate no Transfermarkt, selos de "
+            "Passaporte FC e lendas milionárias da Copa Libertadores e do futebol mundial."
+        ),
+        "tactics_pt": (
+            "O River Plate forma uma ponte histórica entre a Copa Libertadores, o futebol "
+            "argentino e os gigantes europeus. Nomes revelados ou consagrados em Núñez como "
+            "Enzo Fernández, Julián Álvarez, Gonzalo Higuaín, Javier Mascherano e Radamel Falcao "
+            "destravam conexões rápidas em Corrente de Jogadores e Isto & Aquilo."
+        ),
+    },
+    "argentina": {
+        "pt_path": "/pt/selecoes/argentina/",
+        "name_pt": "Argentina",
+        "blurb_pt": (
+            "Explore a tricampeã mundial Argentina no Transfermarkt: maiores transferências em "
+            "euros (€), lendas da Albiceleste e modos diários de trivia da Copa."
+        ),
+        "tactics_pt": (
+            "O ranking de transferências da Argentina é liderado por Enzo Fernández (€121.0M), "
+            "Gonzalo Higuaín (€90.0M), Julián Álvarez e Ángel Di María. Craques argentinos "
+            "conectam River Plate, Boca Juniors e Libertadores às grandes ligas europeias em "
+            "Corrente de Jogadores, Top Transferências e Passaporte FC."
+        ),
+    },
+    "france": {
+        "pt_path": "/pt/selecoes/franca/",
+        "name_pt": "França",
+        "blurb_pt": (
+            "Explore a bicampeã mundial França no Transfermarkt: transferências recordes (Kylian "
+            "Mbappé €180M), lendas dos Bleus e modos diários de trivia em português."
+        ),
+        "tactics_pt": (
+            "A França possui uma das tabelas mais profundas do Transfermarkt, liderada pela "
+            "compra definitiva de Kylian Mbappé em 2018 (€180.0M, e não o empréstimo de 2017), "
+            "Ousmane Dembélé, Antoine Griezmann e Paul Pogba. Jogadores franceses dominam os "
+            "cruzamentos de Premier League, La Liga e Serie A."
+        ),
+    },
+    "england": {
+        "pt_path": "/pt/selecoes/inglaterra/",
+        "name_pt": "Inglaterra",
+        "blurb_pt": (
+            "Explore a campeã mundial de 1966 Inglaterra: transferências recordes padronizadas "
+            "em euros (€) no Transfermarkt, lendas inglesas e modos diários de trivia."
+        ),
+        "tactics_pt": (
+            "Transferências inglesas são a maior armadilha de conversão entre libras (£) e euros "
+            "(€). No Playmaker, todos os valores seguem o Transfermarkt em euros (€): Jude "
+            "Bellingham, Jack Grealish, Declan Rice, Harry Kane e Harry Maguire lideram o ranking "
+            "definitivo sem rumores de metas."
+        ),
+    },
+    "germany": {
+        "pt_path": "/pt/selecoes/alemanha/",
+        "name_pt": "Alemanha",
+        "blurb_pt": (
+            "Explore a tetracampeã mundial Alemanha no Transfermarkt: maiores transferências em "
+            "euros (€), lendas da Mannschaft e modos diários da Copa do Mundo."
+        ),
+        "tactics_pt": (
+            "A tabela da Alemanha no Transfermarkt combina grandes movimentos recentes para a "
+            "Premier League (Florian Wirtz, Kai Havertz) com clássicos como Timo Werner, Leroy "
+            "Sané e Mesut Özil. Os campeões mundiais de 2014 são trunfos seguros em cruzamentos "
+            "de Bundesliga, Champions League e Copa do Mundo."
+        ),
+    },
+    "spain": {
+        "pt_path": "/pt/selecoes/espanha/",
+        "name_pt": "Espanha",
+        "blurb_pt": (
+            "Explore a campeã mundial de 2010 Espanha: transferências recordes no Transfermarkt, "
+            "lendas da geração dourada de La Roja e modos diários de trivia."
+        ),
+        "tactics_pt": (
+            "O ranking espanhol destaca marcos na Premier League como o recorde de goleiros de "
+            "Kepa Arrizabalaga (€80.0M), Rodri, Álvaro Morata e Marc Cucurella. Em Corrente de "
+            "Jogadores, Álvaro Morata e Cesc Fàbregas são duas das melhores pontes entre La Liga, "
+            "Premier League e Serie A."
+        ),
+    },
+    "italy": {
+        "pt_path": "/pt/selecoes/italia/",
+        "name_pt": "Itália",
+        "blurb_pt": (
+            "Explore a tetracampeã mundial Itália no Transfermarkt: transferências recordes em "
+            "euros (€), lendas da Azzurra e modos diários da Copa e da Serie A."
+        ),
+        "tactics_pt": (
+            "A Itália mescla recordes históricos da Serie A (Gianluigi Buffon, Christian Vieri) "
+            "com grandes vendas modernas para Inglaterra e França (Sandro Tonali, Jorginho, "
+            "Marco Verratti). Fique atento aos italianos que defenderam Juventus, Inter e AC "
+            "Milan em Isto & Aquilo."
+        ),
+    },
+    "uruguay": {
+        "pt_path": "/pt/selecoes/uruguai/",
+        "name_pt": "Uruguai",
+        "blurb_pt": (
+            "Explore o bicampeão mundial Uruguai no Transfermarkt: maiores transferências (Darwin "
+            "Núñez, Luis Suárez, Edinson Cavani), lendas celestes e trivia da Copa."
+        ),
+        "tactics_pt": (
+            "O Uruguai tem peso gigantesco nos modos do Playmaker: Darwin Núñez, Luis Suárez, "
+            "Edinson Cavani, Manuel Ugarte e Federico Valverde lideram o ranking em euros (€). "
+            "Atacantes multiclube como Suárez, Cavani e Diego Forlán desbloqueiam rotas valiosas "
+            "entre Libertadores, Premier League, La Liga e Serie A."
+        ),
+    },
+    "colombia": {
+        "pt_path": "/pt/selecoes/colombia/",
+        "name_pt": "Colômbia",
+        "best_finish_pt": "Quartas de final (2014) · Copa América 2001",
+        "blurb_pt": (
+            "Explore a Seleção da Colômbia no Transfermarkt: transferências recordes (James "
+            "Rodríguez, Luis Díaz, Radamel Falcao), lendas cafeteiras e trivia da Copa."
+        ),
+        "tactics_pt": (
+            "James Rodríguez (€75.0M para o Real Madrid), Luis Díaz (Liverpool) e Radamel Falcao "
+            "lideram o ranking colombiano no Transfermarkt. O FC Porto funciona como a principal "
+            "porta de entrada europeia dos colombianos em Destino da Transferência e Corrente de "
+            "Jogadores."
+        ),
+    },
+    "netherlands": {
+        "pt_path": "/pt/selecoes/holanda/",
+        "name_pt": "Holanda",
+        "best_finish_pt": "Vice-campeã (1974, 1978, 2010) · Euro 1988",
+        "blurb_pt": (
+            "Explore a Seleção da Holanda (Países Baixos) no Transfermarkt: recordes em euros (€), "
+            "lendas da Laranja Mecânica e modos diários de trivia da Copa."
+        ),
+        "tactics_pt": (
+            "Frenkie de Jong, Matthijs de Ligt, Virgil van Dijk e Antony/Cody Gakpo mostram o "
+            "peso das vendas da Eredivisie (Ajax e PSV) no Transfermarkt. Craques holandeses como "
+            "Clarence Seedorf, Arjen Robben e Ruud van Nistelrooy conectam facilmente Espanha, "
+            "Itália, Alemanha e Inglaterra."
+        ),
+    },
+    "croatia": {
+        "pt_path": "/pt/selecoes/croacia/",
+        "name_pt": "Croácia",
+        "best_finish_pt": "Vice-campeã (2018) · 3º lugar (1998, 2022)",
+        "blurb_pt": (
+            "Explore a Seleção da Croácia no Transfermarkt: transferências recordes (Joško "
+            "Gvardiol, Mateo Kovačić, Luka Modrić), lendas croatas e trivia da Copa."
+        ),
+        "tactics_pt": (
+            "Joško Gvardiol (€90.0M), Mateo Kovačić e Luka Modrić lideram o ranking croata no "
+            "Transfermarkt. Com campanhas recentes no pódio das Copas de 2018 e 2022, a Croácia "
+            "oferece respostas de elite em Real Madrid, Manchester City, Chelsea, Inter e Bayern."
+        ),
+    },
 }
 
 PT_PILOT_ENTITY_ROUTES = [
     (cfg["en_path"], cfg["es_path"], PT_ENTITY_COPY[cfg["slug"]]["pt_path"])
     for cfg in (*CLUB_HUB_CONFIGS, *NATION_HUB_CONFIGS)
     if cfg["slug"] in PT_ENTITY_COPY
+]
+PT_AWARD_ROUTES = [
+    (cfg["en_path"], cfg["es_path"], cfg["pt_path"])
+    for cfg in SPECIAL_ENTITY_HUB_CONFIGS
+    if cfg.get("entity_type") == "award" and cfg.get("pt_path")
 ]
 
 
@@ -3188,17 +3606,24 @@ def _build_nation_faqs(cfg, rec, is_es):
     titles_count = cfg["titles_count"]
     if is_pt:
         de_prep = _pt_country_de(name)
+        art_lower = (
+            "o "
+            if name in _PT_COUNTRY_MASC_ARTICLE
+            else ("a " if name in _PT_COUNTRY_FEM_ARTICLE else "")
+        )
+        art_upper = art_lower.capitalize() if art_lower else ""
         if titles_count > 0:
-            wc_q = f"Quantas Copas do Mundo o {name} já venceu e em quais anos?"
+            wc_q = f"Quantas Copas do Mundo {art_lower}{name} já venceu e em quais anos?"
             wc_a = (
-                f"O {name} soma {titles_count} {'título mundial' if titles_count == 1 else 'títulos mundiais'} "
-                f"({cfg['title_years']}) e é destaque na central lusófona de seleções do Playmaker."
+                f"{art_upper}{name} soma {titles_count} {'título mundial' if titles_count == 1 else 'títulos mundiais'} "
+                f"({cfg['title_years']}) e é destaque na central de seleções em português do Playmaker."
             )
         else:
+            best_pt = pt_copy.get("best_finish_pt", "Copa do Mundo 2026")
             wc_q = f"Qual é a melhor campanha histórica {de_prep} {name} em Copas do Mundo?"
             wc_a = (
-                f"A melhor campanha {de_prep} {name} em Copas do Mundo é o 3º lugar (1966), além do título "
-                f"da Eurocopa 2016, sendo uma das seleções em destaque no Playmaker rumo à Copa de 2026."
+                f"A melhor campanha {de_prep} {name} em Copas do Mundo é {best_pt}, "
+                f"sendo uma das seleções em destaque no Playmaker rumo à Copa de 2026."
             )
         return [
             (
@@ -3457,6 +3882,8 @@ def build_entity_micro_trivia_payload(
             prompt = (
                 f"Name {target_count} verified {entity_name} record transfers or World Cup legends"
             )
+    elif is_pt:
+        prompt = f"Cite {target_count} vencedores verificados de {entity_name}"
     elif is_es:
         prompt = f"Nombra {target_count} ganadores verificados de {entity_name}"
     else:
@@ -3747,7 +4174,7 @@ def _render_entity_detail_hub(
     faq_html = _render_faq_items(faqs)
     explore_html = _render_explore_cards(explore_entries)
 
-    og_image_url = f"{SITE_URL}/assets/og/{og_image_slug}-{lang}.png"
+    og_image_url = _resolve_entity_og_image_url(og_image_slug, lang)
     extra_scripts = ["games/entity-micro-trivia.js"] if micro_trivia_html else None
     nav_aria = "Trilha de navegação" if is_pt else ("Ruta de navegación" if is_es else "Breadcrumb")
     faq_heading = (
@@ -3863,6 +4290,8 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
 
     if is_pt:
         title = f"Trivia do {name}: Transferências Recordes | Playmaker"
+        if len(title) > 60:
+            title = f"Trivia do {name}: Transferências | Playmaker"
         description = (
             f"Jogue trivia do {name} com dados verificados do Transfermarkt: contratação recorde "
             f"{top0['player_name']} ({top0['fee_str']}), {rec['legends_total']} lendas e jogos diários."
@@ -4136,28 +4565,32 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         )
 
     if is_pt:
-        is_portuguese_club = cfg["slug"] in ("benfica", "porto", "sporting-cp")
-        league_explore_entries = (
-            [
-                ("/pt/ligas/champions-league/", "Liga dos Campeões", "purple"),
-                ("/pt/ligas/", "Todas as Ligas", "cyan"),
-            ]
-            if is_portuguese_club
-            else [
-                ("/pt/ligas/brasileirao/", "Brasileirão Série A", "cyan"),
-                ("/pt/ligas/copa-libertadores/", "Copa Libertadores", "amber"),
-            ]
-        )
+        league_explore_entries = [
+            (pt_copy["league_pt_path"], pt_copy["league_pt"], "purple"),
+            ("/pt/ligas/", "Todas as Ligas", "cyan"),
+        ]
+        pt_peer_slugs = [
+            c["slug"]
+            for c in CLUB_HUB_CONFIGS
+            if c["slug"] in PT_ENTITY_COPY
+            and c["slug"] != cfg["slug"]
+            and c["league_slug"] == cfg["league_slug"]
+        ] + [
+            c["slug"]
+            for c in CLUB_HUB_CONFIGS
+            if c["slug"] in PT_ENTITY_COPY
+            and c["slug"] != cfg["slug"]
+            and c["league_slug"] != cfg["league_slug"]
+        ]
         explore_entries = [
             ("/pt/clubes/", "Todos os Clubes", "accent"),
             ("/pt/selecoes/", "Todas as Seleções", "cyan"),
+            ("/pt/premios/", "Prêmios e Títulos", "amber"),
+            ("/pt/trivia/", "Banco de Trivia", "accent"),
             *league_explore_entries,
-            ("/pt/selecoes/brasil/", "Seleção Brasileira", "accent"),
-            ("/pt/selecoes/portugal/", "Seleção de Portugal", "cyan"),
             *[
                 (PT_ENTITY_COPY[s]["pt_path"], PT_ENTITY_COPY[s]["name_pt"], "amber")
-                for s in ("flamengo", "palmeiras", "benfica", "porto", "sporting-cp")
-                if s != cfg["slug"]
+                for s in pt_peer_slugs[:6]
             ],
         ]
     else:
@@ -4359,8 +4792,8 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
                 f"Jogue trivia da Seleção {de_prep} {name} com dados do Transfermarkt: transferência recorde "
                 f"{top0['player_name']} ({top0['fee_str']}), lendas verificadas e jogos diários."
             )
-            wc_kpi = ("MELHOR COPA", "3º lugar (1966)")
-            badge_text = "SELEÇÃO LUSÓFONA · COPA 2026"
+            wc_kpi = ("MELHOR COPA", pt_copy.get("best_finish_pt", "Copa do Mundo 2026"))
+            badge_text = "SELEÇÃO NA COPA · 2026"
         h1_html = f'SELEÇÃO {de_upper} <span class="text-primary-container neon-text-glow">{_esc(name.upper())}</span>'
         subtitle = pt_copy.get("blurb_pt", cfg["blurb_en"])
         tactics_title = f"DICAS TÁTICAS PARA TABULEIROS {de_upper} {name.upper()}"
@@ -4571,21 +5004,17 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         )
 
     if is_pt:
+        pt_peer_nations = [
+            (PT_ENTITY_COPY[n["slug"]]["pt_path"], PT_ENTITY_COPY[n["slug"]]["name_pt"], "accent")
+            for n in NATION_HUB_CONFIGS
+            if n["slug"] in PT_ENTITY_COPY and n["slug"] != cfg["slug"]
+        ][:6]
         explore_entries = [
             ("/pt/selecoes/", "Todas as Seleções", "accent"),
             ("/pt/clubes/", "Todos os Clubes", "cyan"),
+            ("/pt/premios/", "Prêmios e Títulos", "amber"),
             ("/pt/ligas/copa-do-mundo/", "Copa do Mundo", "amber"),
-            ("/pt/ligas/brasileirao/", "Brasileirão Série A", "cyan"),
-            (
-                "/pt/selecoes/portugal/" if cfg["slug"] == "brazil" else "/pt/selecoes/brasil/",
-                "Seleção de Portugal" if cfg["slug"] == "brazil" else "Seleção Brasileira",
-                "accent",
-            ),
-            ("/pt/clubes/flamengo/", "Flamengo", "cyan"),
-            ("/pt/clubes/palmeiras/", "Palmeiras", "cyan"),
-            ("/pt/clubes/benfica/", "Benfica", "amber"),
-            ("/pt/clubes/porto/", "FC Porto", "amber"),
-            ("/pt/clubes/sporting-cp/", "Sporting CP", "amber"),
+            *pt_peer_nations,
         ]
     else:
         peer_nations = [n for n in NATION_HUB_CONFIGS if n["slug"] != cfg["slug"]]
@@ -4776,7 +5205,7 @@ def _render_entity_directory_index(
         for href, lbl, sub, hue in cross_cards
     )
 
-    og_image_url = f"{SITE_URL}/assets/og/{og_image_slug}-{lang}.png"
+    og_image_url = _resolve_entity_og_image_url(og_image_slug, lang)
     main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-4">
             <nav aria-label="{nav_aria}" data-breadcrumb="true" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{home_crumb}</a>
@@ -4818,30 +5247,32 @@ def _render_entity_directory_index(
     )
 
 
-def _format_natural_list(items, is_es):
-    """Formats a sequence of names into natural English or Spanish prose."""
+def _format_natural_list(items, is_es, is_pt=False):
+    """Formats a sequence of names into natural English, Spanish, or Portuguese prose."""
     cleaned = [str(item).strip() for item in items if str(item or "").strip()]
     if not cleaned:
         return ""
     if len(cleaned) == 1:
         return cleaned[0]
-    conj = "y" if is_es else "and"
+    conj = "e" if is_pt else ("y" if is_es else "and")
     if len(cleaned) == 2:
         return f"{cleaned[0]} {conj} {cleaned[1]}"
-    if is_es:
+    if is_es or is_pt:
         return f"{', '.join(cleaned[:-1])} {conj} {cleaned[-1]}"
     return f"{', '.join(cleaned[:-1])}, {conj} {cleaned[-1]}"
 
 
 def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
-    """Renders bilingual Ballon d'Or award hubs (/awards/ballon-dor/ & /es/premios/balon-de-oro/)."""
+    """Renders trilingual Ballon d'Or award hubs (/awards/ballon-dor/, /es/premios/balon-de-oro/, /pt/premios/bola-de-ouro/)."""
     resolved_date_modified = resolve_date_modified(date_modified)
     is_es = lang == "es"
+    is_pt = lang == "pt"
     en_path = "/awards/ballon-dor/"
     es_path = "/es/premios/balon-de-oro/"
-    canonical_url = f"{SITE_URL}{es_path if is_es else en_path}"
-    home_href = "/es/" if is_es else "/"
-    game_prefix = "/es/games/" if is_es else "/games/"
+    pt_path = "/pt/premios/bola-de-ouro/"
+    canonical_url = f"{SITE_URL}{pt_path if is_pt else (es_path if is_es else en_path)}"
+    home_href = "/pt/" if is_pt else ("/es/" if is_es else "/")
+    game_prefix = "/pt/games/" if is_pt else ("/es/games/" if is_es else "/games/")
 
     bdo = datasets.get("ballon_dor_honour", {})
     entries = bdo.get("entries", [])
@@ -4888,11 +5319,74 @@ def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
     top_nations = sorted(nat_counts.items(), key=lambda kv: (-kv[1], kv[0]))[:10]
     triple_crown_names = [x["name"] for x in enriched if x["wc"] and x["ucl"]]
     triple_crown_count = len(triple_crown_names)
-    triple_crown_prose = _format_natural_list(triple_crown_names, is_es)
+    triple_crown_prose = _format_natural_list(triple_crown_names, is_es, is_pt=is_pt)
     wc_count = len(datasets.get("world_cup_winner_honour", {}).get("entries", []))
     ucl_count = len(datasets.get("ucl_winner_honour", {}).get("entries", []))
+    pt_club_count = sum(1 for c in CLUB_HUB_CONFIGS if c["slug"] in PT_ENTITY_COPY)
+    pt_nation_count = sum(1 for n in NATION_HUB_CONFIGS if n["slug"] in PT_ENTITY_COPY)
 
-    if is_es:
+    if is_pt:
+        title = "Bola de Ouro (1956–2025): Vencedores e Trivia | Playmaker"
+        description = (
+            f"Explore as {len(enriched)} lendas da Bola de Ouro verificadas no Wikidata e "
+            "Transfermarkt (1956–2025): clubes, nacionalidades e trivia diária grátis."
+        )
+        h1_html = (
+            'VENCEDORES DA <span class="text-primary-container neon-text-glow">BOLA DE OURO</span>'
+        )
+        subtitle = (
+            f"Registro verificado de {len(enriched)} lendas da Bola de Ouro (1956–2025) no "
+            "Wikidata e Transfermarkt: clubes de carreira, Champions/Copa do Mundo e modos diários."
+        )
+        badge_text = f"REGISTRO DE TÍTULOS · {len(enriched)} LENDAS (1956–2025)"
+        kpis = [
+            ("LENDAS RESOLVIDAS", str(len(enriched))),
+            ("COBERTURA HISTÓRICA", "1956–2025"),
+            ("TRÍPLICE COROA (BDO+UCL+COPA)", str(triple_crown_count)),
+            ("PAÍSES REPRESENTADOS", str(len(nat_counts))),
+        ]
+        play_h2 = "JOGUE MODOS DIÁRIOS COM LENDAS DA BOLA DE OURO"
+        winners_h2 = f"AS {len(enriched)} LENDAS VERIFICADAS DA BOLA DE OURO (1956–2025)"
+        winners_pill = "WIKIDATA + TRANSFERMARKT · REGISTRO DE TÍTULOS"
+        nations_h2 = "PAÍSES COM MAIS LENDAS DA BOLA DE OURO NO REGISTRO"
+        nations_pill = "NACIONALIDADE FIFA PRINCIPAL"
+        tactics_title = "REGRAS ESSENCIAIS DA BOLA DE OURO PARA TRIVIA DE FUTEBOL"
+        tactics_body = (
+            "A Bola de Ouro é uma das categorias mais exigentes em Isto & Aquilo e Qualquer Um Menos. "
+            "Lembre das quatro eras históricas do prêmio: de 1956 a 1994 apenas jogadores europeus "
+            "eram elegíveis (por isso Pelé e Diego Maradona não figuram nos vencedores originais); "
+            "em 1995 abriu-se a qualquer atleta em clubes europeus (vencida por George Weah); entre "
+            "2010 e 2015 fundiu-se como Bola de Ouro da FIFA; e a edição de 2020 foi cancelada. "
+            f"Memorizar lendas da Tríplice Coroa (Bola de Ouro, Champions League e Copa do Mundo) como "
+            f"{triple_crown_prose} desbloqueia respostas de elite em todos os tabuleiros."
+        )
+        featured_links = [
+            (f"{game_prefix}this_and_that.html", "Isto & Aquilo Diário", "#10b981"),
+            (f"{game_prefix}anyone_but.html", "Qualquer Um Menos Diário", "#0ea5e9"),
+            (f"{game_prefix}player_chain.html", "Corrente de Jogadores Diário", "#a855f7"),
+            (f"{game_prefix}played_with.html", "Jogou Com Diário", "#f59e0b"),
+            ("/pt/clubes/real-madrid/", "Hub do Real Madrid", "#fb7185"),
+            ("/pt/clubes/barcelona/", "Hub do Barcelona", "#06b6d4"),
+        ]
+        faqs = [
+            (
+                "Quantos vencedores da Bola de Ouro estão verificados no registro do Playmaker?",
+                f"O registro verificado do Playmaker reúne {len(enriched)} lendas da Bola de Ouro entre 1956 e 2025, com títulos e clubes de carreira cruzados no Wikidata e Transfermarkt.",
+            ),
+            (
+                "Por que Pelé e Diego Maradona não aparecem como vencedores da Bola de Ouro nos jogos?",
+                "Entre 1956 e 1994 a France Football restringia a Bola de Ouro exclusivamente a jogadores europeus; a elegibilidade global começou em 1995 com George Weah.",
+            ),
+            (
+                "Quais modos diários do Playmaker testam vencedores da Bola de Ouro?",
+                "Os títulos verificados da Bola de Ouro aparecem em Isto & Aquilo, Qualquer Um Menos e funcionam como conexões estratégicas em Corrente de Jogadores e Jogou Com.",
+            ),
+            (
+                "Quantas lendas da Bola de Ouro também venceram Champions League e Copa do Mundo?",
+                f"Entre as {len(enriched)} lendas verificadas da Bola de Ouro no Playmaker, {triple_crown_count} também possuem títulos verificados da UEFA Champions League e da Copa do Mundo.",
+            ),
+        ]
+    elif is_es:
         title = "Balón de Oro (1956–2025): Ganadores y Trivia | Playmaker"
         description = (
             f"Explora las {len(enriched)} leyendas del Balón de Oro verificadas en Wikidata y "
@@ -5022,13 +5516,13 @@ def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
         description=description,
         lang=lang,
         date_modified=resolved_date_modified,
-        image=f"{SITE_URL}/assets/og/{og_image_slug}-{lang}.png",
+        image=_resolve_entity_og_image_url(og_image_slug, lang),
     )
 
     def _bdo_honours(item):
-        tags = ["Balón de Oro" if is_es else "Ballon d'Or"]
+        tags = ["Bola de Ouro" if is_pt else ("Balón de Oro" if is_es else "Ballon d'Or")]
         if item["wc"]:
-            tags.append("Mundial" if is_es else "World Cup")
+            tags.append("Copa do Mundo" if is_pt else ("Mundial" if is_es else "World Cup"))
         if item["ucl"]:
             tags.append("UCL")
         return " · ".join(tags)
@@ -5037,7 +5531,7 @@ def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
         f"""                        <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-mono text-xs text-on-surface-variant">#{idx}</td>
                             <td class="py-3 px-4 font-bold text-on-background whitespace-nowrap">{_esc(w["name"])}</td>
-                            <td class="py-3 px-4 text-on-surface-variant whitespace-nowrap">{_esc(translate_nationality_es(w["nationality"]) if is_es else w["nationality"])}</td>
+                            <td class="py-3 px-4 text-on-surface-variant whitespace-nowrap">{_esc(translate_nationality_pt(w["nationality"]) if is_pt else (translate_nationality_es(w["nationality"]) if is_es else w["nationality"]))}</td>
                             <td class="py-3 px-4 text-on-surface-variant">{_esc(", ".join(w["clubs"]) or "—")}</td>
                             <td class="py-3 pl-4 font-mono text-xs fa-accent-amber whitespace-nowrap">{_esc(_bdo_honours(w))}</td>
                         </tr>"""
@@ -5046,10 +5540,12 @@ def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
     winners_table = _render_data_table(
         [
             "#",
-            "Futbolista" if is_es else "Player",
-            "Nacionalidad" if is_es else "Nationality",
-            "Clubes Destacados" if is_es else "Notable Clubs",
-            "Honores Verificados" if is_es else "Verified Honours",
+            "Jogador" if is_pt else ("Futbolista" if is_es else "Player"),
+            "Nacionalidade" if is_pt else ("Nacionalidad" if is_es else "Nationality"),
+            "Clubes em Destaque" if is_pt else ("Clubes Destacados" if is_es else "Notable Clubs"),
+            "Títulos Verificados"
+            if is_pt
+            else ("Honores Verificados" if is_es else "Verified Honours"),
         ],
         winners_rows_html,
     )
@@ -5065,7 +5561,7 @@ def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
     nat_rows_html = "\n".join(
         f"""                        <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-mono text-xs text-on-surface-variant">#{idx}</td>
-                            <td class="py-3 px-4 font-bold text-on-background whitespace-nowrap">{_esc(translate_nationality_es(nat) if is_es else nat)}</td>
+                            <td class="py-3 px-4 font-bold text-on-background whitespace-nowrap">{_esc(translate_nationality_pt(nat) if is_pt else (translate_nationality_es(nat) if is_es else nat))}</td>
                             <td class="py-3 pl-4 font-mono font-bold fa-accent-cyan">{cnt}</td>
                         </tr>"""
         for idx, (nat, cnt) in enumerate(top_nations, start=1)
@@ -5073,8 +5569,10 @@ def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
     nations_table = _render_data_table(
         [
             "#",
-            "País" if is_es else "Nation",
-            "Leyendas Verificadas" if is_es else "Verified Legends",
+            "País" if (is_es or is_pt) else "Nation",
+            "Lendas Verificadas"
+            if is_pt
+            else ("Leyendas Verificadas" if is_es else "Verified Legends"),
         ],
         nat_rows_html,
     )
@@ -5089,41 +5587,69 @@ def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
 
     explore_entries = [
         (
-            "/es/premios/" if is_es else "/awards/",
-            "Todos los Premios y Honores" if is_es else "All Awards & Honours Hubs",
+            "/pt/premios/" if is_pt else ("/es/premios/" if is_es else "/awards/"),
+            "Todos os Prêmios e Títulos"
+            if is_pt
+            else ("Todos los Premios y Honores" if is_es else "All Awards & Honours Hubs"),
             "accent",
         ),
         (
-            "/es/premios/ganadores-champions-league/"
-            if is_es
-            else "/awards/champions-league-winners/",
-            f"Ganadores de Champions ({ucl_count})"
-            if is_es
-            else f"Champions League Winners ({ucl_count})",
+            "/pt/premios/campeoes-champions-league/"
+            if is_pt
+            else (
+                "/es/premios/ganadores-champions-league/"
+                if is_es
+                else "/awards/champions-league-winners/"
+            ),
+            f"Campeões da Champions ({ucl_count})"
+            if is_pt
+            else (
+                f"Ganadores de Champions ({ucl_count})"
+                if is_es
+                else f"Champions League Winners ({ucl_count})"
+            ),
             "cyan",
         ),
         (
-            "/es/premios/ganadores-mundial/" if is_es else "/awards/world-cup-winners/",
-            f"Campeones del Mundial ({wc_count})"
-            if is_es
-            else f"FIFA World Cup Winners ({wc_count})",
+            "/pt/premios/campeoes-copa-do-mundo/"
+            if is_pt
+            else ("/es/premios/ganadores-mundial/" if is_es else "/awards/world-cup-winners/"),
+            f"Campeões da Copa ({wc_count})"
+            if is_pt
+            else (
+                f"Campeones del Mundial ({wc_count})"
+                if is_es
+                else f"FIFA World Cup Winners ({wc_count})"
+            ),
             "accent",
         ),
         (
-            "/es/clubes/" if is_es else "/clubs/",
-            f"Todos los {len(CLUB_HUB_CONFIGS)} Clubes"
-            if is_es
-            else f"All {len(CLUB_HUB_CONFIGS)} Club Hubs",
+            "/pt/clubes/" if is_pt else ("/es/clubes/" if is_es else "/clubs/"),
+            f"Todos os {pt_club_count} Clubes"
+            if is_pt
+            else (
+                f"Todos los {len(CLUB_HUB_CONFIGS)} Clubes"
+                if is_es
+                else f"All {len(CLUB_HUB_CONFIGS)} Club Hubs"
+            ),
             "amber",
         ),
         (
-            "/es/selecciones/" if is_es else "/nations/",
-            "16 Selecciones" if is_es else "16 National Teams",
+            "/pt/selecoes/" if is_pt else ("/es/selecciones/" if is_es else "/nations/"),
+            f"{pt_nation_count} Seleções"
+            if is_pt
+            else ("16 Selecciones" if is_es else "16 National Teams"),
             "cyan",
         ),
         (
-            "/es/guias/errores-trivia-futbol/" if is_es else "/guides/football-trivia-mistakes/",
-            "Errores y Trampas VAR" if is_es else "Trivia Mistakes & VAR Traps",
+            "/pt/trivia/"
+            if is_pt
+            else (
+                "/es/guias/errores-trivia-futbol/" if is_es else "/guides/football-trivia-mistakes/"
+            ),
+            "Banco de Trivia PT-BR"
+            if is_pt
+            else ("Errores y Trampas VAR" if is_es else "Trivia Mistakes & VAR Traps"),
             "purple",
         ),
     ]
@@ -5131,19 +5657,27 @@ def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
     bdo_micro_trivia = build_entity_micro_trivia_payload(
         entity_type="award",
         entity_slug="ballon-dor",
-        entity_name="Balón de Oro" if is_es else "Ballon d'Or",
+        entity_name="Bola de Ouro" if is_pt else ("Balón de Oro" if is_es else "Ballon d'Or"),
         lang=lang,
         candidates=[
             {
                 "name": w["name"],
-                "hint": translate_nationality_es(w["nationality"]) if is_es else w["nationality"],
+                "hint": (
+                    translate_nationality_pt(w["nationality"])
+                    if is_pt
+                    else (translate_nationality_es(w["nationality"]) if is_es else w["nationality"])
+                ),
             }
             for w in enriched
         ],
         cta_href=featured_links[0][0],
         cta_label=featured_links[0][1],
-        secondary_cta_href="/es/premios/" if is_es else "/awards/",
-        secondary_cta_label="Ver Todos los Premios" if is_es else "Browse All Honours Hubs",
+        secondary_cta_href="/pt/premios/" if is_pt else ("/es/premios/" if is_es else "/awards/"),
+        secondary_cta_label=(
+            "Ver Todos os Prêmios"
+            if is_pt
+            else ("Ver Todos los Premios" if is_es else "Browse All Honours Hubs")
+        ),
     )
 
     return _render_entity_detail_hub(
@@ -5153,14 +5687,18 @@ def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
         date_modified,
         en_path=en_path,
         es_path=es_path,
+        pt_path=pt_path,
         title=title,
         description=description,
         h1_html=h1_html,
         subtitle=subtitle,
         breadcrumb_items=[
-            ("Inicio" if is_es else "Home", home_href),
-            ("Premios" if is_es else "Awards", "/es/premios/" if is_es else "/awards/"),
-            ("Balón de Oro" if is_es else "Ballon d'Or", None),
+            ("Início" if is_pt else ("Inicio" if is_es else "Home"), home_href),
+            (
+                "Prêmios" if is_pt else ("Premios" if is_es else "Awards"),
+                "/pt/premios/" if is_pt else ("/es/premios/" if is_es else "/awards/"),
+            ),
+            ("Bola de Ouro" if is_pt else ("Balón de Oro" if is_es else "Ballon d'Or"), None),
         ],
         badge_icon="military_tech",
         badge_text=badge_text,
@@ -5172,9 +5710,17 @@ def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
         tactics_body=tactics_body,
         data_sections_html=f"{winners_section}\n\n{nations_section}",
         faqs=faqs,
-        explore_h2="EXPLORA MÁS HUBS VERIFICADOS" if is_es else "EXPLORE MORE VERIFIED HUBS",
+        explore_h2=(
+            "EXPLORE MAIS HUBS VERIFICADOS"
+            if is_pt
+            else ("EXPLORA MÁS HUBS VERIFICADOS" if is_es else "EXPLORE MORE VERIFIED HUBS")
+        ),
         explore_entries=explore_entries,
-        itemlist_name="Modos de Trivia del Balón de Oro" if is_es else "Ballon d'Or Trivia Modes",
+        itemlist_name=(
+            "Modos de Trivia da Bola de Ouro"
+            if is_pt
+            else ("Modos de Trivia del Balón de Oro" if is_es else "Ballon d'Or Trivia Modes")
+        ),
         og_image_slug=og_image_slug,
         extra_graph_nodes=(article_node,),
         escape_current_crumb=False,
@@ -5204,6 +5750,7 @@ def _build_honours_shard_payload(enriched):
                 "n": w["name"],
                 "nat": nat_en,
                 "natEs": translate_nationality_es(nat_en),
+                "natPt": translate_nationality_pt(nat_en),
                 "c": w["clubs"],
                 "h": flags,
             }
@@ -5277,11 +5824,12 @@ def _render_filterable_honours_table(
     enriched,
     top_nations,
     is_es,
+    is_pt=False,
     shard_url=None,
     page_size=HONOURS_TABLE_PAGE_SIZE,
 ):
     """Renders a progressive honours table with static top-N SSR rows and JSON shard pagination."""
-    all_lbl = "Todos" if is_es else "All"
+    all_lbl = "Todos" if (is_es or is_pt) else "All"
     total_count = len(enriched)
     initial_rows = enriched[:page_size] if shard_url else enriched
     initial_count = len(initial_rows)
@@ -5291,7 +5839,11 @@ def _render_filterable_honours_table(
         f'<button type="button" data-filter-nation="ALL" aria-pressed="true" class="min-h-[44px] px-3 py-1.5 rounded-xl border border-accent bg-accent text-black font-mono text-xs uppercase tracking-wider font-bold transition-colors cursor-pointer">{all_lbl} ({total_count})</button>'
     ]
     for nat, cnt in top_nations[:8]:
-        nat_lbl = translate_nationality_es(nat) if is_es else nat
+        nat_lbl = (
+            translate_nationality_pt(nat)
+            if is_pt
+            else (translate_nationality_es(nat) if is_es else nat)
+        )
         filter_buttons.append(
             f'<button type="button" data-filter-nation="{_esc(nat)}" aria-pressed="false" class="min-h-[44px] px-3 py-1.5 rounded-xl border border-white/10 bg-surface-container text-on-surface-variant hover:text-on-background hover:border-white/25 font-mono text-xs uppercase tracking-wider transition-colors cursor-pointer">{_esc(nat_lbl)} ({cnt})</button>'
         )
@@ -5302,23 +5854,24 @@ def _render_filterable_honours_table(
         if item["ucl"]:
             tags.append("UCL")
         if item["wc"]:
-            tags.append("Mundial" if is_es else "World Cup")
+            tags.append("Copa do Mundo" if is_pt else ("Mundial" if is_es else "World Cup"))
         if item["bdo"]:
-            tags.append("Balón de Oro" if is_es else "Ballon d'Or")
+            tags.append("Bola de Ouro" if is_pt else ("Balón de Oro" if is_es else "Ballon d'Or"))
         return " · ".join(tags) if tags else "—"
 
     rows_html = "\n".join(
         f'<tr data-nation="{_esc(w["nationality"])}">'
         f"<td>#{idx}</td>"
         f"<td>{_esc(w['name'])}</td>"
-        f"<td>{_esc(translate_nationality_es(w['nationality']) if is_es else w['nationality'])}</td>"
+        f"<td>{_esc(translate_nationality_pt(w['nationality']) if is_pt else (translate_nationality_es(w['nationality']) if is_es else w['nationality']))}</td>"
         f"<td>{_esc(', '.join(w['clubs']) or '—')}</td>"
         f'<td class="fa-accent-amber">{_esc(_honour_tags(w))}</td>'
         f"</tr>"
         for idx, w in enumerate(initial_rows, start=1)
     )
+    shard_lang = "pt" if is_pt else ("es" if is_es else "en")
     shard_attrs = (
-        f' data-honours-src="{_esc(shard_url)}" data-honours-page-size="{page_size}" data-honours-lang="{"es" if is_es else "en"}"'
+        f' data-honours-src="{_esc(shard_url)}" data-honours-page-size="{page_size}" data-honours-lang="{shard_lang}"'
         if shard_url
         else ""
     )
@@ -5326,10 +5879,10 @@ def _render_filterable_honours_table(
                     <thead>
                         <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
                             <th scope="col" class="py-3 pr-4">#</th>
-                            <th scope="col" class="py-3 px-4">{"Futbolista" if is_es else "Player"}</th>
-                            <th scope="col" class="py-3 px-4">{"Nacionalidad" if is_es else "Nationality"}</th>
-                            <th scope="col" class="py-3 px-4">{"Clubes Destacados" if is_es else "Notable Clubs"}</th>
-                            <th scope="col" class="py-3 pl-4">{"Honores Verificados" if is_es else "Verified Honours"}</th>
+                            <th scope="col" class="py-3 px-4">{"Jogador" if is_pt else ("Futbolista" if is_es else "Player")}</th>
+                            <th scope="col" class="py-3 px-4">{"Nacionalidade" if is_pt else ("Nacionalidad" if is_es else "Nationality")}</th>
+                            <th scope="col" class="py-3 px-4">{"Clubes em Destaque" if is_pt else ("Clubes Destacados" if is_es else "Notable Clubs")}</th>
+                            <th scope="col" class="py-3 pl-4">{"Títulos Verificados" if is_pt else ("Honores Verificados" if is_es else "Verified Honours")}</th>
                         </tr>
                     </thead>
                     <tbody data-honours-tbody="{table_id}"{shard_attrs} class="divide-y divide-white/5 text-sm">
@@ -5337,9 +5890,13 @@ def _render_filterable_honours_table(
                     </tbody>
                 </table>"""
 
-    showing_lbl = "Mostrando" if is_es else "Showing"
+    showing_lbl = "Mostrando" if (is_es or is_pt) else "Showing"
     next_batch = min(page_size, remaining_count)
-    load_more_label = f"Mostrar {next_batch} más" if is_es else f"Show {next_batch} more"
+    load_more_label = (
+        f"Mostrar mais {next_batch}"
+        if is_pt
+        else (f"Mostrar {next_batch} más" if is_es else f"Show {next_batch} more")
+    )
     load_more_hidden = " hidden" if remaining_count <= 0 else ""
     load_more_html = (
         f"""            <div class="flex justify-center pt-1{load_more_hidden}" data-honours-load-more-wrap="{table_id}">
@@ -5349,13 +5906,18 @@ def _render_filterable_honours_table(
         else ""
     )
     load_more_block = f"\n{load_more_html}" if load_more_html else ""
+    filter_aria = (
+        "Filtrar por nacionalidade"
+        if is_pt
+        else ("Filtrar por nacionalidad" if is_es else "Filter by nationality")
+    )
     return f"""        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-5 border border-white/10">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
                 <h2 id="{heading_id}" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{_esc(heading_text)}</h2>
                 <span class="font-mono text-xs {pill_class} uppercase tracking-wider">{_esc(pill_text)}</span>
             </div>
             <div class="space-y-2.5">
-                <div data-honours-filters="{table_id}" class="flex flex-wrap gap-2" role="group" aria-label="{"Filtrar por nacionalidad" if is_es else "Filter by nationality"}">
+                <div data-honours-filters="{table_id}" class="flex flex-wrap gap-2" role="group" aria-label="{filter_aria}">
 {filters_html}
                 </div>
                 <div class="font-mono text-xs text-on-surface-variant" role="status" aria-live="polite">{showing_lbl}: <strong data-honours-count="{table_id}" class="text-on-background">{initial_count}</strong> / <span data-honours-total="{table_id}">{total_count}</span></div>
@@ -5367,21 +5929,82 @@ def _render_filterable_honours_table(
 
 
 def render_ucl_winners_hub(hubs_mod, datasets, games, lang, date_modified=None):
-    """Renders bilingual UEFA Champions League Winners hubs (/awards/champions-league-winners/ & ES)."""
+    """Renders trilingual UEFA Champions League Winners hubs (EN, ES, PT-BR)."""
     resolved_date_modified = resolve_date_modified(date_modified)
     is_es = lang == "es"
+    is_pt = lang == "pt"
     en_path = "/awards/champions-league-winners/"
     es_path = "/es/premios/ganadores-champions-league/"
-    canonical_url = f"{SITE_URL}{es_path if is_es else en_path}"
-    home_href = "/es/" if is_es else "/"
-    game_prefix = "/es/games/" if is_es else "/games/"
+    pt_path = "/pt/premios/campeoes-champions-league/"
+    canonical_url = f"{SITE_URL}{pt_path if is_pt else (es_path if is_es else en_path)}"
+    home_href = "/pt/" if is_pt else ("/es/" if is_es else "/")
+    game_prefix = "/pt/games/" if is_pt else ("/es/games/" if is_es else "/games/")
 
     enriched, nat_counts = _enrich_honour_entries(datasets, "ucl_winner_honour")
     top_nations = sorted(nat_counts.items(), key=lambda kv: (-kv[1], kv[0]))[:12]
     bdo_overlap = sum(1 for x in enriched if x["bdo"])
     wc_overlap = sum(1 for x in enriched if x["wc"])
+    pt_club_count = sum(1 for c in CLUB_HUB_CONFIGS if c["slug"] in PT_ENTITY_COPY)
+    pt_nation_count = sum(1 for n in NATION_HUB_CONFIGS if n["slug"] in PT_ENTITY_COPY)
 
-    if is_es:
+    if is_pt:
+        title = f"Campeões da Champions League: {len(enriched)} Lendas | Playmaker"
+        description = (
+            f"Explore {len(enriched)} campeões da UEFA Champions League verificados no Wikidata e "
+            "Transfermarkt: filtro por país, clubes, quiz instantâneo e modos diários grátis."
+        )
+        h1_html = 'CAMPEÕES DA <span class="text-primary-container neon-text-glow">CHAMPIONS LEAGUE</span>'
+        subtitle = (
+            f"Registro verificado de {len(enriched)} campeões da UEFA Champions League no "
+            "Wikidata e Transfermarkt, com desafio instantâneo, filtro por país e cruzamentos com Copa e Bola de Ouro."
+        )
+        badge_text = f"REGISTRO DE TÍTULOS · {len(enriched)} CAMPEÕES DA CHAMPIONS"
+        kpis = [
+            ("CAMPEÕES VERIFICADOS", str(len(enriched))),
+            ("PAÍSES REPRESENTADOS", str(len(nat_counts))),
+            ("TAMBÉM CAMPEÃO MUNDIAL", str(wc_overlap)),
+            ("TAMBÉM BOLA DE OURO", str(bdo_overlap)),
+        ]
+        play_h2 = "MODOS DIÁRIOS COM CAMPEÕES DA CHAMPIONS LEAGUE"
+        winners_h2 = f"OS {len(enriched)} CAMPEÕES VERIFICADOS DA UEFA CHAMPIONS LEAGUE"
+        winners_pill = "WIKIDATA CC0 + TRANSFERMARKT · FILTRÁVEL"
+        nations_h2 = "PAÍSES COM MAIS CAMPEÕES DA CHAMPIONS NO REGISTRO"
+        nations_pill = "NACIONALIDADE FIFA PRINCIPAL"
+        tactics_title = "COMO USAR TÍTULOS DA CHAMPIONS LEAGUE NA TRIVIA DE FUTEBOL"
+        tactics_body = (
+            f"O registro do Playmaker verifica {len(enriched)} campeões da UEFA Champions League, "
+            f"incluindo {wc_overlap} jogadores que também conquistaram a Copa do Mundo e {bdo_overlap} "
+            "vencedores da Bola de Ouro. Em Isto & Aquilo e Qualquer Um Menos, memorizar pontes "
+            "multiclube como Clarence Seedorf, Toni Kroos, Cristiano Ronaldo, Luka Modrić e "
+            "Xabi Alonso destrava as interseções mais difíceis."
+        )
+        featured_links = [
+            ("/pt/ligas/champions-league/", "Hub da Champions League", "#0ea5e9"),
+            (f"{game_prefix}this_and_that.html", "Isto & Aquilo Diário", "#10b981"),
+            (f"{game_prefix}anyone_but.html", "Qualquer Um Menos Diário", "#a855f7"),
+            (f"{game_prefix}player_chain.html", "Corrente de Jogadores Diário", "#f59e0b"),
+            ("/pt/clubes/real-madrid/", "Hub do Real Madrid", "#fb7185"),
+            ("/pt/clubes/ac-milan/", "Hub do AC Milan", "#06b6d4"),
+        ]
+        faqs = [
+            (
+                "Quantos campeões da Champions League estão verificados no Playmaker?",
+                f"O registro verificado de títulos do Playmaker reúne {len(enriched)} campeões da UEFA Champions League cruzados com Wikidata e Transfermarkt.",
+            ),
+            (
+                "Quantos campeões da Champions no registro também venceram a Copa do Mundo?",
+                f"Entre os {len(enriched)} campeões europeus verificados, {wc_overlap} também possuem título verificado da Copa do Mundo da FIFA no registro.",
+            ),
+            (
+                "Em quais modos do Playmaker aparece o critério Campeão da Champions?",
+                "O critério verificado de Champions League potencializa tabuleiros de Isto & Aquilo, Qualquer Um Menos, Corrente de Jogadores e os pacotes temáticos da Liga dos Campeões.",
+            ),
+            (
+                "Como filtrar os campeões da Champions por nacionalidade nesta página?",
+                "Use os botões de país acima da tabela para filtrar instantaneamente por nacionalidade FIFA principal sem recarregar a página.",
+            ),
+        ]
+    elif is_es:
         title = "Ganadores Champions League: 521 Campeones | Playmaker"
         description = (
             f"Explora {len(enriched)} ganadores de la UEFA Champions League verificados en Wikidata y "
@@ -5503,7 +6126,7 @@ def render_ucl_winners_hub(hubs_mod, datasets, games, lang, date_modified=None):
         description=description,
         lang=lang,
         date_modified=resolved_date_modified,
-        image=f"{SITE_URL}/assets/og/{og_image_slug}-{lang}.png",
+        image=_resolve_entity_og_image_url(og_image_slug, lang),
     )
     winners_section = _render_filterable_honours_table(
         hubs_mod,
@@ -5515,12 +6138,13 @@ def render_ucl_winners_hub(hubs_mod, datasets, games, lang, date_modified=None):
         enriched=enriched,
         top_nations=top_nations,
         is_es=is_es,
+        is_pt=is_pt,
         shard_url=f"/{UCL_WINNERS_SHARD_REL}",
     )
     nat_rows_html = "\n".join(
         f"""                        <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-mono text-xs text-on-surface-variant">#{idx}</td>
-                            <td class="py-3 px-4 font-bold text-on-background whitespace-nowrap">{_esc(translate_nationality_es(nat) if is_es else nat)}</td>
+                            <td class="py-3 px-4 font-bold text-on-background whitespace-nowrap">{_esc(translate_nationality_pt(nat) if is_pt else (translate_nationality_es(nat) if is_es else nat))}</td>
                             <td class="py-3 pl-4 font-mono font-bold fa-accent-cyan">{cnt}</td>
                         </tr>"""
         for idx, (nat, cnt) in enumerate(top_nations, start=1)
@@ -5528,8 +6152,10 @@ def render_ucl_winners_hub(hubs_mod, datasets, games, lang, date_modified=None):
     nations_table = _render_data_table(
         [
             "#",
-            "País" if is_es else "Nation",
-            "Campeones Verificados" if is_es else "Verified Winners",
+            "País" if (is_es or is_pt) else "Nation",
+            "Campeões Verificados"
+            if is_pt
+            else ("Campeones Verificados" if is_es else "Verified Winners"),
         ],
         nat_rows_html,
     )
@@ -5542,39 +6168,62 @@ def render_ucl_winners_hub(hubs_mod, datasets, games, lang, date_modified=None):
         nations_table,
     )
 
+    wc_total = len(datasets.get("world_cup_winner_honour", {}).get("entries", []))
     explore_entries = [
         (
-            "/es/premios/" if is_es else "/awards/",
-            "Todos los Premios y Honores" if is_es else "All Awards & Honours Hubs",
+            "/pt/premios/" if is_pt else ("/es/premios/" if is_es else "/awards/"),
+            "Todos os Prêmios e Títulos"
+            if is_pt
+            else ("Todos los Premios y Honores" if is_es else "All Awards & Honours Hubs"),
             "accent",
         ),
         (
-            "/es/premios/balon-de-oro/" if is_es else "/awards/ballon-dor/",
-            "Balón de Oro (1956–2025)" if is_es else "Ballon d'Or Winners Hub",
+            "/pt/premios/bola-de-ouro/"
+            if is_pt
+            else ("/es/premios/balon-de-oro/" if is_es else "/awards/ballon-dor/"),
+            "Bola de Ouro (1956–2025)"
+            if is_pt
+            else ("Balón de Oro (1956–2025)" if is_es else "Ballon d'Or Winners Hub"),
             "amber",
         ),
         (
-            "/es/premios/ganadores-mundial/" if is_es else "/awards/world-cup-winners/",
-            f"Campeones del Mundial ({len(datasets.get('world_cup_winner_honour', {}).get('entries', []))})"
-            if is_es
-            else f"FIFA World Cup Winners ({len(datasets.get('world_cup_winner_honour', {}).get('entries', []))})",
+            "/pt/premios/campeoes-copa-do-mundo/"
+            if is_pt
+            else ("/es/premios/ganadores-mundial/" if is_es else "/awards/world-cup-winners/"),
+            f"Campeões da Copa ({wc_total})"
+            if is_pt
+            else (
+                f"Campeones del Mundial ({wc_total})"
+                if is_es
+                else f"FIFA World Cup Winners ({wc_total})"
+            ),
             "accent",
         ),
         (
-            "/es/ligas/champions-league/" if is_es else "/leagues/champions-league/",
-            "Packs de Champions League" if is_es else "Champions League Packs",
+            "/pt/ligas/champions-league/"
+            if is_pt
+            else ("/es/ligas/champions-league/" if is_es else "/leagues/champions-league/"),
+            "Pacotes da Champions League"
+            if is_pt
+            else ("Packs de Champions League" if is_es else "Champions League Packs"),
             "cyan",
         ),
         (
-            "/es/clubes/" if is_es else "/clubs/",
-            f"Todos los {len(CLUB_HUB_CONFIGS)} Clubes"
-            if is_es
-            else f"All {len(CLUB_HUB_CONFIGS)} Club Hubs",
+            "/pt/clubes/" if is_pt else ("/es/clubes/" if is_es else "/clubs/"),
+            f"Todos os {pt_club_count} Clubes"
+            if is_pt
+            else (
+                f"Todos los {len(CLUB_HUB_CONFIGS)} Clubes"
+                if is_es
+                else f"All {len(CLUB_HUB_CONFIGS)} Club Hubs"
+            ),
             "amber",
         ),
         (
-            "/es/selecciones/" if is_es else "/nations/",
-            "16 Selecciones" if is_es else "16 National Teams",
+            "/pt/selecoes/" if is_pt else ("/es/selecciones/" if is_es else "/nations/"),
+            f"{pt_nation_count} Seleções"
+            if is_pt
+            else ("16 Selecciones" if is_es else "16 National Teams"),
             "cyan",
         ),
     ]
@@ -5582,19 +6231,27 @@ def render_ucl_winners_hub(hubs_mod, datasets, games, lang, date_modified=None):
     ucl_micro_trivia = build_entity_micro_trivia_payload(
         entity_type="award",
         entity_slug="champions-league-winners",
-        entity_name="Champions League" if is_es else "UEFA Champions League",
+        entity_name="Champions League" if (is_es or is_pt) else "UEFA Champions League",
         lang=lang,
         candidates=[
             {
                 "name": w["name"],
-                "hint": translate_nationality_es(w["nationality"]) if is_es else w["nationality"],
+                "hint": (
+                    translate_nationality_pt(w["nationality"])
+                    if is_pt
+                    else (translate_nationality_es(w["nationality"]) if is_es else w["nationality"])
+                ),
             }
             for w in enriched
         ],
         cta_href=featured_links[0][0],
         cta_label=featured_links[0][1],
-        secondary_cta_href="/es/premios/" if is_es else "/awards/",
-        secondary_cta_label="Ver Todos los Premios" if is_es else "Browse All Honours Hubs",
+        secondary_cta_href="/pt/premios/" if is_pt else ("/es/premios/" if is_es else "/awards/"),
+        secondary_cta_label=(
+            "Ver Todos os Prêmios"
+            if is_pt
+            else ("Ver Todos los Premios" if is_es else "Browse All Honours Hubs")
+        ),
         max_hinted=80,
     )
 
@@ -5605,15 +6262,21 @@ def render_ucl_winners_hub(hubs_mod, datasets, games, lang, date_modified=None):
         date_modified,
         en_path=en_path,
         es_path=es_path,
+        pt_path=pt_path,
         title=title,
         description=description,
         h1_html=h1_html,
         subtitle=subtitle,
         breadcrumb_items=[
-            ("Inicio" if is_es else "Home", home_href),
-            ("Premios" if is_es else "Awards", "/es/premios/" if is_es else "/awards/"),
+            ("Início" if is_pt else ("Inicio" if is_es else "Home"), home_href),
             (
-                "Ganadores de la Champions League" if is_es else "Champions League Winners",
+                "Prêmios" if is_pt else ("Premios" if is_es else "Awards"),
+                "/pt/premios/" if is_pt else ("/es/premios/" if is_es else "/awards/"),
+            ),
+            (
+                "Campeões da Champions League"
+                if is_pt
+                else ("Ganadores de la Champions League" if is_es else "Champions League Winners"),
                 None,
             ),
         ],
@@ -5627,10 +6290,18 @@ def render_ucl_winners_hub(hubs_mod, datasets, games, lang, date_modified=None):
         tactics_body=tactics_body,
         data_sections_html=f"{winners_section}\n\n{nations_section}",
         faqs=faqs,
-        explore_h2="EXPLORA MÁS HUBS VERIFICADOS" if is_es else "EXPLORE MORE VERIFIED HUBS",
+        explore_h2=(
+            "EXPLORE MAIS HUBS VERIFICADOS"
+            if is_pt
+            else ("EXPLORA MÁS HUBS VERIFICADOS" if is_es else "EXPLORE MORE VERIFIED HUBS")
+        ),
         explore_entries=explore_entries,
         itemlist_name=(
-            "Modos de Trivia de Champions League" if is_es else "Champions League Trivia Modes"
+            "Modos de Trivia da Champions League"
+            if is_pt
+            else (
+                "Modos de Trivia de Champions League" if is_es else "Champions League Trivia Modes"
+            )
         ),
         og_image_slug=og_image_slug,
         extra_graph_nodes=(article_node,),
@@ -5651,14 +6322,16 @@ FIFA_WORLD_CUP_PALMARES = (
 
 
 def render_world_cup_winners_hub(hubs_mod, datasets, games, lang, date_modified=None):
-    """Renders bilingual FIFA World Cup Winners hubs (/awards/world-cup-winners/ & ES)."""
+    """Renders trilingual FIFA World Cup Winners hubs (EN, ES, PT-BR)."""
     resolved_date_modified = resolve_date_modified(date_modified)
     is_es = lang == "es"
+    is_pt = lang == "pt"
     en_path = "/awards/world-cup-winners/"
     es_path = "/es/premios/ganadores-mundial/"
-    canonical_url = f"{SITE_URL}{es_path if is_es else en_path}"
-    home_href = "/es/" if is_es else "/"
-    game_prefix = "/es/games/" if is_es else "/games/"
+    pt_path = "/pt/premios/campeoes-copa-do-mundo/"
+    canonical_url = f"{SITE_URL}{pt_path if is_pt else (es_path if is_es else en_path)}"
+    home_href = "/pt/" if is_pt else ("/es/" if is_es else "/")
+    game_prefix = "/pt/games/" if is_pt else ("/es/games/" if is_es else "/games/")
 
     enriched, nat_counts = _enrich_honour_entries(datasets, "world_cup_winner_honour")
     top_nations = [
@@ -5668,8 +6341,68 @@ def render_world_cup_winners_hub(hubs_mod, datasets, games, lang, date_modified=
     ][:10]
     ucl_overlap = sum(1 for x in enriched if x["ucl"])
     bdo_overlap = sum(1 for x in enriched if x["bdo"])
+    pt_club_count = sum(1 for c in CLUB_HUB_CONFIGS if c["slug"] in PT_ENTITY_COPY)
+    pt_nation_count = sum(1 for n in NATION_HUB_CONFIGS if n["slug"] in PT_ENTITY_COPY)
 
-    if is_es:
+    if is_pt:
+        title = "Campeões da Copa do Mundo FIFA: Lendas e Trivia | Playmaker"
+        description = (
+            f"Palmarés oficial da Copa do Mundo FIFA (1930–2022) com as {len(FIFA_WORLD_CUP_PALMARES)} "
+            f"seleções campeãs e {len(enriched)} jogadores verificados: filtro por seleção e trivia."
+        )
+        h1_html = (
+            'CAMPEÕES DA <span class="text-primary-container neon-text-glow">COPA DO MUNDO</span>'
+        )
+        subtitle = (
+            f"Registro verificado de {len(enriched)} campeões mundiais no Wikidata e "
+            "Transfermarkt, com desafio instantâneo, filtro por seleção e cruzamentos com Champions e Bola de Ouro."
+        )
+        badge_text = f"REGISTRO DE TÍTULOS · {len(enriched)} CAMPEÕES MUNDIAIS"
+        kpis = [
+            ("CAMPEÕES VERIFICADOS", str(len(enriched))),
+            ("SELEÇÕES CAMPEÃS", str(len(FIFA_WORLD_CUP_PALMARES))),
+            ("TAMBÉM CHAMPIONS LEAGUE", str(ucl_overlap)),
+            ("TAMBÉM BOLA DE OURO", str(bdo_overlap)),
+        ]
+        play_h2 = "MODOS DA COPA E DIÁRIOS COM CAMPEÕES MUNDIAIS"
+        winners_h2 = f"OS {len(enriched)} CAMPEÕES MUNDIAIS VERIFICADOS (FIFA)"
+        winners_pill = "WIKIDATA CC0 + TRANSFERMARKT · FILTRÁVEL"
+        nations_h2 = "PALMARÉS OFICIAL DA COPA DO MUNDO FIFA POR SELEÇÃO"
+        nations_pill = f"1930–2022 · {len(FIFA_WORLD_CUP_PALMARES)} SELEÇÕES CAMPEÃS"
+        tactics_title = "COMO USAR CAMPEÕES DA COPA DO MUNDO NA TRIVIA DE FUTEBOL"
+        tactics_body = (
+            f"O registro do Playmaker reúne {len(enriched)} campeões da Copa do Mundo da FIFA, "
+            f"dos quais {ucl_overlap} também venceram a UEFA Champions League e {bdo_overlap} "
+            "conquistaram a Bola de Ouro. Memorizar campeões de Brasil, Alemanha, Itália, Argentina, "
+            "França, Espanha, Inglaterra e Uruguai resolve as combinações mais exigentes em Isto & Aquilo."
+        )
+        featured_links = [
+            ("/pt/ligas/copa-do-mundo/", "Hub da Copa do Mundo", "#10b981"),
+            (f"{game_prefix}this_and_that.html", "Isto & Aquilo Diário", "#0ea5e9"),
+            (f"{game_prefix}anyone_but.html", "Qualquer Um Menos Diário", "#a855f7"),
+            (f"{game_prefix}passport_fc.html", "Passaporte FC Diário", "#f59e0b"),
+            ("/pt/selecoes/brasil/", "Seleção Brasileira", "#fb7185"),
+            ("/pt/selecoes/argentina/", "Seleção da Argentina", "#06b6d4"),
+        ]
+        faqs = [
+            (
+                "Quantos campeões da Copa do Mundo estão verificados no Playmaker?",
+                f"O registro verificado de títulos do Playmaker reúne {len(enriched)} campeões da Copa do Mundo da FIFA cruzados com Wikidata e Transfermarkt.",
+            ),
+            (
+                "Quantos campeões mundiais no registro também venceram a Champions League?",
+                f"Entre os {len(enriched)} campeões mundiais verificados, {ucl_overlap} também possuem título verificado da UEFA Champions League.",
+            ),
+            (
+                "Quais modos do Playmaker usam o critério Campeão da Copa do Mundo?",
+                "O critério verificado de Campeão Mundial aparece em Isto & Aquilo, Qualquer Um Menos e nos pacotes temáticos da Copa do Mundo.",
+            ),
+            (
+                "Posso filtrar os campeões da Copa do Mundo por seleção nesta página?",
+                "Sim — use os botões de seleção acima da tabela para filtrar instantaneamente por país sem recarregar a página.",
+            ),
+        ]
+    elif is_es:
         title = "Palmarés y Campeones del Mundial FIFA | Playmaker"
         description = (
             f"Palmarés oficial del Mundial FIFA (1930–2022) con las {len(FIFA_WORLD_CUP_PALMARES)} "
@@ -5793,7 +6526,7 @@ def render_world_cup_winners_hub(hubs_mod, datasets, games, lang, date_modified=
         description=description,
         lang=lang,
         date_modified=resolved_date_modified,
-        image=f"{SITE_URL}/assets/og/{og_image_slug}-{lang}.png",
+        image=_resolve_entity_og_image_url(og_image_slug, lang),
     )
     winners_section = _render_filterable_honours_table(
         hubs_mod,
@@ -5805,12 +6538,13 @@ def render_world_cup_winners_hub(hubs_mod, datasets, games, lang, date_modified=
         enriched=enriched,
         top_nations=top_nations,
         is_es=is_es,
+        is_pt=is_pt,
         shard_url=f"/{WORLD_CUP_WINNERS_SHARD_REL}",
     )
     nat_rows_html = "\n".join(
         f"""                        <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-mono text-xs text-on-surface-variant">#{idx}</td>
-                            <td class="py-3 px-4 font-bold text-on-background whitespace-nowrap">{_esc(translate_nationality_es(nat) if is_es else nat)}</td>
+                            <td class="py-3 px-4 font-bold text-on-background whitespace-nowrap">{_esc(translate_nationality_pt(nat) if is_pt else (translate_nationality_es(nat) if is_es else nat))}</td>
                             <td class="py-3 px-4 font-mono font-bold fa-accent-lime">{titles}</td>
                             <td class="py-3 px-4 font-mono text-xs text-on-surface-variant whitespace-nowrap">{_esc(years)}</td>
                             <td class="py-3 pl-4 font-mono font-bold fa-accent-cyan">{nat_counts.get(nat, 0)}</td>
@@ -5820,10 +6554,12 @@ def render_world_cup_winners_hub(hubs_mod, datasets, games, lang, date_modified=
     nations_table = _render_data_table(
         [
             "#",
-            "Selección" if is_es else "Nation",
-            "Títulos FIFA" if is_es else "FIFA Titles",
-            "Años Campeón" if is_es else "Winning Years",
-            "Jugadores en Registro" if is_es else "Registry Players",
+            "Seleção" if is_pt else ("Selección" if is_es else "Nation"),
+            "Títulos FIFA" if (is_es or is_pt) else "FIFA Titles",
+            "Anos Campeão" if is_pt else ("Años Campeón" if is_es else "Winning Years"),
+            "Jogadores no Registro"
+            if is_pt
+            else ("Jugadores en Registro" if is_es else "Registry Players"),
         ],
         nat_rows_html,
     )
@@ -5836,39 +6572,66 @@ def render_world_cup_winners_hub(hubs_mod, datasets, games, lang, date_modified=
         nations_table,
     )
 
+    ucl_total = len(datasets.get("ucl_winner_honour", {}).get("entries", []))
     explore_entries = [
         (
-            "/es/premios/" if is_es else "/awards/",
-            "Todos los Premios y Honores" if is_es else "All Awards & Honours Hubs",
+            "/pt/premios/" if is_pt else ("/es/premios/" if is_es else "/awards/"),
+            "Todos os Prêmios e Títulos"
+            if is_pt
+            else ("Todos los Premios y Honores" if is_es else "All Awards & Honours Hubs"),
             "accent",
         ),
         (
-            "/es/premios/balon-de-oro/" if is_es else "/awards/ballon-dor/",
-            "Balón de Oro (1956–2025)" if is_es else "Ballon d'Or Winners Hub",
+            "/pt/premios/bola-de-ouro/"
+            if is_pt
+            else ("/es/premios/balon-de-oro/" if is_es else "/awards/ballon-dor/"),
+            "Bola de Ouro (1956–2025)"
+            if is_pt
+            else ("Balón de Oro (1956–2025)" if is_es else "Ballon d'Or Winners Hub"),
             "amber",
         ),
         (
-            "/es/premios/ganadores-champions-league/"
-            if is_es
-            else "/awards/champions-league-winners/",
-            "Ganadores de Champions (521)" if is_es else "Champions League Winners (521)",
+            "/pt/premios/campeoes-champions-league/"
+            if is_pt
+            else (
+                "/es/premios/ganadores-champions-league/"
+                if is_es
+                else "/awards/champions-league-winners/"
+            ),
+            f"Campeões da Champions ({ucl_total})"
+            if is_pt
+            else (
+                f"Ganadores de Champions ({ucl_total})"
+                if is_es
+                else f"Champions League Winners ({ucl_total})"
+            ),
             "cyan",
         ),
         (
-            "/es/selecciones/" if is_es else "/nations/",
-            "16 Selecciones del Mundial" if is_es else "16 World Cup Nations",
+            "/pt/selecoes/" if is_pt else ("/es/selecciones/" if is_es else "/nations/"),
+            f"{pt_nation_count} Seleções da Copa"
+            if is_pt
+            else ("16 Selecciones del Mundial" if is_es else "16 World Cup Nations"),
             "cyan",
         ),
         (
-            "/es/ligas/mundial/" if is_es else "/leagues/world-cup/",
-            "Hub del Mundial 2026" if is_es else "World Cup 2026 Hub",
+            "/pt/ligas/copa-do-mundo/"
+            if is_pt
+            else ("/es/ligas/mundial/" if is_es else "/leagues/world-cup/"),
+            "Hub da Copa do Mundo"
+            if is_pt
+            else ("Hub del Mundial 2026" if is_es else "World Cup 2026 Hub"),
             "accent",
         ),
         (
-            "/es/clubes/" if is_es else "/clubs/",
-            f"Todos los {len(CLUB_HUB_CONFIGS)} Clubes"
-            if is_es
-            else f"All {len(CLUB_HUB_CONFIGS)} Club Hubs",
+            "/pt/clubes/" if is_pt else ("/es/clubes/" if is_es else "/clubs/"),
+            f"Todos os {pt_club_count} Clubes"
+            if is_pt
+            else (
+                f"Todos los {len(CLUB_HUB_CONFIGS)} Clubes"
+                if is_es
+                else f"All {len(CLUB_HUB_CONFIGS)} Club Hubs"
+            ),
             "amber",
         ),
     ]
@@ -5876,19 +6639,27 @@ def render_world_cup_winners_hub(hubs_mod, datasets, games, lang, date_modified=
     wc_micro_trivia = build_entity_micro_trivia_payload(
         entity_type="award",
         entity_slug="world-cup-winners",
-        entity_name="Copa del Mundo" if is_es else "FIFA World Cup",
+        entity_name="Copa do Mundo" if is_pt else ("Copa del Mundo" if is_es else "FIFA World Cup"),
         lang=lang,
         candidates=[
             {
                 "name": w["name"],
-                "hint": translate_nationality_es(w["nationality"]) if is_es else w["nationality"],
+                "hint": (
+                    translate_nationality_pt(w["nationality"])
+                    if is_pt
+                    else (translate_nationality_es(w["nationality"]) if is_es else w["nationality"])
+                ),
             }
             for w in enriched
         ],
         cta_href=featured_links[0][0],
         cta_label=featured_links[0][1],
-        secondary_cta_href="/es/premios/" if is_es else "/awards/",
-        secondary_cta_label="Ver Todos los Premios" if is_es else "Browse All Honours Hubs",
+        secondary_cta_href="/pt/premios/" if is_pt else ("/es/premios/" if is_es else "/awards/"),
+        secondary_cta_label=(
+            "Ver Todos os Prêmios"
+            if is_pt
+            else ("Ver Todos los Premios" if is_es else "Browse All Honours Hubs")
+        ),
         max_hinted=80,
     )
 
@@ -5899,14 +6670,23 @@ def render_world_cup_winners_hub(hubs_mod, datasets, games, lang, date_modified=
         date_modified,
         en_path=en_path,
         es_path=es_path,
+        pt_path=pt_path,
         title=title,
         description=description,
         h1_html=h1_html,
         subtitle=subtitle,
         breadcrumb_items=[
-            ("Inicio" if is_es else "Home", home_href),
-            ("Premios" if is_es else "Awards", "/es/premios/" if is_es else "/awards/"),
-            ("Campeones del Mundial" if is_es else "FIFA World Cup Winners", None),
+            ("Início" if is_pt else ("Inicio" if is_es else "Home"), home_href),
+            (
+                "Prêmios" if is_pt else ("Premios" if is_es else "Awards"),
+                "/pt/premios/" if is_pt else ("/es/premios/" if is_es else "/awards/"),
+            ),
+            (
+                "Campeões da Copa do Mundo"
+                if is_pt
+                else ("Campeones del Mundial" if is_es else "FIFA World Cup Winners"),
+                None,
+            ),
         ],
         badge_icon="public",
         badge_text=badge_text,
@@ -5918,12 +6698,20 @@ def render_world_cup_winners_hub(hubs_mod, datasets, games, lang, date_modified=
         tactics_body=tactics_body,
         data_sections_html=f"{nations_section}\n\n{winners_section}",
         faqs=faqs,
-        explore_h2="EXPLORA MÁS HUBS VERIFICADOS" if is_es else "EXPLORE MORE VERIFIED HUBS",
+        explore_h2=(
+            "EXPLORE MAIS HUBS VERIFICADOS"
+            if is_pt
+            else ("EXPLORA MÁS HUBS VERIFICADOS" if is_es else "EXPLORE MORE VERIFIED HUBS")
+        ),
         explore_entries=explore_entries,
         itemlist_name=(
-            "Modos de Trivia de Campeones del Mundial"
-            if is_es
-            else "World Cup Winners Trivia Modes"
+            "Modos de Trivia de Campeões da Copa do Mundo"
+            if is_pt
+            else (
+                "Modos de Trivia de Campeones del Mundial"
+                if is_es
+                else "World Cup Winners Trivia Modes"
+            )
         ),
         og_image_slug=og_image_slug,
         extra_graph_nodes=(article_node,),
@@ -5932,15 +6720,57 @@ def render_world_cup_winners_hub(hubs_mod, datasets, games, lang, date_modified=
 
 
 def render_awards_index(hubs_mod, datasets, games, lang, date_modified=None):
-    """Renders /awards/ (EN) and /es/premios/ (ES) bilingual honours directory index."""
+    """Renders /awards/ (EN), /es/premios/ (ES), and /pt/premios/ (PT-BR) honours directory index."""
     is_es = lang == "es"
+    is_pt = lang == "pt"
     bdo_count = len(datasets.get("ballon_dor_honour", {}).get("entries", []))
     ucl_count = len(datasets.get("ucl_winner_honour", {}).get("entries", []))
     wc_count = len(datasets.get("world_cup_winner_honour", {}).get("entries", []))
     total_records = bdo_count + ucl_count + wc_count
+    pt_club_count = sum(1 for c in CLUB_HUB_CONFIGS if c["slug"] in PT_ENTITY_COPY)
+    pt_nation_count = sum(1 for n in NATION_HUB_CONFIGS if n["slug"] in PT_ENTITY_COPY)
 
-    copy = (
-        {
+    if is_pt:
+        copy = {
+            "title": "Prêmios e Títulos de Futebol | Playmaker",
+            "description": (
+                f"Explore o diretório de títulos verificados do Playmaker: {bdo_count} lendas da "
+                f"Bola de Ouro, {ucl_count} campeões da Champions League e {wc_count} campeões da Copa."
+            ),
+            "h1_html": 'PRÊMIOS E <span class="text-primary-container neon-text-glow">TÍTULOS</span>',
+            "subtitle": (
+                f"Diretório verificado no Wikidata CC0 e Transfermarkt com {total_records:,} "
+                "registros de campeões da Bola de Ouro, UEFA Champions League e Copa do Mundo FIFA."
+            ),
+            "crumb_label": "Prêmios",
+            "itemlist_name": "Diretório de Prêmios e Títulos do Playmaker",
+            "cta_label": "Explorar Campeões e Quiz",
+            "hero_badge_text": f"3 HUBS DE TÍTULOS · {total_records:,} REGISTROS VERIFICADOS",
+            "explore_h2": "EXPLORE CLUBES, SELEÇÕES, LIGAS E TRIVIA EM PORTUGUÊS",
+            "cross_cards": [
+                (
+                    "/pt/clubes/",
+                    f"{pt_club_count} Hubs de Clubes",
+                    "Contratações recordes e lendas verificadas",
+                    "amber",
+                ),
+                (
+                    "/pt/selecoes/",
+                    f"{pt_nation_count} Seleções da Copa",
+                    "Campeãs mundiais e potências de 2026",
+                    "cyan",
+                ),
+                ("/pt/ligas/", "Ligas e Pacotes PT-BR", "Competições verificadas", "purple"),
+                (
+                    "/pt/trivia/",
+                    "Banco de Trivia PT-BR",
+                    "Perguntas verificadas por nível",
+                    "emerald",
+                ),
+            ],
+        }
+    elif is_es:
+        copy = {
             "title": "Premios y Honores de Fútbol | Playmaker",
             "description": (
                 f"Explora el directorio de premios verificados de Playmaker: {bdo_count} leyendas del "
@@ -5973,8 +6803,8 @@ def render_awards_index(hubs_mod, datasets, games, lang, date_modified=None):
                 ("/es/trivia/", "Banco de Trivia", "60+ preguntas verificadas", "emerald"),
             ],
         }
-        if is_es
-        else {
+    else:
+        copy = {
             "title": "Football Awards & Honours Hubs | Playmaker",
             "description": (
                 f"Browse Playmaker's verified honours directory: {bdo_count} Ballon d'Or legends, "
@@ -6007,65 +6837,116 @@ def render_awards_index(hubs_mod, datasets, games, lang, date_modified=None):
                 ("/trivia/", "Football Trivia Bank", "60+ verified Q&As by tier", "emerald"),
             ],
         }
+
+    bdo_href = (
+        "/pt/premios/bola-de-ouro/"
+        if is_pt
+        else ("/es/premios/balon-de-oro/" if is_es else "/awards/ballon-dor/")
+    )
+    ucl_href = (
+        "/pt/premios/campeoes-champions-league/"
+        if is_pt
+        else (
+            "/es/premios/ganadores-champions-league/"
+            if is_es
+            else "/awards/champions-league-winners/"
+        )
+    )
+    wc_href = (
+        "/pt/premios/campeoes-copa-do-mundo/"
+        if is_pt
+        else ("/es/premios/ganadores-mundial/" if is_es else "/awards/world-cup-winners/")
     )
 
     award_items = [
         {
-            "href": "/es/premios/balon-de-oro/" if is_es else "/awards/ballon-dor/",
-            "url": f"{SITE_URL}{'/es/premios/balon-de-oro/' if is_es else '/awards/ballon-dor/'}",
-            "name": "Ganadores del Balón de Oro" if is_es else "Ballon d'Or Winners",
-            "badge": f"1956–2025 · {bdo_count} {'LEYENDAS' if is_es else 'LEGENDS'}",
+            "href": bdo_href,
+            "url": f"{SITE_URL}{bdo_href}",
+            "name": (
+                "Vencedores da Bola de Ouro"
+                if is_pt
+                else ("Ganadores del Balón de Oro" if is_es else "Ballon d'Or Winners")
+            ),
+            "badge": f"1956–2025 · {bdo_count} {'LENDAS' if is_pt else ('LEYENDAS' if is_es else 'LEGENDS')}",
             "desc": (
-                "Registro histórico del Balón de Oro con reto instantáneo, nacionalidades, clubes y Triple Corona."
-                if is_es
-                else "Verified Ballon d'Or winners registry with instant naming quiz, career clubs, and Triple Crown leaders."
+                "Registro histórico da Bola de Ouro com desafio instantâneo, nacionalidades, clubes e Tríplice Coroa."
+                if is_pt
+                else (
+                    "Registro histórico del Balón de Oro con reto instantáneo, nacionalidades, clubes y Triple Corona."
+                    if is_es
+                    else "Verified Ballon d'Or winners registry with instant naming quiz, career clubs, and Triple Crown leaders."
+                )
             ),
             "stat_line": (
-                f"{bdo_count} leyendas resueltas · Reto interactivo incluido"
-                if is_es
-                else f"{bdo_count} resolved legends · Inline quiz included"
+                f"{bdo_count} lendas resolvidas · Desafio interativo incluído"
+                if is_pt
+                else (
+                    f"{bdo_count} leyendas resueltas · Reto interactivo incluido"
+                    if is_es
+                    else f"{bdo_count} resolved legends · Inline quiz included"
+                )
             ),
             "accent": "#f59e0b",
             "icon": "military_tech",
         },
         {
-            "href": (
-                "/es/premios/ganadores-champions-league/"
-                if is_es
-                else "/awards/champions-league-winners/"
-            ),
-            "url": f"{SITE_URL}{'/es/premios/ganadores-champions-league/' if is_es else '/awards/champions-league-winners/'}",
+            "href": ucl_href,
+            "url": f"{SITE_URL}{ucl_href}",
             "name": (
-                "Ganadores de la Champions League" if is_es else "UEFA Champions League Winners"
+                "Campeões da Champions League"
+                if is_pt
+                else (
+                    "Ganadores de la Champions League" if is_es else "UEFA Champions League Winners"
+                )
             ),
-            "badge": f"EUROPA · {ucl_count} {'CAMPEONES' if is_es else 'WINNERS'}",
+            "badge": f"EUROPA · {ucl_count} {'CAMPEÕES' if is_pt else ('CAMPEONES' if is_es else 'WINNERS')}",
             "desc": (
-                "Tabla filtrable por país con 521 campeones de la UEFA Champions League y reto instantáneo."
-                if is_es
-                else "Filterable nation ledger of 521 UEFA Champions League winners with instant player-naming challenge."
+                f"Tabela filtrável por país com {ucl_count} campeões da UEFA Champions League e desafio instantâneo."
+                if is_pt
+                else (
+                    f"Tabla filtrable por país con {ucl_count} campeones de la UEFA Champions League y reto instantáneo."
+                    if is_es
+                    else f"Filterable nation ledger of {ucl_count} UEFA Champions League winners with instant player-naming challenge."
+                )
             ),
             "stat_line": (
-                f"{ucl_count} campeones verificados · Filtro por nacionalidad"
-                if is_es
-                else f"{ucl_count} verified winners · Nation filter + inline quiz"
+                f"{ucl_count} campeões verificados · Filtro por nacionalidade"
+                if is_pt
+                else (
+                    f"{ucl_count} campeones verificados · Filtro por nacionalidad"
+                    if is_es
+                    else f"{ucl_count} verified winners · Nation filter + inline quiz"
+                )
             ),
             "accent": "#0ea5e9",
             "icon": "emoji_events",
         },
         {
-            "href": ("/es/premios/ganadores-mundial/" if is_es else "/awards/world-cup-winners/"),
-            "url": f"{SITE_URL}{'/es/premios/ganadores-mundial/' if is_es else '/awards/world-cup-winners/'}",
-            "name": "Campeones del Mundial" if is_es else "FIFA World Cup Winners",
-            "badge": f"FIFA · {wc_count} {'CAMPEONES' if is_es else 'WINNERS'}",
+            "href": wc_href,
+            "url": f"{SITE_URL}{wc_href}",
+            "name": (
+                "Campeões da Copa do Mundo"
+                if is_pt
+                else ("Campeones del Mundial" if is_es else "FIFA World Cup Winners")
+            ),
+            "badge": f"FIFA · {wc_count} {'CAMPEÕES' if is_pt else ('CAMPEONES' if is_es else 'WINNERS')}",
             "desc": (
-                f"Lista verificada y filtrable de {wc_count} campeones de la Copa del Mundo con reto rápido."
-                if is_es
-                else f"Verified filterable list of {wc_count} FIFA World Cup champions with instant player-naming challenge."
+                f"Lista verificada e filtrável de {wc_count} campeões da Copa do Mundo com desafio rápido."
+                if is_pt
+                else (
+                    f"Lista verificada y filtrable de {wc_count} campeones de la Copa del Mundo con reto rápido."
+                    if is_es
+                    else f"Verified filterable list of {wc_count} FIFA World Cup champions with instant player-naming challenge."
+                )
             ),
             "stat_line": (
-                f"{wc_count} campeones verificados · Filtro por selección"
-                if is_es
-                else f"{wc_count} verified winners · Nation filter + inline quiz"
+                f"{wc_count} campeões verificados · Filtro por seleção"
+                if is_pt
+                else (
+                    f"{wc_count} campeones verificados · Filtro por selección"
+                    if is_es
+                    else f"{wc_count} verified winners · Nation filter + inline quiz"
+                )
             ),
             "accent": "#10b981",
             "icon": "public",
@@ -6079,6 +6960,7 @@ def render_awards_index(hubs_mod, datasets, games, lang, date_modified=None):
         date_modified,
         en_path="/awards/",
         es_path="/es/premios/",
+        pt_path="/pt/premios/",
         hero_badge_class="fa-accent-badge-amber",
         hero_badge_icon="emoji_events",
         og_image_slug="hub-awards",
@@ -6099,11 +6981,12 @@ def render_clubs_index(hubs_mod, club_records, games, lang, date_modified=None):
     )
     club_count = len(active_club_configs)
     if is_pt:
+        pt_nation_count = sum(1 for n in NATION_HUB_CONFIGS if n["slug"] in PT_ENTITY_COPY)
         copy = {
             "title": "Clubes de Futebol: Trivia e Transferências | Playmaker",
             "description": (
                 f"Explore os {club_count} hubs verificados de clubes em português no Playmaker: "
-                "Flamengo, Palmeiras, Benfica, FC Porto e Sporting CP com dados do Transfermarkt."
+                "gigantes europeus, brasileiros e portugueses com dados do Transfermarkt."
             ),
             "h1_html": f'DIRETÓRIO DE <span class="text-primary-container neon-text-glow">{club_count} CLUBES</span>',
             "subtitle": (
@@ -6114,31 +6997,31 @@ def render_clubs_index(hubs_mod, club_records, games, lang, date_modified=None):
             "itemlist_name": "Diretório de Hubs de Clubes PT-BR do Playmaker",
             "cta_label": "Explorar Clube",
             "hero_badge_text": f"{club_count} CLUBES VERIFICADOS · TRANSFERMARKT + WIKIDATA",
-            "explore_h2": "EXPLORE SELEÇÕES, LIGAS E MODOS DE JOGO EM PORTUGUÊS",
+            "explore_h2": "EXPLORE SELEÇÕES, PRÊMIOS, LIGAS E TRIVIA EM PORTUGUÊS",
             "cross_cards": [
                 (
                     "/pt/selecoes/",
-                    "Seleções em Português",
-                    "Brasil (5★) e Portugal com dados verificados",
+                    f"{pt_nation_count} Seleções da Copa",
+                    "Campeãs mundiais e potências de 2026",
                     "cyan",
+                ),
+                (
+                    "/pt/premios/",
+                    "Prêmios e Títulos",
+                    "Bola de Ouro, Champions League e Copa do Mundo",
+                    "amber",
+                ),
+                (
+                    "/pt/trivia/",
+                    "Banco de Trivia PT-BR",
+                    "Perguntas verificadas por nível de dificuldade",
+                    "emerald",
                 ),
                 (
                     "/pt/ligas/",
                     "Ligas e Pacotes PT-BR",
                     "Brasileirão, Libertadores e ligas europeias",
                     "purple",
-                ),
-                (
-                    "/pt/ligas/brasileirao/",
-                    "Brasileirão Série A",
-                    "Transferências recordes e clubes verificados",
-                    "emerald",
-                ),
-                (
-                    "/pt/ligas/champions-league/",
-                    "Liga dos Campeões",
-                    "Artilheiros, escalações e contratações",
-                    "amber",
                 ),
                 (
                     "/pt/jogar/passa-e-joga/",
@@ -6319,27 +7202,34 @@ def render_nations_index(hubs_mod, nation_records, games, lang, date_modified=No
     )
     nation_count = len(active_nation_configs)
     if is_pt:
+        pt_club_count = sum(1 for c in CLUB_HUB_CONFIGS if c["slug"] in PT_ENTITY_COPY)
         copy = {
-            "title": "Seleções de Futebol: Trivia e Transferências | Playmaker",
+            "title": "Seleções da Copa: Trivia e Transferências | Playmaker",
             "description": (
                 f"Explore as {nation_count} seleções verificadas em português no Playmaker: "
-                "Seleção Brasileira (5★) e Seleção de Portugal com transferências recordes do Transfermarkt."
+                "todas as 8 campeãs da Copa do Mundo e potências de 2026 com dados do Transfermarkt."
             ),
-            "h1_html": 'SELEÇÕES EM <span class="text-primary-container neon-text-glow">PORTUGUÊS</span>',
+            "h1_html": f'DIRETÓRIO DE <span class="text-primary-container neon-text-glow">{nation_count} SELEÇÕES</span>',
             "subtitle": (
-                f"Hubs verificados de Brasil e Portugal com transferências recordes em euros no "
-                f"Transfermarkt, lendas campeãs e acesso direto a todos os {mode_count} modos diários."
+                f"Todas as 8 seleções campeãs da Copa do Mundo mais 4 grandes potências rumo a 2026, "
+                f"com transferências recordes em euros no Transfermarkt, lendas e todos os {mode_count} modos diários."
             ),
             "crumb_label": "Seleções",
             "itemlist_name": "Diretório de Seleções PT-BR do Playmaker",
             "cta_label": "Explorar Seleção",
-            "hero_badge_text": f"{nation_count} SELEÇÕES LUSÓFONAS · COPA 2026 · TRANSFERMARKT + WIKIDATA",
-            "explore_h2": "EXPLORE CLUBES, LIGAS E MODOS DE JOGO EM PORTUGUÊS",
+            "hero_badge_text": f"{nation_count} SELEÇÕES · COPA 2026 · TRANSFERMARKT + WIKIDATA",
+            "explore_h2": "EXPLORE CLUBES, PRÊMIOS, LIGAS E TRIVIA EM PORTUGUÊS",
             "cross_cards": [
                 (
                     "/pt/clubes/",
-                    "5 Hubs de Clubes PT-BR",
-                    "Flamengo, Palmeiras, Benfica, FC Porto e Sporting CP",
+                    f"{pt_club_count} Hubs de Clubes PT-BR",
+                    "Clubes brasileiros, portugueses e gigantes europeus",
+                    "amber",
+                ),
+                (
+                    "/pt/premios/",
+                    "Prêmios e Títulos",
+                    "Bola de Ouro, Champions League e Copa do Mundo",
                     "amber",
                 ),
                 (
@@ -6349,16 +7239,10 @@ def render_nations_index(hubs_mod, nation_records, games, lang, date_modified=No
                     "cyan",
                 ),
                 (
-                    "/pt/ligas/",
-                    "Ligas e Pacotes PT-BR",
-                    "Brasileirão, Libertadores e ligas europeias",
+                    "/pt/trivia/",
+                    "Banco de Trivia PT-BR",
+                    "Perguntas verificadas por nível de dificuldade",
                     "emerald",
-                ),
-                (
-                    "/pt/jogar/desafio-online/",
-                    "Desafio Online",
-                    "Mesmo tabuleiro com amigos nos 12 modos",
-                    "purple",
                 ),
             ],
         }
@@ -6459,7 +7343,7 @@ def render_nations_index(hubs_mod, nation_records, games, lang, date_modified=No
             )
         else:
             best_finish = (
-                "3º lugar (1966)"
+                pt_copy.get("best_finish_pt", "Copa 2026")
                 if is_pt
                 else (
                     cfg.get("best_finish_es", "Mundial 2026")
@@ -6677,7 +7561,7 @@ def generate_all_entity_hubs(hubs_mod, root_dir, games, date_modified=None):
                 )
             )
 
-    # Bilingual Awards directory & Honours hubs (UEFA Europa League is generated by build_content_hubs.py)
+    # Trilingual Awards directory & Honours hubs (UEFA Europa League is generated by build_content_hubs.py)
     written.append(
         hubs_mod.write_manifest_page(
             root_dir,
@@ -6697,6 +7581,14 @@ def generate_all_entity_hubs(hubs_mod, root_dir, games, date_modified=None):
     written.append(
         hubs_mod.write_manifest_page(
             root_dir,
+            "/pt/premios/",
+            lambda dm: render_awards_index(hubs_mod, datasets, games, "pt", date_modified=dm),
+            build_date=resolved_date,
+        )
+    )
+    written.append(
+        hubs_mod.write_manifest_page(
+            root_dir,
             "/awards/ballon-dor/",
             lambda dm: render_ballon_dor_hub(hubs_mod, datasets, games, "en", date_modified=dm),
             build_date=resolved_date,
@@ -6707,6 +7599,14 @@ def generate_all_entity_hubs(hubs_mod, root_dir, games, date_modified=None):
             root_dir,
             "/es/premios/balon-de-oro/",
             lambda dm: render_ballon_dor_hub(hubs_mod, datasets, games, "es", date_modified=dm),
+            build_date=resolved_date,
+        )
+    )
+    written.append(
+        hubs_mod.write_manifest_page(
+            root_dir,
+            "/pt/premios/bola-de-ouro/",
+            lambda dm: render_ballon_dor_hub(hubs_mod, datasets, games, "pt", date_modified=dm),
             build_date=resolved_date,
         )
     )
@@ -6734,6 +7634,14 @@ def generate_all_entity_hubs(hubs_mod, root_dir, games, date_modified=None):
     written.append(
         hubs_mod.write_manifest_page(
             root_dir,
+            "/pt/premios/campeoes-champions-league/",
+            lambda dm: render_ucl_winners_hub(hubs_mod, datasets, games, "pt", date_modified=dm),
+            build_date=resolved_date,
+        )
+    )
+    written.append(
+        hubs_mod.write_manifest_page(
+            root_dir,
             "/awards/world-cup-winners/",
             lambda dm: render_world_cup_winners_hub(
                 hubs_mod, datasets, games, "en", date_modified=dm
@@ -6747,6 +7655,16 @@ def generate_all_entity_hubs(hubs_mod, root_dir, games, date_modified=None):
             "/es/premios/ganadores-mundial/",
             lambda dm: render_world_cup_winners_hub(
                 hubs_mod, datasets, games, "es", date_modified=dm
+            ),
+            build_date=resolved_date,
+        )
+    )
+    written.append(
+        hubs_mod.write_manifest_page(
+            root_dir,
+            "/pt/premios/campeoes-copa-do-mundo/",
+            lambda dm: render_world_cup_winners_hub(
+                hubs_mod, datasets, games, "pt", date_modified=dm
             ),
             build_date=resolved_date,
         )

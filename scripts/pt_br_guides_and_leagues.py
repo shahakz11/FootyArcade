@@ -290,41 +290,98 @@ PT_GUIDE_SPECS: dict[str, dict] = {
             (
                 "Taxas em Euros (€) e Exclusão de Empréstimos",
                 (
-                    "Todos os rankings de Top Transferências e Destino da Transferência utilizam valores "
-                    "padronizados em euros (€) conforme registrados no Transfermarkt, garantindo comparação "
-                    "justa entre clubes ingleses, espanhóis, italianos, alemães, franceses e sul-americanos. "
-                    "Empréstimos e transferências sem custo são excluídos para evitar ambiguidades."
+                    "Todos os rankings de Top Transferências, Destino da Transferência e Conexão de Clubes "
+                    "utilizam valores padronizados em euros (€) conforme registrados no Transfermarkt, garantindo "
+                    "comparação justa entre clubes ingleses, espanhóis, italianos, alemães, franceses, portugueses "
+                    "e sul-americanos. Para evitar ambiguidades típicas de janelas de transferências, empréstimos "
+                    "gratuitos, empréstimos com taxa temporária, compras não exercidas e transferências sem custo "
+                    "são excluídos dos rankings de taxas pagas. Quando um clube exerce uma cláusula de compra "
+                    "definitiva após empréstimo, apenas a transferência definitiva paga em nível profissional sênior "
+                    "é contabilizada no histórico de contratações."
                 ),
             ),
             (
-                "Cobertura Histórica e Atualização de Junho de 2026",
+                "Cobertura Histórica e Corte Verificado de Junho de 2026",
                 (
-                    "Nossa base cobre transferências profissionais sênior, jogos de clubes desde 1990, "
-                    "artilharias das cinco grandes ligas e competições da UEFA (2012/13–2025/26) e elencos "
-                    "oficiais de partidas históricas da Champions League, Copa do Mundo e ligas nacionais."
+                    "Nossa base combina snapshots verificados do Transfermarkt com registros oficiais da FIFA, "
+                    "da UEFA e da Wikidata CC0, atualizados até o corte de junho de 2026. Essa cobertura abrange "
+                    "transferências definitivas sênior, passagens por clubes desde 1990, rankings de artilharia "
+                    "das cinco grandes ligas europeias e competições da UEFA entre 2012/13 e 2025/26, além de "
+                    "escalações oficiais de finais e clássicos da Champions League, Copa do Mundo, Brasileirão "
+                    "Série A e Copa Libertadores. Cada modo diário e cada pacote temático em /pt/ligas/ lê "
+                    "exatamente os mesmos arquivos auditados, eliminando divergências entre web e arquivo."
                 ),
             ),
             (
-                "Auditoria Contínua e Correções da Comunidade",
+                "Padronização de Cláusulas, Variáveis e Mudanças de Moeda",
                 (
-                    "Além do motor automático do VAR dentro dos jogos, qualquer torcedor pode reportar "
-                    "divergências pela página de Reportar Problema. Todas as correções são validadas contra "
-                    "súmulas oficiais da FIFA, UEFA e Transfermarkt antes de entrar nos pacotes."
+                    "Uma das maiores fontes de confusão em quizzes de futebol é misturar valores publicados "
+                    "em libras esterlinas pela imprensa britânica com valores em euros ou incluir bônus "
+                    "variáveis que nunca foram atingidos. No Playmaker, todas as taxas seguem a conversão "
+                    "histórica oficial do Transfermarkt em euros (€) na janela da assinatura. Assim, negócios "
+                    "históricos como Neymar pelo Paris Saint-Germain (€222,0M), Philippe Coutinho pelo Barcelona "
+                    "(€135,0M) ou Enzo Fernández pelo Chelsea (€121,0M) aparecem sob o mesmo critério monetário, "
+                    "permitindo que você compare contratações de diferentes países e décadas sem distorções."
+                ),
+            ),
+            (
+                "Nacionalidade FIFA, Honrarias e Registro de Títulos",
+                (
+                    "Nos modos Passaporte FC, Isso e Aquilo e Qualquer Um Menos, cada atleta é associado à sua "
+                    "nacionalidade esportiva principal reconhecida pela FIFA, evitando duplicidades indevidas "
+                    "em casos de dupla cidadania sem convocação sênior. Da mesma forma, categorias de honrarias "
+                    "como Bola de Ouro (1956–2025), campeões da UEFA Champions League e campeões da Copa do "
+                    "Mundo FIFA são cruzadas com o registro verificado da Wikidata CC0 e conferidas contra "
+                    "súmulas históricas — lembrando, por exemplo, que entre 1956 e 1994 a Bola de Ouro era "
+                    "restrita a atletas europeus, motivo pelo qual Pelé e Diego Maradona não figuram naquela "
+                    "categoria específica."
+                ),
+            ),
+            (
+                "Como Funciona o Motor Automático de Consulta ao VAR",
+                (
+                    "Sempre que você discordar de um palpite rejeitado nos modos de resposta aberta — como "
+                    "Passaporte FC, Isso e Aquilo, Qualquer Um Menos, Cadeia de Jogadores ou Jogou Com —, o "
+                    "botão Consultar VAR permite auditar o jogador em tempo real. O verificador checa o ID "
+                    "canônico do atleta, seus clubes com jogos oficiais sênior (excluindo categorias de base "
+                    "ou amistosos não oficiais), sua nacionalidade FIFA e seus títulos registrados. Se o "
+                    "critério for atendido nos dados canônicos, a resposta é explicada na hora com a justificativa "
+                    "exata do motivo da aceitação ou recusa."
+                ),
+            ),
+            (
+                "Auditoria Contínua, Identificadores Canônicos e Correções da Comunidade",
+                (
+                    "Antes de qualquer atualização ir ao ar no rollover diário das 00:00 UTC, nossa suíte "
+                    "automatizada valida integridade de chaves de jogadores, ausência de duplicatas de nomes "
+                    "homônimos, consistência de clubes em ligas nacionais e zero vazamento de respostas do "
+                    "desafio ativo no banco de trivia. Além disso, qualquer torcedor pode enviar uma revisão "
+                    "pela página de Reportar Erro em /pt/report-bug.html. Cada sugestão recebida pela comunidade "
+                    "passa por checagem documental contra Transfermarkt, FIFA e UEFA antes de ser incorporada "
+                    "aos snapshots canônicos do Playmaker."
                 ),
             ),
         ],
         "faqs": [
             (
                 "Por que os valores das transferências estão em euros (€) e não em reais ou libras?",
-                "O euro (€) é o padrão internacional de referência do Transfermarkt, evitando distorções cambiais entre janelas de transferências de diferentes décadas.",
+                "O euro (€) é o padrão internacional de referência do Transfermarkt, evitando distorções cambiais entre janelas de transferências de diferentes países e décadas.",
             ),
             (
                 "Empréstimos com opção de compra contam em Top Transferências?",
-                "Não. Apenas transferências definitivas pagas em nível sênior entram nos rankings de Top Transferências e Destino da Transferência.",
+                "Não. Apenas transferências definitivas pagas em nível profissional sênior entram nos rankings de Top Transferências, Destino da Transferência e Conexão de Clubes.",
             ),
             (
                 "Até que data os dados do Playmaker estão atualizados?",
-                "O corte atual dos snapshots verificados do Transfermarkt vai até junho de 2026 em todos os 13 modos diários e 95 pacotes por competição.",
+                "O corte atual dos snapshots verificados do Transfermarkt e da Wikidata vai até junho de 2026 em todos os 12 modos diários, pacotes de ligas e hubs de clubes e seleções.",
+            ),
+            (
+                "Jogadores da base que nunca atuaram no profissional contam no Passaporte FC?",
+                "Não. O Playmaker considera apenas jogos oficiais pela equipe profissional sênior do clube para garantir consistência com as súmulas oficiais e o motor do VAR.",
+            ),
+            (
+                "Como reportar uma possível divergência de dados ou nome de jogador?",
+                "Use o botão Consultar VAR dentro da partida para conferir a justificativa imediata ou envie os detalhes pela página /pt/report-bug.html para revisão editorial.",
             ),
         ],
     },
@@ -349,25 +406,69 @@ PT_GUIDE_SPECS: dict[str, dict] = {
             (
                 "Passa e Joga: Duelo Local em Um Só Aparelho",
                 (
-                    "No modo Passa e Joga, dois amigos alternam palpites no mesmo tabuleiro verificado, "
-                    "escolhem entre 3, 5 ou 7 vidas e podem ativar cronômetro por turno (15s, 30s ou 45s). "
-                    "O placar da série acompanha automaticamente quem vence mais rodadas na sessão."
+                    "No modo Passa e Joga, dois amigos alternam palpites no mesmo celular, tablet ou computador "
+                    "sobre exatamente o mesmo tabuleiro verificado do Transfermarkt. Antes de iniciar a partida, "
+                    "vocês definem os apelidos, escolhem o total de vidas (3, 5 ou 7 vidas por duelo) e podem "
+                    "ativar um cronômetro por turno de 15s, 30s ou 45s para manter o ritmo de jogo de bar ou "
+                    "resenha pós-rodada. O placar acumulado da série acompanha automaticamente quem vence mais "
+                    "rodadas na sessão, sem exigir cadastro nem download de aplicativo."
                 ),
             ),
             (
                 "Desafio Online Assíncrono pelo WhatsApp",
                 (
-                    "Prefere jogar à distância? Abra qualquer um dos 12 modos em Desafio Online, complete "
-                    "seu tabuleiro e compartilhe o link gerado no WhatsApp. Seu amigo enfrenta exatamente "
-                    "a mesma semente de desafio e vê na hora quem pontuou mais."
+                    "Prefere disputar 1v1 com amigos à distância? Abra qualquer um dos 12 modos diários no "
+                    "formato Desafio Online em /pt/jogar/desafio-online/, conclua seu tabuleiro e copie o link "
+                    "codificado diretamente para o WhatsApp, Discord ou Telegram. Seu adversário carrega "
+                    "exatamente a mesma semente de desafio, responde no próprio ritmo e visualiza na hora o "
+                    "comparativo de pontuação, vidas restantes e uso de dicas para decidir quem levou a melhor."
                 ),
             ),
             (
-                "Ligas Privadas de Amigos",
+                "Ligas Privadas de Amigos com Código de 6 Caracteres",
                 (
-                    "Crie um grupo fechado com código de 6 caracteres e link ?league=CODE sem precisar de "
-                    "e-mail ou senha. As classificações diárias e semanais somam automaticamente a pontuação "
-                    "da turma nos 12 modos."
+                    "Para grupos maiores de futebol, o Playmaker oferece Ligas Privadas gratuitas sem e-mail "
+                    "ou senha. Basta criar uma sala e compartilhar o código de 6 caracteres ou o link direto "
+                    "?league=CODE com a turma. As classificações diárias e semanais somam automaticamente os "
+                    "pontos de cada integrante nos 12 modos diários (até 1.200 pontos por dia), permitindo "
+                    "acompanhar quem lidera a resenha da semana no Brasileirão, Champions League e Copa do Mundo."
+                ),
+            ),
+            (
+                "Melhores Modos do Playmaker para Disputas 1v1",
+                (
+                    "Nem todo modo de trivia tem a mesma dinâmica em dupla. Passaporte FC e Isso e Aquilo "
+                    "brilham no Passa e Joga porque cada turno exige criatividade e memória de elencos para "
+                    "encontrar interseções raras de clube e nacionalidade. Top Transferências, Artilheiros e "
+                    "Companheiros funcionam muito bem com cronômetro de 15s ou 30s, premiando quem domina "
+                    "números rápidos. Já Escalação e Cadeia de Jogadores rendem duelos estratégicos em melhor "
+                    "de três, ideais para decidir desempates acirrados entre torcedores experientes."
+                ),
+            ),
+            (
+                "Regras de Desempate, Dicas e Uso do VAR em Dupla",
+                (
+                    "Para evitar qualquer discussão na hora de declarar o vencedor, o sistema de pontuação de "
+                    "2 jogadores segue critérios claros e automáticos. Cada partida vale até 100 pontos "
+                    "conforme acertos, vidas preservadas e bônus sem dicas. Se os dois participantes empatarem "
+                    "no placar final, o primeiro critério de desempate é quem conservou mais vidas; persistindo "
+                    "a igualdade, vence quem recorreu a menos dicas. Em caso de dúvida sobre um jogador "
+                    "rejeitado, ambos podem acionar o Consultar VAR para conferir o registro oficial na hora."
+                ),
+            ),
+            (
+                "Como Montar Torneios Caseiros com Pacotes de Ligas e Criador de Desafios",
+                (
+                    "Quando os 12 tabuleiros diários acabarem, a disputa para 2 jogadores não precisa parar. "
+                    "Vocês podem alternar para o modo Prática Ilimitada em /pt/jogar/pratica/, escolher "
+                    "pacotes temáticos em /pt/ligas/ — incluindo Brasileirão Série A, Copa Libertadores, "
+                    "Premier League, La Liga, Serie A, Bundesliga, Ligue 1, Liga dos Campeões e Copa do Mundo — "
+                    "ou montar tabuleiros personalizados no Estúdio de Desafios em /pt/jogar/criar/. Um "
+                    "formato muito popular entre amigos é disputar uma série melhor de 5 misturando um "
+                    "tabuleiro de liga europeia, um sul-americano, uma rodada de seleções em /pt/selecoes/, "
+                    "um clube clássico em /pt/clubes/ e perguntas rápidas do banco verificado em /pt/trivia/. "
+                    "Tudo roda direto no navegador do celular, sem instalar aplicativos e com checagem "
+                    "imediata pelo motor do VAR a cada rodada."
                 ),
             ),
         ],
@@ -382,7 +483,15 @@ PT_GUIDE_SPECS: dict[str, dict] = {
             ),
             (
                 "É preciso pagar ou criar conta para jogar com amigos?",
-                "Não. Tanto o Passa e Joga quanto o Desafio Online e as Ligas Privadas são 100% gratuitos e sem cadastro.",
+                "Não. Tanto o Passa e Joga quanto o Desafio Online, as Ligas Privadas e o Criador de Desafios são 100% gratuitos e funcionam direto no navegador sem cadastro.",
+            ),
+            (
+                "Posso ativar limite de tempo por turno para deixar o duelo mais rápido?",
+                "Sim. Ao abrir o Passa e Joga você pode configurar o relógio por turno em 15 segundos, 30 segundos ou 45 segundos — ou jogar sem cronômetro.",
+            ),
+            (
+                "O Desafio Online funciona entre celular Android, iPhone e computador?",
+                "Sim. O link do Desafio Online é 100% baseado na web e abre a mesma semente de tabuleiro em qualquer navegador moderno, sem instalar aplicativo.",
             ),
         ],
     },
@@ -814,6 +923,22 @@ def render_pt_guides_index(hubs_mod, games, date_modified=None) -> str:
         <section class="space-y-4">
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">EXPLORE TAMBÉM EM PORTUGUÊS</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <a href="/pt/trivia/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-emerald">Banco de Trivia</span>
+                    <span class="material-symbols-outlined fa-accent-emerald text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/pt/premios/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-amber">Prêmios e Honrarias</span>
+                    <span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/pt/clubes/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-cyan">Hubs de Clubes</span>
+                    <span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/pt/selecoes/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-purple">Hubs de Seleções</span>
+                    <span class="material-symbols-outlined fa-accent-purple text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
                 <a href="/pt/ligas/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
                     <span class="font-headline text-lg italic uppercase fa-accent-emerald">Todas as Ligas</span>
                     <span class="material-symbols-outlined fa-accent-emerald text-[18px]" aria-hidden="true">arrow_forward</span>
@@ -913,6 +1038,7 @@ def render_pt_guide_page(route_key: str, hubs_mod, games, date_modified=None) ->
             "headline": short_name,
             "description": spec["description"],
             "inLanguage": get_locale_config("pt")["htmlLang"],
+            "image": f"{SITE_URL}/assets/og/default-pt.png",
             "author": {"@id": ORG_ID},
             "publisher": {"@id": ORG_ID},
             "isPartOf": {"@id": get_website_id("pt")},
@@ -962,9 +1088,25 @@ def render_pt_guide_page(route_key: str, hubs_mod, games, date_modified=None) ->
         </section>
 
         <section class="space-y-4">
-            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">OUTROS GUIAS E MODOS PT-BR</h2>
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">OUTROS GUIAS E HUBS PT-BR</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 {sibling_cards}
+                <a href="/pt/trivia/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-base italic uppercase text-on-background">Banco de Trivia de Futebol</span>
+                    <span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/pt/premios/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-base italic uppercase text-on-background">Prêmios e Honrarias (Bola de Ouro, Champions e Copa)</span>
+                    <span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/pt/clubes/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-base italic uppercase text-on-background">Diretório de Clubes PT-BR</span>
+                    <span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/pt/selecoes/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-base italic uppercase text-on-background">Diretório de Seleções PT-BR</span>
+                    <span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
             </div>
         </section>"""
 

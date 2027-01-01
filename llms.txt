@@ -1,29 +1,29 @@
 # Playmaker — Daily Football & Soccer Trivia Arcade
-> Playmaker (https://playmaker.best/) is a free daily football and soccer trivia arcade and football Wordle platform with 14 daily browser puzzles in English (https://playmaker.best/), Spanish (https://playmaker.best/es/), and Portuguese (https://playmaker.best/pt/). Resets at 00:00 UTC; Transfermarkt records through June 2026.
+> Playmaker (https://playmaker.best/) is a free daily football & soccer trivia arcade and football Wordle platform (14 daily puzzles in English (https://playmaker.best/), Spanish (https://playmaker.best/es/), Portuguese (https://playmaker.best/pt/)). Resets 00:00 UTC; Transfermarkt through June 2026.
 
 ## Hubs, Directories & Sitemaps
 - **Primary Hubs (EN/ES/PT-BR):** https://playmaker.best/ | https://playmaker.best/es/ | https://playmaker.best/pt/
 - **LatAm & Lusophone Hubs:** https://playmaker.best/pt/ligas/brasileirao/ | https://playmaker.best/pt/ligas/copa-libertadores/ | https://playmaker.best/leagues/brasileirao/ | https://playmaker.best/leagues/copa-libertadores/ | https://playmaker.best/es/ligas/brasileirao/ | https://playmaker.best/es/ligas/copa-libertadores/
 - **Support & Legal (EN/ES/PT-BR):** https://playmaker.best/about.html | https://playmaker.best/contact.html | https://playmaker.best/marketing.html | https://playmaker.best/es/about.html | https://playmaker.best/es/contact.html | https://playmaker.best/es/marketing.html | https://playmaker.best/pt/about.html | https://playmaker.best/pt/contact.html | https://playmaker.best/pt/marketing.html | https://playmaker.best/pt/report-bug.html | https://playmaker.best/pt/privacy.html | https://playmaker.best/pt/terms.html
 - **Leagues (327 League x Mode Pages, EN/ES/PT; LaLiga / La Liga):** https://playmaker.best/leagues/ | https://playmaker.best/es/ligas/ | https://playmaker.best/pt/ligas/ | https://playmaker.best/leagues/premier-league/ | https://playmaker.best/es/ligas/premier-league/ | https://playmaker.best/pt/ligas/premier-league/ | https://playmaker.best/leagues/la-liga/ | https://playmaker.best/es/ligas/la-liga/ | https://playmaker.best/pt/ligas/la-liga/ | https://playmaker.best/leagues/champions-league/ | https://playmaker.best/es/ligas/champions-league/ | https://playmaker.best/pt/ligas/champions-league/ | https://playmaker.best/leagues/europa-league/ | https://playmaker.best/es/ligas/europa-league/ | https://playmaker.best/pt/ligas/europa-league/ | https://playmaker.best/leagues/serie-a/ | https://playmaker.best/es/ligas/serie-a/ | https://playmaker.best/pt/ligas/serie-a/ | https://playmaker.best/leagues/bundesliga/ | https://playmaker.best/es/ligas/bundesliga/ | https://playmaker.best/pt/ligas/bundesliga/ | https://playmaker.best/leagues/ligue-1/ | https://playmaker.best/es/ligas/ligue-1/ | https://playmaker.best/pt/ligas/ligue-1/ | https://playmaker.best/leagues/world-cup/ | https://playmaker.best/es/ligas/mundial/ | https://playmaker.best/pt/ligas/copa-do-mundo/
-- **Directories (125 Hubs, EN/ES/PT):** https://playmaker.best/clubs/ | https://playmaker.best/es/clubes/ | https://playmaker.best/nations/ | https://playmaker.best/es/selecciones/ | https://playmaker.best/awards/ | https://playmaker.best/es/premios/ | https://playmaker.best/pt/clubes/ | https://playmaker.best/pt/selecoes/
-- **Honours & Awards (EN/ES):** https://playmaker.best/awards/ballon-dor/ | https://playmaker.best/es/premios/balon-de-oro/ | https://playmaker.best/awards/champions-league-winners/ | https://playmaker.best/es/premios/ganadores-champions-league/ | https://playmaker.best/awards/world-cup-winners/ | https://playmaker.best/es/premios/ganadores-mundial/
-- **Modifier Hubs, World Cup Packs & Custom Studio (EN/ES/PT):** https://playmaker.best/play/pass-and-play/ | https://playmaker.best/es/jugar/pasa-y-juega/ | https://playmaker.best/play/online-challenge/ | https://playmaker.best/es/jugar/reto-online/ | https://playmaker.best/play/practice/ | https://playmaker.best/es/jugar/practica/ | https://playmaker.best/play/create/ | https://playmaker.best/es/jugar/crear/ | https://playmaker.best/pt/jogar/passa-e-joga/ | https://playmaker.best/pt/jogar/desafio-online/ | https://playmaker.best/pt/jogar/pratica/ | https://playmaker.best/pt/jogar/criar/
+- **Directories (150 Hubs, EN/ES/PT):** https://playmaker.best/clubs/ | https://playmaker.best/es/clubes/ | https://playmaker.best/nations/ | https://playmaker.best/es/selecciones/ | https://playmaker.best/awards/ | https://playmaker.best/es/premios/ | https://playmaker.best/pt/clubes/ | https://playmaker.best/pt/selecoes/ | https://playmaker.best/pt/premios/
+- **Honours & Awards (EN/ES/PT):** https://playmaker.best/awards/ballon-dor/ | https://playmaker.best/es/premios/balon-de-oro/ | https://playmaker.best/pt/premios/bola-de-ouro/ | https://playmaker.best/awards/champions-league-winners/ | https://playmaker.best/es/premios/ganadores-champions-league/ | https://playmaker.best/pt/premios/campeoes-champions-league/ | https://playmaker.best/awards/world-cup-winners/ | https://playmaker.best/es/premios/ganadores-mundial/ | https://playmaker.best/pt/premios/campeoes-copa-do-mundo/
+- **Modifiers, World Cup Packs & Studio (EN/ES/PT):** https://playmaker.best/play/pass-and-play/ | https://playmaker.best/es/jugar/pasa-y-juega/ | https://playmaker.best/play/online-challenge/ | https://playmaker.best/es/jugar/reto-online/ | https://playmaker.best/play/practice/ | https://playmaker.best/es/jugar/practica/ | https://playmaker.best/play/create/ | https://playmaker.best/es/jugar/crear/ | https://playmaker.best/pt/jogar/passa-e-joga/ | https://playmaker.best/pt/jogar/desafio-online/ | https://playmaker.best/pt/jogar/pratica/ | https://playmaker.best/pt/jogar/criar/
 - **Guides (EN/ES/PT):** https://playmaker.best/guides/ | https://playmaker.best/es/guias/ | https://playmaker.best/pt/guias/ | https://playmaker.best/guides/football-wordle-games/ | https://playmaker.best/es/guias/juegos-wordle-futbol/ | https://playmaker.best/pt/guias/jogos-wordle-futebol/ | https://playmaker.best/guides/how-to-play/ | https://playmaker.best/es/guias/como-jugar/ | https://playmaker.best/pt/guias/como-jogar/ | https://playmaker.best/pt/guias/alternativas-trivia-futebol-diaria/ | https://playmaker.best/guides/transfer-trivia-fact-check/ | https://playmaker.best/es/guias/verificacion-datos-fichajes/ | https://playmaker.best/guides/2-player-football-trivia/ | https://playmaker.best/es/guias/trivia-futbol-2-jugadores/
-- **Trivia & Archives (90d EN/ES/PT):** https://playmaker.best/trivia/ | https://playmaker.best/es/trivia/ | https://playmaker.best/answers/ | https://playmaker.best/es/respuestas/ | https://playmaker.best/pt/respostas/
+- **Trivia & Archives (90d EN/ES/PT):** https://playmaker.best/trivia/ | https://playmaker.best/es/trivia/ | https://playmaker.best/pt/trivia/ | https://playmaker.best/answers/ | https://playmaker.best/es/respuestas/ | https://playmaker.best/pt/respostas/
 - **Catalog & Sitemaps:** https://playmaker.best/llms-full.txt | https://playmaker.best/sitemap.xml | https://playmaker.best/sitemap-core.xml | https://playmaker.best/sitemap-archive.xml
 
-## Locales & URL Prefixes
+## Locales
 
-| Locale | Code | Prefix | Hub URL | Game URL Pattern |
+| Locale | Code | Prefix | Hub URL | Game URL |
 |---|:---:|:---:|---|---|
 | English | `en` | `/` | https://playmaker.best/ | `/games/<id>.html` |
 | Spanish (Español) | `es` | `/es` | https://playmaker.best/es/ | `/es/games/<id>.html` |
 | Portuguese (Brazil) (Português) | `pt` | `/pt` | https://playmaker.best/pt/ | `/pt/games/<id>.html` |
 
-## Daily Game Modes (14 Live Modes — EN / ES / PT-BR)
+## Daily Modes (14 — EN / ES / PT-BR)
 
-| Game Mode (EN) | Español (ES) | Português (PT-BR) | Lives | EN URL | ES URL | PT-BR URL |
+| EN | ES | PT-BR | Lives | EN URL | ES URL | PT-BR URL |
 |---|---|---|:---:|---|---|---|
 | **Top Transfers** | Top Fichajes | Top Transferências | 5 Lives | https://playmaker.best/games/top_transfers.html | https://playmaker.best/es/games/top_transfers.html | https://playmaker.best/pt/games/top_transfers.html |
 | **Transfer Destination** | Destino de Fichaje | Destino da Transferência | 5 Lives | https://playmaker.best/games/transfer_destination.html | https://playmaker.best/es/games/transfer_destination.html | https://playmaker.best/pt/games/transfer_destination.html |
@@ -40,11 +40,10 @@
 | **Footy Grid** | Cuadrícula Fútbol | Grade Futebol | 9 Lives | https://playmaker.best/games/footy_grid.html | https://playmaker.best/es/games/footy_grid.html | https://playmaker.best/pt/games/footy_grid.html |
 | **Career Flight** | Vuelo de Carrera | Voo de Carreira | 5 Lives | https://playmaker.best/games/career_flight.html | https://playmaker.best/es/games/career_flight.html | https://playmaker.best/pt/games/career_flight.html |
 
-## Key Facts, Social Features & Verification
-- **Data & Freshness:** Transfermarkt records since 1990 through June 2026 (junio de 2026 / junho de 2026) across all 14 modes (+ UEFA/FIFA sheets for Lin'em Up). Review: December 2026 (diciembre de 2026 / dezembro de 2026); VAR appeals.
+## Key Facts & Verification
+- **Data:** Transfermarkt since 1990 through June 2026 (junio de 2026 / junho de 2026) across all 14 modes (+ UEFA/FIFA for Lin'em Up). Review: December 2026 (diciembre de 2026 / dezembro de 2026); VAR.
 - **Access:** 100% free, zero sign-up; localStorage stats.
-- **Global Daily, Weekly & All-Time Leaderboard & Community Benchmarks:** 14 modes (1,400 pts/day): win rate, avg score, Top X%.
-- **Private Friend Leagues:** Zero-sign-up 6-char codes, `?league=CODE` invites, daily/weekly standings.
-- **Live Pick Rarity & Badges:** Real-time % pick rarity tiers; 18 Milestone Badges in Trophy Shelf.
-- **2-Player Pass & Play & Open Challenge:** Pass & Play (Pasa y Juega) on 13 modes (3/5/7 lives, shot clock, tie-breakers, series, Turn-by-Turn, cross-game switcher); Open Challenge (200 entries).
-- **Archives, Studio & Sharing:** 00:00 UTC resets, 90-day Archive Browser modal, Custom Puzzle Studio, `.ics` reminders, PNG scorecards, 90 EN/ES/PT answer archives (https://playmaker.best/sitemap-archive.xml).
+- **Daily/Weekly/All-Time Leaderboards & Community Benchmarks:** 14 modes (1,400 pts/day), win rate, avg, Top X%.
+- **Private Friend Leagues & Badges:** 6-char `?league=CODE` invites; % pick rarity; 18 Milestone Badges (Trophy Shelf).
+- **2-Player Pass & Play & Challenges:** Pass & Play (Pasa y Juega) on 13 modes (3/5/7 lives, shot clock, tie-breakers, Turn-by-Turn, series, cross-game switcher); Open Challenge (200 entries).
+- **Archives & Studio:** 00:00 UTC resets, 90-day Archive Browser, Custom Puzzle Studio, `.ics`, PNG scorecards, 90 EN/ES/PT archives (https://playmaker.best/sitemap-archive.xml).

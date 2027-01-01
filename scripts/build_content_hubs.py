@@ -2657,17 +2657,17 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
         )
         hub_links = [
             ("/pt/", "Arcade PT-BR"),
+            ("/pt/trivia/", "Banco de Trivia"),
+            ("/pt/premios/", "Prêmios e Títulos"),
             ("/pt/respostas/", "Respostas de Ontem"),
             ("/pt/ligas/", "Todas as Ligas"),
+            ("/pt/clubes/", "Clubes"),
+            ("/pt/selecoes/", "Seleções"),
+            ("/pt/guias/", "Guias PT-BR"),
             ("/pt/ligas/brasileirao/", "Brasileirão Série A"),
             ("/pt/ligas/copa-libertadores/", "Copa Libertadores"),
             ("/pt/selecoes/brasil/", "Seleção Brasileira"),
-            ("/pt/selecoes/portugal/", "Seleção de Portugal"),
             ("/pt/clubes/flamengo/", "Flamengo"),
-            ("/pt/clubes/palmeiras/", "Palmeiras"),
-            ("/pt/clubes/benfica/", "Benfica"),
-            ("/pt/clubes/porto/", "FC Porto"),
-            ("/pt/clubes/sporting-cp/", "Sporting CP"),
         ]
         guide_links = [
             ("/pt/games/top_transfers.html", "Top Transferências"),
