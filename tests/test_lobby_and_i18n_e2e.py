@@ -22,6 +22,7 @@ from tests._playwright_e2e_helpers import create_isolated_page
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FIREBASE_JSON_PATH = REPO_ROOT / "firebase.json"
 GAMES_JSON_PATH = REPO_ROOT / "games.json"
+LOCALES_JSON_PATH = REPO_ROOT / "data" / "locales.json"
 
 COUNTDOWN_RE = re.compile(r"^\d{2}:\d{2}:\d{2}$")
 PUZZLE_JSON_RE = re.compile(r"^/games/puzzles/([a-z0-9_]+)/p(\d+)\.json$")
@@ -136,6 +137,11 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
         cls.rewrites = _load_permalink_rewrites()
         cls.expected_games = json.loads(GAMES_JSON_PATH.read_text(encoding="utf-8"))
         cls.expected_game_ids = {g["id"] for g in cls.expected_games}
+        locales_cfg = json.loads(LOCALES_JSON_PATH.read_text(encoding="utf-8"))
+        cls.active_games_by_locale = {
+            entry["code"]: list(entry.get("activeGames") or [])
+            for entry in locales_cfg.get("locales", [])
+        }
 
         handler_cls = _make_rewrite_handler(cls.rewrites)
         cls.httpd = _ReusableHTTPServer(("127.0.0.1", 0), handler_cls)
@@ -187,7 +193,9 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
         self.addCleanup(_close_ctx)
         return page, guard
 
-    def _wait_for_lobby_cards(self, page, expected_count: int = 12) -> None:
+    def _wait_for_lobby_cards(self, page, expected_count: int | None = None) -> None:
+        if expected_count is None:
+            expected_count = len(self.expected_game_ids)
         page.wait_for_function(
             f"() => document.querySelectorAll('#games-grid a[data-game-id]:not([hidden])').length === {expected_count}",
             timeout=5000,
@@ -2100,19 +2108,35 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
             {"width": 320, "height": 568},
             {"width": 390, "height": 667},
         )
+        en_total = len(self.active_games_by_locale.get("en", self.expected_game_ids))
+        es_total = len(self.active_games_by_locale.get("es", self.expected_game_ids))
         locales = (
-            ("en", "/index.html", "/games/", "12/12", "/12"),
-            ("es", "/es/index.html", "/es/games/", "12 de 12", " de 12"),
+            ("en", "/index.html", "/games/", f"{en_total}/{en_total}", f"/{en_total}", en_total),
+            (
+                "es",
+                "/es/index.html",
+                "/es/games/",
+                f"{es_total} de {es_total}",
+                f" de {es_total}",
+                es_total,
+            ),
         )
 
-        for lang, route, expected_prefix, expected_compact, filtered_suffix in locales:
+        for (
+            lang,
+            route,
+            expected_prefix,
+            expected_compact,
+            filtered_suffix,
+            expected_total,
+        ) in locales:
             for viewport in viewports:
                 vp_label = f"{viewport['width']}x{viewport['height']}"
                 with self.subTest(lang=lang, route=route, viewport=vp_label):
                     page, guard = self._new_guarded_page(viewport=viewport)
                     self._seed_lobby_comeback_repair_state(page)
                     page.goto(f"{self.base_url}{route}", wait_until="networkidle")
-                    self._wait_for_lobby_cards(page, 13)
+                    self._wait_for_lobby_cards(page, expected_total)
                     page.wait_for_function(
                         """() => {
                             const link = document.querySelector('link[href*="footy-lobby-deferred"]');
@@ -3331,7 +3355,9 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
         oc_guard.assert_no_errors("pt ?cat=open_challenge hydration")
 
     def test_mobile_pt_lobby_overflow_and_layout_stability(self):
-        """/pt/index.html renders all 12 /pt/games/*.html cards with zero overflow and zero runtime errors at 320x568 and 390x667."""
+        """/pt/index.html renders all active /pt/games/*.html cards with zero overflow and zero runtime errors at 320x568 and 390x667."""
+        pt_expected_ids = set(self.active_games_by_locale.get("pt", self.expected_game_ids))
+        pt_expected_count = len(pt_expected_ids)
         viewports = (
             {"width": 320, "height": 568},
             {"width": 390, "height": 667},
@@ -3350,7 +3376,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     f"/pt/index.html ({vp_label}): expected HTTP 200, got {resp.status}",
                 )
                 page.locator("#fa-settings-btn").wait_for(state="visible", timeout=5000)
-                self._wait_for_lobby_cards(page, 13)
+                self._wait_for_lobby_cards(page, pt_expected_count)
 
                 pt_state = page.evaluate(
                     """() => ({
@@ -3363,14 +3389,14 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 )
                 self.assertEqual(
                     len(pt_state["cards"]),
-                    12,
-                    f"/pt/index.html ({vp_label}): expected 12 PT game cards, got {len(pt_state['cards'])}",
+                    pt_expected_count,
+                    f"/pt/index.html ({vp_label}): expected {pt_expected_count} PT game cards, got {len(pt_state['cards'])}",
                 )
                 rendered_ids = {
                     href.removeprefix("/pt/games/").removesuffix(".html")
                     for href in pt_state["cards"]
                 }
-                self.assertEqual(rendered_ids, self.expected_game_ids)
+                self.assertEqual(rendered_ids, pt_expected_ids)
                 self.assertLessEqual(
                     pt_state["scrollWidth"],
                     pt_state["innerWidth"],
