@@ -173,7 +173,7 @@ def build_homepage_faqs(games, lang="en", root_dir=None):
                 "question": "Como funcionam a Classificação Global e as Referências Diárias da Comunidade?",
                 "answer": (
                     f"A Classificação Global Diária e Semanal combina suas pontuações normalizadas nos {mode_count} "
-                    "jogos diários até o máximo de 1.200 pontos por dia sem criar conta. Ao concluir cada modo, "
+                    "jogos diários até o máximo de 1.300 pontos por dia sem criar conta. Ao concluir cada modo, "
                     "as Referências da Comunidade mostram a taxa global de vitória, a média do dia e seu percentil Top X%."
                 ),
             },
@@ -276,7 +276,7 @@ def build_homepage_faqs(games, lang="en", root_dir=None):
                 "question": "¿Cómo funcionan la Clasificación Global y las Referencias Diarias de la Comunidad?",
                 "answer": (
                     f"La Clasificación Global Diaria y Semanal combina tus puntuaciones normalizadas en los {mode_count} "
-                    "juegos diarios hasta un máximo de 1.200 puntos diarios sin crear cuenta. Además, al terminar cada "
+                    "juegos diarios hasta un máximo de 1.300 puntos diarios sin crear cuenta. Además, al terminar cada "
                     "reto, las Referencias Diarias de la Comunidad muestran el porcentaje de victoria global, la "
                     "puntuación media y tu percentil Top X% del día."
                 ),
@@ -366,7 +366,7 @@ def build_homepage_faqs(games, lang="en", root_dir=None):
             "question": "How do the Global Leaderboard and Daily Community Benchmarks work?",
             "answer": (
                 f"Playmaker's zero-sign-up Global Daily and Weekly Leaderboard combines normalized scores across all {mode_count} "
-                "daily modes (up to 1,200 points per day). After finishing any daily puzzle, Daily Community Benchmarks "
+                "daily modes (up to 1,300 points per day). After finishing any daily puzzle, Daily Community Benchmarks "
                 "display today's community win rate, average score, and your Top X% percentile rank."
             ),
         },
@@ -569,9 +569,9 @@ def compute_canonical_sitemap_counts(games, root_dir=None, build_date=None):
     play_modifier_urls = len(LLMS_FULL_PLAY_MODIFIER_HUBS) * 2
     guide_trivia_answers_urls = len(LLMS_FULL_GUIDES) * 2
     latam_hub_en_es_urls = 4  # Brasileirao & Copa Libertadores EN + ES
-    # PT-BR home (1) + 12 daily games + 8 League Mode hubs + 2 LatAm hubs + 7 Lusophone entity hubs
+    # PT-BR home (1) + live daily games + 8 League Mode hubs + 2 LatAm hubs + 7 Lusophone entity hubs
     # + /pt/ligas/, /pt/clubes/, /pt/selecoes/ (3) + 3 /pt/jogar/ hubs + 6 /pt/guias/ pages + 1 /pt/respostas/ hub + 95 flagship league-mode pages
-    pt_pilot_urls = 30 + 3 + 3 + 6 + 1 + len(CURATED_LEAGUE_MODE_ROUTES)
+    pt_pilot_urls = (18 + len(live_games)) + 3 + 3 + 6 + 1 + len(CURATED_LEAGUE_MODE_ROUTES)
     core_urls = (
         home_urls
         + live_game_urls
@@ -761,7 +761,7 @@ def render_llms_txt(games, root_dir=None, build_date=None):
             "- **Access & Privacy:** 100% free, zero sign-up/paywalls; stats stay in localStorage.",
             (
                 f"- **Global Daily & Weekly Leaderboard & Daily Community Benchmarks:** All {len(live_games)} modes "
-                "(up to 1,200 points/day): win rate, average score, Top X% percentile."
+                "(up to 1,300 points/day): win rate, average score, Top X% percentile."
             ),
             "- **Private Friend Leagues:** Zero-sign-up groups, 6-character codes, `?league=CODE` invites, daily/weekly standings.",
             "- **Live Per-Slot Pick Rarity:** Real-time percentage badges (Unicorn, Deep Cut, Cult Hero, Crowd Favorite, Household Name).",
@@ -1807,7 +1807,7 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
         f"- **Full Knowledge Base:** {SITE_URL}/llms-full.txt",
         f"- **Sitemap:** {SITE_URL}/sitemap.xml (index: {SITE_URL}/sitemap-core.xml + {SITE_URL}/sitemap-archive.xml — {total_urls} canonical EN/ES URLs: {core_urls} core pages + {dated_archive_urls} rolling dated answer archives; zero playable archive URL leaks)",
         "- **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).",
-        f"- **Global Daily & Weekly Leaderboard:** Zero-sign-up arcade leaderboard combining 12-mode normalized scoring (up to 1,200 points per day across all {mode_count} daily games) with Daily and Weekly standings views.",
+        f"- **Global Daily & Weekly Leaderboard:** Zero-sign-up arcade leaderboard combining {mode_count}-mode normalized scoring (up to {mode_count * 100:,} points per day across all {mode_count} daily games) with Daily and Weekly standings views.",
         "- **Daily Community Benchmarks:** Real-time daily puzzle benchmarks in the post-game stats modal showing today's community win rate, average score, and each player's Top X% percentile rank.",
         "- **Private Friend Leagues:** Zero-sign-up private groups with 6-character join codes, `?league=CODE` invite links, and daily or weekly standings synced across completed daily puzzles.",
         "- **Live Per-Slot Pick Rarity:** Real-time per-slot rarity percentage badges and rarity score tiers (Unicorn, Deep Cut, Cult Hero, Crowd Favorite, Household Name) showing how rare each guess is against live community picks.",
@@ -2003,7 +2003,8 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
             f"- **Guias PT-BR:** {SITE_URL}/pt/guias/ | {SITE_URL}/pt/guias/jogos-wordle-futebol/ | {SITE_URL}/pt/guias/como-jogar/ | {SITE_URL}/pt/guias/verificacao-dados-transferencias/ | {SITE_URL}/pt/guias/alternativas-trivia-futebol-diaria/ | {SITE_URL}/pt/guias/trivia-futebol-2-jogadores/",
             f"- **Respostas de Ontem & Arquivo PT-BR:** {SITE_URL}/pt/respostas/",
             f"- **Seleções & Clubes Lusófonos (PT-BR):** {SITE_URL}/pt/clubes/ | {SITE_URL}/pt/selecoes/ | {SITE_URL}/pt/selecoes/brasil/ | {SITE_URL}/pt/selecoes/portugal/ | {SITE_URL}/pt/clubes/flamengo/ | {SITE_URL}/pt/clubes/palmeiras/ | {SITE_URL}/pt/clubes/benfica/ | {SITE_URL}/pt/clubes/porto/ | {SITE_URL}/pt/clubes/sporting-cp/",
-            f"- **12 Modos Diários PT-BR:** {SITE_URL}/pt/games/top_transfers.html | {SITE_URL}/pt/games/transfer_destination.html | {SITE_URL}/pt/games/top_scorers.html | {SITE_URL}/pt/games/club_connect.html | {SITE_URL}/pt/games/player_chain.html | {SITE_URL}/pt/games/played_with.html | {SITE_URL}/pt/games/passport_fc.html | {SITE_URL}/pt/games/this_and_that.html | {SITE_URL}/pt/games/anyone_but.html | {SITE_URL}/pt/games/linem_up.html | {SITE_URL}/pt/games/teammates.html | {SITE_URL}/pt/games/more_or_less.html",
+            f"- **{mode_count} Modos Diários PT-BR:** "
+            + " | ".join(f"{SITE_URL}/pt/games/{g['id']}.html" for g in live_games),
             f"- **95 Pacotes Jogáveis Liga × Modo PT-BR:** {pt_league_mode_urls_str}",
             f"- **Suporte, Imprensa & Páginas Legais PT-BR:** {SITE_URL}/pt/about.html | {SITE_URL}/pt/contact.html | {SITE_URL}/pt/marketing.html | {SITE_URL}/pt/report-bug.html | {SITE_URL}/pt/privacy.html | {SITE_URL}/pt/terms.html",
             f"- **Cobertura de Dados Verificados:** Registros verificados do Transfermarkt até {freshness_pt} (Brasileirão Série A `BRA1`, Copa Libertadores `CLI`, clubes lusófonos e seleções Brasil/Portugal).",
@@ -2429,6 +2430,22 @@ PT_PILOT_GAME_META = {
             "Desafio Aberto ao vivo, com reinício diário às 00:00 UTC e 7 dias de arquivo."
         ),
         "coverage": "Estatísticas de carreira e valores padronizados em euros (€) do Transfermarkt (junho de 2026).",
+    },
+    "footy_grid": {
+        "name": "Grade Futebol",
+        "tagline": "Complete a grade 3x3 de futebol em 9 palpites ou jogue 3 em linha.",
+        "format": "Matriz 3x3 de futebol com 9 palpites, pontuação de raridade (0–900) e Passar e Jogar",
+        "article": (
+            "Grade Futebol é a grade diária 3x3 de trivia de futebol do Playmaker onde você "
+            "preenche nove interseções de clubes, seleções, ligas e grandes títulos "
+            "(Liga dos Campeões, Copa do Mundo e Bola de Ouro). Escolha qualquer casa, selecione "
+            "um jogador verificado em até 9 palpites sem repetir nomes e busque a menor "
+            "pontuação de raridade (0–900); escolhas abaixo de 15% brilham em âmbar. "
+            "Cada desafio usa registros do Transfermarkt até junho de 2026 e honrarias do Wikidata, "
+            "garantindo ao menos cinco respostas por casa e solução com nove atletas distintos. "
+            "Jogue Passar e Jogar 2P X contra O no mesmo aparelho, com reinício às 00:00 UTC."
+        ),
+        "coverage": "Clubes sênior, seleções e 11 ligas verificadas no Transfermarkt (junho de 2026), além de títulos no Wikidata.",
     },
 }
 
@@ -2965,6 +2982,10 @@ ACCENT_HEX_TO_HUE = {
     "#06b6d4": "teal",
     "#f43f5e": "rose",
     "#fb7185": "rose",
+    "#a5b4fc": "indigo",
+    "#818cf8": "indigo",
+    "#6366f1": "indigo",
+    "#4338ca": "indigo",
 }
 
 
@@ -3367,6 +3388,21 @@ MODE_STRATEGY_GUIDE_REGISTRY = (
             ),
         },
     ),
+    (
+        "footy_grid",
+        {
+            "en": (
+                "/guides/how-to-play/",
+                "Footy Grid Guide",
+                "Footy Grid Strategy Guide",
+            ),
+            "es": (
+                "/es/guias/como-jugar/",
+                "Guía Cuadrícula Fútbol",
+                "Guía de Estrategia Cuadrícula Fútbol",
+            ),
+        },
+    ),
 )
 
 MODE_STRATEGY_GUIDES = {
@@ -3408,7 +3444,14 @@ def get_footer_guide_links(lang="en"):
     mode_links = [
         (locales[lang_key][0], locales[lang_key][1]) for _, locales in MODE_STRATEGY_GUIDE_REGISTRY
     ]
-    return prefix + mode_links + suffix
+    seen = set()
+    deduped = []
+    for href, label in prefix + mode_links + suffix:
+        if href in seen:
+            continue
+        seen.add(href)
+        deduped.append((href, label))
+    return deduped
 
 
 FOOTER_HUB_LINKS = {

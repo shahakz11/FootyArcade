@@ -43,6 +43,7 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
                 "linem_up",
                 "teammates",
                 "more_or_less",
+                "footy_grid",
             ),
         )
         self.assertEqual(i18n_pt.translate_nationality_pt("Brazil"), "Brasil")
@@ -129,7 +130,7 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
         for slug in ("about", "contact", "privacy", "terms", "report-bug", "marketing"):
             trilingual_groups.append((f"/{slug}.html", f"/es/{slug}.html", f"/pt/{slug}.html"))
 
-        self.assertEqual(len(trilingual_groups), 158)
+        self.assertEqual(len(trilingual_groups), 159)
 
         def _file_for(route: str) -> Path:
             if route == "/":
@@ -585,7 +586,7 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
             for d in range(1, 8):
                 expected_files.append((gid, REPO_ROOT / "pt" / "games" / f"{gid}_d{d}.html"))
 
-        self.assertEqual(len(expected_files), 96)
+        self.assertEqual(len(expected_files), 104)
 
         for gid, html_path in expected_files:
             with self.subTest(file=html_path.name):
