@@ -248,7 +248,7 @@ PLAY_MODIFIER_CONFIGS = [
         ],
         "steps_es": [
             (
-                "1. Elige entre los 12 Modos",
+                "1. Elige entre los 13 Modos",
                 "Pulsa cualquier tarjeta para abrir el juego directamente en modo Reto Online con un tablero fijado.",
             ),
             (
