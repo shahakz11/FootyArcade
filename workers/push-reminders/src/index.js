@@ -633,6 +633,20 @@ export async function handleFetch(request, env, deps = {}) {
     const time = typeof body?.time === 'string' ? body.time.trim() : '';
     const timeZone = typeof body?.timeZone === 'string' ? body.timeZone.trim() : '';
     const locale = normalizeLocale(body?.locale);
+    const rawLastPlayedUtcDate = body?.lastPlayedUtcDate;
+    let clientLastPlayedUtcDate = null;
+    if (rawLastPlayedUtcDate !== undefined && rawLastPlayedUtcDate !== null) {
+      if (typeof rawLastPlayedUtcDate !== 'string') {
+        return jsonResponse({ ok: false, error: 'invalid_utc_date' }, 400, corsHeaders);
+      }
+      const trimmedLastPlayed = rawLastPlayedUtcDate.trim();
+      if (trimmedLastPlayed) {
+        if (!isValidUtcDate(trimmedLastPlayed)) {
+          return jsonResponse({ ok: false, error: 'invalid_utc_date' }, 400, corsHeaders);
+        }
+        clientLastPlayedUtcDate = trimmedLastPlayed;
+      }
+    }
 
     if (!isValidPushEndpoint(endpoint) || !isValidP256dh(p256dh) || !isValidAuthSecret(auth)) {
       return jsonResponse({ ok: false, error: 'invalid_subscription' }, 400, corsHeaders);
@@ -647,6 +661,7 @@ export async function handleFetch(request, env, deps = {}) {
     const endpointHash = await hashPushEndpoint(endpoint);
     const nowDate = new Date(nowMs);
     const updatedAt = nowDate.toISOString();
+    const todayUtcDate = getUtcDateKey(nowDate);
 
     try {
       const existing = await env.PUSH_DB.prepare(
@@ -654,21 +669,33 @@ export async function handleFetch(request, env, deps = {}) {
       )
         .bind(endpointHash)
         .first();
+      const existingLastPlayedUtcDate =
+        typeof existing?.last_played_utc_date === 'string' &&
+        isValidUtcDate(existing.last_played_utc_date)
+          ? existing.last_played_utc_date.trim()
+          : existing?.last_played_utc_date || null;
+      const mergedLastPlayedUtcDate =
+        clientLastPlayedUtcDate && existingLastPlayedUtcDate
+          ? clientLastPlayedUtcDate >= existingLastPlayedUtcDate
+            ? clientLastPlayedUtcDate
+            : existingLastPlayedUtcDate
+          : clientLastPlayedUtcDate || existingLastPlayedUtcDate || null;
       const nextDueAt = computeNextDueAt({
         now: nowDate,
         time,
         timeZone,
         lastSentUtcDate: existing?.last_sent_utc_date || null,
         lastSentDate: existing?.last_sent_date || null,
-        lastPlayedUtcDate: existing?.last_played_utc_date || null,
+        lastPlayedUtcDate: mergedLastPlayedUtcDate,
+        strictFuture: !existing || mergedLastPlayedUtcDate === todayUtcDate,
         endpointHash,
       });
 
       // Store strictly anonymous subscription fields (zero PII), preserving existing delivery/play dates on updates.
       await env.PUSH_DB.prepare(
         `INSERT INTO push_subscriptions
-          (endpoint_hash, endpoint, p256dh, auth, time, time_zone, locale, last_sent_date, next_due_at, consecutive_failures, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, 0, ?)
+          (endpoint_hash, endpoint, p256dh, auth, time, time_zone, locale, last_sent_date, last_played_utc_date, next_due_at, consecutive_failures, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, 0, ?)
          ON CONFLICT(endpoint_hash) DO UPDATE SET
           endpoint = excluded.endpoint,
           p256dh = excluded.p256dh,
@@ -676,11 +703,27 @@ export async function handleFetch(request, env, deps = {}) {
           time = excluded.time,
           time_zone = excluded.time_zone,
           locale = excluded.locale,
+          last_played_utc_date = CASE
+            WHEN excluded.last_played_utc_date IS NULL THEN push_subscriptions.last_played_utc_date
+            WHEN push_subscriptions.last_played_utc_date IS NULL OR excluded.last_played_utc_date > push_subscriptions.last_played_utc_date THEN excluded.last_played_utc_date
+            ELSE push_subscriptions.last_played_utc_date
+          END,
           next_due_at = excluded.next_due_at,
           consecutive_failures = 0,
           updated_at = excluded.updated_at`
       )
-        .bind(endpointHash, endpoint, p256dh, auth, time, timeZone, locale, nextDueAt, updatedAt)
+        .bind(
+          endpointHash,
+          endpoint,
+          p256dh,
+          auth,
+          time,
+          timeZone,
+          locale,
+          mergedLastPlayedUtcDate,
+          nextDueAt,
+          updatedAt
+        )
         .run();
     } catch (err) {
       return dbErrorResponse(err);
