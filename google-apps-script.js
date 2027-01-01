@@ -353,6 +353,7 @@ const OUTREACH_ROLLUP_HEADERS = [
   'Press Kit Downloads',
   'Last Referral At',
   'Rollup Updated At',
+  'Filtered Events Bots',
 ];
 const DAILY_BENCHMARKS_SHEET_NAME = 'Daily_Puzzle_Benchmarks';
 const DAILY_BENCHMARKS_CACHE_PREFIX = 'daily_benchmark_v1_';
@@ -411,7 +412,7 @@ const DAILY_BENCHMARKS_WATERMARK_META_PROP_KEY = 'DAILY_BENCHMARK_ROLLUP_WATERMA
 const DAILY_BENCHMARKS_WATERMARK_SCHEMA_VERSION = 1;
 const OUTREACH_ROLLUP_EVENTS_WATERMARK_PROP_KEY = 'OUTREACH_ROLLUP_EVENTS_WATERMARK';
 const OUTREACH_ROLLUP_WATERMARK_META_PROP_KEY = 'OUTREACH_ROLLUP_WATERMARK_V1';
-const OUTREACH_ROLLUP_WATERMARK_SCHEMA_VERSION = 4;
+const OUTREACH_ROLLUP_WATERMARK_SCHEMA_VERSION = 5;
 const WORKBOOK_CELL_BUDGET_WARN_THRESHOLD = 7000000; // 70% of Google Sheets 10,000,000-cell cap
 const EVENTS_RETENTION_TTL_DAYS = 30;
 const VAR_REVIEWS_RETENTION_TTL_DAYS = 90;
@@ -11814,9 +11815,11 @@ function isValidOutreachAttributionRollup_(value) {
 
 /**
  * Loads persisted Outreach_Attribution_Rollup Events-derived counts (consented_visits,
- * game_starts, press_kit_downloads, and last_referral_at) as an incremental baseline.
- * Cookieless landings are intentionally excluded because they are recomputed fresh from
- * Outreach_Referrals (which is losslessly compacted rather than TTL-pruned).
+ * game_starts, press_kit_downloads, filtered_events_bot_landings, and last_referral_at)
+ * as an incremental baseline.
+ * Cookieless landings and Outreach_Referrals bot landings are intentionally excluded because
+ * they are recomputed fresh from Outreach_Referrals (which is losslessly compacted rather
+ * than TTL-pruned).
  */
 function loadOutreachRollupBaseline_(
   summarySheet,
@@ -11839,6 +11842,8 @@ function loadOutreachRollupBaseline_(
     return latestOverall;
   }
   const headerMap = buildHeaderIndexMap_(data[0] || []);
+  const hasKnownHeaders =
+    headerMap['utm source'] !== undefined || headerMap['consented visits'] !== undefined;
   const sourceIdx = headerMap['utm source'] !== undefined ? headerMap['utm source'] : 0;
   const campaignIdx = headerMap['utm campaign'] !== undefined ? headerMap['utm campaign'] : 1;
   const contentIdx = headerMap['utm content'] !== undefined ? headerMap['utm content'] : 2;
@@ -11849,6 +11854,12 @@ function loadOutreachRollupBaseline_(
     headerMap['press kit downloads'] !== undefined ? headerMap['press kit downloads'] : 7;
   const lastRefIdx =
     headerMap['last referral at'] !== undefined ? headerMap['last referral at'] : 8;
+  const filteredEventsBotsIdx =
+    headerMap['filtered events bots'] !== undefined
+      ? headerMap['filtered events bots']
+      : hasKnownHeaders
+        ? -1
+        : 10;
 
   for (let i = 1; i < data.length; i++) {
     const row = data[i];
@@ -11860,29 +11871,51 @@ function loadOutreachRollupBaseline_(
     const consentedVisits = parseInt(row[consentedIdx], 10) || 0;
     const gameStarts = parseInt(row[startsIdx], 10) || 0;
     const pressKitDownloads = parseInt(row[downloadsIdx], 10) || 0;
+    const filteredEventsBots =
+      filteredEventsBotsIdx >= 0 ? parseInt(row[filteredEventsBotsIdx], 10) || 0 : 0;
     const ts = toIsoTimestampCellString_(row[lastRefIdx], sheetTz);
 
-    if (consentedVisits <= 0 && gameStarts <= 0 && pressKitDownloads <= 0) {
+    if (
+      consentedVisits <= 0 &&
+      gameStarts <= 0 &&
+      pressKitDownloads <= 0 &&
+      filteredEventsBots <= 0
+    ) {
       continue;
     }
 
+    const hasHumanEvents = consentedVisits > 0 || gameStarts > 0 || pressKitDownloads > 0;
     const partner = ensurePartner(source);
     partner.consented_visits += consentedVisits;
     partner.game_starts += gameStarts;
     partner.press_kit_downloads += pressKitDownloads;
-    partner.last_referral_at = maxTimestamp(partner.last_referral_at, ts);
-    if (campaign) {
-      partner.campaigns[campaign] = true;
-      activeCampaignSet[campaign] = true;
+    if (filteredEventsBots > 0) {
+      partner.filtered_events_bot_landings =
+        (partner.filtered_events_bot_landings || 0) + filteredEventsBots;
+      partner.filtered_bot_landings = (partner.filtered_bot_landings || 0) + filteredEventsBots;
     }
-    if (content) partner.contents[content] = true;
+    if (hasHumanEvents) {
+      partner.last_referral_at = maxTimestamp(partner.last_referral_at, ts);
+      if (campaign) {
+        partner.campaigns[campaign] = true;
+        activeCampaignSet[campaign] = true;
+      }
+      if (content) partner.contents[content] = true;
+    }
 
     const seg = ensureSegment(source, campaign, content);
     seg.consented_visits += consentedVisits;
     seg.game_starts += gameStarts;
     seg.press_kit_downloads += pressKitDownloads;
-    seg.last_referral_at = maxTimestamp(seg.last_referral_at, ts);
-    latestOverall = maxTimestamp(latestOverall, ts);
+    if (filteredEventsBots > 0) {
+      seg.filtered_events_bot_landings =
+        (seg.filtered_events_bot_landings || 0) + filteredEventsBots;
+      seg.filtered_bot_landings = (seg.filtered_bot_landings || 0) + filteredEventsBots;
+    }
+    if (hasHumanEvents) {
+      seg.last_referral_at = maxTimestamp(seg.last_referral_at, ts);
+      latestOverall = maxTimestamp(latestOverall, ts);
+    }
   }
 
   return latestOverall;
@@ -12338,6 +12371,7 @@ function computeOutreachAttributionRollup(doc, options) {
         utm_source: slug,
         cookieless_landings: 0,
         filtered_bot_landings: 0,
+        filtered_events_bot_landings: 0,
         consented_visits: 0,
         game_starts: 0,
         press_kit_downloads: 0,
@@ -12358,6 +12392,7 @@ function computeOutreachAttributionRollup(doc, options) {
         utm_content: content,
         cookieless_landings: 0,
         filtered_bot_landings: 0,
+        filtered_events_bot_landings: 0,
         consented_visits: 0,
         game_starts: 0,
         press_kit_downloads: 0,
@@ -12783,8 +12818,10 @@ function computeOutreachAttributionRollup(doc, options) {
               if (OUTREACH_CONVERSION_EVENTS[ev.eventName]) {
                 const partner = ensurePartner(ev.source);
                 partner.filtered_bot_landings += 1;
+                partner.filtered_events_bot_landings += 1;
                 const seg = ensureSegment(ev.source, ev.campaign, ev.content);
                 seg.filtered_bot_landings += 1;
+                seg.filtered_events_bot_landings += 1;
               }
               continue;
             }
@@ -12887,6 +12924,7 @@ function computeOutreachAttributionRollup(doc, options) {
   const totals = {
     cookieless_landings: 0,
     filtered_bot_landings: 0,
+    filtered_events_bot_landings: 0,
     consented_visits: 0,
     game_starts: 0,
     press_kit_downloads: 0,
@@ -12902,6 +12940,7 @@ function computeOutreachAttributionRollup(doc, options) {
       utm_source: p.utm_source,
       cookieless_landings: p.cookieless_landings,
       filtered_bot_landings: p.filtered_bot_landings,
+      filtered_events_bot_landings: p.filtered_events_bot_landings,
       consented_visits: p.consented_visits,
       game_starts: p.game_starts,
       press_kit_downloads: p.press_kit_downloads,
@@ -12913,6 +12952,7 @@ function computeOutreachAttributionRollup(doc, options) {
     partners.push(normalizedPartner);
     totals.cookieless_landings += p.cookieless_landings;
     totals.filtered_bot_landings += p.filtered_bot_landings;
+    totals.filtered_events_bot_landings += p.filtered_events_bot_landings;
     totals.consented_visits += p.consented_visits;
     totals.game_starts += p.game_starts;
     totals.press_kit_downloads += p.press_kit_downloads;
@@ -13529,6 +13569,7 @@ function runOutreachAttributionRollup() {
           seg.press_kit_downloads,
           seg.last_referral_at,
           rollup.generatedAt,
+          seg.filtered_events_bot_landings,
         ]);
       replaceSummarySheetTable_(
         doc,
