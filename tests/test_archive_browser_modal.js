@@ -187,9 +187,22 @@ function createSandbox(opts = {}) {
     },
   };
 
+  const RealDate = Date;
+  const fixedNowMs = RealDate.parse(opts.nowIso || '2026-12-15T12:00:00Z');
+  function FixedDate(...args) {
+    if (!(this instanceof FixedDate)) {
+      return new RealDate(args.length ? args[0] : fixedNowMs).toString();
+    }
+    return args.length ? new RealDate(...args) : new RealDate(fixedNowMs);
+  }
+  FixedDate.now = () => fixedNowMs;
+  FixedDate.parse = RealDate.parse;
+  FixedDate.UTC = RealDate.UTC;
+  FixedDate.prototype = RealDate.prototype;
+
   const sandbox = {
     console,
-    Date,
+    Date: FixedDate,
     Math,
     JSON,
     Set,
