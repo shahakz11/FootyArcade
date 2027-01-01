@@ -1788,6 +1788,7 @@ html[data-theme="dark"] .fa-ab-wk{color:#94A3B8}
 .fa-ab-cell--disabled{border-style:dashed;border-color:#E2E8F0;background:#F8FAFC;color:#94A3B8;cursor:not-allowed}
 .fa-ab-cell--empty{border:0;background:transparent;pointer-events:none}
 .fa-ab-cell--today{border-color:rgb(var(--fa-accent-rgb,4,120,87));box-shadow:inset 0 0 0 1px rgb(var(--fa-accent-rgb,4,120,87))}
+.fa-ab-cell--selected{border-color:rgb(var(--fa-accent-rgb,4,120,87));box-shadow:0 0 0 2px rgb(var(--fa-accent-rgb,4,120,87))}
 .fa-ab-cell--won{background:#ECFDF5;border-color:#10B981;color:#064E3B}
 .fa-ab-cell--partial{background:#FFFBEB;border-color:#F59E0B;color:#78350F}
 .fa-ab-cell--loss{background:#FEF2F2;border-color:#EF4444;color:#7F1D1D}
@@ -1795,6 +1796,7 @@ html[data-theme="dark"] .fa-ab-wk{color:#94A3B8}
 html[data-theme="dark"] .fa-ab-cell{background:#1E293B;border-color:rgba(255,255,255,.1);color:#F8FAFC}
 html[data-theme="dark"] .fa-ab-cell:hover{border-color:rgb(var(--fa-accent-rgb,52,211,153));background:rgba(var(--fa-accent-rgb,52,211,153),.14)}
 html[data-theme="dark"] .fa-ab-cell--disabled{background:#0F172A;color:#475569;border-color:rgba(255,255,255,.06)}
+html[data-theme="dark"] .fa-ab-cell--selected{border-color:rgb(var(--fa-accent-rgb,52,211,153));box-shadow:0 0 0 2px rgb(var(--fa-accent-rgb,52,211,153))}
 html[data-theme="dark"] .fa-ab-cell--won{background:rgba(16,185,129,.18);border-color:#10B981;color:#A7F3D0}
 html[data-theme="dark"] .fa-ab-cell--partial{background:rgba(245,158,11,.18);border-color:#F59E0B;color:#FDE68A}
 html[data-theme="dark"] .fa-ab-cell--loss{background:rgba(239,68,68,.18);border-color:#EF4444;color:#FECACA}
@@ -1826,6 +1828,7 @@ html[data-contrast="high"] .fa-ab-cell--won{background:var(--fa-badge-solved-bg,
 html[data-contrast="high"] .fa-ab-cell--partial{background:rgba(var(--fa-partial-rgb,7,89,133),.14);border-color:var(--fa-partial-text,#075985);color:var(--fa-partial-text,#075985)}
 html[data-contrast="high"] .fa-ab-cell--loss{background:rgba(var(--fa-negative-rgb,3,105,161),.14);border-color:var(--fa-negative-text,#075985);color:var(--fa-negative-text,#075985)}
 html[data-contrast="high"] .fa-ab-cell--in_progress{background:rgba(var(--fa-in-progress-rgb,7,89,133),.14);border-color:var(--fa-in-progress-text,#075985);color:var(--fa-in-progress-text,#075985)}
+html[data-contrast="high"] .fa-ab-cell--selected{border-width:2px;border-color:var(--fa-correct-hex,#fb923c);box-shadow:0 0 0 2px var(--fa-correct-hex,#fb923c)}
 html[data-contrast="high"] .fa-ab-dot--won{background:var(--fa-positive-text,#8c2d0b)}
 html[data-contrast="high"] .fa-ab-dot--partial{background:var(--fa-partial-text,#075985)}
 html[data-contrast="high"] .fa-ab-dot--loss{background:var(--fa-negative-text,#075985)}
@@ -2103,6 +2106,11 @@ html[data-contrast="high"] .fa-ab-rbtn{background:var(--fa-badge-solved-bg,#fff7
     dialog.setAttribute('aria-describedby', 'fa-ab-retention-note');
     backdrop.appendChild(dialog);
 
+    const normalizedTargetDate =
+      typeof opts.targetDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(opts.targetDate)
+        ? opts.targetDate
+        : null;
+
     const state = {
       backdrop,
       dialog,
@@ -2112,6 +2120,7 @@ html[data-contrast="high"] .fa-ab-rbtn{background:var(--fa-badge-solved-bg,#fff7
       modeId: initialId,
       filter: opts.filter || 'all',
       view: opts.view === 'list' ? 'list' : 'calendar',
+      targetDate: normalizedTargetDate,
       monthYear: null,
       jumpError: '',
       onKeydown: null,
@@ -2152,6 +2161,13 @@ html[data-contrast="high"] .fa-ab-rbtn{background:var(--fa-badge-solved-bg,#fff7
     };
 
     const buildBodyMarkup = (data) => {
+      if (state.monthYear === null && state.targetDate) {
+        const [ty, tm] = state.targetDate.split('-').map(Number);
+        if (Number.isFinite(ty) && Number.isFinite(tm) && tm >= 1 && tm <= 12) {
+          const targetMonthIdx = ty * 12 + (tm - 1);
+          state.monthYear = Math.max(data.minMonthIdx, Math.min(data.maxMonthIdx, targetMonthIdx));
+        }
+      }
       if (
         state.monthYear === null ||
         state.monthYear < data.minMonthIdx ||
@@ -2178,10 +2194,12 @@ html[data-contrast="high"] .fa-ab-rbtn{background:var(--fa-badge-solved-bg,#fff7
             const matches = _matchesFilter(st, state.filter);
             const href = _buildArchivePuzzleUrl(data.modeObj.id, pNum, data.todayNum, lang);
             const isToday = pNum === data.todayNum;
+            const isSelected = Boolean(state.targetDate && iso === state.targetDate);
             const aria = `#${pNum} (${_formatShortDate(iso, copy)}) — ${statusLabels[st] || st}`;
             const dimAttrs = matches ? '' : ' tabindex="-1" aria-disabled="true"';
+            const selectedAttr = isSelected ? ' data-ab-selected="true"' : '';
             cells.push(
-              `<a href="${href}" class="fa-ab-cell fa-ab-cell--${st}${isToday ? ' fa-ab-cell--today' : ''}${matches ? '' : ' fa-ab-cell--dim'}"${dimAttrs} data-ab-pnum="${pNum}" data-ab-status="${st}" aria-label="${aria}"><span class="fa-ab-day">${day}</span><span class="fa-ab-pnum">#${pNum}</span><span class="fa-ab-dot fa-ab-dot--${st}" aria-hidden="true"></span></a>`
+              `<a href="${href}" class="fa-ab-cell fa-ab-cell--${st}${isToday ? ' fa-ab-cell--today' : ''}${isSelected ? ' fa-ab-cell--selected' : ''}${matches ? '' : ' fa-ab-cell--dim'}"${dimAttrs}${selectedAttr} data-ab-pnum="${pNum}" data-ab-status="${st}" aria-label="${aria}"><span class="fa-ab-day">${day}</span><span class="fa-ab-pnum">#${pNum}</span><span class="fa-ab-dot fa-ab-dot--${st}" aria-hidden="true"></span></a>`
             );
           } else {
             cells.push(

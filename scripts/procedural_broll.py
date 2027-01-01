@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """
-Deterministic Procedural Pitch & Stadium Floodlight Motion B-Roll Generator
-and Portrait Still Ken Burns Adapter.
+Deterministic Procedural Pitch & Stadium Floodlight Motion B-Roll Generator.
 
 Matches the visual language of `video_engine/src/components/BackgroundLayer.tsx`:
 - Deep charcoal / pitch-black atmospheric stadium sky
@@ -27,15 +26,15 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
-from scripts.broll_ffmpeg import DEFAULT_CRF, DEFAULT_PRESET  # noqa: E402
-from scripts.broll_manager import (  # noqa: E402
+from scripts.broll_ffmpeg import DEFAULT_CRF, DEFAULT_PRESET
+from scripts.broll_manager import (
     ASPECT_RATIO_TOLERANCE,
     PREFERRED_BROLL_HEIGHT,
     PREFERRED_BROLL_WIDTH,
     _get_video_dimensions,
     validate_broll_dimensions,
 )
-from scripts.render_helpers import get_ffmpeg_exe  # noqa: E402
+from scripts.render_helpers import get_ffmpeg_exe
 
 DEFAULT_PROCEDURAL_WIDTH = PREFERRED_BROLL_WIDTH  # 720
 DEFAULT_PROCEDURAL_HEIGHT = PREFERRED_BROLL_HEIGHT  # 1280
@@ -455,129 +454,6 @@ def generate_procedural_broll_clip(
             "attribution": "Playmaker Procedural Stadium Motion",
         }
         return (True, meta, "ok")
-    finally:
-        if os.path.exists(tmp_out):
-            try:
-                os.remove(tmp_out)
-            except OSError:
-                pass
-
-
-def build_ken_burns_ffmpeg_cmd(
-    image_path: str,
-    output_path: str,
-    *,
-    width: int = DEFAULT_PROCEDURAL_WIDTH,
-    height: int = DEFAULT_PROCEDURAL_HEIGHT,
-    duration_sec: float = DEFAULT_PROCEDURAL_DURATION_SEC,
-    fps: int = DEFAULT_PROCEDURAL_FPS,
-    ffmpeg_exe: str | None = None,
-    crf: int = DEFAULT_CRF,
-    preset_speed: str = DEFAULT_PRESET,
-) -> list[str]:
-    """
-    Builds an FFmpeg command that converts a high-resolution portrait still image
-    into a smooth 9:16 HD H.264 Ken Burns pan-and-zoom motion clip.
-    """
-    exe = ffmpeg_exe or get_ffmpeg_exe()
-    total_frames = max(24, int(round(duration_sec * fps)))
-    dur_str = f"{float(duration_sec):.2f}".rstrip("0").rstrip(".") or "6"
-    # Scale up slightly beyond target 9:16 frame, center-crop, then apply smooth Ken Burns zoompan
-    pre_w = int(round(width * 1.35))
-    pre_h = int(round(height * 1.35))
-    vf = (
-        f"scale={pre_w}:{pre_h}:force_original_aspect_ratio=increase,"
-        f"crop={pre_w}:{pre_h},"
-        f"zoompan=z='min(1.0+0.0014*on,1.18)':"
-        f"x='iw/2-(iw/zoom/2)+on*0.6':"
-        f"y='ih/2-(ih/zoom/2)-on*0.4':"
-        f"d={total_frames}:s={width}x{height}:fps={fps},"
-        f"setsar=1,format=yuv420p"
-    )
-    return [
-        exe,
-        "-y",
-        "-i",
-        image_path,
-        "-vf",
-        vf,
-        "-t",
-        dur_str,
-        "-an",
-        "-c:v",
-        "libx264",
-        "-preset",
-        preset_speed,
-        "-crf",
-        str(crf),
-        "-pix_fmt",
-        "yuv420p",
-        "-movflags",
-        "+faststart",
-        output_path,
-    ]
-
-
-def render_ken_burns_portrait_clip(
-    image_path: str,
-    output_path: str,
-    *,
-    width: int = DEFAULT_PROCEDURAL_WIDTH,
-    height: int = DEFAULT_PROCEDURAL_HEIGHT,
-    duration_sec: float = DEFAULT_PROCEDURAL_DURATION_SEC,
-    fps: int = DEFAULT_PROCEDURAL_FPS,
-    ffmpeg_exe: str | None = None,
-    min_output_bytes: int = DEFAULT_PROCEDURAL_MIN_BYTES,
-    timeout: float = 90.0,
-) -> tuple[bool, str, str]:
-    """
-    Renders a smooth 9:16 HD Ken Burns H.264 clip atomically from a portrait still image.
-    Returns `(success, codec_mode, reason)`.
-    """
-    if not image_path or not os.path.exists(image_path):
-        return (False, "", "source image does not exist")
-
-    target_dir = os.path.dirname(os.path.abspath(output_path)) or "."
-    os.makedirs(target_dir, exist_ok=True)
-    fd, tmp_out = tempfile.mkstemp(prefix=".kb_broll_", suffix=".mp4", dir=target_dir)
-    os.close(fd)
-
-    try:
-        cmd = build_ken_burns_ffmpeg_cmd(
-            image_path,
-            tmp_out,
-            width=width,
-            height=height,
-            duration_sec=duration_sec,
-            fps=fps,
-            ffmpeg_exe=ffmpeg_exe,
-        )
-        try:
-            res = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                timeout=timeout,
-                check=False,
-            )
-        except (OSError, subprocess.SubprocessError) as exc:
-            return (False, "", f"ken burns ffmpeg error: {exc}")
-
-        if res.returncode != 0 or not os.path.exists(tmp_out):
-            tail = (res.stderr or "").strip().splitlines()[-1:] or ["unknown ffmpeg error"]
-            return (False, "", f"ken burns ffmpeg failed (rc={res.returncode}): {tail[0]}")
-
-        size_bytes = os.path.getsize(tmp_out)
-        if size_bytes < min_output_bytes:
-            return (
-                False,
-                "",
-                f"ken burns output too small ({size_bytes} bytes < {min_output_bytes})",
-            )
-
-        os.chmod(tmp_out, 0o644)
-        os.replace(tmp_out, output_path)
-        return (True, "libx264", "ok")
     finally:
         if os.path.exists(tmp_out):
             try:

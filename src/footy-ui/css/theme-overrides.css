@@ -41,6 +41,35 @@
   outline-color: var(--fa-correct-hex);
 }
 
+:root[data-contrast='high'] button.fa-cal-cell.is-selected {
+  box-shadow:
+    0 0 0 2px var(--fa-surface-card, #000000),
+    0 0 0 4px var(--fa-correct-hex);
+}
+
+:root[data-contrast='high'] button.fa-cal-cell.is-interactive:focus-visible,
+:root[data-contrast='high'] .fa-cal-detail-cta:focus-visible,
+:root[data-contrast='high'] .fa-cal-detail-archive-btn:focus-visible {
+  outline-color: var(--fa-correct-hex);
+}
+
+:root[data-contrast='high'] .fa-cal-detail-card {
+  border-width: 2px;
+  border-color: var(--fa-border-strong);
+}
+
+:root[data-contrast='high'] .fa-cal-detail-cta.is-repair {
+  background: var(--fa-accent-amber);
+  border-color: var(--fa-accent-amber);
+  color: #000000;
+}
+
+:root[data-contrast='high'] .fa-cal-detail-archive-btn {
+  border-width: 2px;
+  border-color: var(--fa-correct-hex);
+  color: var(--fa-correct-hex);
+}
+
 /* ── Editorial Light Native Tailwind Utility & Header Bridges ────────── */
 :root:not([data-theme='dark']) header {
   background-color: rgba(255, 255, 255, 0.94) !important;

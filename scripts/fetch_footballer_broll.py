@@ -46,13 +46,13 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
-from scripts.broll_ffmpeg import (  # noqa: E402
+from scripts.broll_ffmpeg import (
     build_trim_ffmpeg_cmd as _build_trim_ffmpeg_cmd,
     is_h264_mp4 as _is_h264_mp4,
     probe_video_stream as _probe_video_stream,
     trim_and_encode_atomic as _trim_and_encode_atomic,
 )
-from scripts.broll_manager import (  # noqa: E402
+from scripts.broll_manager import (
     ASPECT_RATIO_TOLERANCE,
     BROLL_DIR,
     MAX_ASPECT_RATIO,
@@ -65,7 +65,7 @@ from scripts.broll_manager import (  # noqa: E402
     is_off_brand_broll_text,
     validate_broll_dimensions,
 )
-from scripts.fetch_broll import (  # noqa: E402
+from scripts.fetch_broll import (
     PEXELS_VIDEO_SEARCH_URL,
     PIXABAY_VIDEO_SEARCH_URL,
     _download_http_stream,
@@ -73,23 +73,23 @@ from scripts.fetch_broll import (  # noqa: E402
     select_pexels_video_file,
     select_pixabay_video_stream,
 )
-from scripts.media_ingest_utils import (  # noqa: E402
+from scripts.media_ingest_utils import (
     WIKIMEDIA_COMMONS_API_URL as WIKIMEDIA_COMMONS_API_URL,
     is_allowed_wikimedia_license as is_allowed_wikimedia_license,
     redact_common_secrets,
     search_wikimedia_commons_items,
 )
-from scripts.name_normalization import (  # noqa: E402
+from scripts.name_normalization import (
     dedupe_canonical_names,
     normalize_player_name,
     strip_invisible_chars,
 )
-from scripts.procedural_broll import (  # noqa: E402
+from scripts.procedural_broll import (
     PROCEDURAL_PRESETS,
     generate_procedural_broll_clip,
 )
-from scripts.render_helpers import get_ffmpeg_exe  # noqa: E402
-from scripts.schedule_resolver import (  # noqa: E402
+from scripts.render_helpers import get_ffmpeg_exe
+from scripts.schedule_resolver import (
     DEFAULT_GAMES_JSON_PATH,
     DEFAULT_SCHEDULE_LEDGER_PATH,
     load_schedule_ledger,

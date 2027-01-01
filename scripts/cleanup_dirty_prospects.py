@@ -25,12 +25,12 @@ _SCRIPTS_DIR = str(pathlib.Path(__file__).resolve().parent)
 if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 
-from gas_http_client import GasHttpError, post_gas_json  # noqa: E402
-from outreach_discovery import (  # noqa: E402
+from gas_http_client import GasHttpError, post_gas_json
+from outreach_discovery import (
     COMPETITOR_AND_INSTITUTIONAL_DOMAINS,
     is_excluded_discovery_domain,
 )
-from outreach_prospector import (  # noqa: E402
+from outreach_prospector import (
     API_TOKEN_ENV,
     MAX_COMPANY_NAME_LENGTH,
     WEBAPP_URL_ENV,
