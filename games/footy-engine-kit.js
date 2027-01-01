@@ -196,6 +196,15 @@
         message: g('message', 'msg', 'Are you sure you want to give up and reveal all answers?'),
         confirmText: g('confirm', 'confirm', 'GIVE UP'),
         cancelText: g('cancel', 'cancel', 'KEEP PLAYING'),
+        giveUpRescue: {
+          gameId: cfg.gameId,
+          storage: cfg.storage,
+          isBackInTime: cfg.isBackInTime,
+          getScore: cfg.getScore,
+          getHintAction: cfg.getHintAction,
+          isReplay: isReplayMode,
+          isCustom: isCustomPuzzleActive,
+        },
         onConfirm: () => cfg.onConfirm?.(),
       });
     };

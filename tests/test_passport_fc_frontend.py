@@ -251,7 +251,7 @@ function makeEl(id, initialClasses = []) {
     return el;
 }
 
-function runScenario({ pathname, lang, isBackInTime, puzzleNum, stepRecords, withI18n = true, lives = 3 }) {
+function runScenario({ pathname, lang, isBackInTime, puzzleNum, stepRecords, withI18n = true, lives = 3, outcomeReason = null }) {
     const bitWrapper = makeEl('bit-wrapper', ['hidden']);
     const bitContainer = makeEl('back-in-time-container');
     bitWrapper.appendChild(bitContainer);
@@ -309,6 +309,7 @@ function runScenario({ pathname, lang, isBackInTime, puzzleNum, stepRecords, wit
     sandbox.isBackInTime = isBackInTime;
     sandbox.puzzleNum = puzzleNum;
     sandbox.INITIAL_LIVES = 5;
+    sandbox.currentOutcomeReason = outcomeReason;
     sandbox.stepRecords = stepRecords;
     sandbox.activeGameData = { club: 'Leipzig', total_steps: 4, steps: [] };
     sandbox.storage = { getStats: () => ({ streak: 3, bestStreak: 5 }), getPlayed: () => ({}) };
@@ -384,10 +385,10 @@ const esLoss = runScenario({
     isBackInTime: false,
     puzzleNum: 95,
     lives: 0,
-    stepRecords: [{ won: true }, { won: false }, { won: false }, { won: false }]
+    stepRecords: [{ won: false }, { won: false }, { won: false }, { won: false }]
 });
 if (esLoss.title !== '¡SIN VIDAS!') throw new Error(`Unexpected ES loss title: ${esLoss.title}`);
-if (esLoss.message !== '¡Lástima! Completaste 1 de 4 pasos para Leipzig.') throw new Error(`Unexpected ES loss msg: ${esLoss.message}`);
+if (esLoss.message !== '¡Lástima! Completaste 0 de 4 pasos para Leipzig.') throw new Error(`Unexpected ES loss msg: ${esLoss.message}`);
 
 const esSurrender = runScenario({
     pathname: '/es/games/passport_fc.html',
@@ -395,6 +396,7 @@ const esSurrender = runScenario({
     isBackInTime: false,
     puzzleNum: 95,
     lives: 3,
+    outcomeReason: 'give_up',
     stepRecords: [{ won: true }, { won: false }, { won: false }, { won: false }]
 });
 if (esSurrender.title !== 'TE RENDISTE') throw new Error(`Unexpected ES surrender title: ${esSurrender.title}`);
@@ -699,7 +701,7 @@ function createHarness(memStorage, { puzzleNum = 96, isBackInTime = false, stepR
 const lossMem = createMemoryStorage();
 const lossPlay = createHarness(lossMem, {
     puzzleNum: 96,
-    stepRecords: [{ step: 0, won: true, guessed: 'Houssem Aouar', skipped: false }]
+    stepRecords: []
 });
 for (let i = 0; i < 5; i++) lossPlay.sandbox.livesCtrl.lose(1);
 if (lossPlay.getEndGameCalls() !== 1) throw new Error(`Expected 1 endGame call on loss, got ${lossPlay.getEndGameCalls()}`);
