@@ -109,7 +109,7 @@ const loadSettings = _li(() => import('./settings.js'));
 const loadPwa = _once(() => import('./pwa.js'));
 const loadModal = _li(() => import('./modal.js'));
 const loadShare = _li(() => import('./share.js'));
-const preloadShare = () => (_isOnline() ? loadShare().catch(_noop) : Promise.resolve());
+let preloadShare = () => (_isOnline() ? loadShare().catch(_noop) : Promise.resolve());
 runtimeState._preloadShare = preloadShare;
 const loadHeaderOverflow = _once(() => import('./header-overflow.js'));
 const loadDelegatedAnalytics = _once(() => import('./delegated-analytics.js'));
@@ -282,6 +282,10 @@ bootstrapFootyRuntime(
     [
       loadShare,
       'share,shareWhatsApp,shareX,shareImage,renderScorecardPreview,shareOpenChallengeImage,buildShareText,buildShareUrl',
+      (preload) => {
+        preloadShare = () => (_isOnline() ? preload().catch(_noop) : Promise.resolve());
+        runtimeState._preloadShare = preloadShare;
+      },
     ],
     [_once(() => import('./var.js')), 'showFeedback,startVarReview'],
     [

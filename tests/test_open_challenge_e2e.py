@@ -84,9 +84,29 @@ class _MockOpenChallengeBackend:
             sanitized_entry["isMe"] = bool(caller_pid and entry_pid and entry_pid == caller_pid)
             sanitized_entry["isHost"] = bool(creator_pid and entry_pid and entry_pid == creator_pid)
             sanitized_entries.append(sanitized_entry)
-        sanitized = {k: v for k, v in room.items() if k not in ("creatorParticipantId", "entries")}
+        sanitized = {
+            k: v
+            for k, v in room.items()
+            if k not in ("creatorParticipantId", "entries", "seriesSummary")
+        }
         sanitized["isCreator"] = bool(caller_pid and creator_pid and caller_pid == creator_pid)
         sanitized["entries"] = sanitized_entries
+        raw_series = room.get("seriesSummary")
+        if isinstance(raw_series, dict):
+            sanitized_series = {k: v for k, v in raw_series.items() if k != "participants"}
+            raw_participants = raw_series.get("participants")
+            if isinstance(raw_participants, list):
+                sanitized_participants = []
+                for p in raw_participants:
+                    p_pid = str(p.get("participantId") or "")
+                    sanitized_p = {k: v for k, v in p.items() if k != "participantId"}
+                    if p_pid:
+                        sanitized_p["isMe"] = bool(caller_pid and p_pid == caller_pid)
+                    else:
+                        sanitized_p["isMe"] = bool(p.get("isMe", False))
+                    sanitized_participants.append(sanitized_p)
+                sanitized_series["participants"] = sanitized_participants
+            sanitized["seriesSummary"] = sanitized_series
         return sanitized
 
     def handle_route(self, route: Route) -> None:
@@ -3078,6 +3098,236 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
                     self.assert_no_page_errors(
                         guard, context=f"oc_label_in_name_{lang}_{cta_state}"
                     )
+
+    def test_series_strip_renders_for_multi_round_and_hidden_on_single_round_en_and_es(
+        self,
+    ) -> None:
+        """Verify #fa-oc-series-strip renders round label, tallies, and .is-me in EN/ES and stays absent on single-round rooms."""
+        multi_round_cases = [
+            (
+                "en",
+                "/games/played_with.html",
+                "oc_sersen03",
+                "SERIES (ROUND 3)",
+                "Open Challenge series tally",
+                "2W-0D-1L",
+                "1W-0D-2L",
+            ),
+            (
+                "es",
+                "/es/games/played_with.html",
+                "oc_serses03",
+                "SERIE (RONDA 3)",
+                "Marcador de la serie del Reto Abierto",
+                "2V-0E-1D",
+                "1V-0E-2D",
+            ),
+        ]
+
+        for (
+            lang,
+            route_path,
+            challenge_id,
+            expected_label,
+            expected_aria,
+            expected_my_wdl,
+            expected_rival_wdl,
+        ) in multi_round_cases:
+            with self.subTest(part="multi_round", lang=lang):
+                backend = _MockOpenChallengeBackend()
+                backend.seed_room(
+                    {
+                        "id": challenge_id,
+                        "createdAt": "2026-12-23T09:00:00Z",
+                        "gameId": "played_with",
+                        "puzzleNum": 0,
+                        "leagueSlug": "",
+                        "creatorName": "HostPro",
+                        "creatorParticipantId": "p_host_series",
+                        "lang": lang,
+                        "seriesSummary": {
+                            "seriesId": "ocs_e2e_01",
+                            "roundNumber": 3,
+                            "totalRounds": 3,
+                            "completedRounds": 2,
+                            "participants": [
+                                {
+                                    "participantId": "p_me_series",
+                                    "playerName": "Alex",
+                                    "wins": 2,
+                                    "draws": 0,
+                                    "losses": 1,
+                                    "roundsPlayed": 3,
+                                },
+                                {
+                                    "participantId": "p_host_series",
+                                    "playerName": "HostPro",
+                                    "wins": 1,
+                                    "draws": 0,
+                                    "losses": 2,
+                                    "roundsPlayed": 3,
+                                },
+                            ],
+                        },
+                        "entries": [
+                            {
+                                "participantId": "p_me_series",
+                                "playerName": "Alex",
+                                "score": 5,
+                                "maxScore": 5,
+                                "lives": 4,
+                                "outcome": "win",
+                                "solveTimeSec": 48,
+                                "submittedAt": "2026-12-23T09:10:00Z",
+                            },
+                            {
+                                "participantId": "p_host_series",
+                                "playerName": "HostPro",
+                                "score": 4,
+                                "maxScore": 5,
+                                "lives": 3,
+                                "outcome": "partial",
+                                "solveTimeSec": 62,
+                                "submittedAt": "2026-12-23T09:05:00Z",
+                            },
+                        ],
+                    }
+                )
+
+                init_script = f"""
+                localStorage.setItem('fa_oc_participant_id', 'p_me_series');
+                localStorage.setItem(
+                  'fa_oc_joined_{challenge_id}',
+                  JSON.stringify({{
+                    participantId: 'p_me_series',
+                    playerName: 'Alex',
+                    isCreator: false,
+                    submitted: true,
+                    joinedAt: '2026-12-23T09:08:00Z'
+                  }})
+                );
+                """
+                page, guard = self._open_oc_page(backend=backend, extra_init_script=init_script)
+                page.goto(
+                    f"{self.url_for(route_path)}?oc={challenge_id}",
+                    wait_until="domcontentloaded",
+                )
+
+                strip = page.locator("#fa-oc-series-strip")
+                strip.wait_for(state="visible", timeout=5000)
+                self.assertEqual(strip.get_attribute("role"), "region")
+                self.assertEqual(strip.get_attribute("aria-label"), expected_aria)
+
+                label = strip.locator(".fa-oc-series-label")
+                self.assertEqual((label.text_content() or "").strip(), expected_label)
+
+                pills = strip.locator(".fa-oc-series-pill")
+                self.assertEqual(pills.count(), 2)
+
+                my_pills = strip.locator(".fa-oc-series-pill.is-me")
+                self.assertEqual(my_pills.count(), 1)
+                self.assertEqual(
+                    my_pills.first.locator(".fa-oc-series-name").inner_text().strip(),
+                    "Alex",
+                )
+                self.assertEqual(
+                    my_pills.first.locator(".fa-oc-series-wdl").inner_text().strip(),
+                    expected_my_wdl,
+                )
+
+                rival_pill = pills.nth(1)
+                self.assertFalse(rival_pill.evaluate("el => el.classList.contains('is-me')"))
+                self.assertEqual(
+                    rival_pill.locator(".fa-oc-series-name").inner_text().strip(),
+                    "HostPro",
+                )
+                self.assertEqual(
+                    rival_pill.locator(".fa-oc-series-wdl").inner_text().strip(),
+                    expected_rival_wdl,
+                )
+
+                self.assert_no_page_errors(guard, context=f"series_strip_multi_{lang}")
+
+        # Single-round rooms: strip must stay absent when seriesSummary is omitted or totalRounds=1 & completedRounds=0
+        single_round_cases = [
+            ("omitted", "oc_single01", None),
+            (
+                "single_round_zero_completed",
+                "oc_single02",
+                {
+                    "seriesId": "ocs_single_01",
+                    "roundNumber": 1,
+                    "totalRounds": 1,
+                    "completedRounds": 0,
+                    "participants": [
+                        {
+                            "participantId": "p_me_single",
+                            "playerName": "Alex",
+                            "wins": 0,
+                            "draws": 0,
+                            "losses": 0,
+                            "roundsPlayed": 1,
+                        }
+                    ],
+                },
+            ),
+        ]
+
+        for case_name, challenge_id, series_summary in single_round_cases:
+            with self.subTest(part="single_round", case=case_name):
+                backend = _MockOpenChallengeBackend()
+                room: dict[str, Any] = {
+                    "id": challenge_id,
+                    "createdAt": "2026-12-23T09:00:00Z",
+                    "gameId": "played_with",
+                    "puzzleNum": 0,
+                    "leagueSlug": "",
+                    "creatorName": "Alex",
+                    "creatorParticipantId": "p_me_single",
+                    "lang": "en",
+                    "entries": [
+                        {
+                            "participantId": "p_me_single",
+                            "playerName": "Alex",
+                            "score": 5,
+                            "maxScore": 5,
+                            "lives": 4,
+                            "outcome": "win",
+                            "solveTimeSec": 40,
+                            "submittedAt": "2026-12-23T09:10:00Z",
+                        }
+                    ],
+                }
+                if series_summary is not None:
+                    room["seriesSummary"] = series_summary
+                backend.seed_room(room)
+
+                init_script = f"""
+                localStorage.setItem('fa_oc_participant_id', 'p_me_single');
+                localStorage.setItem(
+                  'fa_oc_joined_{challenge_id}',
+                  JSON.stringify({{
+                    participantId: 'p_me_single',
+                    playerName: 'Alex',
+                    isCreator: true,
+                    submitted: true,
+                    joinedAt: '2026-12-23T09:08:00Z'
+                  }})
+                );
+                """
+                page, guard = self._open_oc_page(backend=backend, extra_init_script=init_script)
+                page.goto(
+                    f"{self.url_for('/games/played_with.html')}?oc={challenge_id}",
+                    wait_until="domcontentloaded",
+                )
+
+                page.locator(".fa-oc-table").wait_for(state="visible", timeout=5000)
+                self.assertEqual(
+                    page.locator("#fa-oc-series-strip").count(),
+                    0,
+                    f"#fa-oc-series-strip must not render for single-round case {case_name}",
+                )
+                self.assert_no_page_errors(guard, context=f"series_strip_single_{case_name}")
 
 
 if __name__ == "__main__":
