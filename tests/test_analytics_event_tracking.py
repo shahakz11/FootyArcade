@@ -766,7 +766,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         track_call_re = re.compile(
             r"FootyUI\.track(?:Guess|Hint|Skip|GiveUp|ExtraLife|VarAppeal|VarDecision|GameEnd)\s*\(\s*([^)]*?)\)"
         )
-        suffixes = [""] + [f"_d{d}" for d in range(1, 8)]
+        suffixes = [""]
 
         with open(os.path.join(REPO_ROOT, "src", "engines", "linem_up.js"), encoding="utf-8") as f:
             linem_engine = f.read()
@@ -1040,12 +1040,10 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         )
 
     def _assert_mode_pages_load_external_engine(self, mode):
-        """Verify a mode's template and all 16 compiled EN/ES daily + archive pages load its versioned external engine."""
+        """Verify a mode's template and compiled EN/ES/PT daily shells load its versioned external engine."""
         pages = [f"templates/{mode}_template.html"]
-        suffixes = [""] + [f"_d{d}" for d in range(1, 8)]
-        for prefix in ("games", os.path.join("es", "games")):
-            for suffix in suffixes:
-                pages.append(os.path.join(prefix, f"{mode}{suffix}.html"))
+        for prefix in ("games", os.path.join("es", "games"), os.path.join("pt", "games")):
+            pages.append(os.path.join(prefix, f"{mode}.html"))
 
         for rel_path in pages:
             with self.subTest(page=rel_path):
@@ -1056,7 +1054,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                     html,
                     f"{rel_path} missing versioned engines/{mode}.min.js include",
                 )
-        self.assertEqual(len(pages), 17)
+        self.assertEqual(len(pages), 4)
 
     def test_played_with_telemetry_payload_contract(self):
         """Verify Played With captures clueStep before mutating revealedClues and tracks duplicate guesses in its engine and minified bundle."""

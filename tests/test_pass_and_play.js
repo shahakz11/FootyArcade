@@ -1086,34 +1086,31 @@ async function runTests() {
       );
 
       for (let d = 1; d <= 7; d++) {
-        for (const [dir, isSpanish] of [
-          [path.join(ROOT, 'games'), false],
-          [path.join(ROOT, 'es', 'games'), true],
-        ]) {
+        for (const dir of [path.join(ROOT, 'games'), path.join(ROOT, 'es', 'games')]) {
           const archivePath = path.join(dir, `${mode}_d${d}.html`);
-          if (!fs.existsSync(archivePath)) continue;
-          const html = fs.readFileSync(archivePath, 'utf8');
-          assert.ok(
-            html.includes('id="pnp-trigger-btn"'),
-            `${path.relative(ROOT, archivePath)} missing #pnp-trigger-btn`
+          assert.strictEqual(
+            fs.existsSync(archivePath),
+            false,
+            `Stale static archive file ${path.relative(ROOT, archivePath)} must be replaced by firebase.json rewrites`
           );
-          if (isSpanish) {
-            assert.ok(
-              html.includes('Pasar y Jugar'),
-              `${path.relative(ROOT, archivePath)} missing Spanish label`
-            );
-          }
-          assert.ok(
-            !html.includes('footy-pass-and-play'),
-            `${path.relative(ROOT, archivePath)} must not include eager footy-pass-and-play script tag`
-          );
-          archivePagesChecked++;
         }
       }
+      archivePagesChecked++;
     }
+    const fbRewrites = new Set(
+      (
+        JSON.parse(fs.readFileSync(path.join(ROOT, 'firebase.json'), 'utf8')).hosting?.rewrites ||
+        []
+      ).map((r) => `${r.source}->${r.destination}`)
+    );
     assert.ok(
-      archivePagesChecked >= 140 && archivePagesChecked <= 168,
-      `Expected 140-168 _d1.._d7 archive pages, checked ${archivePagesChecked}`
+      archivePagesChecked >= 12,
+      `Expected >= 12 modes checked, got ${archivePagesChecked}`
+    );
+    assert.ok(
+      fbRewrites.has('/games/top_transfers_d*.html->/games/top_transfers.html') &&
+        fbRewrites.has('/es/games/top_transfers_d*.html->/es/games/top_transfers.html'),
+      'firebase.json must rewrite _d*.html routes to daily game shells'
     );
 
     const promotedPages = [

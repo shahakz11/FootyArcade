@@ -584,10 +584,8 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
                 f"games.json missing note_pt for PT-BR pilot game {gid}",
             )
             expected_files.append((gid, REPO_ROOT / "pt" / "games" / f"{gid}.html"))
-            for d in range(1, 8):
-                expected_files.append((gid, REPO_ROOT / "pt" / "games" / f"{gid}_d{d}.html"))
 
-        self.assertEqual(len(expected_files), 112)
+        self.assertEqual(len(expected_files), 14)
 
         for gid, html_path in expected_files:
             with self.subTest(file=html_path.name):
@@ -812,18 +810,17 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
             "pt": ["en_US", "es_ES"],
         }
 
-        # Check all 288 EN/ES/PT daily and 7-day archive game HTML files.
+        # Check all 42 EN/ES/PT daily game HTML shells (which serve _d1.._d7 via firebase.json rewrites).
         for lang, base_rel in (("en", "games"), ("es", "es/games"), ("pt", "pt/games")):
             for gid in i18n_pt.PT_PILOT_GAME_IDS:
-                for suffix in ("", *(f"_d{d}" for d in range(1, 8))):
-                    page_path = REPO_ROOT / base_rel / f"{gid}{suffix}.html"
-                    self.assertTrue(page_path.is_file(), f"Missing game page: {page_path}")
-                    alts = og_alt_re.findall(page_path.read_text(encoding="utf-8"))
-                    self.assertEqual(
-                        alts,
-                        expected_alts_by_lang[lang],
-                        f"{page_path.relative_to(REPO_ROOT)} og:locale:alternate mismatch: {alts}",
-                    )
+                page_path = REPO_ROOT / base_rel / f"{gid}.html"
+                self.assertTrue(page_path.is_file(), f"Missing game page: {page_path}")
+                alts = og_alt_re.findall(page_path.read_text(encoding="utf-8"))
+                self.assertEqual(
+                    alts,
+                    expected_alts_by_lang[lang],
+                    f"{page_path.relative_to(REPO_ROOT)} og:locale:alternate mismatch: {alts}",
+                )
 
         # Check all 5 ES support pages emit pt_BR alongside en_US.
         for slug in ("about", "contact", "privacy", "report-bug", "terms"):
@@ -900,34 +897,31 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
         self.assertIn("Prev", leaks)
         self.assertIn("Hint: Nacionalidade", leaks)
 
-        # Verify _verify_pt_pilot_and_latam_hubs reports missing or leaky PT-BR _d1.._d7 archive pages.
+        # Verify _verify_pt_pilot_and_latam_hubs reports missing or leaky PT-BR daily shell pages.
         with tempfile.TemporaryDirectory() as tmp:
             dist = Path(tmp)
             pt_games = dist / "pt" / "games"
             pt_games.mkdir(parents=True)
-            # Create one leaky archive file and omit the rest.
-            (pt_games / "top_transfers_d1.html").write_text(
+            # Create one leaky daily shell and omit the rest.
+            (pt_games / "top_transfers.html").write_text(
                 '<html lang="en"><body><button>GUESS</button></body></html>',
                 encoding="utf-8",
             )
             errs = stage_hosting_dist._verify_pt_pilot_and_latam_hubs(dist)
             self.assertTrue(
+                any('missing <html lang="pt-BR">: /pt/games/top_transfers.html' in e for e in errs),
+                errs,
+            )
+            self.assertTrue(
                 any(
-                    'missing <html lang="pt-BR">: /pt/games/top_transfers_d1.html' in e
+                    "leaks English UI chrome (GUESS): /pt/games/top_transfers.html" in e
                     for e in errs
                 ),
                 errs,
             )
             self.assertTrue(
                 any(
-                    "leaks English UI chrome (GUESS): /pt/games/top_transfers_d1.html" in e
-                    for e in errs
-                ),
-                errs,
-            )
-            self.assertTrue(
-                any(
-                    "Missing PT-BR game/archive page in dist/: /pt/games/top_transfers_d2.html" in e
+                    "Missing PT-BR game shell in dist/: /pt/games/club_connect.html" in e
                     for e in errs
                 ),
                 errs,
@@ -1265,7 +1259,7 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
     def test_pt_top_scorers_clube_table_header_and_en_es_parity(self):
         pt_game_pages = sorted((REPO_ROOT / "pt" / "games").glob("top_scorers*.html"))
         pt_league_pages = sorted((REPO_ROOT / "pt" / "ligas").glob("*/artilheiros/index.html"))
-        self.assertEqual(len(pt_game_pages), 8, "Expected 8 pt/games/top_scorers*.html pages")
+        self.assertEqual(len(pt_game_pages), 1, "Expected 1 pt/games/top_scorers.html daily shell")
         self.assertEqual(
             len(pt_league_pages), 8, "Expected 8 pt/ligas/*/artilheiros/index.html pages"
         )

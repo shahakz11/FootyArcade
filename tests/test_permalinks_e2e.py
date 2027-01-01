@@ -44,7 +44,7 @@ def _load_permalink_rewrites() -> list[tuple[str, str]]:
     return [
         (entry["source"], entry["destination"])
         for entry in rewrites
-        if "_p*.html" in entry.get("source", "")
+        if "_p*.html" in entry.get("source", "") or "_d*.html" in entry.get("source", "")
     ]
 
 
@@ -134,15 +134,8 @@ def _get_puzzle_utc_date(game_id: str, puzzle_num: int) -> str:
 
 
 def _find_oldest_archive_day_offset(prefix_dir: str, game_id: str) -> int:
-    pattern = re.compile(rf"^{re.escape(game_id)}_d(\d+)\.html$")
-    offsets: list[int] = []
-    for path in (REPO_ROOT / prefix_dir).glob(f"{game_id}_d*.html"):
-        m = pattern.match(path.name)
-        if m:
-            offsets.append(int(m.group(1)))
-    if not offsets:
-        raise AssertionError(f"No compiled archive pages found for {prefix_dir}/{game_id}")
-    return max(offsets)
+    today_num = _get_embedded_puzzle_num(f"{prefix_dir}/{game_id}.html")
+    return min(7, max(1, today_num - 1))
 
 
 class TestPermalinksE2E(unittest.TestCase):
@@ -209,11 +202,71 @@ class TestPermalinksE2E(unittest.TestCase):
         return page, guard
 
     def test_firebase_has_42_permalink_rewrites(self):
+        p_rewrites = [r for r in self.rewrites if "_p*.html" in r[0]]
+        d_rewrites = [r for r in self.rewrites if "_d*.html" in r[0]]
         self.assertEqual(
-            len(self.rewrites),
+            len(p_rewrites),
             42,
-            f"Expected 42 _p*.html rewrites in firebase.json (14 EN + 14 ES + 14 PT), found {len(self.rewrites)}",
+            f"Expected 42 _p*.html rewrites in firebase.json (14 EN + 14 ES + 14 PT), found {len(p_rewrites)}",
         )
+        self.assertEqual(
+            len(d_rewrites),
+            42,
+            f"Expected 42 _d*.html rewrites in firebase.json (14 EN + 14 ES + 14 PT), found {len(d_rewrites)}",
+        )
+
+    def test_dynamic_day_archive_rewrites_hydrate_en_es_pt_and_set_noindex(self):
+        today_num = _get_embedded_puzzle_num("games/played_with.html")
+        for lang, prefix, offset in (
+            ("en", "/games", 1),
+            ("es", "/es/games", 1),
+            ("pt", "/pt/games", 7),
+        ):
+            expected_num = today_num - offset
+            route = f"{prefix}/played_with_d{offset}.html"
+            expected_json_path = f"/games/puzzles/played_with/p{expected_num}.json"
+            with self.subTest(lang=lang, route=route):
+                page, guard = self._new_page()
+                responses: list[tuple[str, int]] = []
+                page.on(
+                    "response",
+                    lambda resp: responses.append((urlsplit(resp.url).path, resp.status)),
+                )
+                page.goto(f"http://127.0.0.1:{self.port}{route}", wait_until="domcontentloaded")
+                page.wait_for_selector("#clue-cards-section > div", timeout=5000)
+                page.wait_for_function(
+                    f"() => (document.getElementById('puzzle-badge')?.textContent || '').includes('#{expected_num}')",
+                    timeout=5000,
+                )
+
+                self.assertEqual(page.locator("#fa-permalink-recovery").count(), 0)
+                self.assertIn((expected_json_path, 200), responses)
+
+                state = page.evaluate(
+                    """() => ({
+                        dayOffset: window.DAY_OFFSET,
+                        isBackInTime: window.IS_BACK_IN_TIME,
+                        puzzleNum: window.PUZZLE_NUMBER,
+                        robots: document.querySelector('meta[name="robots"]')?.getAttribute('content') || '',
+                        frontHref: document.getElementById('nav-front-btn')?.getAttribute('href'),
+                        backHref: document.getElementById('nav-back-btn')?.getAttribute('href'),
+                    })"""
+                )
+                self.assertEqual(state["dayOffset"], offset)
+                self.assertTrue(state["isBackInTime"])
+                self.assertEqual(state["puzzleNum"], expected_num)
+                self.assertEqual(state["robots"], "noindex, follow")
+                expected_front = (
+                    "played_with.html" if offset == 1 else f"played_with_d{offset - 1}.html"
+                )
+                expected_back = (
+                    f"played_with_d{offset + 1}.html"
+                    if offset < 7
+                    else f"played_with_p{expected_num - 1}.html"
+                )
+                self.assertEqual(state["frontHref"], expected_front)
+                self.assertEqual(state["backHref"], expected_back)
+                guard.assert_no_errors(f"dynamic day-archive rewrite {route}")
 
     def test_archived_permalink_en_and_es_boot_without_404(self):
         pnum = self.retained_pw_num
@@ -576,11 +629,8 @@ class TestPermalinksE2E(unittest.TestCase):
             expected_front = (
                 f"{game_id}_d{oldest_offset - 1}.html" if oldest_offset > 1 else f"{game_id}.html"
             )
-            html_text = (REPO_ROOT / prefix / f"{game_id}_d{oldest_offset}.html").read_text(
-                encoding="utf-8"
-            )
-            pnum_m = re.search(r"\bPUZZLE_NUM(?:BER)?\s*=\s*(\d+)\b", html_text)
-            pnum = int(pnum_m.group(1)) if pnum_m else 0
+            today_num = _get_embedded_puzzle_num(f"{prefix}/{game_id}.html")
+            pnum = today_num - oldest_offset
             with self.subTest(route=route):
                 page, guard = self._new_page()
                 page.add_init_script(

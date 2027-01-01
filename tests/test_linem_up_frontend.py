@@ -22,8 +22,7 @@ GAMES_JSON = os.path.join(BASE_DIR, "games.json")
 ALL_COMPILED_LINEM_UP_PATHS = [
     COMPILED_EN,
     COMPILED_ES,
-    *[os.path.join(BASE_DIR, "games", f"linem_up_d{d}.html") for d in range(1, 8)],
-    *[os.path.join(BASE_DIR, "es", "games", f"linem_up_d{d}.html") for d in range(1, 8)],
+    os.path.join(BASE_DIR, "pt", "games", "linem_up.html"),
 ]
 
 

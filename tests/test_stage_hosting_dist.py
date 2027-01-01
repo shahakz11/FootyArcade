@@ -2761,6 +2761,61 @@ class TestStageHostingDist(unittest.TestCase):
                 f"Expected broken internal link error for clubes/, got: {errors}",
             )
 
+    def test_verify_rejects_stray_static_day_archive_html_and_validates_rewrites(self):
+        """Staging rejects stray static *_dN.html files (while allowing transfer_destination.html) and validates firebase.json _d*.html rewrites."""
+        from scripts.stage_hosting_dist import _verify_day_archive_rewrites
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dist_dir = _build_synthetic_staged_dist(Path(tmp))
+            # transfer_destination.html is a legitimate daily shell containing '_d' and must pass
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
+            self.assertEqual(errors, [], f"Synthetic dist baseline failed: {errors}")
+
+            # Dropping a stray static *_d1.html in any locale must fail staging verification
+            for rel_stray in (
+                "games/top_transfers_d1.html",
+                "es/games/top_transfers_d2.html",
+                "pt/games/top_transfers_d7.html",
+            ):
+                stray_path = dist_dir / rel_stray
+                stray_path.parent.mkdir(parents=True, exist_ok=True)
+                stray_path.write_text("<html></html>", encoding="utf-8")
+                stray_errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
+                self.assertTrue(
+                    any(
+                        "Static day-archive HTML file must not be staged in dist/" in err
+                        and rel_stray in err
+                        for err in stray_errors
+                    ),
+                    f"Expected stray static day-archive error for {rel_stray}, got: {stray_errors}",
+                )
+                stray_path.unlink()
+
+            # Missing _d*.html rewrite in firebase.json must fail _verify_day_archive_rewrites
+            fb_path = Path(tmp) / "firebase.json"
+            fb_path.write_text(
+                json.dumps(
+                    {
+                        "hosting": {
+                            "rewrites": [
+                                {
+                                    "source": "/games/top_transfers_d*.html",
+                                    "destination": "/games/top_transfers.html",
+                                },
+                            ]
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            rw_errors = _verify_day_archive_rewrites(
+                dist_dir, dist_dir / "games.json", firebase_config_path=fb_path
+            )
+            self.assertTrue(
+                any("/es/games/top_transfers_d*.html" in err for err in rw_errors),
+                f"Expected missing ES _d*.html rewrite error, got: {rw_errors}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -867,25 +867,40 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                     )
 
     def test_archive_and_daily_meta_robots_tags(self):
-        """Verify generated _d1-_d7 archive HTML files emit noindex, follow while daily pages keep index, follow."""
+        """Verify zero static _d1-_d7 archive HTML files exist, firebase.json rewrites + X-Robots-Tag enforce noindex, follow, and daily pages keep index, follow."""
         archive_files = sorted(
             glob.glob(os.path.join(self.root_dir, "games", "*_d[1-7].html"))
             + glob.glob(os.path.join(self.root_dir, "es", "games", "*_d[1-7].html"))
+            + glob.glob(os.path.join(self.root_dir, "pt", "games", "*_d[1-7].html"))
         )
-        self.assertGreaterEqual(
-            len(archive_files),
-            140,
-            f"Expected at least 140 EN+ES _d1-_d7 archive files, found {len(archive_files)}",
+        self.assertEqual(
+            archive_files,
+            [],
+            f"Static _d1-_d7 archive HTML files must be replaced by firebase.json rewrites, found: {archive_files[:10]}",
         )
 
-        for fpath in archive_files:
-            with open(fpath, encoding="utf-8") as f:
-                content = f.read()
-            self.assertIn(
-                '<meta name="robots" content="noindex, follow"/>',
-                content,
-                f"Archive file must emit noindex, follow: {fpath}",
+        with open(os.path.join(self.root_dir, "firebase.json"), encoding="utf-8") as f:
+            fb_cfg = json.load(f)
+        hosting = fb_cfg.get("hosting", {})
+        rewrites = {
+            (r.get("source"), r.get("destination"))
+            for r in hosting.get("rewrites", [])
+            if isinstance(r, dict)
+        }
+        noindex_header_sources = {
+            h.get("source")
+            for h in hosting.get("headers", [])
+            if any(
+                hdr.get("key") == "X-Robots-Tag" and hdr.get("value") == "noindex, follow"
+                for hdr in h.get("headers", [])
             )
+        }
+        for expected_hdr_src in (
+            "/games/*_d[1-7].html",
+            "/es/games/*_d[1-7].html",
+            "/pt/games/*_d[1-7].html",
+        ):
+            self.assertIn(expected_hdr_src, noindex_header_sources)
 
         with open(os.path.join(self.root_dir, "games.json"), encoding="utf-8") as f:
             games = json.load(f)
@@ -893,9 +908,16 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         active_ids = [g["id"] for g in games if g.get("status") != "coming_soon"]
         self.assertGreaterEqual(len(active_ids), 10)
         for gid in active_ids:
+            for prefix in ("/games", "/es/games", "/pt/games"):
+                self.assertIn(
+                    (f"{prefix}/{gid}_d*.html", f"{prefix}/{gid}.html"),
+                    rewrites,
+                    f"Missing dynamic _d*.html rewrite in firebase.json for {prefix}/{gid}",
+                )
             for rel in (
                 os.path.join("games", f"{gid}.html"),
                 os.path.join("es", "games", f"{gid}.html"),
+                os.path.join("pt", "games", f"{gid}.html"),
             ):
                 fpath = os.path.join(self.root_dir, rel)
                 self.assertTrue(os.path.exists(fpath), f"Daily game file missing: {fpath}")

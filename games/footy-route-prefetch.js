@@ -40,8 +40,24 @@
       return;
     }
 
+    if (mode === 'd') {
+      const dayOffset = +m[3];
+      if (!(dayOffset >= 1 && dayOffset <= 7)) return;
+      const todayNum =
+        typeof window.PUZZLE_NUMBER === 'number' && window.PUZZLE_NUMBER > 0
+          ? window.PUZZLE_NUMBER
+          : typeof window.FootyUI?.getGamePuzzleNum === 'function'
+            ? window.FootyUI.getGamePuzzleNum(gameId)
+            : 0;
+      const puzzleNum = todayNum > dayOffset ? todayNum - dayOffset : 0;
+      if (!(puzzleNum >= 1)) return;
+      const url = `${prefix}puzzles/${gameId}/p${puzzleNum}.json${vQuery}`;
+      window.__faRoutePrefetch = { type: 'permalink', url, jsonPromise: fetchJson(url) };
+      return;
+    }
+
     const search = loc.search || '';
-    if (mode === 'd' || !search) return;
+    if (!search) return;
 
     const params = new URLSearchParams(search);
     const get = (k) => params.get(k) || '';

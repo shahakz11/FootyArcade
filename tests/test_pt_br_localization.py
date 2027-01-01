@@ -234,115 +234,111 @@ class TestPtBrLocalization(unittest.TestCase):
             )
 
     def test_all_12_live_games_and_7_day_archives_exist_with_pt_br_lang_and_titles(self) -> None:
-        """All 96 PT-BR game and archive pages must exist with lang='pt-BR', localized titles, and og:locale."""
+        """All 14 PT-BR daily game shells must exist with lang='pt-BR', localized titles, and og:locale (serving _d1.._d7 via firebase.json rewrites)."""
         checked = 0
         for gid in i18n_pt.PT_PILOT_GAME_IDS:
-            for suffix in ("", *(f"_d{d}" for d in range(1, 8))):
-                en_path = REPO_ROOT / "games" / f"{gid}{suffix}.html"
-                pt_path = REPO_ROOT / "pt" / "games" / f"{gid}{suffix}.html"
-                self.assertTrue(pt_path.is_file(), f"Missing PT-BR page: {pt_path}")
+            en_path = REPO_ROOT / "games" / f"{gid}.html"
+            pt_path = REPO_ROOT / "pt" / "games" / f"{gid}.html"
+            self.assertTrue(pt_path.is_file(), f"Missing PT-BR page: {pt_path}")
 
-                en_html = en_path.read_text(encoding="utf-8")
-                pt_html = pt_path.read_text(encoding="utf-8")
+            en_html = en_path.read_text(encoding="utf-8")
+            pt_html = pt_path.read_text(encoding="utf-8")
 
-                self.assertRegex(pt_html, HTML_PT_BR_RE, f"{pt_path.name} missing lang='pt-BR'")
-                self.assertRegex(
-                    pt_html,
-                    OG_LOCALE_PT_BR_RE,
-                    f"{pt_path.name} missing og:locale pt_BR",
-                )
+            self.assertRegex(pt_html, HTML_PT_BR_RE, f"{pt_path.name} missing lang='pt-BR'")
+            self.assertRegex(
+                pt_html,
+                OG_LOCALE_PT_BR_RE,
+                f"{pt_path.name} missing og:locale pt_BR",
+            )
 
-                en_title = TITLE_RE.search(en_html)
-                pt_title = TITLE_RE.search(pt_html)
-                self.assertIsNotNone(pt_title, f"{pt_path.name} missing <title>")
-                assert en_title is not None and pt_title is not None
-                self.assertNotEqual(
-                    pt_title.group(1).strip(),
-                    en_title.group(1).strip(),
-                    f"{pt_path.name} <title> was not localized from English",
-                )
-                checked += 1
-        self.assertEqual(checked, 112)
+            en_title = TITLE_RE.search(en_html)
+            pt_title = TITLE_RE.search(pt_html)
+            self.assertIsNotNone(pt_title, f"{pt_path.name} missing <title>")
+            assert en_title is not None and pt_title is not None
+            self.assertNotEqual(
+                pt_title.group(1).strip(),
+                en_title.group(1).strip(),
+                f"{pt_path.name} <title> was not localized from English",
+            )
+            checked += 1
+        self.assertEqual(checked, 14)
 
     def test_all_pt_game_pages_and_archives_canonical_and_trilingual_hreflang(self) -> None:
-        """All 96 PT-BR game pages must emit self-referential canonicals and 3-way hreflang links."""
+        """All 14 PT-BR daily game shells must emit self-referential canonicals and 3-way hreflang links."""
         for gid in i18n_pt.PT_PILOT_GAME_IDS:
-            for suffix in ("", *(f"_d{d}" for d in range(1, 8))):
-                filename = f"{gid}{suffix}.html"
-                pt_path = REPO_ROOT / "pt" / "games" / filename
-                html = pt_path.read_text(encoding="utf-8")
+            filename = f"{gid}.html"
+            pt_path = REPO_ROOT / "pt" / "games" / filename
+            html = pt_path.read_text(encoding="utf-8")
 
-                canonical_match = CANONICAL_RE.search(html)
-                self.assertIsNotNone(canonical_match, f"{filename} missing canonical link")
-                assert canonical_match is not None
-                expected_canonical = f"{CANONICAL_ORIGIN}/pt/games/{gid}.html"
-                self.assertEqual(
-                    canonical_match.group(1),
-                    expected_canonical,
-                    f"{filename} canonical mismatch",
-                )
+            canonical_match = CANONICAL_RE.search(html)
+            self.assertIsNotNone(canonical_match, f"{filename} missing canonical link")
+            assert canonical_match is not None
+            expected_canonical = f"{CANONICAL_ORIGIN}/pt/games/{gid}.html"
+            self.assertEqual(
+                canonical_match.group(1),
+                expected_canonical,
+                f"{filename} canonical mismatch",
+            )
 
-                hreflangs = dict(HREFLANG_RE.findall(html))
-                if suffix == "":
-                    self.assertEqual(
-                        hreflangs.get("en"),
-                        f"{CANONICAL_ORIGIN}/games/{filename}",
-                        f"{filename} missing/wrong en hreflang",
-                    )
-                    self.assertEqual(
-                        hreflangs.get("es"),
-                        f"{CANONICAL_ORIGIN}/es/games/{filename}",
-                        f"{filename} missing/wrong es hreflang",
-                    )
-                    self.assertEqual(
-                        hreflangs.get("pt-BR"),
-                        expected_canonical,
-                        f"{filename} missing/wrong pt-BR hreflang",
-                    )
-                    self.assertEqual(
-                        hreflangs.get("x-default"),
-                        f"{CANONICAL_ORIGIN}/games/{filename}",
-                        f"{filename} missing/wrong x-default hreflang",
-                    )
+            hreflangs = dict(HREFLANG_RE.findall(html))
+            self.assertEqual(
+                hreflangs.get("en"),
+                f"{CANONICAL_ORIGIN}/games/{filename}",
+                f"{filename} missing/wrong en hreflang",
+            )
+            self.assertEqual(
+                hreflangs.get("es"),
+                f"{CANONICAL_ORIGIN}/es/games/{filename}",
+                f"{filename} missing/wrong es hreflang",
+            )
+            self.assertEqual(
+                hreflangs.get("pt-BR"),
+                expected_canonical,
+                f"{filename} missing/wrong pt-BR hreflang",
+            )
+            self.assertEqual(
+                hreflangs.get("x-default"),
+                f"{CANONICAL_ORIGIN}/games/{filename}",
+                f"{filename} missing/wrong x-default hreflang",
+            )
 
     def test_all_pt_game_pages_asset_depth_and_pt_i18n_bundle_exclusivity(self) -> None:
-        """All 96 pt/games/*.html pages must resolve two-level asset depth and load only footy-i18n.pt.min.js."""
+        """All 14 pt/games/*.html daily shells must resolve two-level asset depth and load only footy-i18n.pt.min.js."""
         for gid in i18n_pt.PT_PILOT_GAME_IDS:
-            for suffix in ("", *(f"_d{d}" for d in range(1, 8))):
-                pt_path = REPO_ROOT / "pt" / "games" / f"{gid}{suffix}.html"
-                html = pt_path.read_text(encoding="utf-8")
+            pt_path = REPO_ROOT / "pt" / "games" / f"{gid}.html"
+            html = pt_path.read_text(encoding="utf-8")
 
-                self.assertIn(
-                    "../../games/footy-i18n.pt.min.js",
-                    html,
-                    f"{pt_path.name} missing ../../games/footy-i18n.pt.min.js",
-                )
-                self.assertNotIn(
-                    "footy-i18n.en.min.js",
-                    html,
-                    f"{pt_path.name} must not load EN i18n bundle",
-                )
-                self.assertNotIn(
-                    "footy-i18n.es.min.js",
-                    html,
-                    f"{pt_path.name} must not load ES i18n bundle",
-                )
-                manifest_match = MANIFEST_HREF_RE.search(html)
-                self.assertIsNotNone(manifest_match, f"{pt_path.name} missing manifest link")
-                assert manifest_match is not None
-                resolved_manifest = urljoin(
-                    f"{CANONICAL_ORIGIN}/pt/games/{pt_path.name}", manifest_match.group(1)
-                )
-                self.assertEqual(
-                    resolved_manifest,
-                    f"{CANONICAL_ORIGIN}/pt/manifest.json",
-                    f"{pt_path.name} manifest must resolve to /pt/manifest.json",
-                )
-                self.assertIn(
-                    "/assets/apple-touch-icon.png",
-                    html,
-                    f"{pt_path.name} missing root-relative apple-touch-icon.png",
-                )
+            self.assertIn(
+                "../../games/footy-i18n.pt.min.js",
+                html,
+                f"{pt_path.name} missing ../../games/footy-i18n.pt.min.js",
+            )
+            self.assertNotIn(
+                "footy-i18n.en.min.js",
+                html,
+                f"{pt_path.name} must not load EN i18n bundle",
+            )
+            self.assertNotIn(
+                "footy-i18n.es.min.js",
+                html,
+                f"{pt_path.name} must not load ES i18n bundle",
+            )
+            manifest_match = MANIFEST_HREF_RE.search(html)
+            self.assertIsNotNone(manifest_match, f"{pt_path.name} missing manifest link")
+            assert manifest_match is not None
+            resolved_manifest = urljoin(
+                f"{CANONICAL_ORIGIN}/pt/games/{pt_path.name}", manifest_match.group(1)
+            )
+            self.assertEqual(
+                resolved_manifest,
+                f"{CANONICAL_ORIGIN}/pt/manifest.json",
+                f"{pt_path.name} manifest must resolve to /pt/manifest.json",
+            )
+            self.assertIn(
+                "/assets/apple-touch-icon.png",
+                html,
+                f"{pt_path.name} missing root-relative apple-touch-icon.png",
+            )
 
     def test_pt_language_switcher_state_across_games_hubs_and_support_pages(self) -> None:
         """PT-BR pages must expose EN and ES switcher links with setLang() hooks and lang attributes."""
@@ -534,7 +530,7 @@ class TestPtBrLocalization(unittest.TestCase):
         ):
             target_files.extend(sorted(game_dir.glob("*.html")))
 
-        self.assertGreater(len(target_files), 100)
+        self.assertEqual(len(target_files), 42)
         drifted: list[str] = []
         missing: list[str] = []
         for html_file in target_files:

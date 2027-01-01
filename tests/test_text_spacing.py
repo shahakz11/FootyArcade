@@ -204,14 +204,11 @@ class TestTextSpacing(unittest.TestCase):
         self.assertRegex(player_chain, r'id="revealed-target-name"[^>]*fa-wrap-text')
 
     def test_compiled_en_es_and_archive_pages_match_templates(self):
-        # Requirement 6: Compiled EN, ES, and archive HTML pages include template fixes and load engines
+        # Requirement 6: Compiled EN, ES, and PT daily shell HTML pages (served for _d1.._d7 via rewrites) include template fixes and load engines
         for rel in (
             "games/linem_up.html",
             "es/games/linem_up.html",
-            "games/linem_up_d1.html",
-            "es/games/linem_up_d1.html",
-            "games/linem_up_d3.html",
-            "es/games/linem_up_d3.html",
+            "pt/games/linem_up.html",
         ):
             html = read_file(rel)
             self.assertNotIn("line-clamp-", html, f"{rel} still contains line-clamp-*")

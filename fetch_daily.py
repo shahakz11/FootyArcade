@@ -122,7 +122,7 @@ ES_OUTPUT_DIR = os.path.join("es", "games")
 PT_OUTPUT_DIR = os.path.join("pt", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "225"
+ASSET_VERSION = "226"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1
@@ -5848,34 +5848,22 @@ def main():
                 matchday_context=today_matchday_context,
             )
 
-        # Back-in-time files
-        for d in range(1, max_back + 1):
-            pnum_past, content_past = _puzzle_for_offset(
-                d, g_launch, game_id=gid, cycle_days=g_cycle_days
-            )
-            if pnum_past is None:
-                out_name = f"{gid}_d{d}.html"
-                out_path = os.path.join(OUTPUT_DIR, out_name)
-                if os.path.exists(out_path):
-                    os.remove(out_path)
-                es_out_path = os.path.join(ES_OUTPUT_DIR, out_name)
-                if os.path.exists(es_out_path):
-                    os.remove(es_out_path)
-                pt_out_path = os.path.join(PT_OUTPUT_DIR, out_name)
-                if os.path.exists(pt_out_path):
-                    os.remove(pt_out_path)
+        # Back-in-time _d1.._d7.html routes are served via Firebase Hosting rewrites to the
+        # localized daily shells and hydrated client-side from games/puzzles/{gid}/p{N}.json.
+        # Prune any stale static {gid}_d{N}.html files from EN/ES/PT game directories.
+        stale_d_re = re.compile(rf"^{re.escape(gid)}_d\d+\.html$")
+        pruned_static_d = 0
+        for out_dir in (OUTPUT_DIR, ES_OUTPUT_DIR, PT_OUTPUT_DIR):
+            if not os.path.isdir(out_dir):
                 continue
-            past_puzzle_date = (utc_now + timedelta(days=args.offset - d)).strftime("%Y-%m-%d")
-            compile_game(
-                game_cfg,
-                pnum_past,
-                day_offset=d,
-                max_back_days=max_back,
-                content_puzzle_id=content_past,
-                all_games=all_games,
-                force=args.force,
-                puzzle_date=past_puzzle_date,
-            )
+            for entry_name in os.listdir(out_dir):
+                if stale_d_re.match(entry_name):
+                    stale_path = os.path.join(out_dir, entry_name)
+                    if os.path.isfile(stale_path):
+                        os.remove(stale_path)
+                        pruned_static_d += 1
+        if pruned_static_d:
+            print(f"  ✓ Pruned {pruned_static_d} stale static {gid}_d*.html archive file(s)")
 
         # Export published-only compact JSON archive (1 <= N <= today_puzzle_num)
         should_export_archive = args.offset == 0 and args.puzzle == 0 and not args.random

@@ -114,23 +114,12 @@ def resolve_compiled_build_date(
 
 
 def compiled_page_paths(game: dict, build_date: date | None = None) -> list[Path]:
-    """Return live and available _d1.._d<maxBackDays> compiled EN and ES paths for a game."""
+    """Return compiled daily shell paths across EN, ES, and PT for a game."""
     game_id = game["id"]
-    max_back_days = int(game.get("maxBackDays", 7))
-    launch_str = game.get("launchDate")
-    if launch_str:
-        try:
-            launch_dt = date.fromisoformat(str(launch_str))
-            effective_date = build_date if build_date is not None else resolve_compiled_build_date()
-            max_back_days = min(max_back_days, max(0, (effective_date - launch_dt).days))
-        except ValueError:
-            pass
-    paths: list[Path] = []
-    for base_dir in (ROOT_DIR / "games", ROOT_DIR / "es" / "games"):
-        paths.append(base_dir / f"{game_id}.html")
-        for day in range(1, max_back_days + 1):
-            paths.append(base_dir / f"{game_id}_d{day}.html")
-    return paths
+    return [
+        base_dir / f"{game_id}.html"
+        for base_dir in (ROOT_DIR / "games", ROOT_DIR / "es" / "games", ROOT_DIR / "pt" / "games")
+    ]
 
 
 class TestLivesCounterParity(unittest.TestCase):

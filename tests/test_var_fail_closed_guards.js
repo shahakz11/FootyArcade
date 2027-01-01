@@ -5448,8 +5448,8 @@ function testClubSpanBig5UefaScopeAndUngroundedGuards() {
       .filter((f) => /^top_scorers(?:_d\d+)?\.html$/.test(f))
       .sort();
     assert(
-      liveFiles.length >= 8,
-      `Expected at least 8 live games/top_scorers*.html files, found ${liveFiles.length}`
+      liveFiles.length >= 1,
+      `Expected at least 1 live games/top_scorers.html file, found ${liveFiles.length}`
     );
 
     for (const file of liveFiles) {

@@ -100,8 +100,58 @@ _BLOCK_EXTERNAL_SEND_BEACON_INIT_SCRIPT = """
 """
 
 
+_ARCHIVE_REWRITE_RE = re.compile(
+    r"^/((?:es|pt)/)?games/([a-z0-9_-]+)_(?:d|p)\d+\.html$", re.IGNORECASE
+)
+_PUZZLE_JSON_REQ_RE = re.compile(r"^/games/puzzles/([a-z0-9_-]+)/p(\d+)\.json$")
+
+
 class _QuietStaticHandler(SimpleHTTPRequestHandler):
-    """Static file handler that suppresses request logs and client-abort tracebacks."""
+    """Static file handler that emulates Firebase Hosting archive rewrites and suppresses request logs."""
+
+    def do_GET(self) -> None:
+        req_path = urlparse(self.path).path
+        m_json = _PUZZLE_JSON_REQ_RE.match(req_path)
+        if m_json:
+            disk_path = Path(self.directory) / req_path.lstrip("/")
+            if not disk_path.is_file():
+                try:
+                    import json as _json
+
+                    import fetch_daily as _fd
+
+                    gid = m_json.group(1)
+                    pnum = int(m_json.group(2))
+                    loader = _fd.GAME_LOADERS.get(gid)
+                    if loader and 1 <= pnum <= 500:
+                        game_data, _ = loader(pnum)
+                        if game_data is not None:
+                            payload = _json.dumps(
+                                {"puzzleNum": pnum, "puzzleId": pnum, "data": game_data},
+                                ensure_ascii=False,
+                                separators=(",", ":"),
+                            ).encode("utf-8")
+                            self.send_response(200)
+                            self.send_header("Content-Type", "application/json; charset=utf-8")
+                            self.send_header("Content-Length", str(len(payload)))
+                            self.end_headers()
+                            self.wfile.write(payload)
+                            return
+                except Exception:
+                    pass
+        super().do_GET()
+
+    def translate_path(self, path: str) -> str:
+        req_path = urlparse(path).path
+        m_arch = _ARCHIVE_REWRITE_RE.match(req_path)
+        if m_arch:
+            disk_path = Path(self.directory) / req_path.lstrip("/")
+            if not disk_path.is_file():
+                prefix = m_arch.group(1) or ""
+                gid = m_arch.group(2)
+                req_path = f"/{prefix}games/{gid}.html"
+                return super().translate_path(req_path)
+        return super().translate_path(path)
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
         pass

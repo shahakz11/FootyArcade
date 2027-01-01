@@ -1249,6 +1249,8 @@ _ANSWERS_HUB_DATE_DIR_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _LIVE_PUZZLE_NUMBER_RE = re.compile(r"\bconst\s+PUZZLE_NUMBER\s*=\s*(\d+)\b")
 _HTML_INTERNAL_HREF_RE = re.compile(r'href="(/[^"]*)"')
 _PERMALINK_HREF_RE = re.compile(r"^/((?:es|pt)/)?games/([a-z0-9_]+)_p(\d+)\.html$")
+_DAY_ARCHIVE_HREF_RE = re.compile(r"^/((?:es|pt)/)?games/([a-z0-9_]+)_d(\d+)\.html$")
+_STATIC_DAY_ARCHIVE_HTML_RE = re.compile(r"_d\d+\.html$")
 _CARD_ARTICLE_RE = re.compile(r'<article\b[^>]*class="fa-acard"[^>]*>.*?</article>', flags=re.S)
 _CARD_LIVE_GAME_RE = re.compile(r'href="/(?:(?:es|pt)/)?games/([a-z0-9_]+)\.html"')
 _CARD_PUZZLE_NUM_RE = re.compile(r"\b(?:PUZZLE|RETO|DESAFIO)\s+#(\d+)\b")
@@ -1396,6 +1398,40 @@ def _verify_answers_hubs(dist_dir: Path, require_puzzle_archive: bool = True) ->
                     continue
                 if require_puzzle_archive:
                     puzzle_json_rel = f"{PUZZLES_ARCHIVE_SUBDIR}/{gid}/p{pnum}.json"
+                    if not (dist_dir / puzzle_json_rel).is_file():
+                        errors.append(
+                            f"Broken internal link in {rel_hub}: {raw_href} "
+                            f"(missing {puzzle_json_rel} in dist/)"
+                        )
+                continue
+            day_match = _DAY_ARCHIVE_HREF_RE.fullmatch(clean_href)
+            if day_match is not None:
+                locale_prefix = day_match.group(1) or ""
+                gid = day_match.group(2)
+                day_offset = int(day_match.group(3))
+                shell_rel = f"{locale_prefix}games/{gid}.html"
+                shell_target = dist_dir / shell_rel
+                if not shell_target.is_file():
+                    errors.append(
+                        f"Broken internal link in {rel_hub}: {raw_href} "
+                        f"(missing daily shell {shell_rel} in dist/)"
+                    )
+                    continue
+                if day_offset < 1:
+                    errors.append(
+                        f"Broken internal link in {rel_hub}: {raw_href} "
+                        f"(invalid day offset {day_offset})"
+                    )
+                    continue
+                if require_puzzle_archive and gid in live_pnums:
+                    target_pnum = live_pnums[gid] - day_offset
+                    if target_pnum < 1:
+                        errors.append(
+                            f"Broken internal link in {rel_hub}: {raw_href} "
+                            f"(resolved puzzle number {target_pnum} < 1)"
+                        )
+                        continue
+                    puzzle_json_rel = f"{PUZZLES_ARCHIVE_SUBDIR}/{gid}/p{target_pnum}.json"
                     if not (dist_dir / puzzle_json_rel).is_file():
                         errors.append(
                             f"Broken internal link in {rel_hub}: {raw_href} "
@@ -2256,26 +2292,39 @@ def _verify_pt_pilot_and_latam_hubs(
                     f"LatAm hub leaks English ItemList.name '{itemlist_name}': {rel_path}"
                 )
 
-    # Validate all PT-BR today pages and 7-day archive pages (_d1 through _d7) for existence,
-    # lang="pt-BR", and zero English UI chrome leaks.
+    # Validate all PT-BR daily shells for existence, lang="pt-BR", zero English UI chrome leaks,
+    # and matching Firebase Hosting _d*.html dynamic rewrites.
+    fb_path = (
+        firebase_config_path if firebase_config_path is not None else (REPO_ROOT / "firebase.json")
+    )
+    rewrite_map: dict[str, str] = {}
+    if fb_path.is_file():
+        try:
+            fb_data = json.loads(fb_path.read_text(encoding="utf-8"))
+            for rw in fb_data.get("hosting", {}).get("rewrites", []):
+                if isinstance(rw, dict) and rw.get("source") and rw.get("destination"):
+                    rewrite_map[str(rw["source"])] = str(rw["destination"])
+        except (OSError, ValueError):
+            rewrite_map = {}
+
     for gid in PT_PILOT_GAME_IDS:
-        pt_game_routes = [f"/pt/games/{gid}.html"] + [
-            f"/pt/games/{gid}_d{day}.html" for day in range(1, 8)
-        ]
-        for rel_route in pt_game_routes:
-            page_file = _dist_file_for_route(rel_route)
-            if not page_file.is_file():
-                errors.append(f"Missing PT-BR game/archive page in dist/: {rel_route}")
-                continue
-            html_text = page_file.read_text(encoding="utf-8", errors="ignore")
-            if '<html lang="pt-BR"' not in html_text:
-                errors.append(f'PT-BR game/archive page missing <html lang="pt-BR">: {rel_route}')
-            leaks = _find_pt_english_chrome_leaks(html_text)
-            if leaks:
-                sample = ", ".join(dict.fromkeys(leaks[:5]))
-                errors.append(
-                    f"PT-BR game/archive page leaks English UI chrome ({sample}): {rel_route}"
-                )
+        rel_route = f"/pt/games/{gid}.html"
+        page_file = _dist_file_for_route(rel_route)
+        if not page_file.is_file():
+            errors.append(f"Missing PT-BR game shell in dist/: {rel_route}")
+            continue
+        html_text = page_file.read_text(encoding="utf-8", errors="ignore")
+        if '<html lang="pt-BR"' not in html_text:
+            errors.append(f'PT-BR game shell missing <html lang="pt-BR">: {rel_route}')
+        leaks = _find_pt_english_chrome_leaks(html_text)
+        if leaks:
+            sample = ", ".join(dict.fromkeys(leaks[:5]))
+            errors.append(f"PT-BR game shell leaks English UI chrome ({sample}): {rel_route}")
+        expected_src = f"/pt/games/{gid}_d*.html"
+        if rewrite_map.get(expected_src) != rel_route:
+            errors.append(
+                f"firebase.json missing PT-BR day-archive rewrite {expected_src} -> {rel_route}"
+            )
 
     errors.extend(
         _verify_pt_support_pages_and_redirects(
@@ -2449,6 +2498,55 @@ def _verify_unique_asset_hashes(dist_dir: Path) -> list[str]:
     return errors
 
 
+def _verify_day_archive_rewrites(
+    dist_dir: Path,
+    games_json_path: Path,
+    *,
+    firebase_config_path: Path | None = None,
+) -> list[str]:
+    """Verify firebase.json defines _d*.html rewrites to daily shells for all active games."""
+    if not games_json_path.is_file():
+        return []
+    if firebase_config_path is None and not (dist_dir / "es" / "games").is_dir():
+        return []
+    fb_path = (
+        firebase_config_path if firebase_config_path is not None else (REPO_ROOT / "firebase.json")
+    )
+    if not fb_path.is_file():
+        return [f"Missing firebase.json for day-archive rewrite verification: {fb_path}"]
+    try:
+        fb_data = json.loads(fb_path.read_text(encoding="utf-8"))
+        games = json.loads(games_json_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return [f"Unable to parse firebase.json or games.json for rewrite verification: {exc}"]
+
+    rewrite_map = {
+        str(rw["source"]): str(rw["destination"])
+        for rw in fb_data.get("hosting", {}).get("rewrites", [])
+        if isinstance(rw, dict) and rw.get("source") and rw.get("destination")
+    }
+    errors: list[str] = []
+    if not isinstance(games, list):
+        return errors
+    for entry in games:
+        if not isinstance(entry, dict) or not _is_active_game_entry(entry):
+            continue
+        gid = entry.get("id")
+        if not isinstance(gid, str) or not gid:
+            continue
+        for locale_prefix in ("", "es/", "pt/"):
+            shell_rel = f"{locale_prefix}games/{gid}.html"
+            if not (dist_dir / shell_rel).is_file():
+                continue
+            expected_src = f"/{locale_prefix}games/{gid}_d*.html"
+            expected_dst = f"/{shell_rel}"
+            if rewrite_map.get(expected_src) != expected_dst:
+                errors.append(
+                    f"firebase.json missing day-archive rewrite {expected_src} -> {expected_dst}"
+                )
+    return errors
+
+
 def verify_staged_dist(
     dist_dir: Path,
     allowed_root_files: Iterable[str] = ALLOWED_ROOT_FILES,
@@ -2465,6 +2563,7 @@ def verify_staged_dist(
     max_league_packs_bytes: int | None = MAX_LEAGUE_PACKS_BYTES,
     require_puzzle_archive: bool = True,
     puzzle_archive_retention_days: int | None = PUZZLE_ARCHIVE_RETENTION_DAYS,
+    firebase_config_path: Path | None = None,
 ) -> tuple[list[str], dict[str, int]]:
     """Verify staged dist/ contents and return (errors, stats)."""
     dist_dir = Path(dist_dir).resolve()
@@ -2566,6 +2665,14 @@ def verify_staged_dist(
                 errors.append(
                     f"Unminified runtime source file must not be staged in dist/: {rel_path}"
                 )
+            if (
+                rel_root in (Path("games"), Path("es") / "games", Path("pt") / "games")
+                and _STATIC_DAY_ARCHIVE_HTML_RE.search(fname) is not None
+            ):
+                errors.append(
+                    f"Static day-archive HTML file must not be staged in dist/ "
+                    f"(use firebase.json _d*.html rewrites): {rel_path}"
+                )
 
     # 4a. Reject any unminified .js or .css file under dist/games/ that has a .min. sibling.
     errors.extend(_verify_no_unminified_games_siblings(dist_dir))
@@ -2613,6 +2720,13 @@ def verify_staged_dist(
                 active_games += 1
                 if not (dist_dir / rel).is_file():
                     errors.append(f"Active game page missing from dist/: {rel}")
+            errors.extend(
+                _verify_day_archive_rewrites(
+                    dist_dir,
+                    games_json_path,
+                    firebase_config_path=firebase_config_path,
+                )
+            )
         except (ValueError, json.JSONDecodeError) as exc:
             errors.append(f"Invalid games.json in dist/: {exc}")
 
@@ -2732,7 +2846,9 @@ def verify_staged_dist(
     errors.extend(_verify_entity_hubs(dist_dir))
 
     # 15. Verify the 16 PT-BR pilot URL groups, 3-way hreflang reciprocity, and LatAm competition hubs.
-    errors.extend(_verify_pt_pilot_and_latam_hubs(dist_dir))
+    errors.extend(
+        _verify_pt_pilot_and_latam_hubs(dist_dir, firebase_config_path=firebase_config_path)
+    )
 
     return errors, {
         "files": total_files,
