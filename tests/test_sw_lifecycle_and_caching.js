@@ -1278,10 +1278,14 @@ async function runTests() {
         enPack.some((u) => /^\/games\/chunks\/pwa-[^/]+\.js$/.test(u)),
         `${relPath}: EN daily pack must include /games/chunks/pwa-*.js`
       );
+      assert.ok(
+        enPack.some((u) => /^\/games\/chunks\/shortcuts-[^/]+\.js$/.test(u)),
+        `${relPath}: EN daily pack must include /games/chunks/shortcuts-*.js`
+      );
       assert.strictEqual(
         enPack.length,
-        73,
-        `${relPath}: EN daily pack must contain 73 URLs, got ${enPack.length}`
+        74,
+        `${relPath}: EN daily pack must contain 74 URLs, got ${enPack.length}`
       );
       assert.ok(esPack.includes('/es/'), `${relPath}: ES daily pack must include '/es/'`);
       assert.ok(!esPack.includes('/'), `${relPath}: ES daily pack must not include '/'`);
@@ -1322,10 +1326,14 @@ async function runTests() {
         esPack.some((u) => /^\/games\/chunks\/pwa-[^/]+\.js$/.test(u)),
         `${relPath}: ES daily pack must include /games/chunks/pwa-*.js`
       );
+      assert.ok(
+        esPack.some((u) => /^\/games\/chunks\/shortcuts-[^/]+\.js$/.test(u)),
+        `${relPath}: ES daily pack must include /games/chunks/shortcuts-*.js`
+      );
       assert.strictEqual(
         esPack.length,
-        73,
-        `${relPath}: ES daily pack must contain 73 URLs, got ${esPack.length}`
+        74,
+        `${relPath}: ES daily pack must contain 74 URLs, got ${esPack.length}`
       );
       assert.ok(ptPack.includes('/pt/'), `${relPath}: PT daily pack must include '/pt/'`);
       assert.ok(!ptPack.includes('/'), `${relPath}: PT daily pack must not include '/'`);
@@ -1374,10 +1382,14 @@ async function runTests() {
         ptPack.some((u) => /^\/games\/chunks\/pwa-[^/]+\.js$/.test(u)),
         `${relPath}: PT daily pack must include /games/chunks/pwa-*.js`
       );
+      assert.ok(
+        ptPack.some((u) => /^\/games\/chunks\/shortcuts-[^/]+\.js$/.test(u)),
+        `${relPath}: PT daily pack must include /games/chunks/shortcuts-*.js`
+      );
       assert.strictEqual(
         ptPack.length,
-        73,
-        `${relPath}: PT daily pack must contain 73 URLs, got ${ptPack.length}`
+        74,
+        `${relPath}: PT daily pack must contain 74 URLs, got ${ptPack.length}`
       );
       const ptToastGeneric = lobbySandbox.FootyLobby.getOfflinePackErrorToast('pt', 'network');
       const ptToastQuota = lobbySandbox.FootyLobby.getOfflinePackErrorToast(
