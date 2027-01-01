@@ -64,7 +64,7 @@ markupsafe==3.0.4
     #   flask
     #   jinja2
     #   werkzeug
-numpy==2.5.5
+numpy==2.6.0
     # via
     #   -r requirements.in
     #   opencv-python-headless
