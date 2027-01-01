@@ -161,14 +161,14 @@ export function trackMixpanelEventImpl(eventName, props) {
     const clean = {};
     if (props && typeof props === 'object') {
       for (const [k, v] of Object.entries(props)) {
-        if (v !== undefined) clean[k] = v;
+        if (v !== undefined && k !== 'transport_type') clean[k] = v;
       }
     }
     mp.track(eventName, clean);
   } catch (_) {}
 }
 
-export const mixpanelBridge = {
-  syncConsent: syncMixpanelConsentImpl,
-  track: trackMixpanelEventImpl,
-};
+export function mixpanelBridge(a, b) {
+  return b === undefined ? syncMixpanelConsentImpl(a) : trackMixpanelEventImpl(a, b);
+}
+export const mp = mixpanelBridge;

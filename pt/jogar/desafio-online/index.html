@@ -50,8 +50,8 @@
     <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/plus-jakarta-sans-700.woff2?v=224"/>
     <link rel="stylesheet" href="../../../games/tailwind.min.css?v=224"/>
     <link rel="stylesheet" href="../../../games/footy-ui.min.css?v=224"/>
-    <link rel="modulepreload" href="../../../games/chunks/chunk-CHLZ2FQA.js"/>
-    <link rel="modulepreload" href="../../../games/chunks/chunk-SRAFB4TY.js"/>
+    <link rel="modulepreload" href="../../../games/chunks/chunk-CTBJLU5F.js"/>
+    <link rel="modulepreload" href="../../../games/chunks/chunk-H7M6WNVC.js"/>
     <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=224" media="print" onload="this.media='all'"/>
     <noscript>
         <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=224"/>
@@ -82,7 +82,7 @@
             "Playmaker Quiz"
           ],
           "url": "https://playmaker.best/",
-          "description": "Arcade diário gratuito e independente de trivia de futebol com 13 modos de jogo no navegador em português, inglês e espanhol; novos desafios diários às 00:00 UTC, baseado em registros verificados do Transfermarkt até junho de 2026.",
+          "description": "Arcade diário gratuito e independente de trivia de futebol com 14 modos de jogo no navegador em português, inglês e espanhol; novos desafios diários às 00:00 UTC, baseado em registros verificados do Transfermarkt até junho de 2026.",
           "logo": {
             "@type": "ImageObject",
             "url": "https://playmaker.best/assets/logo.png",
@@ -164,7 +164,7 @@
           "@type": "ItemList",
           "@id": "https://playmaker.best/pt/jogar/desafio-online/#itemlist",
           "name": "Desafio Online de Trivia de Futebol com Amigos",
-          "numberOfItems": 13,
+          "numberOfItems": 14,
           "itemListElement": [
             {
               "@type": "ListItem",
@@ -243,6 +243,12 @@
               "position": 13,
               "name": "Grade Futebol",
               "url": "https://playmaker.best/pt/games/footy_grid.html?mode=open-challenge"
+            },
+            {
+              "@type": "ListItem",
+              "position": 14,
+              "name": "Voo de Carreira",
+              "url": "https://playmaker.best/pt/games/career_flight.html?mode=open-challenge"
             }
           ]
         },
@@ -438,7 +444,7 @@
         })();
         </script>
         <section class="space-y-4" aria-labelledby="play-launcher-heading">
-            <h2 id="play-launcher-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">CRIE UM DESAFIO ONLINE COM LINK COMPARTILHÁVEL (13 MODOS)</h2>
+            <h2 id="play-launcher-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">CRIE UM DESAFIO ONLINE COM LINK COMPARTILHÁVEL (14 MODOS)</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <a href="/pt/games/top_transfers.html?mode=open-challenge" rel="nofollow" data-play-card="1" data-default-href="/pt/games/top_transfers.html?mode=open-challenge" data-live-href="/pt/games/top_transfers.html?mode=live-1v1" data-default-tag="DESAFIO 1V1" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
                     <div class="space-y-1.5">
@@ -622,6 +628,20 @@
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
+                <a href="/pt/games/career_flight.html?mode=open-challenge" rel="nofollow" data-play-card="1" data-default-href="/pt/games/career_flight.html?mode=open-challenge" data-live-href="/pt/games/career_flight.html?mode=live-1v1" data-default-tag="DESAFIO 1V1" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span data-play-card-tag="1" class="font-mono text-[10px] uppercase tracking-widest fa-accent-blue">DESAFIO 1V1</span>
+                            <span class="material-symbols-outlined text-[18px] fa-accent-blue group-hover:translate-x-0.5 transition-transform" aria-hidden="true">flight_takeoff</span>
+                        </div>
+                        <h3 class="font-headline text-xl sm:text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">Voo de Carreira</h3>
+                        <p class="text-xs text-on-surface-variant leading-relaxed line-clamp-2">Acompanhe o mapa cronológico de voos e viagens de um craque misterioso por cidades e países e adivinhe quem é com 5 vidas.</p>
+                    </div>
+                    <div class="pt-2 border-t border-white/10 flex items-center justify-between font-mono text-[11px] uppercase tracking-wider text-accent">
+                        <span>JOGAR AGORA</span>
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
             </div>
         </section>
 
@@ -678,7 +698,7 @@
                             <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Modos Disponíveis</td>
                             <td class="py-3 px-4 text-on-surface-variant">13 modos por turnos</td>
                             <td class="py-3 px-4 text-on-surface-variant">13 modos por turnos</td>
-                            <td class="py-3 px-4 text-on-surface-variant">Todos os 13 modos diários</td>
+                            <td class="py-3 px-4 text-on-surface-variant">Todos os 14 modos diários</td>
                             <td class="py-3 pl-4 text-on-surface-variant">95 pacotes em 8 ligas</td>
                         </tr>
                         <tr class="hover:bg-white/5 transition-colors">

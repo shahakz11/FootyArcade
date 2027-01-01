@@ -726,8 +726,8 @@ async function run() {
     const progressEl = env.elements.modalCard.querySelector('#fa-modal-daily-progress');
     assert.ok(progressEl, 'Daily progress bar must render inside result modal');
     assert.ok(
-      progressEl.innerHTML.includes('1 / 13'),
-      `Expected 1 / 13 before midnight, got: ${progressEl.innerHTML}`
+      progressEl.innerHTML.includes('1 / 14'),
+      `Expected 1 / 14 before midnight, got: ${progressEl.innerHTML}`
     );
 
     // Cross 00:00 UTC while modal is still open
@@ -735,8 +735,8 @@ async function run() {
     env.tickIntervals();
 
     assert.ok(
-      progressEl.innerHTML.includes('0 / 13'),
-      `Expected modal daily progress bar to refresh to 0 / 13 after rollover, got: ${progressEl.innerHTML}`
+      progressEl.innerHTML.includes('0 / 14'),
+      `Expected modal daily progress bar to refresh to 0 / 14 after rollover, got: ${progressEl.innerHTML}`
     );
     modal.hide();
     assert.strictEqual(
@@ -777,16 +777,16 @@ async function run() {
       'Initial loadGames uses build-synced inline catalog without fetching games.json'
     );
     assert.ok(
-      env.elements.strip.innerHTML.includes('1 / 13'),
-      'Lobby strip should show 1 / 13 before midnight'
+      env.elements.strip.innerHTML.includes('1 / 14'),
+      'Lobby strip should show 1 / 14 before midnight'
     );
 
     // 8a. Cross-tab storage write updates Lobby strip & global stats immediately
     new env.FootyUI.FootyStorage('club_connect').recordResult(146, true, 5, 5, false, 'win');
     env.dispatchWindowEvent('storage', { key: 'footy_v2_club_connect' });
     assert.ok(
-      env.elements.strip.innerHTML.includes('2 / 13'),
-      'Lobby strip must refresh to 2 / 13 on cross-tab storage event'
+      env.elements.strip.innerHTML.includes('2 / 14'),
+      'Lobby strip must refresh to 2 / 14 on cross-tab storage event'
     );
     assert.strictEqual(env.elements.globalPlayed.textContent, 2);
 
@@ -794,8 +794,8 @@ async function run() {
     new env.FootyUI.FootyStorage('top_scorers').recordResult(150, true, 10, 10, false, 'win');
     env.dispatchWindowEvent('pageshow', { persisted: true });
     assert.ok(
-      env.elements.strip.innerHTML.includes('3 / 13'),
-      'Lobby strip must refresh to 3 / 13 on pageshow (persisted: true)'
+      env.elements.strip.innerHTML.includes('3 / 14'),
+      'Lobby strip must refresh to 3 / 14 on pageshow (persisted: true)'
     );
     assert.strictEqual(env.elements.globalPlayed.textContent, 3);
 
@@ -806,11 +806,11 @@ async function run() {
     env.sandbox.document.visibilityState = 'visible';
     env.dispatchDocEvent('visibilitychange');
     assert.ok(
-      env.elements.strip.innerHTML.includes('4 / 13'),
-      'Lobby strip must refresh to 4 / 13 on visibilitychange return'
+      env.elements.strip.innerHTML.includes('4 / 14'),
+      'Lobby strip must refresh to 4 / 14 on visibilitychange return'
     );
 
-    // 8d. 00:00 UTC rollover triggers onRollover -> re-fetches games.json & resets strip to 0 / 13
+    // 8d. 00:00 UTC rollover triggers onRollover -> re-fetches games.json & resets strip to 0 / 14
     const fetchesBeforeRollover = fetchCalls;
     env.setNowIso('2026-12-24T00:00:01.000Z');
     env.tickIntervals();
@@ -821,8 +821,8 @@ async function run() {
       '00:00 UTC rollover must trigger fresh games.json fetch'
     );
     assert.ok(
-      env.elements.strip.innerHTML.includes('0 / 13'),
-      `Lobby strip must refresh to 0 / 13 after 00:00 UTC rollover, got: ${env.elements.strip.innerHTML}`
+      env.elements.strip.innerHTML.includes('0 / 14'),
+      `Lobby strip must refresh to 0 / 14 after 00:00 UTC rollover, got: ${env.elements.strip.innerHTML}`
     );
 
     // 8e. Save Offline pill is manual opt-in (zero auto-prefetch on boot), stays ready across
@@ -1612,7 +1612,7 @@ async function run() {
     });
 
     const progressEl = env.elements.modalCard.querySelector('#fa-modal-daily-progress');
-    assert.ok(progressEl.innerHTML.includes('1 / 13'));
+    assert.ok(progressEl.innerHTML.includes('1 / 14'));
     assert.strictEqual(
       progressEl.innerHTML.includes('fa-modal-rollover-refresh-btn'),
       false,
@@ -1623,7 +1623,7 @@ async function run() {
     env.setNowIso('2026-12-24T00:00:01.000Z');
     env.tickIntervals();
 
-    assert.ok(progressEl.innerHTML.includes('0 / 13'));
+    assert.ok(progressEl.innerHTML.includes('0 / 14'));
     assert.ok(
       progressEl.innerHTML.includes('id="fa-modal-rollover-refresh-btn"'),
       'Result Modal must surface #fa-modal-rollover-refresh-btn after 00:00 UTC rollover'

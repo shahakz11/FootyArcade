@@ -307,6 +307,27 @@
       cycleDays: 360,
       supportsPassAndPlay: true,
     },
+    {
+      id: 'career_flight',
+      category: 'transfers',
+      name: 'Career Flight',
+      name_es: 'Vuelo de Carrera',
+      name_pt: 'Voo de Carreira',
+      description:
+        "Trace a mystery footballer's chronological flight map across cities and countries and guess the hidden player within 5 lives.",
+      description_es:
+        'Sigue el mapa cronológico de vuelos y traslados de un futbolista misterioso por ciudades y países y adivina quién es con 5 vidas.',
+      description_pt:
+        'Acompanhe o mapa cronológico de voos e viagens de um craque misterioso por cidades e países e adivinhe quem é com 5 vidas.',
+      link: 'games/career_flight.html',
+      link_es: 'es/games/career_flight.html',
+      link_pt: 'pt/games/career_flight.html',
+      icon: 'flight_takeoff',
+      accentHex: '#0284c7',
+      initialLives: 5,
+      launchDate: '2026-07-27',
+      cycleDays: 360,
+    },
   ];
 
   const LOCALE_STRINGS = {
@@ -588,28 +609,28 @@
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
     'chunk-6YWW3JYV.js',
-    'chunk-AN3XCNH4.js',
-    'chunk-BJ55GBC4.js',
+    'chunk-7HZH2QLG.js',
+    'chunk-7LHVOPLY.js',
+    'chunk-BWGOMEXI.js',
     'chunk-D5AEM6ST.js',
+    'chunk-HERVF7ZE.js',
     'chunk-IRD4DWI6.js',
     'chunk-J344KZ37.js',
     'chunk-JAB2ULI3.js',
-    'chunk-KAQIN4U2.js',
     'chunk-NWOGPJ3Z.js',
     'chunk-OS7GAGEE.js',
-    'chunk-V5RYAVES.js',
     'chunk-X5PMZB7M.js',
-    'chunk-YKATU42C.js',
+    'chunk-YBET7JEY.js',
     'chunk-ZPFE32AE.js',
-    'daily-scorecard-share-BD2RK7RU.js',
-    'modal-YUGCIFB5.js',
-    'onboarding-S3CIXVGB.js',
-    'pwa-MZRMSBJH.js',
-    'settings-NV753T2W.js',
-    'share-VB32D7XV.js',
-    'shell-i18n-PZ65NJSO.js',
-    'stats-ZQBEIC6J.js',
-    'var-5XMXA3QI.js',
+    'daily-scorecard-share-GRVEXUL2.js',
+    'modal-NEUC3HLJ.js',
+    'onboarding-XNGP2DFT.js',
+    'pwa-YXJ4K5KB.js',
+    'settings-JP3ZDEJL.js',
+    'share-L3COVTOW.js',
+    'shell-i18n-M5QWHU5C.js',
+    'stats-QNRLQ3ZO.js',
+    'var-A2IIZ6IT.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 

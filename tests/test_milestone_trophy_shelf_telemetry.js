@@ -33,6 +33,7 @@ const ALL_12_GAMES = [
   'more_or_less',
   'this_and_that',
   'anyone_but',
+  'career_flight',
   'transfer_destination',
 ];
 
@@ -448,7 +449,7 @@ async function runTests() {
     });
     const { ctx, localStorage, clearEvents, getEvents } = env;
     const day = '2026-04-10';
-    for (let i = 0; i < 11; i++) {
+    for (let i = 0; i < ALL_12_GAMES.length - 1; i++) {
       localStorage.setItem(
         `footy_v2_${ALL_12_GAMES[i]}`,
         JSON.stringify({
@@ -485,7 +486,7 @@ async function runTests() {
       consent: 'granted',
       useShell: true,
     });
-    for (let i = 0; i < 11; i++) {
+    for (let i = 0; i < ALL_12_GAMES.length - 1; i++) {
       backfillEnv.localStorage.setItem(
         `footy_v2_${ALL_12_GAMES[i]}`,
         JSON.stringify({

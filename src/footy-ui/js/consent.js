@@ -30,6 +30,7 @@ function updateGtagConsent(status) {
       analytics_storage: status,
     });
   }
+  syncMixpanelConsent(status);
 }
 
 export const FootyConsent = {
@@ -73,7 +74,6 @@ export const FootyConsent = {
     }
 
     updateGtagConsent(normalized);
-    syncMixpanelConsent(normalized);
 
     if (isGranted) {
       withBatchHold(() => {
@@ -192,7 +192,6 @@ export function initAnalyticsAndConsent() {
   if (!consent) FootyConsent.showBanner();
   else {
     updateGtagConsent(consent);
-    syncMixpanelConsent(consent);
     replayOfflineTelemetryQueue();
   }
   FootyConsent.bindSettingsTriggers();

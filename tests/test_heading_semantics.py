@@ -92,7 +92,7 @@ class TestHeadingSemantics(unittest.TestCase):
         template_paths = sorted(glob.glob(os.path.join(ROOT_DIR, "templates", "*_template.html")))
         en_pages = sorted(glob.glob(os.path.join(ROOT_DIR, "games", "*.html")))
         es_pages = sorted(glob.glob(os.path.join(ROOT_DIR, "es", "games", "*.html")))
-        self.assertEqual(len(template_paths), 13, "Expected 13 game templates")
+        self.assertEqual(len(template_paths), 14, "Expected 14 game templates")
         self.assertGreaterEqual(len(en_pages), 12, "Expected compiled EN game pages")
         self.assertGreaterEqual(len(es_pages), 12, "Expected compiled ES game pages")
         return static_paths + template_paths + en_pages + es_pages

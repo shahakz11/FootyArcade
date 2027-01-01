@@ -97,7 +97,7 @@ class TestSocialConfig(unittest.TestCase):
             cf_url,
             expected_source="youtube",
             expected_medium="shorts",
-            expected_path="/games/transfer_destination.html",
+            expected_path="/games/career_flight.html",
         )
 
         es_url = social_config.build_utm_url(
@@ -457,7 +457,7 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
         active_games = social_config.load_active_games()
         pnp_count = sum(1 for g in active_games if g.get("supportsPassAndPlay"))
         total_modes = len(active_games)
-        self.assertEqual(total_modes, 13)
+        self.assertEqual(total_modes, 14)
         self.assertEqual(pnp_count, 13)
 
         en_html = (REPO_ROOT / "marketing.html").read_text(encoding="utf-8")

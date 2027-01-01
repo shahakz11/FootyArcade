@@ -222,7 +222,7 @@ function initFootyUIRuntime(global) {
   };
 
   runtimeState._gas = { fetchGasJson, pruneOverrideCache, syncPuzzleOverridesImpl };
-  runtimeState._mixpanel = mixpanelBridge;
+  runtimeState._mp = mixpanelBridge;
 
   bootstrapFootyRuntime(
     global,

@@ -665,6 +665,18 @@
       {
         "source": "/pt/games/footy_grid_p*.html",
         "destination": "/pt/games/footy_grid.html"
+      },
+      {
+        "source": "/games/career_flight_p*.html",
+        "destination": "/games/career_flight.html"
+      },
+      {
+        "source": "/es/games/career_flight_p*.html",
+        "destination": "/es/games/career_flight.html"
+      },
+      {
+        "source": "/pt/games/career_flight_p*.html",
+        "destination": "/pt/games/career_flight.html"
       }
     ],
     "redirects": [
@@ -884,6 +896,11 @@
         "type": 301
       },
       {
+        "source": "/games/career_flight",
+        "destination": "/games/career_flight.html",
+        "type": 301
+      },
+      {
         "source": "/es/games/top_transfers",
         "destination": "/es/games/top_transfers.html",
         "type": 301
@@ -949,6 +966,11 @@
         "type": 301
       },
       {
+        "source": "/es/games/career_flight",
+        "destination": "/es/games/career_flight.html",
+        "type": 301
+      },
+      {
         "source": "/pt/games/top_transfers",
         "destination": "/pt/games/top_transfers.html",
         "type": 301
@@ -1011,6 +1033,11 @@
       {
         "source": "/pt/games/footy_grid",
         "destination": "/pt/games/footy_grid.html",
+        "type": 301
+      },
+      {
+        "source": "/pt/games/career_flight",
+        "destination": "/pt/games/career_flight.html",
         "type": 301
       },
       {
@@ -1221,6 +1248,11 @@
       {
         "source": "/templates/footy_grid_template.html",
         "destination": "/games/footy_grid.html",
+        "type": 301
+      },
+      {
+        "source": "/templates/career_flight_template.html",
+        "destination": "/games/career_flight.html",
         "type": 301
       },
       {

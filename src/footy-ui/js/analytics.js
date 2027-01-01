@@ -967,7 +967,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   // already emits an automatic GA4 page_view on every public page load.
   const gtagFn = W()?.gtag;
   const hasGtag = !isPageView && isAnalyticsFn(gtagFn);
-  const hasMp = !!(runtimeState._mixpanel || runtimeState._loadMixpanel);
+  const hasMp = runtimeState._mp || runtimeState._lmp;
   if (hasGtag || hasMp) {
     safeTry(() => {
       const evProps = {};
@@ -987,29 +987,25 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
         }
       }
       if (cleanEventUrl) evProps.page_location = cleanEventUrl;
-      if (hasGtag) {
-        gtagFn('event', eventName, useBeacon ? { ...evProps, transport_type: 'beacon' } : evProps);
-      }
-      if (hasMp) _runMp((m) => m.track(eventName, evProps));
+      if (useBeacon) evProps.transport_type = 'beacon';
+      if (hasGtag) gtagFn('event', eventName, evProps);
+      if (hasMp) _mp(eventName, evProps);
     });
   }
 
   if (canDispatchAnalytics()) enqueueAnalyticsEvent(payload, useBeacon, isEnd || useBeacon);
 }
 
-const _runMp = (fn) =>
-  runtimeState._mixpanel
-    ? fn(runtimeState._mixpanel)
-    : runtimeState._loadMixpanel?.().then(
-        (mod) => mod?.mixpanelBridge && fn((runtimeState._mixpanel = mod.mixpanelBridge)),
+const _mp = (a, b) =>
+  runtimeState._mp
+    ? runtimeState._mp(a, b)
+    : runtimeState._lmp?.().then(
+        (m) => (runtimeState._mp = m.mp)(a, b),
         () => {}
       );
 
-export function syncMixpanelConsent(status) {
-  if (status === 'granted' ? canDispatchAnalytics(1) : runtimeState._mixpanel) {
-    _runMp((m) => m.syncConsent(status));
-  }
-}
+export const syncMixpanelConsent = (s) =>
+  (s === 'granted' ? canDispatchAnalytics(1) : runtimeState._mp) && _mp(s);
 
 // ── Language Switcher ────────────────────────────────────
 export function initLanguageSwitcher(containerId = 'lang-switcher') {

@@ -91,7 +91,7 @@ import {
 import { bootstrapFootyRuntime } from './runtime-bootstrap.js';
 
 function initFootyShellRuntime(global) {
-  runtimeState._mixpanel = mixpanelBridge;
+  runtimeState._mp = mixpanelBridge;
   bootstrapFootyRuntime(
     global,
     {

@@ -238,6 +238,8 @@
   --fa-accent-rose-rgb: 190, 18, 60;
   --fa-accent-indigo: #4338ca;
   --fa-accent-indigo-rgb: 67, 56, 202;
+  --fa-accent-blue: #1d4ed8;
+  --fa-accent-blue-rgb: 29, 78, 216;
 }
 
 /* Guard light mode against dark-only inline game template --fa-accent-rgb overrides */
@@ -345,6 +347,8 @@
   --fa-accent-rose-rgb: 251, 113, 133;
   --fa-accent-indigo: #a5b4fc;
   --fa-accent-indigo-rgb: 165, 180, 252;
+  --fa-accent-blue: #60a5fa;
+  --fa-accent-blue-rgb: 96, 165, 250;
 }
 
 /* High Contrast Mode (Light default) */
@@ -407,6 +411,8 @@
   --fa-accent-rose-rgb: 159, 18, 57;
   --fa-accent-indigo: #3730a3;
   --fa-accent-indigo-rgb: 55, 48, 163;
+  --fa-accent-blue: #1e3a8a;
+  --fa-accent-blue-rgb: 30, 58, 138;
 }
 
 /* High Contrast Mode (Opt-in Dark) */
@@ -469,6 +475,8 @@
   --fa-accent-rose-rgb: 253, 164, 175;
   --fa-accent-indigo: #c7d2fe;
   --fa-accent-indigo-rgb: 199, 210, 254;
+  --fa-accent-blue: #93c5fd;
+  --fa-accent-blue-rgb: 147, 197, 253;
 }
 
 html {
@@ -675,6 +683,9 @@ body.fa-consent-open :is(#fa-guess-panel, #guess-input, #submit-btn) {
 .fa-accent-indigo {
   color: var(--fa-accent-indigo);
 }
+.fa-accent-blue {
+  color: var(--fa-accent-blue);
+}
 
 [class*='fa-accent-badge-'] {
   color: var(--_fa-c);
@@ -733,6 +744,10 @@ body.fa-consent-open :is(#fa-guess-panel, #guess-input, #submit-btn) {
   --_fa-c: var(--fa-accent-indigo);
   --_fa-rgb: var(--fa-accent-indigo-rgb);
 }
+.fa-accent-badge-blue {
+  --_fa-c: var(--fa-accent-blue);
+  --_fa-rgb: var(--fa-accent-blue-rgb);
+}
 
 .fa-accent-border-cyan {
   border-color: var(--fa-accent-cyan);
@@ -772,6 +787,9 @@ body.fa-consent-open :is(#fa-guess-panel, #guess-input, #submit-btn) {
 }
 .fa-accent-border-indigo {
   border-color: var(--fa-accent-indigo);
+}
+.fa-accent-border-blue {
+  border-color: var(--fa-accent-blue);
 }
 
 [class*='fa-accent-hover-']:hover {
@@ -815,4 +833,7 @@ body.fa-consent-open :is(#fa-guess-panel, #guess-input, #submit-btn) {
 }
 .fa-accent-hover-indigo {
   --_fa-h: var(--fa-accent-indigo-rgb);
+}
+.fa-accent-hover-blue {
+  --_fa-h: var(--fa-accent-blue-rgb);
 }

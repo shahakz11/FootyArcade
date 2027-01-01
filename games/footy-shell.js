@@ -253,6 +253,7 @@
     '#059669': '#34d399',
     '#10b981': '#34d399',
     '#0ea5e9': '#38bdf8',
+    '#0284c7': '#38bdf8',
     '#ff6699': '#ff94b8',
     '#f97316': '#fb923c',
     '#c084fc': '#d8b4fe',
@@ -1749,6 +1750,20 @@
       friction: 'low',
       supportsVar: true,
       initialLives: 9,
+      lowerIsBetter: false,
+    },
+    {
+      id: 'career_flight',
+      icon: 'flight_takeoff',
+      color: '#0284c7',
+      defaultName: 'Career Flight',
+      defaultTagline: 'Deduce a mystery star from their chronological flight map',
+      launchDate: '2026-07-27',
+      cycleDays: 360,
+      mechanic: 'player_search',
+      friction: 'standard',
+      supportsVar: false,
+      initialLives: 5,
       lowerIsBetter: false,
     },
   ];
@@ -5261,17 +5276,17 @@
       const clean = {};
       if (props && typeof props === 'object') {
         for (const [k, v] of Object.entries(props)) {
-          if (v !== undefined) clean[k] = v;
+          if (v !== undefined && k !== 'transport_type') clean[k] = v;
         }
       }
       mp.track(eventName, clean);
     } catch (_) {}
   }
 
-  const mixpanelBridge = {
-    syncConsent: syncMixpanelConsentImpl,
-    track: trackMixpanelEventImpl,
-  };
+  function mixpanelBridge(a, b) {
+    return b === undefined ? syncMixpanelConsentImpl(a) : trackMixpanelEventImpl(a, b);
+  }
+  const mp = mixpanelBridge;
 
   // ── Module: src/footy-ui/js/consent.js ──
   // GDPR Cookie Consent & Google Consent Mode v2
@@ -5289,6 +5304,7 @@
         analytics_storage: status,
       });
     }
+    syncMixpanelConsent(status);
   }
 
   const FootyConsent = {
@@ -5332,7 +5348,6 @@
       }
 
       updateGtagConsent(normalized);
-      syncMixpanelConsent(normalized);
 
       if (isGranted) {
         withBatchHold(() => {
@@ -5451,7 +5466,6 @@
     if (!consent) FootyConsent.showBanner();
     else {
       updateGtagConsent(consent);
-      syncMixpanelConsent(consent);
       replayOfflineTelemetryQueue();
     }
     FootyConsent.bindSettingsTriggers();
@@ -6436,7 +6450,7 @@
     // already emits an automatic GA4 page_view on every public page load.
     const gtagFn = W()?.gtag;
     const hasGtag = !isPageView && isAnalyticsFn(gtagFn);
-    const hasMp = !!(runtimeState._mixpanel || runtimeState._loadMixpanel);
+    const hasMp = runtimeState._mp || runtimeState._lmp;
     if (hasGtag || hasMp) {
       safeTry(() => {
         const evProps = {};
@@ -6456,33 +6470,25 @@
           }
         }
         if (cleanEventUrl) evProps.page_location = cleanEventUrl;
-        if (hasGtag) {
-          gtagFn(
-            'event',
-            eventName,
-            useBeacon ? { ...evProps, transport_type: 'beacon' } : evProps
-          );
-        }
-        if (hasMp) _runMp((m) => m.track(eventName, evProps));
+        if (useBeacon) evProps.transport_type = 'beacon';
+        if (hasGtag) gtagFn('event', eventName, evProps);
+        if (hasMp) _mp(eventName, evProps);
       });
     }
 
     if (canDispatchAnalytics()) enqueueAnalyticsEvent(payload, useBeacon, isEnd || useBeacon);
   }
 
-  const _runMp = (fn) =>
-    runtimeState._mixpanel
-      ? fn(runtimeState._mixpanel)
-      : runtimeState._loadMixpanel?.().then(
-          (mod) => mod?.mixpanelBridge && fn((runtimeState._mixpanel = mod.mixpanelBridge)),
+  const _mp = (a, b) =>
+    runtimeState._mp
+      ? runtimeState._mp(a, b)
+      : runtimeState._lmp?.().then(
+          (m) => (runtimeState._mp = m.mp)(a, b),
           () => {}
         );
 
-  function syncMixpanelConsent(status) {
-    if (status === 'granted' ? canDispatchAnalytics(1) : runtimeState._mixpanel) {
-      _runMp((m) => m.syncConsent(status));
-    }
-  }
+  const syncMixpanelConsent = (s) =>
+    (s === 'granted' ? canDispatchAnalytics(1) : runtimeState._mp) && _mp(s);
 
   // ── Language Switcher ────────────────────────────────────
   function initLanguageSwitcher(containerId = 'lang-switcher') {
@@ -10132,6 +10138,7 @@
     teammates: { maxScore: 10 },
     more_or_less: { maxScore: 10 },
     footy_grid: { maxScore: 9 },
+    career_flight: { maxScore: 5 },
   };
 
   const DAILY_LEADERBOARD_GAME_MAX_SCORES = {
@@ -10148,6 +10155,7 @@
     teammates: 10,
     more_or_less: 10,
     footy_grid: 9,
+    career_flight: 5,
   };
 
   const DAILY_LEADERBOARD_CLIENT_CACHE_TTL_MS = 60000;
@@ -20198,7 +20206,7 @@
   // Concatenated after all synchronous modules in FOOTY_SHELL_JS_MODULES by scripts/build_runtime.js.
 
   function initFootyShellRuntime(global) {
-    runtimeState._mixpanel = mixpanelBridge;
+    runtimeState._mp = mixpanelBridge;
     bootstrapFootyRuntime(
       global,
       {
