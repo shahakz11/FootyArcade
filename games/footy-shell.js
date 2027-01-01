@@ -10377,7 +10377,11 @@
 
   function buildPrivateLeagueShareText(snapshot, league, opts = {}) {
     const lang = _getLang(opts.lang);
-    const period = _normalizeLeaderboardPeriod(opts.period || snapshot?.period, 'daily');
+    const isH2H = opts.isH2H === true || opts.period === 'h2h';
+    const period =
+      opts.period === 'h2h'
+        ? 'weekly'
+        : _normalizeLeaderboardPeriod(opts.period || snapshot?.period, 'daily');
     const isAllTime = period === 'all_time';
     const isWeekly = period === 'weekly';
     const maxGames = isAllTime ? null : snapshot?.maxGames || (isWeekly ? 84 : 12);
@@ -10388,6 +10392,47 @@
       code ||
       pickLocale({ en: 'Private League', es: 'Liga Privada', pt: 'Liga Privada' }, lang);
     const utmSource = opts.utmSource || 'copy';
+    const rivals = Array.isArray(snapshot?.headToHead) ? snapshot.headToHead : [];
+
+    if (isH2H && rivals.length > 0) {
+      const url = opts.url || buildPrivateLeagueInviteUrl(code, lang, utmSource, 'h2h');
+      const totalW = rivals.reduce((s, r) => s + (Number(r.wins) || 0), 0);
+      const totalD = rivals.reduce((s, r) => s + (Number(r.draws) || 0), 0);
+      const totalL = rivals.reduce((s, r) => s + (Number(r.losses) || 0), 0);
+      const totalShared = rivals.reduce((s, r) => s + (Number(r.sharedGames) || 0), 0);
+      const periodLabel = pickLocale(
+        { en: 'Head-to-Head', es: 'Cara a cara', pt: 'Confronto direto' },
+        lang
+      );
+      const headline = `🏆 Playmaker · ${leagueName} (${periodLabel})`;
+      const statsLine = pickLocale(
+        {
+          en: `7-Day Rivalry Record: ${totalW}W - ${totalD}D - ${totalL}L across ${totalShared} shared puzzles`,
+          es: `Historial de 7 días: ${totalW}V - ${totalD}E - ${totalL}D en ${totalShared} retos compartidos`,
+          pt: `Histórico de 7 dias: ${totalW}V - ${totalD}E - ${totalL}D em ${totalShared} jogos em comum`,
+        },
+        lang
+      );
+      const ctaLine = code
+        ? pickLocale(
+            {
+              en: `Join with code ${code} — think you can beat my rivalry record?`,
+              es: `Únete con el código ${code} — ¿puedes superar mi historial cara a cara?`,
+              pt: `Entre com o código ${code} — consegue superar meu histórico no confronto direto?`,
+            },
+            lang
+          )
+        : pickLocale(
+            {
+              en: 'Think you can beat my Head-to-Head record?',
+              es: '¿Puedes superar mi historial cara a cara?',
+              pt: 'Consegue superar meu histórico no confronto direto?',
+            },
+            lang
+          );
+      return `${headline}\n${statsLine}\n${ctaLine}\n🔗 ${url}`;
+    }
+
     const url = opts.url || buildPrivateLeagueInviteUrl(code, lang, utmSource, period);
 
     if (!me) {
@@ -10453,10 +10498,13 @@
   }
 
   function _resolveShareContext(opts = {}) {
-    const period = _normalizeLeaderboardPeriod(
-      opts.period || opts.snapshot?.period,
-      _dataPeriodFor(_state.period)
-    );
+    const period =
+      opts.period === 'h2h'
+        ? 'weekly'
+        : _normalizeLeaderboardPeriod(
+            opts.period || opts.snapshot?.period,
+            _dataPeriodFor(_state.period)
+          );
 
     let scope;
     if (opts.scope !== undefined && opts.scope !== null && opts.scope !== '') {
@@ -10474,6 +10522,17 @@
 
     const isPrivate = scope !== 'global';
     const snapshot = opts.snapshot || _state.snapshots[_scopeKey(scope, period)] || null;
+    const isH2H = Boolean(
+      isPrivate &&
+      (opts.isH2H === true ||
+        opts.period === 'h2h' ||
+        (!opts.period && !opts.snapshot && _state.period === 'h2h') ||
+        (!opts.period &&
+          opts.isH2H !== false &&
+          _state.period === 'h2h' &&
+          snapshot?.period === 'weekly'))
+    );
+    const activePeriod = isH2H ? 'h2h' : period;
     let league = null;
     if (isPrivate) {
       const activeInfo = _getActiveLeagueInfo(scope);
@@ -10494,13 +10553,13 @@
       };
     }
 
-    return { period, scope, isPrivate, snapshot, league };
+    return { period, activePeriod, isH2H, scope, isPrivate, snapshot, league };
   }
 
   function _buildShareAnalyticsMeta(ctx, channel, shareSurface) {
     const scopeTag = ctx.isPrivate ? 'private' : 'global';
     const detailsParts = [
-      `period: ${ctx.period}`,
+      `period: ${ctx.activePeriod || ctx.period}`,
       `scope: ${scopeTag}`,
       `share_channel: ${channel}`,
       `share_surface: ${shareSurface}`,
@@ -10561,22 +10620,27 @@
   async function shareGlobalLeaderboardRankText(opts = {}) {
     const lang = _getLang(opts.lang);
     const ctx = _resolveShareContext(opts);
-    const { period, isPrivate, snapshot, league } = ctx;
+    const { period, isH2H, isPrivate, snapshot, league } = ctx;
+    const hasH2H = Boolean(
+      isH2H && Array.isArray(snapshot?.headToHead) && snapshot.headToHead.length > 0
+    );
+    const sharePeriod = hasH2H ? 'h2h' : period;
     const shareSurface = opts.shareSurface || 'lb_card';
     const webShareUrl =
       opts.url ||
       (isPrivate
-        ? buildPrivateLeagueInviteUrl(league.code, lang, 'web_share', period)
+        ? buildPrivateLeagueInviteUrl(league.code, lang, 'web_share', sharePeriod)
         : buildGlobalLeaderboardUrl(lang, 'web_share', period));
     const clipboardUrl =
       opts.url ||
       (isPrivate
-        ? buildPrivateLeagueInviteUrl(league.code, lang, 'copy', period)
+        ? buildPrivateLeagueInviteUrl(league.code, lang, 'copy', sharePeriod)
         : buildGlobalLeaderboardUrl(lang, 'copy', period));
     const webShareText = isPrivate
       ? buildPrivateLeagueShareText(snapshot, league, {
           lang,
-          period,
+          period: sharePeriod,
+          isH2H: hasH2H,
           url: webShareUrl,
           utmSource: 'web_share',
         })
@@ -10589,7 +10653,8 @@
     const clipboardText = isPrivate
       ? buildPrivateLeagueShareText(snapshot, league, {
           lang,
-          period,
+          period: sharePeriod,
+          isH2H: hasH2H,
           url: clipboardUrl,
           utmSource: 'copy',
         })
@@ -10625,7 +10690,7 @@
     if (res.method === 'cancelled') {
       trackEvent('daily_leaderboard_shared', {
         locale: lang,
-        value: period,
+        value: sharePeriod,
         share_channel: 'text',
         share_surface: shareSurface,
         method: 'native_share_cancelled',
@@ -10663,7 +10728,7 @@
 
     trackEvent('daily_leaderboard_shared', {
       locale: lang,
-      value: period,
+      value: sharePeriod,
       share_channel: 'text',
       share_surface: shareSurface,
       method,
@@ -10738,15 +10803,25 @@
   function shareGlobalLeaderboardRankWhatsApp(opts = {}) {
     const lang = _getLang(opts.lang);
     const ctx = _resolveShareContext(opts);
-    const { period, isPrivate, snapshot, league } = ctx;
+    const { period, isH2H, isPrivate, snapshot, league } = ctx;
+    const hasH2H = Boolean(
+      isH2H && Array.isArray(snapshot?.headToHead) && snapshot.headToHead.length > 0
+    );
+    const sharePeriod = hasH2H ? 'h2h' : period;
     const shareSurface = opts.shareSurface || 'lb_card';
     const url =
       opts.url ||
       (isPrivate
-        ? buildPrivateLeagueInviteUrl(league.code, lang, 'whatsapp', period)
+        ? buildPrivateLeagueInviteUrl(league.code, lang, 'whatsapp', sharePeriod)
         : buildGlobalLeaderboardUrl(lang, 'whatsapp', period));
     const text = isPrivate
-      ? buildPrivateLeagueShareText(snapshot, league, { lang, period, url, utmSource: 'whatsapp' })
+      ? buildPrivateLeagueShareText(snapshot, league, {
+          lang,
+          period: sharePeriod,
+          isH2H: hasH2H,
+          url,
+          utmSource: 'whatsapp',
+        })
       : buildGlobalLeaderboardShareText(snapshot, {
           lang,
           period,
@@ -10759,7 +10834,7 @@
     return _dispatchLeaderboardWhatsAppShare({
       eventName: 'daily_leaderboard_shared',
       lang,
-      period,
+      period: sharePeriod,
       isPrivate,
       shareSurface,
       url,
@@ -11013,22 +11088,66 @@
 
   function _renderShareControlsHtml(snapshot, lang, surface, opts = {}) {
     const showInvite = opts.includeInvite !== false;
-    const shareRankLabel = _t('lb_share_rank', 'Share My Rank', 'Compartir Puesto', null, lang);
-    const waAria = _t(
-      'lb_share_wa_aria',
-      'WhatsApp: Share your rank',
-      'WhatsApp: Compartir tu puesto',
-      null,
-      lang
+    const isH2H = Boolean(
+      opts.isH2H ?? (_state.scope && _state.scope !== 'global' && _state.period === 'h2h')
     );
-    const pngLabel = _t('lb_share_png', 'PNG Card', 'Tarjeta PNG', null, lang);
-    const pngDesc = _t(
-      'lb_share_png_aria',
-      'Download or share 1080x1080 rank image',
-      'Descargar o compartir imagen 1080x1080 de tu puesto',
-      null,
-      lang
+    const hasH2H = Boolean(
+      isH2H && Array.isArray(snapshot?.headToHead) && snapshot.headToHead.length > 0
     );
+    const shareRankLabel = hasH2H
+      ? pickLocale(
+          {
+            en: 'Share H2H Record',
+            es: 'Compartir Cara a Cara',
+            pt: 'Compartilhar Confronto',
+          },
+          lang
+        )
+      : _t(
+          'lb_share_rank',
+          'Share My Rank',
+          'Compartir Puesto',
+          null,
+          lang,
+          'Compartilhar Posição'
+        );
+    const waAria = hasH2H
+      ? pickLocale(
+          {
+            en: 'WhatsApp: Share your Head-to-Head record',
+            es: 'WhatsApp: Compartir tu historial cara a cara',
+            pt: 'WhatsApp: Compartilhar seu confronto direto',
+          },
+          lang
+        )
+      : _t(
+          'lb_share_wa_aria',
+          'WhatsApp: Share your rank',
+          'WhatsApp: Compartir tu puesto',
+          null,
+          lang,
+          'WhatsApp: Compartilhar sua posição'
+        );
+    const pngLabel = isH2H
+      ? pickLocale({ en: 'Weekly PNG', es: 'PNG Semanal', pt: 'PNG Semanal' }, lang)
+      : _t('lb_share_png', 'PNG Card', 'Tarjeta PNG', null, lang, 'Cartão PNG');
+    const pngDesc = isH2H
+      ? pickLocale(
+          {
+            en: 'Download or share 1080x1080 weekly standings image',
+            es: 'Descargar o compartir imagen 1080x1080 de tu puesto semanal',
+            pt: 'Baixar ou compartilhar imagem 1080x1080 da sua posição semanal',
+          },
+          lang
+        )
+      : _t(
+          'lb_share_png_aria',
+          'Download or share 1080x1080 rank image',
+          'Descargar o compartir imagen 1080x1080 de tu puesto',
+          null,
+          lang,
+          'Baixar ou compartilhar imagem 1080x1080 da sua posição'
+        );
     const pngDescId = `fa-lb-png-desc-${escapeStatsHtml(surface)}`;
     const inviteLabel = _t('lb_invite_friends', 'Invite Friends', 'Invitar Amigos', null, lang);
 
@@ -11257,7 +11376,7 @@
         .toLowerCase()
         .replace(/[^a-z0-9_-]/g, '') || 'invite';
     const campaign =
-      period === 'daily' || period === 'weekly' || period === 'all_time'
+      period === 'daily' || period === 'weekly' || period === 'all_time' || period === 'h2h'
         ? `private_league_${period}`
         : 'private_league_invite';
     return `${origin}${basePath}?league=${encodeURIComponent(norm)}&utm_source=${encodeURIComponent(safeSource)}&utm_medium=social_share&utm_campaign=${encodeURIComponent(campaign)}`;
@@ -12143,6 +12262,37 @@
     return gid.replace(/_/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase());
   }
 
+  function _formatH2HSubtitle(snapshot, lang) {
+    const memberCount = snapshot?.league?.memberCount ?? snapshot?.totalPlayers;
+    if (typeof memberCount === 'number' && Number.isFinite(memberCount)) {
+      return _t(
+        'lb_subtitle_h2h',
+        'Private League · {count} members · Rolling 7-day rivalries',
+        'Liga privada · {count} miembros · Rivalidades de 7 días',
+        { count: _fmtNum(memberCount, lang) },
+        lang,
+        'Liga privada · {count} membros · Rivalidades de 7 dias'
+      );
+    }
+    const badge = _t(
+      'lb_private_badge',
+      'Private League',
+      'Liga Privada',
+      null,
+      lang,
+      'Liga Privada'
+    );
+    const h2hDesc = pickLocale(
+      {
+        en: 'Rolling 7-day rivalries',
+        es: 'Rivalidades de 7 días',
+        pt: 'Rivalidades de 7 dias',
+      },
+      lang
+    );
+    return `${badge} · ${h2hDesc}`;
+  }
+
   function _focusH2HToggleButton(container, rival) {
     if (!container || !rival || typeof container.querySelectorAll !== 'function') return;
     const buttons = container.querySelectorAll('button[data-lb-h2h-toggle]');
@@ -12165,10 +12315,11 @@
 
     const summaryText = _t(
       'lb_h2h_summary',
-      'Your 7-Day Rivalry Record: {wins}W - {draws}D - {losses}L across {shared} shared puzzles',
-      'Tu historial de 7 días: {wins}V - {draws}E - {losses}D en {shared} retos compartidos',
-      { wins: totalW, draws: totalD, losses: totalL, shared: totalShared },
-      lang
+      'Your 7-Day Rivalry Record: {w}W - {d}D - {l}L across {games} shared puzzles',
+      'Tu historial en 7 días: {w}V - {d}E - {l}D en {games} retos compartidos',
+      { w: totalW, d: totalD, l: totalL, games: totalShared },
+      lang,
+      'Seu histórico de 7 dias: {w}V - {d}E - {l}D em {games} jogos em comum'
     );
 
     const colRival = _t('lb_h2h_col_rival', 'RIVAL', 'RIVAL', null, lang);
@@ -12230,10 +12381,11 @@
                     : 'fa-lb-h2h-outcome--draw';
               const vsText = _t(
                 'lb_h2h_you_vs',
-                'You {myPts} vs {rivalPts}',
-                'Tú {myPts} vs {rivalPts}',
-                { myPts: g.myPoints, rivalPts: g.rivalPoints },
-                lang
+                'You {my} vs {rival}',
+                'Tú {my} vs {rival}',
+                { my: g.myPoints, rival: g.rivalPoints },
+                lang,
+                'Você {my} x {rival}'
               );
               const dateSuffix = g.utcDate ? ` (${g.utcDate.slice(5)})` : '';
               return (
@@ -12345,15 +12497,10 @@
       }
     }
     if (subtitleEl) {
-      const baseSub = isH2H
-        ? _t(
-            'lb_subtitle_h2h',
-            'Rolling 7-day rivalries',
-            'Rivalidades de los últimos 7 días',
-            null,
-            lang
-          )
-        : isAllTime
+      if (isH2H) {
+        subtitleEl.textContent = _formatH2HSubtitle(snapshot, lang);
+      } else {
+        const baseSub = isAllTime
           ? _t(
               'lb_subtitle_all_time',
               'Cumulative normalized score across all daily games',
@@ -12377,21 +12524,22 @@
                 null,
                 lang
               );
-      if (isPrivate) {
-        const memberCount = snapshot?.league?.memberCount ?? snapshot?.totalPlayers;
-        const prefix =
-          typeof memberCount === 'number'
-            ? _t(
-                'lb_private_meta',
-                'Private League · {count} members',
-                'Liga Privada · {count} miembros',
-                { count: _fmtNum(memberCount, lang) },
-                lang
-              )
-            : _t('lb_private_badge', 'Private League', 'Liga Privada', null, lang);
-        subtitleEl.textContent = `${prefix} · ${baseSub}`;
-      } else {
-        subtitleEl.textContent = baseSub;
+        if (isPrivate) {
+          const memberCount = snapshot?.league?.memberCount ?? snapshot?.totalPlayers;
+          const prefix =
+            typeof memberCount === 'number'
+              ? _t(
+                  'lb_private_meta',
+                  'Private League · {count} members',
+                  'Liga Privada · {count} miembros',
+                  { count: _fmtNum(memberCount, lang) },
+                  lang
+                )
+              : _t('lb_private_badge', 'Private League', 'Liga Privada', null, lang);
+          subtitleEl.textContent = `${prefix} · ${baseSub}`;
+        } else {
+          subtitleEl.textContent = baseSub;
+        }
       }
     }
     if (tabDaily && tabWeekly) {
@@ -13995,39 +14143,33 @@
           null,
           lang
         );
+      } else if (isH2H) {
+        subtitle.textContent = _formatH2HSubtitle(snapshot, lang);
       } else {
-        const baseSub = isH2H
+        const baseSub = isAllTime
           ? _t(
-              'lb_subtitle_h2h',
-              'Rolling 7-day rivalries',
-              'Rivalidades de los últimos 7 días',
+              'lb_subtitle_all_time',
+              'Cumulative normalized score across all daily games',
+              'Puntuación normalizada acumulada de todos los tiempos',
               null,
-              lang
+              lang,
+              'Pontuação normalizada acumulada de todos os tempos'
             )
-          : isAllTime
+          : isWeekly
             ? _t(
-                'lb_subtitle_all_time',
-                'Cumulative normalized score across all daily games',
-                'Puntuación normalizada acumulada de todos los tiempos',
+                'lb_subtitle_weekly',
+                'Rolling 7-day normalized score across all daily games',
+                'Puntuación normalizada acumulada de los últimos 7 días',
                 null,
-                lang,
-                'Pontuação normalizada acumulada de todos os tempos'
+                lang
               )
-            : isWeekly
-              ? _t(
-                  'lb_subtitle_weekly',
-                  'Rolling 7-day normalized score across all daily games',
-                  'Puntuación normalizada acumulada de los últimos 7 días',
-                  null,
-                  lang
-                )
-              : _t(
-                  'lb_subtitle_daily',
-                  'Combined normalized score across all 12 daily games (1,200 pts max)',
-                  'Puntuación normalizada combinada en los 12 juegos diarios (máx. 1.200 pts)',
-                  null,
-                  lang
-                );
+            : _t(
+                'lb_subtitle_daily',
+                'Combined normalized score across all 12 daily games (1,200 pts max)',
+                'Puntuación normalizada combinada en los 12 juegos diarios (máx. 1.200 pts)',
+                null,
+                lang
+              );
         if (isPrivate) {
           const memberCount = snapshot?.league?.memberCount ?? snapshot?.totalPlayers;
           const prefix =

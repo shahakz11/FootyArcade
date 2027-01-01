@@ -28,7 +28,7 @@
     "feedback-VTA5CNTN.js",
     "gas-client-SAOPW2WM.js",
     "header-overflow-B354UAG3.js",
-    "leaderboard-4G4E3IEJ.js",
+    "leaderboard-DOMABX5J.js",
     "mixpanel-JBQO2QVE.js",
     "modal-USUWGTM6.js",
     "onboarding-M4RA2DTC.js",
@@ -43,8 +43,8 @@
     "var-Q7YQSWLJ.js"
   ],
   "bundles": {
-    "games/footy-ui.min.js": "9b5192c6196cc74c",
-    "games/footy-shell.min.js": "ab8d44729eabd47a",
+    "games/footy-ui.min.js": "9b9b8560a81beb3d",
+    "games/footy-shell.min.js": "ca597f5a3dc54bfc",
     "games/footy-ui.min.css": "f293e52d52ecf094",
     "games/footy-lobby-critical.min.css": "21ea28bfd31202fe",
     "games/footy-ui-deferred.min.css": "a526eccb96e4bad8",
@@ -82,5 +82,5 @@
     "games/engines/top_transfers.min.js": "4686d5e21c11f5aa",
     "games/engines/transfer_destination.min.js": "d61ccd3b5e9cc109"
   },
-  "runtimeFingerprint": "9de32e62c271eaa6"
+  "runtimeFingerprint": "8ab98429741c98c4"
 }
