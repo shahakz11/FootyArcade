@@ -9200,6 +9200,182 @@
 
   runtimeState._consentUi = consentUi;
 
+  // ── Module: src/footy-ui/js/mixpanel.js ──
+  // Lazy-loaded Mixpanel Analytics & Session Replay bridge (EU data residency)
+
+  const MP_TOKEN = '07822ab42facd43a603781563a60cd68';
+  const MP_API_HOST = 'https://api-eu.mixpanel.com';
+  const MP_CDN_URL = 'https://cdn.mxpnl.com/libs/mixpanel-2-latest.min.js';
+  const MP_QUEUE_MAX = 100;
+  const MP_STUB_METHODS = [
+    'track',
+    'identify',
+    'alias',
+    'register',
+    'register_once',
+    'unregister',
+    'opt_in_tracking',
+    'opt_out_tracking',
+    'has_opted_in_tracking',
+    'has_opted_out_tracking',
+    'clear_opt_in_out_tracking',
+    'start_session_recording',
+    'stop_session_recording',
+    'reset',
+  ];
+
+  let _mpInitialized = false;
+  let _mpScriptInjected = false;
+  let _mpOptedOut = false;
+  let _mpFailed = false;
+
+  function buildMixpanelConfig() {
+    return {
+      api_host: MP_API_HOST,
+      persistence: 'localStorage',
+      track_pageview: false,
+      record_sessions_percent: 100,
+      record_heatmap_data: true,
+      record_mask_text_selector: '[data-mp-mask], .mp-mask, #contact-form, #report-bug-form',
+      record_block_selector: '[data-mp-block], .mp-block',
+      record_collect_fonts: false,
+    };
+  }
+
+  function _mpWin() {
+    return typeof window < 'u' ? window : null;
+  }
+
+  function _mpDoc() {
+    return typeof document < 'u' ? document : null;
+  }
+
+  function _mpIsOffline() {
+    return typeof navigator < 'u' && navigator?.onLine === false;
+  }
+
+  function _mpEnsureStub(win) {
+    if (win.mixpanel) return win.mixpanel;
+    const stub = [];
+    stub._i = [];
+    stub.__SV = 1.2;
+    stub.people = [];
+    stub.toString = (short) => (short ? 'mixpanel' : 'mixpanel (stub)');
+    stub.init = (token, config, name) => {
+      stub._i.push([token, config, name]);
+    };
+    for (const method of MP_STUB_METHODS) {
+      stub[method] = (...args) => {
+        if (!_mpFailed && stub.length < MP_QUEUE_MAX) {
+          stub.push([method, ...args]);
+        }
+      };
+    }
+    win.mixpanel = stub;
+    return stub;
+  }
+
+  function _mpInjectScript(doc) {
+    if (_mpScriptInjected || _mpFailed || _mpIsOffline() || !doc?.createElement) return;
+    try {
+      const existing = doc.querySelector?.(`script[src="${MP_CDN_URL}"]`);
+      if (existing) {
+        _mpScriptInjected = true;
+        return;
+      }
+      const script = doc.createElement('script');
+      script.async = true;
+      script.src = MP_CDN_URL;
+      script.onerror = () => {
+        _mpFailed = true;
+      };
+      (doc.head || doc.body || doc.documentElement)?.appendChild?.(script);
+      _mpScriptInjected = true;
+    } catch (_) {
+      _mpFailed = true;
+    }
+  }
+
+  function _mpEnsureInitialized() {
+    const win = _mpWin();
+    if (!win || _mpFailed) return null;
+    const mp = _mpEnsureStub(win);
+    if (!_mpInitialized) {
+      _mpInitialized = true;
+      _mpOptedOut = false;
+      try {
+        mp.init?.(MP_TOKEN, buildMixpanelConfig());
+      } catch (_) {
+        _mpFailed = true;
+        return null;
+      }
+    }
+    _mpInjectScript(_mpDoc());
+    return mp;
+  }
+
+  function syncMixpanelConsentImpl(status) {
+    const win = _mpWin();
+    if (!win) return;
+    if (status === 'granted') {
+      const wasInit = _mpInitialized;
+      const mp = _mpEnsureInitialized();
+      if (!mp) return;
+      if (wasInit && _mpOptedOut) {
+        _mpOptedOut = false;
+        try {
+          if (Array.isArray(mp) && Array.isArray(mp._i) && mp._i[0]?.[1]) {
+            mp._i[0][1].opt_out_tracking_by_default = false;
+            mp._i[0][1].record_sessions_percent = 100;
+          }
+          mp.opt_in_tracking?.();
+          mp.start_session_recording?.();
+        } catch (_) {}
+      }
+      return;
+    }
+
+    // Consent revoked / denied: never initialize if not already initialized
+    if (!_mpInitialized && !win.mixpanel) return;
+    _mpOptedOut = true;
+    const mp = win.mixpanel;
+    if (!mp) return;
+    try {
+      if (Array.isArray(mp)) {
+        mp.length = 0;
+        if (Array.isArray(mp._i) && mp._i[0]?.[1]) {
+          mp._i[0][1].opt_out_tracking_by_default = true;
+          mp._i[0][1].record_sessions_percent = 0;
+        }
+      }
+      mp.stop_session_recording?.();
+      mp.opt_out_tracking?.();
+      mp.reset?.();
+    } catch (_) {}
+  }
+
+  function trackMixpanelEventImpl(eventName, props) {
+    if (!eventName || _mpOptedOut || _mpFailed) return;
+    const win = _mpWin();
+    if (!win || win.FootyConsent?.getConsent?.() !== 'granted') return;
+    const mp = _mpEnsureInitialized();
+    if (!mp || typeof mp.track !== 'function') return;
+    try {
+      const clean = {};
+      if (props && typeof props === 'object') {
+        for (const [k, v] of Object.entries(props)) {
+          if (v !== undefined && k !== 'transport_type') clean[k] = v;
+        }
+      }
+      mp.track(eventName, clean);
+    } catch (_) {}
+  }
+
+  function mixpanelBridge(a, b) {
+    return b === undefined ? syncMixpanelConsentImpl(a) : trackMixpanelEventImpl(a, b);
+  }
+  const mp = mixpanelBridge;
+
   // ── Module: src/footy-ui/js/consent.js ──
   // GDPR Cookie Consent & Google Consent Mode v2
 
@@ -9216,6 +9392,7 @@
         analytics_storage: status,
       });
     }
+    syncMixpanelConsent(status);
   }
 
   const FootyConsent = {
@@ -10356,13 +10533,15 @@
       (isEnd && runtimeState.forceGameEndBeacon)
     );
 
-    // Bridge to Google Analytics 4 (gtag)
-    // Skip manual page_view forwarding because gtag("config", "G-8BC1041NX3")
+    // Bridge to Google Analytics 4 (gtag) & Mixpanel
+    // Skip manual GA4 page_view forwarding because gtag("config", "G-8BC1041NX3")
     // already emits an automatic GA4 page_view on every public page load.
     const gtagFn = W()?.gtag;
-    if (!isPageView && isAnalyticsFn(gtagFn)) {
+    const hasGtag = !isPageView && isAnalyticsFn(gtagFn);
+    const hasMp = runtimeState._mp || runtimeState._lmp;
+    if (hasGtag || hasMp) {
       safeTry(() => {
-        const gtagParams = {};
+        const evProps = {};
         for (const [keys, mode] of [
           [
             csv(
@@ -10375,17 +10554,29 @@
         ]) {
           for (const pk of keys) {
             const v = payload[pk];
-            if (!mode || (mode > 1 ? v : v !== undefined)) gtagParams[toSnake(pk)] = v;
+            if (!mode || (mode > 1 ? v : v !== undefined)) evProps[toSnake(pk)] = v;
           }
         }
-        if (cleanEventUrl) gtagParams.page_location = cleanEventUrl;
-        if (useBeacon) gtagParams.transport_type = 'beacon';
-        gtagFn('event', eventName, gtagParams);
+        if (cleanEventUrl) evProps.page_location = cleanEventUrl;
+        if (useBeacon) evProps.transport_type = 'beacon';
+        if (hasGtag) gtagFn('event', eventName, evProps);
+        if (hasMp) _mp(eventName, evProps);
       });
     }
 
     if (canDispatchAnalytics()) enqueueAnalyticsEvent(payload, useBeacon, isEnd || useBeacon);
   }
+
+  const _mp = (a, b) =>
+    runtimeState._mp
+      ? runtimeState._mp(a, b)
+      : runtimeState._lmp?.().then(
+          (m) => (runtimeState._mp = m.mp)(a, b),
+          () => {}
+        );
+
+  const syncMixpanelConsent = (s) =>
+    (s === 'granted' ? canDispatchAnalytics(1) : runtimeState._mp) && _mp(s);
 
   // ── Language Switcher ────────────────────────────────────
   function initLanguageSwitcher(containerId = 'lang-switcher') {
@@ -40525,6 +40716,7 @@
     };
 
     runtimeState._gas = { fetchGasJson, pruneOverrideCache, syncPuzzleOverridesImpl };
+    runtimeState._mp = mixpanelBridge;
 
     bootstrapFootyRuntime(
       global,

@@ -2,6 +2,7 @@
 // Concatenated after all synchronous modules in FOOTY_SHELL_JS_MODULES by scripts/build_runtime.js.
 
 import { trackEvent } from './analytics.js';
+import { mixpanelBridge } from './mixpanel.js';
 import { runtimeState } from './state.js';
 import { trackOutreachReferralLanding } from './outreach-referral.js';
 import {
@@ -90,6 +91,7 @@ import {
 import { bootstrapFootyRuntime } from './runtime-bootstrap.js';
 
 function initFootyShellRuntime(global) {
+  runtimeState._mp = mixpanelBridge;
   bootstrapFootyRuntime(
     global,
     {
