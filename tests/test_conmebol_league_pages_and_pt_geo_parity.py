@@ -6,6 +6,8 @@ import html as html_lib
 import json
 import os
 import re
+import shutil
+import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -239,11 +241,38 @@ class TestConmebolLeaguePagesAndPtGeoParity(unittest.TestCase):
             "pt/index.html HTML FAQ questions must match FAQPage JSON-LD 1:1",
         )
 
-        # Deterministic idempotency: running generate_all_geo_surfaces produces zero diff on pt/index.html
+        # Deterministic idempotency: running sync_homepage on a copy with the committed
+        # dateModified produces zero diff on pt/index.html without mutating REPO_ROOT or
+        # drifting across UTC midnight rollovers.
+        existing_date_modified = next(
+            (n["dateModified"] for n in nodes if isinstance(n.get("dateModified"), str)),
+            None,
+        )
+        self.assertIsNotNone(
+            existing_date_modified, "Missing dateModified in pt/index.html JSON-LD"
+        )
         games = build_geo_surfaces.load_games_registry(os.path.join(str(REPO_ROOT), "games.json"))
-        build_geo_surfaces.generate_all_geo_surfaces(games, str(REPO_ROOT))
-        after = pt_home.read_text(encoding="utf-8")
-        self.assertEqual(content, after, "pt/index.html must have zero diff on a second GEO build")
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_pt_home = Path(tmp_dir) / "index.html"
+            shutil.copy2(pt_home, tmp_pt_home)
+            build_geo_surfaces.sync_homepage(
+                games, str(tmp_pt_home), lang="pt", build_date=existing_date_modified
+            )
+            first_pass = tmp_pt_home.read_text(encoding="utf-8")
+            self.assertEqual(
+                content,
+                first_pass,
+                "pt/index.html must have zero diff on a GEO build for its committed dateModified",
+            )
+            build_geo_surfaces.sync_homepage(
+                games, str(tmp_pt_home), lang="pt", build_date=existing_date_modified
+            )
+            second_pass = tmp_pt_home.read_text(encoding="utf-8")
+            self.assertEqual(
+                first_pass,
+                second_pass,
+                "pt/index.html must have zero diff on a second GEO build",
+            )
 
 
 if __name__ == "__main__":
