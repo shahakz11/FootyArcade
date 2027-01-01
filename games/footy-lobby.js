@@ -586,7 +586,7 @@
     'settings-2NRAIDIO.js',
     'share-3CEJE3Y5.js',
     'shell-i18n-MCOE4RMS.js',
-    'stats-T5KBE2RL.js',
+    'stats-SYLFPI4F.js',
     'var-O5O5L5TB.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
