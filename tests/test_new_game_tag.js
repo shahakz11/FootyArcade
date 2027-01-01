@@ -469,11 +469,11 @@ it('3. In-game suggestions boost new game to position 0 and render tag', () => {
     expectedOtherCount,
     `Should display all other ${expectedOtherCount} live games`
   );
-  // First card must be the newest active game (more_or_less)
+  // First card must be the newest active game (footy_grid)
   assert.strictEqual(
     cards[0].getAttribute('data-game-id'),
-    'more_or_less',
-    'New game more_or_less must be boosted to first position'
+    'footy_grid',
+    'New game footy_grid must be boosted to first position'
   );
   assert.strictEqual(
     cards[0].getAttribute('data-is-new'),

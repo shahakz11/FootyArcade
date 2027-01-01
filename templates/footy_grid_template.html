@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Footy Grid — Daily 3x3 Football Trivia Grid | Playmaker</title>
+    <meta name="description" content="Solve today's 3x3 football grid in 9 guesses using unique players for the lowest rarity score — or battle a friend in Pass &amp; Play Tiki-Taka-Toe."/>
+    <meta name="keywords" content="footy grid, football grid, 3x3 football trivia, tiki taka toe, immaculate footy, daily football puzzle, playmaker"/>
+    <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1"/>
+    <meta name="theme-color" content="#f8fafc"/>
+    <link rel="canonical" href="https://playmaker.best/games/footy_grid.html"/>
+    <link rel="alternate" hreflang="en" href="https://playmaker.best/games/footy_grid.html"/>
+    <link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/footy_grid.html"/>
+    <link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/games/footy_grid.html"/>
+    <link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/footy_grid.html"/>
+
+    <!-- PWA Web Manifest & Favicons -->
+    <link rel="manifest" href="../manifest.json"/>
+    <link rel="shortcut icon" href="../favicon.ico"/>
+    <link rel="icon" type="image/x-icon" href="../favicon.ico"/>
+    <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png"/>
+    <link rel="icon" type="image/png" sizes="192x192" href="../assets/favicon-192.png"/>
+    <link rel="icon" type="image/png" sizes="512x512" href="../assets/favicon.png"/>
+    <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png"/>
+
+    <!-- Social Share Preview (OpenGraph / Twitter) -->
+    <meta property="og:title" content="Footy Grid — Daily 3x3 Football Trivia Grid | Playmaker"/>
+    <meta property="og:description" content="Solve today's 3x3 football grid in 9 guesses using unique players for the lowest rarity score — or battle a friend in Pass &amp; Play Tiki-Taka-Toe."/>
+    <meta property="og:image" content="https://playmaker.best/assets/social_share.png"/>
+    <meta property="og:image:secure_url" content="https://playmaker.best/assets/social_share.png"/>
+    <meta property="og:image:type" content="image/png"/>
+    <meta property="og:image:width" content="1200"/>
+    <meta property="og:image:height" content="630"/>
+    <meta property="og:image:alt" content="Playmaker — Footy Grid 3x3 Football Trivia"/>
+    <meta property="og:url" content="https://playmaker.best/games/footy_grid.html"/>
+    <meta property="og:type" content="website"/>
+    <meta property="og:locale" content="en_US"/>
+    <meta property="og:locale:alternate" content="es_ES"/>
+    <meta property="og:locale:alternate" content="pt_BR"/>
+    <meta name="twitter:card" content="summary_large_image"/>
+    <meta name="twitter:site" content="@best.playmaker"/>
+    <meta name="twitter:title" content="Footy Grid — Daily 3x3 Football Trivia Grid | Playmaker"/>
+    <meta name="twitter:description" content="Solve today's 3x3 football grid in 9 guesses using unique players for the lowest rarity score — or battle a friend in Pass &amp; Play Tiki-Taka-Toe."/>
+    <meta name="twitter:image" content="https://playmaker.best/assets/social_share.png"/>
+
+    <!-- Google tag (gtag.js) with Google Consent Mode v2 -->
+    <script data-footy-consent-init></script>
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
+
+    <!-- Editorial Sports Fonts -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700-italic.woff2?v=224"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700.woff2?v=224"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-400.woff2?v=224"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-700.woff2?v=224"/>
+
+    <!-- Shared Playmaker styles -->
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=224"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=224"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-CHLZ2FQA.js"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-SRAFB4TY.js"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-U6AD5NWL.js"/>
+    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=224" media="print" onload="this.media='all'"/>
+    <noscript>
+        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=224"/>
+    </noscript>
+    <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=224" media="print" onload="this.media='all'"/>
+    <noscript>
+        <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=224"/>
+    </noscript>
+    <script data-footy-route-prefetch></script>
+
+    <style>:root{--fa-accent-rgb:5,150,105;--fa-accent-glow:rgba(5,150,105,0.22)}.fg-matrix{display:grid;grid-template-columns:minmax(70px,0.85fr) repeat(3,minmax(0,1fr));gap:0.375rem;width:100%}@media (min-width:640px){.fg-matrix{grid-template-columns:minmax(112px,0.9fr) repeat(3,minmax(0,1fr));gap:0.625rem}}.fg-axis-header{background:#f1f5f9;border:1px solid #cbd5e1;border-radius:0.75rem;padding:0.35rem 0.2rem;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:54px;color:#0f172a;overflow:hidden;word-break:normal;overflow-wrap:break-word;hyphens:auto}:root[data-theme='dark'] .fg-axis-header{background:#1e293b;border-color:#334155;color:#f8fafc}.fg-axis-type{font-size:9px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#475569;line-height:1.1}:root[data-theme='dark'] .fg-axis-type{color:#94a3b8}.fg-axis-label{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:0.76rem;line-height:1.1;letter-spacing:0.01em;text-transform:uppercase;margin-top:2px}@media (min-width:640px){.fg-axis-header{min-height:66px;padding:0.5rem 0.5rem}.fg-axis-label{font-size:1.05rem}}.fg-corner{display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:0.75rem;background:#ffffff;border:1px solid #e2e8f0;padding:0.25rem;text-align:center}:root[data-theme='dark'] .fg-corner{background:#0f172a;border-color:#334155}.fg-cell{position:relative;min-height:76px;width:100%;border-radius:0.75rem;background:#ffffff;border:2px solid #cbd5e1;padding:0.375rem 0.25rem;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer;transition:border-color 0.16s ease,box-shadow 0.16s ease,transform 0.14s ease,background-color 0.16s ease;color:#0f172a;overflow:hidden}@media (min-width:640px){.fg-cell{min-height:102px;padding:0.5rem 0.5rem;border-radius:0.875rem}}:root[data-theme='dark'] .fg-cell{background:#0f172a;border-color:#334155;color:#f8fafc}.fg-cell:hover:not(:disabled){border-color:#059669;background:#f0fdf4}:root[data-theme='dark'] .fg-cell:hover:not(:disabled){background:rgba(5,150,105,0.12)}.fg-cell.fg-cell-active{border-color:#059669;box-shadow:0 0 0 3px rgba(5,150,105,0.25);background:#ecfdf5}:root[data-theme='dark'] .fg-cell.fg-cell-active{background:rgba(5,150,105,0.18)}.fg-cell.fg-cell-solved{border-color:#059669;background:#ecfdf5;cursor:default;animation:fgCellReveal 0.35s cubic-bezier(0.22,1,0.36,1)}:root[data-theme='dark'] .fg-cell.fg-cell-solved{background:rgba(5,150,105,0.22)}.fg-cell.fg-cell-elite{border-color:#f59e0b;background:#fffbeb;box-shadow:0 0 0 2px rgba(245,158,11,0.22)}:root[data-theme='dark'] .fg-cell.fg-cell-elite{background:rgba(245,158,11,0.18)}.fg-cell.fg-cell-missed{border-color:#fca5a5;background:#fef2f2;cursor:default}:root[data-theme='dark'] .fg-cell.fg-cell-missed{border-color:rgba(239,68,68,0.45);background:rgba(239,68,68,0.12)}.fg-cell.fg-cell-p1{border-color:#7c3aed;background:#f5f3ff}:root[data-theme='dark'] .fg-cell.fg-cell-p1{background:rgba(124,58,237,0.22)}.fg-cell.fg-cell-p2{border-color:#059669;background:#ecfdf5}:root[data-theme='dark'] .fg-cell.fg-cell-p2{background:rgba(5,150,105,0.22)}.fg-cell.fg-cell-winline{box-shadow:0 0 0 3px #f59e0b;border-color:#f59e0b}.fg-cell.fg-cell-shake{animation:fgCellShake 0.34s ease}.fg-rarity-badge{display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;line-height:1;padding:3px 6px;border-radius:9999px;background:#059669;color:#ffffff;margin-top:4px}.fg-rarity-badge.fg-rarity-elite{background:#d97706;color:#ffffff}.fg-pnp-mark{position:absolute;top:4px;right:5px;font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:0.95rem;line-height:1;padding:1px 5px;border-radius:0.375rem;color:#ffffff}.fg-pnp-mark-x{background:#7c3aed}.fg-pnp-mark-o{background:#059669}.fg-player-name{font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;font-size:0.72rem;line-height:1.2;color:#0f172a;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}@media (min-width:640px){.fg-player-name{font-size:0.85rem}}:root[data-theme='dark'] .fg-player-name{color:#f8fafc}@keyframes fgCellReveal{0%{transform:scale(0.92);opacity:0.65}60%{transform:scale(1.03);opacity:1}100%{transform:scale(1);opacity:1}}@keyframes fgCellShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}50%{transform:translateX(4px)}75%{transform:translateX(-3px)}}@media (prefers-reduced-motion:reduce){.fg-cell.fg-cell-solved,.fg-cell.fg-cell-shake{animation:none}}</style>
+
+    <!-- GEO:JSONLD_START -->
+<!-- GEO:JSONLD_END -->
+</head>
+
+<body class="bg-background text-on-background font-body min-h-screen pb-24 antialiased selection:bg-accent selection:text-white">
+    <!-- Header -->
+    <!-- PARTIAL:game_header -->
+
+    <!-- Main Container -->
+    <main class="pt-20 sm:pt-24 px-3 sm:px-4 max-w-3xl mx-auto space-y-2.5 sm:space-y-4">
+        <!-- Game Intro Header -->
+        <section class="text-center space-y-1">
+            <div class="fa-title-stepper-row flex flex-row items-center justify-between sm:justify-center gap-1.5 sm:gap-4">
+                <div class="flex items-center gap-1.5 sm:gap-2 justify-start sm:justify-center min-w-0">
+                    <h1 class="font-headline text-2xl sm:text-4xl font-extrabold tracking-wide text-on-background uppercase italic leading-none pr-1">
+                        <span class="text-accent">{{t.tpl_fg_title}}</span>
+                        <span class="fa-h1-mod">{{t.tpl_fg_subtitle}}</span>
+                    </h1>
+                </div>
+                <div class="flex items-center gap-1 sm:gap-2 shrink-0">
+                    <a id="nav-back-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2 sm:px-2.5 min-h-[44px] min-w-[44px] justify-center bg-surface border border-surface-container-highest rounded-lg hover:border-accent" {{t.tpl_title_play_previous_puzzle_back_in_time}}>
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
+                        <span class="text-[11px] font-mono uppercase tracking-wider font-bold hidden sm:inline">{{t.tpl_prev}}</span>
+                    </a>
+                    <button type="button" id="puzzle-badge" class="cursor-pointer font-mono text-xs font-bold text-accent px-2.5 sm:px-3 min-h-[44px] bg-accent/10 border border-accent/30 rounded-lg whitespace-nowrap">
+                        {{t.tpl_puzzle_hash}}1
+                    </button>
+                    <a id="nav-front-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2 sm:px-2.5 min-h-[44px] min-w-[44px] justify-center bg-surface border border-surface-container-highest rounded-lg hover:border-accent" {{t.tpl_title_play_newer_today_s_puzzle}}>
+                        <span class="text-[11px] font-mono uppercase tracking-wider font-bold hidden sm:inline">{{t.tpl_next}}</span>
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>
+                    </a>
+                </div>
+            </div>
+            <p class="hidden sm:block text-xs sm:text-sm text-on-surface-variant leading-snug">
+                {{t.tpl_fg_tagline}}
+            </p>
+        </section>
+
+        <!-- Guesses, Rarity & Actions Bar -->
+        <section class="w-full">
+            <div id="fa-lives-bar" class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-1.5 bg-surface border border-surface-container-high rounded-xl px-2.5 sm:px-3 py-2 shadow-sm">
+                <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2 min-w-0">
+                    <div class="flex items-center gap-1 text-on-background shrink-0" data-fa-heart>
+                        <svg id="fa-heart-icon" class="w-4 h-4 text-accent shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
+                        <span class="font-mono text-[11px] sm:text-xs font-bold uppercase tracking-tight whitespace-nowrap">{{t.tpl_fg_guesses_label}}<span id="lives-counter">9</span></span>
+                    </div>
+                    <button id="give-up-btn" type="button" class="inline-flex items-center gap-1 px-2 min-h-[44px] bg-surface-container border border-surface-container-highest text-on-surface-variant hover:text-on-background hover:border-on-surface-variant rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap">
+                        <span class="material-symbols-outlined text-sm" aria-hidden="true">flag</span>
+                        <span>{{t.tpl_give_up}}</span>
+                    </button>
+                    <button id="pnp-trigger-btn" type="button" class="inline-flex items-center gap-1 px-2 min-h-[44px] bg-accent/10 border border-accent/40 text-accent hover:bg-accent/20 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap" {{t.tpl_title_local_2_player_pass_play}}>
+                        <span class="material-symbols-outlined text-sm" aria-hidden="true">group</span>
+                        <span>{{t.tpl_pass_play}}</span>
+                    </button>
+                </div>
+                <div class="flex flex-wrap sm:flex-nowrap items-center gap-x-2 gap-y-1 font-mono text-[11px] sm:text-xs font-bold uppercase tracking-tight min-w-0 shrink-0">
+                    <span class="text-on-surface-variant whitespace-nowrap">{{t.tpl_fg_solved_label}}<span id="fg-solved-count" class="text-accent">0</span>/9</span>
+                    <span id="fg-rarity-pill" class="px-2 py-0.5 rounded-full bg-surface-container border border-surface-container-highest text-on-background whitespace-nowrap">{{t.tpl_fg_rarity_label}}<span id="fg-rarity-score" class="text-accent">0</span></span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Active Guess Input Panel -->
+        <section id="fa-guess-panel" class="bg-surface border border-surface-container-high rounded-2xl p-2.5 sm:p-4 shadow-sm relative z-30 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+                <label id="active-step-label" for="guess-input" class="block text-xs font-bold text-on-surface-variant">
+                    {{t.tpl_fg_tap_cell_hint}}
+                </label>
+            </div>
+
+            <div class="flex gap-2">
+                <div class="flex-grow relative min-w-0">
+                    <input
+                        id="guess-input"
+                        class="w-full bg-background border border-surface-container-highest rounded-xl h-12 px-3.5 text-base font-semibold text-on-background focus:border-accent focus:ring-2 focus:ring-accent/20 transition-all"
+                        placeholder="{{t.tpl_type_player_name}}"
+                        type="text"
+                        autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text"
+                    />
+                    <div id="autocomplete-list" class="absolute left-0 right-0 mt-1.5 bg-surface border border-surface-container-highest rounded-xl shadow-xl overflow-y-auto max-h-60 z-50 hidden"></div>
+                </div>
+                <button id="submit-btn" type="button" class="h-12 px-4 sm:px-6 bg-accent text-black font-headline text-lg font-bold uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all shrink-0 cursor-pointer">
+                    {{t.tpl_guess_btn}}
+                </button>
+            </div>
+            <div id="error-message" role="alert" aria-atomic="true" class="text-error font-bold text-xs text-center hidden">
+                {{t.tpl_please_pick_a_footballer_from_the_d_1951ac}}
+            </div>
+        </section>
+
+        <!-- 3x3 Football Grid Matrix -->
+        <section class="bg-surface border border-surface-container-high rounded-2xl p-2 sm:p-4 shadow-sm" {{t.tpl_fg_matrix_aria}}>
+            <div id="fg-grid-board" class="fg-matrix min-h-[296px] sm:min-h-[348px]" role="grid" aria-label="3x3 Football Grid">
+                <!-- Dynamically populated 4x4 layout (corner + 3 col headers + 3 rows of [row header + 3 cells]) -->
+                <div class="fa-skeleton h-16 col-span-4"></div>
+            </div>
+        </section>
+
+        <!-- Incorrect Guesses Feed -->
+        <section id="wrong-guesses-section" class="space-y-1.5 hidden">
+            <h2 class="text-xs uppercase font-mono tracking-widest text-on-surface-variant text-center font-bold">
+                {{t.tpl_incorrect_guesses_text}}
+            </h2>
+            <div id="wrong-guesses-container" class="flex flex-wrap gap-1.5 justify-center"></div>
+        </section>
+
+        <!-- Post-Game Summary Banner -->
+        <section id="endgame-summary-section" class="hidden">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface border border-surface-container-high rounded-2xl p-4 shadow-sm">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-accent"></span>
+                        <span class="text-[11px] font-mono tracking-widest text-accent uppercase font-bold">{{t.tpl_game_completed}}</span>
+                    </div>
+                    <h2 class="font-headline text-2xl text-on-background uppercase italic tracking-wide mt-0.5">
+                        {{t.tpl_full_board_revealed}}
+                    </h2>
+                </div>
+                <button id="reopen-modal-btn" type="button" class="self-start sm:self-auto px-4 min-h-[44px] rounded-xl bg-accent text-white font-headline text-sm font-bold uppercase italic hover:brightness-110 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer">
+                    <span class="material-symbols-outlined text-base" aria-hidden="true">leaderboard</span>
+                    <span>{{t.tpl_view_results_share}}</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Static Crawlable SEO/GEO Section & Cross-Game Directory -->
+        <section class="max-w-2xl mx-auto mt-10 space-y-6" {{t.tpl_aria_label_game_guide_and_more_challenges}}>
+            <!-- GEO:ARTICLE_START -->
+            <article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
+                <h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                    What is Footy Grid?
+                </h2>
+                <p class="font-body text-on-surface-variant text-sm leading-relaxed">
+                    Footy Grid is Playmaker's daily 3x3 football and soccer trivia grid where you fill nine intersections across major clubs, national teams, top leagues, and honours including the Champions League, World Cup, and Ballon d'Or. Tap any open cell, pick a unique verified footballer in 9 total guesses without repeating names, and chase a low 0-900 rarity score where elite pulls under 15% glow amber. Every daily grid guarantees at least five valid players per cell and a nine-player solution. Switch to 2-Player Pass &amp; Play Tiki-Taka-Toe anytime for X vs O duels with 00:00 UTC resets and a 7-day archive.
+                </p>
+                <div class="fa-geo-meta border-t border-white/5 pt-3 px-3 py-2.5 rounded-xl space-y-2 text-xs font-mono text-on-surface-variant">
+                    <p><strong>Database Coverage:</strong> Senior club spells, nationalities, and 11 league rosters verified from Transfermarkt (updated to June 2026), plus UEFA Champions League, FIFA World Cup, and Ballon d'Or honours from Wikidata.</p>
+                    <p><strong>VAR Verification:</strong> Players can submit any disputed answer to the automated VAR engine to appeal real-world transfer and appearance records.</p>
+                </div>
+            </article>
+<!-- GEO:ARTICLE_END -->
+
+            <!-- GEO:HOWTO_FAQ_START -->
+            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">
+                <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                    Footy Grid Quick Facts
+                </h2>
+                <div class="overflow-x-auto fa-scroll-region" tabindex="0" role="region" aria-labelledby="quick-facts-heading">
+                    <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
+                        <tbody class="divide-y divide-white/5">
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Format</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">3x3 football matrix with 9 guesses, rarity scoring (0-900), and Pass &amp; Play Tiki-Taka-Toe</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Lives</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">9 Lives</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Data Source</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Transfermarkt &amp; Wikidata (updated to June 2026)</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Daily Reset</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">00:00 UTC</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">7-Day Archive</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Last 7 days playable</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
+                <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                    How to Play Footy Grid
+                </h2>
+                <ol class="space-y-4">
+                    <li class="flex items-start gap-3">
+                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">01</span>
+                        <div class="min-w-0">
+                            <h3 class="font-title text-sm font-bold text-on-background">Select Any Cell on the 3x3 Grid</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Tap one of the 9 cells where a row criterion and column criterion intersect (clubs, nations, leagues, or honours).</p>
+                        </div>
+                    </li>
+                    <li class="flex items-start gap-3">
+                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">02</span>
+                        <div class="min-w-0">
+                            <h3 class="font-title text-sm font-bold text-on-background">Pick a Unique Qualifying Footballer</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Search and choose a verified footballer who satisfies both criteria. You have 9 total guesses and cannot reuse a player across cells.</p>
+                        </div>
+                    </li>
+                    <li class="flex items-start gap-3">
+                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">03</span>
+                        <div class="min-w-0">
+                            <h3 class="font-title text-sm font-bold text-on-background">Chase a Low Rarity Score or Play 2-Player Tiki-Taka-Toe</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Obscure verified picks earn lower rarity percentages for a 0-900 total score, or tap Pass &amp; Play to battle X vs O for 3-in-a-row on one device.</p>
+                        </div>
+                    </li>
+                </ol>
+            </section>
+            <section class="space-y-4" aria-labelledby="faq-heading">
+                <h2 id="faq-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">FREQUENTLY ASKED QUESTIONS</h2>
+                <div class="space-y-3">
+                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors" open>
+                        <summary class="min-h-[44px] flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+                            <span>What is Footy Grid?</span>
+                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+                        </summary>
+                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+                            <p>Footy Grid is Playmaker's daily 3x3 football trivia grid where you fill 9 club, nationality, league, and honour intersections in 9 guesses without repeating players.</p>
+                        </div>
+                    </details>
+                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
+                        <summary class="min-h-[44px] flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+                            <span>How does Rarity Score work in Footy Grid?</span>
+                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+                        </summary>
+                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+                            <p>Each solved cell adds its deterministic rarity percentage (5% to 95%, lower is rarer) while missed cells add 100, producing a 0 to 900 total rarity score. Elite picks under 15% glow amber.</p>
+                        </div>
+                    </details>
+                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
+                        <summary class="min-h-[44px] flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+                            <span>Can I play Footy Grid in 2-Player Pass &amp; Play Tiki-Taka-Toe mode?</span>
+                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+                        </summary>
+                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+                            <p>Yes. Tap Pass &amp; Play to duel a friend on the same device as X vs O. Alternate turns claiming cells until someone gets 3-in-a-row or wins on solved cells when the board fills.</p>
+                        </div>
+                    </details>
+                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
+                        <summary class="min-h-[44px] flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+                            <span>Where is Footy Grid player data verified?</span>
+                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+                        </summary>
+                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+                            <p>All senior club spells, nationalities, and league memberships are verified against Transfermarkt records updated to June 2026, with Champions League, World Cup, and Ballon d'Or honours synced from Wikidata.</p>
+                        </div>
+                    </details>
+                </div>
+            </section>
+<!-- GEO:HOWTO_FAQ_END -->
+
+            <!-- More Daily Challenges Suggestions Component -->
+            <div id="fa-game-suggestions" data-current-game="footy_grid">
+                <!-- GEO:SUGGESTIONS_START --><!-- GEO:SUGGESTIONS_END -->
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <!-- PARTIAL:game_footer -->
+
+    <!-- How to Play Modal -->
+    <!-- PARTIAL:how_to_play_modal -->
+        <p>{{t.tpl_fg_how_1}}</p>
+        <p>{{t.tpl_fg_how_2}}</p>
+        <p>{{t.tpl_fg_how_3}}</p>
+        <p>{{t.tpl_fg_how_4}}</p>
+    <!-- /PARTIAL:how_to_play_modal -->
+
+    <!-- Result / Share Modal -->
+    <!-- PARTIAL:result_modal title="{{t.tpl_completed}}" score_label="{{t.tpl_modal_score}}" score_id="modal-score" score_initial="0/9" -->
+    <!-- SLOT:extra -->
+        <div id="modal-extra" class="text-xs font-mono text-on-surface-variant mt-2"></div>
+    <!-- /SLOT:extra -->
+    <!-- /PARTIAL:result_modal -->
+
+    <!-- Shared Static Libraries -->
+    <script defer src="../games/footy-i18n.en.min.js?v=224"></script>
+    <script type="module" src="../games/footy-ui.min.js?v=224"></script>
+    <script defer src="../games/footy-permalink.min.js?v=224"></script>
+
+    <!-- Engine Scripts -->
+    <script defer src="../games/footy-engine-kit.min.js?v=224"></script>
+    <script defer src="../games/engines/footy_grid.min.js?v=224"></script>
+</body>
+</html>

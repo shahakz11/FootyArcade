@@ -3058,6 +3058,20 @@
       initialLives: 5,
       lowerIsBetter: false,
     },
+    {
+      id: 'footy_grid',
+      icon: 'grid_view',
+      color: '#a5b4fc',
+      defaultName: 'Footy Grid',
+      defaultTagline: 'Solve the 3x3 football grid in 9 guesses or duel in Pass & Play',
+      launchDate: '2026-12-23',
+      cycleDays: 360,
+      mechanic: 'grid_lineup',
+      friction: 'low',
+      supportsVar: true,
+      initialLives: 9,
+      lowerIsBetter: false,
+    },
   ];
   GAMES_REGISTRY.forEach((g) => {
     g.nameKey = `game_${g.id}`;
@@ -13341,6 +13355,28 @@
         l5,
       ],
     ],
+    [
+      'footy_grid',
+      9,
+      'tiles',
+      {
+        h: '3×3 GRID · 9 GUESSES|CUADRÍCULA 3×3 · 9 INTENTOS|GRADE 3×3 · 9 PALPITES',
+        t: [
+          ['R1 × C1', '12%', 'h'],
+          ['R1 × C2', '?', 'a'],
+          ['R2 × C2', '48%', 'h'],
+        ],
+      },
+      [
+        mkB('Match row & column criteria', 'Cumple fila y columna', 'Combine linha e coluna'),
+        mkB(
+          '9 guesses · unique players',
+          '9 intentos · jugadores únicos',
+          '9 palpites · jogadores únicos'
+        ),
+        mkB('Lower rarity score wins', 'Menor rareza gana', 'Menor raridade vence'),
+      ],
+    ],
   ].forEach(([id, initialLives, kind, ex, rulesBi, lbl]) => {
     ONBOARDING_REGISTRY[id] = {
       initialLives,
@@ -14659,6 +14695,7 @@
     linem_up: { maxScore: 11 },
     teammates: { maxScore: 10 },
     more_or_less: { maxScore: 10 },
+    footy_grid: { maxScore: 9 },
   };
 
   const DAILY_LEADERBOARD_GAME_MAX_SCORES = {
@@ -14674,6 +14711,7 @@
     linem_up: 11,
     teammates: 10,
     more_or_less: 10,
+    footy_grid: 9,
   };
 
   const DAILY_LEADERBOARD_CLIENT_CACHE_TTL_MS = 60000;
@@ -26485,6 +26523,7 @@
     linem_up: 6,
     teammates: 10,
     more_or_less: 10,
+    footy_grid: 9,
   };
 
   function _resolveOpenChallengeMaxScore(gameId, opts, initialEntry, meta) {
@@ -33409,7 +33448,7 @@
 
     let rarityLine = '';
     if (
-      /^(?:passport_fc|this_and_that|anyone_but|player_chain)$/.test(gameId) &&
+      /^(?:passport_fc|this_and_that|anyone_but|player_chain|footy_grid)$/.test(gameId) &&
       Number.isFinite(opts.rarityScore)
     ) {
       const roundedRarity = Math.round(opts.rarityScore);

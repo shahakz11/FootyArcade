@@ -44,17 +44,17 @@
     <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(()=>{const o=window,n=o.document,r=(e,t,a)=>e?.setAttribute?.(t,a);let s="light",h,c;try{const e=a=>localStorage.getItem(a);try{const a=JSON.parse(e("footy_v2_display_prefs")||"0");a?.theme==="dark"&&(s="dark"),h=a?.contrast==="high"}catch{}const t=e("playmaker_cookie_consent");c=t?t==="granted":e("footy_consent")==="accepted"}catch{}const i=n?.documentElement;if(i&&(r(i,"data-theme",s),r(i,"data-contrast",h?"high":"default"),i.classList?.[s==="dark"?"add":"remove"]("dark")),n?.querySelector){let e=n.querySelector('meta[name="theme-color"]');!e&&n.head&&n.createElement&&(e=n.createElement("meta"),r(e,"name","theme-color"),n.head.appendChild(e)),r(e,"content",s==="dark"?"#0f172a":"#f8fafc")}const l=c?"granted":"denied",u={ad_storage:l,ad_user_data:l,ad_personalization:l,analytics_storage:"denied",...!c&&{wait_for_update:500}};c&&(u.analytics_storage=l),gtag("consent","default",u),gtag("js",new Date);let p="";try{const e=new URL(o.location.href);e.pathname=e.pathname.replace(/\/index\.html$/i,"/");const t=/^(?:(?:premier|champions|europa)-league|la-liga|serie-a|bundesliga|ligue-1|world-cup|mundial|copa-do-mundo|copa-libertadores|brasileirao)$/i,a=(m,w)=>{if(!m.includes("="))return m;const d=new URLSearchParams(m);if(w&&d.has("c"))return"";for(const[f,g]of[...d])(/^(?:c|(?:fb|g|tt|tw)clid|msclkid)$/i.test(f)||f==="league"&&!t.test(g.trim()))&&d.delete(f,g);return""+d};e.search&&(e.search=a(e.search.slice(1))),e.hash&&(e.hash=a(e.hash.slice(1),1)),p=""+e}catch{}if(gtag("config","G-8BC1041NX3",...p?[{page_location:p}]:[]),o.addEventListener){const e=o.__faPwaBuffer={prompt:null,installed:!1,onPrompt:t=>{t.preventDefault(),e.prompt=t},onInstalled:()=>{e.installed=!0,e.prompt=null}};o.addEventListener("beforeinstallprompt",e.onPrompt),o.addEventListener("appinstalled",e.onInstalled)}})();</script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/barlow-condensed-700-italic.woff2?v=222"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/barlow-condensed-700.woff2?v=222"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/plus-jakarta-sans-400.woff2?v=222"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/plus-jakarta-sans-700.woff2?v=222"/>
-    <link rel="stylesheet" href="../../../games/tailwind.min.css?v=222"/>
-    <link rel="stylesheet" href="../../../games/footy-ui.min.css?v=222"/>
-    <link rel="modulepreload" href="../../../games/chunks/chunk-RVDOIZNN.js"/>
-    <link rel="modulepreload" href="../../../games/chunks/chunk-UZGJNZQD.js"/>
-    <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=222" media="print" onload="this.media='all'"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/barlow-condensed-700-italic.woff2?v=224"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/barlow-condensed-700.woff2?v=224"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/plus-jakarta-sans-400.woff2?v=224"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/plus-jakarta-sans-700.woff2?v=224"/>
+    <link rel="stylesheet" href="../../../games/tailwind.min.css?v=224"/>
+    <link rel="stylesheet" href="../../../games/footy-ui.min.css?v=224"/>
+    <link rel="modulepreload" href="../../../games/chunks/chunk-CHLZ2FQA.js"/>
+    <link rel="modulepreload" href="../../../games/chunks/chunk-SRAFB4TY.js"/>
+    <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=224" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=222"/>
+        <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=224"/>
     </noscript>
     <style>
         :root {
@@ -82,7 +82,7 @@
             "Playmaker Trivia"
           ],
           "url": "https://playmaker.best/",
-          "description": "Arcade diario gratuito e independiente de trivia de fútbol con 12 modos de juego en navegador en español, inglés y portugués; nuevos retos diarios a las 00:00 UTC, basado en registros verificados de Transfermarkt hasta junio de 2026.",
+          "description": "Arcade diario gratuito e independiente de trivia de fútbol con 13 modos de juego en navegador en español, inglés y portugués; nuevos retos diarios a las 00:00 UTC, basado en registros verificados de Transfermarkt hasta junio de 2026.",
           "logo": {
             "@type": "ImageObject",
             "url": "https://playmaker.best/assets/logo.png",
@@ -128,7 +128,7 @@
           "url": "https://playmaker.best/es/jugar/reto-online/",
           "inLanguage": "es",
           "datePublished": "2026-06-01",
-          "dateModified": "2026-12-31",
+          "dateModified": "2027-01-01",
           "isPartOf": {
             "@id": "https://playmaker.best/es/#website"
           },
@@ -164,7 +164,7 @@
           "@type": "ItemList",
           "@id": "https://playmaker.best/es/jugar/reto-online/#itemlist",
           "name": "Reto Online de Trivia de Fútbol con Amigos",
-          "numberOfItems": 12,
+          "numberOfItems": 13,
           "itemListElement": [
             {
               "@type": "ListItem",
@@ -237,6 +237,12 @@
               "position": 12,
               "name": "Más o Menos",
               "url": "https://playmaker.best/es/games/more_or_less.html?mode=open-challenge"
+            },
+            {
+              "@type": "ListItem",
+              "position": 13,
+              "name": "Cuadrícula Fútbol",
+              "url": "https://playmaker.best/es/games/footy_grid.html?mode=open-challenge"
             }
           ]
         },
@@ -253,7 +259,7 @@
             },
             {
               "@type": "Question",
-              "name": "¿Están los 12 modos disponibles para Reto Online?",
+              "name": "¿Están los 13 modos disponibles para Reto Online?",
               "acceptedAnswer": {
                 "@type": "Answer",
                 "text": "Sí. Todos los modos diarios —desde Top Fichajes y Once Inicial hasta Cadena de Jugadores, Compañeros y Más o Menos— admiten Reto Online."
@@ -328,14 +334,14 @@
                 <span>DUELO ONLINE ASÍNCRONO · MISMO TABLERO · SIN REGISTRO</span>
             </div>
             <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">RETO ONLINE <span class="text-primary-container neon-text-glow">DE FÚTBOL</span></h1>
-            <p class="font-title text-sm sm:text-base text-on-surface-variant max-w-2xl mx-auto">Abre cualquiera de los 12 modos verificados de Playmaker en vista de Reto Online para fijar el mismo tablero exacto, jugar tu partida y enviar el enlace a tus amigos.</p>
+            <p class="font-title text-sm sm:text-base text-on-surface-variant max-w-2xl mx-auto">Abre cualquiera de los 13 modos verificados de Playmaker en vista de Reto Online para fijar el mismo tablero exacto, jugar tu partida y enviar el enlace a tus amigos.</p>
         </section>
         <section class="max-w-4xl mx-auto space-y-4" aria-label="Sala 1v1 en Vivo">
             <div class="flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Play mode switcher">
                 <a href="/es/jugar/pasa-y-juega/" class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl border font-title text-xs sm:text-sm font-bold transition-all bg-white/5 text-on-surface-variant border-white/10 hover:border-white/25 hover:text-on-background">Pasa y Juega Local</a>
                 <button type="button" id="fa-hub-tab-live" data-hub-tab="live" aria-pressed="false" class="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl border font-title text-xs sm:text-sm font-bold transition-all cursor-pointer bg-white/5 text-on-surface-variant border-white/10 hover:border-white/25 hover:text-on-background"><span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true"></span><span>Sala 1v1 en Vivo</span><span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">EN VIVO</span></button>
                 <button type="button" id="fa-hub-tab-async" data-hub-tab="default" aria-pressed="true" class="min-h-[44px] px-4 py-2 rounded-xl border font-title text-xs sm:text-sm font-bold transition-all cursor-pointer bg-accent/20 text-accent border-accent/60 shadow-sm">Reto Asíncrono</button>
-                <a href="/es/jugar/crear/" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl border font-title text-xs sm:text-sm font-bold transition-all bg-white/5 text-on-surface-variant border-white/10 hover:border-accent/50 hover:text-accent">🧩 Crear Reto</a>
+                <a href="/es/jugar/crear/" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl border font-title text-xs sm:text-sm font-bold transition-all bg-white/5 text-on-surface-variant border-white/10 hover:border-white/25 hover:text-on-background">🧩 Crear Reto</a>
             </div>
             <div id="fa-hub-live-join-card" class="glass-card rounded-2xl p-4 sm:p-5 border border-emerald-500/30 flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div class="space-y-1">
@@ -432,7 +438,7 @@
         })();
         </script>
         <section class="space-y-4" aria-labelledby="play-launcher-heading">
-            <h2 id="play-launcher-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">LANZA UN RETO ONLINE CON ENLACE COMPARTIBLE (12 MODOS)</h2>
+            <h2 id="play-launcher-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">LANZA UN RETO ONLINE CON ENLACE COMPARTIBLE (13 MODOS)</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <a href="/es/games/top_transfers.html?mode=open-challenge" rel="nofollow" data-play-card="1" data-default-href="/es/games/top_transfers.html?mode=open-challenge" data-live-href="/es/games/top_transfers.html?mode=live-1v1" data-default-tag="RETO 1V1" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
                     <div class="space-y-1.5">
@@ -602,6 +608,20 @@
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
+                <a href="/es/games/footy_grid.html?mode=open-challenge" rel="nofollow" data-play-card="1" data-default-href="/es/games/footy_grid.html?mode=open-challenge" data-live-href="/es/games/footy_grid.html?mode=live-1v1" data-default-tag="RETO 1V1" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span data-play-card-tag="1" class="font-mono text-[10px] uppercase tracking-widest fa-accent-indigo">RETO 1V1</span>
+                            <span class="material-symbols-outlined text-[18px] fa-accent-indigo group-hover:translate-x-0.5 transition-transform" aria-hidden="true">grid_view</span>
+                        </div>
+                        <h3 class="font-headline text-xl sm:text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">Cuadrícula Fútbol</h3>
+                        <p class="text-xs text-on-surface-variant leading-relaxed line-clamp-2">Completa la cuadrícula 3x3 de fútbol en 9 intentos con jugadores únicos para lograr la menor rareza, o juega 3 en raya en Pasar y Jugar.</p>
+                    </div>
+                    <div class="pt-2 border-t border-white/10 flex items-center justify-between font-mono text-[11px] uppercase tracking-wider text-accent">
+                        <span>JUGAR AHORA</span>
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
             </div>
         </section>
 
@@ -656,9 +676,9 @@
                         </tr>
                         <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Modos Disponibles</td>
-                            <td class="py-3 px-4 text-on-surface-variant">12 modos por turnos</td>
-                            <td class="py-3 px-4 text-on-surface-variant">12 modos por turnos</td>
-                            <td class="py-3 px-4 text-on-surface-variant">Los 12 modos diarios</td>
+                            <td class="py-3 px-4 text-on-surface-variant">13 modos por turnos</td>
+                            <td class="py-3 px-4 text-on-surface-variant">13 modos por turnos</td>
+                            <td class="py-3 px-4 text-on-surface-variant">Los 13 modos diarios</td>
                             <td class="py-3 pl-4 text-on-surface-variant">95 packs en 8 ligas</td>
                         </tr>
                         <tr class="hover:bg-white/5 transition-colors">
@@ -688,7 +708,7 @@
                     <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed"><p>Playmaker guarda la semilla exacta del tablero y tu marca de referencia en un enlace compartible para que tus amigos abran el mismo reto con un toque.</p></div>
                 </details>
                 <details class="glass-card rounded-xl px-4 py-1.5 group">
-                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Están los 12 modos disponibles para Reto Online?</summary>
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Están los 13 modos disponibles para Reto Online?</summary>
                     <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed"><p>Sí. Todos los modos diarios —desde Top Fichajes y Once Inicial hasta Cadena de Jugadores, Compañeros y Más o Menos— admiten Reto Online.</p></div>
                 </details>
                 <details class="glass-card rounded-xl px-4 py-1.5 group">
@@ -742,7 +762,7 @@
         <div class="fa-footer-links"><a href="/es/ligas/">Todas las Ligas</a> <span aria-hidden="true">·</span> <a href="/es/ligas/premier-league/">Premier League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/la-liga/">LaLiga / La Liga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/champions-league/">Champions League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/europa-league/">Europa League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/serie-a/">Serie A</a> <span aria-hidden="true">·</span> <a href="/es/ligas/bundesliga/">Bundesliga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/ligue-1/">Ligue 1</a> <span aria-hidden="true">·</span> <a href="/es/ligas/mundial/">Mundial</a> <span aria-hidden="true">·</span> <a href="/es/ligas/brasileirao/">Brasileirão</a> <span aria-hidden="true">·</span> <a href="/es/ligas/copa-libertadores/">Copa Libertadores</a> <span aria-hidden="true">·</span> <a href="/es/trivia/">Preguntas de Trivia</a> <span aria-hidden="true">·</span> <a href="/es/respuestas/">Respuestas de Ayer</a> <span aria-hidden="true">·</span> <a href="/es/games/more_or_less.html">Más o Menos (Mayor o Menor)</a></div>
         <div class="fa-footer-links"><a href="/es/guias/">Todas las Guías</a> <span aria-hidden="true">·</span> <a href="/es/guias/juegos-wordle-futbol/">Juegos Wordle de Fútbol</a> <span aria-hidden="true">·</span> <a href="/es/guias/como-jugar/">Cómo Jugar</a> <span aria-hidden="true">·</span> <a href="/es/guias/verificacion-datos-fichajes/">Verificación de Fichajes</a> <span aria-hidden="true">·</span> <a href="/es/guias/errores-trivia-futbol/">Errores y Trampas VAR</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-mas-o-menos/">Estrategia Más o Menos</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-destino-de-fichaje/">Estrategia Destino de Fichaje</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-once-inicial/">Estrategia Once Inicial</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-top-fichajes/">Estrategia Top Fichajes</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-conexion-de-clubes/">Estrategia Conexión de Clubes</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-cadena-de-jugadores/">Estrategia Cadena de Jugadores</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-companeros/">Estrategia Compañeros</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-maximos-goleadores/">Estrategia Máximos Goleadores</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-esto-y-aquello/">Estrategia Esto y Aquello</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-jugo-con/">Estrategia Jugó Con</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-pasaporte-fc/">Estrategia Pasaporte FC</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-cualquiera-menos/">Estrategia Cualquiera Menos</a> <span aria-hidden="true">·</span> <a href="/es/guias/alternativas-trivia-futbol-diaria/">Alternativas de Trivia Diaria</a> <span aria-hidden="true">·</span> <a href="/es/guias/trivia-futbol-2-jugadores/">Trivia para 2 Jugadores</a></div>
     </footer>
-    <script defer src="../../../games/footy-i18n-shell.es.min.js?v=222"></script>
-    <script type="module" src="../../../games/footy-shell.min.js?v=222"></script>
+    <script defer src="../../../games/footy-i18n-shell.es.min.js?v=224"></script>
+    <script type="module" src="../../../games/footy-shell.min.js?v=224"></script>
 </body>
 </html>

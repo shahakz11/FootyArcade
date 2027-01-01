@@ -653,6 +653,18 @@
       {
         "source": "/pt/games/more_or_less_p*.html",
         "destination": "/pt/games/more_or_less.html"
+      },
+      {
+        "source": "/games/footy_grid_p*.html",
+        "destination": "/games/footy_grid.html"
+      },
+      {
+        "source": "/es/games/footy_grid_p*.html",
+        "destination": "/es/games/footy_grid.html"
+      },
+      {
+        "source": "/pt/games/footy_grid_p*.html",
+        "destination": "/pt/games/footy_grid.html"
       }
     ],
     "redirects": [
@@ -867,6 +879,11 @@
         "type": 301
       },
       {
+        "source": "/games/footy_grid",
+        "destination": "/games/footy_grid.html",
+        "type": 301
+      },
+      {
         "source": "/es/games/top_transfers",
         "destination": "/es/games/top_transfers.html",
         "type": 301
@@ -927,6 +944,11 @@
         "type": 301
       },
       {
+        "source": "/es/games/footy_grid",
+        "destination": "/es/games/footy_grid.html",
+        "type": 301
+      },
+      {
         "source": "/pt/games/top_transfers",
         "destination": "/pt/games/top_transfers.html",
         "type": 301
@@ -984,6 +1006,11 @@
       {
         "source": "/pt/games/more_or_less",
         "destination": "/pt/games/more_or_less.html",
+        "type": 301
+      },
+      {
+        "source": "/pt/games/footy_grid",
+        "destination": "/pt/games/footy_grid.html",
         "type": 301
       },
       {
@@ -1117,17 +1144,17 @@
         "type": 301
       },
       {
-        "regex": "^/answers/(?:(?:[01]\\d{3}|20[01]\\d|202[0-5])-\\d{2}-\\d{2}|2026-(?:0[1-9]-\\d{2}|10-01))/?$",
+        "regex": "^/answers/(?:(?:[01]\\d{3}|20[01]\\d|202[0-5])-\\d{2}-\\d{2}|2026-(?:0[1-9]-\\d{2}|10-0[12]))/?$",
         "destination": "/answers/",
         "type": 301
       },
       {
-        "regex": "^/es/respuestas/(?:(?:[01]\\d{3}|20[01]\\d|202[0-5])-\\d{2}-\\d{2}|2026-(?:0[1-9]-\\d{2}|10-01))/?$",
+        "regex": "^/es/respuestas/(?:(?:[01]\\d{3}|20[01]\\d|202[0-5])-\\d{2}-\\d{2}|2026-(?:0[1-9]-\\d{2}|10-0[12]))/?$",
         "destination": "/es/respuestas/",
         "type": 301
       },
       {
-        "regex": "^/pt/respostas/(?:(?:[01]\\d{3}|20[01]\\d|202[0-5])-\\d{2}-\\d{2}|2026-(?:0[1-9]-\\d{2}|10-01))/?$",
+        "regex": "^/pt/respostas/(?:(?:[01]\\d{3}|20[01]\\d|202[0-5])-\\d{2}-\\d{2}|2026-(?:0[1-9]-\\d{2}|10-0[12]))/?$",
         "destination": "/pt/respostas/",
         "type": 301
       },
@@ -1189,6 +1216,11 @@
       {
         "source": "/templates/more_or_less_template.html",
         "destination": "/games/more_or_less.html",
+        "type": 301
+      },
+      {
+        "source": "/templates/footy_grid_template.html",
+        "destination": "/games/footy_grid.html",
         "type": 301
       },
       {

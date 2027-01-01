@@ -324,7 +324,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                 ),
                 (
                     "¿A qué hora se reinicia Más o Menos y cuántos días tiene el archivo?",
-                    "Se reinicia cada día a las 00:00 UTC junto con los 12 modos de Playmaker y ofrece un archivo jugable de los últimos 7 días.",
+                    "Se reinicia cada día a las 00:00 UTC junto con los 13 modos de Playmaker y ofrece un archivo jugable de los últimos 7 días.",
                 ),
             ],
         },
@@ -1420,7 +1420,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                 ),
                 (
                     "¿Cuándo se reinicia Conexión de Clubes diario?",
-                    "Cada día a las 00:00 UTC junto a los 12 modos de Playmaker, con un archivo jugable de los últimos 7 días.",
+                    "Cada día a las 00:00 UTC junto a los 13 modos de Playmaker, con un archivo jugable de los últimos 7 días.",
                 ),
             ],
         },
@@ -1672,7 +1672,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                 ),
                 (
                     "¿Cuándo se renueva Cadena de Jugadores?",
-                    "Cada día a las 00:00 UTC junto con los 12 modos de Playmaker, incluyendo un archivo jugable de 7 días.",
+                    "Cada día a las 00:00 UTC junto con los 13 modos de Playmaker, incluyendo un archivo jugable de 7 días.",
                 ),
             ],
         },
@@ -1926,7 +1926,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                 ),
                 (
                     "¿Cuándo se renueva Compañeros diario?",
-                    "Cada día a las 00:00 UTC junto a los 12 modos de Playmaker, con un archivo jugable de 7 días.",
+                    "Cada día a las 00:00 UTC junto a los 13 modos de Playmaker, con un archivo jugable de 7 días.",
                 ),
             ],
         },
@@ -2204,7 +2204,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                 ),
                 (
                     "¿Cuándo se renueva Máximos Goleadores diario?",
-                    "Cada día a las 00:00 UTC junto con los 12 modos de Playmaker, con archivo jugable de los últimos 7 días.",
+                    "Cada día a las 00:00 UTC junto con los 13 modos de Playmaker, con archivo jugable de los últimos 7 días.",
                 ),
             ],
         },
@@ -2478,7 +2478,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                 ),
                 (
                     "¿Cuándo se renueva Esto y Aquello diario?",
-                    "Cada día a las 00:00 UTC junto con los 12 modos de Playmaker, con archivo jugable de los últimos 7 días.",
+                    "Cada día a las 00:00 UTC junto con los 13 modos de Playmaker, con archivo jugable de los últimos 7 días.",
                 ),
             ],
         },
@@ -3281,10 +3281,10 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
         "h1_accent": "ALTERNATIVES",
         "subtitle": (
             "An honest guide to choosing a daily football and soccer trivia arcade—and where "
-            "Playmaker's 12 free bilingual modes, 7-day archive, and Transfermarkt VAR stand out."
+            "Playmaker's 13 free bilingual modes, 7-day archive, and Transfermarkt VAR stand out."
         ),
         "crumb_label": "Football Trivia Alternatives",
-        "cta_label": "Explore All 12 Free Modes",
+        "cta_label": "Explore All 13 Free Modes",
         "cta_href": "/",
         "summary_label": "WHAT PLAYERS LOOK FOR IN A DAILY FOOTBALL TRIVIA ALTERNATIVE",
         "summary_body": (
@@ -3313,7 +3313,7 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
             "rows": [
                 (
                     "Playmaker (playmaker.best)",
-                    "12 daily modes + 2-Player Pass & Play (10 modes), Open Challenge live leaderboards (up to 200 entries), 7-day archive, .ics reminders & PNG scorecards",
+                    "13 daily modes + 2-Player Pass & Play (13 modes), Open Challenge live leaderboards (up to 200 entries), 7-day archive, .ics reminders & PNG scorecards",
                     "Full native EN & ES parity · 100% free, zero sign-up",
                     "Transfermarkt (through June 2026), UEFA/FIFA match sheets, Wikidata honours, live Check VAR on 8 open modes",
                 ),
@@ -3411,7 +3411,7 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
                 "badge": "TRANSFERMARKT GROUNDING & CHECK VAR",
                 "title": "Transparent Rules When Football Trivia Gets Controversial",
                 "paragraphs": [
-                    "Every football trivia player has experienced the frustration of typing a valid answer only to have a quiz reject it because of a loan technicality, a currency difference between British pounds (£) and Euros (€), or a missing accent mark. Playmaker addresses that head-on with unified, documented data rules updated to June 2026 across all 12 modes.",
+                    "Every football trivia player has experienced the frustration of typing a valid answer only to have a quiz reject it because of a loan technicality, a currency difference between British pounds (£) and Euros (€), or a missing accent mark. Playmaker addresses that head-on with unified, documented data rules updated to June 2026 across all 13 modes.",
                     "Permanent-fee modes like Top Transfers and Club Connect standardize every fee in Transfermarkt Euros (€) and exclude pure loans (so Kylian Mbappé's €180.0M PSG move counts in 2018 rather than his 2017 loan). Transfer Destination explicitly states that it runs strictly in reverse chronological order. Lin'em Up cross-checks Transfermarkt with official UEFA, FIFA, and domestic league match sheets.",
                     "Even better, VAR-enabled modes—including Top Transfers, Transfer Destination, Top Scorers, Club Connect, Player Chain, Passport FC, This & That, and Anyone But—include a live Check VAR appeal button right inside the game board so you can contest disputed transfers, appearances, or diacritic aliases on the spot. Fixed-answer modes (Played With, Lin'em Up, Teammates, and More or Less) include an in-game Report Issue workflow linked to /report-bug.html.",
                 ],
@@ -3432,7 +3432,7 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
         "faqs": [
             (
                 "Is Playmaker completely free to play without an account?",
-                "Yes. All 12 daily modes, the 7-day back-in-time archive, and all strategy guides are 100% free with no sign-up, download, or paywall. Your streaks and scores save locally in your browser.",
+                "Yes. All 13 daily modes, the 7-day back-in-time archive, and all strategy guides are 100% free with no sign-up, download, or paywall. Your streaks and scores save locally in your browser.",
             ),
             (
                 "How many daily football trivia modes does Playmaker offer?",
@@ -3444,7 +3444,7 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
             ),
             (
                 "Where does Playmaker source its player, transfer, and lineup data?",
-                "All 12 modes use verified Transfermarkt senior records updated to June 2026, with Lin'em Up also cross-checked against official UEFA, FIFA, and domestic league match sheets.",
+                "All 13 modes use verified Transfermarkt senior records updated to June 2026, with Lin'em Up also cross-checked against official UEFA, FIFA, and domestic league match sheets.",
             ),
             (
                 "Can I replay yesterday's puzzles if I miss a day?",
@@ -3466,17 +3466,17 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
         "icon": "emoji_events",
         "title": "Alternativas de Trivia de Fútbol: 12 Modos | Playmaker",
         "description": (
-            "¿Buscas una alternativa gratis de trivia de fútbol diaria? Conoce los 12 modos "
+            "¿Buscas una alternativa gratis de trivia de fútbol diaria? Conoce los 13 modos "
             "de Playmaker sin registro, archivo de 7 días y datos de Transfermarkt."
         ),
         "h1_prefix": "ALTERNATIVAS DE",
         "h1_accent": "TRIVIA DE FÚTBOL",
         "subtitle": (
             "Guía honesta para elegir un arcade diario de trivia futbolística y descubrir qué "
-            "aportan los 12 modos gratuitos en español e inglés, el archivo de 7 días y el VAR."
+            "aportan los 13 modos gratuitos en español e inglés, el archivo de 7 días y el VAR."
         ),
         "crumb_label": "Alternativas de Trivia de Fútbol",
-        "cta_label": "Explorar los 12 Modos Gratis",
+        "cta_label": "Explorar los 13 Modos Gratis",
         "cta_href": "/es/",
         "summary_label": "QUÉ BUSCAN LOS JUGADORES EN UNA ALTERNATIVA DIARIA DE TRIVIA",
         "summary_body": (
@@ -3486,7 +3486,7 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
             "casi todos los jugadores buscan cuatro cosas concretas: jugar al instante sin "
             "registro, variedad real de formatos en un mismo sitio, reglas transparentes ante "
             "casos polémicos y una versión cuidada en español. Playmaker nace como un arcade "
-            "independiente y 100% gratuito con 12 modos diarios, archivo de 7 días y Revisar VAR."
+            "independiente y 100% gratuito con 13 modos diarios, archivo de 7 días y Revisar VAR."
         ),
         "table_id": "alternatives-comparison-table-heading",
         "table_h2": "QUÉ MODO DE PLAYMAKER ELEGIR SEGÚN TU FORMATO FAVORITO",
@@ -3504,7 +3504,7 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
             "rows": [
                 (
                     "Playmaker (playmaker.best)",
-                    "12 modos diarios + Pasar y Jugar 2 jugadores (10 modos), Desafío Abierto en vivo (hasta 200 entradas), archivo 7 días, recordatorios .ics y tarjetas PNG",
+                    "13 modos diarios + Pasar y Jugar 2 jugadores (10 modos), Desafío Abierto en vivo (hasta 200 entradas), archivo 7 días, recordatorios .ics y tarjetas PNG",
                     "Paridad nativa ES y EN · 100% gratis, sin registro",
                     "Transfermarkt (hasta junio de 2026), actas UEFA/FIFA, Wikidata y Revisar VAR en vivo en 8 modos abiertos",
                 ),
@@ -3588,7 +3588,7 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
             {
                 "num": "01",
                 "badge": "JUEGO INSTANTÁNEO EN NAVEGADOR",
-                "title": "12 Modos Diarios Distintos Sin Registro, Descargas ni Muros de Pago",
+                "title": "13 Modos Diarios Distintos Sin Registro, Descargas ni Muros de Pago",
                 "paragraphs": [
                     "Muchos aficionados abren tres o cuatro sitios diferentes cada mañana para combinar un quiz de fichajes, una alineación histórica, un reto de compañeros y una cadena de estadísticas. Playmaker reúne los 12 formatos diarios en una sola web rápida que funciona al instante en móvil y escritorio sin pedir cuenta ni correo.",
                     "Tus rachas, puntuaciones y cuadrículas de emojis compartibles se guardan localmente en tu navegador (localStorage). Los 12 tableros se renuevan a la vez cada día a las 00:00 UTC y todos incluyen un archivo jugable de los últimos 7 días, para que puedas recuperar retos pasados sin alterar tu racha diaria activa.",
@@ -3613,7 +3613,7 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
                 "badge": "PARIDAD REAL EN ESPAÑOL E INGLÉS",
                 "title": "Pensado Tanto para Europa Como para América Latina",
                 "paragraphs": [
-                    "Gran parte de las plataformas de trivia de fútbol solo existen en inglés o dependen de traducciones automáticas rígidas. Playmaker mantiene paridad nativa en español (/es/) e inglés (/) en los 12 modos diarios, los 7 hubs de ligas, las 16 guías editoriales y de estrategia, el Banco de Trivia y las Respuestas de Ayer.",
+                    "Gran parte de las plataformas de trivia de fútbol solo existen en inglés o dependen de traducciones automáticas rígidas. Playmaker mantiene paridad nativa en español (/es/) e inglés (/) en los 13 modos diarios, los 7 hubs de ligas, las 16 guías editoriales y de estrategia, el Banco de Trivia y las Respuestas de Ayer.",
                     "Cada modo usa su nombre localizado en español —Once Inicial, Más o Menos, Destino de Fichaje, Top Fichajes y Compañeros— con un selector en la cabecera que cambia limpiamente entre cada página y su equivalente en inglés.",
                     "Nuestros archivos de 50 nacionalidades FIFA integran además referentes verificados de CONMEBOL, Copa América, Copa Libertadores, CONCACAF y Liga MX (Argentina, Brasil, Colombia, México, Uruguay, Ecuador, Chile y Paraguay), combinando con naturalidad términos como fichajes, traspasos y arquero para audiencias de todo el mundo hispanohablante.",
                 ],
@@ -3623,11 +3623,11 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
         "faqs": [
             (
                 "¿Playmaker es realmente gratis y sin registro?",
-                "Sí. Los 12 modos diarios, el archivo de 7 días y todas las guías son 100% gratuitos sin cuenta ni descargas. Tu progreso y rachas se guardan localmente en el navegador.",
+                "Sí. Los 13 modos diarios, el archivo de 7 días y todas las guías son 100% gratuitos sin cuenta ni descargas. Tu progreso y rachas se guardan localmente en el navegador.",
             ),
             (
                 "¿Cuántos modos diarios ofrece Playmaker?",
-                "Ofrece 12 modos diarios activos: Top Fichajes, Destino de Fichaje, Máximos Goleadores, Conexión de Clubes, Cadena de Jugadores, Jugó Con, Pasaporte FC, Esto y Aquello, Cualquiera Menos, Once Inicial, Compañeros y Más o Menos.",
+                "Ofrece 13 modos diarios activos: Top Fichajes, Destino de Fichaje, Máximos Goleadores, Conexión de Clubes, Cadena de Jugadores, Jugó Con, Pasaporte FC, Esto y Aquello, Cualquiera Menos, Once Inicial, Compañeros y Más o Menos.",
             ),
             (
                 "¿Qué diferencia a Playmaker de otros sitios de Wordle de fútbol de un solo modo?",
@@ -3944,6 +3944,12 @@ TWO_PLAYER_GUIDE_SPEC: dict[str, dict] = {
                 "5 solo lives (3/5/7 in P&P) · June 2026",
                 "Use your 1 nationality, position, or shared-matches hint wisely to solve before Clue 4 or 5 unlocks.",
             ),
+            (
+                "Footy Grid (/games/footy_grid.html)",
+                "Alternate claiming cells on a 3×3 football trivia grid (X vs O) by naming a valid player for each row-and-column intersection.",
+                "9 solo guesses (3/5/7 lives in P&P) · June 2026",
+                "Lock in the center square early to open diagonal three-in-a-row threats while blocking your rival's lines.",
+            ),
         ],
         "sections": [
             {
@@ -4124,6 +4130,12 @@ TWO_PLAYER_GUIDE_SPEC: dict[str, dict] = {
                 "5 vidas solo (3/5/7 en P&P) · Junio 2026",
                 "Aprovecha tu única pista de nacionalidad, posición o partidos compartidos antes de que se destape la Carta 4 o 5.",
             ),
+            (
+                "Cuadrícula Fútbol (/es/games/footy_grid.html)",
+                "Alterna turnos conquistando casillas en una cuadrícula 3×3 (X contra O) nombrando un futbolista válido para cada fila y columna.",
+                "9 intentos solo (3/5/7 vidas en P&P) · Junio 2026",
+                "Asegura la casilla central cuanto antes para abrir amenazas diagonales de tres en raya y bloquear a tu rival.",
+            ),
         ],
         "sections": [
             {
@@ -4144,7 +4156,7 @@ TWO_PLAYER_GUIDE_SPEC: dict[str, dict] = {
                 "paragraphs": [
                     "Cuando tu grupo futbolero juega desde distintas ciudades, Desafío Abierto convierte cualquier tablero diario de Playmaker en un torneo compartido sin registro ni aplicaciones. Completa el reto del día o abre el panel de desafío para generar un enlace compartible de esa jornada exacta.",
                     "Tus amigos abren el enlace, juegan exactamente el mismo puzzle determinista y envían su resultado a una clasificación en vivo que admite hasta 200 participantes por desafío. La tabla se actualiza dinámicamente para que grupos de WhatsApp, Discord o Telegram comparen aciertos y vidas restantes durante todo el ciclo de 24 horas de las 00:00 UTC.",
-                    "Como Desafío Abierto funciona en los 12 modos de Playmaker —incluidos favoritos individuales como Conexión de Clubes y Jugó Con—, tu grupo puede organizar una liga diaria completa combinando tablas remotas y duelos presenciales de Pasar y Jugar.",
+                    "Como Desafío Abierto funciona en los 13 modos de Playmaker —incluidos favoritos individuales como Conexión de Clubes y Jugó Con—, tu grupo puede organizar una liga diaria completa combinando tablas remotas y duelos presenciales de Pasar y Jugar.",
                 ],
                 "tip": "Comparte un enlace de Desafío Abierto en tu grupo justo después del reinicio de las 00:00 UTC para competir antes de que circulen spoilers.",
             },

@@ -108,6 +108,7 @@ const FOOTY_SHELL_JS_MODULES = [
 const ENGINE_GAMES = [
   'anyone_but',
   'club_connect',
+  'footy_grid',
   'linem_up',
   'more_or_less',
   'passport_fc',
@@ -3177,6 +3178,7 @@ const RUNTIME_CACHE_TRACKED_BUNDLES = [
   'games/footy-sfx.min.js',
   'games/engines/anyone_but.min.js',
   'games/engines/club_connect.min.js',
+  'games/engines/footy_grid.min.js',
   'games/engines/linem_up.min.js',
   'games/engines/more_or_less.min.js',
   'games/engines/passport_fc.min.js',
