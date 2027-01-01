@@ -127,7 +127,8 @@ jobs:
             tests/test_var_retry_feedback_404.py \
             tests/test_verify_daily_puzzles_perf.py \
             tests/test_verify_outreach_leads.py \
-            tests/test_video_hud_copy_i18n.py
+            tests/test_video_hud_copy_i18n.py \
+            tests/test_wikidata_sparql.py
 
   localization-staging-seo-tests:
     name: Localization, Staging & SEO Tests
