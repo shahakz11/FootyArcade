@@ -693,7 +693,7 @@ export function initReportBugForm() {
     if (gid && gid !== 'lobby') {
       const label = gameEl.options?.[gameEl.selectedIndex]?.textContent || gid;
       const parts = [label];
-      if (pnum) parts.push(`Puzzle #${pnum}`);
+      if (pnum) parts.push(t('puzzle_pill', `Puzzle #${pnum}`, { num: pnum }));
       if (isBackInTime) parts.push(archiveBadge);
       if (guess) parts.push(`${guessLabel}: ${guess}`);
       pillEl.textContent = parts.join(' · ');
