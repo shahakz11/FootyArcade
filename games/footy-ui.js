@@ -540,6 +540,12 @@
   const _sc = () => FootyShortcuts;
 
   const _moreLabel = () => _tKey('ho_more', 'More options');
+  const _matchActionsLabel = () => _tKey('ho_match_actions', 'Match actions');
+  const _matchShortLabel = () => _tKey('ho_match_short', 'Match');
+  const _ICON_MATCH_SLIDERS =
+    'M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4';
+  const _GIVE_UP_ICON_FALLBACK =
+    '<span class="material-symbols-outlined text-xs" aria-hidden="true">flag</span>';
   const _btnText = (el, fallback) => {
     if (!el) return fallback;
     const clone = el.cloneNode?.(true);
@@ -623,12 +629,13 @@
       menu.innerHTML = '';
       addAction(_tKey('stats_title', 'Statistics'), $id('stats-btn'));
       addAction(_tKey('settings_title', 'Settings'), $id('fa-settings-btn'));
-      addAction(_tKey('oc_title', 'Open Challenge'), $id('fa-open-challenge-btn'));
       if (!$id('fa-lives-bar')) {
+        addAction(_tKey('oc_title', 'Open Challenge'), $id('fa-open-challenge-btn'));
         const pnpBtn = $id('pnp-trigger-btn');
         if (!isHiddenOrDisabled(pnpBtn)) addAction(_btnText(pnpBtn, 'Pass & Play'), pnpBtn);
         const giveUpBtn = $id('give-up-btn');
-        if (!isHiddenOrDisabled(giveUpBtn)) addAction(_tKey('give_up', 'Give Up'), giveUpBtn);
+        if (!isHiddenOrDisabled(giveUpBtn))
+          addAction(_tKey('give_up', 'Give Up'), giveUpBtn, _GIVE_UP_ICON_FALLBACK);
       }
       addAction(
         _tKey('feedback_report_issue_link', 'Report Issue'),
@@ -796,16 +803,18 @@
     if (!livesBar || $id('fa-lives-actions-btn') || typeof document.createElement !== 'function')
       return;
 
-    const actionsLabel = _moreLabel();
+    const actionsLabel = _matchActionsLabel();
+    const shortLabel = _matchShortLabel();
     const menuId = 'fa-lives-actions-menu';
     const btn = createHeaderIconBtn(
       'fa-lives-actions-btn',
       'fa-lives-actions-btn',
       actionsLabel,
       actionsLabel,
-      'M5 12h.01M12 12h.01M19 12h.01',
+      _ICON_MATCH_SLIDERS,
       () => {}
     );
+    btn.innerHTML = `${faIconSvg(_ICON_MATCH_SLIDERS, 16)}<span class="fa-lives-actions-label" aria-hidden="true">${shortLabel}</span>`;
     _hoAttr(btn, 'aria-haspopup', 'menu');
     _hoAttr(btn, 'aria-expanded', 'false');
 
@@ -833,14 +842,19 @@
       if (restoreFocus) btn.focus?.();
     };
 
-    const addItem = (label, srcEl) => {
+    const addItem = (label, srcEl, iconFallback) => {
       if (isUnavailable(srcEl)) return;
       const item = _hoMk('button', 'fa-overflow-item', 'menuitem');
       item.type = 'button';
       if (srcEl.id) _hoAttr(item, 'data-source-id', srcEl.id);
       const iconSvg = srcEl.querySelector?.('svg');
       const iconMat = !iconSvg ? srcEl.querySelector?.('.material-symbols-outlined') : null;
-      item.innerHTML = `${iconSvg ? iconSvg.outerHTML : iconMat ? iconMat.outerHTML : ''}<span>${label}</span>`;
+      const iconHtml = iconSvg
+        ? iconSvg.outerHTML
+        : iconMat
+          ? iconMat.outerHTML
+          : iconFallback || '';
+      item.innerHTML = `${iconHtml}<span>${label}</span>`;
       item.addEventListener('click', () => {
         close(false);
         srcEl._faEntrySourceOverride = 'mobile_lives_actions_menu';
@@ -861,31 +875,36 @@
         _tKey('oc_title', 'Open Challenge'),
         $id('fa-oc-lobby-btn') || $id('fa-open-challenge-btn')
       );
-      addItem(_tKey('give_up', 'Give Up'), $id('give-up-btn'));
+      addItem(_tKey('give_up', 'Give Up'), $id('give-up-btn'), _GIVE_UP_ICON_FALLBACK);
     };
 
     const positionMenu = () => {
-      if (typeof btn.getBoundingClientRect !== 'function') return;
-      const r = btn.getBoundingClientRect();
-      const vw = typeof window !== 'undefined' ? window.innerWidth || 390 : 390;
-      const topPx = Math.max(8, Math.round(r.bottom + 6));
-      const rightPx = Math.max(8, Math.round(vw - r.right));
-      if (menu.style) {
-        menu.style.top = `${topPx}px`;
-        menu.style.right = `${rightPx}px`;
+      if (!menu.style) return;
+      menu.style.top = '';
+      menu.style.right = '0px';
+      if (typeof menu.getBoundingClientRect !== 'function') return;
+      const mr = menu.getBoundingClientRect();
+      if (mr.width > 0 && mr.left < 8) {
+        menu.style.right = `${Math.round(mr.left - 8)}px`;
       }
     };
 
     const open = () => {
       populate();
       if (!menu.children?.length && !menu.querySelector?.('[role="menuitem"]')) return;
-      positionMenu();
       isOpen = true;
       menu.classList.remove('hidden');
+      positionMenu();
       _hoAttr(btn, 'aria-expanded', 'true');
       menu.querySelector?.('[role="menuitem"]')?.focus?.();
       trackEvent('lives_actions_menu_open', { entry_source: 'lives_actions_btn' });
     };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener?.('resize', () => {
+        if (isOpen) positionMenu();
+      });
+    }
 
     btn.onclick = null;
     btn.addEventListener('click', () => {
