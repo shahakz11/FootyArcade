@@ -42,10 +42,10 @@ class TestPassportFcInitialLoad(unittest.TestCase):
 
         content = render_template_i18n(content, "en")
 
-        # 1. Anchor club hero card header should be neutral placeholder "..."
+        # 1. Anchor club hero card header should be neutral placeholder "..." (non-heading div)
         self.assertRegex(
             content,
-            r'<h3 id="anchor-club-name"[^>]*>\s*\.\.\.\s*</h3>',
+            r'<div id="anchor-club-name"[^>]*>\s*\.\.\.\s*</div>',
             "Anchor club name header must not contain hardcoded club text like BARCELONA.",
         )
 
@@ -104,7 +104,7 @@ class TestPassportFcInitialLoad(unittest.TestCase):
             # Check anchor club header
             self.assertRegex(
                 content,
-                r'<h3 id="anchor-club-name"[^>]*>\s*\.\.\.\s*</h3>',
+                r'<div id="anchor-club-name"[^>]*>\s*\.\.\.\s*</div>',
                 f"File {rel_path} has hardcoded anchor-club-name instead of clean placeholder.",
             )
 

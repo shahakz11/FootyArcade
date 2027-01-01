@@ -2066,6 +2066,7 @@
     "var_rate_limit_title": "CABINE DO VAR OCUPADA",
     "var_rate_limit_window_reason": "Muitas apelações ao VAR no momento. Aguarde um instante e tente novamente.",
     "var_replay_alt": "Replay do VAR",
+    "var_report_data_error_btn": "Relatar erro de dados",
     "var_retry_btn": "TENTAR VAR NOVAMENTE",
     "var_retry_countdown_btn": "TENTAR EM {sec}s",
     "var_review": "Revisar VAR",

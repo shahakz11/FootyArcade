@@ -44,6 +44,36 @@ HEADING_RE = re.compile(
     re.DOTALL | re.IGNORECASE,
 )
 
+PLACEHOLDER_QUESTION_MARKS_RE = re.compile(r"\?{2,}")
+PLACEHOLDER_ELLIPSIS_RE = re.compile(r"^(?:\.{3,}|…+)$")
+PLACEHOLDER_LOADING_RE = re.compile(
+    r"^(?:loading|cargando|carregando)(?:\s*(?:\.{2,}|…))?$",
+    re.IGNORECASE,
+)
+PLACEHOLDER_LOADING_TOKEN_RE = re.compile(r"\{\{\s*t\.tpl_loading_ellipsis\s*\}\}")
+HARDCODED_SAMPLE_CLUB_HEADINGS = frozenset(
+    {
+        "real madrid",
+        "atlético de madrid",
+        "atletico de madrid",
+        "atlético madrid",
+        "atletico madrid",
+        "fc barcelona",
+        "barcelona",
+        "manchester united",
+        "manchester city",
+        "liverpool",
+        "arsenal",
+        "chelsea",
+        "bayern munich",
+        "bayern münchen",
+        "juventus",
+        "ac milan",
+        "inter milan",
+        "paris saint-germain",
+    }
+)
+
 
 def _line_number(content: str, offset: int) -> int:
     return content.count("\n", 0, offset) + 1
@@ -83,6 +113,28 @@ def validate_no_heading_skips(content: str, label: str = "<fixture>") -> list[st
             )
         prev_level = level
         prev_text = text
+    return errors
+
+
+def validate_no_placeholder_headings(content: str, label: str = "<fixture>") -> list[str]:
+    """Return errors for any `<h1>`–`<h6>` containing placeholder text or hardcoded sample club names."""
+    errors: list[str] = []
+    for match in HEADING_RE.finditer(content):
+        level = match.group("level")
+        text = _strip_tags(match.group("inner"))
+        lower = text.casefold()
+        reason = None
+        if PLACEHOLDER_QUESTION_MARKS_RE.search(text):
+            reason = "repeated '?' placeholder"
+        elif PLACEHOLDER_ELLIPSIS_RE.match(text):
+            reason = "ellipsis placeholder"
+        elif PLACEHOLDER_LOADING_RE.match(text) or PLACEHOLDER_LOADING_TOKEN_RE.search(text):
+            reason = "loading placeholder"
+        elif lower in HARDCODED_SAMPLE_CLUB_HEADINGS:
+            reason = "hardcoded sample club name"
+        if reason is not None:
+            line = _line_number(content, match.start())
+            errors.append(f"{label}:L{line}: <h{level}> contains {reason}: {text!r}")
     return errors
 
 
@@ -136,6 +188,27 @@ class TestHeadingSemantics(unittest.TestCase):
             all_errors,
             [],
             "Heading level skips found:\n" + "\n".join(all_errors),
+        )
+
+    def test_no_placeholder_text_inside_headings(self):
+        """No h1-h6 across static HTML, templates, or compiled EN/ES pages may contain placeholder strings or hardcoded sample club names."""
+        all_errors: list[str] = []
+        for fpath in self._all_html_paths():
+            rel_path = os.path.relpath(fpath, ROOT_DIR)
+            with open(fpath, encoding="utf-8") as fh:
+                content = fh.read()
+            if rel_path.startswith("templates/") and rel_path.endswith("_template.html"):
+                import fetch_daily
+
+                game_id = os.path.basename(rel_path).removesuffix("_template.html")
+                content = fetch_daily.expand_template_partials(content, {"id": game_id})
+            all_errors.extend(validate_no_placeholder_headings(content, label=rel_path))
+
+        self.assertEqual(
+            all_errors,
+            [],
+            "Placeholder or sample club text found inside heading elements:\n"
+            + "\n".join(all_errors),
         )
 
     def test_compiled_headings_preserve_clean_en_and_es_text(self):
@@ -194,6 +267,24 @@ class TestHeadingSemantics(unittest.TestCase):
         self.assertEqual(len(errors), 1, f"Expected 1 error, got: {errors}")
         self.assertIn("<h2", errors[0])
         self.assertIn("<h4", errors[0])
+
+    def test_fixture_fails_when_heading_contains_placeholder_or_sample_club(self):
+        """Negative test: placeholder text or hardcoded sample club names inside h1-h6 must fail validation."""
+        fixture = (
+            "<h1>Player Chain</h1>"
+            '<h2 id="player-name-display">??? ??????</h2>'
+            '<h2 id="home-club-name">REAL MADRID</h2>'
+            '<h2 id="away-club-name">ATLÉTICO DE MADRID</h2>'
+            '<h3 id="target-name">...</h3>'
+            '<h3 id="loading-name">Loading...</h3>'
+        )
+        errors = validate_no_placeholder_headings(fixture, label="fixture_placeholder_headings")
+        self.assertEqual(len(errors), 5, f"Expected 5 errors, got: {errors}")
+        self.assertTrue(any("??? ??????" in err for err in errors), errors)
+        self.assertTrue(any("REAL MADRID" in err for err in errors), errors)
+        self.assertTrue(any("ATLÉTICO DE MADRID" in err for err in errors), errors)
+        self.assertTrue(any("'...'" in err for err in errors), errors)
+        self.assertTrue(any("Loading..." in err for err in errors), errors)
 
 
 if __name__ == "__main__":

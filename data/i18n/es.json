@@ -2066,6 +2066,7 @@
     "var_rate_limit_title": "SALA VAR OCUPADA",
     "var_rate_limit_window_reason": "Demasiadas apelaciones al VAR en este momento. Espera un momento y vuelve a intentarlo.",
     "var_replay_alt": "Repetición del VAR",
+    "var_report_data_error_btn": "Reportar error de datos",
     "var_retry_btn": "REINTENTAR VAR",
     "var_retry_countdown_btn": "REINTENTAR EN {sec}s",
     "var_review": "Revisión VAR",
