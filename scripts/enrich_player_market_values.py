@@ -584,6 +584,155 @@ def _load_club_prominence_and_pkl_clubs(base_dir):
     return club_mv_by_norm, pkl_clubs_by_id
 
 
+# Verified .player_catalog_cache.json anomalies whose cache club histories carry wrong
+# namesake nationality/position metadata (Aldair 4151 -> Guinea-Bissau/Attack; Jorginho 102017 -> Brazil).
+HOMONYM_CACHE_ANOMALY_ALLOWLIST = frozenset({4151, 102017})
+
+
+def _load_catalog_cache_records(base_dir):
+    """Loads cached player profiles from .player_catalog_cache.json when present."""
+    cache_path = os.path.join(base_dir, ".player_catalog_cache.json")
+    if not os.path.exists(cache_path):
+        return []
+    try:
+        with open(cache_path, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
+def reconcile_homonym_metadata_from_cache(
+    players_by_id,
+    pkl_clubs_by_id,
+    catalog_cache_records,
+    *,
+    country_norms=None,
+    authoritative_meta_pids=None,
+    allowlist_ids=HOMONYM_CACHE_ANOMALY_ALLOWLIST,
+    club_cleaner=None,
+):
+    """Deterministically reconcile swapped Nationality/Position across numeric homonym groups.
+
+    Matches numeric homonyms against .player_catalog_cache.json by normalized name and at least
+    2 unique overlapping senior clubs from .player_career_db.pkl. Updates Nationality and broad
+    Position (via to_macro_pos) only when a single cache record wins with strictly higher club
+    overlap, its nationality belongs to the homonym group's nationality set and differs from the
+    current nationality, and the player_id is neither allowlisted nor already authoritative.
+    """
+    if not players_by_id or not pkl_clubs_by_id or not catalog_cache_records:
+        return 0
+
+    if club_cleaner is None:
+        try:
+            from build_player_chain_datasets import clean_club_name as _clean_club_name
+
+            club_cleaner = _clean_club_name
+        except Exception:
+            club_cleaner = None
+
+    if country_norms is None:
+        country_norms = _build_country_norm_set(players_by_id.values())
+    allowlist = {int(x) for x in (allowlist_ids or ())}
+    auth_pids = {str(x) for x in (authoritative_meta_pids or ())}
+
+    by_norm = collections.defaultdict(list)
+    for rec in players_by_id.values():
+        if not isinstance(rec, dict):
+            continue
+        pid = normalize_entity_id(rec.get("player_id"))
+        if not is_numeric_entity_id(pid):
+            continue
+        nm = normalize_name(rec.get("Name", ""))
+        if nm:
+            by_norm[nm].append(rec)
+
+    homonym_groups = {nm: recs for nm, recs in by_norm.items() if len(recs) >= 2}
+    if not homonym_groups:
+        return 0
+
+    def _norm_club_set(raw_clubs):
+        clubs_out = set()
+        for raw_c in raw_clubs:
+            c_str = str(raw_c or "").strip()
+            if not c_str:
+                continue
+            cleaned = (club_cleaner(c_str) or c_str) if club_cleaner is not None else c_str
+            nc = normalize_name(cleaned)
+            if nc and nc not in country_norms:
+                clubs_out.add(nc)
+        return clubs_out
+
+    cache_by_norm = collections.defaultdict(list)
+    for c in catalog_cache_records:
+        if not isinstance(c, dict):
+            continue
+        cn = normalize_name(c.get("Name") or c.get("norm_name") or "")
+        if cn and cn in homonym_groups:
+            clubs_raw = c.get("Clubs") or ""
+            if isinstance(clubs_raw, str):
+                parts = [x.strip() for x in clubs_raw.split(",") if x.strip()]
+            elif isinstance(clubs_raw, (list, tuple, set)):
+                parts = list(clubs_raw)
+            else:
+                parts = []
+            c_clubs = _norm_club_set(parts)
+            if len(c_clubs) < 2:
+                continue
+            c_nat = normalize_nationality(str(c.get("Nationality") or "").strip())
+            c_pos = to_macro_pos(str(c.get("Position") or "").strip(), log_missing=False)
+            cache_by_norm[cn].append((c_clubs, c_nat, c_pos))
+
+    reconciled = 0
+    for nm, recs in homonym_groups.items():
+        cands = cache_by_norm.get(nm)
+        if not cands:
+            continue
+        group_nats = {
+            normalize_nationality(str(r.get("Nationality") or "").strip())
+            for r in recs
+            if normalize_nationality(str(r.get("Nationality") or "").strip())
+        }
+        if len(group_nats) < 2:
+            continue
+
+        for rec in recs:
+            pid = normalize_entity_id(rec.get("player_id"))
+            if not is_numeric_entity_id(pid) or pid in allowlist or str(pid) in auth_pids:
+                continue
+            p_clubs = _norm_club_set(pkl_clubs_by_id.get(pid) or ())
+            if len(p_clubs) < 2:
+                continue
+
+            best_ov = 0
+            best_cands = []
+            for c_clubs, c_nat, c_pos in cands:
+                ov = len(p_clubs & c_clubs)
+                if ov < 2:
+                    continue
+                if ov > best_ov:
+                    best_ov = ov
+                    best_cands = [(c_nat, c_pos)]
+                elif ov == best_ov:
+                    best_cands.append((c_nat, c_pos))
+
+            # Strictly higher single-record winner required (no ties)
+            if len(best_cands) != 1:
+                continue
+
+            win_nat, win_pos = best_cands[0]
+            cur_nat = normalize_nationality(str(rec.get("Nationality") or "").strip())
+            if not win_nat or win_nat not in group_nats or win_nat == cur_nat:
+                continue
+
+            rec["Nationality"] = win_nat
+            if win_pos and win_pos != "Player":
+                rec["Position"] = win_pos
+            reconciled += 1
+
+    return reconciled
+
+
 def _build_country_norm_set(players_iterable):
     """Builds a normalized set of country / national team names to filter out when picking player clubs."""
     countries = set()
@@ -1567,6 +1716,20 @@ def main(argv=None):
             existing_aliases,
             incoming_is_numeric=orig_is_numeric,
             authoritative_mv=False,
+        )
+
+    # 4c-ii. Deterministically reconcile numeric homonym Nationality/Position swaps from
+    # .player_catalog_cache.json using >= 2 overlapping senior clubs before manual overrides.
+    catalog_cache_records = _load_catalog_cache_records(base_dir)
+    reconciled_homonyms = reconcile_homonym_metadata_from_cache(
+        players_by_id=players_by_id,
+        pkl_clubs_by_id=pkl_clubs_by_id,
+        catalog_cache_records=catalog_cache_records,
+        authoritative_meta_pids=authoritative_meta_pids,
+    )
+    if reconciled_homonyms:
+        print(
+            f"Reconciled {reconciled_homonyms} numeric homonym record(s) from .player_catalog_cache.json."
         )
 
     # Enforce explicit ID-keyed overrides from data/player_metadata_overrides.json over any

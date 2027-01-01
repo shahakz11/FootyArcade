@@ -3573,7 +3573,7 @@
         "is_hidden": false
       },
       {
-        "player_id": 54836,
+        "player_id": 93935,
         "player_name": "Sergio Escudero",
         "autocomplete_name": "Sergio Escudero",
         "number": 18,
@@ -3714,7 +3714,7 @@
     "total_missing": 6,
     "home_lineup": [
       {
-        "player_id": 1095551,
+        "player_id": "custom:player:beto-portugal-goalkeeper",
         "player_name": "Beto",
         "autocomplete_name": "Beto",
         "number": 13,
@@ -3941,7 +3941,7 @@
         "is_hidden": true
       },
       {
-        "player_id": 1089410,
+        "player_id": "custom:player:guilherme-siqueira-brazil-defender",
         "player_name": "Guilherme Siqueira",
         "autocomplete_name": "Guilherme Siqueira",
         "number": 16,

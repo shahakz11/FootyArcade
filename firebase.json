@@ -50,6 +50,15 @@
         ]
       },
       {
+        "source": "/assets/pwa/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=86400, stale-while-revalidate=604800"
+          }
+        ]
+      },
+      {
         "source": "/games/catalog/**",
         "headers": [
           {
@@ -179,6 +188,10 @@
         "source": "/manifest.json",
         "headers": [
           {
+            "key": "Content-Type",
+            "value": "application/manifest+json; charset=utf-8"
+          },
+          {
             "key": "Cache-Control",
             "value": "public, max-age=300, stale-while-revalidate=86400"
           }
@@ -188,6 +201,10 @@
         "source": "/es/manifest.json",
         "headers": [
           {
+            "key": "Content-Type",
+            "value": "application/manifest+json; charset=utf-8"
+          },
+          {
             "key": "Cache-Control",
             "value": "public, max-age=300, stale-while-revalidate=86400"
           }
@@ -196,6 +213,10 @@
       {
         "source": "/pt/manifest.json",
         "headers": [
+          {
+            "key": "Content-Type",
+            "value": "application/manifest+json; charset=utf-8"
+          },
           {
             "key": "Cache-Control",
             "value": "public, max-age=300, stale-while-revalidate=86400"

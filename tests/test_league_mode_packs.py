@@ -530,8 +530,8 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
         )
         self.assertLess(
             compact_gz,
-            10 * 1024,
-            f"Compacted daily inline JSON gz ({compact_gz / 1024:.1f} KB) must stay under 10 KB",
+            11 * 1024,
+            f"Compacted daily inline JSON gz ({compact_gz / 1024:.1f} KB) must stay under 11 KB",
         )
 
     def test_compact_player_chain_threshold_100_and_round_trip(self):

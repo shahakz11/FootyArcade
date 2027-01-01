@@ -3332,6 +3332,12 @@ class PuzzleVerifier:
                         pname,
                     )
 
+        # 1b-4. Tier-1 numeric homonym reconciliation & career-country contradiction guard:
+        # Validates 100% of numeric homonym groups in all_players.json against
+        # .player_catalog_cache.json club overlap (>= 2 unique senior clubs) and
+        # data/club_locations.json career-country contradictions.
+        self._audit_numeric_homonym_metadata()
+
         # 1d. Tier-1 Legend crosswalk & senior club overlap audit
         hc_data = self._get_legend_crosswalk()
         if hc_data:
@@ -9020,13 +9026,206 @@ class PuzzleVerifier:
     )
 
     # Verified pre-2015 catalog entries whose canonical all_players.json player_id is >= 1,000,000
-    # (not younger homonyms; sole matching catalog records for those players).
-    VERIFIED_PRE2015_HIGH_ID_ALLOWLIST = frozenset(
+    # (empty after 2014 EL Finalists Beto and Guilherme Siqueira were moved to dedicated custom IDs).
+    VERIFIED_PRE2015_HIGH_ID_ALLOWLIST = frozenset()
+
+    # Verified foreign-league internationals in multi-nationality homonym groups whose
+    # club_locations.json-mapped clubs all sit in a namesake's country (e.g. Welsh/NI/Cape Verde
+    # internationals playing in England/Portugal, or Brazilian/Argentine players in Portugal/Italy).
+    VERIFIED_HOMONYM_FOREIGN_LEAGUE_ALLOWLIST = frozenset(
         {
-            (91201401, 1095551),  # Beto (Portugal GK, 2014 EL Final SEV vs BEN)
-            (91201401, 1089410),  # Guilherme Siqueira (Brazil LB, 2014 EL Final SEV vs BEN)
+            3672,  # Andy Johnson (Wales, played in England)
+            817612,  # Luke Harris (Wales, played in England)
+            696631,  # Isaiah Jones (Sierra Leone, played in England)
+            103934,  # Michael Smith (Northern Ireland, played in England/Scotland)
+            565232,  # André Silva (Brazil, played in Portugal & São Paulo)
+            409553,  # Franco Ferrari (Argentina, played in Italy)
+            92042,  # Tiago Almeida (Cape Verde, played in Portugal)
+            86062,  # Adilson (Brazil, played in Botafogo-SP & Portugal)
+            377576,  # Hugo Gomes (Brazil, played in Atlético-GO & Portugal)
+            298410,  # João Pedro (Guinea-Bissau international, played in Portugal)
         }
     )
+
+    def _audit_numeric_homonym_metadata(self):
+        """Tier-1 check 1b-4: validate 100% of numeric homonym groups in all_players.json
+        against .player_catalog_cache.json club overlap and data/club_locations.json
+        career-country contradictions."""
+        if not self.all_players:
+            return
+
+        from build_player_chain_datasets import clean_club_name as _clean_club_name
+        from scripts.enrich_player_market_values import (
+            HOMONYM_CACHE_ANOMALY_ALLOWLIST,
+            _load_catalog_cache_records,
+            _load_player_metadata_overrides,
+        )
+
+        by_norm = {}
+        all_nats_norm = {normalize_search_text(n) for n in self.canonical_nationalities if n}
+        for p in self.all_players:
+            if not isinstance(p, dict):
+                continue
+            p_nat_raw = canonicalize_country(str(p.get("Nationality") or "").strip())
+            if p_nat_raw:
+                all_nats_norm.add(normalize_search_text(p_nat_raw))
+            pid = normalize_entity_id(p.get("player_id"))
+            if not is_numeric_entity_id(pid):
+                continue
+            nm = normalize_search_text(str(p.get("Name") or "").strip())
+            if nm:
+                by_norm.setdefault(nm, []).append((pid, p))
+
+        homonym_groups = {nm: recs for nm, recs in by_norm.items() if len(recs) >= 2}
+        if not homonym_groups:
+            return
+
+        career_clubs_by_pid = getattr(self, "_career_clubs_by_pid", None)
+        if career_clubs_by_pid is None:
+            _c2e, _ename, eclubs = self._get_career_db_entities()
+            career_clubs_by_pid = eclubs or {}
+
+        cache_records = getattr(self, "_catalog_cache_records", None)
+        if cache_records is None and len(self.all_players) >= 1000:
+            cache_records = _load_catalog_cache_records(PROJECT_ROOT)
+
+        club_locations = getattr(self, "_club_locations", None)
+        if club_locations is None and len(self.all_players) >= 1000:
+            club_locs_path = os.path.join(PROJECT_ROOT, "data", "club_locations.json")
+            if os.path.exists(club_locs_path):
+                try:
+                    club_locations = load_json_cached(club_locs_path)
+                except Exception:
+                    club_locations = {}
+
+        overrides_by_id = getattr(self, "_metadata_overrides_by_id", None)
+        if overrides_by_id is None and len(self.all_players) >= 1000:
+            overrides_by_id = _load_player_metadata_overrides(PROJECT_ROOT)
+        overrides_by_id = overrides_by_id or {}
+
+        def _norm_club_set(raw_clubs):
+            out = set()
+            for raw_c in raw_clubs:
+                c_str = str(raw_c or "").strip()
+                if not c_str:
+                    continue
+                cleaned = _clean_club_name(c_str) or c_str
+                nc = normalize_search_text(cleaned)
+                if nc and nc not in all_nats_norm:
+                    out.add(nc)
+            return out
+
+        # Index .player_catalog_cache.json for homonym names only
+        cache_by_norm = {}
+        if isinstance(cache_records, list) and cache_records:
+            for c in cache_records:
+                if not isinstance(c, dict):
+                    continue
+                cn = normalize_search_text(str(c.get("Name") or c.get("norm_name") or "").strip())
+                if cn and cn in homonym_groups:
+                    clubs_raw = c.get("Clubs") or ""
+                    if isinstance(clubs_raw, str):
+                        parts = [x.strip() for x in clubs_raw.split(",") if x.strip()]
+                    elif isinstance(clubs_raw, (list, tuple, set)):
+                        parts = list(clubs_raw)
+                    else:
+                        parts = []
+                    c_clubs = _norm_club_set(parts)
+                    if len(c_clubs) < 2:
+                        continue
+                    c_nat = canonicalize_country(str(c.get("Nationality") or "").strip())
+                    cache_by_norm.setdefault(cn, []).append((c_clubs, c_nat))
+
+        # Index data/club_locations.json -> normalized club name -> canonical country
+        club_country = {}
+        if isinstance(club_locations, dict) and club_locations:
+            for raw_k, info in club_locations.items():
+                if isinstance(info, dict) and info.get("country"):
+                    country = canonicalize_country(str(info["country"]).strip())
+                    if not country:
+                        continue
+                    nk = normalize_search_text(raw_k)
+                    if nk:
+                        club_country[nk] = country
+                    ck = _clean_club_name(raw_k)
+                    if ck:
+                        nck = normalize_search_text(ck)
+                        if nck:
+                            club_country[nck] = country
+
+        for nm, recs in homonym_groups.items():
+            group_nats = {
+                canonicalize_country(str(p.get("Nationality") or "").strip())
+                for _pid, p in recs
+                if canonicalize_country(str(p.get("Nationality") or "").strip())
+            }
+            if len(group_nats) < 2:
+                continue
+
+            cands = cache_by_norm.get(nm) or []
+            for pid, p in recs:
+                ov = overrides_by_id.get(str(pid)) or overrides_by_id.get(pid)
+                if isinstance(ov, dict) and ov.get("Nationality"):
+                    continue
+
+                pname = str(p.get("Name") or "").strip()
+                p_nat = canonicalize_country(str(p.get("Nationality") or "").strip())
+                raw_clubs = career_clubs_by_pid.get(pid) or career_clubs_by_pid.get(str(pid)) or ()
+                p_clubs = _norm_club_set(raw_clubs)
+                if len(p_clubs) < 2:
+                    continue
+
+                # 1b-4a. Cache club-overlap homonym parity check
+                flagged_by_cache = False
+                if cands and pid not in HOMONYM_CACHE_ANOMALY_ALLOWLIST:
+                    best_ov = 0
+                    best_nats = []
+                    for c_clubs, c_nat in cands:
+                        ov_cnt = len(p_clubs & c_clubs)
+                        if ov_cnt < 2:
+                            continue
+                        if ov_cnt > best_ov:
+                            best_ov = ov_cnt
+                            best_nats = [c_nat]
+                        elif ov_cnt == best_ov:
+                            best_nats.append(c_nat)
+                    if len(best_nats) == 1:
+                        win_nat = best_nats[0]
+                        if win_nat and win_nat in group_nats and win_nat != p_nat:
+                            flagged_by_cache = True
+                            self.log_issue(
+                                "master_entities",
+                                0,
+                                "ERROR",
+                                f"all_players.json ('{pname}', player_id={pid}): homonym Nationality "
+                                f"swap '{p_nat}' vs .player_catalog_cache.json '{win_nat}' "
+                                f"({best_ov} overlapping senior clubs)",
+                                "player",
+                                pname,
+                            )
+
+                # 1b-4b. Career-country contradiction check via data/club_locations.json
+                if (
+                    not flagged_by_cache
+                    and club_country
+                    and pid not in self.VERIFIED_HOMONYM_FOREIGN_LEAGUE_ALLOWLIST
+                ):
+                    mapped_countries = [club_country[c] for c in p_clubs if c in club_country]
+                    if len(mapped_countries) >= 2:
+                        distinct_countries = set(mapped_countries)
+                        if len(distinct_countries) == 1:
+                            only_country = next(iter(distinct_countries))
+                            if only_country in group_nats and only_country != p_nat:
+                                self.log_issue(
+                                    "master_entities",
+                                    0,
+                                    "ERROR",
+                                    f"all_players.json ('{pname}', player_id={pid}): homonym "
+                                    f"career-country contradiction '{p_nat}' vs {len(mapped_countries)} "
+                                    f"club_locations.json clubs all in '{only_country}'",
+                                    "player",
+                                    pname,
+                                )
 
     def _load_career_stats_profiles(self, root_dir=PROJECT_ROOT):
         """Load profiles dict {str(player_id): profile} from player_career_stats_summary.json."""
