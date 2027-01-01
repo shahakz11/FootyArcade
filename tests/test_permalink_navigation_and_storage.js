@@ -1837,6 +1837,206 @@ async function run() {
     }
   });
 
+  await test('Dynamic _d{k}.html archive routes hydrate from puzzle JSON, enforce noindex, integrate with route-prefetch, and recover on invalid offsets/offline', async () => {
+    const PREFETCH_CODE = fs.readFileSync(
+      path.join(ROOT, 'games', 'footy-route-prefetch.js'),
+      'utf8'
+    );
+
+    // 1. parsePermalinkRoute parses EN/ES/PT _d{k}.html routes and ignores daily shells like transfer_destination.html
+    {
+      const env = createSandbox({ pathname: '/games/transfer_destination.html' });
+      assert.strictEqual(
+        env.sandbox.FootyUI.parsePermalinkRoute('/games/transfer_destination.html'),
+        null,
+        'Daily shell transfer_destination.html must not match _d route parser'
+      );
+      assert.deepStrictEqual(
+        { ...env.sandbox.FootyUI.parsePermalinkRoute('/games/club_connect_d1.html') },
+        { gameId: 'club_connect', dayOffset: 1 }
+      );
+      assert.deepStrictEqual(
+        { ...env.sandbox.FootyUI.parsePermalinkRoute('/es/games/top_transfers_d7.html') },
+        { gameId: 'top_transfers', dayOffset: 7 }
+      );
+      assert.deepStrictEqual(
+        { ...env.sandbox.FootyUI.parsePermalinkRoute('/pt/games/career_flight_d3.html') },
+        { gameId: 'career_flight', dayOffset: 3 }
+      );
+    }
+
+    // 2. Hydrating EN/ES/PT _d{k}.html loads p{today - k}.json, sets globals, robots=noindex,follow, and title
+    for (const [pathname, dayOffset] of [
+      ['/games/club_connect_d1.html', 1],
+      ['/es/games/club_connect_d2.html', 2],
+      ['/pt/games/club_connect_d7.html', 7],
+    ]) {
+      const env = createSandbox({ pathname });
+      const fetchedUrls = [];
+      let launched = null;
+      await env.sandbox.FootyUI.bootGamePermalink(
+        {
+          gameId: 'club_connect',
+          embeddedData: { grid: 'today' },
+          embeddedPuzzleNum: 50,
+          todayPuzzleNum: 50,
+          maxBackDays: 7,
+          fetchFn: async (url) => {
+            fetchedUrls.push(url);
+            return {
+              ok: true,
+              json: async () => ({
+                puzzleNum: 50 - dayOffset,
+                puzzleId: 500 + (50 - dayOffset),
+                puzzleDate: '2026-04-01',
+                data: { grid: `archive-d${dayOffset}` },
+              }),
+            };
+          },
+        },
+        (cfg) => {
+          launched = cfg;
+        }
+      );
+      assert.strictEqual(fetchedUrls.length, 1, `${pathname}: must fetch target puzzle JSON once`);
+      assert.ok(
+        fetchedUrls[0].endsWith(`/p${50 - dayOffset}.json`),
+        `${pathname}: expected p${50 - dayOffset}.json, got ${fetchedUrls[0]}`
+      );
+      assert.ok(launched, `${pathname}: must launch game`);
+      assert.strictEqual(launched.puzzleNum, 50 - dayOffset);
+      assert.strictEqual(launched.dayOffset, dayOffset);
+      assert.strictEqual(launched.isBackInTime, true);
+      assert.deepStrictEqual(launched.gameData, { grid: `archive-d${dayOffset}` });
+      assert.strictEqual(env.sandbox.DAY_OFFSET, dayOffset);
+      assert.strictEqual(env.sandbox.IS_BACK_IN_TIME, true);
+      assert.strictEqual(env.sandbox.PUZZLE_NUMBER, 50 - dayOffset);
+      assert.strictEqual(env.sandbox.PUZZLE_DATE, '2026-04-01');
+      assert.strictEqual(
+        env.sandbox.document.querySelector('meta[name="robots"]').getAttribute('content'),
+        'noindex, follow',
+        `${pathname}: _d route must enforce meta robots noindex, follow`
+      );
+      assert.ok(
+        env.sandbox.document.title.includes(`#${50 - dayOffset}`),
+        `${pathname}: document.title must include #${50 - dayOffset}, got ${env.sandbox.document.title}`
+      );
+    }
+
+    // 3. footy-route-prefetch.js on _d1.html defers cleanly when PUZZLE_NUMBER is unavailable,
+    //    and prefetches without duplicate fetches when PUZZLE_NUMBER is already present
+    {
+      const deferEnv = createSandbox({ pathname: '/games/club_connect_d1.html' });
+      deferEnv.sandbox.PUZZLE_NUMBER = undefined;
+      deferEnv.sandbox.FootyUI = undefined;
+      const deferFetches = [];
+      deferEnv.sandbox.fetch = async (url) => {
+        deferFetches.push(url);
+        return { ok: true, json: async () => ({}) };
+      };
+      vm.runInContext(PREFETCH_CODE, deferEnv.sandbox);
+      assert.strictEqual(
+        deferFetches.length,
+        0,
+        'Prefetcher must defer when current PUZZLE_NUMBER is not yet known'
+      );
+      assert.strictEqual(deferEnv.sandbox.__faRoutePrefetch, undefined);
+
+      const prefetchEnv = createSandbox({ pathname: '/games/club_connect_d2.html' });
+      prefetchEnv.sandbox.PUZZLE_NUMBER = 42;
+      const fetchedUrls = [];
+      prefetchEnv.sandbox.fetch = async (url) => {
+        fetchedUrls.push(url);
+        return {
+          ok: true,
+          json: async () => ({ puzzleId: 40, data: { grid: 'prefetched-d2' } }),
+        };
+      };
+      vm.runInContext(PREFETCH_CODE, prefetchEnv.sandbox);
+      assert.ok(prefetchEnv.sandbox.__faRoutePrefetch);
+      assert.strictEqual(
+        prefetchEnv.sandbox.__faRoutePrefetch.url,
+        '../games/puzzles/club_connect/p40.json'
+      );
+      assert.strictEqual(fetchedUrls.length, 1);
+
+      let launched = null;
+      await prefetchEnv.sandbox.FootyUI.bootGamePermalink(
+        {
+          gameId: 'club_connect',
+          embeddedData: { grid: 'today' },
+          embeddedPuzzleNum: 42,
+          todayPuzzleNum: 42,
+          maxBackDays: 7,
+        },
+        (cfg) => {
+          launched = cfg;
+        }
+      );
+      assert.strictEqual(
+        fetchedUrls.length,
+        1,
+        'bootGamePermalink must reuse _d prefetch without duplicate fetch'
+      );
+      assert.deepStrictEqual(launched.gameData, { grid: 'prefetched-d2' });
+      assert.strictEqual(launched.dayOffset, 2);
+      assert.strictEqual(launched.puzzleNum, 40);
+    }
+
+    // 4. Out-of-range offsets (_d0, _d8, requestedNum < 1) and offline errors render recovery card
+    for (const [pathname, todayNum] of [
+      ['/games/club_connect_d0.html', 42],
+      ['/games/club_connect_d8.html', 42],
+      ['/games/club_connect_d5.html', 3],
+    ]) {
+      const env = createSandbox({ pathname });
+      let started = false;
+      await env.sandbox.FootyUI.bootGamePermalink(
+        {
+          gameId: 'club_connect',
+          embeddedData: { grid: 'today' },
+          embeddedPuzzleNum: todayNum,
+          todayPuzzleNum: todayNum,
+          maxBackDays: 7,
+          fetchFn: async () => {
+            throw new Error('Out-of-range _d route must fail fast before fetching');
+          },
+        },
+        () => {
+          started = true;
+        }
+      );
+      assert.strictEqual(started, false, `${pathname} (today=${todayNum}) must not launch`);
+      assert.strictEqual(env.mainEl.children[0].id, 'fa-permalink-recovery');
+      assert.strictEqual(
+        env.sandbox.document.querySelector('meta[name="robots"]').getAttribute('content'),
+        'noindex, follow'
+      );
+    }
+
+    const offlineEnv = createSandbox({ pathname: '/games/club_connect_d1.html' });
+    offlineEnv.sandbox.navigator.onLine = false;
+    let offlineStarted = false;
+    await offlineEnv.sandbox.FootyUI.bootGamePermalink(
+      {
+        gameId: 'club_connect',
+        embeddedData: { grid: 'today' },
+        embeddedPuzzleNum: 42,
+        todayPuzzleNum: 42,
+        maxBackDays: 7,
+        fetchFn: async () => {
+          throw new TypeError('Failed to fetch');
+        },
+      },
+      () => {
+        offlineStarted = true;
+      }
+    );
+    assert.strictEqual(offlineStarted, false);
+    assert.strictEqual(offlineEnv.mainEl.children[0].id, 'fa-permalink-recovery');
+    assert.ok(offlineEnv.mainEl.children[0].innerHTML.includes('id="fa-permalink-retry"'));
+  });
+
   console.log(`\nAll ${passed} permalink/navigation/storage tests passed!`);
 }
 

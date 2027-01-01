@@ -485,8 +485,6 @@ class TestSpanishLocalization(unittest.TestCase):
         }
         expected_teammates_pages = {
             os.path.join("es", "games", "teammates.html"),
-            os.path.join("es", "games", "teammates_d1.html"),
-            os.path.join("es", "games", "teammates_d2.html"),
         }
 
         rel_pages = set()
@@ -886,8 +884,8 @@ class TestSpanishLocalization(unittest.TestCase):
 
         self.assertGreaterEqual(
             checked_files,
-            81,
-            "Expected to verify at least 81 Spanish game pages (11 today + >=70 archives)",
+            14,
+            "Expected to verify at least 14 Spanish daily game shell pages",
         )
 
     def test_localize_for_spanish_title_rewriting_and_fail_fast(self):
@@ -1513,8 +1511,8 @@ class TestSpanishLocalization(unittest.TestCase):
 
         self.assertGreaterEqual(
             checked_files,
-            162,
-            "Expected to verify at least 162 compiled EN/ES game and archive pages",
+            28,
+            "Expected to verify at least 28 compiled EN/ES daily game shell pages",
         )
 
     def test_static_pages_og_locale_and_social_tags(self):
@@ -1642,7 +1640,7 @@ class TestSpanishLocalization(unittest.TestCase):
             if fname.endswith(".html")
         )
         self.assertGreaterEqual(
-            len(es_pages), 81, "Expected at least 81 compiled Spanish game pages"
+            len(es_pages), 14, "Expected at least 14 compiled Spanish daily game shell pages"
         )
 
         forbidden_patterns = [
@@ -2038,7 +2036,7 @@ class TestSpanishLocalization(unittest.TestCase):
             if fname.endswith(".html")
         )
         self.assertGreaterEqual(
-            len(es_pages), 81, "Expected at least 81 compiled Spanish game pages"
+            len(es_pages), 14, "Expected at least 14 compiled Spanish daily game shell pages"
         )
 
         script_re = re.compile(r"<script\b[^>]*>([\s\S]*?)</script>", re.IGNORECASE)
@@ -2111,8 +2109,8 @@ class TestSpanishLocalization(unittest.TestCase):
 
         self.assertGreaterEqual(
             td_pages_checked,
-            8,
-            "Expected to verify transfer_destination.html and all 7 archive pages",
+            1,
+            "Expected to verify es/games/transfer_destination.html daily shell",
         )
 
     def test_all_nine_player_search_modes_use_localized_spanish_badges(self):
@@ -2974,7 +2972,7 @@ class TestSpanishLocalization(unittest.TestCase):
                     fname = f"{gid}.html" if offset == 0 else f"{gid}_d{offset}.html"
                     fpath = os.path.join(self.root_dir, lang_dir, fname)
                     if not os.path.exists(fpath):
-                        if offset == 0 or gid == "this_and_that":
+                        if offset == 0:
                             self.fail(f"Expected compiled game file to exist: {fpath}")
                         continue
 
@@ -3046,10 +3044,6 @@ class TestSpanishLocalization(unittest.TestCase):
         """Verify all Spanish more_or_less pages localize multiline SSR placeholder labels."""
         es_mol_files = [
             os.path.join(self.root_dir, "es", "games", "more_or_less.html"),
-            *[
-                os.path.join(self.root_dir, "es", "games", f"more_or_less_d{d}.html")
-                for d in range(1, 5)
-            ],
         ]
         for fpath in es_mol_files:
             self.assertTrue(os.path.exists(fpath), f"Missing {fpath}")
@@ -3087,10 +3081,6 @@ class TestSpanishLocalization(unittest.TestCase):
         """Verify all Spanish player_chain pages localize revealed target placeholders without mutating scripts."""
         es_pc_files = [
             os.path.join(self.root_dir, "es", "games", "player_chain.html"),
-            *[
-                os.path.join(self.root_dir, "es", "games", f"player_chain_d{d}.html")
-                for d in range(1, 8)
-            ],
         ]
         for fpath in es_pc_files:
             self.assertTrue(os.path.exists(fpath), f"Missing {fpath}")

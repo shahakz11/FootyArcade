@@ -161,19 +161,23 @@ class TestAnyoneButArchiveNav(unittest.TestCase):
                 fetch_daily.TEMPLATES_DIR = orig_tpl
 
     def test_all_compiled_en_and_es_anyone_but_pages_have_exact_day_offset(self):
-        """All 16 compiled EN and ES Anyone But pages must declare their exact DAY_OFFSET once."""
-        for lang_dir in ["games", os.path.join("es", "games")]:
-            for offset in range(0, 8):
-                filename = "anyone_but.html" if offset == 0 else f"anyone_but_d{offset}.html"
-                path = os.path.join(PROJECT_ROOT, lang_dir, filename)
-                self.assertTrue(os.path.exists(path), f"Missing compiled page: {path}")
-                with open(path, encoding="utf-8") as f:
-                    html = f.read()
-                matches = re.findall(r"const\s+DAY_OFFSET\s*=\s*(\d+);", html)
-                self.assertEqual(
-                    matches,
-                    [str(offset)],
-                    f"{path} expected single DAY_OFFSET={offset}, found {matches}",
+        """Compiled EN, ES, and PT Anyone But daily shells must declare DAY_OFFSET=0 once with no static _d*.html files."""
+        for lang_dir in ["games", os.path.join("es", "games"), os.path.join("pt", "games")]:
+            path = os.path.join(PROJECT_ROOT, lang_dir, "anyone_but.html")
+            self.assertTrue(os.path.exists(path), f"Missing compiled page: {path}")
+            with open(path, encoding="utf-8") as f:
+                html = f.read()
+            matches = re.findall(r"const\s+DAY_OFFSET\s*=\s*(\d+);", html)
+            self.assertEqual(
+                matches,
+                ["0"],
+                f"{path} expected single DAY_OFFSET=0, found {matches}",
+            )
+            for offset in range(1, 8):
+                stale_path = os.path.join(PROJECT_ROOT, lang_dir, f"anyone_but_d{offset}.html")
+                self.assertFalse(
+                    os.path.exists(stale_path),
+                    f"Stale static archive page should not exist: {stale_path}",
                 )
 
     def test_setup_nav_buttons_behavior_en_and_es_offsets_and_edge_cases(self):
@@ -275,18 +279,21 @@ const cases = [
 ];
 
 for (const langDir of ['games', path.join('es', 'games')]) {
+    const shellPath = path.join(process.cwd(), langDir, 'anyone_but.html');
+    const html = fs.readFileSync(shellPath, 'utf8');
+    const fnSource = extractSetupNavButtons(html);
+
+    const liveDayOffset = parseConst(html, 'DAY_OFFSET');
+    const livePuzzleNum = parseConst(html, 'PUZZLE_NUMBER');
+    const maxBackDays = parseConst(html, 'MAX_BACK_DAYS');
+    assert.strictEqual(liveDayOffset, 0, `${shellPath} DAY_OFFSET mismatch`);
+
     for (const c of cases) {
         const file = c.offset === 0 ? 'anyone_but.html' : `anyone_but_d${c.offset}.html`;
         const fullPath = path.join(process.cwd(), langDir, file);
-        const html = fs.readFileSync(fullPath, 'utf8');
-        const fnSource = extractSetupNavButtons(html);
-
-        const dayOffset = parseConst(html, 'DAY_OFFSET');
-        const puzzleNum = parseConst(html, 'PUZZLE_NUMBER');
-        const maxBackDays = parseConst(html, 'MAX_BACK_DAYS');
-        const isBackInTime = parseConst(html, 'IS_BACK_IN_TIME');
-
-        assert.strictEqual(dayOffset, c.offset, `${fullPath} DAY_OFFSET mismatch`);
+        const dayOffset = c.offset;
+        const puzzleNum = Math.max(1, livePuzzleNum - c.offset);
+        const isBackInTime = c.offset > 0;
 
         const { backBtn, frontBtn } = runSetupNavButtons(fnSource, {
             pathname: `/${langDir.replace(/\\/g, '/')}/${file}`,

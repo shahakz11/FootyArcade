@@ -1728,21 +1728,21 @@ def build_yesterday_answers_data(
                 en_rel = os.path.join("games", f"{gid}_d{d}.html")
                 es_rel = os.path.join("es", "games", f"{gid}_d{d}.html")
                 pt_rel = os.path.join("pt", "games", f"{gid}_d{d}.html")
-                href_en = (
-                    f"/games/{gid}_d{d}.html"
-                    if pd_num is not None and os.path.isfile(os.path.join(resolved_root, en_rel))
-                    else None
+                en_shell = os.path.join("games", f"{gid}.html")
+                es_shell = os.path.join("es", "games", f"{gid}.html")
+                pt_shell = os.path.join("pt", "games", f"{gid}.html")
+                has_en_d = os.path.isfile(os.path.join(resolved_root, en_rel)) or (
+                    has_permalink_json and os.path.isfile(os.path.join(resolved_root, en_shell))
                 )
-                href_es = (
-                    f"/es/games/{gid}_d{d}.html"
-                    if pd_num is not None and os.path.isfile(os.path.join(resolved_root, es_rel))
-                    else None
+                has_es_d = os.path.isfile(os.path.join(resolved_root, es_rel)) or (
+                    has_permalink_json and os.path.isfile(os.path.join(resolved_root, es_shell))
                 )
-                href_pt = (
-                    f"/pt/games/{gid}_d{d}.html"
-                    if pd_num is not None and os.path.isfile(os.path.join(resolved_root, pt_rel))
-                    else None
+                has_pt_d = os.path.isfile(os.path.join(resolved_root, pt_rel)) or (
+                    has_permalink_json and os.path.isfile(os.path.join(resolved_root, pt_shell))
                 )
+                href_en = f"/games/{gid}_d{d}.html" if pd_num is not None and has_en_d else None
+                href_es = f"/es/games/{gid}_d{d}.html" if pd_num is not None and has_es_d else None
+                href_pt = f"/pt/games/{gid}_d{d}.html" if pd_num is not None and has_pt_d else None
                 days_cells.append(
                     {
                         "offset": d,

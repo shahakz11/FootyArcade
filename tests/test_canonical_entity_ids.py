@@ -1729,8 +1729,8 @@ assert.strictEqual(FootyUI.isNationalityMatch('Brazil U21', 'Brazil'), true);
         )
         self.assertEqual(
             len(html_files),
-            24,
-            f"Expected 24 static Club Connect HTML files (EN/ES/PT daily + 7 archive), found {len(html_files)}",
+            3,
+            f"Expected 3 static Club Connect daily HTML shells (EN/ES/PT; _d1.._d7 are dynamically rewritten), found {len(html_files)}",
         )
         for path in html_files:
             with open(path, encoding="utf-8") as f:

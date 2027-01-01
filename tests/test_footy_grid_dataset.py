@@ -116,12 +116,24 @@ class TestFootyGridDataset(unittest.TestCase):
             self.assertEqual(cell["total"], len(pids))
 
     def test_compiled_html_pages_exist_across_locales_and_archive(self) -> None:
+        fb = json.loads((ROOT / "firebase.json").read_text(encoding="utf-8"))
+        rewrites = {
+            (r.get("source"), r.get("destination"))
+            for r in fb.get("hosting", {}).get("rewrites", [])
+            if isinstance(r, dict)
+        }
         for prefix in ("games", os.path.join("es", "games"), os.path.join("pt", "games")):
             today_path = ROOT / prefix / "footy_grid.html"
             self.assertTrue(today_path.exists(), f"Missing {today_path}")
+            url_prefix = "/" + prefix.replace(os.sep, "/")
+            self.assertIn(
+                (f"{url_prefix}/footy_grid_d*.html", f"{url_prefix}/footy_grid.html"),
+                rewrites,
+                f"Missing dynamic _d*.html rewrite for {url_prefix}/footy_grid",
+            )
             for d in range(1, 8):
                 arch_path = ROOT / prefix / f"footy_grid_d{d}.html"
-                self.assertTrue(arch_path.exists(), f"Missing archive page {arch_path}")
+                self.assertFalse(arch_path.exists(), f"Stale static archive page {arch_path}")
 
 
 if __name__ == "__main__":

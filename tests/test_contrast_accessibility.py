@@ -285,8 +285,12 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         compiled_es = sorted(
             glob.glob(os.path.join(PROJECT_ROOT, "es", "games", "anyone_but*.html"))
         )
-        self.assertEqual(len(compiled_en), 8, f"Expected 8 EN Anyone But pages, got {compiled_en}")
-        self.assertEqual(len(compiled_es), 8, f"Expected 8 ES Anyone But pages, got {compiled_es}")
+        self.assertEqual(
+            len(compiled_en), 1, f"Expected 1 EN Anyone But daily shell, got {compiled_en}"
+        )
+        self.assertEqual(
+            len(compiled_es), 1, f"Expected 1 ES Anyone But daily shell, got {compiled_es}"
+        )
         paths = [
             os.path.join(PROJECT_ROOT, "templates", "anyone_but_template.html"),
             *compiled_en,
@@ -616,7 +620,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
             r"@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*?\.fa-icon-action-btn\s*\{\s*color:\s*ButtonText;\s*\}",
         )
 
-        # Verify template and all 16 compiled EN/ES Anyone But pages use .fa-icon-action-btn with zero text-accent/60
+        # Verify template and compiled EN/ES Anyone But daily shells use .fa-icon-action-btn with zero text-accent/60
         import glob as _glob
 
         ab_files = (
@@ -626,8 +630,8 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         )
         self.assertEqual(
             len(ab_files),
-            17,
-            f"Expected 1 template + 16 compiled Anyone But files, found {len(ab_files)}",
+            3,
+            f"Expected 1 template + 2 compiled Anyone But daily shells, found {len(ab_files)}",
         )
         with open(
             os.path.join(PROJECT_ROOT, "src", "engines", "anyone_but.js"),
@@ -1517,10 +1521,10 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
             glob.glob(os.path.join(PROJECT_ROOT, "es", "games", "teammates*.html"))
         )
         self.assertGreaterEqual(
-            len(compiled_en), 2, f"Expected compiled EN Teammates pages, got {compiled_en}"
+            len(compiled_en), 1, f"Expected compiled EN Teammates daily shell, got {compiled_en}"
         )
         self.assertGreaterEqual(
-            len(compiled_es), 2, f"Expected compiled ES Teammates pages, got {compiled_es}"
+            len(compiled_es), 1, f"Expected compiled ES Teammates daily shell, got {compiled_es}"
         )
 
         fallback_block_re = re.compile(

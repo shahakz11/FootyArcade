@@ -437,12 +437,14 @@ async function runTests() {
       }
     );
 
-    // Go offline and verify canonical fallback for League Mode, UTM, and permalink rewrites
+    // Go offline and verify canonical fallback for League Mode, UTM, _pN permalinks, and _dN archive rewrites
     online = false;
     const enOfflineRoutes = [
       'https://playmaker.best/games/top_transfers.html?league=premier-league&p=2',
       'https://playmaker.best/games/top_transfers.html?utm_source=share',
       'https://playmaker.best/games/top_transfers_p42.html',
+      'https://playmaker.best/games/top_transfers_d1.html',
+      'https://playmaker.best/games/top_transfers_d7.html',
     ];
     for (const route of enOfflineRoutes) {
       const res = await harness.dispatchFetch(route, { mode: 'navigate', destination: 'document' });
@@ -456,6 +458,7 @@ async function runTests() {
 
     const esOfflineRoutes = [
       'https://playmaker.best/es/games/club_connect_p15.html',
+      'https://playmaker.best/es/games/club_connect_d3.html',
       'https://playmaker.best/es/games/club_connect.html?league=la-liga&p=3',
     ];
     for (const route of esOfflineRoutes) {
@@ -483,6 +486,8 @@ async function runTests() {
 
     const ptOfflineRoutes = [
       'https://playmaker.best/pt/games/top_transfers_p42.html',
+      'https://playmaker.best/pt/games/top_transfers_d1.html',
+      'https://playmaker.best/pt/games/top_transfers_d7.html',
       'https://playmaker.best/pt/games/top_transfers.html?utm_source=share',
     ];
     for (const route of ptOfflineRoutes) {

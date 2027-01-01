@@ -272,6 +272,34 @@ class TestFirebaseSecurityHeaders(unittest.TestCase):
                 f"Unexpected effective Cache-Control for {html_or_hub_path}: {headers.get('Cache-Control')!r}",
             )
 
+    def test_day_archive_rewrites_and_noindex_headers_for_all_active_games(self):
+        games = json.loads((REPO_ROOT / "games.json").read_text(encoding="utf-8"))
+        active_ids = [g["id"] for g in games if g.get("status") != "coming_soon" and g.get("id")]
+        self.assertGreaterEqual(len(active_ids), 14)
+
+        rewrites = {
+            (r.get("source"), r.get("destination"))
+            for r in self.hosting.get("rewrites", [])
+            if isinstance(r, dict)
+        }
+        for gid in active_ids:
+            for prefix in ("/games", "/es/games", "/pt/games"):
+                expected = (f"{prefix}/{gid}_d*.html", f"{prefix}/{gid}.html")
+                self.assertIn(
+                    expected,
+                    rewrites,
+                    f"Missing dynamic day-archive rewrite in firebase.json: {expected}",
+                )
+                for day in (1, 7):
+                    headers = _resolve_effective_headers(
+                        self.header_rules, f"{prefix}/{gid}_d{day}.html"
+                    )
+                    self.assertEqual(
+                        headers.get("X-Robots-Tag"),
+                        "noindex, follow",
+                        f"Expected X-Robots-Tag: noindex, follow for {prefix}/{gid}_d{day}.html",
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -15,6 +15,7 @@ from tests._playwright_e2e_helpers import (
     REPO_ROOT,
     PlaywrightE2ETestCase,
     assert_valid_png_bytes,
+    load_puzzle_archive_payload,
     trigger_and_verify_scorecard_png_download,
 )
 
@@ -597,6 +598,18 @@ class TestMilestoneBadgesE2E(PlaywrightE2ETestCase):
                         "() => Boolean(window.FootyLeagueMode && window.FootyLeagueMode.active)",
                         timeout=10000,
                     )
+                elif mode_name == "back_in_time":
+                    page.wait_for_function(
+                        "() => window.IS_BACK_IN_TIME === true && window.DAY_OFFSET === 1 && Number(window.PUZZLE_NUMBER) > 0",
+                        timeout=10000,
+                    )
+                    d1_pnum = int(page.evaluate("() => Number(window.PUZZLE_NUMBER)"))
+                    d1_payload = load_puzzle_archive_payload("played_with", d1_pnum)
+                    self.assertIsNotNone(
+                        d1_payload,
+                        f"Expected puzzle archive payload for played_with #{d1_pnum}",
+                    )
+                    mystery_override = str(d1_payload["data"]["mystery_player"]).strip()
                 _win_played_with_clue_one(page, mystery_override=mystery_override)
 
                 self.assertEqual(

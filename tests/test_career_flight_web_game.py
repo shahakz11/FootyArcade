@@ -121,10 +121,22 @@ class TestCareerFlightWebGame(unittest.TestCase):
             self.assertIn("???????", html)
             self.assertIn("career_flight.min.js", html)
 
-            # Verify archive days d1..d7 exist for each locale
+            # Verify dynamic _d*.html rewrite exists and no stale static _d1.._d7 files remain
+            fb = json.loads((ROOT / "firebase.json").read_text(encoding="utf-8"))
+            rewrites = {
+                (r.get("source"), r.get("destination"))
+                for r in fb.get("hosting", {}).get("rewrites", [])
+                if isinstance(r, dict)
+            }
+            rel_url = "/" + path.relative_to(ROOT).as_posix()
+            self.assertIn(
+                (rel_url.replace(".html", "_d*.html"), rel_url),
+                rewrites,
+                f"Missing dynamic _d*.html rewrite for {rel_url}",
+            )
             for d in range(1, 8):
                 arch = path.with_name(f"career_flight_d{d}.html")
-                self.assertTrue(arch.exists(), f"Missing archive page: {arch}")
+                self.assertFalse(arch.exists(), f"Stale static archive page: {arch}")
 
         # Verify puzzle payload does not render player name visibly in static HTML outside JS data
         en_html = (ROOT / "games" / "career_flight.html").read_text(encoding="utf-8")
