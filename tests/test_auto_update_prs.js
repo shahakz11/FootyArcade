@@ -747,7 +747,48 @@ async function runTests() {
     );
   }
 
-  console.log('All auto-update-prs workflow tests passed (18/18).');
+  // 19. Workflow YAML declares only manual workflow_dispatch (no automated triggers) under non-strict ruleset
+  {
+    const workflowYaml = fs.readFileSync(WORKFLOW_PATH, 'utf8');
+    const onMatch = workflowYaml.match(/\non:\r?\n([\s\S]*?)\npermissions:/);
+    assert.ok(onMatch, 'Could not locate top-level `on:` block in auto-update-prs.yml');
+    const onBlock = onMatch[1];
+
+    assert.match(
+      onBlock,
+      /^  workflow_dispatch:\s*$/m,
+      'auto-update-prs.yml must declare workflow_dispatch under on:'
+    );
+    assert.match(
+      onBlock,
+      /^\s+max_updates:\s*$/m,
+      'auto-update-prs.yml workflow_dispatch must retain max_updates input'
+    );
+    for (const forbiddenTrigger of ['push', 'workflow_run', 'schedule', 'pull_request']) {
+      assert.doesNotMatch(
+        onBlock,
+        new RegExp(`^  ${forbiddenTrigger}:`, 'm'),
+        `auto-update-prs.yml must not declare automated '${forbiddenTrigger}' trigger under non-strict ruleset`
+      );
+    }
+    assert.match(
+      workflowYaml,
+      /^permissions:\s*\{\}\s*$/m,
+      'auto-update-prs.yml must preserve least-privilege permissions: {}'
+    );
+    assert.match(
+      workflowYaml,
+      /^  group: auto-update-prs-\$\{\{ github\.ref \}\}\s*$/m,
+      'auto-update-prs.yml must use simplified ref-scoped concurrency group'
+    );
+    assert.match(
+      workflowYaml,
+      /^  cancel-in-progress: false\s*$/m,
+      'auto-update-prs.yml must set cancel-in-progress: false'
+    );
+  }
+
+  console.log('All auto-update-prs workflow tests passed (19/19).');
 }
 
 runTests().catch((err) => {

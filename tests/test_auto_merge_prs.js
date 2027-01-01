@@ -288,6 +288,16 @@ async function runTests() {
       /!github\.event\.pull_request\.auto_merge/,
       'auto-merge-prs.yml job condition must skip PRs that already have auto_merge enabled'
     );
+    assert.match(
+      workflowYaml,
+      /^\s*github-token:\s*\$\{\{\s*github\.token\s*\}\}\s*$/m,
+      'auto-merge-prs.yml must use github.token for enablePullRequestAutoMerge'
+    );
+    assert.doesNotMatch(
+      workflowYaml,
+      /PR_AUTO_UPDATE_TOKEN/,
+      'auto-merge-prs.yml must not reference PR_AUTO_UPDATE_TOKEN'
+    );
   }
 
   console.log('All auto-merge-prs workflow tests passed (7/7).');
