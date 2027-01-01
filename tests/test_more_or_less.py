@@ -350,6 +350,60 @@ class TestMoreOrLessGenerator(unittest.TestCase):
         finally:
             os.unlink(tmp_path)
 
+    def test_load_eligible_profiles_excludes_incomplete_profiles_from_stars_and_fallback(self):
+        """Non-complete profiles are excluded from both stars and fallback pools regardless of MIN_STAR_PEAK_VALUE."""
+        import tempfile
+
+        valid_img = "https://commons.wikimedia.org/wiki/Special:FilePath/Test_Player.jpg?width=300"
+
+        def _make_profile(pid: int, peak_mv: float, completeness: str) -> dict:
+            return {
+                "player_id": pid,
+                "name": f"Player {pid}",
+                "nationality": "Spain",
+                "position": "Attack",
+                "peak_market_value": peak_mv,
+                "image_url": valid_img,
+                "club_stats_source": "salimt_player_performances"
+                if completeness == "complete"
+                else "davidcariboo_appearances_post_2012",
+                "club_stats_completeness": completeness,
+                "club": {"goals": 50, "appearances": 150, "assists": 20, "clubs": ["Valencia"]},
+                "international": {"caps": 20, "goals": 5},
+                "overall": {"total_appearances": 170, "total_goals": 55},
+            }
+
+        # 1. Fallback pool (< 50 stars): high-value and low-value non-complete profiles excluded
+        fallback_profiles = {
+            "1": _make_profile(1, 5_000_000.0, "complete"),
+            "2": _make_profile(2, 100_000_000.0, "partial_post_2012"),
+            "3": _make_profile(3, 5_000_000.0, "incomplete"),
+        }
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as tf:
+            json.dump({"as_of_date": "2026-06-30", "profiles": fallback_profiles}, tf)
+            tmp_fallback = tf.name
+        try:
+            pool_fb = mol.load_eligible_profiles(tmp_fallback, all_players_path=None)
+            self.assertEqual([p["player_id"] for p in pool_fb], [1])
+        finally:
+            os.unlink(tmp_fallback)
+
+        # 2. Stars pool (>= 50 stars): high-value non-complete profiles still excluded
+        star_profiles = {str(i): _make_profile(i, 50_000_000.0, "complete") for i in range(1, 55)}
+        star_profiles["200"] = _make_profile(200, 120_000_000.0, "partial_post_2012")
+        star_profiles["201"] = _make_profile(201, 150_000_000.0, "incomplete")
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as tf:
+            json.dump({"as_of_date": "2026-06-30", "profiles": star_profiles}, tf)
+            tmp_stars = tf.name
+        try:
+            pool_stars = mol.load_eligible_profiles(tmp_stars, all_players_path=None)
+            star_ids = {p["player_id"] for p in pool_stars}
+            self.assertEqual(len(star_ids), 54)
+            self.assertNotIn(200, star_ids)
+            self.assertNotIn(201, star_ids)
+        finally:
+            os.unlink(tmp_stars)
+
     def test_template_and_compiled_league_pages_preserve_cls_min_height_reservations(self):
         """templates/more_or_less_template.html and all 16 compiled league pages retain the four PR #1009 CLS min-h-* classes."""
         import glob

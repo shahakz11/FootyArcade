@@ -1341,6 +1341,55 @@ class TestSummaryDatasetIntegrity(unittest.TestCase):
                 self.assertEqual(agg.get_player_career_stats(963)["peak_market_value"], 7500000.0)
                 self.assertIsNone(agg.get_player_career_stats(964)["peak_market_value"])
 
+    def test_club_stats_source_and_completeness_metadata(self):
+        """get_player_career_stats emits deterministic club_stats_source and club_stats_completeness."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            players_csv = os.path.join(tmpdir, "players.csv")
+            perf_csv = os.path.join(tmpdir, "player_performances.csv")
+            app_csv = os.path.join(tmpdir, "appearances.csv")
+            with open(players_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    "player_id,name,country_of_citizenship,position,sub_position,"
+                    "highest_market_value_in_eur,image_url,international_caps,international_goals\n"
+                    "971,Complete Salimt,Spain,Attack,Centre-Forward,30000000,,20,5\n"
+                    "972,Fallback DC,Sweden,Midfield,Central Midfield,10000000,,100,15\n"
+                    "973,No Club Data,France,Defender,Centre-Back,5000000,,10,0\n"
+                )
+            with open(perf_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    "player_id,team_name,nb_on_pitch,goals,assists,minutes_played\n"
+                    "971,Arsenal,120,40,15,9600\n"
+                )
+            with open(app_csv, "w", encoding="utf-8") as f:
+                f.write("player_id,minutes_played,goals,assists\n972,90,1,0\n972,80,0,1\n")
+
+            paths = {
+                "cache_json": os.path.join(tmpdir, "nonexistent_cache.json"),
+                "players_csv": players_csv,
+                "player_valuations_csv": None,
+                "appearances_csv": app_csv,
+                "clubs_csv": None,
+                "all_clubs_json": None,
+                "all_players_json": None,
+                "player_performances_csv": perf_csv,
+                "player_national_performances_csv": None,
+                "goalscorers_csv": None,
+                "results_csv": None,
+            }
+
+            agg = PlayerStatsAggregator(lazy_load=True)
+            with patch.object(agg, "_resolve_paths", return_value=paths):
+                agg.load_data(force_reload=True)
+                p971 = agg.get_player_career_stats(971)
+                p972 = agg.get_player_career_stats(972)
+                p973 = agg.get_player_career_stats(973)
+                self.assertEqual(p971["club_stats_source"], "salimt_player_performances")
+                self.assertEqual(p971["club_stats_completeness"], "complete")
+                self.assertEqual(p972["club_stats_source"], "davidcariboo_appearances_post_2012")
+                self.assertEqual(p972["club_stats_completeness"], "partial_post_2012")
+                self.assertEqual(p973["club_stats_source"], "none")
+                self.assertEqual(p973["club_stats_completeness"], "incomplete")
+
 
 if __name__ == "__main__":
     unittest.main()

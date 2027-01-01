@@ -1476,6 +1476,14 @@ def evaluate_anyone_but_numeric_cutoffs(
                 f"data/player_career_stats_summary.json; requires human review.",
             )
         if total_goals < min_goals:
+            completeness = prof.get("club_stats_completeness")
+            if completeness is not None and completeness != "complete":
+                return (
+                    "review",
+                    f"Career goals ({total_goals}) is below required {min_goals}+ career goals "
+                    f"cutoff, but profile has incomplete club stats "
+                    f"(club_stats_completeness={completeness!r}) — requires human review.",
+                )
             return (
                 "reject",
                 f"Career goals ({total_goals}) is below required {min_goals}+ career goals cutoff",

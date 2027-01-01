@@ -82,13 +82,22 @@ SUPPLEMENTAL_QIDS = {
     "4592": "Q50603",  # Ji-sung Park
     "3514": "Q179334",  # Henrik Larsson
     "custom:player:sandor-kocsis-hungary-attack": "Q295265",  # Sándor Kocsis
+    "2309": "Q158243",  # Zvjezdan Misimovic (P2446=2309, DOB 1982-06-05)
+    "3730": "Q214124",  # Kim Källström (P2446=3730, DOB 1982-08-24)
+    "18828": "Q201910",  # Milos Krasic (P2446=18828, DOB 1984-11-01)
+    "77066": "Q369056",  # Teófilo Gutiérrez (P2446=77066, DOB 1985-05-17)
 }
 
 # Additional canonical player_ids outside historical_careers.json & honours_registry.json
-# (migrated from legacy HISTORICAL_LEGEND_GOALS and spot-checked Hungarian legend)
+# (migrated from legacy HISTORICAL_LEGEND_GOALS, spot-checked Hungarian legend, and
+# verified scorers with truncated post-2012 club profiles in player_career_stats_summary.json)
 EXTRA_SEED_PLAYERS = (
     "3514",  # Henrik Larsson (migrated from HISTORICAL_LEGEND_GOALS)
     "custom:player:sandor-kocsis-hungary-attack",  # Sándor Kocsis (Hungary)
+    "2309",  # Zvjezdan Misimovic (Bosnia and Herzegovina)
+    "3730",  # Kim Källström (Sweden)
+    "18828",  # Milos Krasic (Serbia)
+    "77066",  # Teófilo Gutiérrez (Colombia)
 )
 
 # Curated verified public records (RSSSF / official all-competitions senior club + international

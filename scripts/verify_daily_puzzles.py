@@ -3695,8 +3695,30 @@ class PuzzleVerifier:
                     for pid_str, prof in profiles.items():
                         if not isinstance(prof, dict):
                             continue
-                        raw_clubs = (prof.get("club") or {}).get("clubs") or []
+                        club_sec = prof.get("club") or {}
+                        raw_clubs = club_sec.get("clubs") or []
+                        club_apps = club_sec.get("appearances", 0)
+                        completeness = prof.get("club_stats_completeness", "complete")
+                        norm_pid = normalize_entity_id(prof.get("player_id", pid_str))
+                        pid_key = str(norm_pid) if norm_pid is not None else str(pid_str)
+                        pname = str(prof.get("name") or pid_key).strip()
                         if not raw_clubs:
+                            if (
+                                isinstance(club_apps, (int, float))
+                                and not isinstance(club_apps, bool)
+                                and club_apps > 0
+                                and completeness == "complete"
+                            ):
+                                self.log_issue(
+                                    "master_entities",
+                                    0,
+                                    "ERROR",
+                                    f"data/player_career_stats_summary.json: verified player "
+                                    f"'{pname}' (player_id={pid_key}) has club.appearances={club_apps} "
+                                    f"with empty club.clubs while marked club_stats_completeness='complete'",
+                                    "player",
+                                    pname,
+                                )
                             continue
                         expected_senior = [
                             c_clean
@@ -3709,12 +3731,9 @@ class PuzzleVerifier:
                         ]
                         if not expected_senior:
                             continue
-                        norm_pid = normalize_entity_id(prof.get("player_id", pid_str))
                         if norm_pid is None:
                             continue
-                        pid_key = str(norm_pid)
                         if not clubs_by_pid.get(pid_key):
-                            pname = str(prof.get("name") or pid_key).strip()
                             self.log_issue(
                                 "master_entities",
                                 0,
@@ -7784,6 +7803,26 @@ class PuzzleVerifier:
                         intl_scorer_counts_by_nat: dict[str, list[int]] = {}
                         total_intl_5plus_scorers = 0
                         total_intl_5plus_zero_breakdown = 0
+                        hist_career_goals_by_pid: dict[str, int] = {}
+                        hcg_path = os.path.join(root_dir, "data", "historical_career_goals.json")
+                        if os.path.exists(hcg_path):
+                            try:
+                                hcg_payload = load_json_cached(hcg_path)
+                                for h_pid, h_rec in (
+                                    (hcg_payload.get("players") or {})
+                                    if isinstance(hcg_payload, dict)
+                                    else {}
+                                ).items():
+                                    if isinstance(h_rec, dict):
+                                        cg = h_rec.get("career_goals")
+                                        if (
+                                            isinstance(cg, int)
+                                            and not isinstance(cg, bool)
+                                            and cg >= 0
+                                        ):
+                                            hist_career_goals_by_pid[str(h_pid)] = cg
+                            except Exception:
+                                pass
                         for key, prof in profiles.items():
                             label = f"data/player_career_stats_summary.json[{key}]"
                             if not isinstance(prof, dict):
@@ -7959,23 +7998,88 @@ class PuzzleVerifier:
 
                             intl_sec = prof.get("international")
                             overall_sec = prof.get("overall")
+                            valid_completeness_vals = {
+                                "complete",
+                                "partial_post_2012",
+                                "incomplete",
+                            }
+                            if "club_stats_completeness" in prof:
+                                raw_comp = prof.get("club_stats_completeness")
+                                if raw_comp not in valid_completeness_vals:
+                                    self.log_issue(
+                                        "player_career_stats_summary",
+                                        0,
+                                        "ERROR",
+                                        f"{label} ({prof.get('name', '')}): invalid club_stats_completeness={raw_comp!r}",
+                                    )
+                            if "club_stats_source" in prof:
+                                raw_src = prof.get("club_stats_source")
+                                if not isinstance(raw_src, str) or not raw_src.strip():
+                                    self.log_issue(
+                                        "player_career_stats_summary",
+                                        0,
+                                        "ERROR",
+                                        f"{label} ({prof.get('name', '')}): invalid club_stats_source={raw_src!r}",
+                                    )
+                            completeness = prof.get("club_stats_completeness", "complete")
                             if isinstance(club_sec, dict) and isinstance(intl_sec, dict):
                                 club_apps = club_sec.get("appearances", 0)
                                 intl_caps = intl_sec.get("caps", 0)
                                 intl_goals = intl_sec.get("goals", 0)
+                                club_list = club_sec.get("clubs")
 
                                 if (
-                                    isinstance(club_apps, (int, float))
+                                    completeness == "complete"
+                                    and isinstance(club_apps, (int, float))
+                                    and not isinstance(club_apps, bool)
                                     and isinstance(intl_caps, (int, float))
-                                    and club_apps == 0
-                                    and intl_caps >= 50
+                                    and not isinstance(intl_caps, bool)
+                                    and 0 <= club_apps < intl_caps
+                                ):
+                                    if club_apps == 0 and intl_caps >= 50:
+                                        msg = f"{label} ({prof.get('name', '')}): zero club appearances with {intl_caps} international caps"
+                                    else:
+                                        msg = f"{label} ({prof.get('name', '')}): club.appearances ({club_apps}) < international.caps ({intl_caps}) while marked club_stats_completeness='complete'"
+                                    self.log_issue(
+                                        "player_career_stats_summary",
+                                        0,
+                                        "ERROR",
+                                        msg,
+                                    )
+
+                                if (
+                                    completeness == "complete"
+                                    and isinstance(club_apps, (int, float))
+                                    and not isinstance(club_apps, bool)
+                                    and club_apps > 0
+                                    and isinstance(club_list, list)
+                                    and len(club_list) == 0
                                 ):
                                     self.log_issue(
                                         "player_career_stats_summary",
                                         0,
                                         "ERROR",
-                                        f"{label} ({prof.get('name', '')}): zero club appearances with {intl_caps} international caps",
+                                        f"{label} ({prof.get('name', '')}): club.appearances={club_apps} with empty club.clubs while marked club_stats_completeness='complete'",
                                     )
+
+                                if (
+                                    completeness == "complete"
+                                    and isinstance(overall_sec, dict)
+                                    and pid_str in hist_career_goals_by_pid
+                                ):
+                                    tot_g_val = overall_sec.get("total_goals")
+                                    hist_g_val = hist_career_goals_by_pid[pid_str]
+                                    if (
+                                        isinstance(tot_g_val, (int, float))
+                                        and not isinstance(tot_g_val, bool)
+                                        and (hist_g_val - tot_g_val) >= 50
+                                    ):
+                                        self.log_issue(
+                                            "player_career_stats_summary",
+                                            0,
+                                            "ERROR",
+                                            f"{label} ({prof.get('name', '')}): overall.total_goals ({tot_g_val}) trails historical_career_goals.json ({hist_g_val}) by {hist_g_val - tot_g_val} goals while marked club_stats_completeness='complete'",
+                                        )
 
                                 wc_goals = intl_sec.get("world_cup_goals", 0)
                                 if (

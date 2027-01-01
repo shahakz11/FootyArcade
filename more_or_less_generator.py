@@ -209,6 +209,9 @@ def load_eligible_profiles(
         if nk_all:
             all_summary_pids_by_norm[nk_all].add(str(pid))
 
+        if profile.get("club_stats_completeness", "complete") != "complete":
+            continue
+
         stats: dict[str, int] = {}
         for stat_key in COMPARABLE_STAT_KEYS:
             val = _extract_stat_int(profile, stat_key)

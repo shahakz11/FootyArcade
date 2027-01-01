@@ -10119,6 +10119,8 @@ def compute_latam_competition_records(cfg: dict, transfers_by_club: dict, root_d
             prof = profiles.get(str(pid))
             if not isinstance(prof, dict):
                 continue
+            if prof.get("club_stats_completeness", "complete") != "complete":
+                continue
             overall = prof.get("overall") or {}
             club_stats = prof.get("club") or {}
             standout_players.append(
