@@ -3433,9 +3433,10 @@ def build_schedule_ledger(
             # (parity_mismatch, unplayed_ever, cycle_uses, usage_count, last_used_day, idx_pos)
             best_pass1_key = None
             best_pass1_candidate = None
+            mode_repeat_cap = 2 if game_id == "passport_fc" else MAX_SINGLE_PUZZLE_REPEATS_PER_CYCLE
             for idx_pos, candidate in enumerate(parity_ordered):
                 cycle_uses = _puzzle_cycle_window_uses(game_id, candidate, day_idx, g_cycle)
-                if cycle_uses >= MAX_SINGLE_PUZZLE_REPEATS_PER_CYCLE:
+                if cycle_uses >= mode_repeat_cap:
                     continue
                 if not is_puzzle_valid(
                     game_id,
@@ -3663,6 +3664,27 @@ def build_schedule_ledger(
                             kills_any += 1
                             if is_primary:
                                 kills_primary += 1
+                        elif opponent:
+                            opp_upcoming = (
+                                upcoming_fixture_entities[day_idx].get(bucket, {}).get(opponent, [])
+                            )
+                            for fx2_day_idx, is_prim2, opp2 in opp_upcoming:
+                                if fx_day_idx < fx2_day_idx < fx_day_idx + min_gap:
+                                    opp2_last = (
+                                        store.get(opp2) if (store is not None and opp2) else None
+                                    )
+                                    opp2_missing = (not opp2) or (
+                                        valid_pool is not None and opp2 not in valid_pool
+                                    )
+                                    opp2_frozen = opp2_missing or (
+                                        opp2_last is not None
+                                        and (fx2_day_idx - opp2_last) < min_gap
+                                    )
+                                    if opp2_frozen:
+                                        kills_any += 1
+                                        if is_prim2:
+                                            kills_primary += 1
+                                        break
 
                 if game_id in mode_nat_lookahead:
                     nat_cfg = mode_nat_lookahead[game_id]
@@ -3704,7 +3726,7 @@ def build_schedule_ledger(
                 usage_count, last_day = _puzzle_recency_key(game_id, candidate)
                 unplayed_ever = 0 if usage_count == 0 else 1
                 cycle_uses = _puzzle_cycle_window_uses(game_id, candidate, day_idx, g_cycle)
-                repeat_cap_hit = 1 if cycle_uses >= MAX_SINGLE_PUZZLE_REPEATS_PER_CYCLE else 0
+                repeat_cap_hit = 1 if cycle_uses >= mode_repeat_cap else 0
                 if total_upcoming_hits == 0:
                     pass2_candidates.append(
                         (
@@ -3815,7 +3837,7 @@ def build_schedule_ledger(
                 repeat_cap_hit = (
                     1
                     if _puzzle_cycle_window_uses(game_id, candidate, day_idx, g_cycle)
-                    >= MAX_SINGLE_PUZZLE_REPEATS_PER_CYCLE
+                    >= mode_repeat_cap
                     else 0
                 )
                 lru_candidates.append(
@@ -3846,11 +3868,11 @@ def build_schedule_ledger(
             best_key = None
             best_p = None
             g_cycle = game_meta_map.get(game_id, {}).get("cycle_days", 0)
+            mode_repeat_cap = 2 if game_id == "passport_fc" else MAX_SINGLE_PUZZLE_REPEATS_PER_CYCLE
             for orig_idx, p in enumerate(candidates):
                 if (
                     g_cycle > 0
-                    and _puzzle_cycle_window_uses(game_id, p, day_idx, g_cycle)
-                    >= MAX_SINGLE_PUZZLE_REPEATS_PER_CYCLE
+                    and _puzzle_cycle_window_uses(game_id, p, day_idx, g_cycle) >= mode_repeat_cap
                 ):
                     continue
                 if not is_puzzle_valid(

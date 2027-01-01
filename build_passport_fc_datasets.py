@@ -1595,14 +1595,19 @@ def seed_conmebol_passport_puzzles(
                 f"Not enough distinct nationalities ({len(ranked_nats)}) for CONMEBOL club '{club}'"
             )
 
+        # Exclude oversized domestic-nationality pools (> 80 players) when at least 4
+        # distinct foreign nationalities are available so each club grid stays compact
+        # (keeping league-pack chunks well under the 16 KiB gzip ceiling) and challenging.
+        compact_nats = [item for item in ranked_nats if item[0] <= 80]
+        pool = compact_nats if len(compact_nats) >= 4 else ranked_nats
+
         for p_idx in range(count_needed):
             # Pick 4 distinct nationalities spanning easy -> hard, varying across p_idx
-            pool = ranked_nats
             if p_idx == 0:
                 idxs = [0, min(1, len(pool) - 1), min(3, len(pool) - 1), min(6, len(pool) - 1)]
             else:
                 idxs = [
-                    0,
+                    min(1, len(pool) - 1),
                     min(2, len(pool) - 1),
                     min(4, len(pool) - 1),
                     min(7, len(pool) - 1),

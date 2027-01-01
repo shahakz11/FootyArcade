@@ -1483,6 +1483,25 @@ def seed_conmebol_linem_up_puzzles(
         fn for fn in os.listdir(os.path.join(base_dir, "assets", "badges")) if fn.endswith(".png")
     }
 
+    # Load verified Transfermarkt peak_market_value profiles so we never emit
+    # unprofiled synthetic legend-tier market_value (>= 80M) in linem_up slots.
+    verified_peak_mv = {}
+    stats_summary_path = os.path.join(base_dir, "data", "player_career_stats_summary.json")
+    if os.path.exists(stats_summary_path):
+        with open(stats_summary_path, encoding="utf-8") as f:
+            profiles = json.load(f).get("profiles", {})
+        for pid_k, prof in profiles.items():
+            if not isinstance(prof, dict):
+                continue
+            pmv = prof.get("peak_market_value")
+            if pmv is not None:
+                try:
+                    pmv_f = float(pmv)
+                    if pmv_f > 0:
+                        verified_peak_mv[str(pid_k).strip()] = pmv_f
+                except (TypeError, ValueError):
+                    pass
+
     # Index verified players per club_key by positional zone (GK / DEF / MID / FWD)
     needed_clubs = sorted(
         {normalize_club_name(c) for spec in match_specs for c in (spec[0], spec[1])}
@@ -1502,7 +1521,11 @@ def seed_conmebol_linem_up_puzzles(
         nat = normalize_nationality(p.get("Nationality") or "")
         if not ac_name or not nat:
             continue
-        mv = float(p.get("peak_market_value") or p.get("MarketValue") or 0.0)
+        if pid_str in verified_peak_mv:
+            mv = verified_peak_mv[pid_str]
+        else:
+            raw_mv = float(p.get("peak_market_value") or p.get("MarketValue") or 0.0)
+            mv = raw_mv if 0 < raw_mv < 80_000_000.0 else 0.0
         raw_pos = str(p.get("Position") or "Midfield").strip()
         zone = categorize_position(raw_pos)
         pos_label = {
