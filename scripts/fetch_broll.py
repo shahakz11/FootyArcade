@@ -54,7 +54,7 @@ YTDLP_SEARCH_MATCH_FILTER = f"duration < 300 & {YTDLP_QUALITY_MATCH_FILTER}"
 
 PEXELS_VIDEO_SEARCH_URL = "https://api.pexels.com/videos/search"
 PIXABAY_VIDEO_SEARCH_URL = "https://pixabay.com/api/videos/"
-DEFAULT_HTTP_USER_AGENT = "PlaymakerBrollCurator/1.0"
+DEFAULT_HTTP_USER_AGENT = "PlaymakerBrollCurator/1.0 (https://footyarcade.com)"
 
 CURATED_SEARCH_QUERIES = [
     "football freestyle juggling vertical 4k no watermark",

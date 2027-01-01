@@ -66,6 +66,7 @@ jobs:
       - name: Run footballer b-roll and audio unit tests
         run: |
           python3 scripts/run_unittest.py --fail-on-skip \
+            tests/test_media_ingest_utils.py \
             tests/test_fetch_footballer_broll.py \
             tests/test_broll_manager.py \
             tests/test_audio_manager.py \
@@ -90,6 +91,8 @@ jobs:
           fi
 
       - name: Fetch and validate watermark-free footballer b-roll clips
+        id: broll_fetch
+        continue-on-error: true
         env:
           INPUT_PLAYERS: ${{ github.event.inputs.players }}
           INPUT_LIMIT: ${{ github.event.inputs.limit }}
@@ -150,6 +153,8 @@ jobs:
           "${CMD[@]}"
 
       - name: Refresh royalty-free background music tracks
+        id: audio_refresh
+        continue-on-error: true
         env:
           INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
@@ -173,6 +178,13 @@ jobs:
 
       - name: Append footballer b-roll audit summary to step summary
         if: always()
+        env:
+          PEXELS_CONFIGURED: ${{ secrets.PEXELS_API_KEY != '' }}
+          PIXABAY_CONFIGURED: ${{ secrets.PIXABAY_API_KEY != '' }}
+          YTDLP_COOKIES_CONFIGURED: ${{ steps.ytdlp_cookies.outputs.configured }}
+          BROLL_FETCH_OUTCOME: ${{ steps.broll_fetch.outcome }}
+          AUDIO_REFRESH_OUTCOME: ${{ steps.audio_refresh.outcome }}
+          INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
         run: |
           python3 - <<'PY'
           import json
@@ -193,6 +205,9 @@ jobs:
           audio_health = get_audio_pool_health()
           lines = [
               "## Footballer B-Roll Fetch Summary",
+              "",
+              f"- B-roll fetch step outcome: `{os.environ.get('BROLL_FETCH_OUTCOME', 'unknown')}`",
+              f"- Audio refresh step outcome: `{os.environ.get('AUDIO_REFRESH_OUTCOME', 'unknown')}`",
               "",
               "### Media Pool Health (Real vs Procedural)",
               "",
@@ -272,6 +287,23 @@ jobs:
                   for err in errors[:25]:
                       lines.append(f"- {err}")
 
+          missing_secrets = []
+          if os.environ.get("PEXELS_CONFIGURED") != "true":
+              missing_secrets.append("`PEXELS_API_KEY` (Pexels stock B-roll skipped)")
+          if os.environ.get("PIXABAY_CONFIGURED") != "true":
+              missing_secrets.append("`PIXABAY_API_KEY` (Pixabay stock B-roll & audio skipped)")
+          if os.environ.get("INPUT_DRY_RUN") != "true" and os.environ.get("YTDLP_COOKIES_CONFIGURED") != "true":
+              missing_secrets.append("`YTDLP_COOKIES_B64` (yt-dlp running unauthenticated with circuit breaker)")
+          setup_diagnostics = []
+          if summary_path.is_file():
+              setup_diagnostics = json.loads(summary_path.read_text(encoding="utf-8")).get("setup_diagnostics") or []
+          if missing_secrets or setup_diagnostics:
+              lines.extend(["", "### Optional Secret Setup Diagnostics", ""])
+              for item in missing_secrets:
+                  lines.append(f"- Missing optional secret: {item}")
+              for note in setup_diagnostics:
+                  lines.append(f"- {note}")
+
           with open(step_summary_path, "a", encoding="utf-8") as fh:
               fh.write("\n".join(lines) + "\n")
           PY
@@ -331,6 +363,17 @@ jobs:
                   lines.append("")
               rejected = data.get("rejected") or []
               lines.append(f"Rejected candidates during filtering: **{len(rejected)}**")
+          audio_summary_path = pathlib.Path("/tmp/audio_refresh_summary.json")
+          if audio_summary_path.is_file():
+              audio_data = json.loads(audio_summary_path.read_text(encoding="utf-8"))
+              audio_accepted = audio_data.get("accepted") or []
+              if audio_accepted:
+                  lines.extend(["", "### Newly Added Background Audio Tracks"])
+                  for item in audio_accepted:
+                      lines.append(
+                          f"- `{item.get('output_path')}` — {item.get('title') or item.get('slug')} "
+                          f"({item.get('source', 'wikimedia')})"
+                      )
           print("\n".join(lines))
           PY
 
@@ -345,3 +388,28 @@ jobs:
           pr-body-file: /tmp/footballer_broll_pr_body.md
           pr-auto-update-token: ${{ secrets.PR_AUTO_UPDATE_TOKEN }}
           default-github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify post-refresh replenishment status
+        if: always()
+        env:
+          BROLL_FETCH_OUTCOME: ${{ steps.broll_fetch.outcome }}
+          AUDIO_REFRESH_OUTCOME: ${{ steps.audio_refresh.outcome }}
+          HAS_CHANGES: ${{ steps.changes.outputs.has_changes }}
+          INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: |
+          if [ "$AUDIO_REFRESH_OUTCOME" = "failure" ]; then
+            echo "❌ Background audio refresh failed." >&2
+            exit 1
+          fi
+          if [ "$BROLL_FETCH_OUTCOME" = "failure" ]; then
+            if [ "$HAS_CHANGES" = "true" ]; then
+              echo "::warning::B-roll fetch accepted zero clips, but background audio refresh succeeded and newly added assets were processed for PR creation."
+              exit 0
+            fi
+            if [ "$INPUT_DRY_RUN" = "true" ]; then
+              echo "❌ B-roll dry-run failed." >&2
+              exit 1
+            fi
+            echo "❌ B-roll fetch failed and no new b-roll or audio assets were added." >&2
+            exit 1
+          fi
