@@ -133,6 +133,114 @@ class TestTikTokOAuthAndPermissions(unittest.TestCase):
         finally:
             os.umask(old_umask)
 
+    def test_exchange_code_for_tokens_nested_response_strips_code(self):
+        captured = {}
+
+        def fake_urlopen(req, timeout=None):
+            captured["req"] = req
+            captured["timeout"] = timeout
+            return _make_json_response(
+                {
+                    "data": {
+                        "access_token": "act.exchange_123",
+                        "refresh_token": "rft.exchange_456",
+                        "open_id": "open_exchange_789",
+                        "expires_in": 3600,
+                        "refresh_expires_in": 864000,
+                    }
+                }
+            )
+
+        with (
+            patch("scripts.tiktok_uploader.time.time", return_value=1700000000),
+            patch("urllib.request.urlopen", side_effect=fake_urlopen),
+        ):
+            result = tt.exchange_code_for_tokens(
+                "client_key_1",
+                "client_secret_1",
+                "  auth_code_xyz \n",
+                "https://playmaker.best/",
+            )
+
+        self.assertEqual(
+            result,
+            {
+                "client_key": "client_key_1",
+                "client_secret": "client_secret_1",
+                "redirect_uri": "https://playmaker.best/",
+                "access_token": "act.exchange_123",
+                "refresh_token": "rft.exchange_456",
+                "open_id": "open_exchange_789",
+                "expires_at": 1700003600,
+                "refresh_expires_at": 1700864000,
+            },
+        )
+        req = captured["req"]
+        self.assertEqual(req.full_url, "https://open.tiktokapis.com/v2/oauth/token/")
+        self.assertEqual(req.get_method(), "POST")
+        self.assertEqual(captured["timeout"], 20)
+        body_qs = parse_qs(req.data.decode("utf-8"))
+        self.assertEqual(body_qs["code"], ["auth_code_xyz"])
+        self.assertEqual(body_qs["grant_type"], ["authorization_code"])
+        self.assertEqual(body_qs["redirect_uri"], ["https://playmaker.best/"])
+
+    def test_exchange_code_for_tokens_flat_response_defaults_missing_fields(self):
+        with (
+            patch("scripts.tiktok_uploader.time.time", return_value=1700000000),
+            patch(
+                "urllib.request.urlopen",
+                return_value=_make_json_response({"access_token": "act.flat_exchange"}),
+            ),
+        ):
+            result = tt.exchange_code_for_tokens(
+                "client_key_1",
+                "client_secret_1",
+                "code_123",
+                "https://playmaker.best/",
+            )
+
+        self.assertEqual(result["access_token"], "act.flat_exchange")
+        self.assertEqual(result["refresh_token"], "")
+        self.assertEqual(result["open_id"], "")
+        self.assertEqual(result["expires_at"], 1700086400)
+        self.assertEqual(result["refresh_expires_at"], 1731536000)
+
+    def test_exchange_code_for_tokens_error_messages(self):
+        import io
+        import urllib.error
+
+        http_err = urllib.error.HTTPError(
+            url="https://open.tiktokapis.com/v2/oauth/token/",
+            code=400,
+            msg="Bad Request",
+            hdrs={},
+            fp=io.BytesIO(b'{"error":"invalid_code"}'),
+        )
+        with patch("urllib.request.urlopen", side_effect=http_err):
+            with self.assertRaises(RuntimeError) as ctx:
+                tt.exchange_code_for_tokens("k", "s", "bad", "https://playmaker.best/")
+        self.assertEqual(
+            str(ctx.exception),
+            'TikTok token exchange HTTP error (400): {"error":"invalid_code"}',
+        )
+
+        with patch("urllib.request.urlopen", side_effect=urllib.error.URLError("connection reset")):
+            with self.assertRaises(RuntimeError) as ctx:
+                tt.exchange_code_for_tokens("k", "s", "code", "https://playmaker.best/")
+        self.assertIn("TikTok token exchange request failed:", str(ctx.exception))
+        self.assertIn("connection reset", str(ctx.exception))
+
+        with patch(
+            "urllib.request.urlopen",
+            return_value=_make_json_response({"error_description": "invalid authorization code"}),
+        ):
+            with self.assertRaises(RuntimeError) as ctx:
+                tt.exchange_code_for_tokens("k", "s", "code", "https://playmaker.best/")
+        self.assertEqual(
+            str(ctx.exception),
+            "Failed to receive access token: invalid authorization code",
+        )
+
 
 class TestInstagramTokenExchangeHardening(unittest.TestCase):
     def test_exchange_and_save_token_uses_post_and_bearer_header_and_0600(self):
