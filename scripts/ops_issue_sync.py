@@ -23,6 +23,7 @@ DEFAULT_LABELS: dict[str, tuple[str, str]] = {
     "source:ci-watchdog": ("1d76db", "Managed automatically by Playmaker Ops Watchdog"),
     "sev:p0-outage": ("b60205", "Production outage, stale deploy, or hard blocker"),
     "sev:p1-degraded": ("d93f0b", "Scheduled job failure or degraded operational pipeline"),
+    "sev:p2-hygiene": ("006b75", "Data freshness SLA, maintenance, or operational hygiene alert"),
     "status:blocked-human": ("fbca04", "Requires manual secret, DNS, OAuth, or account action"),
     "domain:ci-ops": ("5319e7", "CI/CD workflows, deploy automation, and PR queue"),
     "domain:push-worker": ("5319e7", "Cloudflare Push Reminders Worker and D1"),
@@ -30,6 +31,11 @@ DEFAULT_LABELS: dict[str, tuple[str, str]] = {
     "domain:video-social": ("5319e7", "Shorts/Reels publishing, B-roll, and auto-replies"),
     "domain:outreach": ("5319e7", "Cold outreach discovery, attribution, and deliverability"),
     "domain:data-pipeline": ("5319e7", "Fixtures, transfer datasets, and stats ingestion"),
+    "domain:hosting-edge": ("5319e7", "Live production canary, hosting edge, and ops cron worker"),
+    "domain:data-integrity": (
+        "5319e7",
+        "Dataset freshness SLAs and football data integrity audits",
+    ),
 }
 
 MONITORED_WORKFLOWS: tuple[dict[str, Any], ...] = (
@@ -186,6 +192,13 @@ MONITORED_WORKFLOWS: tuple[dict[str, Any], ...] = (
 FAILURE_CONCLUSIONS = frozenset({"failure", "timed_out", "startup_failure", "action_required"})
 IGNORED_CONCLUSIONS = frozenset({"cancelled", "skipped", "neutral", ""})
 
+DEFAULT_OPEN_ISSUES_PER_PAGE = 100
+DEFAULT_OPEN_ISSUES_MAX_PAGES = 10
+DEFAULT_OPEN_PULLS_PER_PAGE = 100
+DEFAULT_OPEN_PULLS_MAX_PAGES = 5
+DEFAULT_WORKFLOW_RUNS_PER_PAGE = 30
+DEFAULT_WORKFLOW_RUNS_MAX_PAGES = 5
+
 ApiFn = Callable[..., Any]
 
 
@@ -240,11 +253,103 @@ def _parse_iso_utc(raw: str | None) -> datetime | None:
     return parsed.astimezone(UTC)
 
 
-def _list_open_issues(repo: str, *, api_fn: ApiFn = run_gh_api) -> list[dict[str, Any]]:
-    items = api_fn(f"repos/{repo}/issues?state=open&per_page=100")
-    if not isinstance(items, list):
-        raise RuntimeError(f"Unexpected issues response for {repo}: {type(items).__name__}")
-    return [item for item in items if isinstance(item, dict) and "pull_request" not in item]
+def _list_open_issues(
+    repo: str,
+    *,
+    max_pages: int = DEFAULT_OPEN_ISSUES_MAX_PAGES,
+    api_fn: ApiFn = run_gh_api,
+) -> list[dict[str, Any]]:
+    issues: list[dict[str, Any]] = []
+    seen_numbers: set[int] = set()
+    for page in range(1, max_pages + 1):
+        items = api_fn(
+            f"repos/{repo}/issues?state=open&per_page={DEFAULT_OPEN_ISSUES_PER_PAGE}&page={page}"
+        )
+        if not isinstance(items, list):
+            raise RuntimeError(f"Unexpected issues response for {repo}: {type(items).__name__}")
+        for item in items:
+            if not isinstance(item, dict) or "pull_request" in item:
+                continue
+            number = item.get("number")
+            if number is not None:
+                issue_num = int(number)
+                if issue_num in seen_numbers:
+                    continue
+                seen_numbers.add(issue_num)
+            issues.append(item)
+        if len(items) < DEFAULT_OPEN_ISSUES_PER_PAGE:
+            break
+    return issues
+
+
+def _list_open_pulls(
+    repo: str,
+    *,
+    base: str = "main",
+    max_pages: int = DEFAULT_OPEN_PULLS_MAX_PAGES,
+    api_fn: ApiFn = run_gh_api,
+) -> list[dict[str, Any]]:
+    pulls: list[dict[str, Any]] = []
+    seen_numbers: set[int] = set()
+    for page in range(1, max_pages + 1):
+        items = api_fn(
+            f"repos/{repo}/pulls?state=open&base={base}"
+            f"&per_page={DEFAULT_OPEN_PULLS_PER_PAGE}&page={page}"
+        )
+        if not isinstance(items, list):
+            raise RuntimeError(f"Unexpected pulls response for {repo}: {type(items).__name__}")
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            number = item.get("number")
+            if number is not None:
+                pr_num = int(number)
+                if pr_num in seen_numbers:
+                    continue
+                seen_numbers.add(pr_num)
+            pulls.append(item)
+        if len(items) < DEFAULT_OPEN_PULLS_PER_PAGE:
+            break
+    return pulls
+
+
+def _fetch_workflow_runs_for_audit(
+    repo: str,
+    wf_id: Any,
+    *,
+    need_success: bool = False,
+    max_pages: int = DEFAULT_WORKFLOW_RUNS_MAX_PAGES,
+    api_fn: ApiFn = run_gh_api,
+) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    """Fetch completed workflow runs on main with bounded pagination and early exits."""
+    runs: list[dict[str, Any]] = []
+    relevant_run: dict[str, Any] | None = None
+    found_success = False
+
+    for page in range(1, max_pages + 1):
+        runs_payload = api_fn(
+            f"repos/{repo}/actions/workflows/{wf_id}/runs"
+            f"?branch=main&status=completed&per_page={DEFAULT_WORKFLOW_RUNS_PER_PAGE}&page={page}"
+        )
+        page_runs = runs_payload.get("workflow_runs", []) if isinstance(runs_payload, dict) else []
+        if not isinstance(page_runs, list):
+            break
+        for run in page_runs:
+            if not isinstance(run, dict):
+                continue
+            runs.append(run)
+            conclusion = str(run.get("conclusion") or "").lower()
+            if relevant_run is None and conclusion not in IGNORED_CONCLUSIONS:
+                relevant_run = run
+            if conclusion == "success":
+                found_success = True
+
+        if relevant_run is not None and (not need_success or found_success):
+            break
+        if len(page_runs) < DEFAULT_WORKFLOW_RUNS_PER_PAGE:
+            break
+
+    return runs, relevant_run
 
 
 def ensure_label(
@@ -520,6 +625,7 @@ def audit_monitored_workflows(
     workflow_name: str | None = None,
     dry_run: bool = False,
     open_issues: list[dict[str, Any]] | None = None,
+    max_run_pages: int = DEFAULT_WORKFLOW_RUNS_MAX_PAGES,
     api_fn: ApiFn = run_gh_api,
 ) -> list[dict[str, Any]]:
     """Audit monitored workflows on main and reconcile deduplicated GitHub Issues."""
@@ -545,18 +651,12 @@ def audit_monitored_workflows(
         if not wf:
             continue
         wf_id = wf["id"]
-        runs_payload = api_fn(
-            f"repos/{repo}/actions/workflows/{wf_id}/runs?branch=main&status=completed&per_page=10"
-        )
-        runs = runs_payload.get("workflow_runs", []) if isinstance(runs_payload, dict) else []
-        relevant_run = next(
-            (
-                r
-                for r in runs
-                if isinstance(r, dict)
-                and str(r.get("conclusion") or "").lower() not in IGNORED_CONCLUSIONS
-            ),
-            None,
+        runs, relevant_run = _fetch_workflow_runs_for_audit(
+            repo,
+            wf_id,
+            need_success=bool(spec.get("expected_max_age_hours")),
+            max_pages=max_run_pages,
+            api_fn=api_fn,
         )
         key = f"workflow:{spec['slug']}"
         labels = [spec["severity"], spec["domain"]]
@@ -623,14 +723,13 @@ def audit_dirty_prs(
     stale_hours: float = 2.0,
     dry_run: bool = False,
     open_issues: list[dict[str, Any]] | None = None,
+    max_pages: int = DEFAULT_OPEN_PULLS_MAX_PAGES,
     api_fn: ApiFn = run_gh_api,
 ) -> dict[str, Any]:
     """Alert when open PRs targeting main remain in mergeable_state='dirty' past stale_hours."""
     now = now_utc or datetime.now(UTC)
     issues = _list_open_issues(repo, api_fn=api_fn) if open_issues is None else open_issues
-    pulls = api_fn(f"repos/{repo}/pulls?state=open&base=main&per_page=30")
-    if not isinstance(pulls, list):
-        raise RuntimeError(f"Unexpected pulls response for {repo}: {type(pulls).__name__}")
+    pulls = _list_open_pulls(repo, base="main", max_pages=max_pages, api_fn=api_fn)
 
     dirty_prs: list[dict[str, Any]] = []
     for pr in pulls:
