@@ -198,10 +198,10 @@
                     <span class="material-symbols-outlined text-sm" aria-hidden="true">person_search</span>
                     <span>{{t.tpl_mystery_player_of_the_day}}</span>
                 </div>
-                <h3 id="mystery-player-display"
+                <div id="mystery-player-display"
                     class="font-headline text-2xl sm:text-4xl text-on-background uppercase italic tracking-wide py-0 sm:py-1">
                     ???????
-                </h3>
+                </div>
 
                 <!-- Triggerable Hints: Position and Nationality (Hidden by default, triggered by user) -->
                 <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
@@ -283,9 +283,9 @@
 
         <!-- Incorrect Guesses Feed -->
         <section id="wrong-guesses-section" class="space-y-2 hidden">
-            <h4 class="text-xs uppercase font-mono tracking-widest text-on-surface-variant text-center">
+            <h3 class="text-xs uppercase font-mono tracking-widest text-on-surface-variant text-center">
                 {{t.tpl_incorrect_guesses_text}}
-            </h4>
+            </h3>
             <div id="wrong-guesses-container" class="flex flex-wrap gap-2 justify-center"></div>
         </section>
 

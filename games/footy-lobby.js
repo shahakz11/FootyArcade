@@ -630,7 +630,7 @@
     'share-2WOL46QO.js',
     'shell-i18n-QCM6LE6L.js',
     'stats-OSXAVTNP.js',
-    'var-NDOTKHST.js',
+    'var-6TV2JRI7.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 

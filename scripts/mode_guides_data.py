@@ -623,7 +623,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                 "matches using formation slots, shirt numbers, and nationality hints."
             ),
             "crumb_label": "Lin'em Up Strategy",
-            "cta_label": "Play Today's Lin'em Up",
+            "cta_label": "Play Daily Missing XI Football Quiz (Lin'em Up)",
             "summary_label": "HOW LIN'EM UP WORKS IN PLAYMAKER",
             "summary_body": (
                 "Lin'em Up is Playmaker's daily Missing XI football lineup puzzle. Each challenge "
@@ -716,6 +716,19 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                     ],
                     "tip": "If two players could fit a blank slot, check the exact match date: a January transfer or summer departure often eliminates one candidate immediately.",
                 },
+                {
+                    "num": "04",
+                    "badge": "MISSING XI · ICONIC LINEUPS ARCHIVE",
+                    "title": "Iconic Missing XI Lineups Covered Across 360 Verified Matches",
+                    "paragraphs": [
+                        "Looking for a daily Missing XI football quiz built on verified historic starting lineups rather than fan-edited trivia? Playmaker's Lin'em Up archive spans 360 iconic fixtures verified against Transfermarkt alongside official UEFA, FIFA, and domestic match sheets—covering 133 UEFA Champions League nights, 96 Premier League classics, 43 LaLiga showdowns, 30 Bundesliga clashes, 30 Serie A derbies, 26 Ligue 1 fixtures, and 2 FA Cup finals.",
+                        "That archive includes landmark UEFA Champions League finals and knockout turnarounds such as Real Madrid vs Atlético de Madrid (2014 & 2016 Finals), Juventus vs Barcelona (2015 Final), Liverpool 4–0 Barcelona (2019 Semi-Final), Barcelona 2–8 Bayern Munich (2020 Quarter-Final), Manchester City vs Chelsea (2021 Final), Manchester City vs Inter (2023 Final), and Borussia Dortmund vs Real Madrid (2024 Final).",
+                        "Because every board displays both teams' confirmed 11-player tactical shapes side by side with 6 missing starters (3 per club), studying era-defining cores—like Barcelona's 2015 treble XI, Real Madrid's Lisbon and Milan finals, or Pep Guardiola's 2023 treble lineup—gives you a repeatable blueprint for solving both European finals and domestic league classics.",
+                    ],
+                    "tip": "Start with the competition badge and exact match date at the top of the scoreboard to lock in the tournament round and starting XI before making your first Missing XI guess.",
+                    "cta_href": "/games/linem_up.html",
+                    "cta_text": "Play Today's Missing XI Iconic Lineups Quiz →",
+                },
             ],
             "faqs": [
                 (
@@ -761,7 +774,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                 "históricos verificados combinando dibujo táctico, dorsales y banderas."
             ),
             "crumb_label": "Estrategia de Once Inicial",
-            "cta_label": "Jugar Once Inicial Hoy",
+            "cta_label": "Jugar al Quiz Diario Missing XI (Once Inicial)",
             "summary_label": "CÓMO FUNCIONA ONCE INICIAL EN PLAYMAKER",
             "summary_body": (
                 "Once Inicial es el quiz diario de alineaciones históricas (Missing XI) de "
@@ -853,6 +866,19 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                         "Once Inicial es un modo de respuesta fija (sin botón de Revisar VAR automático) con 5 vidas por reto diario y 7 días de archivo jugable. Si alguna vez detectas un dorsal o posición discutible en un partido histórico, puedes reportarlo desde Reportar Problema o /es/report-bug.html.",
                     ],
                     "tip": "Si dudas entre dos jugadores para una misma casilla, mira la fecha exacta del partido: un traspaso de enero o una salida de verano descarta de inmediato a uno de ellos.",
+                },
+                {
+                    "num": "04",
+                    "badge": "MISSING XI · ALINEACIONES ICÓNICAS",
+                    "title": "Alineaciones Históricas (Missing XI) en 360 Partidos Verificados",
+                    "paragraphs": [
+                        "Si buscas un quiz diario de Missing XI y alineaciones históricas respaldado por actas oficiales y no por listas sin contrastar, el archivo de Once Inicial en Playmaker reúne 360 encuentros verificados con Transfermarkt y registros oficiales de la UEFA, la FIFA y ligas domésticas: 133 noches de UEFA Champions League, 96 clásicos de Premier League, 43 duelos de LaLiga, 30 de Bundesliga, 30 de Serie A, 26 de Ligue 1 y 2 finales de FA Cup.",
+                        "Entre las alineaciones icónicas verificadas figuran finales y remontadas memorables de la UEFA Champions League como Real Madrid vs Atlético de Madrid (Finales 2014 y 2016), Juventus vs Barcelona (Final 2015), Liverpool 4–0 Barcelona (Semifinal 2019), Barcelona 2–8 Bayern Múnich (Cuartos 2020), Manchester City vs Chelsea (Final 2021), Manchester City vs Inter (Final 2023) y Borussia Dortmund vs Real Madrid (Final 2024).",
+                        "Como cada tablero muestra ambos esquemas titulares de 11 jugadores en paralelo con 6 titulares ocultos (3 por club), repasar bloques legendarios —como el Barça del triplete 2015, el Real Madrid de Lisboa y Milán o el Manchester City campeón de 2023— te permite descifrar mucho más rápido tanto finales europeas como clásicos domésticos.",
+                    ],
+                    "tip": "Comprueba siempre la competición y la fecha exacta en el marcador superior para ubicar la ronda del torneo y el once titular antes de tu primer intento de Missing XI.",
+                    "cta_href": "/es/games/linem_up.html",
+                    "cta_text": "Jugar Hoy a Once Inicial (Quiz Missing XI) →",
                 },
             ],
             "faqs": [
