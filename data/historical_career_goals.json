@@ -2,7 +2,7 @@
   "schema_version": 1,
   "source": "Wikidata CC0 (wbgetentities P54/P1351) + verified public historical records (RSSSF/official)",
   "license": "CC0-1.0 / Public Historical Facts",
-  "synced_at": "2026-12-30T10:31:24Z",
+  "synced_at": "2027-01-01T20:28:21Z",
   "players": {
     "10": {
       "player_id": 10,
@@ -13,7 +13,7 @@
       "career_goals": 279,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q80471 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "10003": {
       "player_id": 10003,
@@ -24,7 +24,7 @@
       "career_goals": 14,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q1392500 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "10055": {
       "player_id": 10055,
@@ -35,7 +35,7 @@
       "career_goals": 5,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q213828 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "102427": {
       "player_id": 102427,
@@ -46,7 +46,7 @@
       "career_goals": 32,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q311941 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "102558": {
       "player_id": 102558,
@@ -57,7 +57,7 @@
       "career_goals": 16,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q337623 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "102583": {
       "player_id": 102583,
@@ -68,7 +68,7 @@
       "career_goals": 95,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q312895 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "102585": {
       "player_id": 102585,
@@ -79,7 +79,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q2015814 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "102588": {
       "player_id": 102588,
@@ -90,7 +90,7 @@
       "career_goals": 17,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q350761 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "102589": {
       "player_id": 102589,
@@ -101,7 +101,7 @@
       "career_goals": 12,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q929023 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "104897": {
       "player_id": 104897,
@@ -112,7 +112,7 @@
       "career_goals": 82,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q42601 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "105470": {
       "player_id": 105470,
@@ -123,7 +123,7 @@
       "career_goals": 1,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q18237361 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "105521": {
       "player_id": 105521,
@@ -134,7 +134,7 @@
       "career_goals": 270,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q458101 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "1157": {
       "player_id": 1157,
@@ -145,7 +145,7 @@
       "career_goals": 254,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q152340 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "1161": {
       "player_id": 1161,
@@ -156,7 +156,7 @@
       "career_goals": 22,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q52876 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "116757": {
       "player_id": 116757,
@@ -167,7 +167,7 @@
       "career_goals": 123,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q178628 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "117626": {
       "player_id": 117626,
@@ -178,7 +178,7 @@
       "career_goals": 242,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q342489 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "119228": {
       "player_id": 119228,
@@ -189,7 +189,7 @@
       "career_goals": 155,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q1032597 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "121483": {
       "player_id": 121483,
@@ -200,7 +200,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q2058682 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "122": {
       "player_id": 122,
@@ -211,7 +211,7 @@
       "career_goals": 2,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q57114 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "122153": {
       "player_id": 122153,
@@ -222,7 +222,7 @@
       "career_goals": 74,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q129027 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "12282": {
       "player_id": 12282,
@@ -233,7 +233,7 @@
       "career_goals": 18,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q128912 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "12563": {
       "player_id": 12563,
@@ -244,7 +244,7 @@
       "career_goals": 138,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q238163 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "128223": {
       "player_id": 128223,
@@ -255,7 +255,7 @@
       "career_goals": 215,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q48770 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "129473": {
       "player_id": 129473,
@@ -266,7 +266,7 @@
       "career_goals": 45,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q455611 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "130295": {
       "player_id": 130295,
@@ -277,7 +277,7 @@
       "career_goals": 195,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q535429 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "13091": {
       "player_id": 13091,
@@ -288,7 +288,7 @@
       "career_goals": 98,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q184277 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "132": {
       "player_id": 132,
@@ -299,7 +299,7 @@
       "career_goals": 71,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q29162 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "132098": {
       "player_id": 132098,
@@ -310,7 +310,7 @@
       "career_goals": 419,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q969725 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "13230": {
       "player_id": 13230,
@@ -321,7 +321,7 @@
       "career_goals": 37,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q210950 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "133964": {
       "player_id": 133964,
@@ -332,7 +332,7 @@
       "career_goals": 163,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q1756086 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "134425": {
       "player_id": 134425,
@@ -343,7 +343,7 @@
       "career_goals": 143,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q312157 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "13556": {
       "player_id": 13556,
@@ -354,7 +354,7 @@
       "career_goals": 200,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q187238 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "13829": {
       "player_id": 13829,
@@ -365,7 +365,7 @@
       "career_goals": 58,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q373547 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "13833": {
       "player_id": 13833,
@@ -376,7 +376,7 @@
       "career_goals": 77,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q72886 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "138927": {
       "player_id": 138927,
@@ -387,7 +387,7 @@
       "career_goals": 15,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q127452 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "1397": {
       "player_id": 1397,
@@ -398,7 +398,7 @@
       "career_goals": 203,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q128829 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "1403": {
       "player_id": 1403,
@@ -409,7 +409,7 @@
       "career_goals": 4,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q449434 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "14132": {
       "player_id": 14132,
@@ -420,7 +420,7 @@
       "career_goals": 43,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q485697 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "1419": {
       "player_id": 1419,
@@ -431,7 +431,7 @@
       "career_goals": 16,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q215533 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "145707": {
       "player_id": 145707,
@@ -442,7 +442,7 @@
       "career_goals": 36,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q437329 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "148455": {
       "player_id": 148455,
@@ -453,7 +453,7 @@
       "career_goals": 315,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q1354960 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "14942": {
       "player_id": 14942,
@@ -464,7 +464,7 @@
       "career_goals": 59,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q184269 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "14944": {
       "player_id": 14944,
@@ -475,7 +475,7 @@
       "career_goals": 68,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q44181 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "15476": {
       "player_id": 15476,
@@ -486,7 +486,7 @@
       "career_goals": 1,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q342457 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "15511": {
       "player_id": 15511,
@@ -497,7 +497,7 @@
       "career_goals": 183,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q58441 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "15904": {
       "player_id": 15904,
@@ -508,7 +508,7 @@
       "career_goals": 26,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q184177 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "15951": {
       "player_id": 15951,
@@ -519,7 +519,7 @@
       "career_goals": 52,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q172720 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "16135": {
       "player_id": 16135,
@@ -530,7 +530,7 @@
       "career_goals": 111,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q184218 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "16306": {
       "player_id": 16306,
@@ -541,7 +541,7 @@
       "career_goals": 62,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q616664 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "164770": {
       "player_id": 164770,
@@ -552,7 +552,7 @@
       "career_goals": 17,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q489039 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "16911": {
       "player_id": 16911,
@@ -563,7 +563,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q295797 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "17129": {
       "player_id": 17129,
@@ -574,7 +574,7 @@
       "career_goals": 55,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q193768 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "171424": {
       "player_id": 171424,
@@ -585,7 +585,7 @@
       "career_goals": 179,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q8338725 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "17166": {
       "player_id": 17166,
@@ -596,7 +596,7 @@
       "career_goals": 45,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q163750 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "17259": {
       "player_id": 17259,
@@ -607,7 +607,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q107365 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "181767": {
       "player_id": 181767,
@@ -618,7 +618,7 @@
       "career_goals": 36,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q39230 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "182932": {
       "player_id": 182932,
@@ -629,7 +629,7 @@
       "career_goals": 112,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q129101 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "18301": {
       "player_id": 18301,
@@ -640,7 +640,18 @@
       "career_goals": 34,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q177686 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
+    },
+    "18828": {
+      "player_id": 18828,
+      "name": "Milos Krasic",
+      "nationality": "Serbia",
+      "position": "Attack",
+      "wikidata_qid": "Q201910",
+      "career_goals": 53,
+      "source_type": "wikidata_cc0",
+      "source_ref": "Wikidata Q201910 (P54/P1351 senior career goals)",
+      "verified_at": "2027-01-01"
     },
     "18922": {
       "player_id": 18922,
@@ -651,7 +662,7 @@
       "career_goals": 381,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q1912 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "18935": {
       "player_id": 18935,
@@ -662,7 +673,7 @@
       "career_goals": 57,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q1920 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "18944": {
       "player_id": 18944,
@@ -673,7 +684,7 @@
       "career_goals": 36,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q17507 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "19726": {
       "player_id": 19726,
@@ -684,7 +695,7 @@
       "career_goals": 41,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q163564 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "197838": {
       "player_id": 197838,
@@ -695,7 +706,7 @@
       "career_goals": 294,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q6147586 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "19981": {
       "player_id": 19981,
@@ -706,7 +717,7 @@
       "career_goals": 5,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q161571 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "20007": {
       "player_id": 20007,
@@ -717,7 +728,7 @@
       "career_goals": 21,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q244790 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "200512": {
       "player_id": 200512,
@@ -728,7 +739,7 @@
       "career_goals": 243,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q209942 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "203496": {
       "player_id": 203496,
@@ -739,7 +750,7 @@
       "career_goals": 107,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q14778629 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "204": {
       "player_id": 204,
@@ -750,7 +761,7 @@
       "career_goals": 10,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q167962 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "20506": {
       "player_id": 20506,
@@ -761,7 +772,7 @@
       "career_goals": 68,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q19364 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "206": {
       "player_id": 206,
@@ -772,7 +783,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q131261 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "206050": {
       "player_id": 206050,
@@ -783,7 +794,7 @@
       "career_goals": 157,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q166317 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "208": {
       "player_id": 208,
@@ -794,7 +805,7 @@
       "career_goals": 11,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q951342 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "210": {
       "player_id": 210,
@@ -805,7 +816,7 @@
       "career_goals": 38,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q44073 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "213": {
       "player_id": 213,
@@ -816,7 +827,7 @@
       "career_goals": 8,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q44513 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "217": {
       "player_id": 217,
@@ -827,7 +838,7 @@
       "career_goals": 113,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q154156 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "217111": {
       "player_id": 217111,
@@ -838,7 +849,7 @@
       "career_goals": 126,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q327456 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "22068": {
       "player_id": 22068,
@@ -849,7 +860,7 @@
       "career_goals": 129,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q1918 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "2219": {
       "player_id": 2219,
@@ -860,7 +871,7 @@
       "career_goals": 22,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q43682 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "22202": {
       "player_id": 22202,
@@ -871,7 +882,7 @@
       "career_goals": 227,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q76089 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "22412": {
       "player_id": 22412,
@@ -882,7 +893,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q182459 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "225083": {
       "player_id": 225083,
@@ -893,7 +904,7 @@
       "career_goals": 31,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q16665941 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "225693": {
       "player_id": 225693,
@@ -904,7 +915,18 @@
       "career_goals": 37,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q641425 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
+    },
+    "2309": {
+      "player_id": 2309,
+      "name": "Zvjezdan Misimovic",
+      "nationality": "Bosnia and Herzegovina",
+      "position": "Midfield",
+      "wikidata_qid": "Q158243",
+      "career_goals": 142,
+      "source_type": "wikidata_cc0",
+      "source_ref": "Wikidata Q158243 (P54/P1351 senior career goals)",
+      "verified_at": "2027-01-01"
     },
     "234509": {
       "player_id": 234509,
@@ -915,7 +937,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q19116103 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "23951": {
       "player_id": 23951,
@@ -926,7 +948,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q1924 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "240306": {
       "player_id": 240306,
@@ -937,7 +959,7 @@
       "career_goals": 161,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q4979316 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "241641": {
       "player_id": 241641,
@@ -948,7 +970,7 @@
       "career_goals": 91,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q15521306 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "24180": {
       "player_id": 24180,
@@ -959,7 +981,7 @@
       "career_goals": 42,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q192913 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "2514": {
       "player_id": 2514,
@@ -970,7 +992,7 @@
       "career_goals": 80,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q44298 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "25557": {
       "player_id": 25557,
@@ -981,7 +1003,7 @@
       "career_goals": 110,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q483309 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "25727": {
       "player_id": 25727,
@@ -992,7 +1014,7 @@
       "career_goals": 45,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q153266 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "25732": {
       "player_id": 25732,
@@ -1003,7 +1025,7 @@
       "career_goals": 23,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q298140 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "258004": {
       "player_id": 258004,
@@ -1014,7 +1036,7 @@
       "career_goals": 17,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q21621168 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "26": {
       "player_id": 26,
@@ -1025,7 +1047,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q154397 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "26244": {
       "player_id": 26244,
@@ -1036,7 +1058,7 @@
       "career_goals": 104,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q244894 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "26267": {
       "player_id": 26267,
@@ -1047,7 +1069,7 @@
       "career_goals": 74,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q459356 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "26399": {
       "player_id": 26399,
@@ -1058,7 +1080,7 @@
       "career_goals": 323,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q119562 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "26485": {
       "player_id": 26485,
@@ -1069,7 +1091,7 @@
       "career_goals": 7,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q151260 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "26541": {
       "player_id": 26541,
@@ -1080,7 +1102,7 @@
       "career_goals": 217,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q204825 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "26802": {
       "player_id": 26802,
@@ -1091,7 +1113,7 @@
       "career_goals": 228,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q222746 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "27661": {
       "player_id": 27661,
@@ -1102,7 +1124,7 @@
       "career_goals": 201,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q296133 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "27766": {
       "player_id": 27766,
@@ -1113,7 +1135,7 @@
       "career_goals": 86,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q204555 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "27992": {
       "player_id": 27992,
@@ -1124,7 +1146,7 @@
       "career_goals": 114,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q483837 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "28003": {
       "player_id": 28003,
@@ -1135,7 +1157,7 @@
       "career_goals": 701,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q615 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "28066": {
       "player_id": 28066,
@@ -1146,7 +1168,7 @@
       "career_goals": 256,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q207644 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "28396": {
       "player_id": 28396,
@@ -1157,7 +1179,7 @@
       "career_goals": 364,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q153786 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "2865": {
       "player_id": 2865,
@@ -1168,7 +1190,7 @@
       "career_goals": 32,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q208586 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "2874": {
       "player_id": 2874,
@@ -1179,7 +1201,7 @@
       "career_goals": 149,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q294467 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "288230": {
       "player_id": 288230,
@@ -1190,7 +1212,7 @@
       "career_goals": 103,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q20851003 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "288255": {
       "player_id": 288255,
@@ -1201,7 +1223,7 @@
       "career_goals": 42,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q19059840 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "2904": {
       "player_id": 2904,
@@ -1212,7 +1234,7 @@
       "career_goals": 42,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q186330 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "29241": {
       "player_id": 29241,
@@ -1223,7 +1245,7 @@
       "career_goals": 48,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q210453 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "29260": {
       "player_id": 29260,
@@ -1234,7 +1256,7 @@
       "career_goals": 43,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q80306 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "29364": {
       "player_id": 29364,
@@ -1245,7 +1267,7 @@
       "career_goals": 50,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q222151 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "29401": {
       "player_id": 29401,
@@ -1256,7 +1278,7 @@
       "career_goals": 49,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q54094 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "29993": {
       "player_id": 29993,
@@ -1267,7 +1289,7 @@
       "career_goals": 12,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q165697 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "30290": {
       "player_id": 30290,
@@ -1278,7 +1300,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q128905 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "30739": {
       "player_id": 30739,
@@ -1289,7 +1311,7 @@
       "career_goals": 12,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q166984 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "31005": {
       "player_id": 31005,
@@ -1300,7 +1322,7 @@
       "career_goals": 334,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q312772 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3109": {
       "player_id": 3109,
@@ -1311,7 +1333,7 @@
       "career_goals": 146,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q459830 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "31095": {
       "player_id": 31095,
@@ -1322,7 +1344,7 @@
       "career_goals": 30,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q75857 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3133": {
       "player_id": 3133,
@@ -1333,7 +1355,7 @@
       "career_goals": 112,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q599675 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3134": {
       "player_id": 3134,
@@ -1344,7 +1366,7 @@
       "career_goals": 78,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q10560 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3139": {
       "player_id": 3139,
@@ -1355,7 +1377,7 @@
       "career_goals": 114,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q10520 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3140": {
       "player_id": 3140,
@@ -1366,7 +1388,7 @@
       "career_goals": 414,
       "source_type": "verified_public_record",
       "source_ref": "RSSSF / official senior club + Brazil career record (Ronaldo, Q529207, 414 goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3143": {
       "player_id": 3143,
@@ -1377,7 +1399,7 @@
       "career_goals": 78,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q46502 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3144": {
       "player_id": 3144,
@@ -1388,7 +1410,7 @@
       "career_goals": 319,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q184612 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3152": {
       "player_id": 3152,
@@ -1399,7 +1421,7 @@
       "career_goals": 3,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q316809 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3154": {
       "player_id": 3154,
@@ -1410,7 +1432,7 @@
       "career_goals": 26,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q193625 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3160": {
       "player_id": 3160,
@@ -1421,7 +1443,7 @@
       "career_goals": 48,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q83456 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3163": {
       "player_id": 3163,
@@ -1432,7 +1454,7 @@
       "career_goals": 222,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q41533 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3165": {
       "player_id": 3165,
@@ -1443,7 +1465,7 @@
       "career_goals": 37,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q299367 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "317": {
       "player_id": 317,
@@ -1454,7 +1476,7 @@
       "career_goals": 67,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q313780 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3175": {
       "player_id": 3175,
@@ -1465,7 +1487,7 @@
       "career_goals": 206,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q223176 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3176": {
       "player_id": 3176,
@@ -1476,7 +1498,7 @@
       "career_goals": 140,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q187396 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3177": {
       "player_id": 3177,
@@ -1487,7 +1509,7 @@
       "career_goals": 203,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q9354 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3182": {
       "player_id": 3182,
@@ -1498,7 +1520,7 @@
       "career_goals": 19,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q133556 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "31909": {
       "player_id": 31909,
@@ -1509,7 +1531,7 @@
       "career_goals": 62,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q131234 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3191": {
       "player_id": 3191,
@@ -1520,7 +1542,7 @@
       "career_goals": 58,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q173360 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3194": {
       "player_id": 3194,
@@ -1531,7 +1553,7 @@
       "career_goals": 32,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q190142 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3198": {
       "player_id": 3198,
@@ -1542,7 +1564,7 @@
       "career_goals": 21,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q214734 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3207": {
       "player_id": 3207,
@@ -1553,7 +1575,7 @@
       "career_goals": 389,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q45901 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3209": {
       "player_id": 3209,
@@ -1564,7 +1586,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q190651 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3216": {
       "player_id": 3216,
@@ -1575,7 +1597,7 @@
       "career_goals": 183,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q180581 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3217": {
       "player_id": 3217,
@@ -1586,7 +1608,7 @@
       "career_goals": 87,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q311342 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3220": {
       "player_id": 3220,
@@ -1597,7 +1619,7 @@
       "career_goals": 59,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q189827 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "32213": {
       "player_id": 32213,
@@ -1608,7 +1630,7 @@
       "career_goals": 49,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q313520 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3223": {
       "player_id": 3223,
@@ -1619,7 +1641,7 @@
       "career_goals": 167,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q192175 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3226": {
       "player_id": 3226,
@@ -1630,7 +1652,7 @@
       "career_goals": 176,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q1939 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3235": {
       "player_id": 3235,
@@ -1641,7 +1663,7 @@
       "career_goals": 14,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q483417 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3238": {
       "player_id": 3238,
@@ -1652,7 +1674,7 @@
       "career_goals": 231,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q216928 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3241": {
       "player_id": 3241,
@@ -1663,7 +1685,7 @@
       "career_goals": 107,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q204429 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "32467": {
       "player_id": 32467,
@@ -1674,7 +1696,7 @@
       "career_goals": 102,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q115453 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "326031": {
       "player_id": 326031,
@@ -1685,7 +1707,7 @@
       "career_goals": 31,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q26259982 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "326330": {
       "player_id": 326330,
@@ -1696,7 +1718,7 @@
       "career_goals": 29,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q19898898 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3289": {
       "player_id": 3289,
@@ -1707,7 +1729,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q191139 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3332": {
       "player_id": 3332,
@@ -1718,7 +1740,7 @@
       "career_goals": 290,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q266613 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "33439": {
       "player_id": 33439,
@@ -1729,7 +1751,7 @@
       "career_goals": 84,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q463120 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "33448": {
       "player_id": 33448,
@@ -1740,7 +1762,7 @@
       "career_goals": 69,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q314376 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3357": {
       "player_id": 3357,
@@ -1751,7 +1773,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q159057 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3359": {
       "player_id": 3359,
@@ -1762,7 +1784,7 @@
       "career_goals": 24,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q312002 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3360": {
       "player_id": 3360,
@@ -1773,7 +1795,7 @@
       "career_goals": 12,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q207401 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3366": {
       "player_id": 3366,
@@ -1784,7 +1806,7 @@
       "career_goals": 178,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q531814 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "33706": {
       "player_id": 33706,
@@ -1795,7 +1817,7 @@
       "career_goals": 121,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q482947 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3372": {
       "player_id": 3372,
@@ -1806,7 +1828,7 @@
       "career_goals": 381,
       "source_type": "verified_public_record",
       "source_ref": "RSSSF / official senior club + Brazil career record (Rivaldo, Q483577, 381 goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3373": {
       "player_id": 3373,
@@ -1817,7 +1839,7 @@
       "career_goals": 313,
       "source_type": "verified_public_record",
       "source_ref": "RSSSF / official senior club + Brazil career record (Ronaldinho, Q39444, 313 goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3392": {
       "player_id": 3392,
@@ -1828,7 +1850,7 @@
       "career_goals": 300,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q234576 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "33923": {
       "player_id": 33923,
@@ -1839,7 +1861,7 @@
       "career_goals": 47,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q1921 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3394": {
       "player_id": 3394,
@@ -1850,7 +1872,7 @@
       "career_goals": 260,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q18976 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3396": {
       "player_id": 3396,
@@ -1861,7 +1883,7 @@
       "career_goals": 66,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q188632 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3397": {
       "player_id": 3397,
@@ -1872,7 +1894,7 @@
       "career_goals": 121,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q45613 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3403": {
       "player_id": 3403,
@@ -1883,7 +1905,7 @@
       "career_goals": 5,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q348857 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3406": {
       "player_id": 3406,
@@ -1894,7 +1916,7 @@
       "career_goals": 126,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q10524 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3407": {
       "player_id": 3407,
@@ -1905,7 +1927,7 @@
       "career_goals": 284,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q45626 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3408": {
       "player_id": 3408,
@@ -1916,7 +1938,7 @@
       "career_goals": 258,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q261534 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3410": {
       "player_id": 3410,
@@ -1927,7 +1949,7 @@
       "career_goals": 233,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q160206 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "341092": {
       "player_id": 341092,
@@ -1938,7 +1960,7 @@
       "career_goals": 56,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q26704703 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3415": {
       "player_id": 3415,
@@ -1949,7 +1971,7 @@
       "career_goals": 194,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q295438 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "342229": {
       "player_id": 342229,
@@ -1960,7 +1982,7 @@
       "career_goals": 332,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q21621995 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3428": {
       "player_id": 3428,
@@ -1971,7 +1993,7 @@
       "career_goals": 108,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q192640 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3446": {
       "player_id": 3446,
@@ -1982,7 +2004,7 @@
       "career_goals": 125,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q483145 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3455": {
       "player_id": 3455,
@@ -1993,7 +2015,7 @@
       "career_goals": 467,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q46896 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "34572": {
       "player_id": 34572,
@@ -2004,7 +2026,7 @@
       "career_goals": 201,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q187171 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3465": {
       "player_id": 3465,
@@ -2015,7 +2037,7 @@
       "career_goals": 10,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q182314 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3470": {
       "player_id": 3470,
@@ -2026,7 +2048,7 @@
       "career_goals": 54,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q192840 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3514": {
       "player_id": 3514,
@@ -2037,7 +2059,7 @@
       "career_goals": 471,
       "source_type": "verified_public_record",
       "source_ref": "RSSSF / official senior club + Sweden career record (471 goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3515": {
       "player_id": 3515,
@@ -2048,7 +2070,7 @@
       "career_goals": 89,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q151853 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3516": {
       "player_id": 3516,
@@ -2059,7 +2081,7 @@
       "career_goals": 1,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q482955 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3519": {
       "player_id": 3519,
@@ -2070,7 +2092,7 @@
       "career_goals": 128,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q270075 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3520": {
       "player_id": 3520,
@@ -2081,7 +2103,7 @@
       "career_goals": 349,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q312659 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "35207": {
       "player_id": 35207,
@@ -2092,7 +2114,7 @@
       "career_goals": 178,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q152377 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "35208": {
       "player_id": 35208,
@@ -2103,7 +2125,7 @@
       "career_goals": 3,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q153416 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3521": {
       "player_id": 3521,
@@ -2114,7 +2136,7 @@
       "career_goals": 12,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q180326 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3522": {
       "player_id": 3522,
@@ -2125,7 +2147,7 @@
       "career_goals": 374,
       "source_type": "verified_public_record",
       "source_ref": "RSSSF / official senior club + Ukraine career record (Andriy Shevchenko, Q41244, 374 goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "35518": {
       "player_id": 35518,
@@ -2136,7 +2158,7 @@
       "career_goals": 131,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q161069 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3557": {
       "player_id": 3557,
@@ -2147,7 +2169,7 @@
       "career_goals": 26,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q216917 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "35664": {
       "player_id": 35664,
@@ -2158,7 +2180,7 @@
       "career_goals": 104,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q83488 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "357565": {
       "player_id": 357565,
@@ -2169,7 +2191,7 @@
       "career_goals": 33,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q20994118 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "35773": {
       "player_id": 35773,
@@ -2180,7 +2202,7 @@
       "career_goals": 179,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q47950 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3597": {
       "player_id": 3597,
@@ -2191,7 +2213,7 @@
       "career_goals": 5,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q172211 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3603": {
       "player_id": 3603,
@@ -2202,7 +2224,7 @@
       "career_goals": 131,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q171295 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "36139": {
       "player_id": 36139,
@@ -2213,7 +2235,7 @@
       "career_goals": 219,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q713895 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "36827": {
       "player_id": 36827,
@@ -2224,7 +2246,7 @@
       "career_goals": 54,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q181921 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3700": {
       "player_id": 3700,
@@ -2235,7 +2257,7 @@
       "career_goals": 177,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q218394 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3708": {
       "player_id": 3708,
@@ -2246,7 +2268,18 @@
       "career_goals": 103,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q605817 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
+    },
+    "3730": {
+      "player_id": 3730,
+      "name": "Kim Källström",
+      "nationality": "Sweden",
+      "position": "Midfield",
+      "wikidata_qid": "Q214124",
+      "career_goals": 102,
+      "source_type": "wikidata_cc0",
+      "source_ref": "Wikidata Q214124 (P54/P1351 senior career goals)",
+      "verified_at": "2027-01-01"
     },
     "37579": {
       "player_id": 37579,
@@ -2257,7 +2290,7 @@
       "career_goals": 138,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q138075 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "37666": {
       "player_id": 37666,
@@ -2268,7 +2301,7 @@
       "career_goals": 125,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q192671 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3772": {
       "player_id": 3772,
@@ -2279,7 +2312,7 @@
       "career_goals": 22,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q311983 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "38253": {
       "player_id": 38253,
@@ -2290,7 +2323,7 @@
       "career_goals": 554,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q151269 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3854": {
       "player_id": 3854,
@@ -2301,7 +2334,7 @@
       "career_goals": 129,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q192965 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "38593": {
       "player_id": 38593,
@@ -2312,7 +2345,7 @@
       "career_goals": 147,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q201825 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3875": {
       "player_id": 3875,
@@ -2323,7 +2356,7 @@
       "career_goals": 242,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q188746 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3878": {
       "player_id": 3878,
@@ -2334,7 +2367,7 @@
       "career_goals": 27,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q29566 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "39152": {
       "player_id": 39152,
@@ -2345,7 +2378,7 @@
       "career_goals": 274,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q138172 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "39153": {
       "player_id": 39153,
@@ -2356,7 +2389,7 @@
       "career_goals": 312,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q483846 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3924": {
       "player_id": 3924,
@@ -2367,7 +2400,7 @@
       "career_goals": 284,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q48892 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "39381": {
       "player_id": 39381,
@@ -2378,7 +2411,7 @@
       "career_goals": 182,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q184586 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "39728": {
       "player_id": 39728,
@@ -2389,7 +2422,7 @@
       "career_goals": 43,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q110053 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3979": {
       "player_id": 3979,
@@ -2400,7 +2433,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q11584 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "3994": {
       "player_id": 3994,
@@ -2411,7 +2444,7 @@
       "career_goals": 262,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q152725 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "39983": {
       "player_id": 39983,
@@ -2422,7 +2455,7 @@
       "career_goals": 46,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q208050 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "4": {
       "player_id": 4,
@@ -2433,7 +2466,7 @@
       "career_goals": 204,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q217482 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "4006": {
       "player_id": 4006,
@@ -2444,7 +2477,7 @@
       "career_goals": 102,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q326438 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "4010": {
       "player_id": 4010,
@@ -2455,7 +2488,7 @@
       "career_goals": 254,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q294214 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "401356": {
       "player_id": 401356,
@@ -2466,7 +2499,7 @@
       "career_goals": 23,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q27859514 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "401530": {
       "player_id": 401530,
@@ -2477,7 +2510,7 @@
       "career_goals": 20,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q29950055 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "401923": {
       "player_id": 401923,
@@ -2488,7 +2521,7 @@
       "career_goals": 170,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q25253293 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "40204": {
       "player_id": 40204,
@@ -2499,7 +2532,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q187184 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "40423": {
       "player_id": 40423,
@@ -2510,7 +2543,7 @@
       "career_goals": 1,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q313161 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "40433": {
       "player_id": 40433,
@@ -2521,7 +2554,7 @@
       "career_goals": 230,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q180553 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "40995": {
       "player_id": 40995,
@@ -2532,7 +2565,7 @@
       "career_goals": 29,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q161038 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "4146": {
       "player_id": 4146,
@@ -2543,7 +2576,7 @@
       "career_goals": 307,
       "source_type": "verified_public_record",
       "source_ref": "RSSSF / official senior club + France career record (David Trezeguet, Q183967, 307 goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "4151": {
       "player_id": 4151,
@@ -2554,7 +2587,7 @@
       "career_goals": 27,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q297721 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "4153": {
       "player_id": 4153,
@@ -2565,7 +2598,7 @@
       "career_goals": 318,
       "source_type": "verified_public_record",
       "source_ref": "RSSSF / official senior club + Italy career record (Roberto Baggio, Q67964, 318 goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "4168": {
       "player_id": 4168,
@@ -2576,7 +2609,7 @@
       "career_goals": 111,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q484909 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "4169": {
       "player_id": 4169,
@@ -2587,7 +2620,7 @@
       "career_goals": 236,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q203657 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "4171": {
       "player_id": 4171,
@@ -2598,7 +2631,7 @@
       "career_goals": 8,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q227892 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "4182": {
       "player_id": 4182,
@@ -2609,7 +2642,7 @@
       "career_goals": 20,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q184362 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "418560": {
       "player_id": 418560,
@@ -2620,7 +2653,7 @@
       "career_goals": 276,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q28967995 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "4188": {
       "player_id": 4188,
@@ -2631,7 +2664,7 @@
       "career_goals": 97,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q188241 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "4192": {
       "player_id": 4192,
@@ -2642,7 +2675,7 @@
       "career_goals": 160,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q163974 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "420243": {
       "player_id": 420243,
@@ -2653,7 +2686,7 @@
       "career_goals": 10,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q53952196 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "4248": {
       "player_id": 4248,
@@ -2664,7 +2697,7 @@
       "career_goals": 95,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q109428 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "4257": {
       "player_id": 4257,
@@ -2675,7 +2708,7 @@
       "career_goals": 350,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q1255625 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "42710": {
       "player_id": 42710,
@@ -2686,7 +2719,7 @@
       "career_goals": 35,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q128840 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "4276": {
       "player_id": 4276,
@@ -2697,7 +2730,7 @@
       "career_goals": 227,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q50600 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "4289": {
       "player_id": 4289,
@@ -2708,7 +2741,7 @@
       "career_goals": 346,
       "source_type": "verified_public_record",
       "source_ref": "RSSSF / official senior club + Italy career record (Alessandro Del Piero, Q624, 346 goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "4311": {
       "player_id": 4311,
@@ -2719,7 +2752,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q182685 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "4314": {
       "player_id": 4314,
@@ -2730,7 +2763,7 @@
       "career_goals": 30,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q210491 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "4317": {
       "player_id": 4317,
@@ -2741,7 +2774,7 @@
       "career_goals": 12,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q215040 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "4321": {
       "player_id": 4321,
@@ -2752,7 +2785,7 @@
       "career_goals": 44,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q193488 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "43250": {
       "player_id": 43250,
@@ -2763,7 +2796,7 @@
       "career_goals": 46,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q313170 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "4329": {
       "player_id": 4329,
@@ -2774,7 +2807,7 @@
       "career_goals": 76,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q294387 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "4357": {
       "player_id": 4357,
@@ -2785,7 +2818,7 @@
       "career_goals": 321,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q26069 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "4360": {
       "player_id": 4360,
@@ -2796,7 +2829,7 @@
       "career_goals": 188,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q43913 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "4380": {
       "player_id": 4380,
@@ -2807,7 +2840,7 @@
       "career_goals": 255,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q2339 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "44162": {
       "player_id": 44162,
@@ -2818,7 +2851,7 @@
       "career_goals": 78,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q146907 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "44352": {
       "player_id": 44352,
@@ -2829,7 +2862,7 @@
       "career_goals": 490,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q26517 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "44501": {
       "player_id": 44501,
@@ -2840,7 +2873,7 @@
       "career_goals": 44,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q38136 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "44716": {
       "player_id": 44716,
@@ -2851,7 +2884,7 @@
       "career_goals": 40,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q179995 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "45026": {
       "player_id": 45026,
@@ -2862,7 +2895,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q294980 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "451858": {
       "player_id": 451858,
@@ -2873,7 +2906,7 @@
       "career_goals": 121,
       "source_type": "verified_public_record",
       "source_ref": "Official senior club + Portugal career record (Rui Costa, Q182429, 121 goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "45320": {
       "player_id": 45320,
@@ -2884,7 +2917,7 @@
       "career_goals": 165,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q251683 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "45548": {
       "player_id": 45548,
@@ -2895,7 +2928,7 @@
       "career_goals": 16,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q201367 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "45865": {
       "player_id": 45865,
@@ -2906,7 +2939,7 @@
       "career_goals": 325,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q213437 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "4592": {
       "player_id": 4592,
@@ -2917,7 +2950,7 @@
       "career_goals": 58,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q50603 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "46156": {
       "player_id": 46156,
@@ -2928,7 +2961,7 @@
       "career_goals": 52,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q211451 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "462250": {
       "player_id": 462250,
@@ -2936,10 +2969,10 @@
       "nationality": "Portugal",
       "position": "Attack",
       "wikidata_qid": "Q27049064",
-      "career_goals": 69,
+      "career_goals": 92,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q27049064 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "4672": {
       "player_id": 4672,
@@ -2950,7 +2983,7 @@
       "career_goals": 25,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q185650 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "4673": {
       "player_id": 4673,
@@ -2961,7 +2994,7 @@
       "career_goals": 148,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q124086 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "46741": {
       "player_id": 46741,
@@ -2972,7 +3005,7 @@
       "career_goals": 31,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q193706 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "480762": {
       "player_id": 480762,
@@ -2983,7 +3016,7 @@
       "career_goals": 14,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q30881092 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "48280": {
       "player_id": 48280,
@@ -2994,7 +3027,7 @@
       "career_goals": 377,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q167790 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "4831": {
       "player_id": 4831,
@@ -3005,7 +3038,7 @@
       "career_goals": 81,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q354700 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "50143": {
       "player_id": 50143,
@@ -3016,7 +3049,7 @@
       "career_goals": 212,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q326476 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "50202": {
       "player_id": 50202,
@@ -3027,7 +3060,7 @@
       "career_goals": 159,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q214204 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5023": {
       "player_id": 5023,
@@ -3038,7 +3071,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q68060 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "50570": {
       "player_id": 50570,
@@ -3049,7 +3082,7 @@
       "career_goals": 163,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q275415 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "50935": {
       "player_id": 50935,
@@ -3060,7 +3093,7 @@
       "career_goals": 208,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q165125 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "516": {
       "player_id": 516,
@@ -3071,7 +3104,7 @@
       "career_goals": 223,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q160363 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "52391": {
       "player_id": 52391,
@@ -3082,7 +3115,7 @@
       "career_goals": 27,
       "source_type": "verified_public_record",
       "source_ref": "Official senior club + Brazil career record (Edmílson, Q536096, 27 goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5283": {
       "player_id": 5283,
@@ -3093,7 +3126,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q1935 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5285": {
       "player_id": 5285,
@@ -3104,7 +3137,7 @@
       "career_goals": 17,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q1916 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5299": {
       "player_id": 5299,
@@ -3115,7 +3148,7 @@
       "career_goals": 131,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q219771 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "532": {
       "player_id": 532,
@@ -3126,7 +3159,7 @@
       "career_goals": 256,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q109397 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5357": {
       "player_id": 5357,
@@ -3137,7 +3170,7 @@
       "career_goals": 66,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q1934 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "53622": {
       "player_id": 53622,
@@ -3148,7 +3181,7 @@
       "career_goals": 88,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q161089 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "543499": {
       "player_id": 543499,
@@ -3159,7 +3192,7 @@
       "career_goals": 59,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q56877051 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5486": {
       "player_id": 5486,
@@ -3170,7 +3203,7 @@
       "career_goals": 85,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q191080 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "54928": {
       "player_id": 54928,
@@ -3181,7 +3214,7 @@
       "career_goals": 38,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q214903 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "55735": {
       "player_id": 55735,
@@ -3192,7 +3225,7 @@
       "career_goals": 185,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q196219 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5588": {
       "player_id": 5588,
@@ -3203,7 +3236,7 @@
       "career_goals": 52,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q969520 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "56416": {
       "player_id": 56416,
@@ -3214,7 +3247,7 @@
       "career_goals": 242,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q11954 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5658": {
       "player_id": 5658,
@@ -3225,7 +3258,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q483137 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5747": {
       "player_id": 5747,
@@ -3236,7 +3269,7 @@
       "career_goals": 13,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q342484 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5749": {
       "player_id": 5749,
@@ -3247,7 +3280,7 @@
       "career_goals": 27,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q314078 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5758": {
       "player_id": 5758,
@@ -3258,7 +3291,7 @@
       "career_goals": 38,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q185115 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5759": {
       "player_id": 5759,
@@ -3269,7 +3302,7 @@
       "career_goals": 32,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q26580 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5762": {
       "player_id": 5762,
@@ -3280,7 +3313,7 @@
       "career_goals": 80,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q189716 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5769": {
       "player_id": 5769,
@@ -3291,7 +3324,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q234532 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5772": {
       "player_id": 5772,
@@ -3302,7 +3335,7 @@
       "career_goals": 30,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q231348 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5775": {
       "player_id": 5775,
@@ -3313,7 +3346,7 @@
       "career_goals": 18,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q102027 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5778": {
       "player_id": 5778,
@@ -3324,7 +3357,7 @@
       "career_goals": 69,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q185081 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5796": {
       "player_id": 5796,
@@ -3335,7 +3368,7 @@
       "career_goals": 156,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q204108 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5797": {
       "player_id": 5797,
@@ -3346,7 +3379,7 @@
       "career_goals": 219,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q188696 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5800": {
       "player_id": 5800,
@@ -3357,7 +3390,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q188544 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5803": {
       "player_id": 5803,
@@ -3368,7 +3401,7 @@
       "career_goals": 7,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q483027 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5811": {
       "player_id": 5811,
@@ -3379,7 +3412,7 @@
       "career_goals": 14,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q295456 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5813": {
       "player_id": 5813,
@@ -3390,7 +3423,7 @@
       "career_goals": 14,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q116980 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5817": {
       "player_id": 5817,
@@ -3401,7 +3434,7 @@
       "career_goals": 74,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q43926 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5818": {
       "player_id": 5818,
@@ -3412,7 +3445,7 @@
       "career_goals": 31,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q188564 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5819": {
       "player_id": 5819,
@@ -3423,7 +3456,7 @@
       "career_goals": 52,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q312140 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5821": {
       "player_id": 5821,
@@ -3434,7 +3467,7 @@
       "career_goals": 222,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q126503 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "58358": {
       "player_id": 58358,
@@ -3445,7 +3478,7 @@
       "career_goals": 227,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q43666 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5861": {
       "player_id": 5861,
@@ -3456,7 +3489,7 @@
       "career_goals": 15,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q1990849 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5866": {
       "player_id": 5866,
@@ -3467,7 +3500,7 @@
       "career_goals": 24,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q299105 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5876": {
       "player_id": 5876,
@@ -3478,7 +3511,7 @@
       "career_goals": 146,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q170452 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5878": {
       "player_id": 5878,
@@ -3489,7 +3522,7 @@
       "career_goals": 218,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q182451 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5879": {
       "player_id": 5879,
@@ -3500,7 +3533,7 @@
       "career_goals": 230,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q202645 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5882": {
       "player_id": 5882,
@@ -3511,7 +3544,7 @@
       "career_goals": 30,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q369133 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "58864": {
       "player_id": 58864,
@@ -3522,7 +3555,7 @@
       "career_goals": 316,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q44977 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "58949": {
       "player_id": 58949,
@@ -3533,7 +3566,7 @@
       "career_goals": 72,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q284078 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5896": {
       "player_id": 5896,
@@ -3544,7 +3577,7 @@
       "career_goals": 39,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q70567 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "59016": {
       "player_id": 59016,
@@ -3555,7 +3588,7 @@
       "career_goals": 43,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q31981 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5922": {
       "player_id": 5922,
@@ -3566,7 +3599,7 @@
       "career_goals": 46,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q232789 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "59344": {
       "player_id": 59344,
@@ -3577,7 +3610,7 @@
       "career_goals": 25,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q127499 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5937": {
       "player_id": 5937,
@@ -3588,7 +3621,7 @@
       "career_goals": 21,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q178683 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5938": {
       "player_id": 5938,
@@ -3599,7 +3632,7 @@
       "career_goals": 36,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q193702 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5940": {
       "player_id": 5940,
@@ -3610,7 +3643,7 @@
       "career_goals": 44,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q168287 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5947": {
       "player_id": 5947,
@@ -3621,7 +3654,7 @@
       "career_goals": 65,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q168497 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5951": {
       "player_id": 5951,
@@ -3632,7 +3665,7 @@
       "career_goals": 23,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q350271 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5958": {
       "player_id": 5958,
@@ -3643,7 +3676,7 @@
       "career_goals": 259,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q20110 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5960": {
       "player_id": 5960,
@@ -3654,7 +3687,7 @@
       "career_goals": 194,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q297768 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5961": {
       "player_id": 5961,
@@ -3665,7 +3698,7 @@
       "career_goals": 92,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q250093 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5975": {
       "player_id": 5975,
@@ -3676,7 +3709,7 @@
       "career_goals": 55,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q211151 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "5980": {
       "player_id": 5980,
@@ -3687,7 +3720,7 @@
       "career_goals": 299,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q186478 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "59866": {
       "player_id": 59866,
@@ -3698,7 +3731,7 @@
       "career_goals": 58,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q295637 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "602105": {
       "player_id": 602105,
@@ -3709,7 +3742,7 @@
       "career_goals": 44,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q59205608 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "6069": {
       "player_id": 6069,
@@ -3720,7 +3753,7 @@
       "career_goals": 143,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q191138 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "6118": {
       "player_id": 6118,
@@ -3731,7 +3764,7 @@
       "career_goals": 201,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q342707 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "61253": {
       "player_id": 61253,
@@ -3742,7 +3775,7 @@
       "career_goals": 119,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q54084 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "6288": {
       "player_id": 6288,
@@ -3753,7 +3786,7 @@
       "career_goals": 263,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q45766 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "63": {
       "player_id": 63,
@@ -3764,7 +3797,7 @@
       "career_goals": 149,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q11948 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "65": {
       "player_id": 65,
@@ -3775,7 +3808,7 @@
       "career_goals": 263,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q170235 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "65230": {
       "player_id": 65230,
@@ -3786,7 +3819,7 @@
       "career_goals": 15,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q49704 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "65278": {
       "player_id": 65278,
@@ -3797,7 +3830,7 @@
       "career_goals": 165,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q179773 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "66521": {
       "player_id": 66521,
@@ -3808,7 +3841,7 @@
       "career_goals": 140,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q202054 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "6710": {
       "player_id": 6710,
@@ -3819,7 +3852,7 @@
       "career_goals": 23,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q70550 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "68290": {
       "player_id": 68290,
@@ -3830,7 +3863,7 @@
       "career_goals": 305,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q142794 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "68863": {
       "player_id": 68863,
@@ -3841,7 +3874,7 @@
       "career_goals": 211,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q136986 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "690": {
       "player_id": 690,
@@ -3852,7 +3885,7 @@
       "career_goals": 118,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q153003 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "69015": {
       "player_id": 69015,
@@ -3863,7 +3896,7 @@
       "career_goals": 188,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q310328 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "69633": {
       "player_id": 69633,
@@ -3874,7 +3907,7 @@
       "career_goals": 133,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q294951 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "69751": {
       "player_id": 69751,
@@ -3885,7 +3918,7 @@
       "career_goals": 51,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q187159 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "70": {
       "player_id": 70,
@@ -3896,7 +3929,7 @@
       "career_goals": 47,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q215952 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "7109": {
       "player_id": 7109,
@@ -3907,7 +3940,7 @@
       "career_goals": 17,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q107051 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "7349": {
       "player_id": 7349,
@@ -3918,7 +3951,7 @@
       "career_goals": 432,
       "source_type": "verified_public_record",
       "source_ref": "RSSSF / official senior club + Spain career record (Raúl, Q11576, 432 goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "73794": {
       "player_id": 73794,
@@ -3929,7 +3962,7 @@
       "career_goals": 152,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q577481 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "7427": {
       "player_id": 7427,
@@ -3940,7 +3973,7 @@
       "career_goals": 217,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q150484 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "74683": {
       "player_id": 74683,
@@ -3951,7 +3984,7 @@
       "career_goals": 25,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q297603 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "7476": {
       "player_id": 7476,
@@ -3962,7 +3995,7 @@
       "career_goals": 51,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q208104 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "74842": {
       "player_id": 74842,
@@ -3973,7 +4006,7 @@
       "career_goals": 92,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q104454 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "7518": {
       "player_id": 7518,
@@ -3984,7 +4017,7 @@
       "career_goals": 76,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q429039 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "7520": {
       "player_id": 7520,
@@ -3995,7 +4028,7 @@
       "career_goals": 92,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q192122 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "7530": {
       "player_id": 7530,
@@ -4006,7 +4039,7 @@
       "career_goals": 70,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q194461 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "7531": {
       "player_id": 7531,
@@ -4017,7 +4050,7 @@
       "career_goals": 170,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q45567 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "7589": {
       "player_id": 7589,
@@ -4028,7 +4061,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q47548 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "7594": {
       "player_id": 7594,
@@ -4039,7 +4072,7 @@
       "career_goals": 22,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q17158 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "7600": {
       "player_id": 7600,
@@ -4050,7 +4083,7 @@
       "career_goals": 79,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q43729 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "7602": {
       "player_id": 7602,
@@ -4061,7 +4094,7 @@
       "career_goals": 43,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q191885 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "7607": {
       "player_id": 7607,
@@ -4072,7 +4105,7 @@
       "career_goals": 97,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q17500 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "7611": {
       "player_id": 7611,
@@ -4083,7 +4116,7 @@
       "career_goals": 170,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q186071 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "7660": {
       "player_id": 7660,
@@ -4094,7 +4127,7 @@
       "career_goals": 36,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q311641 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "77": {
       "player_id": 77,
@@ -4105,7 +4138,18 @@
       "career_goals": 38,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q156822 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
+    },
+    "77066": {
+      "player_id": 77066,
+      "name": "Teófilo Gutiérrez",
+      "nationality": "Colombia",
+      "position": "Attack",
+      "wikidata_qid": "Q369056",
+      "career_goals": 204,
+      "source_type": "wikidata_cc0",
+      "source_ref": "Wikidata Q369056 (P54/P1351 senior career goals)",
+      "verified_at": "2027-01-01"
     },
     "7767": {
       "player_id": 7767,
@@ -4116,7 +4160,7 @@
       "career_goals": 238,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q42731 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "7825": {
       "player_id": 7825,
@@ -4127,7 +4171,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q163666 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "7938": {
       "player_id": 7938,
@@ -4138,7 +4182,7 @@
       "career_goals": 259,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q187125 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "7942": {
       "player_id": 7942,
@@ -4149,7 +4193,7 @@
       "career_goals": 755,
       "source_type": "verified_public_record",
       "source_ref": "RSSSF official senior competitive club + Brazil career record (Romário, Q178649, 755 goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "79422": {
       "player_id": 79422,
@@ -4160,7 +4204,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q969423 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "7980": {
       "player_id": 7980,
@@ -4171,7 +4215,7 @@
       "career_goals": 426,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q83006 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "79960": {
       "player_id": 79960,
@@ -4182,7 +4226,7 @@
       "career_goals": 21,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q551192 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "8019": {
       "player_id": 8019,
@@ -4193,7 +4237,7 @@
       "career_goals": 144,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q203665 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "80562": {
       "player_id": 80562,
@@ -4204,7 +4248,7 @@
       "career_goals": 354,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q62786 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "81785": {
       "player_id": 81785,
@@ -4215,7 +4259,7 @@
       "career_goals": 148,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q154708 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "8198": {
       "player_id": 8198,
@@ -4226,7 +4270,7 @@
       "career_goals": 754,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q11571 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "84528": {
       "player_id": 84528,
@@ -4237,7 +4281,7 @@
       "career_goals": 432,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q487155 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "85288": {
       "player_id": 85288,
@@ -4248,7 +4292,7 @@
       "career_goals": 100,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q80892 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "8564": {
       "player_id": 8564,
@@ -4259,7 +4303,7 @@
       "career_goals": 72,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q659634 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "8806": {
       "player_id": 8806,
@@ -4270,7 +4314,7 @@
       "career_goals": 96,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q17499 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "88103": {
       "player_id": 88103,
@@ -4281,7 +4325,7 @@
       "career_goals": 145,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q368441 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "88755": {
       "player_id": 88755,
@@ -4292,7 +4336,7 @@
       "career_goals": 159,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q357984 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "8883": {
       "player_id": 8883,
@@ -4303,7 +4347,7 @@
       "career_goals": 192,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q386876 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "89": {
       "player_id": 89,
@@ -4314,7 +4358,7 @@
       "career_goals": 67,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q57167 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "89230": {
       "player_id": 89230,
@@ -4325,7 +4369,7 @@
       "career_goals": 623,
       "source_type": "verified_public_record",
       "source_ref": "RSSSF official senior competitive club + Portugal career record (Eusébio, Q162043, 623 goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "91845": {
       "player_id": 91845,
@@ -4336,7 +4380,7 @@
       "career_goals": 233,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q439722 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "91970": {
       "player_id": 91970,
@@ -4347,7 +4391,7 @@
       "career_goals": 58,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q509374 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "93128": {
       "player_id": 93128,
@@ -4358,7 +4402,7 @@
       "career_goals": 28,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q3192187 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "93720": {
       "player_id": 93720,
@@ -4369,7 +4413,7 @@
       "career_goals": 231,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q13306 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "9487": {
       "player_id": 9487,
@@ -4380,7 +4424,7 @@
       "career_goals": 303,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q314365 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "9594": {
       "player_id": 9594,
@@ -4391,7 +4435,7 @@
       "career_goals": 30,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q201381 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "9809": {
       "player_id": 9809,
@@ -4402,7 +4446,7 @@
       "career_goals": 131,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q703983 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "9826": {
       "player_id": 9826,
@@ -4413,7 +4457,7 @@
       "career_goals": 34,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q311087 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "9828": {
       "player_id": 9828,
@@ -4424,7 +4468,7 @@
       "career_goals": 24,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q570811 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "9832": {
       "player_id": 9832,
@@ -4435,7 +4479,7 @@
       "career_goals": 4,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q184614 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:abedi-pele-ghana-midfield": {
       "player_id": "custom:player:abedi-pele-ghana-midfield",
@@ -4446,7 +4490,7 @@
       "career_goals": 190,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q336916 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:alain-boghossian-france-midfield": {
       "player_id": "custom:player:alain-boghossian-france-midfield",
@@ -4457,7 +4501,7 @@
       "career_goals": 27,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q350738 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:alan-shearer-england-attack": {
       "player_id": "custom:player:alan-shearer-england-attack",
@@ -4468,7 +4512,7 @@
       "career_goals": 409,
       "source_type": "verified_public_record",
       "source_ref": "RSSSF / official senior club + England career record (409 goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:alfredo-di-stefano-argentina-attack": {
       "player_id": "custom:player:alfredo-di-stefano-argentina-attack",
@@ -4479,7 +4523,7 @@
       "career_goals": 514,
       "source_type": "verified_public_record",
       "source_ref": "RSSSF official senior competitive club + international career record (Alfredo Di Stéfano, Q164546, 514 goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:ali-daei-iran-attack": {
       "player_id": "custom:player:ali-daei-iran-attack",
@@ -4490,7 +4534,7 @@
       "career_goals": 226,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q159622 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:allan-simonsen-denmark-attack": {
       "player_id": "custom:player:allan-simonsen-denmark-attack",
@@ -4501,7 +4545,7 @@
       "career_goals": 231,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q153463 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:anderson-polga-brazil-defender": {
       "player_id": "custom:player:anderson-polga-brazil-defender",
@@ -4512,7 +4556,7 @@
       "career_goals": 8,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q252711 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:andoni-zubizarreta-spain-goalkeeper": {
       "player_id": "custom:player:andoni-zubizarreta-spain-goalkeeper",
@@ -4523,7 +4567,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q215963 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:andreas-brehme-germany-defender": {
       "player_id": "custom:player:andreas-brehme-germany-defender",
@@ -4534,7 +4578,7 @@
       "career_goals": 83,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q159045 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:andreas-kopke-germany-goalkeeper": {
       "player_id": "custom:player:andreas-kopke-germany-goalkeeper",
@@ -4545,7 +4589,7 @@
       "career_goals": 2,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q154856 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:andreas-moller-germany-midfield": {
       "player_id": "custom:player:andreas-moller-germany-midfield",
@@ -4556,7 +4600,7 @@
       "career_goals": 158,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q155919 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:angelo-peruzzi-italy-goalkeeper": {
       "player_id": "custom:player:angelo-peruzzi-italy-goalkeeper",
@@ -4567,7 +4611,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q294565 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:antonio-benarrivo-italy-defender": {
       "player_id": "custom:player:antonio-benarrivo-italy-defender",
@@ -4578,7 +4622,7 @@
       "career_goals": 14,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q530759 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:antonio-cabrini-italy-defender": {
       "player_id": "custom:player:antonio-cabrini-italy-defender",
@@ -4589,7 +4633,7 @@
       "career_goals": 47,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q68064 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:basile-boli-france-defender": {
       "player_id": "custom:player:basile-boli-france-defender",
@@ -4600,7 +4644,7 @@
       "career_goals": 36,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q524390 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:bernard-diomede-france-attack": {
       "player_id": "custom:player:bernard-diomede-france-attack",
@@ -4611,7 +4655,7 @@
       "career_goals": 49,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q372046 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:bernard-lama-france-goalkeeper": {
       "player_id": "custom:player:bernard-lama-france-goalkeeper",
@@ -4622,7 +4666,7 @@
       "career_goals": 1,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q314328 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:bernd-schneider-germany-midfield": {
       "player_id": "custom:player:bernd-schneider-germany-midfield",
@@ -4633,7 +4677,7 @@
       "career_goals": 67,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q152458 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:bobby-charlton-england-midfield": {
       "player_id": "custom:player:bobby-charlton-england-midfield",
@@ -4644,7 +4688,7 @@
       "career_goals": 309,
       "source_type": "verified_public_record",
       "source_ref": "RSSSF / official senior club + England career record (Bobby Charlton, Q171583, 309 goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:bodo-illgner-germany-goalkeeper": {
       "player_id": "custom:player:bodo-illgner-germany-goalkeeper",
@@ -4655,7 +4699,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q833002 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:boudewijn-zenden-netherlands-midfield": {
       "player_id": "custom:player:boudewijn-zenden-netherlands-midfield",
@@ -4666,7 +4710,7 @@
       "career_goals": 34,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q271615 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:branco-brazil-defender": {
       "player_id": "custom:player:branco-brazil-defender",
@@ -4677,7 +4721,7 @@
       "career_goals": 51,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q351827 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:brian-laudrup-denmark-attack": {
       "player_id": "custom:player:brian-laudrup-denmark-attack",
@@ -4688,7 +4732,7 @@
       "career_goals": 105,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q212854 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:carlos-valderrama-colombia-midfield": {
       "player_id": "custom:player:carlos-valderrama-colombia-midfield",
@@ -4699,7 +4743,7 @@
       "career_goals": 73,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q204089 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:cha-bum-kun-south-korea-attack": {
       "player_id": "custom:player:cha-bum-kun-south-korea-attack",
@@ -4710,7 +4754,7 @@
       "career_goals": 154,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q346751 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:chris-waddle-england-midfield": {
       "player_id": "custom:player:chris-waddle-england-midfield",
@@ -4721,7 +4765,7 @@
       "career_goals": 103,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q352878 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:christophe-dugarry-france-attack": {
       "player_id": "custom:player:christophe-dugarry-france-attack",
@@ -4732,7 +4776,7 @@
       "career_goals": 47,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q176755 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:claudio-taffarel-brazil-goalkeeper": {
       "player_id": "custom:player:claudio-taffarel-brazil-goalkeeper",
@@ -4743,7 +4787,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q295891 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:daniel-amokachi-nigeria-attack": {
       "player_id": "custom:player:daniel-amokachi-nigeria-attack",
@@ -4754,7 +4798,7 @@
       "career_goals": 76,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q375462 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:daniel-passarella-argentina-defender": {
       "player_id": "custom:player:daniel-passarella-argentina-defender",
@@ -4765,7 +4809,7 @@
       "career_goals": 165,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q15802 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:daniel-van-buyten-belgium-defender": {
       "player_id": "custom:player:daniel-van-buyten-belgium-defender",
@@ -4776,7 +4820,7 @@
       "career_goals": 57,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q44309 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:david-seaman-england-goalkeeper": {
       "player_id": "custom:player:david-seaman-england-goalkeeper",
@@ -4787,7 +4831,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q214498 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:dejan-savicevic-montenegro-midfield": {
       "player_id": "custom:player:dejan-savicevic-montenegro-midfield",
@@ -4798,7 +4842,7 @@
       "career_goals": 115,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q135625 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:denis-law-scotland-attack": {
       "player_id": "custom:player:denis-law-scotland-attack",
@@ -4809,7 +4853,7 @@
       "career_goals": 257,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q233565 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:dennis-bergkamp-netherlands-attack": {
       "player_id": "custom:player:dennis-bergkamp-netherlands-attack",
@@ -4820,7 +4864,7 @@
       "career_goals": 238,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q185389 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:didier-deschamps-france-midfield": {
       "player_id": "custom:player:didier-deschamps-france-midfield",
@@ -4831,7 +4875,7 @@
       "career_goals": 21,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q508711 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:diego-maradona-argentina-attack": {
       "player_id": "custom:player:diego-maradona-argentina-attack",
@@ -4842,7 +4886,7 @@
       "career_goals": 345,
       "source_type": "verified_public_record",
       "source_ref": "RSSSF / official senior club + Argentina career record (Diego Maradona, Q17515, 345 goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:diego-simeone-argentina-midfield": {
       "player_id": "custom:player:diego-simeone-argentina-midfield",
@@ -4853,7 +4897,7 @@
       "career_goals": 95,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q258115 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:dino-baggio-italy-midfield": {
       "player_id": "custom:player:dino-baggio-italy-midfield",
@@ -4864,7 +4908,7 @@
       "career_goals": 33,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q328770 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:dino-zoff-italy-goalkeeper": {
       "player_id": "custom:player:dino-zoff-italy-goalkeeper",
@@ -4875,7 +4919,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q180661 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:dunga-brazil-midfield": {
       "player_id": "custom:player:dunga-brazil-midfield",
@@ -4886,7 +4930,7 @@
       "career_goals": 48,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q215890 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:emmanuel-petit-france-midfield": {
       "player_id": "custom:player:emmanuel-petit-france-midfield",
@@ -4897,7 +4941,7 @@
       "career_goals": 22,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q269883 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:enrico-chiesa-italy-attack": {
       "player_id": "custom:player:enrico-chiesa-italy-attack",
@@ -4908,7 +4952,7 @@
       "career_goals": 178,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q345026 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:enzo-francescoli-uruguay-attack": {
       "player_id": "custom:player:enzo-francescoli-uruguay-attack",
@@ -4919,7 +4963,7 @@
       "career_goals": 215,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q210083 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:eric-cantona-france-attack": {
       "player_id": "custom:player:eric-cantona-france-attack",
@@ -4930,7 +4974,7 @@
       "career_goals": 139,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q170328 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:faustino-asprilla-colombia-attack": {
       "player_id": "custom:player:faustino-asprilla-colombia-attack",
@@ -4941,7 +4985,7 @@
       "career_goals": 128,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q361409 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:felix-brazil-defender": {
       "player_id": "custom:player:felix-brazil-defender",
@@ -4952,7 +4996,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q372058 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:ferenc-puskas-hungary-attack": {
       "player_id": "custom:player:ferenc-puskas-hungary-attack",
@@ -4963,7 +5007,7 @@
       "career_goals": 746,
       "source_type": "verified_public_record",
       "source_ref": "RSSSF official senior competitive club + Hungary/Spain career record (Ferenc Puskás, Q482931, 746 goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:fernando-couto-portugal-defender": {
       "player_id": "custom:player:fernando-couto-portugal-defender",
@@ -4974,7 +5018,7 @@
       "career_goals": 43,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q313468 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:fernando-hierro-spain-defender": {
       "player_id": "custom:player:fernando-hierro-spain-defender",
@@ -4985,7 +5029,7 @@
       "career_goals": 138,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q205499 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:finidi-george-nigeria-attack": {
       "player_id": "custom:player:finidi-george-nigeria-attack",
@@ -4996,7 +5040,7 @@
       "career_goals": 74,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q379349 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:florent-malouda-france-attack": {
       "player_id": "custom:player:florent-malouda-france-attack",
@@ -5007,7 +5051,7 @@
       "career_goals": 103,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q1913 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:florian-albert-hungary-attack": {
       "player_id": "custom:player:florian-albert-hungary-attack",
@@ -5018,7 +5062,7 @@
       "career_goals": 383,
       "source_type": "verified_public_record",
       "source_ref": "RSSSF / official senior club + Hungary career record (Flórián Albert, Q201534, 383 goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:franco-baresi-italy-defender": {
       "player_id": "custom:player:franco-baresi-italy-defender",
@@ -5029,7 +5073,7 @@
       "career_goals": 17,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q189984 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:frank-de-boer-netherlands-defender": {
       "player_id": "custom:player:frank-de-boer-netherlands-defender",
@@ -5040,7 +5084,7 @@
       "career_goals": 56,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q219657 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:frank-mill-germany-attack": {
       "player_id": "custom:player:frank-mill-germany-attack",
@@ -5051,7 +5095,7 @@
       "career_goals": 201,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q550144 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:frank-rijkaard-netherlands-midfield": {
       "player_id": "custom:player:frank-rijkaard-netherlands-midfield",
@@ -5062,7 +5106,7 @@
       "career_goals": 108,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q169098 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:franz-beckenbauer-germany-defender": {
       "player_id": "custom:player:franz-beckenbauer-germany-defender",
@@ -5073,7 +5117,7 @@
       "career_goals": 97,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q4457 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:gabriel-batistuta-argentina-attack": {
       "player_id": "custom:player:gabriel-batistuta-argentina-attack",
@@ -5084,7 +5128,7 @@
       "career_goals": 356,
       "source_type": "verified_public_record",
       "source_ref": "RSSSF / official senior club + Argentina career record (Gabriel Batistuta, Q170376, 356 goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:gaetano-scirea-italy-defender": {
       "player_id": "custom:player:gaetano-scirea-italy-defender",
@@ -5095,7 +5139,7 @@
       "career_goals": 27,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q299608 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:garrincha-brazil-attack": {
       "player_id": "custom:player:garrincha-brazil-attack",
@@ -5106,7 +5150,7 @@
       "career_goals": 293,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q180642 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:gary-lineker-england-attack": {
       "player_id": "custom:player:gary-lineker-england-attack",
@@ -5117,7 +5161,7 @@
       "career_goals": 330,
       "source_type": "verified_public_record",
       "source_ref": "RSSSF / official senior club + England career record (330 goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:george-best-northern-ireland-attack": {
       "player_id": "custom:player:george-best-northern-ireland-attack",
@@ -5128,7 +5172,7 @@
       "career_goals": 262,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q164521 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:george-weah-liberia-attack": {
       "player_id": "custom:player:george-weah-liberia-attack",
@@ -5139,7 +5183,7 @@
       "career_goals": 152,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q173139 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:gerd-muller-germany-attack": {
       "player_id": "custom:player:gerd-muller-germany-attack",
@@ -5150,7 +5194,7 @@
       "career_goals": 735,
       "source_type": "verified_public_record",
       "source_ref": "RSSSF official senior competitive club + Germany career record (Gerd Müller, Q43744, 735 goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:gheorghe-hagi-romania-midfield": {
       "player_id": "custom:player:gheorghe-hagi-romania-midfield",
@@ -5161,7 +5205,7 @@
       "career_goals": 272,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q189892 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:giancarlo-antognoni-italy-midfield": {
       "player_id": "custom:player:giancarlo-antognoni-italy-midfield",
@@ -5172,7 +5216,7 @@
       "career_goals": 79,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q379326 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:gianni-rivera-italy-midfield": {
       "player_id": "custom:player:gianni-rivera-italy-midfield",
@@ -5183,7 +5227,7 @@
       "career_goals": 181,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q230046 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:giovane-elber-brazil-attack": {
       "player_id": "custom:player:giovane-elber-brazil-attack",
@@ -5194,7 +5238,7 @@
       "career_goals": 191,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q44815 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:giuseppe-bergomi-italy-defender": {
       "player_id": "custom:player:giuseppe-bergomi-italy-defender",
@@ -5205,7 +5249,7 @@
       "career_goals": 29,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q235159 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:giuseppe-favalli-italy-defender": {
       "player_id": "custom:player:giuseppe-favalli-italy-defender",
@@ -5216,7 +5260,7 @@
       "career_goals": 9,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q270359 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:giuseppe-signori-italy-attack": {
       "player_id": "custom:player:giuseppe-signori-italy-attack",
@@ -5227,7 +5271,7 @@
       "career_goals": 267,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q334684 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:gregory-coupet-france-goalkeeper": {
       "player_id": "custom:player:gregory-coupet-france-goalkeeper",
@@ -5238,7 +5282,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q13488 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:guido-buchwald-germany-defender": {
       "player_id": "custom:player:guido-buchwald-germany-defender",
@@ -5249,7 +5293,7 @@
       "career_goals": 64,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q77305 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:guillermo-amor-spain-midfield": {
       "player_id": "custom:player:guillermo-amor-spain-midfield",
@@ -5260,7 +5304,7 @@
       "career_goals": 62,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q342808 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:gunter-hermann-germany-midfield": {
       "player_id": "custom:player:gunter-hermann-germany-midfield",
@@ -5271,7 +5315,7 @@
       "career_goals": 10,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q694904 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:hans-pflugler-germany-defender": {
       "player_id": "custom:player:hans-pflugler-germany-defender",
@@ -5282,7 +5326,7 @@
       "career_goals": 46,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q551633 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:hidetoshi-nakata-japan-midfield": {
       "player_id": "custom:player:hidetoshi-nakata-japan-midfield",
@@ -5293,7 +5337,7 @@
       "career_goals": 52,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q128725 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:ian-rush-wales-attack": {
       "player_id": "custom:player:ian-rush-wales-attack",
@@ -5304,7 +5348,7 @@
       "career_goals": 281,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q219354 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:igor-belanov-russia-attack": {
       "player_id": "custom:player:igor-belanov-russia-attack",
@@ -5315,7 +5359,7 @@
       "career_goals": 120,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q311410 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:ivan-zamorano-chile-attack": {
       "player_id": "custom:player:ivan-zamorano-chile-attack",
@@ -5326,7 +5370,7 @@
       "career_goals": 294,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q192035 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:jari-litmanen-finland-attack": {
       "player_id": "custom:player:jari-litmanen-finland-attack",
@@ -5337,7 +5381,7 @@
       "career_goals": 205,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q209650 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:jean-pierre-papin-france-attack": {
       "player_id": "custom:player:jean-pierre-papin-france-attack",
@@ -5348,7 +5392,7 @@
       "career_goals": 248,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q13494 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:joan-capdevila-spain-defender": {
       "player_id": "custom:player:joan-capdevila-spain-defender",
@@ -5359,7 +5403,7 @@
       "career_goals": 49,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q188793 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:johan-cruyff-netherlands-attack": {
       "player_id": "custom:player:johan-cruyff-netherlands-attack",
@@ -5370,7 +5414,7 @@
       "career_goals": 425,
       "source_type": "verified_public_record",
       "source_ref": "RSSSF / official senior club + Netherlands career record (Johan Cruyff, Q17163, 425 goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:johan-micoud-france-midfield": {
       "player_id": "custom:player:johan-micoud-france-midfield",
@@ -5381,7 +5425,7 @@
       "career_goals": 95,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q169995 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:john-barnes-england-midfield": {
       "player_id": "custom:player:john-barnes-england-midfield",
@@ -5392,7 +5436,7 @@
       "career_goals": 166,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q10536 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:john-o-shea-ireland-defender": {
       "player_id": "custom:player:john-o-shea-ireland-defender",
@@ -5403,7 +5447,7 @@
       "career_goals": 18,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q306351 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:john-robertson-scotland-attack": {
       "player_id": "custom:player:john-robertson-scotland-attack",
@@ -5414,7 +5458,7 @@
       "career_goals": 73,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q579743 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:johnny-heitinga-netherlands-defender": {
       "player_id": "custom:player:johnny-heitinga-netherlands-defender",
@@ -5425,7 +5469,7 @@
       "career_goals": 31,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q946457 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:jose-mari-bakero-spain-attack": {
       "player_id": "custom:player:jose-mari-bakero-spain-attack",
@@ -5436,7 +5480,7 @@
       "career_goals": 149,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q325950 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:josef-masopust-czech-republic-midfield": {
       "player_id": "custom:player:josef-masopust-czech-republic-midfield",
@@ -5447,7 +5491,7 @@
       "career_goals": 108,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q223158 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:juliano-belletti-brazil-defender": {
       "player_id": "custom:player:juliano-belletti-brazil-defender",
@@ -5458,7 +5502,7 @@
       "career_goals": 22,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q237561 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:juninho-pernambucano-brazil-midfield": {
       "player_id": "custom:player:juninho-pernambucano-brazil-midfield",
@@ -5469,7 +5513,7 @@
       "career_goals": 138,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q203451 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:jurgen-klinsmann-germany-attack": {
       "player_id": "custom:player:jurgen-klinsmann-germany-attack",
@@ -5480,7 +5524,7 @@
       "career_goals": 278,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q57079 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:jurgen-kohler-germany-defender": {
       "player_id": "custom:player:jurgen-kohler-germany-defender",
@@ -5491,7 +5535,7 @@
       "career_goals": 38,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q308925 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:karel-poborsky-czech-republic-midfield": {
       "player_id": "custom:player:karel-poborsky-czech-republic-midfield",
@@ -5502,7 +5546,7 @@
       "career_goals": 101,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q224033 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:karl-heinz-riedle-germany-attack": {
       "player_id": "custom:player:karl-heinz-riedle-germany-attack",
@@ -5513,7 +5557,7 @@
       "career_goals": 176,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q159951 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:karl-heinz-rummenigge-germany-attack": {
       "player_id": "custom:player:karl-heinz-rummenigge-germany-attack",
@@ -5524,7 +5568,7 @@
       "career_goals": 265,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q152871 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:kenny-dalglish-scotland-attack": {
       "player_id": "custom:player:kenny-dalglish-scotland-attack",
@@ -5535,7 +5579,7 @@
       "career_goals": 260,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q187198 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:kevin-keegan-england-attack": {
       "player_id": "custom:player:kevin-keegan-england-attack",
@@ -5546,7 +5590,7 @@
       "career_goals": 225,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q152832 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:klaus-augenthaler-germany-defender": {
       "player_id": "custom:player:klaus-augenthaler-germany-defender",
@@ -5557,7 +5601,7 @@
       "career_goals": 53,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q159948 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:lars-ricken-germany-midfield": {
       "player_id": "custom:player:lars-ricken-germany-midfield",
@@ -5568,7 +5612,7 @@
       "career_goals": 59,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q506919 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:lauren-cameroon-defender": {
       "player_id": "custom:player:lauren-cameroon-defender",
@@ -5579,7 +5623,7 @@
       "career_goals": 25,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q314755 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:lev-yashin-russia-goalkeeper": {
       "player_id": "custom:player:lev-yashin-russia-goalkeeper",
@@ -5590,7 +5634,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q167828 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:lothar-matthaus-germany-midfield": {
       "player_id": "custom:player:lothar-matthaus-germany-midfield",
@@ -5601,7 +5645,7 @@
       "career_goals": 185,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q36386 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:luis-enrique-spain-midfield": {
       "player_id": "custom:player:luis-enrique-spain-midfield",
@@ -5612,7 +5656,7 @@
       "career_goals": 120,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q222789 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:luis-suarez-miramontes-spain-midfield": {
       "player_id": "custom:player:luis-suarez-miramontes-spain-midfield",
@@ -5623,7 +5667,7 @@
       "career_goals": 135,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q270367 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:maniche-portugal-midfield": {
       "player_id": "custom:player:maniche-portugal-midfield",
@@ -5634,7 +5678,7 @@
       "career_goals": 57,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q29339 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:marc-overmars-netherlands-attack": {
       "player_id": "custom:player:marc-overmars-netherlands-attack",
@@ -5645,7 +5689,7 @@
       "career_goals": 95,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q219248 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:marcio-amoroso-brazil-attack": {
       "player_id": "custom:player:marcio-amoroso-brazil-attack",
@@ -5656,7 +5700,7 @@
       "career_goals": 197,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q309731 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:marcio-santos-brazil-defender": {
       "player_id": "custom:player:marcio-santos-brazil-defender",
@@ -5667,7 +5711,7 @@
       "career_goals": 18,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q1526974 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:marco-van-basten-netherlands-attack": {
       "player_id": "custom:player:marco-van-basten-netherlands-attack",
@@ -5678,7 +5722,7 @@
       "career_goals": 301,
       "source_type": "verified_public_record",
       "source_ref": "RSSSF / official senior club + Netherlands career record (Marco van Basten, Q483629, 301 goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:mark-viduka-australia-attack": {
       "player_id": "custom:player:mark-viduka-australia-attack",
@@ -5689,7 +5733,7 @@
       "career_goals": 213,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q239513 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:martin-keown-england-defender": {
       "player_id": "custom:player:martin-keown-england-defender",
@@ -5700,7 +5744,7 @@
       "career_goals": 10,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q314405 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:massimo-oddo-italy-defender": {
       "player_id": "custom:player:massimo-oddo-italy-defender",
@@ -5711,7 +5755,7 @@
       "career_goals": 38,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q125438 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:matias-almeyda-argentina-midfield": {
       "player_id": "custom:player:matias-almeyda-argentina-midfield",
@@ -5722,7 +5766,7 @@
       "career_goals": 7,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q359494 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:matthias-sammer-germany-defender": {
       "player_id": "custom:player:matthias-sammer-germany-defender",
@@ -5733,7 +5777,7 @@
       "career_goals": 102,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q57183 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:mauro-tassotti-italy-defender": {
       "player_id": "custom:player:mauro-tassotti-italy-defender",
@@ -5744,7 +5788,7 @@
       "career_goals": 8,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q312999 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:mcdonald-mariga-kenya-defender": {
       "player_id": "custom:player:mcdonald-mariga-kenya-defender",
@@ -5755,7 +5799,7 @@
       "career_goals": 19,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q313893 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:michael-laudrup-denmark-attack": {
       "player_id": "custom:player:michael-laudrup-denmark-attack",
@@ -5766,7 +5810,7 @@
       "career_goals": 167,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q188720 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:michel-platini-france-midfield": {
       "player_id": "custom:player:michel-platini-france-midfield",
@@ -5777,7 +5821,7 @@
       "career_goals": 353,
       "source_type": "verified_public_record",
       "source_ref": "RSSSF / official senior club + France career record (353 goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:muller-brazil-attack": {
       "player_id": "custom:player:muller-brazil-attack",
@@ -5788,7 +5832,7 @@
       "career_goals": 127,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q381729 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:olaf-thon-germany-midfield": {
       "player_id": "custom:player:olaf-thon-germany-midfield",
@@ -5799,7 +5843,7 @@
       "career_goals": 99,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q366493 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:oleg-blokhin-russia-attack": {
       "player_id": "custom:player:oleg-blokhin-russia-attack",
@@ -5810,7 +5854,7 @@
       "career_goals": 267,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q186691 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:oliver-bierhoff-germany-attack": {
       "player_id": "custom:player:oliver-bierhoff-germany-attack",
@@ -5821,7 +5865,7 @@
       "career_goals": 223,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q152844 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:oliver-neuville-germany-attack": {
       "player_id": "custom:player:oliver-neuville-germany-attack",
@@ -5832,7 +5876,7 @@
       "career_goals": 172,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q152972 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:omar-sivori-argentina-attack": {
       "player_id": "custom:player:omar-sivori-argentina-attack",
@@ -5843,7 +5887,7 @@
       "career_goals": 193,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q220700 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:patrick-kluivert-netherlands-attack": {
       "player_id": "custom:player:patrick-kluivert-netherlands-attack",
@@ -5854,7 +5898,7 @@
       "career_goals": 189,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q189686 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:paul-breitner-germany-midfield": {
       "player_id": "custom:player:paul-breitner-germany-midfield",
@@ -5865,7 +5909,7 @@
       "career_goals": 113,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q44458 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:paul-gascoigne-england-midfield": {
       "player_id": "custom:player:paul-gascoigne-england-midfield",
@@ -5876,7 +5920,7 @@
       "career_goals": 94,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q13002 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:paul-steiner-germany-defender": {
       "player_id": "custom:player:paul-steiner-germany-defender",
@@ -5887,7 +5931,7 @@
       "career_goals": 43,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q698937 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:pauleta-portugal-attack": {
       "player_id": "custom:player:pauleta-portugal-attack",
@@ -5898,7 +5942,7 @@
       "career_goals": 269,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q218165 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:paulo-sergio-brazil-attack": {
       "player_id": "custom:player:paulo-sergio-brazil-attack",
@@ -5909,7 +5953,7 @@
       "career_goals": 99,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q316229 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:pele-brazil-attack": {
       "player_id": "custom:player:pele-brazil-attack",
@@ -5920,7 +5964,7 @@
       "career_goals": 831,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q12897 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:pep-guardiola-spain-midfield": {
       "player_id": "custom:player:pep-guardiola-spain-midfield",
@@ -5931,7 +5975,7 @@
       "career_goals": 25,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q164038 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:phillip-cocu-netherlands-midfield": {
       "player_id": "custom:player:phillip-cocu-netherlands-midfield",
@@ -5942,7 +5986,7 @@
       "career_goals": 132,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q11958 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:pierre-littbarski-germany-midfield": {
       "player_id": "custom:player:pierre-littbarski-germany-midfield",
@@ -5953,7 +5997,7 @@
       "career_goals": 148,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q47516 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:rabah-madjer-algeria-attack": {
       "player_id": "custom:player:rabah-madjer-algeria-attack",
@@ -5964,7 +6008,7 @@
       "career_goals": 98,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q431343 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:raimond-aumann-germany-goalkeeper": {
       "player_id": "custom:player:raimond-aumann-germany-goalkeeper",
@@ -5975,7 +6019,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q380629 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:rashidi-yekini-nigeria-attack": {
       "player_id": "custom:player:rashidi-yekini-nigeria-attack",
@@ -5986,7 +6030,7 @@
       "career_goals": 257,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q320194 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:ray-parlour-england-midfield": {
       "player_id": "custom:player:ray-parlour-england-midfield",
@@ -5997,7 +6041,7 @@
       "career_goals": 22,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q377746 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:raymond-kopa-france-midfield": {
       "player_id": "custom:player:raymond-kopa-france-midfield",
@@ -6008,7 +6052,7 @@
       "career_goals": 141,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q123118 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:ricardo-rocha-brazil-defender": {
       "player_id": "custom:player:ricardo-rocha-brazil-defender",
@@ -6019,7 +6063,7 @@
       "career_goals": 9,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q428431 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:robbie-fowler-england-attack": {
       "player_id": "custom:player:robbie-fowler-england-attack",
@@ -6030,7 +6074,7 @@
       "career_goals": 194,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q206548 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:robert-pires-france-midfield": {
       "player_id": "custom:player:robert-pires-france-midfield",
@@ -6041,7 +6085,7 @@
       "career_goals": 164,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q113156 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:roberto-mancini-italy-attack": {
       "player_id": "custom:player:roberto-mancini-italy-attack",
@@ -6052,7 +6096,7 @@
       "career_goals": 160,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q48330 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:roger-milla-cameroon-attack": {
       "player_id": "custom:player:roger-milla-cameroon-attack",
@@ -6063,7 +6107,7 @@
       "career_goals": 437,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q168540 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:rogerio-ceni-brazil-goalkeeper": {
       "player_id": "custom:player:rogerio-ceni-brazil-goalkeeper",
@@ -6074,7 +6118,7 @@
       "career_goals": 65,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q1249859 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:ronald-koeman-netherlands-defender": {
       "player_id": "custom:player:ronald-koeman-netherlands-defender",
@@ -6085,7 +6129,7 @@
       "career_goals": 280,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q192635 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:rudi-voller-germany-attack": {
       "player_id": "custom:player:rudi-voller-germany-attack",
@@ -6096,7 +6140,7 @@
       "career_goals": 304,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q44464 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:ruud-gullit-netherlands-midfield": {
       "player_id": "custom:player:ruud-gullit-netherlands-midfield",
@@ -6107,7 +6151,7 @@
       "career_goals": 191,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q173972 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:sandor-kocsis-hungary-attack": {
       "player_id": "custom:player:sandor-kocsis-hungary-attack",
@@ -6118,7 +6162,7 @@
       "career_goals": 556,
       "source_type": "verified_public_record",
       "source_ref": "RSSSF official senior competitive club + Hungary career record (Sándor Kocsis, Q295265, 556 goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:sebastian-kehl-germany-midfield": {
       "player_id": "custom:player:sebastian-kehl-germany-midfield",
@@ -6129,7 +6173,7 @@
       "career_goals": 30,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q141354 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:sebastien-frey-france-goalkeeper": {
       "player_id": "custom:player:sebastien-frey-france-goalkeeper",
@@ -6140,7 +6184,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q311108 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:sepp-maier-germany-goalkeeper": {
       "player_id": "custom:player:sepp-maier-germany-goalkeeper",
@@ -6151,7 +6195,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q44194 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:sergej-barbarez-bosnia-and-herzegovina-attack": {
       "player_id": "custom:player:sergej-barbarez-bosnia-and-herzegovina-attack",
@@ -6162,7 +6206,7 @@
       "career_goals": 160,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q431455 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:sergi-barjuan-spain-defender": {
       "player_id": "custom:player:sergi-barjuan-spain-defender",
@@ -6173,7 +6217,7 @@
       "career_goals": 11,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q342223 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:sinisa-mihajlovic-serbia-defender": {
       "player_id": "custom:player:sinisa-mihajlovic-serbia-defender",
@@ -6184,7 +6228,7 @@
       "career_goals": 76,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q294351 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:stanley-matthews-england-attack": {
       "player_id": "custom:player:stanley-matthews-england-attack",
@@ -6195,7 +6239,7 @@
       "career_goals": 84,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q216140 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:stefan-effenberg-germany-midfield": {
       "player_id": "custom:player:stefan-effenberg-germany-midfield",
@@ -6206,7 +6250,7 @@
       "career_goals": 92,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q44522 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:stefan-reuter-germany-defender": {
       "player_id": "custom:player:stefan-reuter-germany-defender",
@@ -6217,7 +6261,7 @@
       "career_goals": 30,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q327285 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:stephane-chapuisat-switzerland-attack": {
       "player_id": "custom:player:stephane-chapuisat-switzerland-attack",
@@ -6228,7 +6272,7 @@
       "career_goals": 287,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q313438 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:stephane-guivarch-france-attack": {
       "player_id": "custom:player:stephane-guivarch-france-attack",
@@ -6239,7 +6283,7 @@
       "career_goals": 124,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q125669 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:steve-mcmanaman-england-midfield": {
       "player_id": "custom:player:steve-mcmanaman-england-midfield",
@@ -6250,7 +6294,7 @@
       "career_goals": 57,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q294501 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:sunday-oliseh-nigeria-midfield": {
       "player_id": "custom:player:sunday-oliseh-nigeria-midfield",
@@ -6261,7 +6305,7 @@
       "career_goals": 20,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q434750 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:sylvain-wiltord-france-attack": {
       "player_id": "custom:player:sylvain-wiltord-france-attack",
@@ -6272,7 +6316,7 @@
       "career_goals": 190,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q217760 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:thomas-berthold-germany-defender": {
       "player_id": "custom:player:thomas-berthold-germany-defender",
@@ -6283,7 +6327,7 @@
       "career_goals": 28,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q57433 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:thomas-hassler-germany-midfield": {
       "player_id": "custom:player:thomas-hassler-germany-midfield",
@@ -6294,7 +6338,7 @@
       "career_goals": 92,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q155911 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:thomas-n-kono-cameroon-goalkeeper": {
       "player_id": "custom:player:thomas-n-kono-cameroon-goalkeeper",
@@ -6305,7 +6349,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q166844 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:tom-starke-germany-goalkeeper": {
       "player_id": "custom:player:tom-starke-germany-goalkeeper",
@@ -6316,7 +6360,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q312115 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:tony-adams-england-defender": {
       "player_id": "custom:player:tony-adams-england-defender",
@@ -6327,7 +6371,7 @@
       "career_goals": 44,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q299391 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:txiki-begiristain-spain-attack": {
       "player_id": "custom:player:txiki-begiristain-spain-attack",
@@ -6338,7 +6382,7 @@
       "career_goals": 112,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q317201 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:ulf-kirsten-germany-attack": {
       "player_id": "custom:player:ulf-kirsten-germany-attack",
@@ -6349,7 +6393,7 @@
       "career_goals": 273,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q310519 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:uli-hoeness-germany-attack": {
       "player_id": "custom:player:uli-hoeness-germany-attack",
@@ -6360,7 +6404,7 @@
       "career_goals": 94,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q44340 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:uwe-bein-germany-midfield": {
       "player_id": "custom:player:uwe-bein-germany-midfield",
@@ -6371,7 +6415,7 @@
       "career_goals": 201,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q455161 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:vampeta-brazil-midfield": {
       "player_id": "custom:player:vampeta-brazil-midfield",
@@ -6382,7 +6426,7 @@
       "career_goals": 12,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q1982869 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:viola-brazil-attack": {
       "player_id": "custom:player:viola-brazil-attack",
@@ -6393,7 +6437,7 @@
       "career_goals": 149,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q509812 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:vitor-baia-portugal-goalkeeper": {
       "player_id": "custom:player:vitor-baia-portugal-goalkeeper",
@@ -6404,7 +6448,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q295887 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:zetti-brazil-goalkeeper": {
       "player_id": "custom:player:zetti-brazil-goalkeeper",
@@ -6415,7 +6459,7 @@
       "career_goals": 0,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q196897 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:zinedine-zidane-france-midfield": {
       "player_id": "custom:player:zinedine-zidane-france-midfield",
@@ -6426,7 +6470,7 @@
       "career_goals": 126,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q1835 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     },
     "custom:player:zvonimir-boban-croatia-midfield": {
       "player_id": "custom:player:zvonimir-boban-croatia-midfield",
@@ -6437,7 +6481,7 @@
       "career_goals": 81,
       "source_type": "wikidata_cc0",
       "source_ref": "Wikidata Q231468 (P54/P1351 senior career goals)",
-      "verified_at": "2026-12-30"
+      "verified_at": "2027-01-01"
     }
   }
 }

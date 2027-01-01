@@ -4867,6 +4867,7 @@ def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
         fallback_clubs = (
             (stats_profile.get("club") or {}).get("clubs")
             if isinstance(stats_profile.get("club"), dict)
+            and stats_profile.get("club_stats_completeness", "complete") == "complete"
             else []
         ) or []
         clubs = list(info.get("clubs") or fallback_clubs)[:4]

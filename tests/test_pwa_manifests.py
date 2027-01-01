@@ -562,10 +562,11 @@ class TestPwaManifests(unittest.TestCase):
         )
 
     def test_pwa_screenshots_metadata_freshness_guard(self) -> None:
-        """scripts/pwa_screenshots.meta.json matches committed PNG SHA-256s and current lobby structural fingerprints."""
+        """scripts/pwa_screenshots.meta.json matches committed PNG SHA-256s, lobby assets, and structural fingerprints."""
         from scripts.capture_pwa_screenshots import (
             CAPTURE_SPECS,
             DEFAULT_METADATA_PATH,
+            LOBBY_FINGERPRINT_ASSET_PATHS,
             LOBBY_FINGERPRINT_ELEMENT_IDS,
             compute_file_sha256,
             compute_lobby_structural_fingerprint,
@@ -587,6 +588,29 @@ class TestPwaManifests(unittest.TestCase):
             list(LOBBY_FINGERPRINT_ELEMENT_IDS),
             f"Metadata fingerprint_elements drift detected. {recapture_hint}",
         )
+
+        meta_assets = meta.get("assets", {})
+        self.assertIsInstance(
+            meta_assets,
+            dict,
+            f"Metadata assets map is missing or invalid. {recapture_hint}",
+        )
+        self.assertEqual(
+            set(meta_assets.keys()),
+            set(LOBBY_FINGERPRINT_ASSET_PATHS),
+            f"Metadata assets keys do not match LOBBY_FINGERPRINT_ASSET_PATHS. {recapture_hint}",
+        )
+        for asset_rel in LOBBY_FINGERPRINT_ASSET_PATHS:
+            asset_path = REPO_ROOT / asset_rel
+            self.assertTrue(
+                asset_path.is_file(),
+                f"Tracked lobby asset {asset_rel} is missing from repository.",
+            )
+            self.assertEqual(
+                meta_assets.get(asset_rel),
+                compute_file_sha256(asset_path),
+                f"Tracked lobby asset {asset_rel} changed since last screenshot capture. {recapture_hint}",
+            )
 
         meta_screenshots = meta.get("screenshots", {})
         meta_routes = meta.get("routes", {})
@@ -628,7 +652,7 @@ class TestPwaManifests(unittest.TestCase):
                 )
 
     def test_lobby_structural_fingerprint_detects_drift_and_ignores_unrelated_edits(self) -> None:
-        """Structural lobby fingerprinting detects changes in tracked regions and ignores unrelated copy/SEO edits."""
+        """Structural lobby fingerprinting detects changes in tracked regions and ignores noscript/matchday/SEO edits."""
         from scripts.capture_pwa_screenshots import compute_lobby_structural_fingerprint
 
         base_html = """<!DOCTYPE html>
@@ -639,19 +663,43 @@ class TestPwaManifests(unittest.TestCase):
     <div id="lang-switcher"><a href="/">EN</a><span>|</span><a href="/es/">ES</a><span>|</span><a href="/pt/">PT</a></div>
   </header>
   <main>
-    <p>Unrelated hero copy v1.</p>
+    <section id="fa-lobby-hero">
+      <h2>DAILY FOOTBALL TRIVIA GAMES</h2>
+      <p>Fresh puzzle data every day.</p>
+    </section>
+    <div id="fa-matchday-banner"><p>Matchday banner v1</p></div>
+    <p>Unrelated footer copy v1.</p>
     <section id="fa-daily-progress-strip"><span class="fa-skeleton"></span></section>
     <div id="fa-lobby-filters"><h3>SELECT CHALLENGE</h3></div>
+    <div id="games-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div id="games-loading">Loading challenges...</div>
+      <noscript>
+        <div class="col-span-2">
+          <a href="games/top_transfers.html"><h4>TOP TRANSFERS</h4><p>GEO copy v1.</p></a>
+        </div>
+      </noscript>
+    </div>
   </main>
 </body>
 </html>"""
 
         unrelated_edit_html = base_html.replace("Original SEO Title", "Updated SEO Title").replace(
-            "Unrelated hero copy v1.", "Updated marketing copy v2."
+            "Unrelated footer copy v1.", "Updated marketing copy v2."
+        )
+        matchday_edit_html = base_html.replace("Matchday banner v1", "Matchday banner v2")
+        noscript_edit_html = base_html.replace(
+            '<a href="games/top_transfers.html"><h4>TOP TRANSFERS</h4><p>GEO copy v1.</p></a>',
+            '<a href="games/top_transfers.html"><h4>TOP TRANSFERS</h4><p>Updated GEO copy v2.</p></a>'
+            '<a href="games/top_scorers.html"><h4>TOP SCORERS</h4></a>',
         )
         switcher_edit_html = base_html.replace(
             '<span>|</span><a href="/pt/">PT</a>',
             '<span>|</span><a href="/pt/">PT</a><span>|</span><a href="/fr/">FR</a>',
+        )
+        hero_edit_html = base_html.replace("Fresh puzzle data every day.", "Updated hero subtitle.")
+        grid_edit_html = base_html.replace(
+            'class="grid grid-cols-1 md:grid-cols-2 gap-6"',
+            'class="grid grid-cols-1 md:grid-cols-3 gap-4"',
         )
         missing_region_html = base_html.replace(
             '<div id="fa-lobby-filters"><h3>SELECT CHALLENGE</h3></div>', ""
@@ -659,20 +707,31 @@ class TestPwaManifests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             tmp_dir = Path(tmp)
-            p_base = tmp_dir / "base.html"
-            p_unrelated = tmp_dir / "unrelated.html"
-            p_switcher = tmp_dir / "switcher.html"
-            p_missing = tmp_dir / "missing.html"
-            p_base.write_text(base_html, encoding="utf-8")
-            p_unrelated.write_text(unrelated_edit_html, encoding="utf-8")
-            p_switcher.write_text(switcher_edit_html, encoding="utf-8")
-            p_missing.write_text(missing_region_html, encoding="utf-8")
+            files = {
+                "base": base_html,
+                "unrelated": unrelated_edit_html,
+                "matchday": matchday_edit_html,
+                "noscript": noscript_edit_html,
+                "switcher": switcher_edit_html,
+                "hero": hero_edit_html,
+                "grid": grid_edit_html,
+                "missing": missing_region_html,
+            }
+            paths: dict[str, Path] = {}
+            for name, content in files.items():
+                path = tmp_dir / f"{name}.html"
+                path.write_text(content, encoding="utf-8")
+                paths[name] = path
 
-            fp_base = compute_lobby_structural_fingerprint(p_base)
-            self.assertEqual(fp_base, compute_lobby_structural_fingerprint(p_unrelated))
-            self.assertNotEqual(fp_base, compute_lobby_structural_fingerprint(p_switcher))
+            fp_base = compute_lobby_structural_fingerprint(paths["base"])
+            self.assertEqual(fp_base, compute_lobby_structural_fingerprint(paths["unrelated"]))
+            self.assertEqual(fp_base, compute_lobby_structural_fingerprint(paths["matchday"]))
+            self.assertEqual(fp_base, compute_lobby_structural_fingerprint(paths["noscript"]))
+            self.assertNotEqual(fp_base, compute_lobby_structural_fingerprint(paths["switcher"]))
+            self.assertNotEqual(fp_base, compute_lobby_structural_fingerprint(paths["hero"]))
+            self.assertNotEqual(fp_base, compute_lobby_structural_fingerprint(paths["grid"]))
             with self.assertRaises(ValueError):
-                compute_lobby_structural_fingerprint(p_missing)
+                compute_lobby_structural_fingerprint(paths["missing"])
 
     def test_stdlib_png_decoder_handles_rgb_rgba_plte_and_all_filters(self) -> None:
         """Stdlib PNG decoder accurately unfilters 8-bit RGB, RGBA, and PLTE PNGs across filter types 0-4."""

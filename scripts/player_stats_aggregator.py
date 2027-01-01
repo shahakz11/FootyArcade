@@ -7,12 +7,20 @@ and player profile metadata into unified, deduplicated career profiles.
 Powers Head-to-Head (H2H) comparison carousels, video shorts, and daily game modes.
 """
 
+from __future__ import annotations
+
+import argparse
 import os
 import re
 import json
+import sys
 import unicodedata
-import pandas as pd
 from collections import defaultdict
+
+try:
+    import pandas as pd
+except ImportError:
+    pd = None
 
 # Import alias utilities for text normalization & alias resolution
 try:
@@ -89,6 +97,65 @@ MIN_PLAUSIBLE_MINS_PER_GA = 50.0
 PERF_AS_OF_DATE = "2025-09-30"
 STATS_AS_OF_DATE = "2026-06-30"
 MAX_WORLD_CUP_GOALS = 16
+
+CLUB_STATS_SOURCE_SALIMT = "salimt_player_performances"
+CLUB_STATS_SOURCE_DC_POST_2012 = "davidcariboo_appearances_post_2012"
+CLUB_STATS_SOURCE_NONE = "none"
+
+CLUB_STATS_COMPLETENESS_COMPLETE = "complete"
+CLUB_STATS_COMPLETENESS_PARTIAL_POST_2012 = "partial_post_2012"
+CLUB_STATS_COMPLETENESS_INCOMPLETE = "incomplete"
+
+VALID_CLUB_STATS_SOURCES: frozenset[str] = frozenset(
+    {
+        CLUB_STATS_SOURCE_SALIMT,
+        CLUB_STATS_SOURCE_DC_POST_2012,
+        CLUB_STATS_SOURCE_NONE,
+    }
+)
+VALID_CLUB_STATS_COMPLETENESS: frozenset[str] = frozenset(
+    {
+        CLUB_STATS_COMPLETENESS_COMPLETE,
+        CLUB_STATS_COMPLETENESS_PARTIAL_POST_2012,
+        CLUB_STATS_COMPLETENESS_INCOMPLETE,
+    }
+)
+HISTORICAL_GOAL_SHORTFALL_THRESHOLD = 50
+
+
+def classify_club_stats_completeness(
+    club_appearances: int,
+    intl_caps: int,
+    canonical_clubs: list[str],
+    club_stats_source: str,
+    overall_total_goals: int | None = None,
+    historical_career_goals: int | None = None,
+) -> str:
+    """
+    Deterministically classifies club career completeness from provenance and invariants.
+
+    Profiles sourced from Davidcariboo post-2012 appearances.csv are always tagged
+    ``"partial_post_2012"``. Profiles with no club source, ``club.appearances < international.caps``,
+    positive club appearances with empty ``club.clubs``, or a 50+ goal shortfall against
+    ``data/historical_career_goals.json`` are tagged ``"incomplete"`` (or ``"partial_post_2012"``
+    when sourced from ``_dc_appearances_map``).
+    """
+    if club_stats_source == CLUB_STATS_SOURCE_DC_POST_2012:
+        return CLUB_STATS_COMPLETENESS_PARTIAL_POST_2012
+    if club_stats_source == CLUB_STATS_SOURCE_NONE:
+        return CLUB_STATS_COMPLETENESS_INCOMPLETE
+    if club_appearances < intl_caps:
+        return CLUB_STATS_COMPLETENESS_INCOMPLETE
+    if club_appearances > 0 and not canonical_clubs:
+        return CLUB_STATS_COMPLETENESS_INCOMPLETE
+    if (
+        historical_career_goals is not None
+        and overall_total_goals is not None
+        and (historical_career_goals - overall_total_goals) >= HISTORICAL_GOAL_SHORTFALL_THRESHOLD
+    ):
+        return CLUB_STATS_COMPLETENESS_INCOMPLETE
+    return CLUB_STATS_COMPLETENESS_COMPLETE
+
 
 YOUTH_TEAM_NAME_RE = re.compile(
     r"(?:\bU\s?(?:1[5-9]|2[0-3])\b|\bUnder[- ]?(?:1[5-9]|2[0-3])\b|\bOlympic\b)",
@@ -278,6 +345,7 @@ class PlayerStatsAggregator:
         self._all_players_name_map: dict[int, str] = {}
         self._player_aliases_by_id: dict[int, list[str]] = defaultdict(list)
         self._wikidata_backfill_map: dict[int, dict] = {}
+        self._historical_career_goals_map: dict[int, int] = {}
         self._as_of_date: str = STATS_AS_OF_DATE
 
         if not lazy_load:
@@ -318,6 +386,9 @@ class PlayerStatsAggregator:
             "aliases_config_json": os.path.join(repo_root, "data", "aliases_config.json"),
             "wikidata_backfill_json": os.path.join(
                 repo_root, "data", "wikidata_career_backfill.json"
+            ),
+            "historical_career_goals_json": os.path.join(
+                repo_root, "data", "historical_career_goals.json"
             ),
             "player_performances_csv": os.path.join(
                 salimt_path, "player_performances", "player_performances.csv"
@@ -361,6 +432,7 @@ class PlayerStatsAggregator:
             self._all_players_name_map = {}
             self._player_aliases_by_id = defaultdict(list)
             self._wikidata_backfill_map = {}
+            self._historical_career_goals_map = {}
             self._as_of_date = STATS_AS_OF_DATE
 
         paths = self._resolve_paths()
@@ -434,6 +506,20 @@ class PlayerStatsAggregator:
                                 "caps": caps,
                                 "goals": goals,
                             }
+            except Exception:
+                pass
+
+        if paths.get("historical_career_goals_json") and os.path.exists(
+            paths["historical_career_goals_json"]
+        ):
+            try:
+                with open(paths["historical_career_goals_json"], encoding="utf-8") as f:
+                    hcg_payload = json.load(f)
+                for pid_k, rec in (hcg_payload.get("players") or {}).items():
+                    if str(pid_k).isdigit() and isinstance(rec, dict):
+                        cg = rec.get("career_goals")
+                        if isinstance(cg, int) and not isinstance(cg, bool) and cg >= 0:
+                            self._historical_career_goals_map[int(pid_k)] = cg
             except Exception:
                 pass
 
@@ -1123,9 +1209,12 @@ class PlayerStatsAggregator:
 
         # 1. Club Career Stats (fall back to _dc_appearances_map when absent from player_performances.csv)
         club_data = self._club_stats_map.get(p_id)
-        if club_data is None:
+        if club_data is not None:
+            club_stats_source = CLUB_STATS_SOURCE_SALIMT
+        else:
             dc_stats = self._dc_appearances_map.get(p_id)
             if dc_stats and dc_stats["appearances"] > 0:
+                club_stats_source = CLUB_STATS_SOURCE_DC_POST_2012
                 dc_apps = dc_stats["appearances"]
                 dc_mins = dc_stats["minutes_played"]
                 verified_dc_mins = dc_mins if _is_plausible_club_minutes(dc_mins, dc_apps) else None
@@ -1144,6 +1233,7 @@ class PlayerStatsAggregator:
                     "clubs": list(dc_stats.get("clubs", [])),
                 }
             else:
+                club_stats_source = CLUB_STATS_SOURCE_NONE
                 club_data = {
                     "appearances": 0,
                     "goals": 0,
@@ -1363,6 +1453,15 @@ class PlayerStatsAggregator:
         if not canonical_primary or _is_youth_or_reserve_club_name(canonical_primary):
             canonical_primary = canonical_clubs[0] if canonical_clubs else ""
 
+        club_stats_completeness = classify_club_stats_completeness(
+            club_appearances=club_data["appearances"],
+            intl_caps=intl_caps,
+            canonical_clubs=canonical_clubs,
+            club_stats_source=club_stats_source,
+            overall_total_goals=tot_goals,
+            historical_career_goals=self._historical_career_goals_map.get(p_id),
+        )
+
         profile = {
             "player_id": p_id,
             "name": canonical_name,
@@ -1371,6 +1470,8 @@ class PlayerStatsAggregator:
             "sub_position": sub_position,
             "peak_market_value": peak_val,
             "image_url": image_url,
+            "club_stats_source": club_stats_source,
+            "club_stats_completeness": club_stats_completeness,
             "club": {
                 "appearances": club_data["appearances"],
                 "goals": club_data["goals"],
@@ -1404,3 +1505,141 @@ class PlayerStatsAggregator:
 
         self._cached_profiles[p_id] = profile
         return profile
+
+
+def annotate_summary_completeness(
+    summary_path: str | None = None,
+    historical_goals_path: str | None = None,
+    write: bool = True,
+) -> dict[str, int]:
+    """
+    Deterministically annotates ``club_stats_source`` and ``club_stats_completeness``
+    on every profile in ``data/player_career_stats_summary.json`` without altering
+    any existing numeric ``club``, ``international``, or ``overall`` fields.
+    """
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    resolved_summary = summary_path or os.path.join(
+        repo_root, "data", "player_career_stats_summary.json"
+    )
+    resolved_hist = historical_goals_path or os.path.join(
+        repo_root, "data", "historical_career_goals.json"
+    )
+
+    hist_goals_by_pid: dict[str, int] = {}
+    if resolved_hist and os.path.exists(resolved_hist):
+        with open(resolved_hist, encoding="utf-8") as f:
+            hcg_payload = json.load(f)
+        for pid_k, rec in (hcg_payload.get("players") or {}).items():
+            if isinstance(rec, dict):
+                cg = rec.get("career_goals")
+                if isinstance(cg, int) and not isinstance(cg, bool) and cg >= 0:
+                    hist_goals_by_pid[str(pid_k)] = cg
+
+    with open(resolved_summary, encoding="utf-8") as f:
+        payload = json.load(f)
+
+    profiles = payload.get("profiles") or {}
+    counts: dict[str, int] = {
+        "total": 0,
+        CLUB_STATS_COMPLETENESS_COMPLETE: 0,
+        CLUB_STATS_COMPLETENESS_PARTIAL_POST_2012: 0,
+        CLUB_STATS_COMPLETENESS_INCOMPLETE: 0,
+    }
+
+    for pid_key, prof in profiles.items():
+        if not isinstance(prof, dict):
+            continue
+        counts["total"] += 1
+        club_sec = prof.get("club") if isinstance(prof.get("club"), dict) else {}
+        intl_sec = prof.get("international") if isinstance(prof.get("international"), dict) else {}
+        overall_sec = prof.get("overall") if isinstance(prof.get("overall"), dict) else {}
+
+        club_apps = int(club_sec.get("appearances") or 0)
+        intl_caps = int(intl_sec.get("caps") or 0)
+        clubs_list = club_sec.get("clubs") if isinstance(club_sec.get("clubs"), list) else []
+        tot_goals = overall_sec.get("total_goals")
+        tot_goals_int = (
+            int(tot_goals)
+            if isinstance(tot_goals, (int, float)) and not isinstance(tot_goals, bool)
+            else None
+        )
+        hist_goals = hist_goals_by_pid.get(str(prof.get("player_id") or pid_key))
+
+        existing_source = prof.get("club_stats_source")
+        if existing_source in VALID_CLUB_STATS_SOURCES:
+            source = existing_source
+        elif club_apps == 0:
+            source = CLUB_STATS_SOURCE_NONE
+        elif (
+            club_apps < intl_caps
+            or (club_apps > 0 and not clubs_list)
+            or (
+                hist_goals is not None
+                and tot_goals_int is not None
+                and (hist_goals - tot_goals_int) >= HISTORICAL_GOAL_SHORTFALL_THRESHOLD
+            )
+        ):
+            source = CLUB_STATS_SOURCE_DC_POST_2012
+        else:
+            source = CLUB_STATS_SOURCE_SALIMT
+
+        completeness = classify_club_stats_completeness(
+            club_appearances=club_apps,
+            intl_caps=intl_caps,
+            canonical_clubs=clubs_list,
+            club_stats_source=source,
+            overall_total_goals=tot_goals_int,
+            historical_career_goals=hist_goals,
+        )
+        prof["club_stats_source"] = source
+        prof["club_stats_completeness"] = completeness
+        counts[completeness] = counts.get(completeness, 0) + 1
+
+    if write:
+        with open(resolved_summary, "w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=2, ensure_ascii=False)
+            f.write("\n")
+
+    return counts
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Annotate club_stats_source and club_stats_completeness on player_career_stats_summary.json."
+    )
+    parser.add_argument(
+        "--summary",
+        default=None,
+        help="Path to player_career_stats_summary.json (defaults to data/player_career_stats_summary.json).",
+    )
+    parser.add_argument(
+        "--historical-goals",
+        default=None,
+        help="Path to historical_career_goals.json (defaults to data/historical_career_goals.json).",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Compute completeness counts without writing to disk.",
+    )
+    args = parser.parse_args(argv)
+    counts = annotate_summary_completeness(
+        summary_path=args.summary,
+        historical_goals_path=args.historical_goals,
+        write=not args.dry_run,
+    )
+    non_complete = counts.get(CLUB_STATS_COMPLETENESS_PARTIAL_POST_2012, 0) + counts.get(
+        CLUB_STATS_COMPLETENESS_INCOMPLETE, 0
+    )
+    print(
+        f"Annotated {counts['total']} profiles "
+        f"(complete={counts[CLUB_STATS_COMPLETENESS_COMPLETE]}, "
+        f"partial_post_2012={counts[CLUB_STATS_COMPLETENESS_PARTIAL_POST_2012]}, "
+        f"incomplete={counts[CLUB_STATS_COMPLETENESS_INCOMPLETE]}, "
+        f"total_non_complete={non_complete})."
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
