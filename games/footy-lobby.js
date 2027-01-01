@@ -623,7 +623,7 @@
     'chunk-W4HHM62O.js',
     'chunk-X5PMZB7M.js',
     'daily-scorecard-share-B3D77SL6.js',
-    'modal-JYR2XVKJ.js',
+    'modal-7OVHGMYW.js',
     'onboarding-GU47S36V.js',
     'pwa-BULGNQVI.js',
     'settings-U3NWBY7D.js',
