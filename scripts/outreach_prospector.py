@@ -26,12 +26,12 @@ _SCRIPTS_DIR = str(pathlib.Path(__file__).resolve().parent)
 if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 
-from gas_http_client import (  # noqa: E402
+from gas_http_client import (
     GasHttpError,
     is_retryable_gas_payload,
     post_gas_json,
 )
-from outreach_discovery import (  # noqa: E402
+from outreach_discovery import (
     _normalize_discovery_language,
     discover_candidate_domains,
     is_blocked_email_prefix,
@@ -40,7 +40,7 @@ from outreach_discovery import (  # noqa: E402
     score_football_relevance,
     select_primary_email,
 )
-from outreach_domain_checks import (  # noqa: E402
+from outreach_domain_checks import (
     BLOCKED_DOMAIN_SUFFIXES as BLOCKED_DOMAIN_SUFFIXES,
     BLOCKED_EMAIL_DOMAIN_SUFFIXES as BLOCKED_EMAIL_DOMAIN_SUFFIXES,
     INVALID_DOMAIN_CHARS_REGEX as INVALID_DOMAIN_CHARS_REGEX,
@@ -60,7 +60,7 @@ from outreach_domain_checks import (  # noqa: E402
     resolve_mx_records,
     validate_and_normalize_domain as validate_and_normalize_domain,
 )
-from verify_outreach_leads import (  # noqa: E402
+from verify_outreach_leads import (
     DEFAULT_EN_CSV,
     DEFAULT_ES_CSV,
     DEFAULT_PT_CSV,

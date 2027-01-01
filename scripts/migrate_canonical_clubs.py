@@ -29,8 +29,8 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-from fetch_daily import translate_this_and_that_statement_pt  # noqa: E402
-from scripts.alias_utils import (  # noqa: E402
+from fetch_daily import translate_this_and_that_statement_pt
+from scripts.alias_utils import (
     CLUB_YOUTH_PATTERNS,
     build_normalized_club_alias_map,
     canonicalize_club_name,
@@ -43,8 +43,8 @@ from scripts.alias_utils import (  # noqa: E402
     save_aliases_config,
     validate_aliases_config,
 )
-from scripts.i18n_locale import localize_anyone_but_label  # noqa: E402
-from scripts.nationality_utils import get_canonical_nationalities  # noqa: E402
+from scripts.i18n_locale import localize_anyone_but_label
+from scripts.nationality_utils import get_canonical_nationalities
 
 try:
     csv.field_size_limit(sys.maxsize)
