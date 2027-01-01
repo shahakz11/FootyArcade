@@ -58,7 +58,7 @@ class TestLocaleRegistryAndTemplates(unittest.TestCase):
             if fname.endswith(".html"):
                 template_files.append(os.path.join(partials_dir, fname))
 
-        self.assertEqual(len(template_files), 16)
+        self.assertEqual(len(template_files), 17)
         placeholder_re = re.compile(r"\{\{t\.[^}]+\}\}")
 
         for tpath in template_files:

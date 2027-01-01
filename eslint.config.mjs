@@ -85,6 +85,7 @@ export default [
         DAILY_LINEMUP_GAME: 'readonly',
         DAILY_THISANDTHAT_GAME: 'readonly',
         DAILY_MOREORLESS_GAME: 'readonly',
+        DAILY_FOOTYGRID_GAME: 'readonly',
         ALL_PLAYERS: 'readonly',
         ALL_CLUBS: 'readonly',
         ANSWER_CLUBS: 'readonly',

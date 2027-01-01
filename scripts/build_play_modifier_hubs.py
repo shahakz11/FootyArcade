@@ -204,7 +204,7 @@ PLAY_MODIFIER_CONFIGS = [
         "title_pt": "Desafio Online de Trivia de Futebol com Amigos | Playmaker",
         "desc_en": (
             "Challenge friends online on the exact same football trivia puzzle seed. "
-            "Pick any of 12 free modes, send a 1-tap link, and compare scores."
+            "Pick any of 13 free modes, send a 1-tap link, and compare scores."
         ),
         "desc_es": (
             "Reta a tus amigos online en el mismo tablero exacto de trivia de fútbol. "
@@ -225,7 +225,7 @@ PLAY_MODIFIER_CONFIGS = [
             "identical puzzle seed, play your run, and send the link to friends on WhatsApp or X."
         ),
         "subtitle_es": (
-            "Abre cualquiera de los 12 modos verificados de Playmaker en vista de Reto Online "
+            "Abre cualquiera de los 13 modos verificados de Playmaker en vista de Reto Online "
             "para fijar el mismo tablero exacto, jugar tu partida y enviar el enlace a tus amigos."
         ),
         "subtitle_pt": (
@@ -302,7 +302,7 @@ PLAY_MODIFIER_CONFIGS = [
                 "Playmaker guarda la semilla exacta del tablero y tu marca de referencia en un enlace compartible para que tus amigos abran el mismo reto con un toque.",
             ),
             (
-                "¿Están los 12 modos disponibles para Reto Online?",
+                "¿Están los 13 modos disponibles para Reto Online?",
                 "Sí. Todos los modos diarios —desde Top Fichajes y Once Inicial hasta Cadena de Jugadores, Compañeros y Más o Menos— admiten Reto Online.",
             ),
             (
