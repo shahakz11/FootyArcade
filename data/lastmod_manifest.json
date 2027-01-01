@@ -634,7 +634,7 @@
       "lastmod": "2027-01-01"
     },
     "es/ligas/europa-league/cualquiera-menos/index.html": {
-      "sha256": "a4ef03a4f0407fe3bd17ed205d4b963d707ea7c6221e0c0aed7bb0d669ccbf3e",
+      "sha256": "c15cd5156cfde0ec4d8d0fe148dcfd5068a861c5a3cee13d5252a1d4d7819809",
       "lastmod": "2027-01-01"
     },
     "es/ligas/europa-league/destino-de-fichaje/index.html": {
@@ -742,7 +742,7 @@
       "lastmod": "2027-01-01"
     },
     "es/ligas/ligue-1/cualquiera-menos/index.html": {
-      "sha256": "25c42cde77e0729325646907b7a73575a9f3bb26b9d38134a0a3f789eb3ab6b7",
+      "sha256": "d5bb793e65d73187a166c0d6dc02354f7f7a1ccdba4dd597fc96b21827b410d2",
       "lastmod": "2027-01-01"
     },
     "es/ligas/ligue-1/destino-de-fichaje/index.html": {
@@ -790,7 +790,7 @@
       "lastmod": "2027-01-01"
     },
     "es/ligas/mundial/cualquiera-menos/index.html": {
-      "sha256": "ad27c97001eab2cb5be4c0bedfe16323e2209ce35cd6c93bd0a4fcc0f5544f50",
+      "sha256": "26b2916b99eb98b07bc0c28973d22c9d9d1efa1798bbcdaa2626f07466d675dc",
       "lastmod": "2027-01-01"
     },
     "es/ligas/mundial/destino-de-fichaje/index.html": {
@@ -894,7 +894,7 @@
       "lastmod": "2027-01-01"
     },
     "es/ligas/serie-a/cualquiera-menos/index.html": {
-      "sha256": "5692469ebece4534dc5c97fb4e51e99b43587a216589973edbc0f88592c04afa",
+      "sha256": "e746e5cbc5b882ee7f1e81f5d4b0a6b7867391c185edafffa99156f7ae199d3e",
       "lastmod": "2027-01-01"
     },
     "es/ligas/serie-a/destino-de-fichaje/index.html": {
@@ -1282,7 +1282,7 @@
       "lastmod": "2027-01-01"
     },
     "leagues/europa-league/anyone-but/index.html": {
-      "sha256": "4e57e2cf16d1d246e47012b5cb834c46325bffb4e87464b17ab1129d6a899259",
+      "sha256": "5137f4da342a23dee3108bdf668b2fe3acb20f475f3681f2d7aab664709835f9",
       "lastmod": "2027-01-01"
     },
     "leagues/europa-league/club-connect/index.html": {
@@ -1390,7 +1390,7 @@
       "lastmod": "2027-01-01"
     },
     "leagues/ligue-1/anyone-but/index.html": {
-      "sha256": "c7985e724faa0653909c667030e8e086e022774eb1fb944e5f1904d4b23531e4",
+      "sha256": "ddbd9c4c0b3ea2f10a2d96dfa7d938854d982b82289691575c1d8dca9c4de6f9",
       "lastmod": "2027-01-01"
     },
     "leagues/ligue-1/club-connect/index.html": {
@@ -1494,7 +1494,7 @@
       "lastmod": "2027-01-01"
     },
     "leagues/serie-a/anyone-but/index.html": {
-      "sha256": "b322fd2cbe5f77aa57132b2a6e702158936942f75e5530d562f9ba07518d640a",
+      "sha256": "ba0c4930cda0372b7f1be0128cb334ef4433af1a61eb0fc30274dded0c2576ec",
       "lastmod": "2027-01-01"
     },
     "leagues/serie-a/club-connect/index.html": {
@@ -1546,7 +1546,7 @@
       "lastmod": "2027-01-01"
     },
     "leagues/world-cup/anyone-but/index.html": {
-      "sha256": "a62a469279d476baeec6eec79692970ec41cf5ef3d83b1758811c946f00a507e",
+      "sha256": "3843ade39fb646107e9cb5c9e4bfdea2950d9cdb25a3abe602ba2c08dfa5d66d",
       "lastmod": "2027-01-01"
     },
     "leagues/world-cup/index.html": {
@@ -1934,7 +1934,7 @@
       "lastmod": "2027-01-01"
     },
     "pt/ligas/copa-do-mundo/qualquer-um-menos/index.html": {
-      "sha256": "fd49c7f2221fca2e25f6bd83ab468c332fad0db010f35d0ad557c98155b71f0c",
+      "sha256": "090853cb5594310126a6156a61d2d21c8d7ec1b276bb40096e9015bb9fbf9027",
       "lastmod": "2027-01-01"
     },
     "pt/ligas/copa-do-mundo/top-transferencias/index.html": {
@@ -2018,7 +2018,7 @@
       "lastmod": "2027-01-01"
     },
     "pt/ligas/europa-league/qualquer-um-menos/index.html": {
-      "sha256": "87fc6b6ae34ad7dbab59ace5cec1bdd0a1b2f8e6b1cfe49e071410aceee9691b",
+      "sha256": "e742113e93c7475ec8aa32838875a397f96350507d292c70ef9d6f99b86940f0",
       "lastmod": "2027-01-01"
     },
     "pt/ligas/europa-league/top-transferencias/index.html": {
@@ -2230,7 +2230,7 @@
       "lastmod": "2027-01-01"
     },
     "pt/ligas/serie-a/qualquer-um-menos/index.html": {
-      "sha256": "b6d513a5af5e9f4365ff1bbc2bfb8ac99b92fd59befae651ae22a1bf071fae37",
+      "sha256": "ee1767500f1e6cd230b8a5911253d0237b6f30eed129df62aa82130307a0e1ff",
       "lastmod": "2027-01-01"
     },
     "pt/ligas/serie-a/top-transferencias/index.html": {
