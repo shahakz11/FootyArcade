@@ -102,6 +102,26 @@ COMPETITION_DISPLAY_NAMES: dict[str, dict[str, str]] = {
         "es": "Copa del Rey",
         "pt": "Copa do Rei",
     },
+    "eredivisie": {
+        "en": "Eredivisie",
+        "es": "Eredivisie",
+        "pt": "Eredivisie",
+    },
+    "copa-libertadores": {
+        "en": "Copa Libertadores",
+        "es": "Copa Libertadores",
+        "pt": "Copa Libertadores",
+    },
+    "brasileirao": {
+        "en": "Brasileirão",
+        "es": "Brasileirão",
+        "pt": "Brasileirão",
+    },
+    "argentine-primera-division": {
+        "en": "Argentine Primera División",
+        "es": "Primera División Argentina",
+        "pt": "Primeira Divisão Argentina",
+    },
 }
 
 # Fallback competition code aliases if competition_name is absent.

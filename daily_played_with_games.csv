@@ -899,121 +899,121 @@ game_day,mystery_player,mystery_id,mystery_nationality,mystery_position,mystery_
 180,Federico Valverde,369081,Uruguay,Midfield,130000000,3,5,5th Most Frequent,Daniel Carvajal,138927,Spain,Defender,"[""Real Madrid""]",206
 180,Federico Valverde,369081,Uruguay,Midfield,130000000,4,5,2nd Most Frequent,Rodrygo,412363,Brazil,Attack,"[""Real Madrid""]",264
 180,Federico Valverde,369081,Uruguay,Midfield,130000000,5,5,Most Frequent,Vinicius Junior,371998,Brazil,Attack,"[""Real Madrid""]",280
-181,Ryan Sessegnon,392775,England,Defender,35000000,1,5,20th Most Frequent,Lucas Moura,77100,Brazil,Attack,"[""Tottenham""]",33
-181,Ryan Sessegnon,392775,England,Defender,35000000,2,5,10th Most Frequent,Joachim Andersen,260827,Denmark,Defender,"[""Fulham""]",44
-181,Ryan Sessegnon,392775,England,Defender,35000000,3,5,5th Most Frequent,Sander Berge,333014,Norway,Midfield,"[""Fulham""]",46
-181,Ryan Sessegnon,392775,England,Defender,35000000,4,5,2nd Most Frequent,Raúl Jiménez,206040,Mexico,Attack,"[""Fulham""]",50
-181,Ryan Sessegnon,392775,England,Defender,35000000,5,5,Most Frequent,Tom Cairney,123275,Scotland,Midfield,"[""Fulham""]",60
-182,Can Uzun,816585,Turkey,Midfield,45000000,1,5,20th Most Frequent,Elye Wahi,659542,Ivory Coast,Attack,"[""Eintracht Frankfurt""]",19
-182,Can Uzun,816585,Turkey,Midfield,45000000,2,5,10th Most Frequent,Mario Götze,74842,Germany,Midfield,"[""Eintracht Frankfurt""]",37
-182,Can Uzun,816585,Turkey,Midfield,45000000,3,5,5th Most Frequent,Rasmus Nissen Kristensen,369684,Denmark,Defender,"[""Eintracht Frankfurt""]",48
-182,Can Uzun,816585,Turkey,Midfield,45000000,4,5,2nd Most Frequent,Robin Koch,328784,Germany,Defender,"[""Eintracht Frankfurt""]",53
-182,Can Uzun,816585,Turkey,Midfield,45000000,5,5,Most Frequent,Ansgar Knauff,429874,Germany,Attack,"[""Eintracht Frankfurt""]",55
-183,Jan Oblak,121483,Slovenia,Goalkeeper,100000000,1,5,20th Most Frequent,Pablo Barrios,775605,Spain,Midfield,"[""Atletico Madrid""]",122
-183,Jan Oblak,121483,Slovenia,Goalkeeper,100000000,2,5,10th Most Frequent,Rodrigo De Paul,255901,Argentina,Midfield,"[""Atletico Madrid""]",169
-183,Jan Oblak,121483,Slovenia,Goalkeeper,100000000,3,5,5th Most Frequent,José María Giménez,250845,Uruguay,Defender,"[""Atletico Madrid""]",308
-183,Jan Oblak,121483,Slovenia,Goalkeeper,100000000,4,5,2nd Most Frequent,Ángel Correa,266807,Argentina,Attack,"[""Atletico Madrid""]",416
-183,Jan Oblak,121483,Slovenia,Goalkeeper,100000000,5,5,Most Frequent,Koke,74229,Spain,Midfield,"[""Atletico Madrid""]",458
-184,Riyad Mahrez,171424,Algeria,Attack,60000000,1,5,20th Most Frequent,Rúben Dias,258004,Portugal,Defender,"[""Manchester City""]",99
-184,Riyad Mahrez,171424,Algeria,Attack,60000000,2,5,10th Most Frequent,Wes Morgan,10003,Jamaica,Defender,"[""Leicester City""]",136
-184,Riyad Mahrez,171424,Algeria,Attack,60000000,3,5,5th Most Frequent,Kevin De Bruyne,88755,Belgium,Midfield,"[""Manchester City""]",153
-184,Riyad Mahrez,171424,Algeria,Attack,60000000,4,5,2nd Most Frequent,Bernardo Silva,241641,Portugal,Midfield,"[""Manchester City""]",185
-184,Riyad Mahrez,171424,Algeria,Attack,60000000,5,5,Most Frequent,Ederson,238223,Brazil,Goalkeeper,"[""Manchester City""]",188
-185,Ian Maatsen,485585,Netherlands,Defender,40000000,1,5,20th Most Frequent,Nico Schlotterbeck,388198,Germany,Defender,"[""Borussia Dortmund""]",22
-185,Ian Maatsen,485585,Netherlands,Defender,40000000,2,5,10th Most Frequent,Amadou Onana,485706,Belgium,Midfield,"[""Aston Villa""]",54
-185,Ian Maatsen,485585,Netherlands,Defender,40000000,3,5,5th Most Frequent,John McGinn,193116,Scotland,Midfield,"[""Aston Villa""]",69
-185,Ian Maatsen,485585,Netherlands,Defender,40000000,4,5,2nd Most Frequent,Morgan Rogers,503743,England,Midfield,"[""Aston Villa""]",84
-185,Ian Maatsen,485585,Netherlands,Defender,40000000,5,5,Most Frequent,Ollie Watkins,324358,England,Attack,"[""Aston Villa""]",84
-186,Gareth Bale,39381,Wales,Attack,90000000,1,5,20th Most Frequent,Jesé,134936,Spain,Attack,"[""Real Madrid""]",58
-186,Gareth Bale,39381,Wales,Attack,90000000,2,5,10th Most Frequent,Casemiro,16306,Brazil,Midfield,"[""Real Madrid""]",136
-186,Gareth Bale,39381,Wales,Attack,90000000,3,5,5th Most Frequent,Luka Modrić,27992,Croatia,Midfield,"[""Real Madrid""]",186
-186,Gareth Bale,39381,Wales,Attack,90000000,4,5,2nd Most Frequent,Isco,85288,Spain,Midfield,"[""Real Madrid""]",194
-186,Gareth Bale,39381,Wales,Attack,90000000,5,5,Most Frequent,Karim Benzema,18922,France,Attack,"[""Real Madrid""]",224
-187,Kevin De Bruyne,88755,Belgium,Midfield,150000000,1,5,20th Most Frequent,Leroy Sané,192565,Germany,Attack,"[""Manchester City""]",92
-187,Kevin De Bruyne,88755,Belgium,Midfield,150000000,2,5,10th Most Frequent,Nicolás Otamendi,54781,Argentina,Defender,"[""Manchester City""]",161
-187,Kevin De Bruyne,88755,Belgium,Midfield,150000000,3,5,5th Most Frequent,Kyle Walker,95424,England,Defender,"[""Manchester City""]",215
-187,Kevin De Bruyne,88755,Belgium,Midfield,150000000,4,5,2nd Most Frequent,Ederson,238223,Brazil,Goalkeeper,"[""Manchester City""]",265
-187,Kevin De Bruyne,88755,Belgium,Midfield,150000000,5,5,Most Frequent,Bernardo Silva,241641,Portugal,Midfield,"[""Manchester City""]",273
-188,Georginio Rutter,538977,France,Attack,32000000,1,5,20th Most Frequent,Jacob Bruun Larsen,293281,Denmark,Attack,"[""Hoffenheim""]",40
-188,Georginio Rutter,538977,France,Attack,32000000,2,5,10th Most Frequent,Kevin Vogt,84435,Germany,Defender,"[""Hoffenheim""]",55
-188,Georginio Rutter,538977,France,Attack,32000000,3,5,5th Most Frequent,Andrej Kramaric,46580,Croatia,Attack,"[""Hoffenheim""]",58
-188,Georginio Rutter,538977,France,Attack,32000000,4,5,2nd Most Frequent,Bart Verbruggen,565093,Netherlands,Goalkeeper,"[""Brighton""]",62
-188,Georginio Rutter,538977,France,Attack,32000000,5,5,Most Frequent,Jan Paul van Hecke,576314,Netherlands,Defender,"[""Brighton""]",63
-189,Yannick Carrasco,140776,Belgium,Attack,40000000,1,5,20th Most Frequent,Renan Lodi,476352,Brazil,Defender,"[""Atletico Madrid""]",73
-189,Yannick Carrasco,140776,Belgium,Attack,40000000,2,5,10th Most Frequent,Gabi,22969,Spain,Midfield,"[""Atletico Madrid""]",106
-189,Yannick Carrasco,140776,Belgium,Attack,40000000,3,5,5th Most Frequent,Antoine Griezmann,125781,France,Attack,"[""Atletico Madrid""]",190
-189,Yannick Carrasco,140776,Belgium,Attack,40000000,4,5,2nd Most Frequent,Jan Oblak,121483,Slovenia,Goalkeeper,"[""Atletico Madrid""]",231
-189,Yannick Carrasco,140776,Belgium,Attack,40000000,5,5,Most Frequent,Koke,74229,Spain,Midfield,"[""Atletico Madrid""]",236
-190,Jack Grealish,203460,England,Attack,100000000,1,5,20th Most Frequent,Matt Targett,250478,England,Defender,"[""Aston Villa""]",52
-190,Jack Grealish,203460,England,Attack,100000000,2,5,10th Most Frequent,Manuel Akanji,284730,Switzerland,Defender,"[""Manchester City""]",90
-190,Jack Grealish,203460,England,Attack,100000000,3,5,5th Most Frequent,Rodri,357565,Spain,Midfield,"[""Manchester City""]",108
-190,Jack Grealish,203460,England,Attack,100000000,4,5,2nd Most Frequent,Ederson,238223,Brazil,Goalkeeper,"[""Manchester City""]",119
-190,Jack Grealish,203460,England,Attack,100000000,5,5,Most Frequent,Bernardo Silva,241641,Portugal,Midfield,"[""Manchester City""]",130
-191,Rafael Leão,357164,Portugal,Attack,90000000,1,5,20th Most Frequent,Malick Thiaw,521964,Germany,Defender,"[""AC Milan""]",76
-191,Rafael Leão,357164,Portugal,Attack,90000000,2,5,10th Most Frequent,Christian Pulisic,315779,United States,Attack,"[""AC Milan""]",115
-191,Rafael Leão,357164,Portugal,Attack,90000000,3,5,5th Most Frequent,Ismaël Bennacer,351816,Algeria,Midfield,"[""AC Milan""]",148
-191,Rafael Leão,357164,Portugal,Attack,90000000,4,5,2nd Most Frequent,Mike Maignan,182906,France,Goalkeeper,"[""Lille"", ""AC Milan""]",199
-191,Rafael Leão,357164,Portugal,Attack,90000000,5,5,Most Frequent,Theo Hernández,339808,France,Defender,"[""AC Milan""]",226
-192,Oleksandr Zinchenko,203853,Ukraine,Defender,42000000,1,5,20th Most Frequent,John Stones,186590,England,Defender,"[""Manchester City""]",61
-192,Oleksandr Zinchenko,203853,Ukraine,Defender,42000000,2,5,10th Most Frequent,Bukayo Saka,433177,England,Attack,"[""Arsenal""]",77
-192,Oleksandr Zinchenko,203853,Ukraine,Defender,42000000,3,5,5th Most Frequent,İlkay Gündoğan,53622,Germany,Midfield,"[""Manchester City""]",95
-192,Oleksandr Zinchenko,203853,Ukraine,Defender,42000000,4,5,2nd Most Frequent,Raheem Sterling,134425,England,Attack,"[""Manchester City"", ""Arsenal""]",106
-192,Oleksandr Zinchenko,203853,Ukraine,Defender,42000000,5,5,Most Frequent,Gabriel Jesus,363205,Brazil,Attack,"[""Manchester City"", ""Arsenal""]",136
-193,Andrew Robertson,234803,Scotland,Defender,80000000,1,5,20th Most Frequent,Alexis Mac Allister,534033,Argentina,Midfield,"[""Liverpool""]",100
-193,Andrew Robertson,234803,Scotland,Defender,80000000,2,5,10th Most Frequent,Joe Gomez,256178,England,Defender,"[""Liverpool""]",179
-193,Andrew Robertson,234803,Scotland,Defender,80000000,3,5,5th Most Frequent,Roberto Firmino,131789,Brazil,Attack,"[""Liverpool""]",220
-193,Andrew Robertson,234803,Scotland,Defender,80000000,4,5,2nd Most Frequent,Virgil van Dijk,139208,Netherlands,Defender,"[""Liverpool""]",294
-193,Andrew Robertson,234803,Scotland,Defender,80000000,5,5,Most Frequent,Mohamed Salah,148455,Egypt,Attack,"[""Liverpool""]",339
-194,Michael Olise,566723,France,Attack,150000000,1,5,20th Most Frequent,Raphaël Guerreiro,170986,Portugal,Defender,"[""Bayern Munich""]",63
-194,Michael Olise,566723,France,Attack,150000000,2,5,10th Most Frequent,Joachim Andersen,260827,Denmark,Defender,"[""Crystal Palace""]",78
-194,Michael Olise,566723,France,Attack,150000000,3,5,5th Most Frequent,Marc Guéhi,392757,England,Defender,"[""Crystal Palace""]",82
-194,Michael Olise,566723,France,Attack,150000000,4,5,2nd Most Frequent,Harry Kane,132098,England,Attack,"[""Bayern Munich""]",98
-194,Michael Olise,566723,France,Attack,150000000,5,5,Most Frequent,Joshua Kimmich,161056,Germany,Midfield,"[""Bayern Munich""]",100
-195,Rio Ferdinand,3235,England,Defender,35000000,1,5,20th Most Frequent,Paul Scholes,3397,England,Midfield,"[""Manchester United""]",13
-195,Rio Ferdinand,3235,England,Defender,35000000,2,5,10th Most Frequent,Ryan Giggs,3406,Wales,Midfield,"[""Manchester United""]",31
-195,Rio Ferdinand,3235,England,Defender,35000000,3,5,5th Most Frequent,Antonio Valencia,33544,Ecuador,Defender,"[""Manchester United""]",45
-195,Rio Ferdinand,3235,England,Defender,35000000,4,5,2nd Most Frequent,Robin van Persie,4380,Netherlands,Attack,"[""Manchester United""]",49
-195,Rio Ferdinand,3235,England,Defender,35000000,5,5,Most Frequent,Patrice Evra,5285,France,Defender,"[""Manchester United""]",49
-196,Maghnes Akliouche,745200,France,Attack,50000000,1,5,20th Most Frequent,Wissam Ben Yedder,146854,France,Attack,"[""AS Monaco""]",44
-196,Maghnes Akliouche,745200,France,Attack,50000000,2,5,10th Most Frequent,Philipp Köhn,251322,Switzerland,Goalkeeper,"[""AS Monaco""]",62
-196,Maghnes Akliouche,745200,France,Attack,50000000,3,5,5th Most Frequent,Thilo Kehrer,228948,Germany,Defender,"[""AS Monaco""]",84
-196,Maghnes Akliouche,745200,France,Attack,50000000,4,5,2nd Most Frequent,Takumi Minamino,165793,Japan,Attack,"[""AS Monaco""]",91
-196,Maghnes Akliouche,745200,France,Attack,50000000,5,5,Most Frequent,Aleksandr Golovin,263918,Russia,Midfield,"[""AS Monaco""]",92
-197,Cristiano Ronaldo,8198,Portugal,Attack,120000000,1,5,20th Most Frequent,Wojciech Szczesny,44058,Poland,Goalkeeper,"[""Juventus""]",101
-197,Cristiano Ronaldo,8198,Portugal,Attack,120000000,2,5,10th Most Frequent,Pepe,14132,Portugal,Defender,"[""Real Madrid""]",157
-197,Cristiano Ronaldo,8198,Portugal,Attack,120000000,3,5,5th Most Frequent,Marcelo,44501,Brazil,Defender,"[""Real Madrid""]",213
-197,Cristiano Ronaldo,8198,Portugal,Attack,120000000,4,5,2nd Most Frequent,Luka Modrić,27992,Croatia,Midfield,"[""Real Madrid""]",223
-197,Cristiano Ronaldo,8198,Portugal,Attack,120000000,5,5,Most Frequent,Karim Benzema,18922,France,Attack,"[""Real Madrid""]",240
-198,Pablo Barrios,775605,Spain,Midfield,60000000,1,5,20th Most Frequent,Clément Lenglet,182904,France,Defender,"[""Atletico Madrid""]",48
-198,Pablo Barrios,775605,Spain,Midfield,60000000,2,5,10th Most Frequent,Giuliano Simeone,742201,Argentina,Attack,"[""Atletico Madrid""]",71
-198,Pablo Barrios,775605,Spain,Midfield,60000000,3,5,5th Most Frequent,Nahuel Molina,424042,Argentina,Defender,"[""Atletico Madrid""]",110
-198,Pablo Barrios,775605,Spain,Midfield,60000000,4,5,2nd Most Frequent,Jan Oblak,121483,Slovenia,Goalkeeper,"[""Atletico Madrid""]",122
-198,Pablo Barrios,775605,Spain,Midfield,60000000,5,5,Most Frequent,Antoine Griezmann,125781,France,Attack,"[""Atletico Madrid""]",130
-199,Cristhian Mosquera,646750,Spain,Defender,40000000,1,5,20th Most Frequent,Martín Zubimendi,423440,Spain,Midfield,"[""Arsenal""]",30
-199,Cristhian Mosquera,646750,Spain,Defender,40000000,2,5,10th Most Frequent,José Gayà,221322,Spain,Defender,"[""Valencia""]",52
-199,Cristhian Mosquera,646750,Spain,Defender,40000000,3,5,5th Most Frequent,Pepelu,328480,Spain,Midfield,"[""Valencia""]",73
-199,Cristhian Mosquera,646750,Spain,Defender,40000000,4,5,2nd Most Frequent,Diego López,617081,Spain,Attack,"[""Valencia""]",76
-199,Cristhian Mosquera,646750,Spain,Defender,40000000,5,5,Most Frequent,Hugo Duro,573775,Spain,Attack,"[""Valencia""]",76
-200,Marcos Llorente,282411,Spain,Defender,80000000,1,5,20th Most Frequent,Axel Witsel,35047,Belgium,Midfield,"[""Atletico Madrid""]",87
-200,Marcos Llorente,282411,Spain,Defender,80000000,2,5,10th Most Frequent,Mario Hermoso,281769,Spain,Defender,"[""Atletico Madrid""]",139
-200,Marcos Llorente,282411,Spain,Defender,80000000,3,5,5th Most Frequent,José María Giménez,250845,Uruguay,Defender,"[""Atletico Madrid""]",173
-200,Marcos Llorente,282411,Spain,Defender,80000000,4,5,2nd Most Frequent,Koke,74229,Spain,Midfield,"[""Atletico Madrid""]",267
-200,Marcos Llorente,282411,Spain,Defender,80000000,5,5,Most Frequent,Jan Oblak,121483,Slovenia,Goalkeeper,"[""Atletico Madrid""]",278
-201,Kylian Mbappé,342229,France,Attack,200000000,1,5,20th Most Frequent,Idrissa Gueye,126665,Senegal,Midfield,"[""Paris Saint-Germain""]",80
-201,Kylian Mbappé,342229,France,Attack,200000000,2,5,10th Most Frequent,Thilo Kehrer,228948,Germany,Defender,"[""Paris Saint-Germain""]",95
-201,Kylian Mbappé,342229,France,Attack,200000000,3,5,5th Most Frequent,Neymar,68290,Brazil,Midfield,"[""Paris Saint-Germain""]",128
-201,Kylian Mbappé,342229,France,Attack,200000000,4,5,2nd Most Frequent,Marco Verratti,102558,Italy,Midfield,"[""Paris Saint-Germain""]",163
-201,Kylian Mbappé,342229,France,Attack,200000000,5,5,Most Frequent,Marquinhos,181767,Brazil,Defender,"[""Paris Saint-Germain""]",213
-202,Davide Frattesi,394300,Italy,Midfield,35000000,1,5,20th Most Frequent,Piotr Zielinski,181136,Poland,Midfield,"[""Inter""]",58
-202,Davide Frattesi,394300,Italy,Midfield,35000000,2,5,10th Most Frequent,Denzel Dumfries,321528,Netherlands,Defender,"[""Inter""]",83
-202,Davide Frattesi,394300,Italy,Midfield,35000000,3,5,5th Most Frequent,Yann Sommer,42205,Switzerland,Goalkeeper,"[""Inter""]",101
-202,Davide Frattesi,394300,Italy,Midfield,35000000,4,5,2nd Most Frequent,Marcus Thuram,318528,France,Attack,"[""Inter""]",103
-202,Davide Frattesi,394300,Italy,Midfield,35000000,5,5,Most Frequent,Nicolò Barella,255942,Italy,Midfield,"[""Inter""]",105
-203,António Silva,650568,Portugal,Defender,45000000,1,5,20th Most Frequent,Álvaro Carreras,811778,Spain,Defender,"[""Benfica""]",46
-203,António Silva,650568,Portugal,Defender,45000000,2,5,10th Most Frequent,Ángel Di María,45320,Argentina,Attack,"[""Benfica""]",67
-203,António Silva,650568,Portugal,Defender,45000000,3,5,5th Most Frequent,Rafa Silva,238055,Portugal,Attack,"[""Benfica""]",90
-203,António Silva,650568,Portugal,Defender,45000000,4,5,2nd Most Frequent,Nicolás Otamendi,54781,Argentina,Defender,"[""Benfica""]",147
-203,António Silva,650568,Portugal,Defender,45000000,5,5,Most Frequent,Fredrik Aursnes,223367,Norway,Midfield,"[""Benfica""]",147
+181,Rayan,1012564,Brazil,Attack,60000000,1,5,Least Frequent,Bafodé Diakité,463605,France,Defender,"[""Bournemouth""]",1
+181,Rayan,1012564,Brazil,Attack,60000000,2,5,Low-Mid Tier,Alex Tóth,998101,Hungary,Midfield,"[""Bournemouth""]",8
+181,Rayan,1012564,Brazil,Attack,60000000,3,5,Mid Tier,Álex Jiménez,741257,Spain,Defender,"[""Bournemouth""]",12
+181,Rayan,1012564,Brazil,Attack,60000000,4,5,High Tier,Djordje Petrovic,465555,Serbia,Goalkeeper,"[""Bournemouth""]",15
+181,Rayan,1012564,Brazil,Attack,60000000,5,5,Most Frequent,Junior Kroupi,955357,France,Attack,"[""Bournemouth""]",15
+182,Malcom,323704,Brazil,Attack,45000000,1,5,Least Frequent,João Cancelo,182712,Portugal,Defender,"[""Al-Hilal""]",5
+182,Malcom,323704,Brazil,Attack,45000000,2,5,Low-Mid Tier,Lionel Messi,28003,Argentina,Attack,"[""Barcelona""]",17
+182,Malcom,323704,Brazil,Attack,45000000,3,5,Mid Tier,Arturo Vidal,37666,Chile,Midfield,"[""Barcelona""]",20
+182,Malcom,323704,Brazil,Attack,45000000,4,5,High Tier,Yaroslav Rakitskyi,89222,Ukraine,Defender,"[""Zenit S-Pb""]",34
+182,Malcom,323704,Brazil,Attack,45000000,5,5,Most Frequent,Artem Dzyuba,48067,Russia,Attack,"[""Zenit S-Pb""]",67
+183,Sergio Agüero,26399,Argentina,Attack,80000000,1,5,Least Frequent,Karim Rekik,182579,Netherlands,Defender,"[""Manchester City""]",1
+183,Sergio Agüero,26399,Argentina,Attack,80000000,2,5,Low-Mid Tier,Tosin Adarabioyo,258878,England,Defender,"[""Manchester City""]",1
+183,Sergio Agüero,26399,Argentina,Attack,80000000,3,5,Mid Tier,Eliaquim Mangala,90681,France,Defender,"[""Manchester City""]",55
+183,Sergio Agüero,26399,Argentina,Attack,80000000,4,5,High Tier,Aleksandar Kolarov,46156,Serbia,Defender,"[""Manchester City""]",124
+183,Sergio Agüero,26399,Argentina,Attack,80000000,5,5,Most Frequent,Raheem Sterling,134425,England,Attack,"[""Manchester City""]",176
+184,Exequiel Palacios,401578,Argentina,Midfield,45000000,1,5,Least Frequent,Andrey Lunev,112541,Russia,Goalkeeper,"[""Bayer Leverkusen""]",3
+184,Exequiel Palacios,401578,Argentina,Midfield,45000000,2,5,Low-Mid Tier,Callum Hudson-Odoi,392768,England,Attack,"[""Bayer Leverkusen""]",12
+184,Exequiel Palacios,401578,Argentina,Midfield,45000000,3,5,Mid Tier,Sven Bender,29993,Germany,Midfield,"[""Bayer Leverkusen""]",16
+184,Exequiel Palacios,401578,Argentina,Midfield,45000000,4,5,High Tier,Nadiem Amiri,232454,Germany,Midfield,"[""Bayer Leverkusen""]",62
+184,Exequiel Palacios,401578,Argentina,Midfield,45000000,5,5,Most Frequent,Florian Wirtz,598577,Germany,Midfield,"[""Bayer Leverkusen""]",121
+185,Memphis Depay,167850,Netherlands,Attack,55000000,1,5,Least Frequent,Willem Geubbels,463620,France,Attack,"[""Lyon""]",2
+185,Memphis Depay,167850,Netherlands,Attack,55000000,2,5,Low-Mid Tier,Abde Ezzalzouli,724520,Morocco,Attack,"[""Barcelona""]",7
+185,Memphis Depay,167850,Netherlands,Attack,55000000,3,5,Mid Tier,Lucas Paquetá,444523,Brazil,Midfield,"[""Lyon""]",29
+185,Memphis Depay,167850,Netherlands,Attack,55000000,4,5,High Tier,Marcos Llorente,282411,Spain,Defender,"[""Atletico Madrid""]",37
+185,Memphis Depay,167850,Netherlands,Attack,55000000,5,5,Most Frequent,Juan Mata,44068,Spain,Midfield,"[""Manchester United""]",48
+186,Lucas Paquetá,444523,Brazil,Midfield,65000000,1,5,Least Frequent,Nicolás Tagliafico,131225,Argentina,Defender,"[""Lyon""]",2
+186,Lucas Paquetá,444523,Brazil,Midfield,65000000,2,5,Low-Mid Tier,Melvin Bard,532775,France,Defender,"[""Lyon""]",8
+186,Lucas Paquetá,444523,Brazil,Midfield,65000000,3,5,Mid Tier,Mateo Musacchio,45653,Argentina,Defender,"[""AC Milan""]",27
+186,Lucas Paquetá,444523,Brazil,Midfield,65000000,4,5,High Tier,Danny Ings,134294,England,Attack,"[""West Ham United""]",53
+186,Lucas Paquetá,444523,Brazil,Midfield,65000000,5,5,Most Frequent,Houssem Aouar,395693,Algeria,Midfield,"[""Lyon""]",68
+187,Savinho,743591,Brazil,Attack,55000000,1,5,Least Frequent,Luuk de Jong,72522,Netherlands,Attack,"[""PSV Eindhoven""]",1
+187,Savinho,743591,Brazil,Attack,55000000,2,5,Low-Mid Tier,Rayan Aït-Nouri,578391,Algeria,Defender,"[""Manchester City""]",14
+187,Savinho,743591,Brazil,Attack,55000000,3,5,Mid Tier,Nico González,466805,Spain,Midfield,"[""Manchester City""]",41
+187,Savinho,743591,Brazil,Attack,55000000,4,5,High Tier,Matheus Nunes,601883,Portugal,Defender,"[""Manchester City""]",60
+187,Savinho,743591,Brazil,Attack,55000000,5,5,Most Frequent,Erling Haaland,418560,Norway,Attack,"[""Manchester City""]",68
+188,Ángel Correa,266807,Argentina,Attack,45000000,1,5,Least Frequent,Sergio Reguilón,282429,Spain,Defender,"[""Atletico Madrid""]",11
+188,Ángel Correa,266807,Argentina,Attack,45000000,2,5,Low-Mid Tier,Javi Galán,448628,Spain,Defender,"[""Atletico Madrid""]",41
+188,Ángel Correa,266807,Argentina,Attack,45000000,3,5,Mid Tier,Fernando Torres,7767,Spain,Attack,"[""Atletico Madrid""]",103
+188,Ángel Correa,266807,Argentina,Attack,45000000,4,5,High Tier,Diego Godín,54928,Uruguay,Defender,"[""Atletico Madrid""]",148
+188,Ángel Correa,266807,Argentina,Attack,45000000,5,5,Most Frequent,Antoine Griezmann,125781,France,Attack,"[""Atletico Madrid""]",338
+189,Bremer,516716,Brazil,Defender,60000000,1,5,Least Frequent,Nicolò Rovella,525704,Italy,Midfield,"[""Juventus""]",3
+189,Bremer,516716,Brazil,Defender,60000000,2,5,Low-Mid Tier,Paul Pogba,122153,France,Midfield,"[""Juventus""]",10
+189,Bremer,516716,Brazil,Defender,60000000,3,5,Mid Tier,Francisco Conceição,487474,Portugal,Attack,"[""Juventus""]",27
+189,Bremer,516716,Brazil,Defender,60000000,4,5,High Tier,Timothy Weah,370846,United States,Midfield,"[""Juventus""]",36
+189,Bremer,516716,Brazil,Defender,60000000,5,5,Most Frequent,Andrea Belotti,167727,Italy,Attack,"[""Torino""]",89
+190,Enzo Fernández,648195,Argentina,Midfield,90000000,1,5,Least Frequent,Aarón Anselmino,1145504,Argentina,Defender,"[""Chelsea""]",1
+190,Enzo Fernández,648195,Argentina,Midfield,90000000,2,5,Low-Mid Tier,Lewis Hall,670858,England,Defender,"[""Chelsea""]",4
+190,Enzo Fernández,648195,Argentina,Midfield,90000000,3,5,Mid Tier,Rafa Silva,238055,Portugal,Attack,"[""Benfica""]",23
+190,Enzo Fernández,648195,Argentina,Midfield,90000000,4,5,High Tier,Christopher Nkunku,344381,France,Attack,"[""Chelsea""]",43
+190,Enzo Fernández,648195,Argentina,Midfield,90000000,5,5,Most Frequent,Raheem Sterling,134425,England,Attack,"[""Chelsea""]",53
+191,Rodrigo Bentancur,354362,Uruguay,Midfield,50000000,1,5,Least Frequent,Benedikt Höwedes,39020,Germany,Defender,"[""Juventus""]",1
+191,Rodrigo Bentancur,354362,Uruguay,Midfield,50000000,2,5,Low-Mid Tier,Arnaut Danjuma,355861,Netherlands,Attack,"[""Tottenham""]",2
+191,Rodrigo Bentancur,354362,Uruguay,Midfield,50000000,3,5,Mid Tier,Harry Kane,132098,England,Attack,"[""Tottenham""]",42
+191,Rodrigo Bentancur,354362,Uruguay,Midfield,50000000,4,5,High Tier,James Maddison,294057,England,Midfield,"[""Tottenham""]",52
+191,Rodrigo Bentancur,354362,Uruguay,Midfield,50000000,5,5,Most Frequent,Wojciech Szczesny,44058,Poland,Goalkeeper,"[""Juventus""]",126
+192,Éderson,607854,Brazil,Midfield,50000000,1,5,Least Frequent,Diego Perotti,54984,Argentina,Attack,"[""Salernitana""]",9
+192,Éderson,607854,Brazil,Midfield,50000000,2,5,Low-Mid Tier,Giacomo Raspadori,405885,Italy,Attack,"[""Atalanta""]",15
+192,Éderson,607854,Brazil,Midfield,50000000,3,5,Mid Tier,Mateo Retegui,554903,Italy,Attack,"[""Atalanta""]",46
+192,Éderson,607854,Brazil,Midfield,50000000,4,5,High Tier,Sead Kolasinac,94005,Bosnia and Herzegovina,Defender,"[""Atalanta""]",95
+192,Éderson,607854,Brazil,Midfield,50000000,5,5,Most Frequent,Marten de Roon,133179,Netherlands,Midfield,"[""Atalanta""]",163
+193,Alisson,105470,Brazil,Goalkeeper,90000000,1,5,Least Frequent,Mário Rui,87884,Portugal,Defender,"[""Roma""]",4
+193,Alisson,105470,Brazil,Goalkeeper,90000000,2,5,Low-Mid Tier,Ozan Kabak,361260,Turkey,Defender,"[""Liverpool""]",12
+193,Alisson,105470,Brazil,Goalkeeper,90000000,3,5,Mid Tier,Takumi Minamino,165793,Japan,Attack,"[""Liverpool""]",38
+193,Alisson,105470,Brazil,Goalkeeper,90000000,4,5,High Tier,Ryan Gravenberch,478573,Netherlands,Midfield,"[""Liverpool""]",88
+193,Alisson,105470,Brazil,Goalkeeper,90000000,5,5,Most Frequent,Mohamed Salah,148455,Egypt,Attack,"[""Liverpool"", ""Roma""]",316
+194,Fred,191614,Brazil,Midfield,50000000,1,5,Least Frequent,James Garner,505219,England,Midfield,"[""Manchester United""]",3
+194,Fred,191614,Brazil,Midfield,50000000,2,5,Low-Mid Tier,Ander Herrera,99343,Spain,Midfield,"[""Manchester United""]",6
+194,Fred,191614,Brazil,Midfield,50000000,3,5,Mid Tier,Ilsinho,52937,Brazil,Midfield,"[""Shakhtar D.""]",26
+194,Fred,191614,Brazil,Midfield,50000000,4,5,High Tier,Antony,602105,Brazil,Attack,"[""Manchester United""]",35
+194,Fred,191614,Brazil,Midfield,50000000,5,5,Most Frequent,Jadon Sancho,401173,England,Attack,"[""Manchester United""]",64
+195,Estêvão,1056993,Brazil,Attack,80000000,1,5,Least Frequent,Felipe Anderson,159372,Brazil,Attack,"[""Palmeiras""]",1
+195,Estêvão,1056993,Brazil,Attack,80000000,2,5,Low-Mid Tier,Allan,1082631,Brazil,Defender,"[""Palmeiras""]",4
+195,Estêvão,1056993,Brazil,Attack,80000000,3,5,Mid Tier,Tyrique George,936874,England,Attack,"[""Chelsea""]",9
+195,Estêvão,1056993,Brazil,Attack,80000000,4,5,High Tier,Cole Palmer,568177,England,Midfield,"[""Chelsea""]",16
+195,Estêvão,1056993,Brazil,Attack,80000000,5,5,Most Frequent,Alejandro Garnacho,811779,Argentina,Attack,"[""Chelsea""]",26
+196,Andrey Santos,743600,Brazil,Midfield,45000000,1,5,Least Frequent,Murillo,1005649,Brazil,Defender,"[""Nottingham Forest""]",1
+196,Andrey Santos,743600,Brazil,Midfield,45000000,2,5,Low-Mid Tier,Morgan Gibbs-White,429014,England,Midfield,"[""Nottingham Forest""]",2
+196,Andrey Santos,743600,Brazil,Midfield,45000000,3,5,Mid Tier,Kiernan Dewsbury-Hall,475188,England,Midfield,"[""Chelsea""]",4
+196,Andrey Santos,743600,Brazil,Midfield,45000000,4,5,High Tier,Abakar Sylla,962555,Ivory Coast,Defender,"[""R. Strasbourg""]",27
+196,Andrey Santos,743600,Brazil,Midfield,45000000,5,5,Most Frequent,Liam Delap,610849,England,Attack,"[""Chelsea""]",33
+197,Jorginho,102017,Italy,Midfield,65000000,1,5,Least Frequent,Cédric Soares,112988,Portugal,Defender,"[""Arsenal""]",4
+197,Jorginho,102017,Italy,Midfield,65000000,2,5,Low-Mid Tier,Mohamed Elneny,160438,Egypt,Midfield,"[""Arsenal""]",4
+197,Jorginho,102017,Italy,Midfield,65000000,3,5,Mid Tier,Aaron Ramsdale,427568,England,Goalkeeper,"[""Arsenal""]",24
+197,Jorginho,102017,Italy,Midfield,65000000,4,5,High Tier,Elseid Hysaj,200056,Albania,Defender,"[""Napoli""]",101
+197,Jorginho,102017,Italy,Midfield,65000000,5,5,Most Frequent,Dries Mertens,56416,Belgium,Attack,"[""Napoli""]",146
+198,Alexis Sánchez,40433,Chile,Attack,70000000,1,5,Least Frequent,Lorenzo Pirola,487834,Italy,Defender,"[""Inter""]",1
+198,Alexis Sánchez,40433,Chile,Attack,70000000,2,5,Low-Mid Tier,Radja Nainggolan,41982,Belgium,Midfield,"[""Inter""]",3
+198,Alexis Sánchez,40433,Chile,Attack,70000000,3,5,Mid Tier,Isaac Romero,687609,Spain,Attack,"[""Sevilla""]",22
+198,Alexis Sánchez,40433,Chile,Attack,70000000,4,5,High Tier,Roberto Gagliardini,197471,Italy,Midfield,"[""Inter""]",64
+198,Alexis Sánchez,40433,Chile,Attack,70000000,5,5,Most Frequent,Stefan de Vrij,111196,Netherlands,Defender,"[""Inter""]",111
+199,Éder Militão,401530,Brazil,Defender,70000000,1,5,Least Frequent,Vincent Aboubakar,147487,Cameroon,Attack,"[""Porto""]",6
+199,Éder Militão,401530,Brazil,Defender,70000000,2,5,Low-Mid Tier,Raúl Asencio,935245,Spain,Defender,"[""Real Madrid""]",13
+199,Éder Militão,401530,Brazil,Defender,70000000,3,5,Mid Tier,Casemiro,16306,Brazil,Midfield,"[""Real Madrid""]",81
+199,Éder Militão,401530,Brazil,Defender,70000000,4,5,High Tier,Daniel Carvajal,138927,Spain,Defender,"[""Real Madrid""]",118
+199,Éder Militão,401530,Brazil,Defender,70000000,5,5,Most Frequent,Vinicius Junior,371998,Brazil,Attack,"[""Real Madrid""]",159
+200,Mateo Retegui,554903,Italy,Attack,45000000,1,5,Least Frequent,Aarón Martín,251878,Spain,Defender,"[""Genoa""]",21
+200,Mateo Retegui,554903,Italy,Attack,45000000,2,5,Low-Mid Tier,Albert Gudmundsson,305947,Iceland,Attack,"[""Genoa""]",28
+200,Mateo Retegui,554903,Italy,Attack,45000000,3,5,Mid Tier,Juan Cuadrado,91970,Colombia,Midfield,"[""Atalanta""]",31
+200,Mateo Retegui,554903,Italy,Attack,45000000,4,5,High Tier,Davide Zappacosta,173859,Italy,Midfield,"[""Atalanta""]",40
+200,Mateo Retegui,554903,Italy,Attack,45000000,5,5,Most Frequent,Charles De Ketelaere,435772,Belgium,Midfield,"[""Atalanta""]",47
+201,Allan,126422,Brazil,Midfield,60000000,1,5,Least Frequent,Arthur Cabral,390638,Brazil,Attack,"[""Botafogo""]",1
+201,Allan,126422,Brazil,Midfield,60000000,2,5,Low-Mid Tier,Pablo Armero,73786,Colombia,Defender,"[""Udinese""]",10
+201,Allan,126422,Brazil,Midfield,60000000,3,5,Mid Tier,Medhi Benatia,45124,Morocco,Defender,"[""Udinese""]",19
+201,Allan,126422,Brazil,Midfield,60000000,4,5,High Tier,Fabián Ruiz,350219,Spain,Midfield,"[""Napoli""]",65
+201,Allan,126422,Brazil,Midfield,60000000,5,5,Most Frequent,Dries Mertens,56416,Belgium,Attack,"[""Napoli""]",191
+202,Gonzalo Higuaín,39153,Argentina,Attack,75000000,1,5,Least Frequent,Ethan Ampadu,392771,Wales,Midfield,"[""Chelsea""]",1
+202,Gonzalo Higuaín,39153,Argentina,Attack,75000000,2,5,Low-Mid Tier,Eden Hazard,50202,Belgium,Attack,"[""Chelsea""]",16
+202,Gonzalo Higuaín,39153,Argentina,Attack,75000000,3,5,Mid Tier,Marko Pjaca,205940,Croatia,Attack,"[""Juventus""]",20
+202,Gonzalo Higuaín,39153,Argentina,Attack,75000000,4,5,High Tier,Ángel Di María,45320,Argentina,Attack,"[""Real Madrid""]",38
+202,Gonzalo Higuaín,39153,Argentina,Attack,75000000,5,5,Most Frequent,Marek Hamsik,38593,Slovakia,Midfield,"[""Napoli""]",129
+203,Douglas Costa,75615,Brazil,Attack,55000000,1,5,Least Frequent,Angelo Stiller,443710,Germany,Midfield,"[""Bayern Munich""]",3
+203,Douglas Costa,75615,Brazil,Attack,55000000,2,5,Low-Mid Tier,Benjamin Pavard,353366,France,Defender,"[""Bayern Munich""]",15
+203,Douglas Costa,75615,Brazil,Attack,55000000,3,5,Mid Tier,Marlos,68778,Ukraine,Attack,"[""Shakhtar D.""]",25
+203,Douglas Costa,75615,Brazil,Attack,55000000,4,5,High Tier,Fernandinho,26267,Brazil,Midfield,"[""Shakhtar D.""]",29
+203,Douglas Costa,75615,Brazil,Attack,55000000,5,5,Most Frequent,Giorgio Chiellini,29260,Italy,Defender,"[""Juventus""]",54
 204,Declan Rice,357662,England,Midfield,120000000,1,5,20th Most Frequent,Ben White,335721,England,Defender,"[""Arsenal""]",97
 204,Declan Rice,357662,England,Midfield,120000000,2,5,10th Most Frequent,Tomáš Souček,283628,Czech Republic,Midfield,"[""West Ham United""]",131
 204,Declan Rice,357662,England,Midfield,120000000,3,5,5th Most Frequent,Leandro Trossard,144028,Belgium,Attack,"[""Arsenal""]",141

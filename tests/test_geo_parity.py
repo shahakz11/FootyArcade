@@ -915,6 +915,9 @@ class TestGeoParity(unittest.TestCase):
         seasonal_pattern = re.compile(
             r"^(Premier League|La Liga|Serie A|Bundesliga|Ligue 1|UEFA Champions League|UEFA Europa League)\s+\d{4}/\d{2}$"
         )
+        conmebol_seasonal_pattern = re.compile(
+            r"^(Copa Libertadores|Copa Sudamericana|Brasileirão|Argentine Primera División)\s+20\d{2}$"
+        )
         club_era_pattern = re.compile(r"^.+\s+\(2012[–-]2026\)$")
         targets = set()
         with open(csv_path, encoding="utf-8", newline="") as f:
@@ -925,7 +928,10 @@ class TestGeoParity(unittest.TestCase):
 
         self.assertGreater(len(targets), 0, "daily_scorers_games.csv must contain targets")
         all_valid_targets = all(
-            seasonal_pattern.match(t) or club_era_pattern.match(t) for t in targets
+            seasonal_pattern.match(t)
+            or conmebol_seasonal_pattern.match(t)
+            or club_era_pattern.match(t)
+            for t in targets
         )
         self.assertTrue(
             all_valid_targets,
@@ -1525,7 +1531,7 @@ class TestGeoParity(unittest.TestCase):
             re.IGNORECASE,
         )
         es_league_pack_count_re = re.compile(
-            r"\b(?:los\s+)?10\s+retos\s+de\s+clubes\b",
+            r"\b(?:los\s+)?10\s+retos\s+de\s+clubes\b|\b10\s+modos\s+instant[áâ]neos\b",
             re.IGNORECASE,
         )
         # Pass & Play surfaces accurately list the 10 Pass & Play modes (subset of 12 total
@@ -1570,7 +1576,7 @@ class TestGeoParity(unittest.TestCase):
                     and "data-pack-total=" in html
                     else html
                 )
-                if rel.startswith("es/ligas/"):
+                if rel.startswith(("es/ligas/", "pt/ligas/")):
                     check_html = es_league_pack_count_re.sub("", check_html)
                 if rel in pnp_allowed_surfaces:
                     check_html = pnp_count_re.sub("", check_html)

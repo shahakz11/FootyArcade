@@ -15,7 +15,7 @@ export {
 
 const _ARCADE_KEY = 'footy_v2_arcade_streak';
 export const MAX_STREAK_FREEZES = 2;
-export const FREEZE_EARN_INTERVAL = 5;
+const FREEZE_EARN_INTERVAL = 5;
 export const STREAK_MILESTONES = Object.freeze([3, 7, 14, 30, 50, 100]);
 
 const _st = () => runtimeState._st || {};
@@ -57,7 +57,7 @@ const _emit = (base, extra) =>
     ...extra,
   });
 
-export const normalizeArcadeStreakState = (raw) => {
+const normalizeArcadeStreakState = (raw) => {
   const s = _isObj(raw) ? raw : {};
   const fr = Number(s.freezes);
   const current = _int(s.current);
