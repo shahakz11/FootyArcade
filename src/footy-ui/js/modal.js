@@ -5487,8 +5487,230 @@ export function FootyModal(cfg, facade) {
   };
 }
 
+const PARTIAL_SURRENDER_GAMES = new Set([
+  'this_and_that',
+  'top_transfers',
+  'top_scorers',
+  'passport_fc',
+  'transfer_destination',
+  'linem_up',
+  'anyone_but',
+  'player_chain',
+  'teammates',
+]);
+
+function _resolveGiveUpGameId(cfg) {
+  if (typeof cfg.gameId === 'string' && cfg.gameId) return cfg.gameId;
+  const metaId =
+    typeof window !== 'undefined' ? window.FootyUI?.getActiveGameMetadata?.()?.gameId : '';
+  if (typeof metaId === 'string' && metaId) return metaId;
+  const m = /\/games\/([a-z0-9_]+?)(?:_(?:p|d)\d+)?\.html$/i.exec(
+    String((typeof window !== 'undefined' && window.location?.pathname) || '')
+  );
+  return m ? m[1] : '';
+}
+
+function _isArchiveGiveUp(cfg) {
+  const v = typeof cfg.isBackInTime === 'function' ? cfg.isBackInTime() : cfg.isBackInTime;
+  return Boolean(
+    v ||
+    (typeof window !== 'undefined' && window.IS_BACK_IN_TIME) ||
+    /_(?:p|d)\d+\.html$/i.test(
+      String((typeof window !== 'undefined' && window.location?.pathname) || '')
+    )
+  );
+}
+
+function _readGiveUpScore(cfg) {
+  if (typeof cfg.getScore === 'function') {
+    const v = Number(cfg.getScore());
+    return Number.isFinite(v) ? v : 0;
+  }
+  const el = $id('score-counter') || $id('current-score');
+  const m = el ? /^\s*(\d+)/.exec(String(el.textContent || '')) : null;
+  return m ? parseInt(m[1], 10) || 0 : 0;
+}
+
+function _readGiveUpStreak(cfg, gameId) {
+  try {
+    const store =
+      cfg.storage ||
+      (gameId && typeof window !== 'undefined' && typeof window.FootyUI?.FootyStorage === 'function'
+        ? new window.FootyUI.FootyStorage(gameId)
+        : null);
+    const stats = store?.getStats?.();
+    return stats &&
+      typeof stats.streak === 'number' &&
+      Number.isFinite(stats.streak) &&
+      stats.streak > 0
+      ? stats.streak
+      : 0;
+  } catch (_) {
+    return 0;
+  }
+}
+
+function _resolveGiveUpHintCallback(cfg) {
+  if (typeof cfg.getHintAction === 'function') {
+    const fn = cfg.getHintAction();
+    return typeof fn === 'function' ? fn : null;
+  }
+  if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function')
+    return null;
+  const sels = ['#hint-btn', '#hint-nat-btn', 'button[id^="hint-btn-"]', '.slot-hint-btn'];
+  for (let i = 0; i < sels.length; i++) {
+    const nodes = document.querySelectorAll(sels[i]);
+    for (let j = 0; j < nodes.length; j++) {
+      const btn = nodes[j];
+      if (
+        btn &&
+        !btn.disabled &&
+        !btn.hasAttribute?.('disabled') &&
+        !btn.classList?.contains('hidden') &&
+        btn.style?.display !== 'none'
+      ) {
+        return () => btn.click();
+      }
+    }
+  }
+  return null;
+}
+
+function _resolveGiveUpSwitchMode(gameId, lang) {
+  const dp =
+    typeof window !== 'undefined'
+      ? window.FootyUI?.FootyDailyProgress || window.FootyDailyProgress
+      : null;
+  if (!dp || typeof dp.resolveGameUrl !== 'function') return null;
+  const snap =
+    typeof dp.getSnapshot === 'function' ? dp.getSnapshot({ excludeGameId: gameId, lang }) : null;
+  const games = Array.isArray(snap?.games) ? snap.games : [];
+  const preferred = ['more_or_less', 'played_with', 'club_connect'];
+  let target = null;
+  for (let i = 0; i < preferred.length; i++) {
+    const id = preferred[i];
+    if (id === gameId) continue;
+    const match = games.find((item) => item && item.id === id && !item.isCompleted);
+    if (match) {
+      target = match;
+      break;
+    }
+  }
+  if (!target && snap?.nextGame && snap.nextGame.id !== gameId) {
+    target = snap.nextGame;
+  }
+  if (!target) return null;
+  const href = dp.resolveGameUrl(target, { context: 'game', lang });
+  if (!href || href === '#') return null;
+  return {
+    targetId: target.id,
+    href,
+    label: _tKey('top10_give_up_switch_btn', 'TRY {game} INSTEAD', {
+      game: target.title || target.id,
+    }),
+  };
+}
+
+export function resolveGiveUpRescueOptions(opts, lang) {
+  const cfg = opts?.giveUpRescue;
+  if (!cfg || typeof cfg !== 'object') return opts || {};
+  const activeLang = lang || getLocale();
+  const pnpActive = Boolean(typeof window !== 'undefined' && window.FootyPassAndPlay?.isActive?.());
+  const gameId = _resolveGiveUpGameId(cfg);
+  const suppressSoloExtras =
+    pnpActive ||
+    _isArchiveGiveUp(cfg) ||
+    Boolean(typeof cfg.isReplay === 'function' ? cfg.isReplay(gameId) : cfg.isReplay) ||
+    Boolean(typeof cfg.isCustom === 'function' ? cfg.isCustom() : cfg.isCustom);
+  const activeStreak = suppressSoloExtras ? 0 : _readGiveUpStreak(cfg, gameId);
+  const currentScore = _readGiveUpScore(cfg);
+  const canProtectPartial = currentScore > 0 && PARTIAL_SURRENDER_GAMES.has(gameId);
+
+  let streakNote = opts.streakNote;
+  if (streakNote === undefined && !suppressSoloExtras) {
+    if (activeStreak > 0 && canProtectPartial) {
+      streakNote = {
+        tone: 'safe',
+        text: _tKey(
+          'top10_give_up_streak_safe',
+          'Your {streak}-day streak stays safe with partial credit.',
+          { streak: activeStreak }
+        ),
+      };
+    } else if (activeStreak > 0) {
+      streakNote = {
+        tone: 'warn',
+        text: _tKey(
+          'top10_give_up_streak_warn',
+          'Giving up now records a loss and resets your {streak}-day streak.',
+          { streak: activeStreak }
+        ),
+      };
+    } else if (canProtectPartial) {
+      streakNote = {
+        tone: 'safe',
+        text: _tKey(
+          'top10_give_up_partial_credit',
+          'Your progress counts as a partial finish and keeps your streak alive.'
+        ),
+      };
+    } else {
+      streakNote = {
+        tone: 'warn',
+        text: _tKey('top10_give_up_zero_warn', 'Giving up with 0 progress records a loss.'),
+      };
+    }
+  }
+
+  let rescueAction = opts.rescueAction;
+  if (rescueAction === undefined) {
+    const hintCb = _resolveGiveUpHintCallback(cfg);
+    if (hintCb) {
+      rescueAction = {
+        label: _tKey('top10_give_up_hint_btn', 'USE A HINT INSTEAD'),
+        onClick: () => {
+          window.FootyUI?.trackEvent?.('give_up_rescue_hint', {
+            from_game: gameId || 'unknown',
+            surface: 'give_up_modal',
+            streak: activeStreak,
+          });
+          hintCb();
+        },
+      };
+    }
+  }
+
+  let switchModeAction = opts.switchModeAction;
+  if (switchModeAction === undefined && !suppressSoloExtras) {
+    const sw = _resolveGiveUpSwitchMode(gameId, activeLang);
+    if (sw) {
+      switchModeAction = {
+        label: sw.label,
+        href: sw.href,
+        onClick: () => {
+          window.FootyUI?.trackEvent?.('give_up_rescue_switch', {
+            from_game: gameId || 'unknown',
+            to_game: sw.targetId,
+            surface: 'give_up_modal',
+            streak: activeStreak,
+            useBeacon: true,
+          });
+        },
+      };
+    }
+  }
+
+  return {
+    ...opts,
+    ...(streakNote !== undefined ? { streakNote } : null),
+    ...(rescueAction !== undefined ? { rescueAction } : null),
+    ...(switchModeAction !== undefined ? { switchModeAction } : null),
+  };
+}
+
 export function confirmModal(opts) {
   const lang = getLocale();
+  const resolvedOpts = opts?.giveUpRescue ? resolveGiveUpRescueOptions(opts, lang) : opts || {};
   const defaultCancel = _mPick(lang, 'CANCEL', 'CANCELAR', 'CANCELAR');
   const defaultConfirm = _mPick(lang, 'CONFIRM', 'CONFIRMAR', 'CONFIRMAR');
 
@@ -5498,15 +5720,54 @@ export function confirmModal(opts) {
   const card = $el('div');
   card.className = 'fa-confirm-card';
 
+  const rawNote = resolvedOpts.streakNote;
+  const noteText =
+    typeof rawNote === 'string'
+      ? rawNote.trim()
+      : rawNote && typeof rawNote.text === 'string'
+        ? rawNote.text.trim()
+        : '';
+  const noteTone =
+    rawNote && typeof rawNote === 'object' && (rawNote.tone === 'safe' || rawNote.tone === 'warn')
+      ? rawNote.tone
+      : 'neutral';
+  const rescue =
+    resolvedOpts.rescueAction && typeof resolvedOpts.rescueAction.label === 'string'
+      ? resolvedOpts.rescueAction
+      : null;
+  const switchAct =
+    resolvedOpts.switchModeAction && typeof resolvedOpts.switchModeAction.label === 'string'
+      ? resolvedOpts.switchModeAction
+      : null;
+  const hasExtras = Boolean(noteText || rescue || switchAct);
+
+  const streakNoteHtml = noteText
+    ? `<p id="fa-confirm-streak-note" class="fa-confirm-streak-note fa-confirm-streak-note--${noteTone}" data-tone="${noteTone}">${escapeStatsHtml(noteText)}</p>`
+    : '';
+  const rescueBtnHtml = rescue
+    ? `<button id="fa-confirm-rescue" type="button" class="fa-confirm-rescue-btn">${escapeStatsHtml(rescue.label)}</button>`
+    : '';
+  const switchBtnHtml = switchAct
+    ? switchAct.href
+      ? `<a id="fa-confirm-switch" href="${escapeStatsHtml(switchAct.href)}" class="fa-confirm-switch-btn">${escapeStatsHtml(switchAct.label)}</a>`
+      : `<button id="fa-confirm-switch" type="button" class="fa-confirm-switch-btn">${escapeStatsHtml(switchAct.label)}</button>`
+    : '';
+  const rescueStackHtml =
+    rescueBtnHtml || switchBtnHtml
+      ? `<div class="fa-confirm-rescue-stack">${rescueBtnHtml}${switchBtnHtml}</div>`
+      : '';
+
   card.innerHTML = `
-          <h2 id="fa-confirm-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${opts.title}</h2>
-          <p class="text-on-surface-variant text-sm mb-6">${opts.message}</p>
-          <div class="flex gap-3 justify-center">
+          <h2 id="fa-confirm-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${resolvedOpts.title}</h2>
+          <p class="text-on-surface-variant text-sm ${hasExtras ? 'mb-4' : 'mb-6'}">${resolvedOpts.message}</p>
+          ${streakNoteHtml}
+          ${rescueStackHtml}
+          <div class="fa-confirm-actions flex gap-3 justify-center">
               <button id="fa-confirm-cancel" type="button" class="flex-1 py-2.5 bg-surface-container-high border border-white/10 text-white font-headline text-md uppercase italic rounded-xl hover:bg-surface-container-highest transition-all">
-                  ${opts.cancelText || defaultCancel}
+                  ${resolvedOpts.cancelText || defaultCancel}
               </button>
               <button id="fa-confirm-ok" type="button" class="flex-1 py-2.5 bg-accent text-black font-headline text-md uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all">
-                  ${opts.confirmText || defaultConfirm}
+                  ${resolvedOpts.confirmText || defaultConfirm}
               </button>
           </div>
       `;
@@ -5525,14 +5786,24 @@ export function confirmModal(opts) {
 
   const okBtn = card.querySelector('#fa-confirm-ok') || $id('fa-confirm-ok');
   const cancelBtn = card.querySelector('#fa-confirm-cancel') || $id('fa-confirm-cancel');
-  if (okBtn) okBtn.onclick = () => close(opts.onConfirm);
-  if (cancelBtn) cancelBtn.onclick = () => close(opts.onCancel);
+  const rescueBtn = rescue ? card.querySelector('#fa-confirm-rescue') : null;
+  const switchBtn = switchAct ? card.querySelector('#fa-confirm-switch') : null;
+  if (okBtn) okBtn.onclick = () => close(resolvedOpts.onConfirm);
+  if (cancelBtn) cancelBtn.onclick = () => close(resolvedOpts.onCancel);
+  if (rescueBtn) rescueBtn.onclick = () => close(rescue.onClick);
+  if (switchBtn) {
+    switchBtn.onclick = () => {
+      if (typeof switchAct.onClick === 'function') switchAct.onClick();
+      close();
+    };
+  }
 
   FootyDialog.open(backdrop, {
     labelledBy: 'fa-confirm-title',
-    onRequestClose: () => close(opts.onCancel),
+    onRequestClose: () => close(resolvedOpts.onCancel),
   });
 }
 
 FootyModal.computeGuessTimelineSummary = computeGuessTimelineSummary;
 FootyModal.renderModalGuessTimeline = renderModalGuessTimeline;
+FootyModal.resolveGiveUpRescueOptions = resolveGiveUpRescueOptions;

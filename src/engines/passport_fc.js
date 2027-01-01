@@ -300,8 +300,9 @@ FootyUI.bootGamePermalink(
         if (livesCtrl) {
           livesCtrl.set(restoredLives, { silent: true });
         }
-        currentOutcomeReason = isLegacyLoss
-          ? result.outcomeReason || (restoredLives > 0 ? 'give_up' : 'out_of_lives')
+        currentOutcomeReason = !result.won
+          ? result.outcomeReason ||
+            (isLegacyLoss ? (restoredLives > 0 ? 'give_up' : 'out_of_lives') : null)
           : null;
 
         if (Array.isArray(completedSnapshot)) {
@@ -1420,7 +1421,7 @@ FootyUI.bootGamePermalink(
       const score = stepRecords.filter((r) => r && r.won).length;
       const total = activeGameData.total_steps;
       const isFullWin = score === total;
-      const isPartial = !isFullWin && score >= total / 2;
+      const isPartial = !isFullWin && score > 0;
       const outcome = isFullWin ? 'win' : isPartial ? 'partial' : 'loss';
       const stats = storage.getStats();
       const customEmojiGrid = generateEmojiGrid(isFullWin, score, total);
@@ -1430,23 +1431,25 @@ FootyUI.bootGamePermalink(
       const livesLeft = livesCtrl ? livesCtrl.get() : 0;
       const storedReason =
         typeof currentOutcomeReason !== 'undefined' ? currentOutcomeReason : null;
-      const resolvedOutcomeReason =
-        outcome === 'loss' ? storedReason || (livesLeft > 0 ? 'give_up' : 'out_of_lives') : null;
+      const resolvedOutcomeReason = !isFullWin
+        ? storedReason || (outcome === 'loss' ? (livesLeft > 0 ? 'give_up' : 'out_of_lives') : null)
+        : null;
       const isSurrender =
-        outcome === 'loss' && (resolvedOutcomeReason === 'give_up' || livesLeft > 0);
+        !isFullWin &&
+        (resolvedOutcomeReason === 'give_up' || (outcome === 'loss' && livesLeft > 0));
 
       const title = isFullWin
         ? hasI18n
           ? FootyI18n.t('passport_modal_win_title')
           : 'LADDER CONQUERED!'
-        : isPartial
+        : isSurrender
           ? hasI18n
-            ? FootyI18n.t('passport_modal_partial_title')
-            : 'LADDER SURVIVED!'
-          : isSurrender
+            ? FootyI18n.t('passport_modal_surrender_title')
+            : 'GAVE UP'
+          : isPartial
             ? hasI18n
-              ? FootyI18n.t('passport_modal_surrender_title')
-              : 'GAVE UP'
+              ? FootyI18n.t('passport_modal_partial_title')
+              : 'LADDER SURVIVED!'
             : hasI18n
               ? FootyI18n.t('passport_modal_loss_title')
               : 'OUT OF LIVES!';
@@ -1455,14 +1458,14 @@ FootyUI.bootGamePermalink(
         ? hasI18n
           ? FootyI18n.t('passport_modal_win_msg', { club })
           : `Outstanding! You mastered the nationality ladder for ${club}.`
-        : isPartial
+        : isSurrender
           ? hasI18n
-            ? FootyI18n.t('passport_modal_partial_msg', { score, total, club })
-            : `Ladder survived! You completed ${score} of ${total} passport steps for ${club}.`
-          : isSurrender
+            ? FootyI18n.t('passport_modal_surrender_msg', { score, total, club })
+            : `You ended the ladder early with ${score} of ${total} steps for ${club}.`
+          : isPartial
             ? hasI18n
-              ? FootyI18n.t('passport_modal_surrender_msg', { score, total, club })
-              : `You ended the ladder early with ${score} of ${total} steps for ${club}.`
+              ? FootyI18n.t('passport_modal_partial_msg', { score, total, club })
+              : `Ladder survived! You completed ${score} of ${total} passport steps for ${club}.`
             : hasI18n
               ? FootyI18n.t('passport_modal_loss_msg', { score, total, club })
               : `Tough break! You completed ${score} of ${total} steps for ${club}.`;
@@ -1544,11 +1547,12 @@ FootyUI.bootGamePermalink(
       const score = stepRecords.filter((r) => r && r.won).length;
       const total = activeGameData.total_steps;
       const isFullWin = won && score === total;
-      const isPartial = !isFullWin && score >= total / 2;
+      const isPartial = !isFullWin && score > 0;
       const outcome = isFullWin ? 'win' : isPartial ? 'partial' : 'loss';
       const livesLeft = livesCtrl ? livesCtrl.get() : 0;
-      const resolvedReason =
-        outcome === 'loss' ? reason || (livesLeft > 0 ? 'give_up' : 'out_of_lives') : null;
+      const resolvedReason = !isFullWin
+        ? reason || (livesLeft > 0 ? 'give_up' : 'out_of_lives')
+        : null;
       currentOutcomeReason = resolvedReason;
 
       if (FootyEngineKit.isPassAndPlayActive()) {

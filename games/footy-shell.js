@@ -3741,8 +3741,8 @@
             ? isConsecutiveDay
               ? d.streak + 1
               : 1
-            : resolvedOutcome === 'partial' && isConsecutiveDay
-              ? d.streak
+            : resolvedOutcome === 'partial'
+              ? (isConsecutiveDay && d.streak) || 1
               : 0;
           d.bestStreak = Math.max(d.bestStreak, d.streak);
           d.lastPlayedDate = recordDate;
@@ -5551,19 +5551,18 @@
       const prevStoredSource = getSess(ATTR_KEYS[0]),
         now = Date.now(),
         granted = isGranted(),
-        liveExp = (s) => {
-          const v = +s.getItem(ATTR_EXP_KEY);
-          return v >= now && v < 1e16;
-        },
+        liveExp = (s) => (s = +s.getItem(ATTR_EXP_KEY)) >= now && s < 1e16,
         localAttr =
           !explicitUrlSource &&
           !prevStoredSource &&
           granted &&
-          withLS((s) => {
-            if (!liveExp(s)) return (clearSt(s), null);
-            const v = ATTR_KEYS.map((k) => s.getItem(k) || '');
-            return v[0] ? v : null;
-          });
+          withLS((s) =>
+            liveExp(s)
+              ? (s = ATTR_KEYS.map((k) => s.getItem(k) || ''))[0]
+                ? s
+                : null
+              : (clearSt(s), null)
+          );
       let urlSource =
           explicitUrlSource || prevStoredSource || localAttr?.[0] || resolveReferrerSource(),
         isChallengeFallback = 0;
@@ -5600,7 +5599,7 @@
         withLS((s) => {
           writeAttrs(s);
           if (!localAttr && (explicitUrlSource || hasUtm || !prevStoredSource || !liveExp(s))) {
-            putSt(s, ATTR_EXP_KEY, `${now + 6048e5}`);
+            s.setItem(ATTR_EXP_KEY, `${now + 6048e5}`);
           }
         });
       }
@@ -5921,12 +5920,11 @@
     if (activeReplayLockToken) return null;
     const now = Date.now(),
       existing = readOfflineReplayLock();
-    if (isAObj(existing) && isNum(existing.exp) && existing.exp > now) return null;
+    if (isNum(existing?.exp) && existing.exp > now) return null;
     const token = nextOfflineQId();
     ls('setItem', OFFLINE_Q_LOCK_KEY, JSON.stringify({ token, exp: now + OFFLINE_Q_LOCK_TTL_MS }));
     const stored = readOfflineReplayLock();
-    if (isAObj(stored) && isAStr(stored.token) && stored.token !== token) return null;
-    return (activeReplayLockToken = token);
+    return isAStr(stored?.token) && stored.token !== token ? null : (activeReplayLockToken = token);
   };
 
   const releaseOfflineReplayLock = (token) => {
@@ -5941,9 +5939,8 @@
       deliveries = activeReplayDeliveries;
     activeReplayDeliveries = null;
     if (deliveries && token) {
-      deliveries.length
-        ? Promise.all(deliveries).finally(() => releaseOfflineReplayLock(token))
-        : releaseOfflineReplayLock(token);
+      const done = () => releaseOfflineReplayLock(token);
+      deliveries.length ? Promise.all(deliveries).finally(done) : done();
     }
   };
 
@@ -6058,14 +6055,18 @@
     pendingBatchUseBeacon = false;
   }
 
+  const checkGrantedOrPurge = () => {
+    const c = getConsent();
+    if (c === 'denied') rmOfflineQ();
+    return c === 'granted';
+  };
+
   function flushAnalyticsBatch(options = {}) {
     clearBatchFlushTimer();
     const useBeacon = !!(options?.useBeacon || pendingBatchUseBeacon);
     pendingBatchUseBeacon = false;
-    const consent = getConsent();
-    if (consent === 'denied') rmOfflineQ();
 
-    if (consent !== 'granted' || !outboundBatchQueue.length || !canDispatchAnalytics()) {
+    if (!checkGrantedOrPurge() || !outboundBatchQueue.length || !canDispatchAnalytics()) {
       outboundBatchQueue.length = 0;
       return 0;
     }
@@ -6151,9 +6152,8 @@
   }
 
   function replayOfflineTelemetryQueue() {
-    const c = getConsent();
-    if (c === 'denied') return (rmOfflineQ(), 0);
-    const token = c === 'granted' && !isOffLine() && getOfflineQRaw() && acquireOfflineReplayLock();
+    const token =
+      checkGrantedOrPurge() && !isOffLine() && getOfflineQRaw() && acquireOfflineReplayLock();
     if (!token) return 0;
     const valid = readOfflineQ();
     if (!valid?.length) return (valid && rmOfflineQ(), releaseOfflineReplayLock(token), 0);

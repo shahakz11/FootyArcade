@@ -2022,7 +2022,7 @@ FootyUI.bootGamePermalink(
       const totalSteps = activeGameData.total_steps;
       const finalScore = didInstantWin ? totalSteps : getCompletedScore();
       const isFullWin = didInstantWin || finalScore === totalSteps;
-      const isPartial = !isFullWin && finalScore >= totalSteps / 2;
+      const isPartial = !isFullWin && finalScore > 0;
       const outcome = isFullWin ? 'win' : isPartial ? 'partial' : 'loss';
 
       storage.recordResult(puzzleNum, isFullWin, finalScore, totalSteps, isBackInTime, outcome);

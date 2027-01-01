@@ -1051,7 +1051,7 @@ FootyUI.bootGamePermalink(
       }
 
       const total = activeGameData.transfers.length;
-      const isPartial = !won && score >= total / 2;
+      const isPartial = !won && score > 0;
       const outcome = won ? 'win' : isPartial ? 'partial' : 'loss';
       if (!won && guessHistory.length === 0) {
         const firstClub =
