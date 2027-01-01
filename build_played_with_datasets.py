@@ -20,29 +20,26 @@ import os
 import json
 import csv
 import random
-from collections import defaultdict, Counter
+from collections import defaultdict
 
 try:
     import pandas as pd
 except ImportError:
     pd = None
 
-from scripts.alias_utils import (
-    build_normalized_club_alias_map,
-    canonical_club_name,
-    canonicalize_club_key,
-    get_club_alias_map,
-    get_canonical_player_resolver,
-    load_aliases_config,
+from scripts.alias_utils import get_canonical_player_resolver
+from scripts.coappearance_dataset_utils import (
+    build_coappearance_matrix,
+    build_validated_game_teams,
+    load_canonical_club_map,
 )
 from scripts.nationality_utils import normalize_nationality
-from scripts.player_catalog_cache import load_cached_career_club_index
 from scripts.player_scores_utils import (
     CLUB_ALIASES as ALIASES,  # noqa: F401
     CLUB_PREFIX_PATTERN as PREFIX_PATTERN,  # noqa: F401
     CLUB_SUFFIX_PATTERN as SUFFIX_PATTERN,  # noqa: F401
     PINNED_PLAYER_SCORES_VERSION,  # noqa: F401
-    clean_club_name,
+    clean_club_name,  # noqa: F401
     load_all_players_nationality_maps as _load_all_players_nationality_maps,
     resolve_player_scores_dataset_path as resolve_dataset_path,
 )
@@ -79,26 +76,7 @@ def load_dataset(
     ).fillna(0)
 
     # 2. Clubs
-    aliases_cfg = load_aliases_config()
-    club_alias_map = get_club_alias_map(aliases_cfg)
-    club_norm_alias_map = build_normalized_club_alias_map(club_alias_map)
-
-    def _canon_club(raw_val) -> str:
-        raw_str = str(raw_val or "").strip()
-        if not raw_str:
-            return ""
-        cleaned = clean_club_name(raw_str) or raw_str
-        return (
-            canonical_club_name(
-                cleaned, alias_map=club_alias_map, normalized_alias_map=club_norm_alias_map
-            )
-            or cleaned
-        )
-
-    df_clubs = pd.read_csv(os.path.join(dc_path, "clubs.csv"), low_memory=False)
-    club_map = {}
-    for _, r in df_clubs.iterrows():
-        club_map[r["club_id"]] = _canon_club(r.get("name", ""))
+    club_map, canon_club = load_canonical_club_map(dc_path)
 
     all_players_nat_by_id, all_players_nat_by_name = _load_all_players_nationality_maps(
         all_players_path
@@ -128,7 +106,7 @@ def load_dataset(
             if pd.notna(r.get("sub_position", ""))
             else "",
             "peak_val": float(r["highest_market_value_in_eur"]),
-            "current_club": _canon_club(r.get("current_club_name", ""))
+            "current_club": canon_club(r.get("current_club_name", ""))
             if pd.notna(r.get("current_club_name", ""))
             else "",
             "image_url": r.get("image_url", "") if pd.notna(r.get("image_url", "")) else "",
@@ -144,58 +122,9 @@ def load_dataset(
     df_app["minutes_played"] = pd.to_numeric(df_app["minutes_played"], errors="coerce").fillna(0)
     df_app = df_app[df_app["minutes_played"] > 0]
 
-    club_key_map = {
-        int(cid): canonicalize_club_key(cname)
-        for cid, cname in club_map.items()
-        if pd.notna(cid) and cname
-    }
-
-    lineup_club_by_game_player = {}
-    lineups_csv = os.path.join(dc_path, "game_lineups.csv")
-    if os.path.exists(lineups_csv):
-        df_lineups = pd.read_csv(
-            lineups_csv,
-            usecols=["game_id", "player_id", "club_id"],
-            low_memory=False,
-        )
-        for gid, pid, cid in zip(
-            df_lineups["game_id"], df_lineups["player_id"], df_lineups["club_id"]
-        ):
-            if pd.notna(gid) and pd.notna(pid) and pd.notna(cid):
-                lineup_club_by_game_player[(int(gid), int(pid))] = int(cid)
-
-    if career_club_index is None:
-        career_club_index = load_cached_career_club_index()["entity_to_clubs"]
-    career_club_keys = {
-        str(pid_key).strip(): frozenset(canonicalize_club_key(c) for c in clubs if c)
-        for pid_key, clubs in career_club_index.items()
-    }
-
-    # Group games by (game_id, player_club_id) after lineup & career-club cross-validation
-    game_teams = defaultdict(set)
-    lineup_reassigned = 0
-    career_excluded = 0
-    for gid, cid, pid in zip(df_app["game_id"], df_app["player_club_id"], df_app["player_id"]):
-        if pd.notna(gid) and pd.notna(cid) and pd.notna(pid):
-            gid_i = int(gid)
-            cid_i = int(cid)
-            pid_i = int(pid)
-            lineup_cid = lineup_club_by_game_player.get((gid_i, pid_i))
-            if lineup_cid is not None and lineup_cid != cid_i:
-                cid_i = lineup_cid
-                lineup_reassigned += 1
-            known_clubs = career_club_keys.get(str(pid_i))
-            if known_clubs is not None:
-                ckey = club_key_map.get(cid_i, "")
-                if ckey and ckey not in known_clubs:
-                    career_excluded += 1
-                    continue
-            game_teams[(gid_i, cid_i)].add(pid_i)
-    if lineup_reassigned or career_excluded:
-        print(
-            f"Cross-validation adjustments: {lineup_reassigned} lineup-reassigned, "
-            f"{career_excluded} career-excluded appearance rows"
-        )
+    game_teams = build_validated_game_teams(
+        dc_path, df_app, club_map, career_club_index=career_club_index
+    )
 
     print(f"Total club-match line appearances groups: {len(game_teams)}")
 
@@ -205,19 +134,9 @@ def load_dataset(
     print(f"Total mystery candidates with peak value >= 30M: {len(target_pids)}")
 
     # Build co-appearance matrix & shared clubs
-    teammate_matrix = defaultdict(Counter)
-    teammate_shared_clubs = defaultdict(lambda: defaultdict(set))
-
-    for (gid, cid), pids_set in game_teams.items():
-        targets_in_game = pids_set.intersection(target_pids)
-        cname = club_map.get(cid, "")
-        if targets_in_game:
-            for t in targets_in_game:
-                for other in pids_set:
-                    if other != t:
-                        teammate_matrix[t][other] += 1
-                        if cname:
-                            teammate_shared_clubs[t][other].add(cname)
+    teammate_matrix, teammate_shared_clubs = build_coappearance_matrix(
+        game_teams, club_map, target_pids
+    )
 
     return p_info, target_pids, teammate_matrix, teammate_shared_clubs
 

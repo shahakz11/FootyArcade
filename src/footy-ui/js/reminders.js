@@ -6,7 +6,7 @@ import { FootyDailyProgress } from './daily-progress.js';
 import { runtimeState } from './state.js';
 
 export const REMINDER_PREFS_STORAGE_KEY = 'footy_v2_reminder_prefs';
-export const DEFAULT_REMINDER_TIME = '09:00';
+const DEFAULT_REMINDER_TIME = '09:00';
 export const PUSH_API_ORIGIN = 'https://push.playmaker.best';
 export const PUSH_FETCH_TIMEOUT_MS = 8000;
 // Public VAPID applicationServerKey (base64url-encoded 65-byte uncompressed P-256 point).
@@ -103,14 +103,14 @@ export function getReminderSiteUrl(langOrIsEs = getLocale(), opts = {}) {
   return `${base}?utm_source=calendar_reminder&utm_medium=retention&utm_campaign=daily_reminder${content ? `&utm_content=${encodeURIComponent(content)}` : ''}`;
 }
 
-export function escapeIcsText(value) {
+function escapeIcsText(value) {
   return String(value ?? '')
     .replace(/\\/g, '\\\\')
     .replace(/\r\n|\r|\n/g, '\\n')
     .replace(/([;,])/g, '\\$1');
 }
 
-export function foldIcsLine(line, maxOctets = 75) {
+function foldIcsLine(line, maxOctets = 75) {
   const out = [];
   let cur = '';
   let octets = 0;
@@ -368,7 +368,7 @@ export function formatReminderDisplayTime(hhmm, langOrIsEs = getLocale()) {
   return `${_p2(h12)}:${_p2(m)} ${suffix}`;
 }
 
-export function urlBase64ToUint8Array(base64String) {
+function urlBase64ToUint8Array(base64String) {
   const clean = String(base64String || '').trim();
   const padding = '='.repeat((4 - (clean.length % 4)) % 4);
   const base64 = (clean + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -389,7 +389,7 @@ function _remGetUA() {
   return typeof navigator !== 'undefined' ? String(navigator.userAgent || '').toLowerCase() : '';
 }
 
-export function isIOSNonStandalone() {
+function isIOSNonStandalone() {
   const ua = _remGetUA();
   const maxTouch = typeof navigator !== 'undefined' ? navigator.maxTouchPoints || 0 : 0;
   const isIOS = /iphone|ipad|ipod/.test(ua) || (/macintosh/.test(ua) && maxTouch > 1);
@@ -477,7 +477,7 @@ async function _resolveVapidPublicKey(explicitKey, opts = {}) {
   return '';
 }
 
-export function isValidVapidPublicKey(key) {
+function isValidVapidPublicKey(key) {
   if (typeof key !== 'string') return false;
   const trimmed = key.trim();
   if (!trimmed || trimmed === DUMMY_CODELAB_VAPID_KEY) return false;
@@ -485,7 +485,7 @@ export function isValidVapidPublicKey(key) {
   return VAPID_BASE64URL_RE.test(trimmed);
 }
 
-export function isValidPushApiOrigin(origin) {
+function isValidPushApiOrigin(origin) {
   if (typeof origin !== 'string' || !origin.trim()) return false;
   try {
     const parsed = new URL(origin.trim());
