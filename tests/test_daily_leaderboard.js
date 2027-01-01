@@ -2610,7 +2610,11 @@ async function run() {
       lbSrc.includes('id="fa-lb-modal-tabpanel" class="fa-lb-modal-tabpanel" role="tabpanel"')
     );
     assert.ok(lbSrc.includes('aria-controls="fa-lb-modal-tabpanel"'));
-    assert.ok(lbSrc.includes('<table class="fa-lb-table" aria-labelledby="fa-lb-modal-heading">'));
+    assert.ok(
+      lbSrc.includes(
+        '<table class="fa-lb-table" aria-labelledby="${escapeStatsHtml(labelledBy)}">'
+      ) && lbSrc.includes("labelledBy: 'fa-lb-modal-heading'")
+    );
     assert.ok(
       lbSrc.includes('<th scope="col" class="fa-lb-th fa-lb-th--rank">') &&
         lbSrc.includes('<th scope="col" class="fa-lb-th">') &&
