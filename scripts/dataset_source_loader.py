@@ -17,11 +17,18 @@ Zero required third-party dependencies (Python stdlib only; pandas optional).
 
 from __future__ import annotations
 
+import csv
 import json
+import math
 import os
+import sys
 from collections.abc import Sequence
 from typing import Any
 
+try:
+    from scripts.alias_utils import is_numeric_entity_id, normalize_entity_id
+except ModuleNotFoundError:
+    from alias_utils import is_numeric_entity_id, normalize_entity_id
 try:
     from scripts.kaggle_cache import resolve_kaggle_dataset_dir
 except ModuleNotFoundError:
@@ -191,6 +198,138 @@ def get_post_cutoff_clubs_by_player(root_dir: str = ROOT_DIR) -> dict[str, set[s
                     clubs_by_player.setdefault(str(pid).strip(), set()).add(tname)
 
     return clubs_by_player
+
+
+def _parse_positive_eur(raw_val: Any) -> int:
+    """Parse a positive EUR numeric value into an int, returning 0 on invalid/non-positive values."""
+    if raw_val is None or raw_val == "":
+        return 0
+    try:
+        val = float(raw_val)
+    except (TypeError, ValueError):
+        return 0
+    if not math.isfinite(val) or val <= 0.0:
+        return 0
+    return int(val)
+
+
+def _is_canonical_custom_player_id(pid: Any) -> bool:
+    return (
+        isinstance(pid, str)
+        and pid.startswith("custom:player:")
+        and len(pid) > len("custom:player:")
+    )
+
+
+def load_tracked_csv_peak_market_values(root_dir: str = ROOT_DIR) -> dict[str, int]:
+    """Deterministically load verified valuation floors keyed strictly by canonical player_id
+    from tracked Playmaker CSVs (zero network calls, zero name-only matching).
+
+    Sources:
+      - Verified market values (numeric Transfermarkt player_ids only):
+        * daily_linem_up_games.csv (home_lineup / away_lineup JSON -> market_value)
+        * daily_played_with_games.csv (mystery_id -> mystery_peak_value)
+        * daily_destination_games.csv (player_id -> market_value_in_eur)
+      - Verified transfer fees (numeric Transfermarkt player_ids AND canonical custom:player: IDs):
+        * daily_transfer_games.csv (player_id -> transfer_fee)
+        * daily_nationality_transfer_games.csv (player_id -> transfer_fee)
+        * daily_destination_games.csv (player_id -> transfer_fee)
+
+    Returns a dict mapping canonical ``str(player_id)`` -> maximum positive integer EUR floor.
+    """
+    out: dict[str, int] = {}
+    csv.field_size_limit(sys.maxsize)
+
+    def _record(raw_pid: Any, raw_val: Any, *, allow_custom_id: bool) -> None:
+        pid = normalize_entity_id(raw_pid)
+        if pid is None:
+            return
+        if not is_numeric_entity_id(pid):
+            if not (allow_custom_id and _is_canonical_custom_player_id(pid)):
+                return
+        val = _parse_positive_eur(raw_val)
+        if val <= 0:
+            return
+        pid_key = str(pid)
+        if val > out.get(pid_key, 0):
+            out[pid_key] = val
+
+    # 1. daily_linem_up_games.csv (verified Transfermarkt lineup market values)
+    lu_path = os.path.join(root_dir, "daily_linem_up_games.csv")
+    if os.path.isfile(lu_path):
+        try:
+            with open(lu_path, encoding="utf-8") as f:
+                for row in csv.DictReader(f):
+                    for col in ("home_lineup", "away_lineup"):
+                        raw_lineup = row.get(col)
+                        if not raw_lineup:
+                            continue
+                        try:
+                            players_list = json.loads(raw_lineup)
+                        except json.JSONDecodeError:
+                            continue
+                        if not isinstance(players_list, list):
+                            continue
+                        for p in players_list:
+                            if isinstance(p, dict):
+                                _record(
+                                    p.get("player_id"),
+                                    p.get("market_value"),
+                                    allow_custom_id=False,
+                                )
+        except OSError:
+            pass
+
+    # 2. daily_played_with_games.csv (verified mystery player peak market values)
+    pw_path = os.path.join(root_dir, "daily_played_with_games.csv")
+    if os.path.isfile(pw_path):
+        try:
+            with open(pw_path, encoding="utf-8") as f:
+                for row in csv.DictReader(f):
+                    _record(
+                        row.get("mystery_id"),
+                        row.get("mystery_peak_value"),
+                        allow_custom_id=False,
+                    )
+        except OSError:
+            pass
+
+    # 3. daily_destination_games.csv (verified market values & transfer fees)
+    dest_path = os.path.join(root_dir, "daily_destination_games.csv")
+    if os.path.isfile(dest_path):
+        try:
+            with open(dest_path, encoding="utf-8") as f:
+                for row in csv.DictReader(f):
+                    _record(
+                        row.get("player_id"),
+                        row.get("market_value_in_eur"),
+                        allow_custom_id=False,
+                    )
+                    _record(
+                        row.get("player_id"),
+                        row.get("transfer_fee"),
+                        allow_custom_id=True,
+                    )
+        except OSError:
+            pass
+
+    # 4. daily_transfer_games.csv & daily_nationality_transfer_games.csv (verified transfer fees)
+    for fee_csv in ("daily_transfer_games.csv", "daily_nationality_transfer_games.csv"):
+        fee_path = os.path.join(root_dir, fee_csv)
+        if not os.path.isfile(fee_path):
+            continue
+        try:
+            with open(fee_path, encoding="utf-8") as f:
+                for row in csv.DictReader(f):
+                    _record(
+                        row.get("player_id"),
+                        row.get("transfer_fee"),
+                        allow_custom_id=True,
+                    )
+        except OSError:
+            pass
+
+    return out
 
 
 def load_unified_sources(root_dir: str = ROOT_DIR) -> dict[str, Any]:

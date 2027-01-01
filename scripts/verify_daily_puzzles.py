@@ -60,6 +60,10 @@ if SCRIPT_DIR not in sys.path:
 os.chdir(PROJECT_ROOT)
 
 try:
+    from scripts.dataset_source_loader import load_tracked_csv_peak_market_values
+except ImportError:
+    from dataset_source_loader import load_tracked_csv_peak_market_values
+try:
     from scripts.gas_http_client import GasHttpError, post_gas_json
 except ImportError:
     from gas_http_client import GasHttpError, post_gas_json
@@ -1880,6 +1884,8 @@ def _get_anyone_but_ref_data(reload_cache=False):
                     }
                 )
 
+    tracked_csv_mv_by_pid = load_tracked_csv_peak_market_values(root_dir=PROJECT_ROOT)
+
     _ANYONE_BUT_REF_CACHE = {
         "players": players,
         "by_id": by_id,
@@ -1890,6 +1896,7 @@ def _get_anyone_but_ref_data(reload_cache=False):
         "hist_clubs_by_pid": hist_clubs_by_pid,
         "stats_clubs_by_pid": stats_clubs_by_pid,
         "stats_mv_by_pid": stats_mv_by_pid,
+        "tracked_csv_mv_by_pid": tracked_csv_mv_by_pid,
         "legend_catalog_by_nat": legend_catalog_by_nat,
         "historical_career_goals_by_pid": historical_career_goals_by_pid,
         "stats_goals_by_pid": stats_goals_by_pid,
@@ -1909,6 +1916,11 @@ def _get_anyone_but_career_db():
 def _get_anyone_but_entity_clubs_map():
     """Lazily load entity_clubs from the shared three-source career club index."""
     return load_cached_career_club_index(PROJECT_ROOT)["entity_to_clubs"]
+
+
+def _get_anyone_but_club_to_entities_map():
+    """Lazily load club_to_entities from the shared three-source career club index."""
+    return load_cached_career_club_index(PROJECT_ROOT)["club_to_entities"]
 
 
 def _get_anyone_but_pid_clubs(pid_key, ref_data):
@@ -1941,12 +1953,13 @@ def _get_anyone_but_pid_clubs(pid_key, ref_data):
 
 
 def _get_anyone_but_pid_peak_mv(pid_key, ref_data):
-    """Return verified peak market value in EUR for a specific player_id (never catalog fame weights)."""
+    """Return verified peak market value / tracked-CSV floor in EUR for a specific player_id (never catalog fame weights)."""
     stats_mv = float(ref_data.get("stats_mv_by_pid", {}).get(pid_key, 0.0) or 0.0)
     if stats_mv > 0.0:
         return stats_mv
     cat_pmv = float(ref_data.get("by_id", {}).get(pid_key, {}).get("peak_market_value") or 0.0)
-    return cat_pmv
+    csv_mv = float(ref_data.get("tracked_csv_mv_by_pid", {}).get(pid_key, 0.0) or 0.0)
+    return max(cat_pmv, csv_mv)
 
 
 def _expected_nat_goals_pool(ref_data, canon_nat, thresh, excluded_player):
@@ -2721,6 +2734,7 @@ class PuzzleVerifier:
         collect_ap_name_by_id = len(self.all_players) >= 1000
         ap_name_by_id = {}
         verified_peak_mv_map = self._load_peak_market_values()
+        tracked_csv_peak_mv_map = load_tracked_csv_peak_market_values(root_dir=PROJECT_ROOT)
         unprofiled_synthetic_threshold = 80_000_000
 
         for idx, p in enumerate(self.all_players):
@@ -2863,16 +2877,21 @@ class PuzzleVerifier:
                                 "player",
                                 name,
                             )
-                    elif pmv_val >= unprofiled_synthetic_threshold:
-                        self.log_issue(
-                            "master_entities",
-                            0,
-                            "ERROR",
-                            f"all_players.json[{idx}] ({pid}, '{name}'): unprofiled synthetic legend-tier "
-                            f"peak_market_value={int(pmv_val)} (>= {unprofiled_synthetic_threshold})",
-                            "player",
-                            name,
+                    else:
+                        tracked_csv_pmv = tracked_csv_peak_mv_map.get(pid_str_pmv)
+                        is_verified_csv_floor = tracked_csv_pmv is not None and pmv_val <= float(
+                            tracked_csv_pmv
                         )
+                        if not is_verified_csv_floor and pmv_val >= unprofiled_synthetic_threshold:
+                            self.log_issue(
+                                "master_entities",
+                                0,
+                                "ERROR",
+                                f"all_players.json[{idx}] ({pid}, '{name}'): unprofiled synthetic legend-tier "
+                                f"peak_market_value={int(pmv_val)} (>= {unprofiled_synthetic_threshold})",
+                                "player",
+                                name,
+                            )
 
             # Canonical player_id validation & duplicate check
             is_numeric_pid = is_numeric_entity_id(pid)
@@ -6627,6 +6646,60 @@ class PuzzleVerifier:
                                 "player",
                                 a,
                             )
+
+                    # Tier 1 club_value pool-completeness check: flag any whitelisted non-excluded player
+                    # whose club history matches and whose verified peak MV or tracked-CSV floor meets threshold
+                    club_to_entities = ref_data.get("club_to_entities")
+                    if club_to_entities is None:
+                        club_to_entities = _get_anyone_but_club_to_entities_map()
+                        ref_data["club_to_entities"] = club_to_entities
+                    actual_cv_pids = {
+                        str(normalize_entity_id(aid))
+                        for aid in answer_ids
+                        if normalize_entity_id(aid) is not None
+                    }
+                    actual_cv_norms = {normalize_player_name(a) for a in answers}
+                    resolver = self._get_player_resolver()
+                    for cand_eid in club_to_entities.get(club, ()):
+                        norm_cand_eid = normalize_entity_id(cand_eid)
+                        if norm_cand_eid is None:
+                            continue
+                        cand_key = str(norm_cand_eid)
+                        cand_rec = ref_data["by_id"].get(cand_key)
+                        if not cand_rec:
+                            continue
+                        raw_cand_name = cand_rec.get("name", "")
+                        cand_name = (
+                            resolver.resolve_name(player_id=norm_cand_eid, name=raw_cand_name)
+                            if resolver is not None
+                            else raw_cand_name
+                        ) or raw_cand_name
+                        cand_norm = normalize_player_name(cand_name)
+                        if (norm_ex_pid_key and cand_key == norm_ex_pid_key) or (
+                            cand_norm and cand_norm == excluded_norm
+                        ):
+                            continue
+                        cand_peak_mv = _get_anyone_but_pid_peak_mv(cand_key, ref_data)
+                        if cand_peak_mv < thresh_eur:
+                            continue
+                        if cand_key in actual_cv_pids or (
+                            cand_norm and cand_norm in actual_cv_norms
+                        ):
+                            continue
+                        if self._is_approved_override(
+                            "anyone_but", puzzle_num, f"table:{t_num}", cand_name
+                        ):
+                            continue
+                        self.log_issue(
+                            "anyone_but",
+                            puzzle_num,
+                            "ERROR",
+                            f"Table {t_num} ({t_label}): omitted qualifying player '{cand_name}' "
+                            f"(player_id={cand_key}, verified peak MV €{cand_peak_mv / 1_000_000:.2f}M "
+                            f">= €{thresh_eur // 1_000_000}M)",
+                            "player",
+                            cand_name,
+                        )
 
                 # Tier 1 .player_career_db.pkl club-key and pool-parity audit
                 if getattr(self, "check_pool_parity", False) and (m_cc or m_nc or m_cv):

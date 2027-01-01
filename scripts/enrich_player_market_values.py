@@ -36,6 +36,10 @@ except ImportError:
         normalize_search_text,
     )
 try:
+    from scripts.dataset_source_loader import load_tracked_csv_peak_market_values
+except ImportError:
+    from dataset_source_loader import load_tracked_csv_peak_market_values
+try:
     from scripts.kaggle_cache import resolve_kaggle_dataset_file
 except ImportError:
     from kaggle_cache import resolve_kaggle_dataset_file
@@ -1345,6 +1349,22 @@ def main(argv=None):
     for pid, pmv_int in stats_peak_mv_by_id.items():
         verified_peak_mv_by_id[pid] = pmv_int
 
+    # Backfill verified valuation floors from tracked repository CSVs ONLY for players absent
+    # from both player_career_stats_summary.json and local Kaggle players.csv.
+    tracked_csv_peak_mv_by_id = load_tracked_csv_peak_market_values(root_dir=base_dir)
+    tracked_csv_backfilled = 0
+    for pid_str, floor_int in tracked_csv_peak_mv_by_id.items():
+        norm_pid = normalize_entity_id(pid_str)
+        if norm_pid is None or floor_int <= 0:
+            continue
+        if norm_pid not in verified_peak_mv_by_id:
+            verified_peak_mv_by_id[norm_pid] = int(floor_int)
+            tracked_csv_backfilled += 1
+    if tracked_csv_backfilled:
+        print(
+            f"Backfilled {tracked_csv_backfilled:,} verified peak_market_value floor(s) from tracked CSVs."
+        )
+
     for pid, lrec in local_by_id.items():
         if lrec["MarketValue"] > market_val_by_id.get(pid, 0):
             market_val_by_id[pid] = int(lrec["MarketValue"])
@@ -1414,9 +1434,7 @@ def main(argv=None):
             extra_aliases.extend(known_al)
 
         verified_pmv = (
-            int(verified_peak_mv_by_id[pid])
-            if is_numeric_entity_id(pid) and verified_peak_mv_by_id.get(pid, 0) > 0
-            else None
+            int(verified_peak_mv_by_id[pid]) if verified_peak_mv_by_id.get(pid, 0) > 0 else None
         )
 
         if pid_key not in players_by_id:
@@ -1476,8 +1494,7 @@ def main(argv=None):
             existing["autocomplete_weight"] = existing["MarketValue"]
             existing["peak_market_value"] = (
                 int(verified_peak_mv_by_id[existing["player_id"]])
-                if is_numeric_entity_id(existing["player_id"])
-                and verified_peak_mv_by_id.get(existing["player_id"], 0) > 0
+                if verified_peak_mv_by_id.get(existing["player_id"], 0) > 0
                 else None
             )
             if not existing["Nationality"] and nat:
@@ -1967,9 +1984,7 @@ def main(argv=None):
         p["autocomplete_weight"] = weight
         pid = p.get("player_id")
         p["peak_market_value"] = (
-            int(verified_peak_mv_by_id[pid])
-            if is_numeric_entity_id(pid) and verified_peak_mv_by_id.get(pid, 0) > 0
-            else None
+            int(verified_peak_mv_by_id[pid]) if verified_peak_mv_by_id.get(pid, 0) > 0 else None
         )
 
     # 4f. Attach concise, distinct club disambiguators ONLY to colliding (Name, Nationality, Position) groups

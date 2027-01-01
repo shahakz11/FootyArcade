@@ -118,7 +118,7 @@
     "Position": "Midfield",
     "MarketValue": 170000000,
     "autocomplete_weight": 170000000,
-    "peak_market_value": null,
+    "peak_market_value": 77500000,
     "Aliases": [
       "Zinédine Zidane"
     ]
@@ -148,7 +148,7 @@
     "Position": "Attack",
     "MarketValue": 160000000,
     "autocomplete_weight": 160000000,
-    "peak_market_value": null
+    "peak_market_value": 35000000
   },
   {
     "player_id": "custom:player:alfredo-di-stefano-argentina-attack",
@@ -572,7 +572,7 @@
     "Position": "Attack",
     "MarketValue": 120000000,
     "autocomplete_weight": 120000000,
-    "peak_market_value": null,
+    "peak_market_value": 60000000,
     "Aliases": [
       "Luís Figo"
     ]
@@ -757,7 +757,7 @@
     "Position": "Attack",
     "MarketValue": 100000000,
     "autocomplete_weight": 100000000,
-    "peak_market_value": null
+    "peak_market_value": 43880000
   },
   {
     "player_id": 413112,
@@ -1029,7 +1029,7 @@
     "Position": "Midfield",
     "MarketValue": 100000000,
     "autocomplete_weight": 100000000,
-    "peak_market_value": null
+    "peak_market_value": 35000000
   },
   {
     "player_id": 122153,
@@ -1056,7 +1056,7 @@
     "Position": "Midfield",
     "MarketValue": 100000000,
     "autocomplete_weight": 100000000,
-    "peak_market_value": null,
+    "peak_market_value": 45000000,
     "Aliases": [
       "Pavel Nedvěd"
     ]
@@ -1096,7 +1096,7 @@
     "Position": "Attack",
     "MarketValue": 100000000,
     "autocomplete_weight": 100000000,
-    "peak_market_value": null
+    "peak_market_value": 32000000
   },
   {
     "player_id": 3406,
@@ -1429,7 +1429,7 @@
     "Position": "Attack",
     "MarketValue": 90000000,
     "autocomplete_weight": 90000000,
-    "peak_market_value": null
+    "peak_market_value": 90000000
   },
   {
     "player_id": 520624,
@@ -1513,7 +1513,7 @@
     "Position": "Attack",
     "MarketValue": 80000000,
     "autocomplete_weight": 80000000,
-    "peak_market_value": null,
+    "peak_market_value": 14500000,
     "Disambiguator": "Inter"
   },
   {
@@ -1764,7 +1764,7 @@
     "Position": "Attack",
     "MarketValue": 80000000,
     "autocomplete_weight": 80000000,
-    "peak_market_value": null
+    "peak_market_value": 12200000
   },
   {
     "player_id": 3772,
@@ -2132,7 +2132,7 @@
     "Position": "Attack",
     "MarketValue": 80000000,
     "autocomplete_weight": 80000000,
-    "peak_market_value": null
+    "peak_market_value": 46480000
   },
   {
     "player_id": "custom:player:christophe-dugarry-france-attack",
@@ -2177,7 +2177,7 @@
     "Position": "Midfield",
     "MarketValue": 80000000,
     "autocomplete_weight": 80000000,
-    "peak_market_value": null
+    "peak_market_value": 20000000
   },
   {
     "player_id": 40423,
@@ -2537,7 +2537,7 @@
     "Position": "Attack",
     "MarketValue": 80000000,
     "autocomplete_weight": 80000000,
-    "peak_market_value": null
+    "peak_market_value": 21000000
   },
   {
     "player_id": 54928,
@@ -2756,7 +2756,7 @@
     "Position": "Midfield",
     "MarketValue": 80000000,
     "autocomplete_weight": 80000000,
-    "peak_market_value": null,
+    "peak_market_value": 7000000,
     "Disambiguator": "Real Madrid"
   },
   {
@@ -2938,7 +2938,7 @@
     "Position": "Attack",
     "MarketValue": 80000000,
     "autocomplete_weight": 80000000,
-    "peak_market_value": null
+    "peak_market_value": 36150000
   },
   {
     "player_id": "custom:player:finidi-george-nigeria-attack",
@@ -3173,7 +3173,7 @@
     "Position": "Defender",
     "MarketValue": 80000000,
     "autocomplete_weight": 80000000,
-    "peak_market_value": null
+    "peak_market_value": 7500000
   },
   {
     "player_id": "custom:player:giuseppe-bergomi-italy-defender",
@@ -3318,7 +3318,7 @@
     "Position": "Attack",
     "MarketValue": 80000000,
     "autocomplete_weight": 80000000,
-    "peak_market_value": null
+    "peak_market_value": 56810000
   },
   {
     "player_id": "custom:player:hidetoshi-nakata-japan-midfield",
@@ -3436,7 +3436,7 @@
     "Position": "Defender",
     "MarketValue": 80000000,
     "autocomplete_weight": 80000000,
-    "peak_market_value": null
+    "peak_market_value": 25750000
   },
   {
     "player_id": 88103,
@@ -3788,7 +3788,7 @@
     "Position": "Midfield",
     "MarketValue": 80000000,
     "autocomplete_weight": 80000000,
-    "peak_market_value": null
+    "peak_market_value": 30000000
   },
   {
     "player_id": "custom:player:juliano-belletti-brazil-defender",
@@ -4232,7 +4232,7 @@
     "Position": "Attack",
     "MarketValue": 80000000,
     "autocomplete_weight": 80000000,
-    "peak_market_value": null
+    "peak_market_value": 25000000
   },
   {
     "player_id": 5961,
@@ -5232,7 +5232,7 @@
     "Position": "Attack",
     "MarketValue": 80000000,
     "autocomplete_weight": 80000000,
-    "peak_market_value": null
+    "peak_market_value": 24000000
   },
   {
     "player_id": "custom:player:robert-pires-france-midfield",
@@ -5352,7 +5352,7 @@
     "Position": "Attack",
     "MarketValue": 80000000,
     "autocomplete_weight": 80000000,
-    "peak_market_value": null
+    "peak_market_value": 8600000
   },
   {
     "player_id": "custom:player:rudi-voller-germany-attack",
@@ -5370,7 +5370,7 @@
     "Position": "Midfield",
     "MarketValue": 80000000,
     "autocomplete_weight": 80000000,
-    "peak_market_value": null,
+    "peak_market_value": 41320000,
     "Disambiguator": "Famalicão"
   },
   {
@@ -5983,7 +5983,7 @@
     "Position": "Attack",
     "MarketValue": 80000000,
     "autocomplete_weight": 80000000,
-    "peak_market_value": null
+    "peak_market_value": 25820000
   },
   {
     "player_id": "custom:player:viola-brazil-attack",
@@ -6049,7 +6049,7 @@
     "Position": "Defender",
     "MarketValue": 80000000,
     "autocomplete_weight": 80000000,
-    "peak_market_value": null
+    "peak_market_value": 3500000
   },
   {
     "player_id": 4673,
@@ -6566,7 +6566,7 @@
     "Position": "Defender",
     "MarketValue": 70000000,
     "autocomplete_weight": 70000000,
-    "peak_market_value": null
+    "peak_market_value": 70000000
   },
   {
     "player_id": 709187,
@@ -7004,7 +7004,7 @@
     "Position": "Attack",
     "MarketValue": 60000000,
     "autocomplete_weight": 60000000,
-    "peak_market_value": null
+    "peak_market_value": 60000000
   },
   {
     "player_id": 368887,
@@ -7223,7 +7223,7 @@
     "Position": "Attack",
     "MarketValue": 55000000,
     "autocomplete_weight": 55000000,
-    "peak_market_value": null
+    "peak_market_value": 55000000
   },
   {
     "player_id": 294808,
@@ -7268,7 +7268,7 @@
     "Position": "Defender",
     "MarketValue": 55000000,
     "autocomplete_weight": 55000000,
-    "peak_market_value": null
+    "peak_market_value": 55000000
   },
   {
     "player_id": 923831,
@@ -7664,7 +7664,7 @@
     "Position": "Attack",
     "MarketValue": 50000000,
     "autocomplete_weight": 50000000,
-    "peak_market_value": null
+    "peak_market_value": 50000000
   },
   {
     "player_id": 191614,
@@ -8592,7 +8592,7 @@
     "Position": "Defender",
     "MarketValue": 45000000,
     "autocomplete_weight": 45000000,
-    "peak_market_value": null
+    "peak_market_value": 45000000
   },
   {
     "player_id": 466805,
@@ -9471,7 +9471,7 @@
     "Position": "Defender",
     "MarketValue": 40000000,
     "autocomplete_weight": 40000000,
-    "peak_market_value": null
+    "peak_market_value": 40000000
   },
   {
     "player_id": 463618,
@@ -9762,7 +9762,7 @@
     "Position": "Midfield",
     "MarketValue": 40000000,
     "autocomplete_weight": 40000000,
-    "peak_market_value": null
+    "peak_market_value": 40000000
   },
   {
     "player_id": 192735,
@@ -9834,7 +9834,7 @@
     "Position": "Attack",
     "MarketValue": 40000000,
     "autocomplete_weight": 40000000,
-    "peak_market_value": null
+    "peak_market_value": 40000000
   },
   {
     "player_id": 964580,
@@ -10665,7 +10665,7 @@
     "Position": "Defender",
     "MarketValue": 35000000,
     "autocomplete_weight": 35000000,
-    "peak_market_value": null
+    "peak_market_value": 35000000
   },
   {
     "player_id": 281769,
@@ -11091,7 +11091,7 @@
     "Position": "Midfield",
     "MarketValue": 32000000,
     "autocomplete_weight": 32000000,
-    "peak_market_value": null
+    "peak_market_value": 32000000
   },
   {
     "player_id": 242631,
@@ -11725,7 +11725,7 @@
     "Position": "Attack",
     "MarketValue": 30000000,
     "autocomplete_weight": 30000000,
-    "peak_market_value": null
+    "peak_market_value": 30000000
   },
   {
     "player_id": 45184,
@@ -11806,7 +11806,7 @@
     "Position": "Defender",
     "MarketValue": 30000000,
     "autocomplete_weight": 30000000,
-    "peak_market_value": null
+    "peak_market_value": 30000000
   },
   {
     "player_id": 566799,
@@ -11968,7 +11968,7 @@
     "Position": "Midfield",
     "MarketValue": 30000000,
     "autocomplete_weight": 30000000,
-    "peak_market_value": null
+    "peak_market_value": 30000000
   },
   {
     "player_id": 636695,
@@ -11977,7 +11977,7 @@
     "Position": "Midfield",
     "MarketValue": 30000000,
     "autocomplete_weight": 30000000,
-    "peak_market_value": null
+    "peak_market_value": 30000000
   },
   {
     "player_id": 336869,
@@ -12175,7 +12175,7 @@
     "Position": "Midfield",
     "MarketValue": 30000000,
     "autocomplete_weight": 30000000,
-    "peak_market_value": null
+    "peak_market_value": 30000000
   },
   {
     "player_id": 75442,
@@ -12220,7 +12220,7 @@
     "Position": "Attack",
     "MarketValue": 30000000,
     "autocomplete_weight": 30000000,
-    "peak_market_value": null
+    "peak_market_value": 31200000
   },
   {
     "player_id": 357885,
@@ -12566,7 +12566,7 @@
     "Position": "Defender",
     "MarketValue": 30000000,
     "autocomplete_weight": 30000000,
-    "peak_market_value": null
+    "peak_market_value": 30000000
   },
   {
     "player_id": 935231,
@@ -12953,7 +12953,7 @@
     "Position": "Defender",
     "MarketValue": 28000000,
     "autocomplete_weight": 28000000,
-    "peak_market_value": null
+    "peak_market_value": 23000000
   },
   {
     "player_id": 513245,
@@ -13325,7 +13325,7 @@
     "Position": "Defender",
     "MarketValue": 27000000,
     "autocomplete_weight": 27000000,
-    "peak_market_value": null
+    "peak_market_value": 27000000
   },
   {
     "player_id": 148153,
@@ -13469,7 +13469,7 @@
     "Position": "Attack",
     "MarketValue": 26000000,
     "autocomplete_weight": 26000000,
-    "peak_market_value": null
+    "peak_market_value": 26000000
   },
   {
     "player_id": 118689,
@@ -13721,7 +13721,7 @@
     "Position": "Attack",
     "MarketValue": 25000000,
     "autocomplete_weight": 25000000,
-    "peak_market_value": null
+    "peak_market_value": 35000000
   },
   {
     "player_id": 597659,
@@ -14270,7 +14270,7 @@
     "Position": "Midfield",
     "MarketValue": 25000000,
     "autocomplete_weight": 25000000,
-    "peak_market_value": null
+    "peak_market_value": 25000000
   },
   {
     "player_id": 1018938,
@@ -14279,7 +14279,7 @@
     "Position": "Defender",
     "MarketValue": 25000000,
     "autocomplete_weight": 25000000,
-    "peak_market_value": null
+    "peak_market_value": 25000000
   },
   {
     "player_id": 391004,
@@ -14306,7 +14306,7 @@
     "Position": "Defender",
     "MarketValue": 25000000,
     "autocomplete_weight": 25000000,
-    "peak_market_value": null
+    "peak_market_value": 25000000
   },
   {
     "player_id": 1011131,
@@ -14486,7 +14486,7 @@
     "Position": "Midfield",
     "MarketValue": 25000000,
     "autocomplete_weight": 25000000,
-    "peak_market_value": null
+    "peak_market_value": 25000000
   },
   {
     "player_id": 353948,
@@ -14558,7 +14558,7 @@
     "Position": "Attack",
     "MarketValue": 25000000,
     "autocomplete_weight": 25000000,
-    "peak_market_value": null
+    "peak_market_value": 40000000
   },
   {
     "player_id": 469781,
@@ -15534,7 +15534,7 @@
     "Position": "Midfield",
     "MarketValue": 23000000,
     "autocomplete_weight": 23000000,
-    "peak_market_value": null
+    "peak_market_value": 23000000
   },
   {
     "player_id": 161869,
@@ -16688,7 +16688,7 @@
     "Position": "Attack",
     "MarketValue": 20000000,
     "autocomplete_weight": 20000000,
-    "peak_market_value": null
+    "peak_market_value": 20000000
   },
   {
     "player_id": 357117,
@@ -16724,7 +16724,7 @@
     "Position": "Attack",
     "MarketValue": 20000000,
     "autocomplete_weight": 20000000,
-    "peak_market_value": null
+    "peak_market_value": 20000000
   },
   {
     "player_id": 519184,
@@ -17489,7 +17489,7 @@
     "Position": "Attack",
     "MarketValue": 20000000,
     "autocomplete_weight": 20000000,
-    "peak_market_value": null
+    "peak_market_value": 20000000
   },
   {
     "player_id": 591361,
@@ -17516,7 +17516,7 @@
     "Position": "Defender",
     "MarketValue": 20000000,
     "autocomplete_weight": 20000000,
-    "peak_market_value": null
+    "peak_market_value": 10000000
   },
   {
     "player_id": 981196,
@@ -18038,7 +18038,7 @@
     "Position": "Defender",
     "MarketValue": 20000000,
     "autocomplete_weight": 20000000,
-    "peak_market_value": null
+    "peak_market_value": 20000000
   },
   {
     "player_id": 192080,
@@ -18092,7 +18092,7 @@
     "Position": "Defender",
     "MarketValue": 20000000,
     "autocomplete_weight": 20000000,
-    "peak_market_value": null
+    "peak_market_value": 20000000
   },
   {
     "player_id": 344152,
@@ -18393,7 +18393,7 @@
     "Position": "Midfield",
     "MarketValue": 20000000,
     "autocomplete_weight": 20000000,
-    "peak_market_value": null
+    "peak_market_value": 20000000
   },
   {
     "player_id": 370846,
@@ -18882,7 +18882,7 @@
     "Position": "Midfield",
     "MarketValue": 18000000,
     "autocomplete_weight": 18000000,
-    "peak_market_value": null
+    "peak_market_value": 18000000
   },
   {
     "player_id": 5957,
@@ -18900,7 +18900,7 @@
     "Position": "Defender",
     "MarketValue": 18000000,
     "autocomplete_weight": 18000000,
-    "peak_market_value": null
+    "peak_market_value": 15000000
   },
   {
     "player_id": 89086,
@@ -19026,7 +19026,7 @@
     "Position": "Attack",
     "MarketValue": 18000000,
     "autocomplete_weight": 18000000,
-    "peak_market_value": null,
+    "peak_market_value": 23200000,
     "Aliases": [
       "Ben Doak"
     ]
@@ -19708,7 +19708,7 @@
     "Position": "Defender",
     "MarketValue": 18000000,
     "autocomplete_weight": 18000000,
-    "peak_market_value": null
+    "peak_market_value": 18000000
   },
   {
     "player_id": 1141560,
@@ -19717,7 +19717,7 @@
     "Position": "Attack",
     "MarketValue": 18000000,
     "autocomplete_weight": 18000000,
-    "peak_market_value": null
+    "peak_market_value": 30000000
   },
   {
     "player_id": 315110,
@@ -19834,7 +19834,7 @@
     "Position": "Defender",
     "MarketValue": 18000000,
     "autocomplete_weight": 18000000,
-    "peak_market_value": null
+    "peak_market_value": 15000000
   },
   {
     "player_id": 655012,
@@ -20041,7 +20041,7 @@
     "Position": "Midfield",
     "MarketValue": 18000000,
     "autocomplete_weight": 18000000,
-    "peak_market_value": null
+    "peak_market_value": 14500000
   },
   {
     "player_id": 497291,
@@ -20230,7 +20230,7 @@
     "Position": "Attack",
     "MarketValue": 18000000,
     "autocomplete_weight": 18000000,
-    "peak_market_value": null
+    "peak_market_value": 18000000
   },
   {
     "player_id": 344869,
@@ -20419,7 +20419,7 @@
     "Position": "Defender",
     "MarketValue": 18000000,
     "autocomplete_weight": 18000000,
-    "peak_market_value": null
+    "peak_market_value": 18000000
   },
   {
     "player_id": 207834,
@@ -21889,7 +21889,7 @@
     "Position": "Defender",
     "MarketValue": 16000000,
     "autocomplete_weight": 16000000,
-    "peak_market_value": null
+    "peak_market_value": 22000000
   },
   {
     "player_id": 1089144,
@@ -21898,7 +21898,7 @@
     "Position": "Attack",
     "MarketValue": 15600000,
     "autocomplete_weight": 15600000,
-    "peak_market_value": null,
+    "peak_market_value": 15600000,
     "Disambiguator": "Internacional"
   },
   {
@@ -21998,7 +21998,7 @@
     "Position": "Midfield",
     "MarketValue": 15000000,
     "autocomplete_weight": 15000000,
-    "peak_market_value": null
+    "peak_market_value": 15000000
   },
   {
     "player_id": 634131,
@@ -22403,7 +22403,7 @@
     "Position": "Defender",
     "MarketValue": 15000000,
     "autocomplete_weight": 15000000,
-    "peak_market_value": null
+    "peak_market_value": 15000000
   },
   {
     "player_id": 89701,
@@ -23062,7 +23062,7 @@
     "Position": "Defender",
     "MarketValue": 15000000,
     "autocomplete_weight": 15000000,
-    "peak_market_value": null
+    "peak_market_value": 15000000
   },
   {
     "player_id": 319160,
@@ -23422,7 +23422,7 @@
     "Position": "Midfield",
     "MarketValue": 15000000,
     "autocomplete_weight": 15000000,
-    "peak_market_value": null
+    "peak_market_value": 15000000
   },
   {
     "player_id": 355816,
@@ -23575,7 +23575,7 @@
     "Position": "Midfield",
     "MarketValue": 15000000,
     "autocomplete_weight": 15000000,
-    "peak_market_value": null
+    "peak_market_value": 15000000
   },
   {
     "player_id": 645173,
@@ -23965,7 +23965,7 @@
     "Position": "Midfield",
     "MarketValue": 15000000,
     "autocomplete_weight": 15000000,
-    "peak_market_value": null
+    "peak_market_value": 15000000
   },
   {
     "player_id": 241391,
@@ -23992,7 +23992,7 @@
     "Position": "Defender",
     "MarketValue": 15000000,
     "autocomplete_weight": 15000000,
-    "peak_market_value": null
+    "peak_market_value": 15000000
   },
   {
     "player_id": 707572,
@@ -24553,7 +24553,7 @@
     "Position": "Attack",
     "MarketValue": 15000000,
     "autocomplete_weight": 15000000,
-    "peak_market_value": null
+    "peak_market_value": 8600000
   },
   {
     "player_id": 405385,
@@ -24616,7 +24616,7 @@
     "Position": "Attack",
     "MarketValue": 15000000,
     "autocomplete_weight": 15000000,
-    "peak_market_value": null
+    "peak_market_value": 23000000
   },
   {
     "player_id": 37418,
@@ -25036,7 +25036,7 @@
     "Position": "Defender",
     "MarketValue": 14000000,
     "autocomplete_weight": 14000000,
-    "peak_market_value": null
+    "peak_market_value": 14000000
   },
   {
     "player_id": 346551,
@@ -25416,7 +25416,7 @@
     "Position": "Attack",
     "MarketValue": 14000000,
     "autocomplete_weight": 14000000,
-    "peak_market_value": null
+    "peak_market_value": 10000000
   },
   {
     "player_id": 742803,
@@ -25506,7 +25506,7 @@
     "Position": "Defender",
     "MarketValue": 14000000,
     "autocomplete_weight": 14000000,
-    "peak_market_value": null
+    "peak_market_value": 14000000
   },
   {
     "player_id": 367466,
@@ -26483,7 +26483,7 @@
     "Position": "Defender",
     "MarketValue": 12600000,
     "autocomplete_weight": 12600000,
-    "peak_market_value": null
+    "peak_market_value": 12600000
   },
   {
     "player_id": "custom:player:aleksandr-anyukov-russia-defender",
@@ -26537,7 +26537,7 @@
     "Position": "Midfield",
     "MarketValue": 12500000,
     "autocomplete_weight": 12500000,
-    "peak_market_value": null
+    "peak_market_value": 12500000
   },
   {
     "player_id": 34344,
@@ -26646,7 +26646,7 @@
     "Position": "Defender",
     "MarketValue": 12000000,
     "autocomplete_weight": 12000000,
-    "peak_market_value": null
+    "peak_market_value": 12000000
   },
   {
     "player_id": 1134251,
@@ -26682,7 +26682,7 @@
     "Position": "Attack",
     "MarketValue": 12000000,
     "autocomplete_weight": 12000000,
-    "peak_market_value": null,
+    "peak_market_value": 12000000,
     "Disambiguator": "Sassuolo"
   },
   {
@@ -28163,7 +28163,7 @@
     "Position": "Midfield",
     "MarketValue": 12000000,
     "autocomplete_weight": 12000000,
-    "peak_market_value": null
+    "peak_market_value": 12000000
   },
   {
     "player_id": 745461,
@@ -29414,7 +29414,7 @@
     "Position": "Attack",
     "MarketValue": 11100000,
     "autocomplete_weight": 11100000,
-    "peak_market_value": null
+    "peak_market_value": 11100000
   },
   {
     "player_id": 776798,
@@ -29432,7 +29432,7 @@
     "Position": "Defender",
     "MarketValue": 11000000,
     "autocomplete_weight": 11000000,
-    "peak_market_value": null
+    "peak_market_value": 11000000
   },
   {
     "player_id": 888493,
@@ -29477,7 +29477,7 @@
     "Position": "Attack",
     "MarketValue": 11000000,
     "autocomplete_weight": 11000000,
-    "peak_market_value": null
+    "peak_market_value": 11000000
   },
   {
     "player_id": 642758,
@@ -29486,7 +29486,7 @@
     "Position": "Midfield",
     "MarketValue": 11000000,
     "autocomplete_weight": 11000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 665048,
@@ -29999,7 +29999,7 @@
     "Position": "Defender",
     "MarketValue": 11000000,
     "autocomplete_weight": 11000000,
-    "peak_market_value": null
+    "peak_market_value": 11000000
   },
   {
     "player_id": 708454,
@@ -30396,7 +30396,7 @@
     "Position": "Midfield",
     "MarketValue": 10000000,
     "autocomplete_weight": 10000000,
-    "peak_market_value": null
+    "peak_market_value": 11940000
   },
   {
     "player_id": 157507,
@@ -30775,7 +30775,7 @@
     "Position": "Attack",
     "MarketValue": 10000000,
     "autocomplete_weight": 10000000,
-    "peak_market_value": null
+    "peak_market_value": 10000000
   },
   {
     "player_id": 233782,
@@ -31264,7 +31264,7 @@
     "Position": "Attack",
     "MarketValue": 10000000,
     "autocomplete_weight": 10000000,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 649033,
@@ -31309,7 +31309,7 @@
     "Position": "Midfield",
     "MarketValue": 10000000,
     "autocomplete_weight": 10000000,
-    "peak_market_value": null
+    "peak_market_value": 10000000
   },
   {
     "player_id": 459661,
@@ -32332,7 +32332,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 10000000,
     "autocomplete_weight": 10000000,
-    "peak_market_value": null
+    "peak_market_value": 10000000
   },
   {
     "player_id": 412660,
@@ -32368,7 +32368,7 @@
     "Position": "Attack",
     "MarketValue": 10000000,
     "autocomplete_weight": 10000000,
-    "peak_market_value": null
+    "peak_market_value": 10000000
   },
   {
     "player_id": 44521,
@@ -32557,7 +32557,7 @@
     "Position": "Attack",
     "MarketValue": 10000000,
     "autocomplete_weight": 10000000,
-    "peak_market_value": null
+    "peak_market_value": 20000000
   },
   {
     "player_id": 532938,
@@ -32883,7 +32883,7 @@
     "Position": "Midfield",
     "MarketValue": 10000000,
     "autocomplete_weight": 10000000,
-    "peak_market_value": null
+    "peak_market_value": 15000000
   },
   {
     "player_id": 436385,
@@ -33126,7 +33126,7 @@
     "Position": "Midfield",
     "MarketValue": 10000000,
     "autocomplete_weight": 10000000,
-    "peak_market_value": null
+    "peak_market_value": 11700000
   },
   {
     "player_id": 245078,
@@ -33144,7 +33144,7 @@
     "Position": "Defender",
     "MarketValue": 10000000,
     "autocomplete_weight": 10000000,
-    "peak_market_value": null
+    "peak_market_value": 10000000
   },
   {
     "player_id": 984964,
@@ -34508,7 +34508,7 @@
     "Position": "Midfield",
     "MarketValue": 10000000,
     "autocomplete_weight": 10000000,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 579565,
@@ -34607,7 +34607,7 @@
     "Position": "Midfield",
     "MarketValue": 9500000,
     "autocomplete_weight": 9500000,
-    "peak_market_value": null
+    "peak_market_value": 9500000
   },
   {
     "player_id": 6871,
@@ -34616,7 +34616,7 @@
     "Position": "Attack",
     "MarketValue": 9500000,
     "autocomplete_weight": 9500000,
-    "peak_market_value": null
+    "peak_market_value": 8700000
   },
   {
     "player_id": 45567,
@@ -34652,7 +34652,7 @@
     "Position": "Defender",
     "MarketValue": 9500000,
     "autocomplete_weight": 9500000,
-    "peak_market_value": null
+    "peak_market_value": 9500000
   },
   {
     "player_id": 53173,
@@ -34772,7 +34772,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null,
+    "peak_market_value": 9000000,
     "Aliases": [
       "Adrián",
       "Adrian"
@@ -34785,7 +34785,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 21333,
@@ -34794,7 +34794,7 @@
     "Position": "Attack",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 12000000
   },
   {
     "player_id": 9619,
@@ -34911,7 +34911,7 @@
     "Position": "Defender",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 140032,
@@ -35001,7 +35001,7 @@
     "Position": "Defender",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 412366,
@@ -35010,7 +35010,7 @@
     "Position": "Attack",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 10000000
   },
   {
     "player_id": 580193,
@@ -35073,7 +35073,7 @@
     "Position": "Attack",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 11500000
   },
   {
     "player_id": 695454,
@@ -35118,7 +35118,7 @@
     "Position": "Defender",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 95435,
@@ -35181,7 +35181,7 @@
     "Position": "Attack",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 208167,
@@ -35208,7 +35208,7 @@
     "Position": "Attack",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 9400000
   },
   {
     "player_id": 39198,
@@ -35235,7 +35235,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 370997,
@@ -35253,7 +35253,7 @@
     "Position": "Defender",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 249030,
@@ -35289,7 +35289,7 @@
     "Position": "Midfield",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 903666,
@@ -35298,7 +35298,7 @@
     "Position": "Attack",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 299,
@@ -35325,7 +35325,7 @@
     "Position": "Defender",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 10000000
   },
   {
     "player_id": 909758,
@@ -35352,7 +35352,7 @@
     "Position": "Midfield",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 12200000
   },
   {
     "player_id": 689017,
@@ -35406,7 +35406,7 @@
     "Position": "Defender",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 223029,
@@ -35505,7 +35505,7 @@
     "Position": "Defender",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 9560000
   },
   {
     "player_id": "custom:player:heiko-westermann-germany-defender",
@@ -35559,7 +35559,7 @@
     "Position": "Midfield",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 942497,
@@ -35568,7 +35568,7 @@
     "Position": "Defender",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 61832,
@@ -35577,7 +35577,7 @@
     "Position": "Midfield",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 11500000
   },
   {
     "player_id": 472249,
@@ -35685,7 +35685,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 453376,
@@ -35740,7 +35740,7 @@
     "Position": "Defender",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 58993,
@@ -35857,7 +35857,7 @@
     "Position": "Midfield",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 16000000
   },
   {
     "player_id": 1054839,
@@ -35866,7 +35866,7 @@
     "Position": "Attack",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 57480,
@@ -35884,7 +35884,7 @@
     "Position": "Defender",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null,
+    "peak_market_value": 9000000,
     "Disambiguator": "Lyon"
   },
   {
@@ -35903,7 +35903,7 @@
     "Position": "Defender",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 6427,
@@ -35993,7 +35993,7 @@
     "Position": "Defender",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 28140,
@@ -36011,7 +36011,7 @@
     "Position": "Attack",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 13000000
   },
   {
     "player_id": "custom:player:michael-olunga-kenya-attack",
@@ -36065,7 +36065,7 @@
     "Position": "Defender",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 371142,
@@ -36137,7 +36137,7 @@
     "Position": "Defender",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 63606,
@@ -36200,7 +36200,7 @@
     "Position": "Attack",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 5858,
@@ -36227,7 +36227,7 @@
     "Position": "Defender",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 107101,
@@ -36290,7 +36290,7 @@
     "Position": "Defender",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 6000000
   },
   {
     "player_id": 468304,
@@ -36344,7 +36344,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 576026,
@@ -36426,7 +36426,7 @@
     "Position": "Defender",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 659513,
@@ -36453,7 +36453,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": "custom:player:stefan-reinartz-germany-defender",
@@ -36714,7 +36714,7 @@
     "Position": "Defender",
     "MarketValue": 8900000,
     "autocomplete_weight": 8900000,
-    "peak_market_value": null
+    "peak_market_value": 8900000
   },
   {
     "player_id": 15117,
@@ -36832,7 +36832,7 @@
     "Position": "Defender",
     "MarketValue": 8500000,
     "autocomplete_weight": 8500000,
-    "peak_market_value": null
+    "peak_market_value": 14000000
   },
   {
     "player_id": 209992,
@@ -36859,7 +36859,7 @@
     "Position": "Attack",
     "MarketValue": 8500000,
     "autocomplete_weight": 8500000,
-    "peak_market_value": null
+    "peak_market_value": 7810000
   },
   {
     "player_id": 1090830,
@@ -36905,7 +36905,7 @@
     "Position": "Defender",
     "MarketValue": 8500000,
     "autocomplete_weight": 8500000,
-    "peak_market_value": null
+    "peak_market_value": 8500000
   },
   {
     "player_id": 158843,
@@ -37069,7 +37069,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 8500000,
     "autocomplete_weight": 8500000,
-    "peak_market_value": null
+    "peak_market_value": 8500000
   },
   {
     "player_id": 54890,
@@ -37078,7 +37078,7 @@
     "Position": "Attack",
     "MarketValue": 8500000,
     "autocomplete_weight": 8500000,
-    "peak_market_value": null
+    "peak_market_value": 8500000
   },
   {
     "player_id": 111347,
@@ -37177,7 +37177,7 @@
     "Position": "Midfield",
     "MarketValue": 8500000,
     "autocomplete_weight": 8500000,
-    "peak_market_value": null
+    "peak_market_value": 16250000
   },
   {
     "player_id": 21490,
@@ -37222,7 +37222,7 @@
     "Position": "Attack",
     "MarketValue": 8500000,
     "autocomplete_weight": 8500000,
-    "peak_market_value": null
+    "peak_market_value": 10000000
   },
   {
     "player_id": 61834,
@@ -37375,7 +37375,7 @@
     "Position": "Attack",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 10000000
   },
   {
     "player_id": 1061122,
@@ -37420,7 +37420,7 @@
     "Position": "Defender",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 336646,
@@ -37456,7 +37456,7 @@
     "Position": "Defender",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 9340000
   },
   {
     "player_id": 26153,
@@ -37501,7 +37501,7 @@
     "Position": "Midfield",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 7500000
   },
   {
     "player_id": 987770,
@@ -37681,7 +37681,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 241889,
@@ -37699,7 +37699,7 @@
     "Position": "Attack",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 977464,
@@ -37717,7 +37717,7 @@
     "Position": "Midfield",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 258039,
@@ -37771,7 +37771,7 @@
     "Position": "Defender",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 52348,
@@ -37789,7 +37789,7 @@
     "Position": "Attack",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 22628,
@@ -37825,7 +37825,7 @@
     "Position": "Defender",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 668549,
@@ -37879,7 +37879,7 @@
     "Position": "Attack",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 7800000
   },
   {
     "player_id": 474589,
@@ -37915,7 +37915,7 @@
     "Position": "Midfield",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 7750000
   },
   {
     "player_id": 392591,
@@ -37987,7 +37987,7 @@
     "Position": "Attack",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8500000
   },
   {
     "player_id": 387687,
@@ -37996,7 +37996,7 @@
     "Position": "Defender",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 14000000
   },
   {
     "player_id": 820241,
@@ -38041,7 +38041,7 @@
     "Position": "Defender",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 14000000
   },
   {
     "player_id": 73396,
@@ -38050,7 +38050,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 482836,
@@ -38086,7 +38086,7 @@
     "Position": "Defender",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 10500000
   },
   {
     "player_id": 19354,
@@ -38167,7 +38167,7 @@
     "Position": "Attack",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 6000000
   },
   {
     "player_id": 22943,
@@ -38176,7 +38176,7 @@
     "Position": "Midfield",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 6000000
   },
   {
     "player_id": 19694,
@@ -38194,7 +38194,7 @@
     "Position": "Midfield",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 7500000
   },
   {
     "player_id": 1236853,
@@ -38311,7 +38311,7 @@
     "Position": "Midfield",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 925862,
@@ -38437,7 +38437,7 @@
     "Position": "Attack",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": "custom:player:georges-kevin-n-koudou-cameroon-attack",
@@ -38555,7 +38555,7 @@
     "Position": "Midfield",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 290017,
@@ -38564,7 +38564,7 @@
     "Position": "Defender",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 19000000
   },
   {
     "player_id": "custom:player:havard-nordtveit-norway-defender",
@@ -38591,7 +38591,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 1119453,
@@ -38645,7 +38645,7 @@
     "Position": "Midfield",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 1038348,
@@ -38708,7 +38708,7 @@
     "Position": "Defender",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 568698,
@@ -38735,7 +38735,7 @@
     "Position": "Defender",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 57723,
@@ -38780,7 +38780,7 @@
     "Position": "Defender",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 11300000
   },
   {
     "player_id": 84992,
@@ -38798,7 +38798,7 @@
     "Position": "Attack",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 7500000
   },
   {
     "player_id": 61592,
@@ -38825,7 +38825,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 884072,
@@ -38906,7 +38906,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 145922,
@@ -39041,7 +39041,7 @@
     "Position": "Defender",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 514256,
@@ -39132,7 +39132,7 @@
     "Position": "Attack",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 6000000
   },
   {
     "player_id": 491553,
@@ -39159,7 +39159,7 @@
     "Position": "Defender",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 743589,
@@ -39366,7 +39366,7 @@
     "Position": "Attack",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 11500000
   },
   {
     "player_id": 457221,
@@ -39438,7 +39438,7 @@
     "Position": "Defender",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 379807,
@@ -39609,7 +39609,7 @@
     "Position": "Defender",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 111376,
@@ -39645,7 +39645,7 @@
     "Position": "Defender",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 594226,
@@ -39690,7 +39690,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 843595,
@@ -39807,7 +39807,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 1041861,
@@ -39870,7 +39870,7 @@
     "Position": "Defender",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null,
+    "peak_market_value": 8000000,
     "Aliases": [
       "Nat Phillips"
     ]
@@ -39945,7 +39945,7 @@
     "Position": "Attack",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 9140000
   },
   {
     "player_id": 175961,
@@ -39999,7 +39999,7 @@
     "Position": "Defender",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 9250000
   },
   {
     "player_id": 548650,
@@ -40026,7 +40026,7 @@
     "Position": "Defender",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 1099668,
@@ -40044,7 +40044,7 @@
     "Position": "Attack",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 756991,
@@ -40152,7 +40152,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 364133,
@@ -40161,7 +40161,7 @@
     "Position": "Attack",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 20900000
   },
   {
     "player_id": 1053208,
@@ -40170,7 +40170,7 @@
     "Position": "Attack",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 361504,
@@ -40179,7 +40179,7 @@
     "Position": "Attack",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 10000000
   },
   {
     "player_id": 662242,
@@ -40323,7 +40323,7 @@
     "Position": "Defender",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 843397,
@@ -40368,7 +40368,7 @@
     "Position": "Midfield",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 16300000
   },
   {
     "player_id": 398402,
@@ -40422,7 +40422,7 @@
     "Position": "Midfield",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 734761,
@@ -40791,7 +40791,7 @@
     "Position": "Attack",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 782476,
@@ -40909,7 +40909,7 @@
     "Position": "Defender",
     "MarketValue": 7500000,
     "autocomplete_weight": 7500000,
-    "peak_market_value": null,
+    "peak_market_value": 7500000,
     "Disambiguator": "Atlético-MG"
   },
   {
@@ -40937,7 +40937,7 @@
     "Position": "Attack",
     "MarketValue": 7500000,
     "autocomplete_weight": 7500000,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 84483,
@@ -40973,7 +40973,7 @@
     "Position": "Midfield",
     "MarketValue": 7500000,
     "autocomplete_weight": 7500000,
-    "peak_market_value": null
+    "peak_market_value": 7500000
   },
   {
     "player_id": 16893,
@@ -41126,7 +41126,7 @@
     "Position": "Defender",
     "MarketValue": 7500000,
     "autocomplete_weight": 7500000,
-    "peak_market_value": null
+    "peak_market_value": 7500000
   },
   {
     "player_id": 382478,
@@ -41135,7 +41135,7 @@
     "Position": "Defender",
     "MarketValue": 7500000,
     "autocomplete_weight": 7500000,
-    "peak_market_value": null
+    "peak_market_value": 7500000
   },
   {
     "player_id": 948272,
@@ -41180,7 +41180,7 @@
     "Position": "Attack",
     "MarketValue": 7500000,
     "autocomplete_weight": 7500000,
-    "peak_market_value": null
+    "peak_market_value": 12000000
   },
   {
     "player_id": 544149,
@@ -41234,7 +41234,7 @@
     "Position": "Midfield",
     "MarketValue": 7500000,
     "autocomplete_weight": 7500000,
-    "peak_market_value": null
+    "peak_market_value": 7500000
   },
   {
     "player_id": 77707,
@@ -41333,7 +41333,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 7500000,
     "autocomplete_weight": 7500000,
-    "peak_market_value": null
+    "peak_market_value": 7500000
   },
   {
     "player_id": 157160,
@@ -41432,7 +41432,7 @@
     "Position": "Midfield",
     "MarketValue": 7500000,
     "autocomplete_weight": 7500000,
-    "peak_market_value": null
+    "peak_market_value": 7500000
   },
   {
     "player_id": 1791,
@@ -41477,7 +41477,7 @@
     "Position": "Attack",
     "MarketValue": 7500000,
     "autocomplete_weight": 7500000,
-    "peak_market_value": null
+    "peak_market_value": 7800000
   },
   {
     "player_id": 810096,
@@ -41513,7 +41513,7 @@
     "Position": "Defender",
     "MarketValue": 7500000,
     "autocomplete_weight": 7500000,
-    "peak_market_value": null
+    "peak_market_value": 7500000
   },
   {
     "player_id": 61644,
@@ -41595,7 +41595,7 @@
     "Position": "Defender",
     "MarketValue": 7500000,
     "autocomplete_weight": 7500000,
-    "peak_market_value": null
+    "peak_market_value": 7500000
   },
   {
     "player_id": 57404,
@@ -41658,7 +41658,7 @@
     "Position": "Midfield",
     "MarketValue": 7500000,
     "autocomplete_weight": 7500000,
-    "peak_market_value": null
+    "peak_market_value": 7500000
   },
   {
     "player_id": 1186235,
@@ -41703,7 +41703,7 @@
     "Position": "Midfield",
     "MarketValue": 7500000,
     "autocomplete_weight": 7500000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 413843,
@@ -41748,7 +41748,7 @@
     "Position": "Defender",
     "MarketValue": 7500000,
     "autocomplete_weight": 7500000,
-    "peak_market_value": null
+    "peak_market_value": 7500000
   },
   {
     "player_id": 12729,
@@ -41883,7 +41883,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 7500000,
     "autocomplete_weight": 7500000,
-    "peak_market_value": null
+    "peak_market_value": 7500000
   },
   {
     "player_id": 483573,
@@ -41955,7 +41955,7 @@
     "Position": "Attack",
     "MarketValue": 7500000,
     "autocomplete_weight": 7500000,
-    "peak_market_value": null
+    "peak_market_value": 10000000
   },
   {
     "player_id": 39724,
@@ -42081,7 +42081,7 @@
     "Position": "Attack",
     "MarketValue": 7500000,
     "autocomplete_weight": 7500000,
-    "peak_market_value": null
+    "peak_market_value": 10100000
   },
   {
     "player_id": 591193,
@@ -42495,7 +42495,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 7500000,
     "autocomplete_weight": 7500000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 419061,
@@ -42738,7 +42738,7 @@
     "Position": "Defender",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 1385275,
@@ -42855,7 +42855,7 @@
     "Position": "Attack",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 293210,
@@ -42927,7 +42927,7 @@
     "Position": "Defender",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 7563,
@@ -43242,7 +43242,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 464598,
@@ -43332,7 +43332,7 @@
     "Position": "Attack",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 6500000
   },
   {
     "player_id": "custom:player:ciprian-marica-romania-attack",
@@ -43558,7 +43558,7 @@
     "Position": "Midfield",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 10600000
   },
   {
     "player_id": 295630,
@@ -43639,7 +43639,7 @@
     "Position": "Midfield",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 450417,
@@ -43828,7 +43828,7 @@
     "Position": "Defender",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7400000
   },
   {
     "player_id": 238809,
@@ -43891,7 +43891,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 385105,
@@ -44053,7 +44053,7 @@
     "Position": "Midfield",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7750000
   },
   {
     "player_id": 282076,
@@ -44071,7 +44071,7 @@
     "Position": "Defender",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 17244,
@@ -44242,7 +44242,7 @@
     "Position": "Defender",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7350000
   },
   {
     "player_id": 194460,
@@ -44296,7 +44296,7 @@
     "Position": "Defender",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 943795,
@@ -44314,7 +44314,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 410787,
@@ -44359,7 +44359,7 @@
     "Position": "Midfield",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 900938,
@@ -44422,7 +44422,7 @@
     "Position": "Midfield",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 37920,
@@ -44449,7 +44449,7 @@
     "Position": "Defender",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 589737,
@@ -44485,7 +44485,7 @@
     "Position": "Defender",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 10250000
   },
   {
     "player_id": 653348,
@@ -44521,7 +44521,7 @@
     "Position": "Defender",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 694186,
@@ -44548,7 +44548,7 @@
     "Position": "Midfield",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 1019744,
@@ -44602,7 +44602,7 @@
     "Position": "Midfield",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 507345,
@@ -44638,7 +44638,7 @@
     "Position": "Defender",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 125019,
@@ -44683,7 +44683,7 @@
     "Position": "Defender",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 91915,
@@ -44791,7 +44791,7 @@
     "Position": "Attack",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 288415,
@@ -44800,7 +44800,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 666551,
@@ -44827,7 +44827,7 @@
     "Position": "Defender",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 37399,
@@ -44872,7 +44872,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 67685,
@@ -44926,7 +44926,7 @@
     "Position": "Attack",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 6500000
   },
   {
     "player_id": 17179,
@@ -44971,7 +44971,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 388513,
@@ -45241,7 +45241,7 @@
     "Position": "Defender",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 39426,
@@ -45259,7 +45259,7 @@
     "Position": "Attack",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 549597,
@@ -45448,7 +45448,7 @@
     "Position": "Midfield",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 72857,
@@ -45502,7 +45502,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 864306,
@@ -45736,7 +45736,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 550580,
@@ -45916,7 +45916,7 @@
     "Position": "Attack",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 196829,
@@ -45943,7 +45943,7 @@
     "Position": "Defender",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 538998,
@@ -46186,7 +46186,7 @@
     "Position": "Midfield",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 807688,
@@ -46195,7 +46195,7 @@
     "Position": "Midfield",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 748445,
@@ -46267,7 +46267,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 14937,
@@ -46321,7 +46321,7 @@
     "Position": "Defender",
     "MarketValue": 6670000,
     "autocomplete_weight": 6670000,
-    "peak_market_value": null
+    "peak_market_value": 6670000
   },
   {
     "player_id": 12688,
@@ -46420,7 +46420,7 @@
     "Position": "Attack",
     "MarketValue": 6500000,
     "autocomplete_weight": 6500000,
-    "peak_market_value": null
+    "peak_market_value": 12000000
   },
   {
     "player_id": "custom:player:anthony-vanden-borre-belgium-defender",
@@ -46520,7 +46520,7 @@
     "Position": "Defender",
     "MarketValue": 6500000,
     "autocomplete_weight": 6500000,
-    "peak_market_value": null
+    "peak_market_value": 6500000
   },
   {
     "player_id": 284000,
@@ -46538,7 +46538,7 @@
     "Position": "Defender",
     "MarketValue": 6500000,
     "autocomplete_weight": 6500000,
-    "peak_market_value": null
+    "peak_market_value": 7850000
   },
   {
     "player_id": 51681,
@@ -46583,7 +46583,7 @@
     "Position": "Defender",
     "MarketValue": 6500000,
     "autocomplete_weight": 6500000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 45330,
@@ -46791,7 +46791,7 @@
     "Position": "Defender",
     "MarketValue": 6500000,
     "autocomplete_weight": 6500000,
-    "peak_market_value": null
+    "peak_market_value": 6500000
   },
   {
     "player_id": 657387,
@@ -46837,7 +46837,7 @@
     "Position": "Defender",
     "MarketValue": 6500000,
     "autocomplete_weight": 6500000,
-    "peak_market_value": null
+    "peak_market_value": 10000000
   },
   {
     "player_id": 613393,
@@ -46882,7 +46882,7 @@
     "Position": "Attack",
     "MarketValue": 6500000,
     "autocomplete_weight": 6500000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": "custom:player:hakan-balta-turkey-defender",
@@ -47017,7 +47017,7 @@
     "Position": "Attack",
     "MarketValue": 6500000,
     "autocomplete_weight": 6500000,
-    "peak_market_value": null
+    "peak_market_value": 6500000
   },
   {
     "player_id": 335147,
@@ -47152,7 +47152,7 @@
     "Position": "Attack",
     "MarketValue": 6500000,
     "autocomplete_weight": 6500000,
-    "peak_market_value": null
+    "peak_market_value": 9050000
   },
   {
     "player_id": 26865,
@@ -47764,7 +47764,7 @@
     "Position": "Attack",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": 6000000
   },
   {
     "player_id": 51536,
@@ -47791,7 +47791,7 @@
     "Position": "Attack",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": 8800000
   },
   {
     "player_id": 61505,
@@ -47827,7 +47827,7 @@
     "Position": "Midfield",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": 6000000
   },
   {
     "player_id": 662742,
@@ -47962,7 +47962,7 @@
     "Position": "Defender",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": 7750000
   },
   {
     "player_id": 329722,
@@ -47980,7 +47980,7 @@
     "Position": "Attack",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": 6750000
   },
   {
     "player_id": 719999,
@@ -48124,7 +48124,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": 6000000
   },
   {
     "player_id": 282694,
@@ -48178,7 +48178,7 @@
     "Position": "Midfield",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": 7500000
   },
   {
     "player_id": 715653,
@@ -48313,7 +48313,7 @@
     "Position": "Midfield",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": 6000000
   },
   {
     "player_id": 553422,
@@ -48557,7 +48557,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": 6000000
   },
   {
     "player_id": 381714,
@@ -49224,7 +49224,7 @@
     "Position": "Defender",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": 6000000
   },
   {
     "player_id": 13749,
@@ -49251,7 +49251,7 @@
     "Position": "Defender",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": 6000000
   },
   {
     "player_id": 748601,
@@ -49432,7 +49432,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": 6000000
   },
   {
     "player_id": 4811,
@@ -49693,7 +49693,7 @@
     "Position": "Defender",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": 6000000
   },
   {
     "player_id": 7358,
@@ -50053,7 +50053,7 @@
     "Position": "Attack",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": 6000000
   },
   {
     "player_id": 290032,
@@ -50071,7 +50071,7 @@
     "Position": "Midfield",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": 6000000
   },
   {
     "player_id": 211637,
@@ -50080,7 +50080,7 @@
     "Position": "Defender",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": 6000000
   },
   {
     "player_id": 76467,
@@ -50089,7 +50089,7 @@
     "Position": "Defender",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": 6000000
   },
   {
     "player_id": 454336,
@@ -50441,7 +50441,7 @@
     "Position": "Attack",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 75435,
@@ -50576,7 +50576,7 @@
     "Position": "Attack",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 583046,
@@ -50837,7 +50837,7 @@
     "Position": "Midfield",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": 11520000
   },
   {
     "player_id": 45596,
@@ -51243,7 +51243,7 @@
     "Position": "Attack",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": 12000000
   },
   {
     "player_id": 659806,
@@ -51252,7 +51252,7 @@
     "Position": "Midfield",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": 6000000
   },
   {
     "player_id": 263804,
@@ -51261,7 +51261,7 @@
     "Position": "Midfield",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": 6000000
   },
   {
     "player_id": 312239,
@@ -51469,7 +51469,7 @@
     "Position": "Defender",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": 6000000
   },
   {
     "player_id": 575367,
@@ -51937,7 +51937,7 @@
     "Position": "Defender",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": 6000000
   },
   {
     "player_id": 182923,
@@ -51955,7 +51955,7 @@
     "Position": "Attack",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": 11000000
   },
   {
     "player_id": 241501,
@@ -51973,7 +51973,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": 6000000
   },
   {
     "player_id": 137648,
@@ -52288,7 +52288,7 @@
     "Position": "Attack",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": 7500000
   },
   {
     "player_id": 553062,
@@ -52333,7 +52333,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": 6000000
   },
   {
     "player_id": 609255,
@@ -52876,7 +52876,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 5500000,
     "autocomplete_weight": 5500000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 469787,
@@ -53768,7 +53768,7 @@
     "Position": "Attack",
     "MarketValue": 5500000,
     "autocomplete_weight": 5500000,
-    "peak_market_value": null
+    "peak_market_value": 7500000
   },
   {
     "player_id": 832340,
@@ -53849,7 +53849,7 @@
     "Position": "Defender",
     "MarketValue": 5500000,
     "autocomplete_weight": 5500000,
-    "peak_market_value": null
+    "peak_market_value": 5500000
   },
   {
     "player_id": 4056,
@@ -53930,7 +53930,7 @@
     "Position": "Defender",
     "MarketValue": 5500000,
     "autocomplete_weight": 5500000,
-    "peak_market_value": null
+    "peak_market_value": 11000000
   },
   {
     "player_id": 3441,
@@ -54344,7 +54344,7 @@
     "Position": "Attack",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 5000000
   },
   {
     "player_id": 428786,
@@ -54435,7 +54435,7 @@
     "Position": "Midfield",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 5000000
   },
   {
     "player_id": 1073625,
@@ -54714,7 +54714,7 @@
     "Position": "Attack",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 8100000
   },
   {
     "player_id": 565232,
@@ -54777,7 +54777,7 @@
     "Position": "Defender",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 5000000
   },
   {
     "player_id": 948537,
@@ -54930,7 +54930,7 @@
     "Position": "Defender",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 8850000
   },
   {
     "player_id": "custom:player:ashkan-dejagah-iran-attack",
@@ -55137,7 +55137,7 @@
     "Position": "Defender",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 647235,
@@ -55281,7 +55281,7 @@
     "Position": "Defender",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 5000000
   },
   {
     "player_id": 487167,
@@ -55354,7 +55354,7 @@
     "Position": "Midfield",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 250490,
@@ -55579,7 +55579,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 5000000
   },
   {
     "player_id": 38434,
@@ -56003,7 +56003,7 @@
     "Position": "Attack",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 13000000
   },
   {
     "player_id": 204049,
@@ -56057,7 +56057,7 @@
     "Position": "Defender",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 52595,
@@ -56103,7 +56103,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 5000000
   },
   {
     "player_id": 57355,
@@ -56346,7 +56346,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 5000000
   },
   {
     "player_id": 627224,
@@ -56544,7 +56544,7 @@
     "Position": "Attack",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 10000000
   },
   {
     "player_id": 7874,
@@ -56904,7 +56904,7 @@
     "Position": "Attack",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 15000000
   },
   {
     "player_id": 322073,
@@ -56949,7 +56949,7 @@
     "Position": "Defender",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 5000000
   },
   {
     "player_id": 45832,
@@ -56994,7 +56994,7 @@
     "Position": "Midfield",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 5000000
   },
   {
     "player_id": 989621,
@@ -57102,7 +57102,7 @@
     "Position": "Defender",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 5000000
   },
   {
     "player_id": 53309,
@@ -57138,7 +57138,7 @@
     "Position": "Attack",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 6500000
   },
   {
     "player_id": 408563,
@@ -57264,7 +57264,7 @@
     "Position": "Defender",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 5000000
   },
   {
     "player_id": 262939,
@@ -57471,7 +57471,7 @@
     "Position": "Defender",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 5000000
   },
   {
     "player_id": 698415,
@@ -57489,7 +57489,7 @@
     "Position": "Attack",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 6500000
   },
   {
     "player_id": 207924,
@@ -57786,7 +57786,7 @@
     "Position": "Defender",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 5000000
   },
   {
     "player_id": 544586,
@@ -57930,7 +57930,7 @@
     "Position": "Attack",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 206947,
@@ -57993,7 +57993,7 @@
     "Position": "Defender",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 10500000
   },
   {
     "player_id": 344457,
@@ -58038,7 +58038,7 @@
     "Position": "Midfield",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 5000000
   },
   {
     "player_id": 418660,
@@ -58894,7 +58894,7 @@
     "Position": "Attack",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 12000000
   },
   {
     "player_id": 54774,
@@ -59272,7 +59272,7 @@
     "Position": "Defender",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 5000000
   },
   {
     "player_id": 973420,
@@ -59740,7 +59740,7 @@
     "Position": "Attack",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 5000000
   },
   {
     "player_id": 678655,
@@ -60073,7 +60073,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 5000000
   },
   {
     "player_id": 1355385,
@@ -60100,7 +60100,7 @@
     "Position": "Attack",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 8500000
   },
   {
     "player_id": 805484,
@@ -60280,7 +60280,7 @@
     "Position": "Defender",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 6800000
   },
   {
     "player_id": 268113,
@@ -60803,7 +60803,7 @@
     "Position": "Defender",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 5000000
   },
   {
     "player_id": "custom:player:timo-gebhart-germany-midfield",
@@ -61100,7 +61100,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": 5000000
   },
   {
     "player_id": 780630,
@@ -62532,7 +62532,7 @@
     "Position": "Attack",
     "MarketValue": 4500000,
     "autocomplete_weight": 4500000,
-    "peak_market_value": null
+    "peak_market_value": 18500000
   },
   {
     "player_id": 79294,
@@ -63747,7 +63747,7 @@
     "Position": "Midfield",
     "MarketValue": 4500000,
     "autocomplete_weight": 4500000,
-    "peak_market_value": null
+    "peak_market_value": 15000000
   },
   {
     "player_id": 539197,
@@ -63891,7 +63891,7 @@
     "Position": "Defender",
     "MarketValue": 4500000,
     "autocomplete_weight": 4500000,
-    "peak_market_value": null
+    "peak_market_value": 4500000
   },
   {
     "player_id": 19450,
@@ -64937,7 +64937,7 @@
     "Position": "Defender",
     "MarketValue": 4300000,
     "autocomplete_weight": 4300000,
-    "peak_market_value": null
+    "peak_market_value": 4300000
   },
   {
     "player_id": 63149,
@@ -65361,7 +65361,7 @@
     "Position": "Attack",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": 10600000
   },
   {
     "player_id": 46106,
@@ -66010,7 +66010,7 @@
     "Position": "Attack",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": 7130000
   },
   {
     "player_id": 810093,
@@ -66838,7 +66838,7 @@
     "Position": "Midfield",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 661094,
@@ -66928,7 +66928,7 @@
     "Position": "Defender",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": 4000000
   },
   {
     "player_id": 1328021,
@@ -67072,7 +67072,7 @@
     "Position": "Defender",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": 4000000
   },
   {
     "player_id": 420890,
@@ -67477,7 +67477,7 @@
     "Position": "Attack",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": 6000000
   },
   {
     "player_id": 787238,
@@ -67622,7 +67622,7 @@
     "Position": "Defender",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": 4000000
   },
   {
     "player_id": 163639,
@@ -68081,7 +68081,7 @@
     "Position": "Defender",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": 4000000
   },
   {
     "player_id": 258053,
@@ -68342,7 +68342,7 @@
     "Position": "Midfield",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": 4000000
   },
   {
     "player_id": 1238044,
@@ -68838,7 +68838,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": 4000000
   },
   {
     "player_id": 231586,
@@ -69018,7 +69018,7 @@
     "Position": "Midfield",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": 6000000
   },
   {
     "player_id": 40446,
@@ -69108,7 +69108,7 @@
     "Position": "Defender",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": 4000000
   },
   {
     "player_id": 625660,
@@ -69262,7 +69262,7 @@
     "Position": "Defender",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": 7500000
   },
   {
     "player_id": 550179,
@@ -69587,7 +69587,7 @@
     "Position": "Defender",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": 4000000
   },
   {
     "player_id": 67421,
@@ -69749,7 +69749,7 @@
     "Position": "Midfield",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": 4000000
   },
   {
     "player_id": 41935,
@@ -69965,7 +69965,7 @@
     "Position": "Attack",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": 4000000
   },
   {
     "player_id": 897509,
@@ -70679,7 +70679,7 @@
     "Position": "Defender",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": 4000000
   },
   {
     "player_id": 673513,
@@ -71319,7 +71319,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": 4000000
   },
   {
     "player_id": 45025,
@@ -71409,7 +71409,7 @@
     "Position": "Midfield",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": 4000000
   },
   {
     "player_id": 30585,
@@ -71850,7 +71850,7 @@
     "Position": "Attack",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": 10000000
   },
   {
     "player_id": 417242,
@@ -72021,7 +72021,7 @@
     "Position": "Midfield",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": 23000000
   },
   {
     "player_id": 353035,
@@ -72372,7 +72372,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": 4000000
   },
   {
     "player_id": 158764,
@@ -72435,7 +72435,7 @@
     "Position": "Defender",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": 4000000
   },
   {
     "player_id": 575610,
@@ -72507,7 +72507,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": 4000000
   },
   {
     "player_id": 822958,
@@ -73164,7 +73164,7 @@
     "Position": "Defender",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": 4000000
   },
   {
     "player_id": "custom:player:edgar-badia-spain-goalkeeper",
@@ -75660,7 +75660,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 3500000,
     "autocomplete_weight": 3500000,
-    "peak_market_value": null
+    "peak_market_value": 3500000
   },
   {
     "player_id": 712,
@@ -76211,7 +76211,7 @@
     "Position": "Attack",
     "MarketValue": 3500000,
     "autocomplete_weight": 3500000,
-    "peak_market_value": null
+    "peak_market_value": 3500000
   },
   {
     "player_id": 29387,
@@ -76976,7 +76976,7 @@
     "Position": "Defender",
     "MarketValue": 3500000,
     "autocomplete_weight": 3500000,
-    "peak_market_value": null
+    "peak_market_value": 3500000
   },
   {
     "player_id": 1118347,
@@ -77804,7 +77804,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 3500000,
     "autocomplete_weight": 3500000,
-    "peak_market_value": null
+    "peak_market_value": 3500000
   },
   {
     "player_id": 675946,
@@ -78587,7 +78587,7 @@
     "Position": "Defender",
     "MarketValue": 3500000,
     "autocomplete_weight": 3500000,
-    "peak_market_value": null
+    "peak_market_value": 3500000
   },
   {
     "player_id": 52903,
@@ -79119,7 +79119,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 3500000,
     "autocomplete_weight": 3500000,
-    "peak_market_value": null
+    "peak_market_value": 3500000
   },
   {
     "player_id": 30757,
@@ -80775,7 +80775,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 3250000,
     "autocomplete_weight": 3250000,
-    "peak_market_value": null
+    "peak_market_value": 3250000
   },
   {
     "player_id": 113504,
@@ -81396,7 +81396,7 @@
     "Position": "Defender",
     "MarketValue": 3000000,
     "autocomplete_weight": 3000000,
-    "peak_market_value": null
+    "peak_market_value": 3000000
   },
   {
     "player_id": 467639,
@@ -81414,7 +81414,7 @@
     "Position": "Midfield",
     "MarketValue": 3000000,
     "autocomplete_weight": 3000000,
-    "peak_market_value": null
+    "peak_market_value": 3000000
   },
   {
     "player_id": 230066,
@@ -82135,7 +82135,7 @@
     "Position": "Midfield",
     "MarketValue": 3000000,
     "autocomplete_weight": 3000000,
-    "peak_market_value": null
+    "peak_market_value": 3000000
   },
   {
     "player_id": 272631,
@@ -83550,7 +83550,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 3000000,
     "autocomplete_weight": 3000000,
-    "peak_market_value": null
+    "peak_market_value": 3000000
   },
   {
     "player_id": 39717,
@@ -83910,7 +83910,7 @@
     "Position": "Defender",
     "MarketValue": 3000000,
     "autocomplete_weight": 3000000,
-    "peak_market_value": null
+    "peak_market_value": 3000000
   },
   {
     "player_id": 59931,
@@ -84180,7 +84180,7 @@
     "Position": "Midfield",
     "MarketValue": 3000000,
     "autocomplete_weight": 3000000,
-    "peak_market_value": null
+    "peak_market_value": 3000000
   },
   {
     "player_id": 248763,
@@ -84423,7 +84423,7 @@
     "Position": "Defender",
     "MarketValue": 3000000,
     "autocomplete_weight": 3000000,
-    "peak_market_value": null
+    "peak_market_value": 3000000
   },
   {
     "player_id": 450173,
@@ -85494,7 +85494,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 3000000,
     "autocomplete_weight": 3000000,
-    "peak_market_value": null
+    "peak_market_value": 3000000
   },
   {
     "player_id": 1141364,
@@ -85692,7 +85692,7 @@
     "Position": "Defender",
     "MarketValue": 3000000,
     "autocomplete_weight": 3000000,
-    "peak_market_value": null
+    "peak_market_value": 3000000
   },
   {
     "player_id": 49804,
@@ -86881,7 +86881,7 @@
     "Position": "Defender",
     "MarketValue": 3000000,
     "autocomplete_weight": 3000000,
-    "peak_market_value": null
+    "peak_market_value": 3000000
   },
   {
     "player_id": 412372,
@@ -87304,7 +87304,7 @@
     "Position": "Attack",
     "MarketValue": 3000000,
     "autocomplete_weight": 3000000,
-    "peak_market_value": null
+    "peak_market_value": 3000000
   },
   {
     "player_id": 379163,
@@ -87439,7 +87439,7 @@
     "Position": "Defender",
     "MarketValue": 3000000,
     "autocomplete_weight": 3000000,
-    "peak_market_value": null
+    "peak_market_value": 3000000
   },
   {
     "player_id": 170929,
@@ -88043,7 +88043,7 @@
     "Position": "Attack",
     "MarketValue": 3000000,
     "autocomplete_weight": 3000000,
-    "peak_market_value": null
+    "peak_market_value": 3000000
   },
   {
     "player_id": 402112,
@@ -88877,7 +88877,7 @@
     "Position": "Midfield",
     "MarketValue": 3000000,
     "autocomplete_weight": 3000000,
-    "peak_market_value": null
+    "peak_market_value": 3000000
   },
   {
     "player_id": 423166,
@@ -91777,7 +91777,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 2800000,
     "autocomplete_weight": 2800000,
-    "peak_market_value": null,
+    "peak_market_value": 2800000,
     "Disambiguator": "Palmeiras"
   },
   {
@@ -93805,7 +93805,7 @@
     "Position": "Defender",
     "MarketValue": 2500000,
     "autocomplete_weight": 2500000,
-    "peak_market_value": null
+    "peak_market_value": 2500000
   },
   {
     "player_id": 833268,
@@ -95435,7 +95435,7 @@
     "Position": "Defender",
     "MarketValue": 2500000,
     "autocomplete_weight": 2500000,
-    "peak_market_value": null
+    "peak_market_value": 2500000
   },
   {
     "player_id": 12912,
@@ -96264,7 +96264,7 @@
     "Position": "Midfield",
     "MarketValue": 2500000,
     "autocomplete_weight": 2500000,
-    "peak_market_value": null
+    "peak_market_value": 11720000
   },
   {
     "player_id": 456492,
@@ -96714,7 +96714,7 @@
     "Position": "Defender",
     "MarketValue": 2500000,
     "autocomplete_weight": 2500000,
-    "peak_market_value": null
+    "peak_market_value": 2500000
   },
   {
     "player_id": 195051,
@@ -97500,7 +97500,7 @@
     "Position": "Defender",
     "MarketValue": 2500000,
     "autocomplete_weight": 2500000,
-    "peak_market_value": null
+    "peak_market_value": 2500000
   },
   {
     "player_id": 217751,
@@ -99177,7 +99177,7 @@
     "Position": "Midfield",
     "MarketValue": 2500000,
     "autocomplete_weight": 2500000,
-    "peak_market_value": null
+    "peak_market_value": 12250000
   },
   {
     "player_id": 288690,
@@ -99349,7 +99349,7 @@
     "Position": "Midfield",
     "MarketValue": 2500000,
     "autocomplete_weight": 2500000,
-    "peak_market_value": null
+    "peak_market_value": 2500000
   },
   {
     "player_id": 222565,
@@ -99809,7 +99809,7 @@
     "Position": "Midfield",
     "MarketValue": 2500000,
     "autocomplete_weight": 2500000,
-    "peak_market_value": null
+    "peak_market_value": 2500000
   },
   {
     "player_id": 123639,
@@ -100523,7 +100523,7 @@
     "Position": "Defender",
     "MarketValue": 2500000,
     "autocomplete_weight": 2500000,
-    "peak_market_value": null
+    "peak_market_value": 2500000
   },
   {
     "player_id": 52746,
@@ -101261,7 +101261,7 @@
     "Position": "Defender",
     "MarketValue": 2500000,
     "autocomplete_weight": 2500000,
-    "peak_market_value": null
+    "peak_market_value": 2500000
   },
   {
     "player_id": 157396,
@@ -107909,7 +107909,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 2000000,
     "autocomplete_weight": 2000000,
-    "peak_market_value": null
+    "peak_market_value": 2000000
   },
   {
     "player_id": 6824,
@@ -108341,7 +108341,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 2000000,
     "autocomplete_weight": 2000000,
-    "peak_market_value": null
+    "peak_market_value": 2000000
   },
   {
     "player_id": 456182,
@@ -109696,7 +109696,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 2000000,
     "autocomplete_weight": 2000000,
-    "peak_market_value": null
+    "peak_market_value": 2000000
   },
   {
     "player_id": 53757,
@@ -110556,7 +110556,7 @@
     "Position": "Defender",
     "MarketValue": 2000000,
     "autocomplete_weight": 2000000,
-    "peak_market_value": null
+    "peak_market_value": 11500000
   },
   {
     "player_id": 154147,
@@ -113712,7 +113712,7 @@
     "Position": "Defender",
     "MarketValue": 2000000,
     "autocomplete_weight": 2000000,
-    "peak_market_value": null
+    "peak_market_value": 2000000
   },
   {
     "player_id": 663118,
@@ -114729,7 +114729,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 2000000,
     "autocomplete_weight": 2000000,
-    "peak_market_value": null
+    "peak_market_value": 2000000
   },
   {
     "player_id": 562030,
@@ -115710,7 +115710,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 2000000,
     "autocomplete_weight": 2000000,
-    "peak_market_value": null
+    "peak_market_value": 2000000
   },
   {
     "player_id": 99499,
@@ -116926,7 +116926,7 @@
     "Position": "Defender",
     "MarketValue": 2000000,
     "autocomplete_weight": 2000000,
-    "peak_market_value": null
+    "peak_market_value": 2000000
   },
   {
     "player_id": 531007,
@@ -117457,7 +117457,7 @@
     "Position": "Defender",
     "MarketValue": 2000000,
     "autocomplete_weight": 2000000,
-    "peak_market_value": null
+    "peak_market_value": 2000000
   },
   {
     "player_id": 721788,
@@ -117494,7 +117494,7 @@
     "Position": "Defender",
     "MarketValue": 2000000,
     "autocomplete_weight": 2000000,
-    "peak_market_value": null
+    "peak_market_value": 2000000
   },
   {
     "player_id": 1324736,
@@ -117684,7 +117684,7 @@
     "Position": "Defender",
     "MarketValue": 2000000,
     "autocomplete_weight": 2000000,
-    "peak_market_value": null
+    "peak_market_value": 2000000
   },
   {
     "player_id": 94939,
@@ -119341,7 +119341,7 @@
     "Position": "Defender",
     "MarketValue": 1800000,
     "autocomplete_weight": 1800000,
-    "peak_market_value": null
+    "peak_market_value": 1800000
   },
   {
     "player_id": 261401,
@@ -121889,7 +121889,7 @@
     "Position": "Midfield",
     "MarketValue": 1800000,
     "autocomplete_weight": 1800000,
-    "peak_market_value": null
+    "peak_market_value": 14300000
   },
   {
     "player_id": 154578,
@@ -125715,7 +125715,7 @@
     "Position": "Midfield",
     "MarketValue": 1600000,
     "autocomplete_weight": 1600000,
-    "peak_market_value": null
+    "peak_market_value": 9800000
   },
   {
     "player_id": 42266,
@@ -126409,7 +126409,7 @@
     "Position": "Attack",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
-    "peak_market_value": null
+    "peak_market_value": 1500000
   },
   {
     "player_id": 949111,
@@ -132887,7 +132887,7 @@
     "Position": "Defender",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
-    "peak_market_value": null
+    "peak_market_value": 1500000
   },
   {
     "player_id": 658534,
@@ -133438,7 +133438,7 @@
     "Position": "Midfield",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
-    "peak_market_value": null
+    "peak_market_value": 6500000
   },
   {
     "player_id": 574670,
@@ -134987,7 +134987,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
-    "peak_market_value": null
+    "peak_market_value": 1500000
   },
   {
     "player_id": 43745,
@@ -136076,7 +136076,7 @@
     "Position": "Defender",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
-    "peak_market_value": null
+    "peak_market_value": 1500000
   },
   {
     "player_id": 523895,
@@ -138406,7 +138406,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
-    "peak_market_value": null
+    "peak_market_value": 1500000
   },
   {
     "player_id": 582074,
@@ -139832,7 +139832,7 @@
     "Position": "Attack",
     "MarketValue": 1400000,
     "autocomplete_weight": 1400000,
-    "peak_market_value": null
+    "peak_market_value": 20440000
   },
   {
     "player_id": 395239,
@@ -140588,7 +140588,7 @@
     "Position": "Defender",
     "MarketValue": 1400000,
     "autocomplete_weight": 1400000,
-    "peak_market_value": null
+    "peak_market_value": 28950000
   },
   {
     "player_id": 481171,
@@ -140993,7 +140993,7 @@
     "Position": "Defender",
     "MarketValue": 1400000,
     "autocomplete_weight": 1400000,
-    "peak_market_value": null
+    "peak_market_value": 9050000
   },
   {
     "player_id": 337775,
@@ -141353,7 +141353,7 @@
     "Position": "Midfield",
     "MarketValue": 1300000,
     "autocomplete_weight": 1300000,
-    "peak_market_value": null
+    "peak_market_value": 7800000
   },
   {
     "player_id": 727747,
@@ -146691,7 +146691,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 1200000,
     "autocomplete_weight": 1200000,
-    "peak_market_value": null
+    "peak_market_value": 1200000
   },
   {
     "player_id": 294502,
@@ -148905,7 +148905,7 @@
     "Position": "Defender",
     "MarketValue": 1200000,
     "autocomplete_weight": 1200000,
-    "peak_market_value": null
+    "peak_market_value": 7500000
   },
   {
     "player_id": 300308,
@@ -150409,7 +150409,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 1200000,
     "autocomplete_weight": 1200000,
-    "peak_market_value": null
+    "peak_market_value": 1200000
   },
   {
     "player_id": 110856,
@@ -152383,7 +152383,7 @@
     "Position": "Defender",
     "MarketValue": 1100000,
     "autocomplete_weight": 1100000,
-    "peak_market_value": null
+    "peak_market_value": 10500000
   },
   {
     "player_id": 163565,
@@ -153734,7 +153734,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 1000000,
     "autocomplete_weight": 1000000,
-    "peak_market_value": null
+    "peak_market_value": 1000000
   },
   {
     "player_id": 307939,
@@ -155120,7 +155120,7 @@
     "Position": "Midfield",
     "MarketValue": 1000000,
     "autocomplete_weight": 1000000,
-    "peak_market_value": null
+    "peak_market_value": 11800000
   },
   {
     "player_id": 221076,
@@ -165647,7 +165647,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 1000000,
     "autocomplete_weight": 1000000,
-    "peak_market_value": null
+    "peak_market_value": 1000000
   },
   {
     "player_id": 197043,
@@ -169088,7 +169088,7 @@
     "Position": "Midfield",
     "MarketValue": 1000000,
     "autocomplete_weight": 1000000,
-    "peak_market_value": null
+    "peak_market_value": 9500000
   },
   {
     "player_id": 45543,
@@ -170808,7 +170808,7 @@
     "Position": "Midfield",
     "MarketValue": 900000,
     "autocomplete_weight": 900000,
-    "peak_market_value": null
+    "peak_market_value": 900000
   },
   {
     "player_id": 160825,
@@ -173835,7 +173835,7 @@
     "Position": "Defender",
     "MarketValue": 900000,
     "autocomplete_weight": 900000,
-    "peak_market_value": null
+    "peak_market_value": 900000
   },
   {
     "player_id": 293324,
@@ -178883,7 +178883,7 @@
     "Position": "Defender",
     "MarketValue": 800000,
     "autocomplete_weight": 800000,
-    "peak_market_value": null
+    "peak_market_value": 10900000
   },
   {
     "player_id": 149412,
@@ -191076,7 +191076,7 @@
     "Position": "Midfield",
     "MarketValue": 750000,
     "autocomplete_weight": 750000,
-    "peak_market_value": null
+    "peak_market_value": 750000
   },
   {
     "player_id": 107544,
@@ -200168,7 +200168,7 @@
     "Position": "Defender",
     "MarketValue": 700000,
     "autocomplete_weight": 700000,
-    "peak_market_value": null
+    "peak_market_value": 700000
   },
   {
     "player_id": "custom:player:matteo-fedele-switzerland-midfield",
@@ -206183,7 +206183,7 @@
     "Position": "Defender",
     "MarketValue": 650000,
     "autocomplete_weight": 650000,
-    "peak_market_value": null
+    "peak_market_value": 9770000
   },
   {
     "player_id": 970673,
@@ -210257,7 +210257,7 @@
     "Position": "Midfield",
     "MarketValue": 600000,
     "autocomplete_weight": 600000,
-    "peak_market_value": null
+    "peak_market_value": 600000
   },
   {
     "player_id": 241486,
@@ -219098,7 +219098,7 @@
     "Position": "Midfield",
     "MarketValue": 550000,
     "autocomplete_weight": 550000,
-    "peak_market_value": null
+    "peak_market_value": 550000
   },
   {
     "player_id": 632266,
@@ -219368,7 +219368,7 @@
     "Position": "Defender",
     "MarketValue": 550000,
     "autocomplete_weight": 550000,
-    "peak_market_value": null
+    "peak_market_value": 9880000
   },
   {
     "player_id": 497132,
@@ -220522,7 +220522,7 @@
     "Position": "Attack",
     "MarketValue": 550000,
     "autocomplete_weight": 550000,
-    "peak_market_value": null
+    "peak_market_value": 17000000
   },
   {
     "player_id": 843876,
@@ -239206,7 +239206,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 450000,
     "autocomplete_weight": 450000,
-    "peak_market_value": null
+    "peak_market_value": 6700000
   },
   {
     "player_id": 210141,
@@ -249244,7 +249244,7 @@
     "Position": "Attack",
     "MarketValue": 400000,
     "autocomplete_weight": 400000,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 1145213,
@@ -249460,7 +249460,7 @@
     "Position": "Midfield",
     "MarketValue": 400000,
     "autocomplete_weight": 400000,
-    "peak_market_value": null
+    "peak_market_value": 9160000
   },
   {
     "player_id": 668259,
@@ -262443,7 +262443,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 350000,
     "autocomplete_weight": 350000,
-    "peak_market_value": null
+    "peak_market_value": 350000
   },
   {
     "player_id": 68560,
@@ -299430,7 +299430,7 @@
     "Position": "Attack",
     "MarketValue": 250000,
     "autocomplete_weight": 250000,
-    "peak_market_value": null
+    "peak_market_value": 20000000
   },
   {
     "player_id": 163200,
@@ -393416,7 +393416,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 7160000
   },
   {
     "player_id": 16701,
@@ -395064,7 +395064,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 15000000
   },
   {
     "player_id": "custom:player:albert-malaj-albania-defender",
@@ -397099,7 +397099,7 @@
     "Position": "Defender",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 13000000
   },
   {
     "player_id": 160168,
@@ -415320,7 +415320,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 883555,
@@ -418668,7 +418668,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 967889,
@@ -428604,7 +428604,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 11000000
   },
   {
     "player_id": 20077,
@@ -438821,7 +438821,7 @@
     "Position": "Defender",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 7700000
   },
   {
     "player_id": 964683,
@@ -445952,7 +445952,7 @@
     "Position": "Defender",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 9750000
   },
   {
     "player_id": 633623,
@@ -453260,7 +453260,7 @@
     "Position": "Defender",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 7250000
   },
   {
     "player_id": 328877,
@@ -470230,7 +470230,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 14420000
   },
   {
     "player_id": 1133143,
@@ -474866,7 +474866,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 15000000
   },
   {
     "player_id": 874009,
@@ -475667,7 +475667,7 @@
     "Position": "Defender",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 7950000
   },
   {
     "player_id": 1213053,
@@ -480689,7 +480689,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 23000000
   },
   {
     "player_id": 392856,
@@ -481463,7 +481463,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 6380000
   },
   {
     "player_id": 13558,
@@ -483776,7 +483776,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 11360000
   },
   {
     "player_id": 937551,
@@ -488504,7 +488504,7 @@
     "Position": "Defender",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 7400000
   },
   {
     "player_id": 163443,
@@ -491879,7 +491879,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 14000000
   },
   {
     "player_id": 71122,
@@ -501537,7 +501537,7 @@
     "Position": "Midfield",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 8200000
   },
   {
     "player_id": 233278,
@@ -503220,7 +503220,7 @@
     "Position": "Midfield",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 8750000
   },
   {
     "player_id": "custom:player:david-duque-united-states-midfield",
@@ -516738,7 +516738,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 17750000
   },
   {
     "player_id": 29196,
@@ -548917,7 +548917,7 @@
     "Position": "Midfield",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 8800000
   },
   {
     "player_id": 140672,
@@ -552004,7 +552004,7 @@
     "Position": "Midfield",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 6000000
   },
   {
     "player_id": 34915,
@@ -559242,7 +559242,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 55476,
@@ -579641,7 +579641,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 6400000
   },
   {
     "player_id": 385574,
@@ -580505,7 +580505,7 @@
     "Position": "Defender",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 9750000
   },
   {
     "player_id": 48317,
@@ -589001,7 +589001,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 15500000
   },
   {
     "player_id": 235156,
@@ -598633,7 +598633,7 @@
     "Position": "Midfield",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 6020000
   },
   {
     "player_id": 62981,
@@ -604611,7 +604611,7 @@
     "Position": "Defender",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 7100000
   },
   {
     "player_id": 1076706,
@@ -606321,7 +606321,7 @@
     "Position": "Defender",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 10750000
   },
   {
     "player_id": "custom:player:hani-boukeout-attack",
@@ -640633,7 +640633,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null,
+    "peak_market_value": 16000000,
     "Disambiguator": "Atletico Madrid"
   },
   {
@@ -643028,7 +643028,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 481427,
@@ -649427,7 +649427,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 9980000
   },
   {
     "player_id": 13450,
@@ -653738,7 +653738,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 345657,
@@ -657285,7 +657285,7 @@
     "Position": "Defender",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 9600000
   },
   {
     "player_id": 18278,
@@ -677730,7 +677730,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 8850000
   },
   {
     "player_id": 38501,
@@ -700320,7 +700320,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 172642,
@@ -718943,7 +718943,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 21300000
   },
   {
     "player_id": 1346174,
@@ -778522,7 +778522,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 6400000
   },
   {
     "player_id": 66497,
@@ -788233,7 +788233,7 @@
     "Position": "Defender",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 10950000
   },
   {
     "player_id": 363797,
@@ -789097,7 +789097,7 @@
     "Position": "Defender",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 9800000
   },
   {
     "player_id": 489726,
@@ -803782,7 +803782,7 @@
     "Position": "Midfield",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 8630000
   },
   {
     "player_id": 49538,
@@ -814144,7 +814144,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 7000000
   },
   {
     "player_id": 676480,
@@ -814828,7 +814828,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 16500000
   },
   {
     "player_id": 797837,
@@ -817960,7 +817960,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 17000000
   },
   {
     "player_id": 386506,
@@ -824161,7 +824161,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 7290000
   },
   {
     "player_id": 908234,
@@ -826115,7 +826115,7 @@
     "Position": "Defender",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 15490000
   },
   {
     "player_id": 124813,
@@ -840456,7 +840456,7 @@
     "Position": "Defender",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 168419,
@@ -858280,7 +858280,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 15000000
   },
   {
     "player_id": 54082,
@@ -864974,7 +864974,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 10000000
   },
   {
     "player_id": 703237,
@@ -867926,7 +867926,7 @@
     "Position": "Midfield",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 8000000
   },
   {
     "player_id": 287160,
@@ -872688,7 +872688,7 @@
     "Position": "Midfield",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 7430000
   },
   {
     "player_id": 82144,
@@ -874480,7 +874480,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 10000000
   },
   {
     "player_id": "custom:player:ryad-boudiaf-france-midfield",
@@ -876712,7 +876712,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 9100000
   },
   {
     "player_id": 37265,
@@ -893155,7 +893155,7 @@
     "Position": "Midfield",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 17900000
   },
   {
     "player_id": 1094402,
@@ -909385,7 +909385,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 7500000
   },
   {
     "player_id": 677855,
@@ -912040,7 +912040,7 @@
     "Position": "Midfield",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 7050000
   },
   {
     "player_id": 31655,
@@ -920500,7 +920500,7 @@
     "Position": "Midfield",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 9000000
   },
   {
     "player_id": 1030425,
@@ -936629,7 +936629,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 18000000
   },
   {
     "player_id": "custom:player:tore-keller-sweden-attack",
@@ -939788,7 +939788,7 @@
     "Position": "Defender",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 12200000
   },
   {
     "player_id": 1087589,
@@ -951398,7 +951398,7 @@
     "Position": "Defender",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 16000000
   },
   {
     "player_id": 14,
@@ -953955,7 +953955,7 @@
     "Position": "Midfield",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 10400000
   },
   {
     "player_id": "custom:player:wenzhou-guo-china-goalkeeper",
@@ -958771,7 +958771,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 6500000
   },
   {
     "player_id": 890082,
@@ -959896,7 +959896,7 @@
     "Position": "Defender",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 10830000
   },
   {
     "player_id": 616632,
@@ -964837,7 +964837,7 @@
     "Position": "Midfield",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 12440000
   },
   {
     "player_id": 924173,
@@ -966421,7 +966421,7 @@
     "Position": "Defender",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 17800000
   },
   {
     "player_id": 248850,
@@ -971686,7 +971686,7 @@
     "Position": "Midfield",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": 13500000
   },
   {
     "player_id": 15358,

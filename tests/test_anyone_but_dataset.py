@@ -973,6 +973,8 @@ class TestAnyoneButDataset(unittest.TestCase):
         """Real all_players.json and daily_anyone_but_games.csv have zero peak_market_value contradictions or unprofiled peak-MV slots."""
         import re
 
+        from scripts.dataset_source_loader import load_tracked_csv_peak_market_values
+
         root_dir = os.path.dirname(os.path.dirname(__file__))
         with open(os.path.join(root_dir, "all_players.json"), encoding="utf-8") as f:
             all_players = json.load(f)
@@ -985,6 +987,14 @@ class TestAnyoneButDataset(unittest.TestCase):
             str(prof.get("player_id", pid_s)): int(prof.get("peak_market_value") or 0)
             for pid_s, prof in profiles.items()
         }
+        tracked_csv_pmv_by_pid = load_tracked_csv_peak_market_values(root_dir=root_dir)
+
+        def _effective_verified_pmv(pid_s):
+            stats_val = stats_pmv_by_pid.get(pid_s, 0)
+            if stats_val > 0:
+                return stats_val
+            return tracked_csv_pmv_by_pid.get(pid_s, 0)
+
         ap_by_id = {}
         for p in all_players:
             self.assertIn("autocomplete_weight", p)
@@ -999,7 +1009,26 @@ class TestAnyoneButDataset(unittest.TestCase):
                     f"{p.get('Name')} ({pid_s}) peak_market_value {pmv} exceeds stats summary {stats_pmv_by_pid[pid_s]}",
                 )
 
-        # Historical pre-Transfermarkt legends keep fame autocomplete_weight with peak_market_value=None
+        # Backfilled tracked-CSV stars and transfer-fee legends carry exact verified floors
+        expected_floors = {
+            "1057316": 50_000_000,  # Franco Mastantuono
+            "668267": 40_000_000,  # Marcos Leonardo
+            "3410": 56_810_000,  # Hernán Crespo
+            "5821": 36_150_000,  # Filippo Inzaghi
+            "3143": 30_000_000,  # Juan Sebastián Verón
+            "1390649": 90_000_000,  # Yan Diomande
+            "custom:player:zinedine-zidane-france-midfield": 77_500_000,  # Zinedine Zidane
+        }
+        for pid_s, expected_val in expected_floors.items():
+            rec = ap_by_id.get(pid_s)
+            self.assertIsNotNone(rec, f"Expected {pid_s} in all_players.json")
+            self.assertEqual(
+                rec.get("peak_market_value"),
+                expected_val,
+                f"Expected {rec.get('Name')} ({pid_s}) peak_market_value == {expected_val}, got {rec.get('peak_market_value')}",
+            )
+
+        # Historical pre-Transfermarkt legends without verified tracked fees keep fame autocomplete_weight with peak_market_value=None
         pele = ap_by_id.get("custom:player:pele-brazil-attack")
         maradona = ap_by_id.get("custom:player:diego-maradona-argentina-attack")
         self.assertIsNotNone(pele)
@@ -1020,19 +1049,160 @@ class TestAnyoneButDataset(unittest.TestCase):
             thresh = int(m.group(2)) * 1_000_000
             ex_pid = str(r["excluded_player_id"])
             self.assertGreaterEqual(
-                stats_pmv_by_pid.get(ex_pid, 0),
+                _effective_verified_pmv(ex_pid),
                 thresh,
                 f"Day {r['game_day']} T{r['table_number']}: excluded {r['excluded_player']} ({ex_pid}) below €{thresh // 1_000_000}M",
             )
             for ans_name, ans_pid in zip(
                 json.loads(r["answers"]), json.loads(r["answer_player_ids"])
             ):
-                apmv = stats_pmv_by_pid.get(str(ans_pid), 0)
+                apmv = _effective_verified_pmv(str(ans_pid))
                 self.assertGreaterEqual(
                     apmv,
                     thresh,
                     f"Day {r['game_day']} T{r['table_number']}: answer {ans_name} ({ans_pid}) peak {apmv} below €{thresh // 1_000_000}M",
                 )
+
+    def test_tracked_csv_peak_market_value_loader_and_precedence(self):
+        """load_tracked_csv_peak_market_values extracts ID-keyed floors and respects stats_summary precedence."""
+        import tempfile
+
+        from build_anyone_but_datasets import PlayerIndex
+        from scripts.dataset_source_loader import load_tracked_csv_peak_market_values
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with open(
+                os.path.join(tmpdir, "daily_linem_up_games.csv"),
+                "w",
+                encoding="utf-8",
+                newline="",
+            ) as f:
+                w = csv.DictWriter(f, fieldnames=["home_lineup", "away_lineup"])
+                w.writeheader()
+                w.writerow(
+                    {
+                        "home_lineup": json.dumps(
+                            [
+                                {"player_id": 1057316, "market_value": 50_000_000},
+                                {
+                                    "player_id": "custom:player:pele-brazil-attack",
+                                    "market_value": 180_000_000,
+                                },
+                            ]
+                        ),
+                        "away_lineup": json.dumps(
+                            [{"player_id": 50143, "market_value": 95_000_000}]
+                        ),
+                    }
+                )
+            with open(
+                os.path.join(tmpdir, "daily_played_with_games.csv"),
+                "w",
+                encoding="utf-8",
+                newline="",
+            ) as f:
+                w = csv.DictWriter(f, fieldnames=["mystery_id", "mystery_peak_value"])
+                w.writeheader()
+                w.writerow({"mystery_id": "1004301", "mystery_peak_value": "55000000"})
+            with open(
+                os.path.join(tmpdir, "daily_destination_games.csv"),
+                "w",
+                encoding="utf-8",
+                newline="",
+            ) as f:
+                w = csv.DictWriter(
+                    f, fieldnames=["player_id", "market_value_in_eur", "transfer_fee"]
+                )
+                w.writeheader()
+                w.writerow(
+                    {
+                        "player_id": "668267",
+                        "market_value_in_eur": "25000000",
+                        "transfer_fee": "40000000",
+                    }
+                )
+            with open(
+                os.path.join(tmpdir, "daily_transfer_games.csv"),
+                "w",
+                encoding="utf-8",
+                newline="",
+            ) as f:
+                w = csv.DictWriter(f, fieldnames=["player_id", "transfer_fee"])
+                w.writeheader()
+                w.writerow(
+                    {
+                        "player_id": "custom:player:zinedine-zidane-france-midfield",
+                        "transfer_fee": "77500000.0",
+                    }
+                )
+            with open(
+                os.path.join(tmpdir, "daily_nationality_transfer_games.csv"),
+                "w",
+                encoding="utf-8",
+                newline="",
+            ) as f:
+                w = csv.DictWriter(f, fieldnames=["player_id", "transfer_fee"])
+                w.writeheader()
+                w.writerow({"player_id": "3410", "transfer_fee": "56810000"})
+
+            floors = load_tracked_csv_peak_market_values(root_dir=tmpdir)
+            self.assertEqual(floors.get("1057316"), 50_000_000)
+            self.assertEqual(floors.get("1004301"), 55_000_000)
+            self.assertEqual(floors.get("668267"), 40_000_000)
+            self.assertEqual(floors.get("3410"), 56_810_000)
+            self.assertEqual(
+                floors.get("custom:player:zinedine-zidane-france-midfield"), 77_500_000
+            )
+            # Custom IDs must NOT receive floors from lineup market_value columns
+            self.assertNotIn("custom:player:pele-brazil-attack", floors)
+
+            # PlayerIndex.get_player_peak_value must keep stats_mv strictly authoritative over higher CSV values
+            players = {
+                "Jonas": {
+                    "name": "Jonas",
+                    "player_id": 50143,
+                    "nationality": "Brazil",
+                    "market_value": 80_000_000,
+                    "peak_market_value": 15_000_000,
+                },
+                "Franco Mastantuono": {
+                    "name": "Franco Mastantuono",
+                    "player_id": 1057316,
+                    "nationality": "Argentina",
+                    "market_value": 50_000_000,
+                    "peak_market_value": None,
+                },
+                "Pelé": {
+                    "name": "Pelé",
+                    "player_id": "custom:player:pele-brazil-attack",
+                    "nationality": "Brazil",
+                    "market_value": 180_000_000,
+                    "peak_market_value": None,
+                },
+            }
+            by_id = {str(v["player_id"]): v for v in players.values()}
+            index = PlayerIndex(
+                players=players,
+                p_clubs={"Jonas": {"Benfica"}, "Franco Mastantuono": {"River Plate"}},
+                club_to_entities={"Benfica": {50143}, "River Plate": {1057316}},
+                entity_name={50143: "Jonas", 1057316: "Franco Mastantuono"},
+                entity_clubs={50143: {"Benfica"}, 1057316: {"River Plate"}},
+                player_goals={},
+                by_id=by_id,
+                stats_market_values={"50143": 15_000_000.0},
+                tracked_csv_market_values=floors,
+            )
+            # Stats summary (€15M) wins over higher CSV value (€95M)
+            self.assertEqual(index.get_player_peak_value("Jonas", player_id=50143), 15_000_000.0)
+            # Unprofiled player falls back to tracked CSV floor (€50M)
+            self.assertEqual(
+                index.get_player_peak_value("Franco Mastantuono", player_id=1057316), 50_000_000.0
+            )
+            # Pre-Transfermarkt legend without verified fee evaluates to 0.0
+            self.assertEqual(
+                index.get_player_peak_value("Pelé", player_id="custom:player:pele-brazil-attack"),
+                0.0,
+            )
 
 
 if __name__ == "__main__":
