@@ -21442,8 +21442,9 @@
         FootyAnnouncer.announce(announcement, 'polite');
         trackEvent('stats_calendar_day_select', {
           game_id: 'lobby',
+          surface: 'streak_calendar',
           date_key: nextDate,
-          day_state: dayState,
+          target_status: dayState,
           ...(daysAgo !== null ? { days_ago: daysAgo } : {}),
         });
       }
@@ -21543,7 +21544,8 @@
             game_id: 'lobby',
             from_game: 'lobby',
             to_game: toGame,
-            launch_kind: launchKind,
+            surface: 'calendar_day_detail',
+            method: launchKind,
             date_key: launchDate,
             useBeacon: true,
           });
@@ -21560,7 +21562,8 @@
           game_id: 'lobby',
           from_game: 'lobby',
           to_game: targetGame,
-          launch_kind: 'archive_browser',
+          surface: 'calendar_day_detail',
+          method: 'archive_browser',
           date_key: targetDate,
         });
         if (
