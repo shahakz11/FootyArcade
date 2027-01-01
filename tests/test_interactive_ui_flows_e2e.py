@@ -2317,6 +2317,151 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
 
         self.assert_no_page_errors(guard, "settings modal above cookie consent banner (mobile)")
 
+    def test_consent_banner_zero_initial_scroll_jump_and_focus_clearance(self):
+        """First-visit desktop routes stay at scrollY=0 with h1/breadcrumbs >= 64px; focusing overlapped gameplay inputs clears the consent banner."""
+        routes = [
+            "/games/played_with.html",
+            "/games/passport_fc.html",
+            "/es/games/played_with.html",
+            "/pt/games/passport_fc.html",
+            "/leagues/premier-league/played-with/",
+        ]
+        viewports = [
+            {"width": 1280, "height": 800},
+            {"width": 1280, "height": 720},
+            {"width": 1440, "height": 900},
+        ]
+
+        for route in routes:
+            for vp in viewports:
+                with self.subTest(route=route, viewport=f"{vp['width']}x{vp['height']}"):
+                    page, guard = self.open_isolated_page(viewport=vp)
+                    page.goto(self.url_for(route), wait_until="networkidle")
+                    consent_banner = page.locator("#fa-cookie-consent-banner")
+                    consent_banner.wait_for(state="visible", timeout=10000)
+
+                    # Wait for fa-banner-in animation to settle
+                    page.evaluate(
+                        """() => Promise.all(
+                            (document.getElementById('fa-cookie-consent-banner')?.getAnimations?.() || [])
+                                .map((a) => a.finished.catch(() => {}))
+                        )"""
+                    )
+
+                    metrics = page.evaluate(
+                        """() => {
+                            const h1 = document.querySelector('h1');
+                            const bc = document.querySelector('nav[aria-label*="Breadcrumb" i], nav[aria-label*="Migas" i], .fa-breadcrumb, [data-breadcrumb]');
+                            const h1Rect = h1 ? h1.getBoundingClientRect() : null;
+                            const bcRect = bc ? bc.getBoundingClientRect() : null;
+                            return {
+                                scrollY: window.scrollY,
+                                h1Top: h1Rect ? h1Rect.top : null,
+                                bcTop: bcRect && bcRect.height > 0 ? bcRect.top : null,
+                            };
+                        }"""
+                    )
+                    self.assertEqual(
+                        metrics["scrollY"],
+                        0,
+                        f"{route} at {vp['width']}x{vp['height']} jumped to scrollY={metrics['scrollY']} on first visit",
+                    )
+                    self.assertIsNotNone(metrics["h1Top"], f"{route} missing <h1>")
+                    self.assertGreaterEqual(
+                        metrics["h1Top"],
+                        64,
+                        f"{route} at {vp['width']}x{vp['height']} clipped <h1> behind 64px header (top={metrics['h1Top']})",
+                    )
+                    if metrics["bcTop"] is not None:
+                        self.assertGreaterEqual(
+                            metrics["bcTop"],
+                            64,
+                            f"{route} at {vp['width']}x{vp['height']} clipped breadcrumb behind 64px header (top={metrics['bcTop']})",
+                        )
+                    self.assert_no_page_errors(
+                        guard,
+                        f"consent initial scroll stability ({route} {vp['width']}x{vp['height']})",
+                    )
+
+        # Verify focusing #guess-input and #submit-btn clears an overlapping consent banner without pushing behind the 64px header
+        for target_id in ("guess-input", "submit-btn"):
+            with self.subTest(focus_target=target_id):
+                page, guard = self.open_isolated_page(viewport={"width": 1280, "height": 800})
+                page.goto(self.url_for("/games/played_with.html"), wait_until="networkidle")
+                consent_banner = page.locator("#fa-cookie-consent-banner")
+                consent_banner.wait_for(state="visible", timeout=10000)
+                page.evaluate(
+                    """() => Promise.all(
+                        (document.getElementById('fa-cookie-consent-banner')?.getAnimations?.() || [])
+                            .map((a) => a.finished.catch(() => {}))
+                    )"""
+                )
+
+                # Position viewport so target overlaps the consent banner before focus
+                pre = page.evaluate(
+                    """(id) => {
+                        const el = document.getElementById(id);
+                        const banner = document.getElementById('fa-cookie-consent-banner');
+                        const elRect = el.getBoundingClientRect();
+                        const bRect = banner.getBoundingClientRect();
+                        const desiredTop = bRect.top + 8;
+                        const delta = elRect.top - desiredTop;
+                        window.scrollBy({ top: delta, left: 0, behavior: 'instant' });
+                        const afterAlign = el.getBoundingClientRect();
+                        return {
+                            scrollY: window.scrollY,
+                            elTop: afterAlign.top,
+                            elBottom: afterAlign.bottom,
+                            bannerTop: banner.getBoundingClientRect().top,
+                        };
+                    }""",
+                    target_id,
+                )
+                self.assertGreater(
+                    pre["elBottom"],
+                    pre["bannerTop"],
+                    f"Precondition failed: #{target_id} should overlap banner before focus ({pre!r})",
+                )
+
+                page.evaluate(
+                    """(id) => {
+                        document.getElementById(id)?.focus({ preventScroll: true });
+                    }""",
+                    target_id,
+                )
+
+                post = page.evaluate(
+                    """(id) => {
+                        const el = document.getElementById(id);
+                        const banner = document.getElementById('fa-cookie-consent-banner');
+                        const r = el.getBoundingClientRect();
+                        const b = banner.getBoundingClientRect();
+                        return {
+                            scrollY: window.scrollY,
+                            elTop: r.top,
+                            elBottom: r.bottom,
+                            bannerTop: b.top,
+                        };
+                    }""",
+                    target_id,
+                )
+                self.assertGreater(
+                    post["scrollY"],
+                    pre["scrollY"],
+                    f"Focusing overlapped #{target_id} must scroll viewport to clear consent banner ({pre!r} -> {post!r})",
+                )
+                self.assertLessEqual(
+                    post["elBottom"],
+                    post["bannerTop"],
+                    f"Focused #{target_id} bottom ({post['elBottom']}) must clear consent banner top ({post['bannerTop']})",
+                )
+                self.assertGreaterEqual(
+                    post["elTop"],
+                    64,
+                    f"Focused #{target_id} top ({post['elTop']}) must stay below 64px fixed header",
+                )
+                self.assert_no_page_errors(guard, f"consent focus clearance (#{target_id})")
+
     def test_web_push_toggle_subscribe_and_unsubscribe_en_and_es(self):
         """Settings #fa-toggle-push-reminders subscribes and unsubscribes via PushManager and posts expected JSON payloads."""
         test_endpoint = "https://fcm.googleapis.com/fcm/send/e2e-test-sub-001"
