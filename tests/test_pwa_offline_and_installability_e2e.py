@@ -2174,6 +2174,180 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
         finally:
             context.close()
 
+    def test_offline_multi_char_seed_fallback_exact_match_and_version_skew(self) -> None:
+        """Offline 2+ char queries fall back to cached _seed.json on shard HTTP 503, exact-match Enter resolves offline via resolveMatch, and ?v= query skew resolves canonical _seed.json."""
+        from playwright.sync_api import expect
+
+        context = self._new_context()
+        try:
+            page, guard = self._open_page(
+                context,
+                allowed_http_errors=[(503, "/games/catalog/players/")],
+                allowed_console_errors=[re.compile(r"status of 503\b")],
+            )
+            self._wait_for_sw_controller(page, path="/index.html")
+
+            # Opt in to the manual Offline Daily Pack and wait until it is ready
+            page.wait_for_function(
+                """() => {
+                    const pill = document.getElementById('fa-hub-offline-pill');
+                    return Boolean(pill && pill.getAttribute('data-offline-state') === 'save');
+                }""",
+                timeout=10000,
+            )
+            page.locator("#fa-hub-offline-pill").click()
+            page.wait_for_function(
+                """() => {
+                    const pill = document.getElementById('fa-hub-offline-pill');
+                    return Boolean(pill && pill.getAttribute('data-offline-state') === 'ready');
+                }""",
+                timeout=15000,
+            )
+
+            # Go offline and navigate to an unvisited daily game route
+            catalog_responses: list[tuple[int, str]] = []
+            page.on(
+                "response",
+                lambda res: (
+                    catalog_responses.append((res.status, res.url))
+                    if "/games/catalog/players/" in res.url
+                    else None
+                ),
+            )
+            context.set_offline(True)
+            page.wait_for_function("() => navigator.onLine === false", timeout=5000)
+            page.goto(f"{self.base_url}/games/top_transfers.html", wait_until="load")
+            page.wait_for_function(
+                "() => Boolean(document.getElementById('guess-input')) && !document.getElementById('offline-heading') && parseInt(document.getElementById('lives-counter')?.textContent || '0', 10) > 0",
+                timeout=10000,
+            )
+
+            # 1. Multi-character query triggers uncached shard 503 -> _seed.json 200 fallback + partial banner
+            guess_input = page.locator("#guess-input")
+            expect(guess_input).to_be_visible(timeout=5000)
+            guess_input.click()
+            guess_input.fill("Mes")
+
+            autocomplete_list = page.locator("#autocomplete-list")
+            expect(autocomplete_list).to_be_visible(timeout=5000)
+            expect(
+                autocomplete_list.locator(".fa-dropdown-row", has_text="Lionel Messi").first
+            ).to_be_visible(timeout=5000)
+
+            partial_banner = autocomplete_list.locator(
+                '.fa-dropdown-error-footer[data-fa-dropdown-error="partial"]'
+            )
+            expect(partial_banner).to_be_visible(timeout=5000)
+            expect(partial_banner.locator(".fa-dropdown-retry-btn")).to_be_visible(timeout=5000)
+
+            self.assertTrue(
+                any(
+                    status == 503 and "/games/catalog/players/mes.json?v=" in url
+                    for status, url in catalog_responses
+                ),
+                f"Expected HTTP 503 for uncached /games/catalog/players/mes.json?v=..., got: {catalog_responses!r}",
+            )
+            self.assertTrue(
+                any(
+                    status == 200 and "/games/catalog/players/_seed.json?v=" in url
+                    for status, url in catalog_responses
+                ),
+                f"Expected HTTP 200 for cached /games/catalog/players/_seed.json?v=..., got: {catalog_responses!r}",
+            )
+
+            # 2. Clear input, type an exact cached player name without clicking a dropdown item, and press Enter -> resolveMatch
+            before_state = page.evaluate(
+                """() => ({
+                    livesBefore: parseInt(document.getElementById('lives-counter')?.textContent || '0', 10),
+                    wrongCountBefore: document.querySelectorAll('#wrong-guesses-container > *').length,
+                    scoreBefore: parseInt(document.getElementById('score-counter')?.textContent || '0', 10),
+                })"""
+            )
+            guess_input.fill("")
+            expect(autocomplete_list).to_be_hidden(timeout=5000)
+
+            guess_input.fill("Paolo Maldini")
+            guess_input.press("Enter")
+
+            page.wait_for_function(
+                """({ livesBefore, wrongCountBefore, scoreBefore }) => {
+                    const modal = document.getElementById('result-modal');
+                    const modalVisible = Boolean(modal && !modal.classList.contains('hidden'));
+                    const livesAfter = parseInt(document.getElementById('lives-counter')?.textContent || '0', 10);
+                    const wrongAfter = document.querySelectorAll('#wrong-guesses-container > *').length;
+                    const scoreAfter = parseInt(document.getElementById('score-counter')?.textContent || '0', 10);
+                    const inputEmpty = (document.getElementById('guess-input')?.value || '') === '';
+                    return inputEmpty && (
+                        modalVisible
+                        || livesAfter < livesBefore
+                        || wrongAfter > wrongCountBefore
+                        || scoreAfter > scoreBefore
+                    );
+                }""",
+                arg=before_state,
+                timeout=10000,
+            )
+            after_state = page.evaluate(
+                """() => {
+                    const modal = document.getElementById('result-modal');
+                    return {
+                        modalVisible: Boolean(modal && !modal.classList.contains('hidden')),
+                        livesAfter: parseInt(document.getElementById('lives-counter')?.textContent || '0', 10),
+                        wrongCountAfter: document.querySelectorAll('#wrong-guesses-container > *').length,
+                        scoreAfter: parseInt(document.getElementById('score-counter')?.textContent || '0', 10),
+                        inputValue: document.getElementById('guess-input')?.value || '',
+                    };
+                }"""
+            )
+            self.assertEqual(
+                after_state["inputValue"],
+                "",
+                f"Expected #guess-input to clear after offline exact-match Enter submission: {after_state!r}",
+            )
+            self.assertTrue(
+                after_state["modalVisible"]
+                or after_state["livesAfter"] < before_state["livesBefore"]
+                or after_state["wrongCountAfter"] > before_state["wrongCountBefore"]
+                or after_state["scoreAfter"] > before_state["scoreBefore"],
+                f"Expected game state update after offline exact-match Enter submission: before={before_state!r}, after={after_state!r}",
+            )
+
+            # 3. Verify canonical _seed.json SW lookup under ?v= query skew while still offline
+            skew_result = page.evaluate(
+                """async () => {
+                    const resp = await fetch('/games/catalog/players/_seed.json?v=skew-test');
+                    const data = await resp.json();
+                    return {
+                        status: resp.status,
+                        isArray: Array.isArray(data),
+                        length: Array.isArray(data) ? data.length : 0,
+                        hasMessi: Array.isArray(data) && data.some((entry) => {
+                            const name = Array.isArray(entry) ? entry[0] : (entry && (entry.Name || entry.name));
+                            return name === 'Lionel Messi';
+                        }),
+                    };
+                }"""
+            )
+            self.assertEqual(
+                skew_result["status"],
+                200,
+                f"Expected HTTP 200 for canonical _seed.json lookup under ?v=skew-test, got: {skew_result!r}",
+            )
+            self.assertTrue(
+                skew_result["isArray"] and skew_result["length"] > 0,
+                f"Expected non-empty JSON array from canonical _seed.json cache, got: {skew_result!r}",
+            )
+            self.assertTrue(
+                skew_result["hasMessi"],
+                f"Expected Lionel Messi in canonical _seed.json payload, got: {skew_result!r}",
+            )
+
+            guard.assert_no_errors(
+                "offline multi-character seed fallback, exact-match Enter submission, and canonical ?v= skew lookup"
+            )
+        finally:
+            context.close()
+
 
 if __name__ == "__main__":
     unittest.main()
