@@ -174,13 +174,17 @@ function testBuildPlayerProfileUrl() {
   );
   assert.strictEqual(
     ptCtx.FootyUI.buildPlayerProfileUrl(418560),
-    'https://www.transfermarkt.com/profil/spieler/418560'
+    'https://www.transfermarkt.com.br/profil/spieler/418560'
   );
 
   // Explicit locale override
   assert.strictEqual(
     enCtx.FootyUI.buildPlayerProfileUrl(418560, { locale: 'es' }),
     'https://www.transfermarkt.es/profil/spieler/418560'
+  );
+  assert.strictEqual(
+    enCtx.FootyUI.buildPlayerProfileUrl(418560, { locale: 'pt' }),
+    'https://www.transfermarkt.com.br/profil/spieler/418560'
   );
   assert.strictEqual(
     esCtx.FootyUI.buildPlayerProfileUrl(418560, { locale: 'en' }),
@@ -249,6 +253,10 @@ function testRenderPlayerProfileLink() {
 
   // PT valid link
   const ptHtml = ptCtx.FootyUI.renderPlayerProfileLink('Erling Haaland', 418560);
+  assert(
+    ptHtml.includes('href="https://www.transfermarkt.com.br/profil/spieler/418560"'),
+    `PT link must point to transfermarkt.com.br, got: ${ptHtml}`
+  );
   assert(
     ptHtml.includes('aria-label="Ver perfil de Erling Haaland no Transfermarkt"'),
     `Unexpected PT aria-label: ${ptHtml}`
@@ -345,8 +353,105 @@ function testDropdownNeverRendersProfileLinks() {
   );
 }
 
+function testModalPtFallbackProfileLink() {
+  const { sandbox, registerEl } = createRuntimeContext('pt');
+  delete sandbox.FootyUI.buildPlayerProfileUrl;
+  delete sandbox.FootyUI.renderPlayerProfileLink;
+  registerEl('result-modal');
+  registerEl('modal-title');
+  registerEl('modal-msg');
+  registerEl('modal-score');
+  registerEl('modal-streak');
+  registerEl('modal-best');
+  const extraEl = registerEl('modal-mystery-player');
+
+  const modal = new sandbox.FootyUI.FootyModal({
+    modalId: 'result-modal',
+    extraInfoId: 'modal-mystery-player',
+  });
+
+  modal.show({
+    gameId: 'played_with',
+    won: true,
+    score: 5,
+    maxScore: 5,
+    streak: 1,
+    title: 'MAGNIFICENT!',
+    message: 'Solved!',
+    extraText: 'Vinicius Junior',
+    extraPlayerId: 371998,
+    isRestore: true,
+  });
+
+  assert(
+    extraEl.innerHTML.includes('href="https://www.transfermarkt.com.br/profil/spieler/371998"'),
+    `PT modal fallback must point to transfermarkt.com.br, got: ${extraEl.innerHTML}`
+  );
+  assert(
+    extraEl.innerHTML.includes('aria-label="Ver perfil de Vinicius Junior no Transfermarkt"'),
+    `PT modal fallback must include Portuguese aria-label, got: ${extraEl.innerHTML}`
+  );
+}
+
+function testTop10EngineUsesSharedStrokedIcon() {
+  const top10Src = fs.readFileSync(path.join(ROOT, 'games', 'footy-top10-engine.js'), 'utf8');
+  assert(
+    !top10Src.includes('0 -960 960 960'),
+    'footy-top10-engine.js must not embed legacy 13px filled Material SVG viewBox'
+  );
+  assert(
+    top10Src.includes('FootyUI.renderPlayerProfileLink'),
+    'footy-top10-engine.js must delegate player link rendering to FootyUI.renderPlayerProfileLink'
+  );
+
+  // Exercise revealed row rendering via FootyTop10Engine in PT-BR
+  const { sandbox, registerEl } = createRuntimeContext('pt');
+  vm.runInContext(top10Src, sandbox);
+  const tableBody = registerEl('table-body', 'tbody');
+  registerEl('score-counter', 'span');
+  registerEl('lives-counter', 'span');
+  registerEl('guess-input', 'input');
+  registerEl('autocomplete-list', 'div');
+  registerEl('give-up-btn', 'button');
+
+  const revealedNameEl = {
+    tagName: 'SPAN',
+    className: 'player-name hidden',
+    textContent: '',
+    innerHTML: '',
+    classList: { add() {}, remove() {}, contains: () => false },
+    appendChild() {},
+  };
+  const fakeRow = {
+    id: 'row-0',
+    classList: { add() {}, remove() {} },
+    querySelector: (sel) => (sel === '.player-name' ? revealedNameEl : null),
+  };
+  sandbox.document.getElementById = (id) => {
+    if (id === 'row-0') return fakeRow;
+    return null;
+  };
+  tableBody.appendChild = () => {};
+
+  const html = sandbox.FootyUI.renderPlayerProfileLink('Malcom', 323704);
+  assert(
+    html.includes('viewBox="0 0 24 24"') &&
+      html.includes('width="12"') &&
+      html.includes('height="12"') &&
+      html.includes('fill="none"') &&
+      html.includes('stroke="currentColor"'),
+    `Expected shared 12px stroked SVG icon, got: ${html}`
+  );
+  assert(
+    html.includes('href="https://www.transfermarkt.com.br/profil/spieler/323704"'),
+    `Expected PT-BR Transfermarkt URL, got: ${html}`
+  );
+}
+
 testBuildPlayerProfileUrl();
 testRenderPlayerProfileLink();
 testModalExtraPlayerIdLink();
+testModalPtFallbackProfileLink();
+testTop10EngineUsesSharedStrokedIcon();
 testDropdownNeverRendersProfileLinks();
 console.log('✓ test_player_profile_links.js passed');
