@@ -1041,13 +1041,59 @@ async function runTests() {
     assert.ok(progressEl.innerHTML.includes('Push · 09:00'));
   });
 
-  await test('Fails closed when VAPID key is unconfigured or dummy codelab key, promoting calendar controls', async () => {
+  await test('Remote VAPID fallback keeps push toggle visible when key is empty, while invalid/dummy keys fail closed', async () => {
     const remSrc = fs
       .readFileSync(path.join(REPO_ROOT, 'src', 'footy-ui', 'js', 'reminders.js'), 'utf8')
       .replace(/^import[\s\S]*?from\s+['"][^'"]+['"];\s*$/gm, '')
       .replace(/\bexport\s+(?=(?:function|const|let|var|class|async\s+function)\b)/g, '');
 
-    for (const badKey of ['', DUMMY_CODELAB_VAPID_KEY, 'not-a-valid-key']) {
+    // 1. Empty local VAPID key: getPushSupportState() returns unconfigured without allowRemoteVapidKey,
+    //    but Settings passes { allowRemoteVapidKey: true } so #fa-toggle-push-reminders stays visible
+    //    and resolves vapidPublicKey from GET /api/push/config on user click.
+    {
+      const hEmpty = createClientHarness('/index.html', {
+        vapidPublicKey: '',
+        fetchImpl: async (url) => {
+          const u = String(url);
+          if (u.endsWith('/api/push/config')) {
+            return {
+              ok: true,
+              status: 200,
+              json: async () => ({ vapidPublicKey: VALID_TEST_VAPID_PUBLIC_KEY }),
+            };
+          }
+          if (u.endsWith('/api/push/subscribe')) {
+            return { ok: true, status: 200, json: async () => ({ ok: true }) };
+          }
+          return { ok: true, status: 200, json: async () => ({}) };
+        },
+      });
+      hEmpty.FootyUI.openSettingsModal(null, { focusSection: 'reminders' });
+      const toggle = hEmpty.document.getElementById('fa-toggle-push-reminders');
+      assert.ok(
+        toggle,
+        'Settings must keep #fa-toggle-push-reminders visible when PUSH_VAPID_PUBLIC_KEY is empty (remote fallback)'
+      );
+      assert.strictEqual(
+        hEmpty.fetchCalls.filter((c) => String(c.url).includes('/api/push/')).length,
+        0,
+        'Must not call /api/push/config on modal open before explicit user click'
+      );
+      toggle.click();
+      await new Promise((r) => setTimeout(r, 25));
+      assert.ok(
+        hEmpty.fetchCalls.some((c) => String(c.url).includes('/api/push/config')),
+        'Activating push toggle with empty local key must fetch GET /api/push/config'
+      );
+      assert.strictEqual(
+        toggle.getAttribute('aria-checked'),
+        'true',
+        'Push toggle must activate after resolving remote VAPID key'
+      );
+    }
+
+    // 2. Explicitly invalid or dummy codelab keys still fail closed everywhere.
+    for (const badKey of [DUMMY_CODELAB_VAPID_KEY, 'not-a-valid-key']) {
       const h = createClientHarness('/index.html', { vapidPublicKey: badKey });
 
       // Direct unit check on getPushSupportState + enablePushReminders
@@ -1077,15 +1123,11 @@ async function runTests() {
         remSandbox,
         { filename: 'reminders.js' }
       );
-      const support = remSandbox.__rem.getPushSupportState();
+      const support = remSandbox.__rem.getPushSupportState({ allowRemoteVapidKey: true });
       assert.strictEqual(support.supported, false);
       assert.strictEqual(support.reason, 'unconfigured');
 
-      // Explicitly invalid/dummy local keys (or missing key with skipNetwork/invalid origin) must still fail closed.
-      const res = await remSandbox.__rem.enablePushReminders({
-        time: '09:00',
-        ...(badKey === '' ? { skipNetwork: true } : {}),
-      });
+      const res = await remSandbox.__rem.enablePushReminders({ time: '09:00' });
       assert.strictEqual(res.ok, false);
       assert.strictEqual(res.reason, 'unconfigured');
       assert.strictEqual(h.getRequestPermissionCalls(), 0, 'Must not prompt permission');
@@ -1097,14 +1139,14 @@ async function runTests() {
       // Full bundled Settings UI check
       h.FootyUI.openSettingsModal(null, { focusSection: 'reminders' });
       assert.strictEqual(
-        h.document.getElementById('fa-toggle-push-reminders'),
-        null,
-        'Push toggle must be hidden when unconfigured'
+        Boolean(h.document.getElementById('fa-toggle-push-reminders')),
+        false,
+        'Push toggle must be hidden when VAPID key is invalid or dummy codelab key'
       );
       assert.strictEqual(
-        h.document.getElementById('fa-push-status-bar'),
-        null,
-        'Push status bar must be hidden when unconfigured'
+        Boolean(h.document.getElementById('fa-push-status-bar')),
+        false,
+        'Push status bar must be hidden when VAPID key is invalid'
       );
       const icsBtn = h.document.getElementById('fa-reminder-ics-btn');
       const gcalBtn = h.document.getElementById('fa-reminder-gcal-btn');
@@ -3792,8 +3834,22 @@ async function runTests() {
     );
   });
 
-  await test('Clicking #fa-modal-reminder-btn opens Settings, scrolls to #fa-settings-reminders, and focuses #fa-toggle-push-reminders', async () => {
-    const h = createClientHarness('/games/top_transfers.html');
+  await test('Inline post-game reminder card activates Web Push in one tap without opening Settings, and handles retry, denied, and iOS fallbacks', async () => {
+    // 1. One-tap inline activation on push-supported browser (with empty local VAPID key -> remote config fallback)
+    const h = createClientHarness('/games/top_transfers.html', {
+      vapidPublicKey: '',
+      fetchImpl: async (url) => {
+        const u = String(url);
+        if (u.endsWith('/api/push/config')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ vapidPublicKey: VALID_TEST_VAPID_PUBLIC_KEY }),
+          };
+        }
+        return { ok: true, status: 200, json: async () => ({ ok: true }) };
+      },
+    });
     const resultModal = h.document.createElement('div');
     resultModal.id = 'result-modal';
     const card = h.document.createElement('div');
@@ -3803,26 +3859,205 @@ async function runTests() {
     const modal = new h.FootyUI.FootyModal({ modalId: 'result-modal' });
 
     modal.show({ won: true, score: 8, maxScore: 10, gameId: 'top_transfers', track: false });
-    const reminderBtn = h.document.getElementById('fa-modal-reminder-btn');
+    const reminderCard = h.document.getElementById('fa-modal-reminder-card');
     assert.ok(
-      reminderBtn,
-      'Post-game #fa-modal-reminder-btn must render when no reminder is active'
+      reminderCard,
+      'Post-game #fa-modal-reminder-card must render inside action zone when no reminder is active'
+    );
+    const reminderBtn = h.document.getElementById('fa-modal-reminder-btn');
+    assert.ok(reminderBtn, 'Inline reminder card must render #fa-modal-reminder-btn');
+    assert.strictEqual(
+      h.getRequestPermissionCalls(),
+      0,
+      'Must not request Notification permission on modal open'
     );
 
     reminderBtn.click();
+    await new Promise((r) => setTimeout(r, 25));
+
+    assert.strictEqual(
+      Boolean(h.document.getElementById('fa-settings-modal')),
+      false,
+      'One-tap inline push activation must not open #fa-settings-modal'
+    );
+    assert.strictEqual(
+      Boolean(h.document.getElementById('fa-modal-reminder-card')),
+      false,
+      'Inline reminder card must be removed once push reminder is active'
+    );
+    const activeBadge = h.document.getElementById('fa-modal-reminder-active');
+    assert.ok(activeBadge, 'Must switch UI to #fa-modal-reminder-active after one-tap activation');
+    assert.ok(
+      activeBadge.innerHTML.includes('Push · 09:00'),
+      'Active badge must show Push · 09:00'
+    );
+    assert.ok(
+      h.gtagCalls.some(
+        (c) =>
+          c.eventName === 'reminder_cta_click' &&
+          c.params?.entry_source === 'result_modal_reminder_cta'
+      ),
+      'Must track reminder_cta_click with entry_source result_modal_reminder_cta'
+    );
+    assert.ok(
+      h.gtagCalls.some(
+        (c) =>
+          c.eventName === 'daily_reminder_push_enabled' &&
+          c.params?.entry_source === 'result_modal_reminder_cta'
+      ),
+      'Must track daily_reminder_push_enabled with entry_source result_modal_reminder_cta'
+    );
+
+    // Clicking active badge still opens Settings focused on #fa-toggle-push-reminders
+    activeBadge.click();
     assert.strictEqual(
       h.document.activeElement?.id,
       'fa-toggle-push-reminders',
-      'Clicking #fa-modal-reminder-btn must focus #fa-toggle-push-reminders when push is available'
+      'Clicking #fa-modal-reminder-active must open Settings and focus #fa-toggle-push-reminders'
     );
 
-    // Fallback: when push is unconfigured (toggle absent), focus falls back to #fa-reminder-time-input
-    const hUnconfigured = createClientHarness('/games/top_transfers.html', { vapidPublicKey: '' });
+    // 2. Permission denied transitions inline card to blocked state with direct .ics and Google Calendar controls
+    const hDenied = createClientHarness('/games/top_transfers.html', {
+      permission: 'default',
+      requestPermissionResult: 'denied',
+    });
+    const rModal2 = hDenied.document.createElement('div');
+    rModal2.id = 'result-modal';
+    const card2 = hDenied.document.createElement('div');
+    card2.className = 'fa-modal-card';
+    rModal2.appendChild(card2);
+    hDenied.document.body.appendChild(rModal2);
+    new hDenied.FootyUI.FootyModal({ modalId: 'result-modal' }).show({
+      won: true,
+      score: 8,
+      maxScore: 10,
+      gameId: 'top_transfers',
+      track: false,
+    });
+    hDenied.document.getElementById('fa-modal-reminder-btn').click();
+    await new Promise((r) => setTimeout(r, 25));
+    assert.ok(
+      hDenied.document.getElementById('fa-modal-reminder-ics-btn'),
+      'Denied state must surface inline #fa-modal-reminder-ics-btn'
+    );
+    assert.ok(
+      hDenied.document.getElementById('fa-modal-reminder-gcal-btn'),
+      'Denied state must surface inline #fa-modal-reminder-gcal-btn'
+    );
+
+    // 3. iOS non-standalone Safari opens showIOSInstallSheet and exposes inline calendar fallbacks
+    const hIos = createClientHarness('/games/top_transfers.html', {
+      userAgent:
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1',
+    });
+    let iosSheetCalled = false;
+    hIos.FootyUI.showIOSInstallSheet = () => {
+      iosSheetCalled = true;
+    };
+    const rModal3 = hIos.document.createElement('div');
+    rModal3.id = 'result-modal';
+    const card3 = hIos.document.createElement('div');
+    card3.className = 'fa-modal-card';
+    rModal3.appendChild(card3);
+    hIos.document.body.appendChild(rModal3);
+    new hIos.FootyUI.FootyModal({ modalId: 'result-modal' }).show({
+      won: true,
+      score: 8,
+      maxScore: 10,
+      gameId: 'top_transfers',
+      track: false,
+    });
+    assert.ok(
+      hIos.document.getElementById('fa-modal-reminder-ics-btn'),
+      'iOS non-standalone inline card must expose .ics action'
+    );
+    assert.ok(
+      hIos.document.getElementById('fa-modal-reminder-gcal-btn'),
+      'iOS non-standalone inline card must expose Google Calendar action'
+    );
+    hIos.document.getElementById('fa-modal-reminder-btn').click();
+    assert.strictEqual(
+      iosSheetCalled,
+      true,
+      'Clicking inline reminder CTA on iOS non-standalone must call showIOSInstallSheet'
+    );
+
+    // 4. Settings focus fallback when push is unconfigured (invalid VAPID key) focuses #fa-reminder-time-input
+    const hUnconfigured = createClientHarness('/games/top_transfers.html', {
+      vapidPublicKey: 'not-a-valid-key',
+    });
     hUnconfigured.FootyUI.openSettingsModal(null, { focusSection: 'reminders' });
     assert.strictEqual(
       hUnconfigured.document.activeElement?.id,
       'fa-reminder-time-input',
       'Must fall back to #fa-reminder-time-input when #fa-toggle-push-reminders is unavailable'
+    );
+  });
+
+  await test('Stats modal #stats-streak-risk-remind-btn activates push inline on supported browsers without opening Settings', async () => {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const yesterdayIso = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    const h = createClientHarness('/index.html', { vapidPublicKey: '' });
+    h.window.localStorage.setItem(
+      'footy_v2_arcade_streak',
+      JSON.stringify({
+        version: 1,
+        current: 4,
+        best: 6,
+        lastPlayedDate: yesterdayIso,
+        freezes: 1,
+        maxFreezes: 2,
+        lastEarnedAtStreak: 0,
+        frozenDates: [],
+        repairedDates: [],
+      })
+    );
+    h.window.localStorage.setItem(
+      'footy_v2_top_transfers',
+      JSON.stringify({
+        played: 4,
+        won: 4,
+        streak: 4,
+        bestStreak: 4,
+        lastPlayedDate: yesterdayIso,
+        lastPuzzleNum: 99,
+        history: {
+          99: { won: true, outcome: 'win', score: 5, maxScore: 5, date: yesterdayIso },
+        },
+      })
+    );
+    assert.notStrictEqual(todayIso, yesterdayIso);
+
+    h.FootyUI.openStatsModal('lobby');
+    const statsModal = h.document.getElementById('stats-modal');
+    assert.ok(statsModal && !statsModal.classList.contains('hidden'));
+    const statsRemindBtn = statsModal.querySelector('#stats-streak-risk-remind-btn');
+    assert.ok(statsRemindBtn, 'Expected #stats-streak-risk-remind-btn in stats modal');
+
+    statsRemindBtn.click();
+    await new Promise((r) => setTimeout(r, 25));
+
+    assert.strictEqual(
+      statsModal.classList.contains('hidden'),
+      false,
+      'Stats modal must stay open during inline push activation'
+    );
+    assert.strictEqual(
+      Boolean(h.document.getElementById('fa-settings-modal')),
+      false,
+      'Must not open #fa-settings-modal when push is supported'
+    );
+    assert.ok(
+      String(statsRemindBtn.textContent || '').includes('Push · 09:00'),
+      'Stats remind button must show inline confirmation after push activation'
+    );
+    assert.ok(
+      h.gtagCalls.some(
+        (c) =>
+          c.eventName === 'daily_reminder_push_enabled' &&
+          c.params?.entry_source === 'stats_streak_risk_banner'
+      ),
+      'Must track daily_reminder_push_enabled with entry_source stats_streak_risk_banner'
     );
   });
 
