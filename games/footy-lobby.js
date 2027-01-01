@@ -631,7 +631,7 @@
     'shell-i18n-CK2Q2FC2.js',
     'shortcuts-TQZH7C7I.js',
     'stats-6CAH2JYU.js',
-    'var-23EK7X7F.js',
+    'var-DRNAHMUO.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
