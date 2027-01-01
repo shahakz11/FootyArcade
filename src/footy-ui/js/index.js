@@ -37,7 +37,6 @@ import {
 import { GAMES_REGISTRY } from './registry.js';
 import { FootyCatalog } from './catalog.js';
 import { FootyAnnouncer, showGuessError } from './accessibility.js';
-import { moveFocusSafely, preserveFocusOnRemoval } from './focus-handoff.js';
 import { notifyLoadError } from './notifications.js';
 import { FootyDropdown, formatPlayerBadge, reportCatalogError } from './dropdown.js';
 import {
@@ -98,6 +97,8 @@ const _withI18n = (p) => {
 const _runLazy = (load, fn) => load().then(fn, _noop);
 const _openLazy = (load, fn) => load().then(fn, notifyLoadError);
 const _li = (fn) => _once(() => _withI18n(fn()));
+let _focusHandoff;
+const loadFocusHandoff = _once(() => import('./focus-handoff.js').then((m) => (_focusHandoff = m)));
 const loadChallenge = _li(() =>
   import('./challenge.js').then((m) => ((window.FootyUI || {})._challengeApi = m))
 );
@@ -199,8 +200,15 @@ bootstrapFootyRuntime(
     announceHint: FootyAnnouncer.announceHint,
     announceReveal: FootyAnnouncer.announceReveal,
     FootyCatalog,
-    moveFocusSafely,
-    preserveFocusOnRemoval,
+    moveFocusSafely: (t, f) =>
+      _focusHandoff
+        ? _focusHandoff.moveFocusSafely(t, f)
+        : (_runLazy(loadFocusHandoff, (m) => m.moveFocusSafely(t, f)), null),
+    preserveFocusOnRemoval: (t, fn, o) => {
+      if (_focusHandoff) return _focusHandoff.preserveFocusOnRemoval(t, fn, o);
+      _runLazy(loadFocusHandoff, _noop);
+      return typeof fn === 'function' ? fn() : undefined;
+    },
     FootyDropdown,
     formatPlayerBadge,
     reportCatalogError,
@@ -352,6 +360,7 @@ bootstrapFootyRuntime(
     );
     mountSettingsTrigger();
     bootLazyModules([
+      [loadFocusHandoff, _noop],
       [loadHeaderOverflow, (m) => m._mo()],
       [loadDelegatedAnalytics, (m) => m.initDelegatedAnalyticsTracking()],
       ...(daily ? [[loadDailyProgressUi, (m) => m.bootDailyProgressUi?.()]] : []),

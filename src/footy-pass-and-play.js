@@ -15,6 +15,7 @@ import {
   isValidPoolPayload,
   hydrateStep0Pool,
 } from './league-shared/pack-pool.js';
+import { isElementVisible } from './footy-ui/js/dom-visibility.js';
 
 const global = typeof window !== 'undefined' ? window : globalThis;
 
@@ -3477,34 +3478,7 @@ function isDialogElementVisible(el) {
   if (typeof footyDialog?.isElementVisible === 'function') {
     return Boolean(footyDialog.isElementVisible(el, boundary));
   }
-  let cur = el;
-  while (cur && cur !== boundary) {
-    const hasHiddenAttr =
-      typeof cur.hasAttribute === 'function'
-        ? cur.hasAttribute('hidden')
-        : cur.getAttribute?.('hidden') !== null && cur.getAttribute?.('hidden') !== undefined;
-    if (
-      cur.classList?.contains?.('hidden') ||
-      hasHiddenAttr ||
-      cur.hidden === true ||
-      cur.getAttribute?.('aria-hidden') === 'true' ||
-      cur.style?.display === 'none' ||
-      cur.style?.visibility === 'hidden'
-    ) {
-      return false;
-    }
-    if (
-      typeof window !== 'undefined' &&
-      typeof window.getComputedStyle === 'function' &&
-      typeof HTMLElement !== 'undefined' &&
-      cur instanceof HTMLElement
-    ) {
-      const cs = window.getComputedStyle(cur);
-      if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
-    }
-    cur = cur.parentNode;
-  }
-  return true;
+  return isElementVisible(el, boundary);
 }
 
 function isAnyModalOpen() {
@@ -4504,26 +4478,15 @@ function isControlFocusable(el) {
   if (!el || typeof el.focus !== 'function' || el.disabled || el.isConnected === false) {
     return false;
   }
+  const boundary = typeof document !== 'undefined' ? document.body : null;
   const dlg = getFootyDialog();
   if (dlg && typeof dlg.isElementVisible === 'function') {
-    return dlg.isElementVisible(el, typeof document !== 'undefined' ? document.body : null);
+    return dlg.isElementVisible(el, boundary);
   }
-  let cur = el;
-  const boundary = typeof document !== 'undefined' ? document.body : null;
-  while (cur && cur !== boundary) {
-    if (
-      cur.hidden ||
-      cur.inert ||
-      cur.classList?.contains?.('hidden') ||
-      cur.style?.display === 'none' ||
-      cur.style?.visibility === 'hidden' ||
-      cur.getAttribute?.('aria-hidden') === 'true'
-    ) {
-      return false;
-    }
-    cur = cur.parentNode;
+  for (let cur = el; cur && cur !== boundary; cur = cur.parentNode) {
+    if (cur.inert) return false;
   }
-  return true;
+  return isElementVisible(el, boundary);
 }
 
 function findFirstMatchControl() {

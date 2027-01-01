@@ -387,4 +387,168 @@ function createHarness() {
   );
 }
 
-console.log('ALL FOOTY FOCUS HELPER UNIT TESTS PASSED!');
+// ── Test 5: Disabled targets & aria-hidden="true" ancestors ───────────────
+{
+  const { FootyUI, doc, body, makeEl } = createHarness();
+  const guessInput = body.appendChild(makeEl('input', 'guess-input'));
+  const hiddenWrap = body.appendChild(makeEl('div', 'aria-hidden-wrap'));
+  hiddenWrap.setAttribute('aria-hidden', 'true');
+  const inertBtn = hiddenWrap.appendChild(makeEl('button', 'aria-hidden-btn'));
+  const disabledBtn = body.appendChild(makeEl('button', 'disabled-target', { disabled: true }));
+  const hiddenPropWrap = body.appendChild(makeEl('div', 'hidden-prop-wrap'));
+  hiddenPropWrap.hidden = true;
+  const hiddenPropBtn = hiddenPropWrap.appendChild(makeEl('button', 'hidden-prop-btn'));
+  const visibleBtn = body.appendChild(makeEl('button', 'visible-target'));
+
+  assert.strictEqual(
+    FootyUI.FootyDialog.isElementVisible(inertBtn, body),
+    false,
+    'isElementVisible must reject elements inside an aria-hidden="true" ancestor'
+  );
+  assert.strictEqual(
+    FootyUI.FootyDialog.isElementVisible(disabledBtn, body),
+    false,
+    'isElementVisible must reject disabled elements'
+  );
+  assert.strictEqual(
+    FootyUI.FootyDialog.isElementVisible(hiddenPropBtn, body),
+    false,
+    'isElementVisible must reject elements inside a hidden=true ancestor'
+  );
+  assert.strictEqual(
+    FootyUI.FootyDialog.isElementVisible(visibleBtn, body),
+    true,
+    'isElementVisible must accept visible enabled elements'
+  );
+
+  // moveFocusSafely skips aria-hidden ancestor, disabled target, and hidden=true ancestor
+  const focused = FootyUI.moveFocusSafely([inertBtn, disabledBtn, hiddenPropBtn, visibleBtn], []);
+  assert.strictEqual(focused, visibleBtn);
+  assert.strictEqual(doc.activeElement, visibleBtn);
+
+  // getFocusableElements excludes aria-hidden="true" descendants and disabled controls
+  const focusables = FootyUI.FootyDialog.getFocusableElements(body);
+  assert.ok(focusables.includes(visibleBtn));
+  assert.ok(focusables.includes(guessInput));
+  assert.ok(!focusables.includes(inertBtn));
+  assert.ok(!focusables.includes(disabledBtn));
+  assert.ok(!focusables.includes(hiddenPropBtn));
+
+  console.log(
+    '✓ Test 5 passed: disabled targets, aria-hidden="true" ancestors, and hidden=true ancestors are skipped'
+  );
+}
+
+// ── Test 6: trySib focusability guards in preserveFocusOnRemoval ────────
+{
+  const { FootyUI, doc, body, makeEl } = createHarness();
+  const guessInput = body.appendChild(makeEl('input', 'guess-input'));
+  const list = body.appendChild(makeEl('div', 'action-list'));
+  const btnA = list.appendChild(makeEl('button', 'btn-a'));
+  const wrapB = list.appendChild(makeEl('div', 'wrap-b'));
+  const btnB = wrapB.appendChild(makeEl('button', 'btn-b'));
+  const btnC = list.appendChild(makeEl('button', 'btn-c'));
+
+  // When nextSib (btnB) becomes aria-hidden="true" during mutation, trySib skips it and focuses btnC
+  btnA.focus();
+  FootyUI.preserveFocusOnRemoval(
+    btnA,
+    () => {
+      btnA.classList.add('hidden');
+      wrapB.setAttribute('aria-hidden', 'true');
+    },
+    { container: list }
+  );
+  assert.strictEqual(
+    doc.activeElement,
+    btnC,
+    'trySib must skip nextSib whose ancestor became aria-hidden="true" and focus next valid control'
+  );
+
+  // When last item (btnC) is disabled and prevSib (btnB) is disabled too, fall back to #guess-input
+  wrapB.removeAttribute('aria-hidden');
+  btnC.focus();
+  FootyUI.preserveFocusOnRemoval(
+    btnC,
+    () => {
+      btnC.disabled = true;
+      btnB.disabled = true;
+    },
+    { container: list }
+  );
+  assert.strictEqual(
+    doc.activeElement,
+    guessInput,
+    'trySib must skip disabled prevSib and fall back to #guess-input'
+  );
+
+  console.log(
+    '✓ Test 6 passed: trySib focusability guards skip newly disabled or aria-hidden siblings'
+  );
+}
+
+// ── Test 7: Unified ESM exports & queryContainerFocusables delegation ───
+(async () => {
+  const { body, makeEl } = createHarness();
+  const { pathToFileURL } = require('url');
+  const domVis = await import(
+    pathToFileURL(path.join(__dirname, '../src/footy-ui/js/dom-visibility.js')).href
+  );
+  const focusHandoff = await import(
+    pathToFileURL(path.join(__dirname, '../src/footy-ui/js/focus-handoff.js')).href
+  );
+  const dialogMod = await import(
+    pathToFileURL(path.join(__dirname, '../src/footy-ui/js/dialog.js')).href
+  );
+
+  assert.strictEqual(
+    focusHandoff.isElementVisible,
+    domVis.isElementVisible,
+    'focus-handoff.js must re-export isElementVisible from dom-visibility.js'
+  );
+  assert.strictEqual(
+    dialogMod.isElementVisible,
+    domVis.isElementVisible,
+    'dialog.js must re-export isElementVisible from focus-handoff.js'
+  );
+  assert.strictEqual(
+    dialogMod.getFocusableElements,
+    focusHandoff.getFocusableElements,
+    'dialog.js must re-export getFocusableElements from focus-handoff.js'
+  );
+  assert.strictEqual(
+    dialogMod.moveFocusSafely,
+    focusHandoff.moveFocusSafely,
+    'dialog.js must re-export moveFocusSafely from focus-handoff.js'
+  );
+  assert.strictEqual(
+    dialogMod.preserveFocusOnRemoval,
+    focusHandoff.preserveFocusOnRemoval,
+    'dialog.js must re-export preserveFocusOnRemoval from focus-handoff.js'
+  );
+
+  const container = body.appendChild(makeEl('div', 'esm-container'));
+  const enabledBtn = container.appendChild(makeEl('button', 'esm-enabled'));
+  const disabledBtn = container.appendChild(makeEl('button', 'esm-disabled', { disabled: true }));
+  const hiddenAncestor = container.appendChild(makeEl('div', 'esm-aria-hidden'));
+  hiddenAncestor.setAttribute('aria-hidden', 'true');
+  const hiddenBtn = hiddenAncestor.appendChild(makeEl('button', 'esm-hidden-child'));
+
+  assert.strictEqual(focusHandoff.isElementFocusableTarget(disabledBtn), false);
+  assert.strictEqual(focusHandoff.isElementFocusableTarget(hiddenBtn), false);
+  assert.strictEqual(focusHandoff.isElementFocusableTarget(enabledBtn), true);
+  assert.deepStrictEqual(
+    focusHandoff.queryContainerFocusables(container),
+    focusHandoff.getFocusableElements(container),
+    'queryContainerFocusables without itemSelector must delegate to getFocusableElements'
+  );
+  assert.deepStrictEqual(focusHandoff.queryContainerFocusables(container), [enabledBtn]);
+
+  console.log(
+    '✓ Test 7 passed: unified ESM module exports and queryContainerFocusables delegation verified'
+  );
+  console.log('ALL FOOTY FOCUS HELPER UNIT TESTS PASSED!');
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

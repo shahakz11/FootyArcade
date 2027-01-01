@@ -1,35 +1,36 @@
-// Synchronous focus handoff helpers inlined into footy-ui.min.js (gameplay only).
-// Kept separate from dialog.js so footy-shell.min.js and footy-ui.min.js share identical static chunks.
+// Single source of truth for focus handoff and focusable element queries.
 import { runtimeState } from './state.js';
 import { focusSafely } from './accessibility.js';
+import { isElementVisible } from './dom-visibility.js';
 
-const FOCUSABLE_SELECTOR =
+export { isElementVisible } from './dom-visibility.js';
+
+export const FOCUSABLE_SELECTOR =
   'a[href],area[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"]),details>summary:first-of-type';
 
 const getDoc = () => (typeof document < 'u' ? document : null);
-const isHiddenStyle = (s) => s?.display === 'none' || s?.visibility === 'hidden';
 
-function isElementVisible(el, boundary) {
-  if (!el || el.disabled) return false;
-  const gcs = typeof window < 'u' && window.getComputedStyle;
-  for (let cur = el; cur && cur !== boundary; cur = cur.parentNode) {
-    if (
-      cur.classList?.contains?.('hidden') ||
-      cur.hasAttribute?.('hidden') ||
-      cur.getAttribute?.('aria-hidden') === 'true' ||
-      isHiddenStyle(cur.style) ||
-      (gcs && typeof HTMLElement < 'u' && cur instanceof HTMLElement && isHiddenStyle(gcs(cur)))
-    )
-      return false;
-  }
-  return true;
+export function getFocusableElements(container) {
+  if (!container?.querySelectorAll) return [];
+  return [...container.querySelectorAll(FOCUSABLE_SELECTOR)].filter(
+    (el) =>
+      el &&
+      !el.disabled &&
+      el.getAttribute?.('tabindex') !== '-1' &&
+      isElementVisible(el, container)
+  );
 }
 
-function isElementFocusableTarget(el) {
-  return !!(el?.focus && el.isConnected !== false && isElementVisible(el, getDoc()?.body || null));
+export function isElementFocusableTarget(el) {
+  return !!(
+    el?.focus &&
+    el.isConnected !== false &&
+    !el.disabled &&
+    isElementVisible(el, getDoc()?.body || null)
+  );
 }
 
-function resolveFocusElement(candidate) {
+export function resolveFocusElement(candidate) {
   if (!candidate || typeof candidate !== 'string') return candidate || null;
   try {
     return getDoc()?.querySelector?.(candidate) || null;
@@ -38,14 +39,15 @@ function resolveFocusElement(candidate) {
   }
 }
 
-function queryContainerFocusables(container, itemSelector) {
-  if (!container?.querySelectorAll) return [];
+export function queryContainerFocusables(container, itemSelector) {
+  if (!container) return [];
+  if (!itemSelector || !container.querySelectorAll) return getFocusableElements(container);
   try {
-    return [...container.querySelectorAll(itemSelector || FOCUSABLE_SELECTOR)].filter(
+    return [...container.querySelectorAll(itemSelector)].filter(
       (el) =>
         el &&
         !el.disabled &&
-        (!itemSelector || el.isConnected !== false) &&
+        el.isConnected !== false &&
         el.getAttribute?.('tabindex') !== '-1' &&
         isElementVisible(el, container)
     );
@@ -97,7 +99,7 @@ export function preserveFocusOnRemoval(triggerEl, mutationFn, options) {
   const activeAfter = doc?.activeElement || null;
   const pref = opts.preferredTarget;
   const postCont = resolveFocusElement(opts.container) || cont;
-  const trySib = (el) => el !== trig && tryFocus(el);
+  const trySib = (el) => el && el !== trig && isElementFocusableTarget(el) && tryFocus(el);
   if (
     runtimeState._footyDialog?.isOpen?.() ||
     (isNonRoot(activeAfter) &&

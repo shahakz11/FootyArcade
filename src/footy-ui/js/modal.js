@@ -23,6 +23,7 @@ import {
   scrollToElement,
   todayStr,
 } from './core.js';
+import { isElementVisible } from './dom-visibility.js';
 import {
   fetchGiphyGif,
   fetchDailyBenchmark,
@@ -1028,24 +1029,6 @@ export function FootyModal(cfg, facade) {
       stopModalRollover?.();
     } catch (_) {}
     stopModalRollover = null;
-  }
-
-  function isElementVisible(el) {
-    for (let cur = el; cur && cur.nodeType !== 9; cur = cur.parentElement || cur.parentNode) {
-      if (
-        cur.classList?.contains('hidden') ||
-        cur.style?.display === 'none' ||
-        cur.hasAttribute?.('hidden')
-      )
-        return false;
-      if (typeof window !== 'undefined' && cur.nodeType === 1 && window.getComputedStyle) {
-        try {
-          const cs = window.getComputedStyle(cur);
-          if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
-        } catch (_) {}
-      }
-    }
-    return Boolean(el);
   }
 
   function hidePostGameControls() {
