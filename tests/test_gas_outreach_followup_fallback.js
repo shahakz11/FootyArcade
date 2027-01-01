@@ -1266,6 +1266,16 @@ function runTests() {
     );
     assert.ok(followUpPt.includes('/pt/'));
     assert.ok(followUpPt.includes('partner_outreach_pt'));
+    assert.ok(
+      followUpPt.includes(
+        'https://playmaker.best/pt/marketing.html?utm_source=trivela&utm_medium=email&utm_campaign=partner_outreach_pt&utm_content=followup_7d_press_kit'
+      ),
+      'PT follow-up must contain UTM-tagged Portuguese press kit URL with followup_7d_press_kit'
+    );
+    assert.ok(
+      !followUpPt.includes('/pt/about.html') && !followUpPt.includes('followup_7d_about'),
+      'PT follow-up must not link to /pt/about.html or followup_7d_about'
+    );
     assert.ok(followUpPt.includes('LGPD'));
 
     // Default email UTM builder must remain email
