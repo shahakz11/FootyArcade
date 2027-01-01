@@ -382,8 +382,17 @@
 }
 
 @media (max-width: 359px) {
+  .fa-modal-action-zone {
+    gap: 0.1875rem;
+  }
+
+  .fa-modal-daily-progress {
+    padding: 0.3rem 0.55rem;
+  }
+
   .fa-modal-daily-progress-header {
     flex-wrap: wrap;
+    margin-bottom: 0.15rem;
   }
 
   .fa-modal-reset-group {
@@ -391,8 +400,21 @@
     justify-content: flex-start;
   }
 
+  .fa-modal-reminder-card {
+    padding: 0.15rem 0.5rem;
+  }
+
   .fa-modal-reminder-card-row {
     flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
+  .fa-modal-reminder-card-copy {
+    gap: 0;
+  }
+
+  .fa-modal-reminder-card-desc {
+    line-height: 1.2;
   }
 
   .fa-modal-reminder-card-row .fa-modal-reminder-cal-row {
