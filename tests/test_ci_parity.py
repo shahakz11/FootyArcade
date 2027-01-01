@@ -1979,9 +1979,12 @@ class TestCiParity(unittest.TestCase):
         self.assertIn("concurrency:", audit_text)
         self.assertIn("cancel-in-progress: false", audit_text)
         self.assertIn(
-            'python scripts/verify_daily_puzzles.py --offsets "${OFFSETS}" --no-fix --report-sheet --fail-on-ai-outage',
+            'python scripts/verify_daily_puzzles.py --offsets "${OFFSETS}" --no-fix --report-sheet',
             audit_text,
         )
+        self.assertNotIn("--fail-on-ai-outage", audit_text)
+        self.assertIn("--summarize-audit-reports", audit_text)
+        self.assertIn("GITHUB_STEP_SUMMARY", audit_text)
         self.assertIn("name: puzzle-audit-reports", audit_text)
         self.assertNotIn("continue-on-error: true", audit_text)
 

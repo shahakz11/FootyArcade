@@ -8,6 +8,7 @@ verify_this_and_that_llm.py, and verify_daily_puzzles.py.
 
 import argparse
 import csv
+import glob
 import json
 import logging
 import os
@@ -46,11 +47,9 @@ except ImportError:
     )
 
 DEFAULT_GEMINI_MODELS = (
-    "gemini-2.5-flash-lite",
-    "gemini-2.5-flash",
-    "gemini-3-flash-preview",
     "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
+    "gemini-3-flash-preview",
     "gemini-3.8-flash",
     "gemini-3.6-flash",
     "gemini-helium",
@@ -149,6 +148,13 @@ class ProviderRateLimiter:
             if target > self._next_allowed.get(provider, 0.0):
                 self._next_allowed[provider] = target
 
+    def release(self, provider):
+        """Clears pending minimum-spacing delay for provider after a non-retryable or daily-quota error."""
+        if not provider:
+            return
+        with self._lock:
+            self._next_allowed.pop(provider, None)
+
     def reset(self):
         with self._lock:
             self._next_allowed.clear()
@@ -166,6 +172,7 @@ class ModelHealthTracker:
         self._unhealthy = {}
         self._unhealthy_providers = {}
         self._consecutive_429 = {}
+        self._healthy_models = set()
         self.max_consecutive_429 = max(1, int(max_consecutive_429))
 
     def is_provider_unhealthy(self, provider):
@@ -179,6 +186,27 @@ class ModelHealthTracker:
                 "reason": reason,
             }
 
+    def mark_provider_unhealthy_if_all_models_unhealthy(
+        self, provider, models, status_code=429, reason=""
+    ):
+        """Marks provider unhealthy once all configured models are unhealthy and no healthy model remains."""
+        normalized = [m for m in (models or ()) if m]
+        if not normalized:
+            return False
+        with self._lock:
+            if provider in self._unhealthy_providers:
+                return True
+            if any(p == provider for p, _ in self._healthy_models):
+                return False
+            if not all((provider, m) in self._unhealthy for m in normalized):
+                return False
+            self._unhealthy_providers[provider] = {
+                "code": status_code,
+                "reason": reason
+                or f"All {len(normalized)} configured {provider} models marked unhealthy",
+            }
+            return True
+
     def get_provider_unhealthy(self, provider):
         with self._lock:
             info = self._unhealthy_providers.get(provider)
@@ -190,6 +218,7 @@ class ModelHealthTracker:
 
     def mark_unhealthy(self, provider, model, status_code, reason=""):
         with self._lock:
+            self._healthy_models.discard((provider, model))
             self._unhealthy[(provider, model)] = {
                 "code": status_code,
                 "reason": reason,
@@ -203,6 +232,7 @@ class ModelHealthTracker:
             count = self._consecutive_429.get(key, 0) + 1
             self._consecutive_429[key] = count
             if count >= limit:
+                self._healthy_models.discard(key)
                 self._unhealthy[key] = {
                     "code": 429,
                     "reason": reason or f"Repeated HTTP 429 ({count} consecutive)",
@@ -214,6 +244,7 @@ class ModelHealthTracker:
         """Clear any consecutive HTTP 429 streak after a successful response."""
         with self._lock:
             self._consecutive_429.pop((provider, model), None)
+            self._healthy_models.add((provider, model))
 
     def get_unhealthy(self):
         with self._lock:
@@ -224,6 +255,7 @@ class ModelHealthTracker:
             self._unhealthy.clear()
             self._unhealthy_providers.clear()
             self._consecutive_429.clear()
+            self._healthy_models.clear()
 
 
 def _read_http_error_body(http_error):
@@ -502,6 +534,7 @@ def call_gemini(
     )
 
     last_error = None
+    last_http_status = None
     skipped_unhealthy_models = []
 
     if (
@@ -654,10 +687,13 @@ def call_gemini(
             except urllib.error.HTTPError as e:
                 error_body = _read_http_error_body(e)
                 detail = _extract_http_error_detail(e, error_body)
+                last_http_status = e.code
                 last_error = f"{model}: HTTP {e.code} {detail}"
                 logger.warning("Gemini HTTP error: %s", last_error)
                 if e.code == 429:
                     if is_daily_quota_exhausted(e, error_body):
+                        if rate_limiter is not None and hasattr(rate_limiter, "release"):
+                            rate_limiter.release("gemini")
                         if health_tracker is not None:
                             health_tracker.mark_unhealthy("gemini", model, e.code, last_error)
                         break
@@ -713,10 +749,18 @@ def call_gemini(
                         health_tracker.mark_unhealthy("gemini", model, e.code, last_error)
                     provider_outage = True
                     break
+                is_non_retryable_404 = e.code == 404 and (
+                    non_retryable_codes is None or e.code in non_retryable_codes
+                )
                 if (
-                    health_tracker is not None
-                    and non_retryable_codes is not None
-                    and e.code in non_retryable_codes
+                    is_non_retryable_404
+                    and rate_limiter is not None
+                    and hasattr(rate_limiter, "release")
+                ):
+                    rate_limiter.release("gemini")
+                if health_tracker is not None and (
+                    is_non_retryable_404
+                    or (non_retryable_codes is not None and e.code in non_retryable_codes)
                 ):
                     health_tracker.mark_unhealthy("gemini", model, e.code, last_error)
                 break
@@ -727,6 +771,20 @@ def call_gemini(
 
         if provider_outage:
             break
+
+    configured_models = [m for m, _ in model_steps if m]
+    if (
+        not provider_outage
+        and health_tracker is not None
+        and configured_models
+        and hasattr(health_tracker, "mark_provider_unhealthy_if_all_models_unhealthy")
+    ):
+        health_tracker.mark_provider_unhealthy_if_all_models_unhealthy(
+            "gemini",
+            configured_models,
+            status_code=last_http_status or 429,
+            reason=last_error or "All configured Gemini models marked unhealthy",
+        )
 
     if not last_error and skipped_unhealthy_models:
         last_error = f"skipped unhealthy models: {', '.join(skipped_unhealthy_models)}"
@@ -1878,3 +1936,141 @@ def run_verifier_cli(
         )
     else:
         print("\n✅ Verification run complete.")
+
+
+def summarize_audit_reports(
+    report_glob="reports/audit_*.json",
+    step_summary_path=None,
+    title="AI Puzzle Audit",
+    stream=None,
+):
+    """Reads generated audit JSON report(s), writes a Markdown summary, and warns on AI outage/degradation."""
+    out = stream if stream is not None else sys.stdout
+    summary_path = (
+        step_summary_path
+        if step_summary_path is not None
+        else os.environ.get("GITHUB_STEP_SUMMARY", "")
+    )
+    summary_path = str(summary_path or "").strip()
+    report_paths = sorted(glob.glob(report_glob))
+
+    if not report_paths:
+        message = f"### {title}\n\n- **Status**: `NO_REPORT` (no files matched `{report_glob}`)\n"
+        if summary_path:
+            with open(summary_path, "a", encoding="utf-8") as f:
+                f.write(message)
+        print(f"No audit report files matched {report_glob}.", file=out)
+        return []
+
+    summaries = []
+    summary_blocks = []
+    for report_path in report_paths:
+        try:
+            with open(report_path, encoding="utf-8") as f:
+                data = json.load(f)
+        except Exception as exc:
+            print(f"::warning::Failed to read audit report {report_path}: {exc}", file=out)
+            continue
+        if not isinstance(data, dict):
+            continue
+
+        status = str(data.get("status") or "UNKNOWN")
+        target_date = str(data.get("targetDate") or "")
+        issues = data.get("issues") if isinstance(data.get("issues"), list) else []
+        error_count = sum(
+            1 for item in issues if isinstance(item, dict) and item.get("severity") == "ERROR"
+        )
+        warning_count = sum(
+            1 for item in issues if isinstance(item, dict) and item.get("severity") == "WARNING"
+        )
+        ai_checks = data.get("ai_checks") if isinstance(data.get("ai_checks"), list) else []
+        ai_error_count = int(data.get("aiErrorCount") or 0)
+        ai_skipped_count = int(data.get("aiSkippedCount") or 0)
+        exec_time_sec = data.get("execTimeSec")
+
+        record = {
+            "report_path": report_path,
+            "status": status,
+            "target_date": target_date,
+            "error_count": error_count,
+            "warning_count": warning_count,
+            "ai_checks_count": len(ai_checks),
+            "ai_error_count": ai_error_count,
+            "ai_skipped_count": ai_skipped_count,
+            "exec_time_sec": exec_time_sec,
+        }
+        summaries.append(record)
+
+        lines = [
+            f"### {title}",
+            "",
+            f"- **Status**: `{status}`",
+        ]
+        if target_date:
+            lines.append(f"- **Target Date**: `{target_date}`")
+        lines.append(
+            f"- **Deterministic Issues**: {len(issues)} ({error_count} errors, {warning_count} warnings)"
+        )
+        lines.append(
+            f"- **AI Fact-Checks**: {len(ai_checks)} ({ai_error_count} errors, {ai_skipped_count} skipped)"
+        )
+        if exec_time_sec is not None:
+            lines.append(f"- **Execution Time**: {exec_time_sec}s")
+        lines.append(f"- **Report**: `{report_path}`")
+        lines.append("")
+        summary_blocks.append("\n".join(lines))
+
+        if status in {"AI_OUTAGE", "AI_DEGRADED"}:
+            print(
+                f"::warning::{title} completed in degraded advisory mode "
+                f"(status={status}, ai_errors={ai_error_count}/{len(ai_checks)}, "
+                f"ai_skipped={ai_skipped_count}, deterministic_errors={error_count}). "
+                f"Tier 1 checks passed; inspect {report_path} for details.",
+                file=out,
+            )
+        else:
+            print(
+                f"{title}: status={status} "
+                f"(deterministic_errors={error_count}, ai_errors={ai_error_count}/{len(ai_checks)}, "
+                f"report={report_path})",
+                file=out,
+            )
+
+    if summary_path and summary_blocks:
+        with open(summary_path, "a", encoding="utf-8") as f:
+            f.write("\n".join(summary_blocks))
+
+    return summaries
+
+
+def _main(argv=None):
+    parser = argparse.ArgumentParser(description="Shared LLM verification utilities.")
+    parser.add_argument(
+        "--summarize-audit-reports",
+        type=str,
+        default="",
+        help="Glob pattern for generated reports/audit_*.json files to summarize.",
+    )
+    parser.add_argument(
+        "--step-summary",
+        type=str,
+        default=None,
+        help="Optional path to GitHub Actions step summary file (defaults to $GITHUB_STEP_SUMMARY).",
+    )
+    parser.add_argument(
+        "--summary-title",
+        type=str,
+        default="AI Puzzle Audit",
+        help="Heading title for the generated step summary section.",
+    )
+    args = parser.parse_args(argv)
+    if args.summarize_audit_reports:
+        summarize_audit_reports(
+            report_glob=args.summarize_audit_reports,
+            step_summary_path=args.step_summary,
+            title=args.summary_title,
+        )
+
+
+if __name__ == "__main__":
+    _main()

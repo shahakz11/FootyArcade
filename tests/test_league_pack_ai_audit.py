@@ -352,17 +352,25 @@ class TestLeaguePackAiAuditSampling(unittest.TestCase):
         self.assertIn("--league-pack-sample", lp_text)
         self.assertIn("--no-fix", lp_text)
         self.assertIn("--report-sheet", lp_text)
+        self.assertNotIn("--fail-on-ai-outage", lp_text)
+        self.assertNotIn("continue-on-error: true", lp_text)
+        self.assertIn("--summarize-audit-reports", lp_text)
+        self.assertIn("GITHUB_STEP_SUMMARY", lp_text)
         self.assertIn("reports/audit_*.json", lp_text)
         self.assertIn("retention-days: 14", lp_text)
         self.assertIn("github.run_attempt", lp_text)
 
-        # Existing daily_puzzle_ai_audit.yml remains intact
+        # Existing daily_puzzle_ai_audit.yml runs in advisory mode without --fail-on-ai-outage
         daily_wf_path = REPO_ROOT / ".github" / "workflows" / "daily_puzzle_ai_audit.yml"
         daily_text = daily_wf_path.read_text(encoding="utf-8")
         self.assertIn(
-            'python scripts/verify_daily_puzzles.py --offsets "${OFFSETS}" --no-fix --report-sheet --fail-on-ai-outage',
+            'python scripts/verify_daily_puzzles.py --offsets "${OFFSETS}" --no-fix --report-sheet',
             daily_text,
         )
+        self.assertNotIn("--fail-on-ai-outage", daily_text)
+        self.assertNotIn("continue-on-error: true", daily_text)
+        self.assertIn("--summarize-audit-reports", daily_text)
+        self.assertIn("GITHUB_STEP_SUMMARY", daily_text)
 
     def test_resolve_compact_pool_with_synthetic_delta_file(self):
         with tempfile.TemporaryDirectory() as tmpdir:

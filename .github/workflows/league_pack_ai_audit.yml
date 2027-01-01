@@ -60,7 +60,6 @@ jobs:
             --league-pack-sample "${SAMPLE_SIZE}"
             --no-fix
             --report-sheet
-            --fail-on-ai-outage
           )
           if [ -n "${LEAGUES}" ]; then
             args+=(--league-pack-leagues "${LEAGUES}")
@@ -69,6 +68,14 @@ jobs:
             args+=(--league-pack-seed "${SEED}")
           fi
           python scripts/verify_daily_puzzles.py "${args[@]}"
+
+      - name: Summarize league pack AI audit status
+        if: always()
+        run: |
+          python scripts/llm_verify_utils.py \
+            --summarize-audit-reports "reports/audit_*.json" \
+            --step-summary "${GITHUB_STEP_SUMMARY:-}" \
+            --summary-title "League Pack AI Audit"
 
       - name: Upload league pack audit report artifact
         if: always()
