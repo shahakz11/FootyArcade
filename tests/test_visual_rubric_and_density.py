@@ -2316,14 +2316,19 @@ def _get_embedded_puzzle_utc_date(game_id: str, game_rel_path: str) -> str:
 
 
 def _seed_all_done_and_milestone_storage(page: Page, today: str | None = None) -> None:
-    """Seed localStorage with the other 11 daily games won today so winning played_with triggers both milestone and all-done CTA."""
+    """Seed localStorage with all other active daily games won today so winning played_with triggers both milestone and all-done CTA."""
     today = today or datetime.now(UTC).strftime("%Y-%m-%d")
     entries: dict[str, str] = {
         "playmaker_cookie_consent": "granted",
         "footy_consent": "accepted",
         "footy_v2_played_with_htp_seen": "1",
     }
-    for mode in GAME_MODES:
+    active_modes = [
+        entry["id"]
+        for entry in json.loads((REPO_ROOT / "games.json").read_text(encoding="utf-8"))
+        if entry.get("id")
+    ]
+    for mode in active_modes:
         if mode == "played_with":
             continue
         entries[f"footy_v2_{mode}"] = json.dumps(

@@ -2950,6 +2950,7 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
             "linem_up",
             "this_and_that",
             "more_or_less",
+            "career_flight",
         ]
 
         cases = [

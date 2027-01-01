@@ -297,7 +297,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                         title: el.querySelector('h4')?.textContent?.trim() || '',
                     }))"""
                 )
-                self.assertEqual(len(cards), 12, f"{route} should render 12 game cards")
+                self.assertEqual(len(cards), 13, f"{route} should render 13 game cards")
                 self.assertEqual(
                     {c["id"] for c in cards},
                     self.expected_game_ids,
@@ -434,8 +434,8 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
             "played_with",
         }
         cases = (
-            ("en", "/index.html", "Showing 12 of 12", "Showing 12 of 12"),
-            ("es", "/es/index.html", "Mostrando 12 de 12", "Mostrando 12 de 12"),
+            ("en", "/index.html", "Showing 12 of 13", "Showing 13 of 13"),
+            ("es", "/es/index.html", "Mostrando 12 de 13", "Mostrando 13 de 13"),
         )
         for lang, route, expected_2p_showing, expected_all_showing in cases:
             with self.subTest(lang=lang, route=route):
@@ -467,7 +467,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
 
                 # Activate 2-Player filter chip
                 chip_2p.click()
-                self._wait_for_lobby_cards(page, 13)
+                self._wait_for_lobby_cards(page, 12)
                 self.assertEqual(
                     chip_2p.get_attribute("aria-pressed"),
                     "true",
@@ -530,10 +530,10 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 "strip_count": "2 / 13 PLAYED TODAY",
                 "streak_pill": "1-DAY STREAK",
                 "scorecard_title": "Playmaker Daily Scorecard",
-                "scorecard_completed": "2/12 Completed",
+                "scorecard_completed": "2/13 Completed",
                 "scorecard_streak": "1-day Arcade Streak",
                 "scorecard_url_part": "playmaker.best/?",
-                "unplayed_showing": "Showing 10 of 12",
+                "unplayed_showing": "Showing 11 of 13",
             },
             {
                 "lang": "es",
@@ -543,10 +543,10 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 "strip_count": "2 / 13 JUGADOS HOY",
                 "streak_pill": "RACHA DE 1 DÍA",
                 "scorecard_title": "Resumen Diario de Playmaker",
-                "scorecard_completed": "2/12 Completados",
+                "scorecard_completed": "2/13 Completados",
                 "scorecard_streak": "Racha Arcade de 1 día",
                 "scorecard_url_part": "playmaker.best/es/?",
-                "unplayed_showing": "Mostrando 10 de 12",
+                "unplayed_showing": "Mostrando 11 de 13",
             },
             {
                 "lang": "pt",
@@ -556,10 +556,10 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 "strip_count": "2 / 13 JOGADOS HOJE",
                 "streak_pill": "SEQUÊNCIA DE 1 DIA",
                 "scorecard_title": "Placar Diário Playmaker",
-                "scorecard_completed": "2/12 Concluídos",
+                "scorecard_completed": "2/13 Concluídos",
                 "scorecard_streak": "Sequência de 1 dia no Arcade",
                 "scorecard_url_part": "playmaker.best/pt/?",
-                "unplayed_showing": "Mostrando 10 de 12",
+                "unplayed_showing": "Mostrando 11 de 13",
             },
         )
         for cfg in cases:
@@ -590,19 +590,19 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     }))"""
                 )
                 self.assertEqual(len(cards), 13)
-                # First 10 cards must be unplayed, last 2 must be bottom-sorted completed games (won, then partial)
+                # First 11 cards must be unplayed, last 2 must be bottom-sorted completed games (won, then partial)
                 self.assertTrue(
-                    all(c["status"] == "unplayed" for c in cards[:10]),
-                    f"{route} expected first 10 cards unplayed, got {[c['status'] for c in cards[:10]]}",
+                    all(c["status"] == "unplayed" for c in cards[:11]),
+                    f"{route} expected first 11 cards unplayed, got {[c['status'] for c in cards[:11]]}",
                 )
                 self.assertEqual(
-                    [c["id"] for c in cards[10:]],
+                    [c["id"] for c in cards[11:]],
                     ["top_transfers", "top_scorers"],
-                    f"{route} completed cards should be sorted to bottom (won then partial): {cards[10:]}",
+                    f"{route} completed cards should be sorted to bottom (won then partial): {cards[11:]}",
                 )
-                self.assertEqual([c["status"] for c in cards[10:]], ["won", "partial"])
-                self.assertIn(cfg["won_badge"], cards[10]["wonBadge"])
-                self.assertIn(cfg["partial_badge"], cards[11]["partialBadge"])
+                self.assertEqual([c["status"] for c in cards[11:]], ["won", "partial"])
+                self.assertIn(cfg["won_badge"], cards[11]["wonBadge"])
+                self.assertIn(cfg["partial_badge"], cards[12]["partialBadge"])
 
                 # Progress strip, streak pill, share button, and global counters
                 self.assertIn(
@@ -636,10 +636,10 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 self.assertIn(cfg["scorecard_streak"], scorecard)
                 self.assertIn(cfg["scorecard_url_part"], scorecard)
 
-                # Unplayed-only toggle hides the 2 completed games -> 10 visible cards
+                # Unplayed-only toggle hides the 2 completed games -> 11 visible cards
                 unplayed_btn = page.locator("#fa-lobby-filters button[data-filter-unplayed]")
                 unplayed_btn.click()
-                self._wait_for_lobby_cards(page, 10)
+                self._wait_for_lobby_cards(page, 11)
                 self.assertEqual(
                     page.locator("#fa-lobby-filters button[data-filter-unplayed]").get_attribute(
                         "aria-pressed"

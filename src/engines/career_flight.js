@@ -1164,7 +1164,13 @@ FootyUI.bootGamePermalink(
           endGame(false);
         };
         if (typeof FootyUI?.confirm === 'function') {
-          FootyUI.confirm(msg, performGiveUp);
+          FootyUI.confirm({
+            title: tr('give_up_title', 'GIVE UP?'),
+            message: msg,
+            confirmText: tr('give_up_confirm_btn', 'GIVE UP'),
+            cancelText: tr('top10_reveal_player_cancel', 'CANCEL'),
+            onConfirm: performGiveUp,
+          });
         } else {
           performGiveUp();
         }

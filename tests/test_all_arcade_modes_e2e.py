@@ -145,6 +145,16 @@ MATRIX_MODE_SPECS: tuple[ModeMatrixSpec, ...] = (
         min_board_items=2,
         interaction="more_or_less",
     ),
+    ModeMatrixSpec(
+        mode_id="career_flight",
+        board_selector="#flight-legs-container > *",
+        min_board_items=1,
+        interaction="player_autocomplete",
+        avoid_answer_expr=(
+            "typeof DAILY_CAREER_FLIGHT_GAME !== 'undefined' && DAILY_CAREER_FLIGHT_GAME"
+            " ? (DAILY_CAREER_FLIGHT_GAME.player_name || '') : ''"
+        ),
+    ),
 )
 
 
@@ -236,6 +246,7 @@ RESTORE_BOARD_CONTAINER: dict[str, str] = {
     "anyone_but": "#tables-container",
     "linem_up": "#home-pitch-board",
     "more_or_less": "#anchor-card",
+    "career_flight": "#flight-legs-container",
 }
 
 
@@ -334,6 +345,14 @@ def _extract_live_puzzle_solution(page: Page, mode_id: str) -> dict:
                     home_hidden: homeHidden,
                     away_hidden: awayHidden,
                     answers: homeHidden.concat(awayHidden),
+                };
+            }
+            if (modeId === 'career_flight') {
+                const g = typeof DAILY_CAREER_FLIGHT_GAME !== 'undefined' ? DAILY_CAREER_FLIGHT_GAME : null;
+                return {
+                    kind: 'guesses',
+                    dedupe: false,
+                    answers: g && g.player_name ? [g.player_name] : [],
                 };
             }
             throw new Error(`Unsupported modeId for live puzzle extraction: ${modeId}`);
