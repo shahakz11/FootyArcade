@@ -70,9 +70,65 @@ function runTests() {
       ['2026-12-30', 'game_win', 'https://playmaker.best'],
     ]);
     const reviewSheet = makeMockSheet('Puzzle Review', [['Timestamp', 'Game ID']]);
+    const varReviewsSheet = makeMockSheet('VAR Reviews', [
+      ['Timestamp', 'Game ID', 'Verdict', 'Reason'],
+      ['2026-12-30', 'anyone_but', 'upheld', 'valid'],
+    ]);
+    const openChallengesSheet = makeMockSheet('Open_Challenges', [
+      ['Challenge ID', 'Game ID', 'Creator'],
+      ['ch-1', 'footy_grid', 'alice'],
+    ]);
+    const openChallengeEntriesSheet = makeMockSheet('Open_Challenge_Entries', [
+      ['Challenge ID', 'Participant ID', 'Player Name', 'Score'],
+      ['ch-1', 'p-1', 'Alice', 90],
+      ['ch-1', 'p-2', 'Bob', 80],
+    ]);
+    const dailyLeaderboardSheet = makeMockSheet('Daily_Leaderboard_Entries', [
+      [
+        'UTC Date',
+        'Participant ID',
+        'Player Name',
+        'Game ID',
+        'Raw Score',
+        'Max Score',
+        'Normalized Points',
+        'Updated At',
+      ],
+      ['2026-12-30', 'p-1', 'Alice', 'footy_grid', 9, 9, 100, '2026-12-30T10:00:00Z'],
+      ['2026-12-30', 'p-2', 'Bob', 'footy_grid', 8, 9, 89, '2026-12-30T10:05:00Z'],
+      ['2026-12-30', 'p-3', 'Cara', 'teammates', 10, 10, 100, '2026-12-30T10:10:00Z'],
+    ]);
+    const allTimeLeaderboardSheet = makeMockSheet('AllTime_Leaderboard_Totals', [
+      [
+        'Participant ID',
+        'Player Name',
+        'Total Points',
+        'Games Completed',
+        'Days Played',
+        'Last Played UTC Date',
+        'Updated At',
+      ],
+      ['p-1', 'Alice', 500, 5, 3, '2026-12-30', '2026-12-30T10:00:00Z'],
+    ]);
+    const privateLeaguesSheet = makeMockSheet('Private_Leagues', [
+      ['League Code', 'League Name', 'Owner ID', 'Created At', 'Status'],
+      ['ABC123', 'Sunday XI', 'p-1', '2026-12-20T00:00:00Z', 'active'],
+    ]);
+    const privateLeagueMembersSheet = makeMockSheet('Private_League_Members', [
+      ['League Code', 'Participant ID', 'Player Name', 'Joined At'],
+      ['ABC123', 'p-1', 'Alice', '2026-12-20T00:00:00Z'],
+      ['ABC123', 'p-2', 'Bob', '2026-12-21T00:00:00Z'],
+    ]);
     const sheetsByName = {
       Events: eventsSheet,
       'Puzzle Review': reviewSheet,
+      'VAR Reviews': varReviewsSheet,
+      Open_Challenges: openChallengesSheet,
+      Open_Challenge_Entries: openChallengeEntriesSheet,
+      Daily_Leaderboard_Entries: dailyLeaderboardSheet,
+      AllTime_Leaderboard_Totals: allTimeLeaderboardSheet,
+      Private_Leagues: privateLeaguesSheet,
+      Private_League_Members: privateLeagueMembersSheet,
     };
 
     const gas = loadGasScript('google-apps-script.js', {
@@ -102,6 +158,7 @@ function runTests() {
         getProjectTriggers: () => installedTriggers.map((fn) => ({ getHandlerFunction: () => fn })),
         newTrigger: (fn) => ({
           timeBased: () => ({
+            everyMinutes: () => ({ create: () => installedTriggers.push(fn) }),
             everyHours: () => ({ create: () => installedTriggers.push(fn) }),
             everyDays: () => ({
               atHour: () => ({ create: () => installedTriggers.push(fn) }),
@@ -137,7 +194,7 @@ function runTests() {
       assert.strictEqual(unauth.status, 'error', `${type} must reject invalid adminToken`);
     }
 
-    // 1c. Authorized POST diagnostics
+    // 1c. Authorized POST diagnostics (canonical sheet names + missing tab fallback)
     const diag = JSON.parse(
       gas
         .doPost({
@@ -148,20 +205,55 @@ function runTests() {
         .getContent()
     );
     assert.strictEqual(diag.status, 'success');
-    assert.strictEqual(diag.sheets.Events.rows, 2);
-    assert.strictEqual(diag.sheets.Events.cols, 3);
-    assert.strictEqual(diag.sheets['Puzzle Review'].rows, 1);
+    assert.strictEqual(diag.ok, true);
+    assert.strictEqual(diag.sheets.Daily_Leaderboard, undefined);
+    assert.deepStrictEqual(diag.sheets.Events, { exists: true, rows: 2, cols: 3 });
+    assert.deepStrictEqual(diag.sheets['Puzzle Review'], { exists: true, rows: 1, cols: 2 });
+    assert.deepStrictEqual(diag.sheets['VAR Reviews'], { exists: true, rows: 2, cols: 4 });
+    assert.deepStrictEqual(diag.sheets.Open_Challenges, { exists: true, rows: 2, cols: 3 });
+    assert.deepStrictEqual(diag.sheets.Open_Challenge_Entries, { exists: true, rows: 3, cols: 4 });
+    assert.deepStrictEqual(diag.sheets.Daily_Leaderboard_Entries, {
+      exists: true,
+      rows: 4,
+      cols: 8,
+    });
+    assert.deepStrictEqual(diag.sheets.AllTime_Leaderboard_Totals, {
+      exists: true,
+      rows: 2,
+      cols: 7,
+    });
+    assert.deepStrictEqual(diag.sheets.Private_Leagues, { exists: true, rows: 2, cols: 5 });
+    assert.deepStrictEqual(diag.sheets.Private_League_Members, { exists: true, rows: 3, cols: 4 });
     assert.strictEqual(diag.triggers.count, 1);
 
-    // 1d. Authorized POST ensure_triggers (stubs installers so we verify idempotency)
-    const installerCalls = [];
-    gas.installOpenChallengePruneTrigger = () => installerCalls.push('pruneExpiredOpenChallenges');
-    gas.installDailyLeaderboardPruneTrigger = () =>
-      installerCalls.push('pruneExpiredDailyLeaderboardEntries');
-    gas.installDailyBenchmarkRollupTrigger = () => installerCalls.push('runDailyBenchmarkRollup');
-    gas.installRetentionPruneTrigger = () => installerCalls.push('pruneRetentionSheets');
+    // Missing newly monitored tab must report exists=false without throwing
+    delete sheetsByName.Private_League_Members;
+    const diagMissing = JSON.parse(
+      gas
+        .doPost({
+          postData: {
+            contents: JSON.stringify({ type: 'diagnostics', adminToken: 'test-admin-secret' }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(diagMissing.status, 'success');
+    assert.deepStrictEqual(diagMissing.sheets.Private_League_Members, {
+      exists: false,
+      rows: 0,
+      cols: 0,
+    });
+    sheetsByName.Private_League_Members = privateLeagueMembersSheet;
 
-    const trigRes = JSON.parse(
+    // 1d. Authorized POST ensure_triggers (runs real installers & verifies idempotent second run)
+    const expectedAllHandlers = [
+      'runOutreachAttributionRollup',
+      'pruneExpiredOpenChallenges',
+      'pruneExpiredDailyLeaderboardEntries',
+      'runDailyBenchmarkRollup',
+      'pruneExpiredRetentionTabs',
+    ];
+    const trigRes1 = JSON.parse(
       gas
         .doPost({
           postData: {
@@ -170,12 +262,28 @@ function runTests() {
         })
         .getContent()
     );
-    assert.strictEqual(trigRes.status, 'success');
-    assert.deepStrictEqual(trigRes.existing, ['runOutreachAttributionRollup']);
-    assert.strictEqual(trigRes.installed.length, 4);
-    assert.strictEqual(installerCalls.length, 4);
+    assert.strictEqual(trigRes1.status, 'success');
+    assert.deepStrictEqual(trigRes1.existing, ['runOutreachAttributionRollup']);
+    assert.deepStrictEqual(trigRes1.installed, expectedAllHandlers.slice(1));
+    assert.deepStrictEqual(trigRes1.errors, []);
+    assert.deepStrictEqual(installedTriggers, expectedAllHandlers);
 
-    // 1e. Authorized POST run_maintenance defaults to dryRun=true
+    const trigRes2 = JSON.parse(
+      gas
+        .doPost({
+          postData: {
+            contents: JSON.stringify({ type: 'ensure_triggers', adminToken: 'test-admin-secret' }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(trigRes2.status, 'success');
+    assert.deepStrictEqual(trigRes2.installed, []);
+    assert.deepStrictEqual(trigRes2.existing, expectedAllHandlers);
+    assert.deepStrictEqual(trigRes2.errors, []);
+    assert.strictEqual(installedTriggers.length, 5);
+
+    // 1e. Authorized POST run_maintenance defaults to dryRun=true and propagates failures
     const maintCalls = [];
     gas.deduplicateEventsSheetColumns = (opts) => {
       maintCalls.push({ fn: 'dedupe', dryRun: opts.dryRun });
@@ -199,6 +307,7 @@ function runTests() {
         .getContent()
     );
     assert.strictEqual(maintRes.status, 'success');
+    assert.strictEqual(maintRes.ok, true);
     assert.strictEqual(maintRes.dryRun, true);
     assert.strictEqual(maintRes.results.dedupe_events.duplicateColumns, 12);
     assert.strictEqual(maintRes.results.repair_charts.repaired, 2);
@@ -207,6 +316,76 @@ function runTests() {
       { fn: 'dedupe', dryRun: true },
       { fn: 'charts', dryRun: true },
     ]);
+
+    // Unknown tasks only must not report status: 'error'
+    const unknownOnlyRes = JSON.parse(
+      gas
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'run_maintenance',
+              adminToken: 'test-admin-secret',
+              tasks: ['bogus_task'],
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(unknownOnlyRes.status, 'success');
+    assert.strictEqual(unknownOnlyRes.ok, true);
+    assert.deepStrictEqual(unknownOnlyRes.results.bogus_task, {
+      skipped: true,
+      reason: 'unknown_task',
+    });
+
+    // Partial failure: one task succeeds, one task throws (+ unknown task skipped)
+    gas.repairAnalyticsCharts = () => {
+      throw new Error('chart repair failed');
+    };
+    const partialRes = JSON.parse(
+      gas
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'run_maintenance',
+              adminToken: 'test-admin-secret',
+              tasks: ['dedupe_events', 'repair_charts', 'bogus_task'],
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(partialRes.status, 'partial_error');
+    assert.strictEqual(partialRes.ok, false);
+    assert.strictEqual(partialRes.results.dedupe_events.duplicateColumns, 12);
+    assert.strictEqual(partialRes.results.repair_charts.error, 'chart repair failed');
+    assert.strictEqual(partialRes.results.bogus_task.skipped, true);
+
+    // Total failure: every executed task throws (+ unknown task skipped)
+    gas.deduplicateEventsSheetColumns = () => {
+      throw new Error('dedupe failed');
+    };
+    gas.cleanupSyntheticTestSheetRows = () => {
+      throw new Error('purge failed');
+    };
+    const totalErrRes = JSON.parse(
+      gas
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'run_maintenance',
+              adminToken: 'test-admin-secret',
+              tasks: ['dedupe_events', 'purge_synthetic', 'bogus_task'],
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(totalErrRes.status, 'error');
+    assert.strictEqual(totalErrRes.ok, false);
+    assert.strictEqual(totalErrRes.results.dedupe_events.error, 'dedupe failed');
+    assert.strictEqual(totalErrRes.results.purge_synthetic.error, 'purge failed');
+    assert.strictEqual(totalErrRes.results.bogus_task.skipped, true);
     console.log(
       '  ✓ Playmaker GAS health, diagnostics, ensure_triggers, and run_maintenance verified'
     );
