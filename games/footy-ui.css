@@ -2026,6 +2026,10 @@ footer div:has(> .fa-social-link) {
   border-color: var(--fa-border-strong);
   color: var(--fa-text-primary);
 }
+:root[data-contrast=high] .fa-cal-cell.is-future {
+  border: 1px dashed var(--fa-border-strong);
+  color: var(--fa-text-primary);
+}
 :root[data-contrast=high] .fa-cal-cell.is-today,
 :root[data-contrast=high] .fa-cal-swatch.is-today {
   outline-color: var(--fa-correct-hex);

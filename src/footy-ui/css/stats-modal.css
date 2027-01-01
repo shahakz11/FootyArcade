@@ -1703,25 +1703,27 @@
   margin: 0 auto;
 }
 
-.fa-cal-weekdays,
-.fa-cal-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 0.5rem;
-}
-
-.fa-cal-weekdays {
-  margin-bottom: 0.5rem;
-  text-align: center;
+.fa-cal-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0.5rem;
 }
 
 .fa-cal-weekday {
+  padding: 0 0 0.125rem;
+  text-align: center;
   font-family: var(--fa-font-mono);
   font-size: 0.625rem;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--fa-text-muted);
+}
+
+.fa-cal-td,
+.fa-cal-pad {
+  padding: 0;
 }
 
 .fa-cal-cell {
@@ -1738,11 +1740,6 @@
   line-height: 1;
   user-select: none;
   box-sizing: border-box;
-}
-
-.fa-cal-cell.is-pad {
-  background: transparent;
-  border: none;
 }
 
 .fa-cal-cell.is-played {
@@ -1773,9 +1770,8 @@
 
 .fa-cal-cell.is-future {
   background: transparent;
-  border: 1px solid var(--fa-border-subtle);
+  border: 1px dashed var(--fa-border-default);
   color: var(--fa-text-muted);
-  opacity: 0.55;
   font-weight: 500;
 }
 
@@ -1901,9 +1897,8 @@
     gap: 0.3rem;
   }
 
-  .fa-cal-weekdays,
-  .fa-cal-grid {
-    gap: 0.32rem;
+  .fa-cal-table {
+    border-spacing: 0.32rem;
   }
 
   .fa-cal-cell {
