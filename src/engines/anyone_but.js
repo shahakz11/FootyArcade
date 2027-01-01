@@ -735,6 +735,34 @@ FootyUI.bootGamePermalink(
         onSubmit: submitGuess,
       });
 
+      FootyUI?.FootyShortcuts?.registerModeShortcuts?.({
+        onHint: () => {
+          if (gameOver) return false;
+          const isHintBtnAvailable = (btn) =>
+            Boolean(
+              btn &&
+              !btn.disabled &&
+              !btn.classList?.contains('hidden') &&
+              btn.style?.display !== 'none'
+            );
+          const active = document.activeElement;
+          if (
+            active &&
+            active.getAttribute?.('data-pnp-hint-btn') === 'true' &&
+            isHintBtnAvailable(active)
+          ) {
+            active.click();
+            return true;
+          }
+          const nextBtn = Array.from(
+            document.querySelectorAll('button[data-pnp-hint-btn="true"]')
+          ).find(isHintBtnAvailable);
+          if (!nextBtn) return false;
+          nextBtn.click();
+          return true;
+        },
+      });
+
       FootyEngineKit.bindGiveUpButton({
         isGameOver: () => gameOver,
         messageKey: 'top10_give_up_msg',
