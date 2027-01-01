@@ -308,7 +308,7 @@ function runTests() {
     lobby.loadGames({ lang });
 
     const cards = grid.children.filter((c) => c.getAttribute('data-game-id'));
-    assert.strictEqual(cards.length, 13, `${lang}: should render 13 game cards`);
+    assert.strictEqual(cards.length, 14, `${lang}: should render 14 game cards`);
 
     // Exactly 10 cards carry 2P badge, and completed + NEW cards keep their existing badges
     const badgedIds = cards
@@ -357,7 +357,7 @@ function runTests() {
     assert.strictEqual(visible2p.length, 13, `${lang}: 2-Player filter must show exactly 13 cards`);
     assert.strictEqual(
       filterEl._faFilterNodes.countEl.textContent,
-      lang === 'es' ? 'Mostrando 13 de 13' : 'Showing 13 of 13'
+      lang === 'es' ? 'Mostrando 13 de 14' : 'Showing 13 of 14'
     );
     visible2p.forEach((c) => {
       assert.ok(
@@ -380,13 +380,13 @@ function runTests() {
     );
     assert.strictEqual(
       filterEl._faFilterNodes.countEl.textContent,
-      lang === 'es' ? 'Mostrando 12 de 13' : 'Showing 12 of 13'
+      lang === 'es' ? 'Mostrando 12 de 14' : 'Showing 12 of 14'
     );
 
     // Toggle Unplayed off and switch back to All -> solo hrefs and solo CTA restored
     filterEl.dispatchClick(filterEl._faFilterNodes.toggleBtn);
     filterEl.dispatchClick(filterEl._faFilterNodes.chipsByCat.all);
-    assert.strictEqual(cards.filter((c) => !c.hidden).length, 13);
+    assert.strictEqual(cards.filter((c) => !c.hidden).length, 14);
     cards.forEach((c) => {
       assert.ok(
         !c.href.includes('mode=pass-and-play'),

@@ -2095,7 +2095,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
             self.assertTrue(cache_and_stamp["hasPtI18n"])
             self.assertTrue(cache_and_stamp["hasTopTransfers"])
             self.assertTrue(cache_and_stamp["hasMoreOrLess"])
-            self.assertEqual(cache_and_stamp["ptGameCount"], 13)
+            self.assertEqual(cache_and_stamp["ptGameCount"], 14)
 
             status_503_urls: list[str] = []
             page.on(

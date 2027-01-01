@@ -565,6 +565,18 @@ export function buildShareText(rawOpts, source) {
       );
       break;
     }
+    case 'career_flight': {
+      const km = Math.round(
+        Number(opts.totalDistanceKm || globalThis.DAILY_CAREER_FLIGHT_GAME?.total_distance_km || 0)
+      );
+      subLine = km > 0 ? `🛫 ${km.toLocaleString()} km` : '🛫';
+      const used = Math.max(1, Math.min(5, 6 - score));
+      statusLine =
+        (won
+          ? `🏆 ${t(`LANDED IN ${used}/5!`, `¡ATERRIZÓ EN ${used}/5!`, `POUSOU EM ${used}/5!`)}`
+          : `✈️ ${t('FLIGHT MISSED', 'VUELO PERDIDO', 'VOO PERDIDO')}`) + livesTag;
+      break;
+    }
     default: {
       statusLine = statusFor(
         `✅ ${ratio} ${gCopy[33]}`,

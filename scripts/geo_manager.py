@@ -7,10 +7,16 @@ Maps clubs to verified stadium/city coordinates, handles great-circle
 geodesic trajectory calculation, 3D spherical projections, and distance calculations.
 """
 
+from __future__ import annotations
+
 import os
 import math
 import json
-import numpy as np
+
+try:
+    import numpy as np
+except ImportError:
+    np = None  # type: ignore[assignment]
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOCATIONS_FILE = os.path.join(BASE_DIR, "data", "club_locations.json")
@@ -1017,6 +1023,14 @@ DEFAULT_CLUB_MAPPINGS = {
         "lat": 40.9878,
         "lon": 29.0369,
     },
+    "Bursaspor": {
+        "city": "Bursa",
+        "country": "Turkey",
+        "code": "TUR",
+        "flag": "🇹🇷",
+        "lat": 40.1885,
+        "lon": 29.0610,
+    },
     "Besiktas": {
         "city": "Istanbul",
         "country": "Turkey",
@@ -1514,6 +1528,17 @@ def normalize_country_name(country_name: str) -> str:
         "brasil": "brazil",
     }
     return synonyms.get(c, c)
+
+
+def is_central_europe_fallback(loc: dict) -> bool:
+    """Returns True if a club location dict fell back to the default Central Europe coordinate."""
+    if not isinstance(loc, dict):
+        return True
+    return (
+        loc.get("country") == "Europe"
+        and abs(float(loc.get("lat", 0.0)) - 48.8566) < 0.001
+        and abs(float(loc.get("lon", 0.0)) - 2.3522) < 0.001
+    )
 
 
 def is_same_country(loc_from: dict, loc_to: dict) -> bool:

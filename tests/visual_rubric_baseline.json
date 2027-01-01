@@ -97,7 +97,7 @@
   },
   "below_fold_controls": {
     "min_size_px": 44,
-    "max_total_undersized": 340,
+    "max_total_undersized": 52,
     "max_clipped_controls_320": 0,
     "per_route_max_undersized": {
       "/": 0,
@@ -145,8 +145,8 @@
       "/es/respuestas/": 0,
       "/answers/<latest>/": 0,
       "/es/respuestas/<latest>/": 0,
-      "/trivia/": 144,
-      "/es/trivia/": 144,
+      "/trivia/": 0,
+      "/es/trivia/": 0,
       "/guides/how-to-play/": 0,
       "/es/guias/como-jugar/": 0,
       "/guides/transfer-trivia-fact-check/": 0,

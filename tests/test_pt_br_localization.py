@@ -210,7 +210,7 @@ class TestPtBrLocalization(unittest.TestCase):
     def test_games_json_requires_complete_pt_metadata_for_all_12_modes(self) -> None:
         """Every live game in games.json must define complete, localized PT-BR metadata."""
         games = _load_json("games.json")
-        self.assertEqual(len(games), 13)
+        self.assertEqual(len(games), 14)
         by_id = {g["id"]: g for g in games}
         self.assertEqual(set(by_id), set(i18n_pt.PT_PILOT_GAME_IDS))
 
@@ -262,7 +262,7 @@ class TestPtBrLocalization(unittest.TestCase):
                     f"{pt_path.name} <title> was not localized from English",
                 )
                 checked += 1
-        self.assertEqual(checked, 104)
+        self.assertEqual(checked, 112)
 
     def test_all_pt_game_pages_and_archives_canonical_and_trilingual_hreflang(self) -> None:
         """All 96 PT-BR game pages must emit self-referential canonicals and 3-way hreflang links."""
@@ -513,7 +513,7 @@ class TestPtBrLocalization(unittest.TestCase):
             r"<script\s+data-footy-route-prefetch>([\s\S]*?)</script>", re.I
         )
         templates = sorted((REPO_ROOT / "templates").glob("*_template.html"))
-        self.assertEqual(len(templates), 13)
+        self.assertEqual(len(templates), 14)
         for template_file in templates:
             content = template_file.read_text(encoding="utf-8")
             m = prefetch_tag_re.search(content)

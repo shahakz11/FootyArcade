@@ -342,6 +342,7 @@ const EXPECTED_TITLES = {
     teammates: 'Teammates',
     more_or_less: 'More or Less',
     footy_grid: 'Footy Grid',
+    career_flight: 'Career Flight',
   },
   es: {
     top_transfers: 'Top Fichajes',
@@ -357,15 +358,16 @@ const EXPECTED_TITLES = {
     teammates: 'Compañeros',
     more_or_less: 'Más o Menos',
     footy_grid: 'Cuadrícula Fútbol',
+    career_flight: 'Vuelo de Carrera',
   },
 };
 
-// Test 1: Validate buildShareText() for all 12 GAMES_REGISTRY IDs across win/partial/loss in EN and ES
+// Test 1: Validate buildShareText() for all 13 GAMES_REGISTRY IDs across win/partial/loss in EN and ES
 for (const lang of ['en', 'es']) {
   const { mockWin } = createMockWindow({ lang });
   const { FootyUI } = loadFootyEnv(mockWin);
   const registryIds = FootyUI.GAMES_REGISTRY.map((g) => g.id);
-  assert.strictEqual(registryIds.length, 13, 'GAMES_REGISTRY should contain all 13 games');
+  assert.strictEqual(registryIds.length, 14, 'GAMES_REGISTRY should contain all 14 games');
 
   for (const gameId of registryIds) {
     const expectedTitle = EXPECTED_TITLES[lang][gameId];
@@ -2447,6 +2449,7 @@ async function runAsyncModalTests() {
         'teammates',
         'more_or_less',
         'footy_grid',
+        'career_flight',
       ];
       const markCompleted = (id) => {
         env.mockWin.localStorage.setItem(
