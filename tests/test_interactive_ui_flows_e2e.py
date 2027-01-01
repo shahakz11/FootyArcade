@@ -304,9 +304,14 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                 result_modal = page.locator("#result-modal")
                 result_modal.wait_for(state="visible", timeout=5000)
 
-                reminder_btn = page.locator("#fa-modal-reminder-btn")
-                reminder_btn.wait_for(state="visible", timeout=5000)
-                reminder_btn.click()
+                reminder_card = page.locator("#fa-modal-reminder-card")
+                reminder_card.wait_for(state="visible", timeout=5000)
+                # Activate inline .ics calendar reminder to surface #fa-modal-reminder-active badge
+                page.locator("#fa-modal-reminder-ics-btn").click()
+
+                reminder_active_btn = page.locator("#fa-modal-reminder-active")
+                reminder_active_btn.wait_for(state="visible", timeout=5000)
+                reminder_active_btn.click()
 
                 settings_modal = page.locator("#fa-settings-modal")
                 settings_modal.wait_for(state="visible", timeout=5000)
@@ -2943,16 +2948,25 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                     page.locator("#fa-settings-btn").click()
                     page.locator("#fa-settings-modal").wait_for(state="visible", timeout=5000)
 
-                    self.assertEqual(
-                        page.locator("#fa-toggle-push-reminders").count(),
-                        0,
-                        f"[{lang}/{vapid_mode}] #fa-toggle-push-reminders must not render when VAPID is {vapid_mode}",
-                    )
-                    self.assertEqual(
-                        page.locator("#fa-push-status-bar").count(),
-                        0,
-                        f"[{lang}/{vapid_mode}] #fa-push-status-bar must not render when VAPID is {vapid_mode}",
-                    )
+                    if vapid_mode == "unset":
+                        # With allowRemoteVapidKey: true, empty local VAPID key keeps the toggle visible
+                        # and defers GET /api/push/config until explicit user click.
+                        self.assertEqual(
+                            page.locator("#fa-toggle-push-reminders").count(),
+                            1,
+                            f"[{lang}/{vapid_mode}] #fa-toggle-push-reminders must stay visible with remote VAPID fallback",
+                        )
+                    else:
+                        self.assertEqual(
+                            page.locator("#fa-toggle-push-reminders").count(),
+                            0,
+                            f"[{lang}/{vapid_mode}] #fa-toggle-push-reminders must not render when VAPID is {vapid_mode}",
+                        )
+                        self.assertEqual(
+                            page.locator("#fa-push-status-bar").count(),
+                            0,
+                            f"[{lang}/{vapid_mode}] #fa-push-status-bar must not render when VAPID is {vapid_mode}",
+                        )
                     self.assertTrue(
                         page.locator("#fa-reminder-ics-btn").is_visible(),
                         f"[{lang}/{vapid_mode}] #fa-reminder-ics-btn fallback must remain visible",

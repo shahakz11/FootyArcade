@@ -20912,18 +20912,122 @@
       $id('fa-streak-risk-banner')?.remove?.();
     });
     const statsRemindBtn = modal.querySelector('#stats-streak-risk-remind-btn');
+    let statsRemindBusy = false;
     statsRemindBtn?.addEventListener('click', () => {
+      if (statsRemindBusy) return;
       trackEvent('reminder_cta_click', {
         from_game: 'lobby',
         daily_completed: lobbyData.playedTodayCount,
         locale: lang,
         entry_source: 'stats_streak_risk_banner',
       });
-      closeStatsModal();
-      window.FootyUI?.openSettingsModal?.(statsRemindBtn, {
-        focusSection: 'reminders',
-        entrySource: 'stats_streak_risk_banner',
-      });
+      const openReminderSettingsFallback = () => {
+        closeStatsModal();
+        window.FootyUI?.openSettingsModal?.(statsRemindBtn, {
+          focusSection: 'reminders',
+          entrySource: 'stats_streak_risk_banner',
+        });
+      };
+      const pushSupport = getPushSupportState({ allowRemoteVapidKey: true });
+      if (!pushSupport.supported || pushSupport.permission === 'denied') {
+        openReminderSettingsFallback();
+        return;
+      }
+      const targetTime = getReminderPrefs().time;
+      const prevLabel = statsRemindBtn.textContent;
+      statsRemindBusy = true;
+      statsRemindBtn.disabled = true;
+      statsRemindBtn.setAttribute?.('aria-busy', 'true');
+      statsRemindBtn.textContent = _stPick(lang, 'Enabling...', 'Activando...', 'Ativando...');
+
+      Promise.resolve(
+        enablePushReminders({
+          time: targetTime,
+          lang,
+          entry_source: 'stats_streak_risk_banner',
+        })
+      )
+        .then((res) => {
+          if (res?.ok) {
+            const savedTime = res?.prefs?.time || targetTime;
+            const displayTime = formatReminderDisplayTime(savedTime, lang);
+            const activeLabel = uiT(
+              'rem_push_active_short',
+              { time: savedTime },
+              `Push · ${savedTime}`
+            );
+            statsRemindBtn.textContent = `✓ ${activeLabel}`;
+            statsRemindBtn.classList?.add?.('is-active');
+            statsRemindBtn.disabled = true;
+            statsRemindBtn.setAttribute?.('aria-disabled', 'true');
+            FootyAnnouncer.announce(
+              _stPick(
+                lang,
+                `Daily reminder enabled for ${displayTime}.`,
+                `Recordatorio diario activado a las ${displayTime}.`,
+                `Lembrete diário ativado para ${displayTime}.`
+              ),
+              'polite'
+            );
+            for (const staleId of [
+              'fa-hub-reminder-chip',
+              'fa-streak-comeback-remind-btn',
+              'fa-streak-risk-remind-btn',
+              'fa-modal-reminder-btn',
+              'fa-modal-reminder-card',
+            ]) {
+              $id(staleId)?.remove?.();
+            }
+            return;
+          }
+          statsRemindBtn.disabled = false;
+          if (res?.reason === 'permission_dismissed') {
+            statsRemindBtn.textContent = prevLabel;
+            return;
+          }
+          if (
+            res?.reason === 'permission_denied' ||
+            res?.reason === 'unsupported' ||
+            res?.reason === 'ios_not_standalone' ||
+            res?.reason === 'unconfigured'
+          ) {
+            statsRemindBtn.textContent = prevLabel;
+            openReminderSettingsFallback();
+            return;
+          }
+          const retryLabel = uiT(
+            'rem_push_retry',
+            _stPick(lang, 'Retry', 'Reintentar', 'Tentar novamente')
+          );
+          statsRemindBtn.textContent = retryLabel;
+          const errMsg = _stPick(
+            lang,
+            "Couldn't enable reminder. Tap to retry.",
+            'No se pudo activar el recordatorio. Toca para reintentar.',
+            'Não foi possível ativar o lembrete. Toque para tentar novamente.'
+          );
+          FootyAnnouncer.announce(errMsg, 'polite');
+        })
+        .catch(() => {
+          statsRemindBtn.disabled = false;
+          statsRemindBtn.textContent = uiT(
+            'rem_push_retry',
+            _stPick(lang, 'Retry', 'Reintentar', 'Tentar novamente')
+          );
+          FootyAnnouncer.announce(
+            _stPick(
+              lang,
+              "Couldn't enable reminder. Tap to retry.",
+              'No se pudo activar el recordatorio. Toca para reintentar.',
+              'Não foi possível ativar o lembrete. Toque para tentar novamente.'
+            ),
+            'polite'
+          );
+        })
+        .finally(() => {
+          statsRemindBusy = false;
+          statsRemindBtn.removeAttribute?.('aria-busy');
+        });
     });
     const backupBtn = modal.querySelector('#stats-lobby-backup-btn');
     backupBtn?.addEventListener('click', () => {
@@ -23788,7 +23892,7 @@
 
     const formatActiveReminderBadge = (time) =>
       pick(`Active · ${time}`, `Activo · ${time}`, `Ativo · ${time}`);
-    const pushSupport = getPushSupportState();
+    const pushSupport = getPushSupportState({ allowRemoteVapidKey: true });
     const isPushConfigured = pushSupport.reason !== 'unconfigured';
     const isPushActive = Boolean(
       isPushConfigured &&
@@ -24240,7 +24344,7 @@
 
     const refreshReminderStatus = (statusOverride = null) => {
       const latest = getReminderPrefs();
-      const latestSupport = getPushSupportState();
+      const latestSupport = getPushSupportState({ allowRemoteVapidKey: true });
       const pushOn = Boolean(
         latestSupport.reason !== 'unconfigured' &&
         latest?.pushEnabled &&
@@ -24281,6 +24385,7 @@
           'fa-streak-comeback-remind-btn',
           'fa-streak-risk-remind-btn',
           'fa-modal-reminder-btn',
+          'fa-modal-reminder-card',
           'stats-streak-risk-remind-btn',
         ]) {
           $id(staleId)?.remove?.();
@@ -24434,7 +24539,7 @@
       const nextTime = normalizeReminderTime(timeInput?.value);
       if (timeInput && timeInput.value !== nextTime) timeInput.value = nextTime;
       const latestPrefs = getReminderPrefs();
-      const latestSupport = getPushSupportState();
+      const latestSupport = getPushSupportState({ allowRemoteVapidKey: true });
       const isPushSyncActive = Boolean(
         latestSupport.reason !== 'unconfigured' &&
         latestPrefs.pushEnabled &&
@@ -35410,6 +35515,9 @@
 
   const ICON_ARROW_FORWARD = 'M5 12h14m-7-7 7 7-7 7';
   const ICON_BELL = 'M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0';
+  const _MODAL_ICON_CALENDAR = 'M3 4h18v18H3zm13-2v4M8 2v4M3 10h18';
+  const _MODAL_ICON_EXTERNAL_LINK =
+    'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3';
   const ICON_CHAT = 'M21 12a8.5 8.5 0 0 1-12 7.5L3 21l1.5-6A8.5 8.5 0 1 1 21 12';
   const ICON_CHECK_CIRCLE = 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m-3 10 2 2 4-4';
   const ICON_HISTORY = 'M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5m4-1v5l4 2';
@@ -39276,6 +39384,7 @@
           const renderCta = (id, href, attr, title, pill) =>
             `<a id="${id}" href="${href}" class="fa-modal-next-cta" ${attr}><span class="fa-modal-next-cta-title">${title}</span><span class="fa-modal-next-cta-pill"><span>${pill}</span>${faIconSvg(ICON_ARROW_FORWARD, 15, 'fa-modal-next-cta-arrow shrink-0')}</span></a>`;
           if (activeLeague) {
+            $id('fa-modal-reminder-card')?.remove?.();
             actionZone.classList?.remove?.('is-daily-sweep-active');
             ctaWrap.classList?.remove?.('has-sweep-sticky-cta');
             const leagueCta = resolveNextGameCta({
@@ -39446,21 +39555,20 @@
               const reminderPrefs = getReminderPrefs();
               const isPushReminderActive = Boolean(reminderPrefs?.pushEnabled);
               const hasActiveReminder = Boolean(reminderPrefs?.addedAt || isPushReminderActive);
-              const activeReminderText = isPushReminderActive
-                ? uiT(
-                    'rem_push_active_short',
-                    { time: reminderPrefs.time },
-                    `Push · ${reminderPrefs.time}`
-                  )
-                : _mPick(
-                    lang,
-                    `Active · ${reminderPrefs.time}`,
-                    `Activo · ${reminderPrefs.time}`,
-                    `Ativo · ${reminderPrefs.time}`
-                  );
+              const formatActiveReminderLabel = (prefs) =>
+                prefs?.pushEnabled
+                  ? uiT('rem_push_active_short', { time: prefs.time }, `Push · ${prefs.time}`)
+                  : _mPick(
+                      lang,
+                      `Active · ${prefs.time}`,
+                      `Activo · ${prefs.time}`,
+                      `Ativo · ${prefs.time}`
+                    );
+              const buildActiveReminderBtnHtml = (prefs) =>
+                `<button type="button" id="fa-modal-reminder-active" class="fa-modal-reminder-btn fa-modal-reminder-active">${faIconSvg(ICON_BELL, 12, 'shrink-0')}<span>${escapeStatsHtml(formatActiveReminderLabel(prefs))}</span></button>`;
               const reminderBtnHtml = hasActiveReminder
-                ? `<button type="button" id="fa-modal-reminder-active" class="fa-modal-reminder-btn fa-modal-reminder-active">${faIconSvg(ICON_BELL, 12, 'shrink-0')}<span>${escapeStatsHtml(activeReminderText)}</span></button>`
-                : `<button type="button" id="fa-modal-reminder-btn" class="fa-modal-reminder-btn">${faIconSvg(ICON_BELL, 12, 'shrink-0')}<span>${escapeStatsHtml(reminderLabel)}</span></button>`;
+                ? buildActiveReminderBtnHtml(reminderPrefs)
+                : '';
 
               const rolloverRefreshHtml =
                 rolledOver && !isArchivePath && !activeLeague
@@ -39510,22 +39618,315 @@
                 }, 1000);
               }
 
-              const reminderBtn = qId(progressEl, 'fa-modal-reminder-btn');
-              reminderBtn?.addEventListener?.('click', () => {
-                trackEvent('reminder_cta_click', {
-                  from_game: activeGameId || 'unknown',
-                  daily_completed: snapshot.completed,
-                  locale: snapshot.locale,
-                  entry_source: 'result_modal_reminder_cta',
+              const bindReminderActiveBtn = () => {
+                const reminderActiveBtn = qId(progressEl, 'fa-modal-reminder-active');
+                reminderActiveBtn?.addEventListener?.('click', () => {
+                  window.FootyUI?.openSettingsModal?.(reminderActiveBtn, {
+                    focusSection: 'reminders',
+                  });
                 });
-                window.FootyUI?.openSettingsModal?.(reminderBtn, { focusSection: 'reminders' });
-              });
-              const reminderActiveBtn = qId(progressEl, 'fa-modal-reminder-active');
-              reminderActiveBtn?.addEventListener?.('click', () => {
-                window.FootyUI?.openSettingsModal?.(reminderActiveBtn, {
-                  focusSection: 'reminders',
-                });
-              });
+              };
+              bindReminderActiveBtn();
+
+              let reminderCardEl = $id('fa-modal-reminder-card');
+              if (hasActiveReminder) {
+                reminderCardEl?.remove?.();
+              } else {
+                if (!reminderCardEl) {
+                  reminderCardEl = $el('div');
+                  reminderCardEl.id = 'fa-modal-reminder-card';
+                }
+                reminderCardEl.className = 'fa-modal-reminder-card';
+                actionZone.appendChild?.(reminderCardEl);
+
+                const trackInlineReminderClick = () => {
+                  trackEvent('reminder_cta_click', {
+                    from_game: activeGameId || 'unknown',
+                    daily_completed: snapshot.completed,
+                    locale: snapshot.locale,
+                    entry_source: 'result_modal_reminder_cta',
+                  });
+                };
+
+                const switchToActiveBadge = (prefs) => {
+                  reminderCardEl?.remove?.();
+                  const activeBtn = $el('button');
+                  activeBtn.type = 'button';
+                  activeBtn.id = 'fa-modal-reminder-active';
+                  activeBtn.className = 'fa-modal-reminder-btn fa-modal-reminder-active';
+                  activeBtn.innerHTML = `${faIconSvg(ICON_BELL, 12, 'shrink-0')}<span>${escapeStatsHtml(formatActiveReminderLabel(prefs))}</span>`;
+                  activeBtn.addEventListener?.('click', () => {
+                    window.FootyUI?.openSettingsModal?.(activeBtn, {
+                      focusSection: 'reminders',
+                    });
+                  });
+                  const resetGroup = progressEl.querySelector?.('.fa-modal-reset-group');
+                  if (resetGroup) {
+                    resetGroup.innerHTML = '';
+                    resetGroup.appendChild?.(activeBtn);
+                  } else {
+                    progressEl.appendChild?.(activeBtn);
+                  }
+                  for (const staleId of [
+                    'fa-hub-reminder-chip',
+                    'fa-streak-comeback-remind-btn',
+                    'fa-streak-risk-remind-btn',
+                    'stats-streak-risk-remind-btn',
+                  ]) {
+                    $id(staleId)?.remove?.();
+                  }
+                };
+
+                const targetTime = reminderPrefs.time;
+                const displayTime = formatReminderDisplayTime(targetTime, lang);
+                const gcalUrl = buildGoogleCalendarUrl({ time: targetTime, lang });
+                const cardTitle = uiT('rem_cta', reminderLabel);
+                const icsLabel = _mPick(lang, '.ics', '.ics', '.ics');
+                const gcalLabel = _mPick(lang, 'Google', 'Google', 'Google');
+                const icsAriaLabel = uiT(
+                  'rem_ics',
+                  _mPick(
+                    lang,
+                    'Download .ics calendar reminder',
+                    'Descargar recordatorio .ics',
+                    'Baixar lembrete .ics'
+                  )
+                );
+                const gcalAriaLabel = _mPick(
+                  lang,
+                  'Add daily reminder to Google Calendar',
+                  'Añadir recordatorio diario a Google Calendar',
+                  'Adicionar lembrete diário ao Google Agenda'
+                );
+                const calendarFallbackHtml =
+                  `<div class="fa-modal-reminder-cal-row">` +
+                  `<button type="button" id="fa-modal-reminder-ics-btn" class="fa-modal-reminder-cal-btn" aria-label="${escapeStatsHtml(icsAriaLabel)}">${faIconSvg(_MODAL_ICON_CALENDAR, 14, 'shrink-0')}<span>${escapeStatsHtml(icsLabel)}</span></button>` +
+                  `<a id="fa-modal-reminder-gcal-btn" href="${escapeStatsHtml(gcalUrl)}" target="_blank" rel="noopener noreferrer" class="fa-modal-reminder-cal-btn" aria-label="${escapeStatsHtml(gcalAriaLabel)}">${faIconSvg(_MODAL_ICON_EXTERNAL_LINK, 14, 'shrink-0')}<span>${escapeStatsHtml(gcalLabel)}</span></a>` +
+                  `</div>`;
+
+                const bindCalendarFallbacks = () => {
+                  qId(reminderCardEl, 'fa-modal-reminder-ics-btn')?.addEventListener?.(
+                    'click',
+                    () => {
+                      trackInlineReminderClick();
+                      downloadDailyReminderIcs({
+                        time: targetTime,
+                        lang,
+                        entry_source: 'result_modal_reminder_cta',
+                      });
+                      switchToActiveBadge(getReminderPrefs());
+                    }
+                  );
+                  qId(reminderCardEl, 'fa-modal-reminder-gcal-btn')?.addEventListener?.(
+                    'click',
+                    () => {
+                      trackInlineReminderClick();
+                      openGoogleCalendarReminder({
+                        time: targetTime,
+                        lang,
+                        skipOpen: true,
+                        entry_source: 'result_modal_reminder_cta',
+                      });
+                      switchToActiveBadge(getReminderPrefs());
+                    }
+                  );
+                };
+
+                let inlinePushBusy = false;
+                const renderInlineReminderCard = (mode, statusMsg = '') => {
+                  reminderCardEl.setAttribute?.('data-reminder-mode', mode);
+                  if (mode === 'push' || mode === 'error') {
+                    const isError = mode === 'error';
+                    const subCopy = isError
+                      ? statusMsg
+                      : _mPick(
+                          lang,
+                          `Daily alert · ${displayTime}`,
+                          `Aviso diario · ${displayTime}`,
+                          `Alerta diário · ${displayTime}`
+                        );
+                    const ctaText = isError
+                      ? uiT(
+                          'rem_push_retry',
+                          _mPick(lang, 'Retry', 'Reintentar', 'Tentar novamente')
+                        )
+                      : _mPick(lang, 'Notify me', 'Activar', 'Ativar');
+                    reminderCardEl.innerHTML =
+                      `<div class="fa-modal-reminder-card-row">` +
+                      `<div class="fa-modal-reminder-card-copy">` +
+                      `<span class="fa-modal-reminder-card-title">${faIconSvg(ICON_BELL, 14, 'shrink-0')}<span>${escapeStatsHtml(cardTitle)}</span></span>` +
+                      `<span class="fa-modal-reminder-card-desc${isError ? ' is-error' : ''}" role="${isError ? 'status' : 'note'}" aria-live="${isError ? 'polite' : 'off'}">${escapeStatsHtml(subCopy)}</span>` +
+                      `</div>` +
+                      `<button type="button" id="fa-modal-reminder-btn" class="fa-modal-reminder-primary-btn">${faIconSvg(ICON_BELL, 14, 'shrink-0')}<span>${escapeStatsHtml(ctaText)}</span></button>` +
+                      `</div>` +
+                      (isError ? calendarFallbackHtml : '');
+
+                    const primaryBtn = qId(reminderCardEl, 'fa-modal-reminder-btn');
+                    primaryBtn?.addEventListener?.('click', () => {
+                      if (inlinePushBusy) return;
+                      inlinePushBusy = true;
+                      trackInlineReminderClick();
+                      primaryBtn.disabled = true;
+                      primaryBtn.setAttribute?.('aria-busy', 'true');
+                      primaryBtn.innerHTML = `${faIconSvg(ICON_BELL, 14, 'shrink-0')}<span>${escapeStatsHtml(_mPick(lang, 'Saving...', 'Guardando...', 'Salvando...'))}</span>`;
+
+                      Promise.resolve(
+                        enablePushReminders({
+                          time: targetTime,
+                          lang,
+                          entry_source: 'result_modal_reminder_cta',
+                        })
+                      )
+                        .then((res) => {
+                          inlinePushBusy = false;
+                          if (res?.ok) {
+                            const updatedPrefs = res.prefs || getReminderPrefs();
+                            switchToActiveBadge(updatedPrefs);
+                            FootyAnnouncer.announce(
+                              _mPick(
+                                lang,
+                                `Daily reminder enabled for ${displayTime}.`,
+                                `Recordatorio diario activado a las ${displayTime}.`,
+                                `Lembrete diário ativado para ${displayTime}.`
+                              ),
+                              'polite'
+                            );
+                            return;
+                          }
+                          if (res?.reason === 'ios_not_standalone') {
+                            renderInlineReminderCard('ios');
+                            window.FootyUI?.showIOSInstallSheet?.({
+                              entrySource: 'result_modal_reminder_cta',
+                              fromManual: true,
+                            });
+                            return;
+                          }
+                          if (res?.reason === 'permission_denied') {
+                            renderInlineReminderCard('denied');
+                            FootyAnnouncer.announce(
+                              _mPick(
+                                lang,
+                                'Notifications are blocked. Use calendar links below.',
+                                'Notificaciones bloqueadas. Usa el calendario abajo.',
+                                'Notificações bloqueadas. Use a agenda abaixo.'
+                              ),
+                              'polite'
+                            );
+                            return;
+                          }
+                          if (res?.reason === 'unsupported' || res?.reason === 'unconfigured') {
+                            renderInlineReminderCard('calendar');
+                            return;
+                          }
+                          if (res?.reason === 'permission_dismissed') {
+                            renderInlineReminderCard('push');
+                            return;
+                          }
+                          const errCopy =
+                            res?.reason === 'offline'
+                              ? _mPick(
+                                  lang,
+                                  'You are offline. Reconnect or add to calendar.',
+                                  'Sin conexión. Reconéctate o añade al calendario.',
+                                  'Você está offline. Reconecte-se ou adicione à agenda.'
+                                )
+                              : _mPick(
+                                  lang,
+                                  "Couldn't enable push. Retry or add to calendar.",
+                                  'No se pudo activar. Reintenta o añade al calendario.',
+                                  'Não foi possível ativar. Tente novamente ou use a agenda.'
+                                );
+                          renderInlineReminderCard('error', errCopy);
+                          FootyAnnouncer.announce(errCopy, 'polite');
+                        })
+                        .catch(() => {
+                          inlinePushBusy = false;
+                          const errCopy = _mPick(
+                            lang,
+                            "Couldn't enable push. Retry or add to calendar.",
+                            'No se pudo activar. Reintenta o añade al calendario.',
+                            'Não foi possível ativar. Tente novamente ou use a agenda.'
+                          );
+                          renderInlineReminderCard('error', errCopy);
+                          FootyAnnouncer.announce(errCopy, 'polite');
+                        });
+                    });
+                    if (isError) bindCalendarFallbacks();
+                    return;
+                  }
+
+                  if (mode === 'ios') {
+                    const iosDesc = _mPick(
+                      lang,
+                      'Install to Home Screen for push alerts, or add to calendar:',
+                      'Instala en inicio para avisos push, o añade al calendario:',
+                      'Instale na tela inicial para alertas push ou use a agenda:'
+                    );
+                    const iosBtnLabel = _mPick(
+                      lang,
+                      'Install Steps',
+                      'Cómo instalar',
+                      'Como instalar'
+                    );
+                    reminderCardEl.innerHTML =
+                      `<div class="fa-modal-reminder-card-row">` +
+                      `<div class="fa-modal-reminder-card-copy">` +
+                      `<span class="fa-modal-reminder-card-title">${faIconSvg(ICON_BELL, 14, 'shrink-0')}<span>${escapeStatsHtml(cardTitle)}</span></span>` +
+                      `<span class="fa-modal-reminder-card-desc">${escapeStatsHtml(iosDesc)}</span>` +
+                      `</div>` +
+                      `<button type="button" id="fa-modal-reminder-btn" class="fa-modal-reminder-primary-btn">${faIconSvg(ICON_BELL, 14, 'shrink-0')}<span>${escapeStatsHtml(iosBtnLabel)}</span></button>` +
+                      `</div>` +
+                      calendarFallbackHtml;
+                    qId(reminderCardEl, 'fa-modal-reminder-btn')?.addEventListener?.(
+                      'click',
+                      () => {
+                        trackInlineReminderClick();
+                        window.FootyUI?.showIOSInstallSheet?.({
+                          entrySource: 'result_modal_reminder_cta',
+                          fromManual: true,
+                        });
+                      }
+                    );
+                    bindCalendarFallbacks();
+                    return;
+                  }
+
+                  // 'denied' or 'calendar' (unsupported / unconfigured)
+                  const fallbackTitle =
+                    mode === 'denied'
+                      ? _mPick(lang, 'Alerts blocked', 'Sin avisos', 'Sem alertas')
+                      : cardTitle;
+                  const fallbackDesc =
+                    mode === 'denied'
+                      ? _mPick(lang, 'Use calendar instead', 'Usa tu calendario', 'Use sua agenda')
+                      : _mPick(
+                          lang,
+                          `Daily · ${displayTime}`,
+                          `Diario · ${displayTime}`,
+                          `Diário · ${displayTime}`
+                        );
+                  reminderCardEl.innerHTML =
+                    `<div class="fa-modal-reminder-card-row">` +
+                    `<div class="fa-modal-reminder-card-copy">` +
+                    `<span class="fa-modal-reminder-card-title">${faIconSvg(ICON_BELL, 14, 'shrink-0')}<span>${escapeStatsHtml(fallbackTitle)}</span></span>` +
+                    `<span class="fa-modal-reminder-card-desc${mode === 'denied' ? ' is-warn' : ''}">${escapeStatsHtml(fallbackDesc)}</span>` +
+                    `</div>` +
+                    calendarFallbackHtml +
+                    `</div>`;
+                  bindCalendarFallbacks();
+                };
+
+                const pushSupport = getPushSupportState({ allowRemoteVapidKey: true });
+                if (pushSupport.reason === 'ios_not_standalone') {
+                  renderInlineReminderCard('ios');
+                } else if (pushSupport.supported && pushSupport.permission !== 'denied') {
+                  renderInlineReminderCard('push');
+                } else if (pushSupport.permission === 'denied') {
+                  renderInlineReminderCard('denied');
+                } else {
+                  renderInlineReminderCard('calendar');
+                }
+              }
 
               const bindDailyCta = (id, ev, to, extraParams = {}) =>
                 qId(ctaWrap, id)?.addEventListener?.('click', () =>
