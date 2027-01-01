@@ -607,7 +607,7 @@
     'settings-3S7EIZX5.js',
     'share-FOCTJGBO.js',
     'shell-i18n-BRUTL5K6.js',
-    'stats-SGG4I5YX.js',
+    'stats-PU375IDO.js',
     'var-YOGF4HHY.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS

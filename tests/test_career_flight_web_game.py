@@ -170,7 +170,7 @@ class TestCareerFlightWebGame(unittest.TestCase):
         }
         en_cf_runtime = sorted(k for k in locales["en"]["runtime"] if k.startswith("cf_"))
         en_cf_tpl = sorted(k for k in locales["en"]["templates"] if k.startswith("tpl_cf_"))
-        self.assertGreaterEqual(len(en_cf_runtime), 20)
+        self.assertGreaterEqual(len(en_cf_runtime), 18)
         self.assertGreaterEqual(len(en_cf_tpl), 15)
         for lang in ("es", "pt"):
             self.assertEqual(

@@ -785,6 +785,7 @@
     "lb_h2h_games_one": "1 game",
     "lb_h2h_loss": "Loss",
     "lb_h2h_no_me": "Save a nickname and complete a puzzle to track Head-to-Head records against your league.",
+    "lb_h2h_region_aria": "Head-to-head rivalries",
     "lb_h2h_rematch_btn": "Rematch {name}",
     "lb_h2h_summary": "Your 7-Day Rivalry Record: {w}W - {d}D - {l}L across {games} shared puzzles",
     "lb_h2h_win": "Win",

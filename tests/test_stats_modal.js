@@ -1414,6 +1414,40 @@ test('exposes date arrays and renders Monthly Streak Calendar tab with state pre
     modal.innerHTML.includes('id="stats-streak-calendar"'),
     '#stats-streak-calendar panel must render'
   );
+  // Semantic HTML table with 7 visible <th scope="col"> weekday headers and 7-column <tr> rows
+  assert.ok(
+    modal.innerHTML.includes(
+      '<table class="fa-cal-table" id="stats-cal-grid" aria-labelledby="stats-cal-month-title">'
+    ),
+    '#stats-cal-grid must render as a semantic <table> labeled by the month title'
+  );
+  assert.ok(
+    !modal.innerHTML.includes('role="grid"') && !modal.innerHTML.includes('role="gridcell"'),
+    'Calendar must not use role="grid" or role="gridcell"'
+  );
+  const weekdayThMatches =
+    modal.innerHTML.match(/<th scope="col" class="fa-cal-weekday">[^<]+<\/th>/g) || [];
+  assert.strictEqual(
+    weekdayThMatches.length,
+    7,
+    'Calendar <thead> must contain seven visible <th scope="col"> weekday headers'
+  );
+  assert.ok(
+    !modal.innerHTML.includes('class="fa-cal-weekday" aria-hidden="true"'),
+    'Weekday headers must not be hidden from assistive technologies'
+  );
+  const tbodyMatch = modal.innerHTML.match(/<tbody>([\s\S]*?)<\/tbody>/);
+  assert.ok(tbodyMatch, 'Calendar table must contain a <tbody>');
+  const weekRowMatches = tbodyMatch[1].match(/<tr>[\s\S]*?<\/tr>/g) || [];
+  assert.strictEqual(
+    weekRowMatches.length,
+    5,
+    'December 2026 (starts Tuesday, 31 days) must render 5 week rows'
+  );
+  for (const rowHtml of weekRowMatches) {
+    const tdCount = (rowHtml.match(/<td\b/g) || []).length;
+    assert.strictEqual(tdCount, 7, 'Every calendar week row must contain exactly 7 <td> cells');
+  }
   // Repaired takes precedence over played when date is in both arrays
   assert.ok(
     modal.innerHTML.includes('data-cal-date="2026-12-10" data-cal-state="repaired"'),
