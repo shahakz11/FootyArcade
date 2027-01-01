@@ -187,9 +187,25 @@ function createSandbox(opts = {}) {
     },
   };
 
+  const RealDate = Date;
+  const SandboxDate =
+    typeof opts.nowMs === 'number'
+      ? (() => {
+          function MockDate(...args) {
+            if (!(this instanceof MockDate)) return new RealDate(opts.nowMs).toString();
+            return args.length === 0 ? new RealDate(opts.nowMs) : new RealDate(...args);
+          }
+          MockDate.now = () => opts.nowMs;
+          MockDate.parse = RealDate.parse;
+          MockDate.UTC = RealDate.UTC;
+          MockDate.prototype = RealDate.prototype;
+          return MockDate;
+        })()
+      : RealDate;
+
   const sandbox = {
     console,
-    Date,
+    Date: SandboxDate,
     Math,
     JSON,
     Set,
@@ -275,7 +291,11 @@ function run() {
     },
   ]) {
     const triggerBtn = createEl('BUTTON', 'puzzle-badge');
-    const env = createSandbox({ pathname: tc.path, activeElement: triggerBtn });
+    const env = createSandbox({
+      pathname: tc.path,
+      activeElement: triggerBtn,
+      nowMs: Date.UTC(2026, 11, 15, 12, 0, 0),
+    });
     const { FootyUI } = env.sandbox;
     const todayNum = FootyUI.getGamePuzzleNum('club_connect');
     const minNum = FootyUI.getMinArchivePuzzleNum(todayNum);
@@ -304,25 +324,16 @@ function run() {
       modal.element.innerHTML.includes(`min="${minNum}" max="${todayNum}"`),
       `${tc.lang}: jump input must enforce [${minNum}..${todayNum}] bounds`
     );
-    let calendarHtml = modal.element.innerHTML;
-    // On days 1-3 of a UTC month, todayNum - 1..3 spill into the previous month's calendar grid.
-    if (new Date().getUTCDate() <= 3) {
-      const prevMonthBtn = createEl('BUTTON');
-      prevMonthBtn.setAttribute('data-ab-month', '-1');
-      prevMonthBtn.closest = (sel) => (sel === '[data-ab-month]' ? prevMonthBtn : null);
-      modal.element.dispatch('click', { target: prevMonthBtn });
-      calendarHtml += modal.element.innerHTML;
-    }
     assert.ok(
-      calendarHtml.includes(`data-ab-pnum="${todayNum - 1}" data-ab-status="won"`),
+      modal.element.innerHTML.includes(`data-ab-pnum="${todayNum - 1}" data-ab-status="won"`),
       `${tc.lang}: solved puzzle badge missing`
     );
     assert.ok(
-      calendarHtml.includes(`data-ab-pnum="${todayNum - 2}" data-ab-status="partial"`),
+      modal.element.innerHTML.includes(`data-ab-pnum="${todayNum - 2}" data-ab-status="partial"`),
       `${tc.lang}: partial puzzle badge missing`
     );
     assert.ok(
-      calendarHtml.includes(`data-ab-pnum="${todayNum - 3}" data-ab-status="loss"`),
+      modal.element.innerHTML.includes(`data-ab-pnum="${todayNum - 3}" data-ab-status="loss"`),
       `${tc.lang}: missed puzzle badge missing`
     );
     const openEv = env.tracked.find((e) => e.name === 'archive_browser_open');
@@ -432,6 +443,48 @@ function run() {
     assert.ok(injected, 'Lobby archive click must lazy-load /games/footy-permalink.min.js');
   }
   console.log('  ✓ 4. Lobby 90-Day Archive click lazy-load verified');
+
+  // 5. Month-boundary behavior on the 1st of a UTC month (prev-month navigation reveals yesterday's badges)
+  {
+    const env = createSandbox({
+      pathname: '/games/club_connect.html',
+      nowMs: Date.UTC(2027, 0, 1, 0, 5, 0),
+    });
+    const { FootyUI } = env.sandbox;
+    const todayNum = FootyUI.getGamePuzzleNum('club_connect');
+    const st = new FootyUI.FootyStorage('club_connect', { dailyOnly: true });
+    st.recordResult(todayNum - 1, true, 5, 5, true, 'win');
+    st.recordResult(todayNum - 2, false, 3, 5, true, 'partial');
+    st.recordResult(todayNum - 3, false, 0, 5, true, 'loss');
+
+    const modal = FootyUI.openArchiveBrowser('club_connect', { source: 'header_badge' });
+    assert.ok(
+      modal.element.innerHTML.includes(`data-ab-pnum="${todayNum}"`),
+      'On 1st of month, initial calendar month must render todayNum'
+    );
+    assert.ok(
+      !modal.element.innerHTML.includes(`data-ab-pnum="${todayNum - 1}"`),
+      'On 1st of month, initial calendar month must not render previous month cells'
+    );
+
+    const prevMonthBtn = createEl('BUTTON');
+    prevMonthBtn.setAttribute('data-ab-month', '-1');
+    prevMonthBtn.closest = (sel) => (sel === '[data-ab-month]' ? prevMonthBtn : null);
+    modal.element.dispatch('click', { target: prevMonthBtn });
+    assert.ok(
+      modal.element.innerHTML.includes(`data-ab-pnum="${todayNum - 1}" data-ab-status="won"`),
+      'Prev-month navigation from 1st of month must reveal yesterday solved badge'
+    );
+    assert.ok(
+      modal.element.innerHTML.includes(`data-ab-pnum="${todayNum - 2}" data-ab-status="partial"`),
+      'Prev-month navigation from 1st of month must reveal partial badge'
+    );
+    assert.ok(
+      modal.element.innerHTML.includes(`data-ab-pnum="${todayNum - 3}" data-ab-status="loss"`),
+      'Prev-month navigation from 1st of month must reveal loss badge'
+    );
+  }
+  console.log('  ✓ 5. Month-boundary 1st-of-month calendar and prev-month navigation verified');
 
   console.log('All Archive Browser modal tests passed!');
 }
