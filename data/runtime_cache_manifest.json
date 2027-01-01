@@ -65,7 +65,7 @@
     "games/footy-engine-kit.min.js": "e234816e86000680",
     "games/footy-top10-engine.min.js": "8ed479db8170f60f",
     "games/footy-scorecard-image.min.js": "eb18544856ea6ec9",
-    "games/footy-pass-and-play.min.js": "d969ad3def7f060e",
+    "games/footy-pass-and-play.min.js": "a6f3bf8245033a06",
     "games/footy-sfx.min.js": "6f1529d3e05bde89",
     "games/engines/anyone_but.min.js": "f0a99b149fe0fba6",
     "games/engines/club_connect.min.js": "4d2d3700a63a44f4",
@@ -80,5 +80,5 @@
     "games/engines/top_transfers.min.js": "4686d5e21c11f5aa",
     "games/engines/transfer_destination.min.js": "85c800608563a2b3"
   },
-  "runtimeFingerprint": "63a758bcff0d4ccc"
+  "runtimeFingerprint": "c26f06bb0252f42f"
 }
