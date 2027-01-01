@@ -1719,6 +1719,70 @@ assert.strictEqual(FootyUI.isNationalityMatch('Brazil U21', 'Brazil'), true);
             any(isinstance(pid, int) and pid > 0 for pid in tat_data.get("valid_player_ids", []))
         )
 
+    def test_static_club_connect_html_and_league_packs_have_player_ids(self):
+        import glob
+
+        html_files = sorted(
+            glob.glob(os.path.join(ROOT_DIR, "games", "club_connect*.html"))
+            + glob.glob(os.path.join(ROOT_DIR, "es", "games", "club_connect*.html"))
+            + glob.glob(os.path.join(ROOT_DIR, "pt", "games", "club_connect*.html"))
+        )
+        self.assertEqual(
+            len(html_files),
+            24,
+            f"Expected 24 static Club Connect HTML files (EN/ES/PT daily + 7 archive), found {len(html_files)}",
+        )
+        for path in html_files:
+            with open(path, encoding="utf-8") as f:
+                html = f.read()
+            m = re.search(r"DAILY_CLUBCONNECT_GAME\s*=\s*(\{.*?\});", html, re.S)
+            self.assertIsNotNone(m, f"Missing DAILY_CLUBCONNECT_GAME in {path}")
+            payload = json.loads(m.group(1))
+            players = payload.get("players", [])
+            self.assertEqual(len(players), 5, f"Expected 5 players in {path}")
+            for p in players:
+                pid = p.get("player_id")
+                self.assertIsInstance(
+                    pid,
+                    int,
+                    f"Missing numeric player_id on {p.get('player_name')} in {path}: {pid!r}",
+                )
+                self.assertGreater(pid, 0, f"Non-positive player_id in {path}: {pid!r}")
+
+        pack_chunks = sorted(
+            glob.glob(
+                os.path.join(ROOT_DIR, "games", "league-packs", "*", "club_connect", "c*.json")
+            )
+        )
+        self.assertGreater(len(pack_chunks), 0, "No Club Connect league pack chunks found")
+        total_players = 0
+        numeric_players = 0
+        for chunk_path in pack_chunks:
+            with open(chunk_path, encoding="utf-8") as f:
+                chunk = json.load(f)
+            for entry in chunk.get("puzzles", []):
+                for p in entry.get("data", {}).get("players", []):
+                    total_players += 1
+                    self.assertIn(
+                        "player_id",
+                        p,
+                        f"Missing player_id key on {p.get('player_name')} in {chunk_path}",
+                    )
+                    pid = p["player_id"]
+                    if isinstance(pid, int) and pid > 0:
+                        numeric_players += 1
+                    else:
+                        self.assertTrue(
+                            isinstance(pid, str) and pid.startswith("custom:player:"),
+                            f"Unexpected non-numeric player_id {pid!r} on {p.get('player_name')} in {chunk_path}",
+                        )
+        self.assertGreater(total_players, 1000)
+        self.assertGreaterEqual(
+            numeric_players / total_players,
+            0.99,
+            f"Expected >=99% numeric player_id coverage in Club Connect league packs, got {numeric_players}/{total_players}",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
