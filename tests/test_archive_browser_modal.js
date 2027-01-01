@@ -304,16 +304,25 @@ function run() {
       modal.element.innerHTML.includes(`min="${minNum}" max="${todayNum}"`),
       `${tc.lang}: jump input must enforce [${minNum}..${todayNum}] bounds`
     );
+    // On UTC days 1–3 of a month, todayNum-1/-2/-3 fall in the previous calendar month.
+    let calendarHtml = modal.element.innerHTML;
+    if (new Date().getUTCDate() <= 3) {
+      const prevBtn = createEl('BUTTON');
+      prevBtn.setAttribute('data-ab-month', '-1');
+      prevBtn.closest = (sel) => (sel === '[data-ab-month]' ? prevBtn : null);
+      modal.element.dispatch('click', { target: prevBtn });
+      calendarHtml += modal.element.innerHTML;
+    }
     assert.ok(
-      modal.element.innerHTML.includes(`data-ab-pnum="${todayNum - 1}" data-ab-status="won"`),
+      calendarHtml.includes(`data-ab-pnum="${todayNum - 1}" data-ab-status="won"`),
       `${tc.lang}: solved puzzle badge missing`
     );
     assert.ok(
-      modal.element.innerHTML.includes(`data-ab-pnum="${todayNum - 2}" data-ab-status="partial"`),
+      calendarHtml.includes(`data-ab-pnum="${todayNum - 2}" data-ab-status="partial"`),
       `${tc.lang}: partial puzzle badge missing`
     );
     assert.ok(
-      modal.element.innerHTML.includes(`data-ab-pnum="${todayNum - 3}" data-ab-status="loss"`),
+      calendarHtml.includes(`data-ab-pnum="${todayNum - 3}" data-ab-status="loss"`),
       `${tc.lang}: missed puzzle badge missing`
     );
     const openEv = env.tracked.find((e) => e.name === 'archive_browser_open');
