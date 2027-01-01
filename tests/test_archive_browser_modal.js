@@ -305,15 +305,28 @@ function run() {
       `${tc.lang}: jump input must enforce [${minNum}..${todayNum}] bounds`
     );
     assert.ok(
-      modal.element.innerHTML.includes(`data-ab-pnum="${todayNum - 1}" data-ab-status="won"`),
+      modal.element.innerHTML.includes(`data-ab-pnum="${todayNum}"`),
+      `${tc.lang}: today puzzle cell missing in current calendar month`
+    );
+    // On UTC days 1-3 of any month, todayNum - 1..3 span into the previous calendar month.
+    let calendarHtml = modal.element.innerHTML;
+    if (!calendarHtml.includes(`data-ab-pnum="${todayNum - 3}"`)) {
+      const prevMonthBtn = createEl('BUTTON');
+      prevMonthBtn.setAttribute('data-ab-month', '-1');
+      prevMonthBtn.closest = (sel) => (sel === '[data-ab-month]' ? prevMonthBtn : null);
+      modal.element.dispatch('click', { target: prevMonthBtn });
+      calendarHtml += modal.element.innerHTML;
+    }
+    assert.ok(
+      calendarHtml.includes(`data-ab-pnum="${todayNum - 1}" data-ab-status="won"`),
       `${tc.lang}: solved puzzle badge missing`
     );
     assert.ok(
-      modal.element.innerHTML.includes(`data-ab-pnum="${todayNum - 2}" data-ab-status="partial"`),
+      calendarHtml.includes(`data-ab-pnum="${todayNum - 2}" data-ab-status="partial"`),
       `${tc.lang}: partial puzzle badge missing`
     );
     assert.ok(
-      modal.element.innerHTML.includes(`data-ab-pnum="${todayNum - 3}" data-ab-status="loss"`),
+      calendarHtml.includes(`data-ab-pnum="${todayNum - 3}" data-ab-status="loss"`),
       `${tc.lang}: missed puzzle badge missing`
     );
     const openEv = env.tracked.find((e) => e.name === 'archive_browser_open');
