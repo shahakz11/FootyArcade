@@ -119,7 +119,7 @@ const OUTREACH_ROLLUP_SHEET_NAME = 'Outreach_Attribution_Rollup';
 const OUTREACH_ATTRIBUTION_CACHE_KEY = 'outreach_attribution_rollup_v1';
 const OUTREACH_ATTRIBUTION_CACHE_TTL_SECONDS = 300; // 5 minutes
 const OUTREACH_SCANNER_BURST_WINDOW_MS = 10 * 1000; // 10-second multi-content cross-link burst window
-const OUTREACH_SCANNER_POST_SEND_WINDOW_MS = 60 * 1000; // 60-second post-send scanner proximity window
+const OUTREACH_SCANNER_POST_SEND_WINDOW_MS = 300 * 1000; // 300-second (5-minute) post-send scanner proximity window
 const OUTREACH_PROSPECT_TAB_NAMES = [
   'Outreach - English',
   'Outreach - Spanish',
@@ -340,6 +340,7 @@ const OUTREACH_REFERRALS_HEADERS = [
   'Path',
   'Landings',
   'Last Updated',
+  'First Seen',
 ];
 const OUTREACH_ROLLUP_HEADERS = [
   'UTM Source',
@@ -410,7 +411,7 @@ const DAILY_BENCHMARKS_WATERMARK_META_PROP_KEY = 'DAILY_BENCHMARK_ROLLUP_WATERMA
 const DAILY_BENCHMARKS_WATERMARK_SCHEMA_VERSION = 1;
 const OUTREACH_ROLLUP_EVENTS_WATERMARK_PROP_KEY = 'OUTREACH_ROLLUP_EVENTS_WATERMARK';
 const OUTREACH_ROLLUP_WATERMARK_META_PROP_KEY = 'OUTREACH_ROLLUP_WATERMARK_V1';
-const OUTREACH_ROLLUP_WATERMARK_SCHEMA_VERSION = 3;
+const OUTREACH_ROLLUP_WATERMARK_SCHEMA_VERSION = 4;
 const WORKBOOK_CELL_BUDGET_WARN_THRESHOLD = 7000000; // 70% of Google Sheets 10,000,000-cell cap
 const EVENTS_RETENTION_TTL_DAYS = 30;
 const VAR_REVIEWS_RETENTION_TTL_DAYS = 90;
@@ -11251,6 +11252,8 @@ function buildOutreachReferralRow_(headers, fields) {
     if (h === 'path') return fields.routePath;
     if (h === 'landings') return fields.landings;
     if (h === 'last updated' || h === 'last_updated') return fields.lastUpdated;
+    if (h === 'first seen' || h === 'first_seen')
+      return fields.firstSeen || fields.lastUpdated || '';
     return '';
   });
 }
@@ -11279,8 +11282,7 @@ function handleOutreachReferral(payload) {
 
   const now = new Date();
   const nowIso = now.toISOString();
-  const rawDate = String(payload.date || '').trim();
-  const utcDate = ISO_UTC_DATE_RE.test(rawDate) ? rawDate : nowIso.slice(0, 10);
+  const utcDate = nowIso.slice(0, 10);
   const utmContent = normalizeOutreachSlug_(payload.utm_content || payload.utmContent);
   const locale = normalizeSupportedLocale_(payload.locale);
   const routePath = normalizeOutreachPath_(payload.path);
@@ -11294,6 +11296,7 @@ function handleOutreachReferral(payload) {
     routePath: routePath,
     landings: 1,
     lastUpdated: nowIso,
+    firstSeen: nowIso,
   };
 
   const fastResult = tryAppendRowsViaSheetsV4_(
@@ -11323,6 +11326,20 @@ function handleOutreachReferral(payload) {
       sheet = doc.insertSheet(OUTREACH_REFERRALS_SHEET_NAME);
     }
     const headers = ensureOutreachReferralsHeaders_(sheet, { lockHeld: true });
+    const headerMap = buildHeaderIndexMap_(headers);
+    const dateColIdx =
+      headerMap['utc date'] !== undefined
+        ? headerMap['utc date']
+        : headerMap['utc_date'] !== undefined
+          ? headerMap['utc_date']
+          : 0;
+    const targetRow = typeof sheet.getLastRow === 'function' ? sheet.getLastRow() + 1 : 0;
+    if (targetRow >= 2 && typeof sheet.getRange === 'function') {
+      const dateCell = sheet.getRange(targetRow, dateColIdx + 1, 1, 1);
+      if (dateCell && typeof dateCell.setNumberFormat === 'function') {
+        dateCell.setNumberFormat('@');
+      }
+    }
     sheet.appendRow(sanitizeRow(buildOutreachReferralRow_(headers, referralFields)));
 
     return jsonResponse_({ status: 'success', landings: 1 });
@@ -11851,7 +11868,14 @@ function parsePreciseTimestampMs_(val, sheetTz) {
  */
 function readOutreachSentTimestampsByPartner_(spreadsheet, sheetTz) {
   const sentByPartner = {};
+  const bouncedByPartner = {};
+  const nonBouncedSendByPartner = {};
   if (!spreadsheet || typeof spreadsheet.getSheetByName !== 'function') {
+    Object.defineProperty(sentByPartner, '__bouncedPartners', {
+      value: {},
+      enumerable: false,
+      configurable: true,
+    });
     return sentByPartner;
   }
 
@@ -11885,17 +11909,41 @@ function readOutreachSentTimestampsByPartner_(spreadsheet, sheetTz) {
         : headers['sent_timestamp'] !== undefined
           ? headers['sent_timestamp']
           : -1;
-    if (partnerIdx < 0 || sentIdx < 0 || partnerIdx >= lastCol || sentIdx >= lastCol) {
+    const statusIdx = headers['status'] !== undefined ? headers['status'] : -1;
+    if (partnerIdx < 0 || partnerIdx >= lastCol) {
+      continue;
+    }
+    const hasSentCol = sentIdx >= 0 && sentIdx < lastCol;
+    const hasStatusCol = statusIdx >= 0 && statusIdx < lastCol;
+    if (!hasSentCol && !hasStatusCol) {
       continue;
     }
 
     const numRows = lastRow - 1;
     const partnerCol = tab.getRange(2, partnerIdx + 1, numRows, 1).getValues();
-    const sentCol = tab.getRange(2, sentIdx + 1, numRows, 1).getValues();
+    const sentCol = hasSentCol ? tab.getRange(2, sentIdx + 1, numRows, 1).getValues() : null;
+    const statusCol = hasStatusCol ? tab.getRange(2, statusIdx + 1, numRows, 1).getValues() : null;
     for (let r = 0; r < numRows; r++) {
       const slug = normalizeOutreachSlug_(partnerCol[r] ? partnerCol[r][0] : '');
       if (!slug) continue;
-      const sentMs = parsePreciseTimestampMs_(sentCol[r] ? sentCol[r][0] : '', sheetTz);
+      const status = statusCol
+        ? String(statusCol[r] ? statusCol[r][0] : '')
+            .trim()
+            .toUpperCase()
+        : '';
+      const sentMs = sentCol
+        ? parsePreciseTimestampMs_(sentCol[r] ? sentCol[r][0] : '', sheetTz)
+        : NaN;
+      if (status === 'BOUNCED') {
+        bouncedByPartner[slug] = true;
+      } else if (
+        Number.isFinite(sentMs) ||
+        status === 'SENT' ||
+        status === 'REPLIED' ||
+        status.indexOf('SENT') !== -1
+      ) {
+        nonBouncedSendByPartner[slug] = true;
+      }
       if (!Number.isFinite(sentMs)) continue;
       if (!Object.prototype.hasOwnProperty.call(sentByPartner, slug)) {
         sentByPartner[slug] = [];
@@ -11904,25 +11952,56 @@ function readOutreachSentTimestampsByPartner_(spreadsheet, sheetTz) {
     }
   }
 
+  const bouncedOnlyPartners = {};
+  const bouncedSlugs = Object.keys(bouncedByPartner);
+  for (let i = 0; i < bouncedSlugs.length; i++) {
+    const slug = bouncedSlugs[i];
+    if (!nonBouncedSendByPartner[slug]) {
+      bouncedOnlyPartners[slug] = true;
+    }
+  }
+  Object.defineProperty(sentByPartner, '__bouncedPartners', {
+    value: bouncedOnlyPartners,
+    enumerable: false,
+    configurable: true,
+  });
+
   return sentByPartner;
 }
 
 /**
- * Classifies Outreach_Referrals rows belonging to automated email security scanners:
- *  1. outreach_email hits arriving within 60 seconds after a partner's Sent Timestamp
- *  2. outreach_email hits where 2+ distinct utm_content links for the same utm_source
+ * Classifies Outreach_Referrals and Events rows belonging to automated email security scanners:
+ *  1. outreach_email/email hits for partners whose email lead is BOUNCED with no non-bounced send
+ *  2. outreach_email/email hits arriving within 300 seconds (5 minutes) after a partner's Sent Timestamp
+ *  3. outreach_email/email hits where 2+ distinct utm_content links for the same utm_source
  *     fire within a 10-second burst window.
  */
 function markOutreachScannerRows_(entries, sentTimestampsByPartner) {
   const filtered = new Array(entries.length).fill(false);
   const emailIndicesBySource = {};
+  const bouncedPartners =
+    sentTimestampsByPartner &&
+    sentTimestampsByPartner.__bouncedPartners &&
+    typeof sentTimestampsByPartner.__bouncedPartners === 'object'
+      ? sentTimestampsByPartner.__bouncedPartners
+      : null;
 
   for (let i = 0; i < entries.length; i++) {
     const entry = entries[i];
+    if (entry.medium !== 'outreach_email' && entry.medium !== 'email') {
+      continue;
+    }
+
     if (
-      (entry.medium !== 'outreach_email' && entry.medium !== 'email') ||
-      !Number.isFinite(entry.eventMs)
+      bouncedPartners &&
+      Object.prototype.hasOwnProperty.call(bouncedPartners, entry.source) &&
+      bouncedPartners[entry.source]
     ) {
+      filtered[i] = true;
+      continue;
+    }
+
+    if (!Number.isFinite(entry.eventMs)) {
       continue;
     }
 
@@ -12177,6 +12256,12 @@ function computeOutreachAttributionRollup(doc, options) {
           : refHeaders['last_updated'] !== undefined
             ? refHeaders['last_updated']
             : 8;
+      const firstSeenIdx =
+        refHeaders['first seen'] !== undefined
+          ? refHeaders['first seen']
+          : refHeaders['first_seen'] !== undefined
+            ? refHeaders['first_seen']
+            : -1;
 
       const refNumRows = refLastRow - 1;
       const requiredRefCols = [
@@ -12187,6 +12272,7 @@ function computeOutreachAttributionRollup(doc, options) {
         contentIdx,
         landingsIdx,
         updatedIdx,
+        firstSeenIdx,
       ];
       const refColsByIdx = {};
       for (let c = 0; c < requiredRefCols.length; c++) {
@@ -12211,6 +12297,7 @@ function computeOutreachAttributionRollup(doc, options) {
       const contentCol = refColsByIdx[contentIdx] || [];
       const landingsCol = refColsByIdx[landingsIdx] || [];
       const updatedCol = refColsByIdx[updatedIdx] || [];
+      const firstSeenCol = firstSeenIdx >= 0 ? refColsByIdx[firstSeenIdx] || [] : [];
 
       const referralEntries = [];
       for (let i = 0; i < refNumRows; i++) {
@@ -12233,8 +12320,18 @@ function computeOutreachAttributionRollup(doc, options) {
         if (landings <= 0) continue;
 
         const updatedIso = toIsoTimestampCellString_(updatedCol[i], sheetTz);
-        const ts = updatedIso || toIsoTimestampCellString_(dateCol[i], sheetTz);
-        const eventMs = parsePreciseTimestampMs_(updatedCol[i], sheetTz);
+        const firstSeenIso =
+          firstSeenIdx >= 0 ? toIsoTimestampCellString_(firstSeenCol[i], sheetTz) : '';
+        const ts = updatedIso || firstSeenIso || toIsoTimestampCellString_(dateCol[i], sheetTz);
+        const updatedMs = parsePreciseTimestampMs_(updatedCol[i], sheetTz);
+        const firstSeenMs =
+          firstSeenIdx >= 0 ? parsePreciseTimestampMs_(firstSeenCol[i], sheetTz) : NaN;
+        const eventMs =
+          Number.isFinite(firstSeenMs) && Number.isFinite(updatedMs)
+            ? Math.min(firstSeenMs, updatedMs)
+            : Number.isFinite(firstSeenMs)
+              ? firstSeenMs
+              : updatedMs;
 
         referralEntries.push({
           source: source,
@@ -12401,7 +12498,9 @@ function computeOutreachAttributionRollup(doc, options) {
               eventMs: eventMs,
             });
           } else if (
-            (eventName === 'game_start' || eventName === 'press_kit_download') &&
+            (eventName === 'game_start' ||
+              eventName === 'press_kit_download' ||
+              (eventName === 'page_view' && !source && !medium)) &&
             visitorId &&
             Number.isFinite(eventMs)
           ) {
@@ -12642,8 +12741,50 @@ const OUTREACH_SYNC_MAX_ELAPSED_MS = 90000;
 
 /**
  * Normalizes a UTC date cell value into YYYY-MM-DD when possible.
+ * Formats SpreadsheetApp Date objects in sheetTz so positive-UTC-offset sheets
+ * never shift local-midnight dates backward by one day.
  */
 function normalizeOutreachReferralDateCell_(val, sheetTz) {
+  if (val instanceof Date && !isNaN(val.getTime())) {
+    const tz = String(sheetTz || getSpreadsheetTimeZoneSafe_() || 'UTC').trim() || 'UTC';
+    if (typeof Intl !== 'undefined') {
+      const formatter = getSerialDateTzFormatter_(tz);
+      if (formatter) {
+        const parts = formatter.formatToParts(val);
+        let year = '';
+        let month = '';
+        let day = '';
+        for (let i = 0; i < parts.length; i++) {
+          if (parts[i].type === 'year') year = parts[i].value;
+          else if (parts[i].type === 'month') month = parts[i].value;
+          else if (parts[i].type === 'day') day = parts[i].value;
+        }
+        if (year && month && day) {
+          const formatted = year + '-' + month + '-' + day;
+          if (ISO_UTC_DATE_RE.test(formatted)) {
+            return formatted;
+          }
+        }
+      }
+    }
+    if (
+      typeof Utilities !== 'undefined' &&
+      Utilities &&
+      typeof Utilities.formatDate === 'function'
+    ) {
+      const utilFormatted = Utilities.formatDate(val, tz, 'yyyy-MM-dd');
+      if (ISO_UTC_DATE_RE.test(utilFormatted)) {
+        return utilFormatted;
+      }
+    }
+    return val.toISOString().slice(0, 10);
+  }
+  if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
+    const serialDate = new Date(Math.round((val - 25569) * 86400000));
+    if (!isNaN(serialDate.getTime())) {
+      return serialDate.toISOString().slice(0, 10);
+    }
+  }
   const raw = String(val || '').trim();
   if (ISO_UTC_DATE_RE.test(raw)) {
     return raw;
@@ -12658,7 +12799,8 @@ function normalizeOutreachReferralDateCell_(val, sheetTz) {
 /**
  * Losslessly compacts duplicate daily rows in Outreach_Referrals while the caller holds
  * acquireSheetWriteLock_. Groups by (utcDate, utmSource, utmMedium, utmCampaign, utmContent,
- * locale, path), sums numeric landings, and retains the maximum lastUpdated ISO timestamp.
+ * locale, path), sums numeric landings, retains the earliest First Seen timestamp (min)
+ * alongside the maximum Last Updated ISO timestamp, and formats UTC Date as plain text (@).
  * Skips rewriting when no row reduction occurs.
  */
 function compactOutreachReferralsSheet_(doc, sheetTz, options) {
@@ -12683,12 +12825,11 @@ function compactOutreachReferralsSheet_(doc, sheetTz, options) {
     () => {
       const tz = sheetTz || getSpreadsheetTimeZoneSafe_(doc);
       const refData = referralsSheet.getDataRange().getValues();
-      const headerRow =
+      const rawHeaderRow =
         Array.isArray(refData[0]) && refData[0].length > 0
-          ? refData[0]
-          : OUTREACH_REFERRALS_HEADERS;
-      const numCols = headerRow.length || OUTREACH_REFERRALS_HEADERS.length;
-      const refHeaders = buildHeaderIndexMap_(headerRow);
+          ? refData[0].slice()
+          : OUTREACH_REFERRALS_HEADERS.slice();
+      const refHeaders = buildHeaderIndexMap_(rawHeaderRow);
 
       const dateIdx =
         refHeaders['utc date'] !== undefined
@@ -12729,6 +12870,16 @@ function compactOutreachReferralsSheet_(doc, sheetTz, options) {
           : refHeaders['last_updated'] !== undefined
             ? refHeaders['last_updated']
             : 8;
+      const firstSeenIdx =
+        refHeaders['first seen'] !== undefined
+          ? refHeaders['first seen']
+          : refHeaders['first_seen'] !== undefined
+            ? refHeaders['first_seen']
+            : -1;
+
+      const needsFirstSeenHeader = firstSeenIdx < 0;
+      const headerRow = needsFirstSeenHeader ? rawHeaderRow.concat(['First Seen']) : rawHeaderRow;
+      const numCols = headerRow.length || OUTREACH_REFERRALS_HEADERS.length;
 
       const groupedByKey = {};
       const orderedEntries = [];
@@ -12755,6 +12906,14 @@ function compactOutreachReferralsSheet_(doc, sheetTz, options) {
         const routePath = normalizeOutreachPath_(row[pathIdx]);
         const landings = parseInt(row[landingsIdx], 10) || 0;
         const lastUpdated = toIsoTimestampCellString_(row[updatedIdx], tz);
+        const rawFirstSeen =
+          firstSeenIdx >= 0 ? toIsoTimestampCellString_(row[firstSeenIdx], tz) : '';
+        const firstSeen =
+          rawFirstSeen && lastUpdated
+            ? rawFirstSeen < lastUpdated
+              ? rawFirstSeen
+              : lastUpdated
+            : rawFirstSeen || lastUpdated;
 
         const key = [
           utcDate,
@@ -12777,6 +12936,7 @@ function compactOutreachReferralsSheet_(doc, sheetTz, options) {
               routePath: routePath,
               landings: landings,
               lastUpdated: lastUpdated,
+              firstSeen: firstSeen,
             },
           };
           groupedByKey[key] = entry;
@@ -12786,6 +12946,9 @@ function compactOutreachReferralsSheet_(doc, sheetTz, options) {
           existing.landings += landings;
           if (lastUpdated && (!existing.lastUpdated || lastUpdated > existing.lastUpdated)) {
             existing.lastUpdated = lastUpdated;
+          }
+          if (firstSeen && (!existing.firstSeen || firstSeen < existing.firstSeen)) {
+            existing.firstSeen = firstSeen;
           }
         }
       }
@@ -12811,7 +12974,22 @@ function compactOutreachReferralsSheet_(doc, sheetTz, options) {
       });
 
       if (compactedRows.length > 0) {
-        referralsSheet.getRange(2, 1, compactedRows.length, numCols).setValues(compactedRows);
+        const dateColRange = referralsSheet.getRange(2, dateIdx + 1, compactedRows.length, 1);
+        if (dateColRange && typeof dateColRange.setNumberFormat === 'function') {
+          dateColRange.setNumberFormat('@');
+        }
+        if (needsFirstSeenHeader) {
+          referralsSheet
+            .getRange(1, 1, 1 + compactedRows.length, numCols)
+            .setValues([headerRow].concat(compactedRows));
+          safeCachePutJson_(
+            SHEET_HEADERS_CACHE_KEY_OUTREACH_REFERRALS,
+            headerRow,
+            SHEET_HEADERS_CACHE_TTL_SECONDS
+          );
+        } else {
+          referralsSheet.getRange(2, 1, compactedRows.length, numCols).setValues(compactedRows);
+        }
       }
       referralsSheet.deleteRows(2 + compactedRows.length, rowsRemoved);
 

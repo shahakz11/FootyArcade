@@ -226,13 +226,14 @@ export function faIconSvg(d, size = 18, className = '', style = '', sw = 2) {
 }
 
 export function createHeaderIconBtn(id, cls, ariaLabel, title, iconPath, onClick) {
-  const btn = $el('button');
-  btn.id = id;
-  btn.type = 'button';
-  btn.className = `${cls} text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer`;
+  const btn = Object.assign($el('button'), {
+    id,
+    type: 'button',
+    className: `${cls} text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer`,
+    title,
+    innerHTML: faIconSvg(iconPath, 20),
+  });
   btn.setAttribute('aria-label', ariaLabel);
-  btn.title = title;
-  btn.innerHTML = faIconSvg(iconPath, 20);
   btn.addEventListener('click', () => onClick(btn));
   return btn;
 }
@@ -299,13 +300,13 @@ export function mountSettingsTrigger(onOpenSettings) {
 
 export function mountFeedbackTrigger() {
   if (typeof document > 'u' || $id('fa-feedback-btn') || $id('fa-feedback-modal')) return;
-  const trigger = $el('button');
-  trigger.type = 'button';
-  trigger.className = 'fa-feedback-trigger';
-  trigger.id = 'fa-feedback-btn';
-  trigger.innerHTML = `${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}<span>${_tKey('feedback', 'Feedback')}</span>`;
-  const dock = $el('div');
-  dock.className = 'fa-feedback-dock';
+  const trigger = Object.assign($el('button'), {
+    type: 'button',
+    className: 'fa-feedback-trigger',
+    id: 'fa-feedback-btn',
+    innerHTML: `${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}<span>${_tKey('feedback', 'Feedback')}</span>`,
+  });
+  const dock = Object.assign($el('div'), { className: 'fa-feedback-dock' });
   dock.appendChild(trigger);
   (
     document.querySelector?.('footer') ||
@@ -335,13 +336,14 @@ export function getDisplayPrefs() {
 }
 
 export function applyDisplayPrefs(prefs, notify) {
-  const n = (_memoryDisplayPrefs = _normalizePrefs(prefs));
+  const n = (_memoryDisplayPrefs = _normalizePrefs(prefs)),
+    isDark = n.theme === 'dark';
   if (typeof document < 'u') {
     const root = document.documentElement;
     if (root) {
       root.setAttribute?.('data-theme', n.theme);
       root.setAttribute?.('data-contrast', n.contrast);
-      root.classList?.[n.theme === 'dark' ? 'add' : 'remove']('dark');
+      root.classList?.[isDark ? 'add' : 'remove']('dark');
       let meta = document.querySelector?.('meta[name="theme-color"]');
       if (!meta && document.head && document.createElement) {
         (meta = $el('meta')).name = 'theme-color';
@@ -350,15 +352,15 @@ export function applyDisplayPrefs(prefs, notify) {
       meta?.setAttribute?.('content', n.theme === 'dark' ? '#0f172a' : '#f8fafc');
     }
     [
-      ['dark-theme', n.theme === 'dark'],
+      ['dark-theme', isDark],
       ['high-contrast', n.contrast === 'high'],
       ['sound-effects', n.sound !== 'off'],
     ].forEach(([k, v]) => $id(`fa-toggle-${k}`)?.setAttribute?.('aria-checked', `${v}`));
   }
   if (notify) {
     try {
-      const type = 'footy:display-prefs-changed';
-      const detail = { ...n };
+      const type = 'footy:display-prefs-changed',
+        detail = { ...n };
       window?.dispatchEvent?.(
         typeof CustomEvent < 'u' ? new CustomEvent(type, { detail }) : { type, detail }
       );

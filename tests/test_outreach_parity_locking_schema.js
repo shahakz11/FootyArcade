@@ -825,7 +825,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
   assert.strictEqual(v4Row[6], 'partner_outreach_es', 'UTM Campaign in col 6');
   assert.strictEqual(v4Row[7], 'outreach_email', 'UTM Medium in col 7');
   assert.strictEqual(v4Row[8], 'panenka', 'UTM Source in col 8');
-  assert.strictEqual(v4Row[9], '2026-12-23', 'UTC Date in col 9');
+  assert.strictEqual(v4Row[9], v4Row[0].slice(0, 10), 'Server-derived UTC Date in col 9');
 
   // 4b: SpreadsheetApp ensureOutreachReferralsHeaders_ fallback path with reordered + extended headers
   const refSheet = createMockSheet('Outreach_Referrals', [reorderedHeaders]);
@@ -853,7 +853,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
   assert.strictEqual(fbRow[6], 'partner_outreach_es', 'Fallback UTM Campaign in col 6');
   assert.strictEqual(fbRow[7], 'outreach_email', 'Fallback UTM Medium in col 7');
   assert.strictEqual(fbRow[8], 'panenka', 'Fallback UTM Source in col 8');
-  assert.strictEqual(fbRow[9], '2026-12-23', 'Fallback UTC Date in col 9');
+  assert.strictEqual(fbRow[9], fbRow[0].slice(0, 10), 'Fallback server-derived UTC Date in col 9');
 
   console.log(
     '  ✓ handleOutreachReferral maps values by live Outreach_Referrals header order on both Sheets v4 and fallback paths'

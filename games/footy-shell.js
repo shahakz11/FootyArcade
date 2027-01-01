@@ -307,13 +307,14 @@
   }
 
   function createHeaderIconBtn(id, cls, ariaLabel, title, iconPath, onClick) {
-    const btn = $el('button');
-    btn.id = id;
-    btn.type = 'button';
-    btn.className = `${cls} text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer`;
+    const btn = Object.assign($el('button'), {
+      id,
+      type: 'button',
+      className: `${cls} text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer`,
+      title,
+      innerHTML: faIconSvg(iconPath, 20),
+    });
     btn.setAttribute('aria-label', ariaLabel);
-    btn.title = title;
-    btn.innerHTML = faIconSvg(iconPath, 20);
     btn.addEventListener('click', () => onClick(btn));
     return btn;
   }
@@ -382,13 +383,13 @@
 
   function mountFeedbackTrigger() {
     if (typeof document > 'u' || $id('fa-feedback-btn') || $id('fa-feedback-modal')) return;
-    const trigger = $el('button');
-    trigger.type = 'button';
-    trigger.className = 'fa-feedback-trigger';
-    trigger.id = 'fa-feedback-btn';
-    trigger.innerHTML = `${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}<span>${_tKey('feedback', 'Feedback')}</span>`;
-    const dock = $el('div');
-    dock.className = 'fa-feedback-dock';
+    const trigger = Object.assign($el('button'), {
+      type: 'button',
+      className: 'fa-feedback-trigger',
+      id: 'fa-feedback-btn',
+      innerHTML: `${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}<span>${_tKey('feedback', 'Feedback')}</span>`,
+    });
+    const dock = Object.assign($el('div'), { className: 'fa-feedback-dock' });
     dock.appendChild(trigger);
     (
       document.querySelector?.('footer') ||
@@ -418,13 +419,14 @@
   }
 
   function applyDisplayPrefs(prefs, notify) {
-    const n = (_memoryDisplayPrefs = _normalizePrefs(prefs));
+    const n = (_memoryDisplayPrefs = _normalizePrefs(prefs)),
+      isDark = n.theme === 'dark';
     if (typeof document < 'u') {
       const root = document.documentElement;
       if (root) {
         root.setAttribute?.('data-theme', n.theme);
         root.setAttribute?.('data-contrast', n.contrast);
-        root.classList?.[n.theme === 'dark' ? 'add' : 'remove']('dark');
+        root.classList?.[isDark ? 'add' : 'remove']('dark');
         let meta = document.querySelector?.('meta[name="theme-color"]');
         if (!meta && document.head && document.createElement) {
           (meta = $el('meta')).name = 'theme-color';
@@ -433,15 +435,15 @@
         meta?.setAttribute?.('content', n.theme === 'dark' ? '#0f172a' : '#f8fafc');
       }
       [
-        ['dark-theme', n.theme === 'dark'],
+        ['dark-theme', isDark],
         ['high-contrast', n.contrast === 'high'],
         ['sound-effects', n.sound !== 'off'],
       ].forEach(([k, v]) => $id(`fa-toggle-${k}`)?.setAttribute?.('aria-checked', `${v}`));
     }
     if (notify) {
       try {
-        const type = 'footy:display-prefs-changed';
-        const detail = { ...n };
+        const type = 'footy:display-prefs-changed',
+          detail = { ...n };
         window?.dispatchEvent?.(
           typeof CustomEvent < 'u' ? new CustomEvent(type, { detail }) : { type, detail }
         );
@@ -1988,52 +1990,43 @@
       return el;
     }
 
-    function init() {
-      if (!canAccessDom()) return { polite: null, assertive: null };
-      const polite = ensureRegion(POLITE_ID, 'status', 'polite');
-      const assertive = ensureRegion(ASSERTIVE_ID, 'alert', 'assertive');
-      return { polite, assertive };
-    }
+    const init = () =>
+      canAccessDom()
+        ? {
+            polite: ensureRegion(POLITE_ID, 'status', 'polite'),
+            assertive: ensureRegion(ASSERTIVE_ID, 'alert', 'assertive'),
+          }
+        : { polite: null, assertive: null };
 
     function stripEmojis(message) {
-      const raw = String(message == null ? '' : message).trim();
-      if (!raw) return '';
-      // Strip decorative emojis, pictographs, dingbats, variation selectors, and ZWJ while preserving EN/ES text
-      const cleaned = raw
-        // eslint-disable-next-line no-misleading-character-class
-        .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}]/gu, '')
-        .replace(/\s+/g, ' ')
-        .trim();
-      return cleaned || raw;
+      const raw = `${message ?? ''}`.trim();
+      return (
+        raw &&
+        (raw
+          // eslint-disable-next-line no-misleading-character-class
+          .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}]/gu, '')
+          .replace(/\s+/g, ' ')
+          .trim() ||
+          raw)
+      );
     }
 
-    function joinMessages(messages) {
-      return messages
-        .map((m) => String(m || '').trim())
+    const joinMessages = (messages) =>
+      messages
+        .map((m) => `${m || ''}`.trim())
         .filter(Boolean)
-        .reduce((acc, part) => {
-          if (!acc) return part;
-          return /[.!?]$/.test(acc) ? `${acc} ${part}` : `${acc}. ${part}`;
-        }, '');
-    }
+        .reduce((a, p) => (a ? `${a}${/[.!?]$/.test(a) ? ' ' : '. '}${p}` : p), '');
 
     function announce(message, politeness = 'polite') {
       const cleanText = stripEmojis(message);
       if (!cleanText) return '';
 
-      const level = politeness === 'assertive' ? 'assertive' : 'polite';
-      const regions = init();
-      const region = level === 'assertive' ? regions.assertive : regions.polite;
+      const level = politeness === 'assertive' ? 'assertive' : 'polite',
+        region = init()[level];
       if (!region) return cleanText;
 
-      if (!pendingQueue[level].includes(cleanText)) {
-        pendingQueue[level].push(cleanText);
-      }
-
-      if (pendingTimers[level]) {
-        clearTimeout(pendingTimers[level]);
-        pendingTimers[level] = null;
-      }
+      if (!pendingQueue[level].includes(cleanText)) pendingQueue[level].push(cleanText);
+      clearTimeout(pendingTimers[level]);
 
       // Clear synchronously so repeated identical messages across actions still trigger AT speech
       region.textContent = '';
@@ -2042,23 +2035,14 @@
         pendingTimers[level] = null;
         const combined = joinMessages(pendingQueue[level]);
         pendingQueue[level] = [];
-        if (combined) {
-          region.textContent = combined;
-        }
+        if (combined) region.textContent = combined;
       }, FLUSH_DELAY_MS);
 
       return cleanText;
     }
 
-    function formatDetails(details) {
-      if (Array.isArray(details)) {
-        return details
-          .map((part) => stripEmojis(part))
-          .filter(Boolean)
-          .join(', ');
-      }
-      return stripEmojis(details);
-    }
+    const formatDetails = (d) =>
+      Array.isArray(d) ? d.map(stripEmojis).filter(Boolean).join(', ') : stripEmojis(d);
 
     const _a11yReveal = (key, en, es, pt, details, opts) => {
       const d = formatDetails(details);
@@ -2102,14 +2086,15 @@
 
     function clear() {
       for (const level of ['polite', 'assertive']) {
-        if (pendingTimers[level]) clearTimeout(pendingTimers[level]);
+        clearTimeout(pendingTimers[level]);
         pendingTimers[level] = null;
         pendingQueue[level] = [];
       }
-      if (!canAccessDom()) return;
-      for (const id of [POLITE_ID, ASSERTIVE_ID]) {
-        const el = $id(id);
-        if (el) el.textContent = '';
+      if (canAccessDom()) {
+        for (const id of [POLITE_ID, ASSERTIVE_ID]) {
+          const el = $id(id);
+          if (el) el.textContent = '';
+        }
       }
     }
 
@@ -5292,18 +5277,15 @@
   // GDPR Cookie Consent & Google Consent Mode v2
 
   // ────────────────────────────────────────────────────────
-  // ────────────────────────────────────────────────────────
   // 10. GDPR Cookie Consent & Google Consent Mode v2
   // ────────────────────────────────────────────────────────
   function updateGtagConsent(status) {
-    if (typeof window < 'u') {
-      window.gtag?.('consent', 'update', {
-        ad_storage: status,
-        ad_user_data: status,
-        ad_personalization: status,
-        analytics_storage: status,
-      });
-    }
+    W()?.gtag?.('consent', 'update', {
+      ad_storage: status,
+      ad_user_data: status,
+      ad_personalization: status,
+      analytics_storage: status,
+    });
     syncMixpanelConsent(status);
   }
 
@@ -5312,7 +5294,7 @@
     LEGACY_KEY: 'footy_consent',
 
     getConsent() {
-      try {
+      return safeTry(() => {
         const s = localStorage,
           stored = s.getItem(this.STORAGE_KEY);
         if (stored === 'granted' || stored === 'denied') return stored;
@@ -5322,25 +5304,23 @@
           s.setItem(this.STORAGE_KEY, mapped);
           return mapped;
         }
-      } catch {}
-      return null;
+        return null;
+      }, null);
     },
 
     setConsent(status) {
-      const isGranted = status === 'granted';
-      const normalized = isGranted ? 'granted' : 'denied';
-      try {
+      const isGranted = status === 'granted',
+        normalized = isGranted ? 'granted' : 'denied';
+      safeTry(() => {
         const s = localStorage;
         s.setItem(this.STORAGE_KEY, normalized);
         s.setItem(this.LEGACY_KEY, isGranted ? 'accepted' : 'declined');
         if (!isGranted) s.removeItem('footy_visitor_id');
-      } catch {}
+      });
       hasPwaAutoPromptEligibility();
 
       if (!isGranted) {
-        try {
-          sessionStorage.removeItem('footy_session_id');
-        } catch {}
+        safeTry(() => sessionStorage.removeItem('footy_session_id'));
         clearAttributionStorage();
         clearPreConsentEvents();
         clearAnalyticsBatchQueue();
@@ -5366,74 +5346,49 @@
       this._deferredShow = null;
       this.hideBanner();
 
-      if (typeof FootyI18n !== 'undefined') {
-        toast(_tKey('toast_consent_saved', ''), 'success');
-      }
+      if (typeof FootyI18n < 'u') toast(_tKey('toast_consent_saved', ''), 'success');
     },
 
-    _lastTriggerEl: null,
-    _hideTimer: null,
-    _resizeHandler: null,
-    _deferredShow: null,
-    _dialogListenerWin: null,
-    _cssWaitCleanup: null,
-
     _isDialogOpen() {
-      return Boolean(
-        runtimeState._footyDialog?.isOpen?.() ||
-        (typeof window < 'u' && window.FootyUI?.FootyDialog?.isOpen?.())
-      );
+      return !!(runtimeState._footyDialog?.isOpen?.() || W()?.FootyUI?.FootyDialog?.isOpen?.());
     },
 
     _ensureDialogListener() {
-      if (typeof window > 'u' || !window.addEventListener) return;
-      if (this._dialogListenerWin === window) return;
-      this._dialogListenerWin = window;
-      window.addEventListener('footy:dialog-change', this._onDialogChange);
+      const win = W();
+      if (!win?.addEventListener || this._dialogListenerWin === win) return;
+      this._dialogListenerWin = win;
+      win.addEventListener('footy:dialog-change', this._onDialogChange);
     },
 
     _onDialogChange() {
-      if (FootyConsent._isDialogOpen()) {
-        const suspended = runtimeState._consentUi?.suspendBanner?.(FootyConsent);
-        if (suspended && !FootyConsent.getConsent() && !FootyConsent._deferredShow) {
-          FootyConsent._deferredShow = {};
-        }
+      const fc = FootyConsent,
+        ui = runtimeState._consentUi;
+      if (fc._isDialogOpen()) {
+        if (ui?.suspendBanner?.(fc) && !fc.getConsent() && !fc._deferredShow) fc._deferredShow = {};
         return;
       }
-
-      if (FootyConsent._deferredShow) {
-        const opts = FootyConsent._deferredShow;
-        FootyConsent._deferredShow = null;
-        if (!FootyConsent.getConsent() || opts.force) {
-          FootyConsent.showBanner(opts);
-          return;
-        }
+      if (fc._deferredShow) {
+        const opts = fc._deferredShow;
+        fc._deferredShow = null;
+        if (!fc.getConsent() || opts.force) return fc.showBanner(opts);
       }
-
-      if (FootyConsent.getConsent()) {
-        runtimeState._consentUi?.cleanupSuspendedBanner?.(FootyConsent);
-      } else {
-        runtimeState._consentUi?.resumeBanner?.(FootyConsent);
-      }
+      ui?.[fc.getConsent() ? 'cleanupSuspendedBanner' : 'resumeBanner']?.(fc);
     },
 
-    showBanner(options = {}) {
-      const opts = options || {};
+    showBanner(opts = {}) {
+      opts ||= {};
       this._ensureDialogListener();
+      const ui = runtimeState._consentUi;
       if (!opts.force && this._isDialogOpen()) {
         this._deferredShow = opts;
-        runtimeState._consentUi?.suspendBanner?.(this);
-        return;
+        return ui?.suspendBanner?.(this);
       }
       this._deferredShow = null;
-      if (runtimeState._consentUi) {
-        runtimeState._consentUi.showBanner(this, opts);
-        return;
-      }
-      return runtimeState
-        ._loadConsentUi?.()
-        .then((m) => m?.showConsentBanner?.(this, opts))
-        .catch(() => {});
+      if (ui) return ui.showBanner(this, opts);
+      return runtimeState._loadConsentUi?.().then(
+        (m) => m?.showConsentBanner?.(this, opts),
+        () => {}
+      );
     },
 
     hideBanner() {
@@ -5444,17 +5399,17 @@
     },
 
     bindSettingsTriggers() {
-      if (typeof document > 'u') return;
-      document.querySelectorAll('[data-action="open-cookie-settings"]').forEach((btn) => {
-        btn.removeEventListener('click', this._onTriggerClick);
-        btn.addEventListener('click', this._onTriggerClick);
-      });
+      D()
+        ?.querySelectorAll('[data-action="open-cookie-settings"]')
+        .forEach((btn) => {
+          btn.removeEventListener('click', this._onTriggerClick);
+          btn.addEventListener('click', this._onTriggerClick);
+        });
     },
 
     _onTriggerClick(e) {
       e?.preventDefault?.();
-      FootyConsent._lastTriggerEl =
-        e?.currentTarget || (typeof document < 'u' ? document.activeElement : null);
+      FootyConsent._lastTriggerEl = e?.currentTarget || D()?.activeElement || null;
       FootyConsent.showBanner({ focus: true, scrollIntoView: true, force: true });
     },
   };
@@ -5470,16 +5425,16 @@
     }
     FootyConsent.bindSettingsTriggers();
 
-    if (typeof window < 'u') {
-      window.addEventListener?.('online', replayOfflineTelemetryQueue);
-      const logErr = (description, fatal) => {
-        if (FootyConsent.getConsent() === 'granted')
-          window.gtag?.('event', 'exception', { description, fatal });
-      };
-      window.addEventListener('error', (e) =>
+    const win = W();
+    if (win) {
+      win.addEventListener?.('online', replayOfflineTelemetryQueue);
+      const logErr = (description, fatal) =>
+        FootyConsent.getConsent() === 'granted' &&
+        win.gtag?.('event', 'exception', { description, fatal });
+      win.addEventListener('error', (e) =>
         logErr(`${e.message} at ${e.filename}:${e.lineno}`, true)
       );
-      window.addEventListener('unhandledrejection', (e) =>
+      win.addEventListener('unhandledrejection', (e) =>
         logErr(`Unhandled Promise: ${e.reason?.message || e.reason || 'unknown'}`, false)
       );
     }
@@ -5492,6 +5447,8 @@
   const kv = (s) => Object.fromEntries(csv(s).map((p) => p.split(':')));
   const isAnalyticsFn = (v) => typeof v === 'function';
   const isAStr = (v) => typeof v === 'string';
+  const nonEmptyStr = (v) => isAStr(v) && v;
+  const isNum = (v) => typeof v === 'number';
   const isAObj = (v) => !!v && typeof v === 'object';
   const attr = (el, n) => el?.getAttribute?.(n) ?? null;
   const stripQH = (s) => s.split(/[?#]/)[0];
@@ -5503,9 +5460,9 @@
       return fb;
     }
   };
-  const ATTRIBUTION_STORAGE_KEYS = csv(
-    'url_source,utm_medium,utm_campaign,utm_content,utm_term'
-  ).map((k) => `fa_${k}`);
+  const ATTR_FIELDS = csv('urlSource,utmMedium,utmCampaign,utmContent,utmTerm');
+  const ATTR_KEYS = ATTR_FIELDS.map((k) => `fa_${toSnake(k)}`);
+  const ATTR_EXP_KEY = 'fa_attr_expires_at';
 
   const W = () => (typeof window < 'u' ? window : null);
   const D = () => (typeof document < 'u' ? document : null);
@@ -5513,13 +5470,15 @@
   const LS = () => (typeof localStorage < 'u' ? localStorage : null);
 
   const getConsent = () => FootyConsent.getConsent();
+  const isGranted = () => getConsent() === 'granted';
   const parseJson = (s, fb = null) => (s ? safeTry(() => JSON.parse(s), fb) : fb);
-  const withSession = (fn, fb = '') => safeTry(() => (SS() ? fn(SS()) : fb), fb);
-  const getSess = (key) => withSession((s) => s.getItem(key) || '');
-  const setSess = (key, value) =>
-    withSession((s) => (value ? s.setItem(key, value) : s.removeItem(key)));
-  const clearAttributionStorage = () =>
-    withSession((s) => ATTRIBUTION_STORAGE_KEYS.forEach((key) => s.removeItem(key)));
+  const withSt = (getS, fn, fb = '') => safeTry(() => fn(getS()), fb);
+  const withLS = (fn, fb = null) => withSt(LS, fn, fb);
+  const ls = (m, ...a) => withLS((s) => s[m](...a));
+  const putSt = (s, k, v) => (v ? s.setItem(k, v) : s.removeItem(k));
+  const getSess = (k) => withSt(SS, (s) => s.getItem(k) || '');
+  const clearSt = (s) => [...ATTR_KEYS, ATTR_EXP_KEY].forEach((k) => s.removeItem(k));
+  const clearAttributionStorage = () => [SS, LS].forEach((g) => withSt(g, clearSt));
 
   const PROD_HOST_RE = /^(?:www\.)?playmaker\.best$/;
 
@@ -5554,11 +5513,11 @@
     return refHost.replace(/^www\./, '');
   }
 
-  const emptyAttr = () => kv('urlSource:,utmMedium:,utmCampaign:,utmContent:,utmTerm:');
+  const emptyAttr = (vals = []) =>
+    Object.fromEntries(ATTR_FIELDS.map((k, i) => [k, vals[i] || '']));
 
   const readRawParam = (key, hashFirst, loc = W()?.location) =>
     safeTry(() => {
-      if (!loc) return null;
       const g = (s) => new URLSearchParams(s).get(key),
         h = (loc.hash || '').replace(/^#/, '');
       return hashFirst ? (g(h) ?? g(loc.search)) : (g(loc.search) ?? g(h));
@@ -5574,8 +5533,9 @@
 
   /**
    * Captures and returns non-identifying landing campaign attribution
-   * (urlSource, utmMedium, utmCampaign, utmContent, utmTerm) in tab-scoped sessionStorage.
-   * Never writes storage when consent is explicitly denied.
+   * (urlSource, utmMedium, utmCampaign, utmContent, utmTerm) in tab-scoped sessionStorage,
+   * and persists it for 7 days in localStorage when consent is explicitly granted.
+   * Never writes storage when consent is explicitly denied; never writes localStorage unless granted.
    */
   function getAttributionContext() {
     const loc = W()?.location;
@@ -5588,13 +5548,28 @@
         CLICK_ID_MAP[Object.keys(CLICK_ID_MAP).find(g)] ||
         '';
 
-      const prevStoredSource = getSess('fa_url_source');
-      let urlSource = explicitUrlSource || prevStoredSource || resolveReferrerSource();
-      let isChallengeFallback = false;
+      const prevStoredSource = getSess(ATTR_KEYS[0]),
+        now = Date.now(),
+        granted = isGranted(),
+        liveExp = (s) => (s = +s.getItem(ATTR_EXP_KEY)) >= now && s < 1e16,
+        localAttr =
+          !explicitUrlSource &&
+          !prevStoredSource &&
+          granted &&
+          withLS((s) =>
+            liveExp(s)
+              ? (s = ATTR_KEYS.map((k) => s.getItem(k) || ''))[0]
+                ? s
+                : null
+              : (clearSt(s), null)
+          );
+      let urlSource =
+          explicitUrlSource || prevStoredSource || localAttr?.[0] || resolveReferrerSource(),
+        isChallengeFallback = 0;
       if (!urlSource) {
-        const rawC = readRawChallengeParam();
-        const rawOc = !rawC && readRawOpenChallengeParam();
-        const rawLeague = !rawC && !rawOc && (readRawParam('league', false, loc) || '').trim();
+        const rawC = readRawChallengeParam(),
+          rawOc = !rawC && readRawOpenChallengeParam(),
+          rawLeague = !rawC && !rawOc && (readRawParam('league', 0, loc) || '').trim();
         urlSource =
           rawC && rawC.length % 4 !== 1 && /^[\w-]{1,200}$/.test(rawC)
             ? 'challenge_link'
@@ -5605,26 +5580,30 @@
                 : '';
         isChallengeFallback = !!urlSource;
       }
-      if (urlSource) setSess('fa_url_source', urlSource);
-
       const sourceChanged =
         explicitUrlSource && prevStoredSource && explicitUrlSource !== prevStoredSource;
-      const syncUtm = (k, raw = g(`utm_${k}`)) => {
-        const val = trimLow(raw);
-        const sk = `fa_utm_${k}`;
-        return val || sourceChanged ? (setSess(sk, val), val) : getSess(sk);
-      };
-
-      const resolvedMedium =
-        g('utm_medium') || (isChallengeFallback && !getSess('fa_utm_medium') ? 'social_share' : '');
-
-      return {
+      let hasUtm = 0;
+      const vals = [
         urlSource,
-        utmMedium: syncUtm('medium', resolvedMedium),
-        utmCampaign: syncUtm('campaign'),
-        utmContent: syncUtm('content'),
-        utmTerm: syncUtm('term'),
-      };
+        ...ATTR_KEYS.slice(1).map((sk, i) => {
+          const val = trimLow(
+            g(sk.slice(3)) || (!i && isChallengeFallback && !getSess(sk) ? 'social_share' : '')
+          );
+          if (val) hasUtm = 1;
+          return val || sourceChanged ? val : getSess(sk) || localAttr?.[i + 1] || '';
+        }),
+      ];
+      const writeAttrs = (s) => ATTR_KEYS.forEach((k, i) => putSt(s, k, vals[i]));
+      if (urlSource || hasUtm) withSt(SS, writeAttrs);
+      if (urlSource && granted) {
+        withLS((s) => {
+          writeAttrs(s);
+          if (!localAttr && (explicitUrlSource || hasUtm || !prevStoredSource || !liveExp(s))) {
+            s.setItem(ATTR_EXP_KEY, `${now + 6048e5}`);
+          }
+        });
+      }
+      return emptyAttr(vals);
     }, emptyAttr());
   }
 
@@ -5633,7 +5612,7 @@
 
   // ── Visitor & Session Identification ─────────────────────
   function getOrCreateStorageId(storage, key, prefix) {
-    if (getConsent() !== 'granted') return null;
+    if (!isGranted()) return null;
     let id = safeTry(() => storage?.getItem(key));
     if (!id) {
       id =
@@ -5705,7 +5684,7 @@
   }
 
   function sanitizeAnalyticsUrl(rawUrl) {
-    if (!isAStr(rawUrl) || !rawUrl) return '';
+    if (!nonEmptyStr(rawUrl)) return '';
     return safeTry(() => {
       const u = new URL(rawUrl, 'https://a');
       u.pathname = u.pathname.replace(/\/index\.html$/i, '/');
@@ -5772,10 +5751,7 @@
       puzzleNum = win.PUZZLE_NUMBER ?? (typeof PUZZLE_NUMBER < 'u' ? PUZZLE_NUMBER : puzzleNum);
       puzzleId = win.PUZZLE_ID ?? (typeof PUZZLE_ID < 'u' ? PUZZLE_ID : puzzleId);
     }
-    if (permNum > 0 && +puzzleNum !== permNum) {
-      puzzleNum = permNum;
-      puzzleId = permNum;
-    }
+    if (permNum > 0 && +puzzleNum !== permNum) puzzleNum = puzzleId = permNum;
     puzzleId ||= puzzleNum;
     const al = win?.FootyLeagueMode?.active;
     const hasAl = !!(al?.slug && (!al.gameId || al.gameId === gameId));
@@ -5817,10 +5793,9 @@
   const OFFLINE_Q_LOCK_KEY = 'playmaker_offline_telemetry_replay_lock';
   const OFFLINE_Q_LOCK_TTL_MS = 15000;
   const OFFLINE_Q_MAX = 100;
-  const n0 = (v) => (typeof v === 'number' ? v : 0);
+  const n0 = (v) => (isNum(v) ? v : 0);
   const isOffLine = () => typeof navigator < 'u' && navigator?.onLine === false;
-  const isEv = (it) => isAStr(it?.eventName) && it.eventName;
-  const ls = (m, ...a) => safeTry(() => LS()?.[m](...a), null);
+  const isEv = (it) => nonEmptyStr(it?.eventName);
   const rmOfflineQ = () => ls('removeItem', OFFLINE_Q_KEY);
   const getOfflineQRaw = () => ls('getItem', OFFLINE_Q_KEY);
   const writeOfflineQ = (q) =>
@@ -5865,7 +5840,9 @@
   const isAArr = Array.isArray;
   const nowIso = () => new Date().toISOString();
   const persistPreConsentQueue = () =>
-    setSess(PRE_CONSENT_QUEUE_KEY, preConsentQueue.length ? JSON.stringify(preConsentQueue) : '');
+    withSt(SS, (s) =>
+      putSt(s, PRE_CONSENT_QUEUE_KEY, preConsentQueue.length ? JSON.stringify(preConsentQueue) : '')
+    );
 
   function hydratePreConsentQueue() {
     if (preConsentHydrated) return;
@@ -5873,7 +5850,7 @@
     const parsed = parseJson(getSess(PRE_CONSENT_QUEUE_KEY));
     if (isAArr(parsed)) {
       for (const it of parsed.slice(0, PRE_CONSENT_QUEUE_MAX)) {
-        if (isAArr(it) && isAStr(it[0]) && it[0]) {
+        if (isAArr(it) && nonEmptyStr(it[0])) {
           preConsentQueue.push([
             it[0],
             isAObj(it[1]) ? it[1] : {},
@@ -5935,7 +5912,7 @@
   const nextOfflineQId = () =>
     `oq_${Date.now().toString(36)}_${(++offlineQSeq).toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 
-  const hasOfflineQId = (e) => isAStr(e?._oqId) && !!e._oqId;
+  const hasOfflineQId = (e) => !!nonEmptyStr(e?._oqId);
 
   const readOfflineReplayLock = () => parseJson(ls('getItem', OFFLINE_Q_LOCK_KEY));
 
@@ -5943,13 +5920,11 @@
     if (activeReplayLockToken) return null;
     const now = Date.now(),
       existing = readOfflineReplayLock();
-    if (isAObj(existing) && typeof existing.exp === 'number' && existing.exp > now) return null;
+    if (isNum(existing?.exp) && existing.exp > now) return null;
     const token = nextOfflineQId();
     ls('setItem', OFFLINE_Q_LOCK_KEY, JSON.stringify({ token, exp: now + OFFLINE_Q_LOCK_TTL_MS }));
     const stored = readOfflineReplayLock();
-    if (isAObj(stored) && isAStr(stored.token) && stored.token !== token) return null;
-    activeReplayLockToken = token;
-    return token;
+    return isAStr(stored?.token) && stored.token !== token ? null : (activeReplayLockToken = token);
   };
 
   const releaseOfflineReplayLock = (token) => {
@@ -5963,13 +5938,14 @@
     const token = activeReplayLockToken,
       deliveries = activeReplayDeliveries;
     activeReplayDeliveries = null;
-    if (!deliveries || !token) return;
-    if (deliveries.length) Promise.all(deliveries).finally(() => releaseOfflineReplayLock(token));
-    else releaseOfflineReplayLock(token);
+    if (deliveries && token) {
+      const done = () => releaseOfflineReplayLock(token);
+      deliveries.length ? Promise.all(deliveries).finally(done) : done();
+    }
   };
 
   const persistOfflineQ = (events) => {
-    if (!events?.length || getConsent() !== 'granted') return;
+    if (!events?.length || !isGranted()) return;
     const q = readOfflineQ() || [];
     for (const e of events) {
       if (isEv(e)) q.push({ ...stripOfflineMeta(e), _oqId: nextOfflineQId() });
@@ -5979,15 +5955,16 @@
 
   const pruneOfflineQItems = (confirmedItems) => {
     if (!confirmedItems?.length) return;
-    if (getConsent() !== 'granted') return rmOfflineQ();
+    if (!isGranted()) return rmOfflineQ();
     const stored = parseOfflineQ();
     if (!stored) return;
     const confirmedIds = new Set(),
-      confirmedLegacy = new Map();
+      confirmedLegacy = Object.create(null);
+    let hasLegacy = 0;
     for (const item of confirmedItems) {
       const rawKey = item._oqRaw;
-      if (isAStr(rawKey) && rawKey)
-        confirmedLegacy.set(rawKey, (confirmedLegacy.get(rawKey) || 0) + 1);
+      if (nonEmptyStr(rawKey))
+        confirmedLegacy[rawKey] = (confirmedLegacy[rawKey] || 0) + (hasLegacy = 1);
       else if (hasOfflineQId(item)) confirmedIds.add(item._oqId);
     }
     const now = Date.now(),
@@ -5995,45 +5972,37 @@
     for (const it of stored) {
       if (!isValidOfflineEv(it, now)) continue;
       if (hasOfflineQId(it) && confirmedIds.delete(it._oqId)) continue;
-      if (!hasOfflineQId(it) && confirmedLegacy.size) {
-        const key = safeTry(() => JSON.stringify(it), ''),
-          cnt = confirmedLegacy.get(key) || 0;
-        if (cnt > 0) {
-          if (cnt > 1) confirmedLegacy.set(key, cnt - 1);
-          else confirmedLegacy.delete(key);
+      if (!hasOfflineQId(it) && hasLegacy) {
+        const key = safeTry(() => JSON.stringify(it), '');
+        if (confirmedLegacy[key]) {
+          confirmedLegacy[key]--;
           continue;
         }
       }
       remaining.push(it);
     }
-    if (remaining.length) writeOfflineQ(remaining);
-    else rmOfflineQ();
+    remaining.length ? writeOfflineQ(remaining) : rmOfflineQ();
   };
 
   async function validateBatchResponse(res) {
     if (
       !res ||
       res.ok === false ||
-      (typeof res.status === 'number' && (res.status < 200 || res.status >= 300))
+      (isNum(res.status) && (res.status < 200 || res.status >= 300))
     ) {
       return false;
     }
-    let data;
-    if (isAnalyticsFn(res.text)) {
-      const raw = await res.text();
-      if (!isAStr(raw) || !raw.trim()) return true;
-      data = parseJson(raw);
-    } else if (isAnalyticsFn(res.json)) {
-      data = await res.json();
-      if (data == null) return true;
-    } else {
-      return true;
-    }
+    const data = isAnalyticsFn(res.text)
+      ? ((res = await res.text()), !isAStr(res) || !res.trim() ? 1 : parseJson(res))
+      : isAnalyticsFn(res.json)
+        ? ((await res.json()) ?? 1)
+        : 1;
     return (
-      isAObj(data) &&
-      data.code !== 'lock_timeout' &&
-      data.retryable !== true &&
-      ['success', 'ignored', undefined].includes(data.status)
+      data === 1 ||
+      (isAObj(data) &&
+        data.code !== 'lock_timeout' &&
+        data.retryable !== true &&
+        ['success', 'ignored', undefined].includes(data.status))
     );
   }
 
@@ -6086,14 +6055,18 @@
     pendingBatchUseBeacon = false;
   }
 
+  const checkGrantedOrPurge = () => {
+    const c = getConsent();
+    if (c === 'denied') rmOfflineQ();
+    return c === 'granted';
+  };
+
   function flushAnalyticsBatch(options = {}) {
     clearBatchFlushTimer();
     const useBeacon = !!(options?.useBeacon || pendingBatchUseBeacon);
     pendingBatchUseBeacon = false;
-    const consent = getConsent();
-    if (consent === 'denied') rmOfflineQ();
 
-    if (consent !== 'granted' || !outboundBatchQueue.length || !canDispatchAnalytics()) {
+    if (!checkGrantedOrPurge() || !outboundBatchQueue.length || !canDispatchAnalytics()) {
       outboundBatchQueue.length = 0;
       return 0;
     }
@@ -6179,9 +6152,8 @@
   }
 
   function replayOfflineTelemetryQueue() {
-    const c = getConsent();
-    if (c === 'denied') return (rmOfflineQ(), 0);
-    const token = c === 'granted' && !isOffLine() && getOfflineQRaw() && acquireOfflineReplayLock();
+    const token =
+      checkGrantedOrPurge() && !isOffLine() && getOfflineQRaw() && acquireOfflineReplayLock();
     if (!token) return 0;
     const valid = readOfflineQ();
     if (!valid?.length) return (valid && rmOfflineQ(), releaseOfflineReplayLock(token), 0);
@@ -6228,7 +6200,7 @@
   }
 
   function flushPreConsentEvents() {
-    if (getConsent() !== 'granted') return;
+    if (!isGranted()) return;
     hydratePreConsentQueue();
     const queued = preConsentQueue.slice();
     clearPreConsentEvents();
@@ -6283,8 +6255,9 @@
         if (isPageView && (hasQueuedPageView || runtimeState.hasTrackedPageView)) return;
         if (isStart && (hasQueuedGameStart || runtimeState.hasTrackedGameStart)) return;
         if (preConsentQueue.length >= PRE_CONSENT_QUEUE_MAX) {
-          if (!isProtectedPreConsent(eventName)) return;
-          const i = preConsentQueue.findIndex((q) => !isProtectedPreConsent(q[0]));
+          const i = isProtectedPreConsent(eventName)
+            ? preConsentQueue.findIndex((q) => !isProtectedPreConsent(q[0]))
+            : -1;
           if (i < 0) return;
           preConsentQueue.splice(i, 1);
         }
@@ -6316,6 +6289,10 @@
 
     if (!canDispatchAnalytics(1)) return;
 
+    const copyDef = (dst, keys) => {
+      for (const k of keys) if (params[k] !== undefined) dst[k] = params[k];
+      return dst;
+    };
     const skipStartGuard = replayingPriorPreConsent || isOff;
     if (isPageView && !skipStartGuard) {
       if (runtimeState.hasTrackedPageView) return;
@@ -6332,13 +6309,14 @@
       GAME_START_TRIGGER_EVENTS.has(eventName) &&
       !runtimeState.hasTrackedGameStart
     ) {
-      const startParams = {};
-      for (const k of csv(
-        'gameId,puzzleNum,puzzleId,contentPuzzleId,locale,isBackInTime,league_id,is_replay'
-      )) {
-        if (params[k] !== undefined) startParams[k] = params[k];
-      }
-      trackEvent('game_start', startParams, queuedTimestamp);
+      trackEvent(
+        'game_start',
+        copyDef(
+          {},
+          csv('gameId,puzzleNum,puzzleId,contentPuzzleId,locale,isBackInTime,league_id,is_replay')
+        ),
+        queuedTimestamp
+      );
     }
 
     const meta = skipStartGuard
@@ -6346,15 +6324,14 @@
       : getActiveGameMetadata();
     const attrCtx = getAttributionContext();
     const { urlSource } = attrCtx;
-    const shareChannel = params.shareChannel || params.share_channel || '';
-    const shareSurface = params.shareSurface || params.share_surface || '';
-    const shareUrl = sanitizeAnalyticsUrl(params.shareUrl || params.share_url);
-    const locale = getActiveLocale(params);
-    const displayMode = params.display_mode || getDisplayMode();
-
-    const isDuplicate = params.isDuplicate ?? params.is_duplicate;
-    const hintType = params.hintType ?? params.hint_type;
-    const hintText = params.hintText ?? params.hint_text;
+    const shareChannel = params.shareChannel || params.share_channel || '',
+      shareSurface = params.shareSurface || params.share_surface || '',
+      shareUrl = sanitizeAnalyticsUrl(params.shareUrl || params.share_url),
+      locale = getActiveLocale(params),
+      displayMode = params.display_mode || getDisplayMode(),
+      isDuplicate = params.isDuplicate ?? params.is_duplicate,
+      hintType = params.hintType ?? params.hint_type,
+      hintText = params.hintText ?? params.hint_text;
 
     let extraDetails = params.extraDetails || '';
     const priorPath =
@@ -6422,10 +6399,7 @@
       );
     if (shareChannel) payload.shareChannel = shareChannel;
     if (shareSurface) payload.share_surface = shareSurface;
-    if (params.slot_picks !== undefined) payload.slot_picks = params.slot_picks;
-    for (const k of EXTRA_EVENT_KEYS) {
-      if (params[k] !== undefined) payload[k] = params[k];
-    }
+    copyDef(payload, ['slot_picks', ...EXTRA_EVENT_KEYS]);
     const fbLeague = params.leagueId || meta.league_id;
     if (payload.league_id === undefined && fbLeague) payload.league_id = fbLeague;
     if (payload.is_replay === undefined && (params.isReplay ?? meta.is_replay)) {
@@ -6462,7 +6436,7 @@
             0,
           ],
           [csv('step,target,isDuplicate,hintType,hintText').concat(EXTRA_EVENT_KEYS), 1],
-          [csv('utmMedium,utmCampaign,utmContent,utmTerm,shareChannel,shareUrl'), 2],
+          [ATTR_FIELDS.slice(1).concat('shareChannel', 'shareUrl'), 2],
         ]) {
           for (const pk of keys) {
             const v = payload[pk];
@@ -6495,7 +6469,7 @@
     runtimeState._initDelegatedAnalytics?.();
     if (typeof FootyI18n > 'u') return;
     const i = FootyI18n,
-      de = typeof document < 'u' && document.documentElement;
+      de = D()?.documentElement;
     if (de && !de.dir) de.dir = i.getLocaleMeta?.()?.dir || 'ltr';
     const container = $id(containerId);
     if (!container || container.hasAttribute?.('data-preserve')) return;
