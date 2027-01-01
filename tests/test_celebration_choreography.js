@@ -551,7 +551,7 @@ test('renders 12/12 Daily Sweep banner in modal and lobby (EN/ES) and plays dail
   const dailyBox = enEnv.document.getElementById('fa-modal-daily-progress');
   const ctaWrap = enEnv.document.getElementById('fa-modal-next-game-wrap');
   assert.ok(dailyBox.classList.contains('is-daily-sweep'));
-  assert.ok(dailyBox.innerHTML.includes('DAILY SWEEP 12/12'));
+  assert.ok(dailyBox.innerHTML.includes('DAILY SWEEP 13/13'));
   assert.ok(
     ctaWrap.innerHTML.includes('id="fa-modal-share-scorecard-btn"') &&
       ctaWrap.innerHTML.includes('is-daily-sweep-primary'),
@@ -572,7 +572,7 @@ test('renders 12/12 Daily Sweep banner in modal and lobby (EN/ES) and plays dail
   // Lobby EN & ES Daily Sweep banners + once-per-day confetti burst
   enEnv.FootyLobby.renderDailyProgressStrip({ lang: 'en', arcadeStreak: 7 });
   assert.ok(enEnv.elements.hubStrip.classList.contains('is-daily-sweep'));
-  assert.ok(enEnv.elements.hubStrip.innerHTML.includes('DAILY SWEEP 12/12'));
+  assert.ok(enEnv.elements.hubStrip.innerHTML.includes('DAILY SWEEP 13/13'));
   assert.ok(
     enEnv.elements.hubStrip.innerHTML.indexOf('id="fa-hub-all-done-badge"') <
       enEnv.elements.hubStrip.innerHTML.indexOf('class="fa-daily-strip-share-row"'),
@@ -595,7 +595,7 @@ test('renders 12/12 Daily Sweep banner in modal and lobby (EN/ES) and plays dail
 
   // Second render on the same UTC day must NOT replay confetti
   enEnv.FootyLobby.renderDailyProgressStrip({ lang: 'es', arcadeStreak: 7 });
-  assert.ok(enEnv.elements.hubStrip.innerHTML.includes('PLENO DIARIO 12/12'));
+  assert.ok(enEnv.elements.hubStrip.innerHTML.includes('PLENO DIARIO 13/13'));
   assert.strictEqual(
     enEnv.elements.hubStrip.children.some((c) => c.id === 'fa-lobby-sweep-confetti'),
     false,
