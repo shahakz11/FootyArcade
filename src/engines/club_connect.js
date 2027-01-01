@@ -679,7 +679,8 @@ FootyUI.bootGamePermalink(
         if (outcome === 'won') {
           revealedEl.classList.add('answer-revealed');
           if (isNew) {
-            revealedEl.classList.add('fa-reveal-hero');
+            const wrapperEl = document.getElementById(`card-wrapper-${i}`);
+            if (wrapperEl) wrapperEl.classList.add('fa-reveal-hero');
           }
         } else {
           revealedEl.classList.add('answer-missed');
