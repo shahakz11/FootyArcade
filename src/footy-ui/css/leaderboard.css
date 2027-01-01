@@ -279,29 +279,22 @@
 }
 /* Full Leaderboard Modal */
 .fa-lb-modal-backdrop {
-  position: fixed;
-  inset: 0;
   z-index: var(--fa-z-modal-top, 120);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1rem;
   background: rgba(0, 0, 0, 0.78);
   backdrop-filter: blur(8px);
-}
-.fa-lb-modal-backdrop.hidden {
-  display: none;
+  -webkit-backdrop-filter: blur(8px);
+  animation: none;
 }
 .fa-lb-modal-panel {
-  width: 100%;
   max-width: 680px;
   max-height: 88vh;
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
-  padding: 1.25rem;
   border-radius: 16px;
   background: #ffffff;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border: 1px solid var(--fa-border-default, rgba(255, 255, 255, 0.12));
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
   color: #0f172a;
@@ -311,39 +304,35 @@
   display: none !important;
 }
 .fa-lb-modal-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
   gap: 1rem;
+  padding-bottom: 0;
+  border-bottom: none;
 }
 .fa-lb-modal-title {
-  margin: 0;
   font-family: var(--fa-font-display, 'Barlow Condensed', 'Plus Jakarta Sans', sans-serif);
-  font-size: 1.5rem;
-  font-style: italic;
-  text-transform: uppercase;
+  line-height: inherit;
+  font-weight: inherit;
   letter-spacing: 0.01em;
   color: var(--fa-text-strong, #f8fafc);
 }
 .fa-lb-modal-subtitle {
   margin: 0.25rem 0 0;
+  font-family: inherit;
   font-size: 0.84rem;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
   color: var(--fa-text-muted, #94a3b8);
 }
 .fa-lb-modal-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
+  padding: 0;
+  margin: 0;
   border-radius: 10px;
   border: 1px solid var(--fa-border-default, rgba(255, 255, 255, 0.12));
   background: var(--fa-surface-subtle-bg, rgba(255, 255, 255, 0.05));
   color: var(--fa-text-strong, #f8fafc);
   font-size: 1.5rem;
   line-height: 1;
-  cursor: pointer;
-  flex-shrink: 0;
 }
 .fa-lb-modal-toolbar {
   display: flex;

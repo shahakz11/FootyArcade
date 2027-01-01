@@ -2,6 +2,7 @@
 import '../css/lazy-tokens.css';
 import '../css/modals.css';
 import '../css/notifications-modal.css';
+import '../css/modal-shell.css';
 import '../css/var.css';
 import {
   $el,
@@ -310,10 +311,10 @@ export function startVarReview(opts) {
 
   // Build Loading Modal DOM
   const modalBackdrop = $el('div');
-  modalBackdrop.className = 'fa-var-modal-backdrop';
+  modalBackdrop.className = 'fa-dialog-backdrop fa-var-modal-backdrop';
 
   const modalCard = $el('div');
-  modalCard.className = 'fa-var-modal-card';
+  modalCard.className = 'fa-dialog-card fa-var-modal-card';
   const varT = uiT;
 
   modalCard.innerHTML =

@@ -1284,8 +1284,8 @@ async function runTests() {
       );
       assert.strictEqual(
         enPack.length,
-        74,
-        `${relPath}: EN daily pack must contain 74 URLs, got ${enPack.length}`
+        75,
+        `${relPath}: EN daily pack must contain 75 URLs, got ${enPack.length}`
       );
       assert.ok(esPack.includes('/es/'), `${relPath}: ES daily pack must include '/es/'`);
       assert.ok(!esPack.includes('/'), `${relPath}: ES daily pack must not include '/'`);
@@ -1332,8 +1332,8 @@ async function runTests() {
       );
       assert.strictEqual(
         esPack.length,
-        74,
-        `${relPath}: ES daily pack must contain 74 URLs, got ${esPack.length}`
+        75,
+        `${relPath}: ES daily pack must contain 75 URLs, got ${esPack.length}`
       );
       assert.ok(ptPack.includes('/pt/'), `${relPath}: PT daily pack must include '/pt/'`);
       assert.ok(!ptPack.includes('/'), `${relPath}: PT daily pack must not include '/'`);
@@ -1388,8 +1388,8 @@ async function runTests() {
       );
       assert.strictEqual(
         ptPack.length,
-        74,
-        `${relPath}: PT daily pack must contain 74 URLs, got ${ptPack.length}`
+        75,
+        `${relPath}: PT daily pack must contain 75 URLs, got ${ptPack.length}`
       );
       const ptToastGeneric = lobbySandbox.FootyLobby.getOfflinePackErrorToast('pt', 'network');
       const ptToastQuota = lobbySandbox.FootyLobby.getOfflinePackErrorToast(
