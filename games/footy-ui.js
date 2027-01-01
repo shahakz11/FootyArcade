@@ -186,6 +186,8 @@
     return isSupportedLocale(c) ? c : 'en';
   };
 
+  const _readLang = (s) => s.getItem('playmaker_lang') || s.getItem('footy_lang');
+
   const getLocale = (l) => {
     if (l != null && l !== '') return normalizeLocale(l);
     const g = _nl(_i18n()?.getLang?.());
@@ -196,10 +198,29 @@
       g;
     if (!isSupportedLocale(p)) {
       try {
-        p = _nl(localStorage.getItem('playmaker_lang') || localStorage.getItem('footy_lang'));
+        p = _nl(_readLang(localStorage));
       } catch {}
     }
     return isSupportedLocale(p) ? p : 'en';
+  };
+
+  const detectPreferredLocale = (
+    nav = typeof navigator < 'u' && navigator,
+    activeLocale,
+    st = typeof localStorage < 'u' && localStorage
+  ) => {
+    try {
+      if (!st?.getItem || _readLang(st) || st.getItem('playmaker_locale_prompt_dismissed'))
+        return null;
+    } catch {
+      return null;
+    }
+    if (getLocale(activeLocale) !== 'en') return null;
+    for (const t of nav?.languages?.length ? nav.languages : [nav?.language]) {
+      const c = _nl(t);
+      if (isSupportedLocale(c)) return c === 'en' ? null : c;
+    }
+    return null;
   };
 
   const resolveActiveLocale = getLocale;
@@ -2084,6 +2105,109 @@
     });
   }
 
+  function runPostGameLeaderboardOptedInSync(container, savedNick, opts = {}) {
+    const lang = getLocale(opts.lang);
+    const today = opts.utcDate || todayStr();
+    const allowOfflineFetch = Boolean(opts.allowOfflineFetch);
+    const pendingPayload = {
+      utcDate: today,
+      nickname: savedNick,
+      gameId: opts.gameId,
+      score: opts.score,
+      maxScore: opts.maxScore,
+      won: opts.won,
+    };
+    const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
+
+    const runSync = () => {
+      const onlineNow = typeof navigator === 'undefined' || navigator.onLine !== false;
+      const seq = (container._faLbSyncSeq = (container._faLbSyncSeq || 0) + 1);
+      if (!onlineNow && !allowOfflineFetch) {
+        enqueuePendingDailyLeaderboardSync({ ...pendingPayload, reason: 'offline' });
+        renderPostGameLeaderboardPendingView(container, savedNick, {
+          state: 'offline',
+          lang,
+          onRetry: runSync,
+        });
+        return Promise.resolve({ status: 'error', code: 'offline', retryable: true });
+      }
+      renderPostGameLeaderboardPendingView(container, savedNick, {
+        state: 'syncing',
+        lang,
+      });
+      const syncPayload = {
+        lang,
+        utcDate: today,
+        gameId: opts.gameId,
+        score: opts.score,
+        maxScore: opts.maxScore,
+        won: opts.won,
+        entrySource: 'post_game_modal',
+      };
+      return Promise.resolve(
+        typeof opts.syncScores === 'function' ? opts.syncScores(syncPayload) : undefined
+      )
+        .then((res) => {
+          if (container._faLbSyncSeq !== seq) return res;
+          if (res?.status === 'success') {
+            clearPendingDailyLeaderboardSync(today);
+            renderPostGameLeaderboardSyncedView(container, savedNick, lang);
+          } else if (res?.status === 'skipped' && !hasPendingDailyLeaderboardSync(today)) {
+            renderPostGameLeaderboardSyncedView(container, savedNick, lang);
+          } else {
+            const stillOffline =
+              typeof navigator !== 'undefined' && navigator.onLine === false && !allowOfflineFetch;
+            enqueuePendingDailyLeaderboardSync({
+              ...pendingPayload,
+              reason: res?.code || (stillOffline ? 'offline' : 'sync_failed'),
+            });
+            renderPostGameLeaderboardPendingView(container, savedNick, {
+              state: stillOffline ? 'offline' : 'failed',
+              lang,
+              onRetry: runSync,
+            });
+          }
+          return res;
+        })
+        .catch(() => {
+          if (container._faLbSyncSeq !== seq) return;
+          const stillOffline =
+            typeof navigator !== 'undefined' && navigator.onLine === false && !allowOfflineFetch;
+          enqueuePendingDailyLeaderboardSync({
+            ...pendingPayload,
+            reason: stillOffline ? 'offline' : 'network_error',
+          });
+          renderPostGameLeaderboardPendingView(container, savedNick, {
+            state: stillOffline ? 'offline' : 'failed',
+            lang,
+            onRetry: runSync,
+          });
+        });
+    };
+
+    if (opts.isRestore) {
+      if (hasPendingDailyLeaderboardSync(today)) {
+        renderPostGameLeaderboardPendingView(container, savedNick, {
+          state: isOnline ? 'failed' : 'offline',
+          lang,
+          onRetry: runSync,
+        });
+      } else {
+        renderPostGameLeaderboardSyncedView(container, savedNick, lang);
+      }
+    } else if (!isOnline && !allowOfflineFetch) {
+      enqueuePendingDailyLeaderboardSync({ ...pendingPayload, reason: 'offline' });
+      renderPostGameLeaderboardPendingView(container, savedNick, {
+        state: 'offline',
+        lang,
+        onRetry: runSync,
+      });
+    } else {
+      return runSync();
+    }
+    return;
+  }
+
   function renderPostGameLeaderboardFormView(container, lang) {
     const resolvedLang = getLocale(lang);
     const title = trLeaderboard(
@@ -2133,6 +2257,72 @@
       fb,
       feedbackId: fb?.id || feedbackId,
     };
+  }
+
+  function bindPostGameLeaderboardOptInForm(container, lang, onValidSubmit) {
+    const resolvedLang = getLocale(lang);
+    const { form, input, btn, fb, feedbackId } = renderPostGameLeaderboardFormView(
+      container,
+      resolvedLang
+    );
+
+    input?.addEventListener('input', () => {
+      setFieldInvalid(input, feedbackId, false);
+    });
+
+    let submitting = false;
+    form?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (submitting) return;
+      const clean = sanitizeLeaderboardNickname(input?.value || '');
+      if (clean.length < 2) {
+        trackEvent('daily_leaderboard_error', {
+          entry_source: 'post_game_modal',
+          surface: 'post_game_modal',
+          method: 'manual_submit',
+          reason: 'invalid_nickname',
+          locale: resolvedLang,
+        });
+        if (fb) {
+          fb.textContent = trLeaderboard(
+            'lb_nickname_invalid',
+            'Enter a nickname (2–16 characters).',
+            'Introduce un apodo (2–16 caracteres).',
+            null,
+            resolvedLang
+          );
+          fb.classList.remove('hidden', 'is-ok');
+          fb.classList.add('is-error');
+        }
+        setFieldInvalid(input, feedbackId, true);
+        input?.focus?.();
+        return;
+      }
+
+      setFieldInvalid(input, feedbackId, false);
+      submitting = true;
+      const origBtnText = btn?.textContent || '';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = trLeaderboard(
+          'lb_saving',
+          'Syncing...',
+          'Sincronizando...',
+          null,
+          resolvedLang
+        );
+      }
+      if (fb) fb.classList.add('hidden');
+
+      const submitUi = { btn, fb, input, feedbackId, origBtnText };
+      return Promise.resolve(
+        typeof onValidSubmit === 'function' ? onValidSubmit(clean, submitUi) : undefined
+      ).finally(() => {
+        submitting = false;
+      });
+    });
+
+    return { form, input, btn, fb, feedbackId };
   }
 
   // ── Module: src/footy-ui/js/normalization.js ──
@@ -10614,18 +10804,27 @@
       de = D()?.documentElement;
     if (de && !de.dir) de.dir = i.getLocaleMeta?.()?.dir || 'ltr';
     const container = $id(containerId);
-    if (!container || container.hasAttribute?.('data-preserve')) return;
-    container.innerHTML = i.renderLanguageSwitcher
-      ? i
-          .renderLanguageSwitcher()
-          .replace(/^<div[^>]*>|<\/div>$/g, '')
-          .replace(/setLang\('(\w+)'\)"/g, '$& data-target-lang="$1"')
-      : getSupportedLocales()
-          .map((c) => `<a href="${i.getCounterpartUrl(c)}" data-target-lang="${c}">${c}</a>`)
-          .join('');
-    for (const link of container.querySelectorAll?.('a') || []) {
-      link?.addEventListener?.('click', (event) => runtimeState._handleLangSwitch?.(link, event));
+    if (container && !container.hasAttribute?.('data-preserve')) {
+      container.innerHTML = i.renderLanguageSwitcher
+        ? i
+            .renderLanguageSwitcher()
+            .replace(/^<div[^>]*>|<\/div>$/g, '')
+            .replace(/setLang\('(\w+)'\)"/g, '$& data-target-lang="$1"')
+        : getSupportedLocales()
+            .map((c) => `<a href="${i.getCounterpartUrl(c)}" data-target-lang="${c}">${c}</a>`)
+            .join('');
+      for (const link of container.querySelectorAll?.('a') || []) {
+        link?.addEventListener?.('click', (event) => runtimeState._handleLangSwitch?.(link, event));
+      }
     }
+    const p = detectPreferredLocale();
+    if (p)
+      runtimeState._lp
+        ? runtimeState._lp(p)
+        : import('./locale-prompt.js').then(
+            (m) => m.showLocalePrompt?.(p),
+            () => {}
+          );
   }
 
   // ── Module: src/footy-ui/js/delegated-analytics.js ──
@@ -13666,6 +13865,167 @@
     _initHowToPlay({ open: true, triggerEl, source });
   }
 
+  if (runtimeState._onbReg) Object.assign(runtimeState._onbReg, ONBOARDING_REGISTRY);
+
+  // ── Module: src/footy-ui/js/locale-prompt.js ──
+  // Lazy browser-locale switch banner (loaded only on first-visit locale mismatch)
+
+  const LOCALE_PROMPT_DISMISSED_KEY = 'playmaker_locale_prompt_dismissed';
+  const LOCALE_PROMPT_BANNER_ID = 'fa-locale-prompt-banner';
+
+  const LOCALE_PROMPT_COPY = {
+    es: {
+      lang: 'es',
+      hreflang: 'es',
+      regionLabel: 'Sugerencia de idioma',
+      message: '¿Prefieres jugar en español?',
+      cta: 'Cambiar a Español',
+      dismissLabel: 'Cerrar sugerencia de idioma',
+    },
+    pt: {
+      lang: 'pt-BR',
+      hreflang: 'pt-BR',
+      regionLabel: 'Sugestão de idioma',
+      message: 'Prefere jogar em português?',
+      cta: 'Mudar para Português',
+      dismissLabel: 'Fechar sugestão de idioma',
+    },
+  };
+
+  const LOCALE_PROMPT_CSS = `
+.fa-locale-prompt{width:100%;max-width:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:.65rem;padding:.5rem .85rem;border-radius:.85rem;border:1px solid rgba(5,150,105,.38);border-left:4px solid #059669;background:#fff;color:#0f172a;box-shadow:0 2px 10px rgba(15,23,42,.06)}
+.fa-locale-prompt-msg{margin:0;min-width:0;flex:1 1 auto;font-size:.875rem;font-weight:600;line-height:1.3;color:var(--fa-text-strong,#0f172a)}
+.fa-locale-prompt-actions{display:inline-flex;align-items:center;flex-shrink:0;gap:.35rem}
+.fa-locale-prompt-cta,.fa-locale-prompt-dismiss{display:inline-flex;align-items:center;justify-content:center;min-height:44px;box-sizing:border-box;cursor:pointer;text-decoration:none}
+.fa-locale-prompt-cta{padding:.45rem .85rem;border-radius:.65rem;border:1px solid #065f46;background:#047857;color:#fff;font-family:var(--fa-font-mono,ui-monospace,monospace);font-size:.75rem;font-weight:700;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;transition:background-color .15s ease,border-color .15s ease}
+.fa-locale-prompt-cta:hover{background:#065f46;border-color:#065f46}
+.fa-locale-prompt-dismiss{min-width:44px;border-radius:.55rem;border:0;background:transparent;color:var(--fa-text-muted,#475569)}
+.fa-locale-prompt-dismiss:hover{color:var(--fa-text-strong,#0f172a);background:var(--fa-surface-subtle-hover-bg,rgba(15,23,42,.06))}
+.fa-locale-prompt-cta:focus-visible,.fa-locale-prompt-dismiss:focus-visible{outline:2px solid rgb(var(--fa-accent-rgb,5,150,105));outline-offset:2px}
+:root[data-theme='dark'] .fa-locale-prompt{background:rgba(16,185,129,.12);border-color:rgba(16,185,129,.48);border-left-color:#10b981;color:#f8fafc}
+:root[data-theme='dark'] .fa-locale-prompt-cta{border-color:#10b981;background:#10b981;color:#022c22}
+:root[data-theme='dark'] .fa-locale-prompt-dismiss{color:#cbd5e1}
+:root[data-contrast='high'] .fa-locale-prompt{border-width:2px;border-left-width:5px}
+@media (max-width:639px){.fa-locale-prompt{gap:.4rem;padding:.4rem .55rem}.fa-locale-prompt-msg{font-size:.8125rem;line-height:1.25}.fa-locale-prompt-cta{padding:.35rem .65rem;font-size:.6875rem;white-space:normal;text-align:center}}
+@media (max-width:359px){.fa-locale-prompt{flex-wrap:wrap}.fa-locale-prompt-msg{flex:1 1 100%}.fa-locale-prompt-actions{flex:1 1 100%;justify-content:flex-end}.fa-locale-prompt-cta{flex:1 1 auto}}
+`;
+
+  function ensureLocalePromptStyles(doc) {
+    const parent = doc?.head || doc?.documentElement;
+    if (!parent || typeof doc.createElement !== 'function') return;
+    if (doc.querySelector?.('style[data-fa-css="locale-prompt"]')) return;
+    const style = doc.createElement('style');
+    style.setAttribute?.('data-fa-css', 'locale-prompt');
+    style.textContent = LOCALE_PROMPT_CSS;
+    parent.appendChild?.(style);
+  }
+
+  function showLocalePrompt(targetLocale, opts = {}) {
+    const copy = LOCALE_PROMPT_COPY[targetLocale];
+    const doc = opts.doc || (typeof document < 'u' ? document : null);
+    const i18n = opts.i18n || (typeof FootyI18n < 'u' ? FootyI18n : null);
+    const storage =
+      opts.storage !== undefined ? opts.storage : typeof localStorage < 'u' ? localStorage : null;
+    if (!copy || !doc || !i18n?.getCounterpartUrl) return null;
+    if (doc.getElementById?.(LOCALE_PROMPT_BANNER_ID)) return null;
+    if (
+      targetLocale === 'pt' &&
+      typeof i18n.hasPortugueseCounterpart === 'function' &&
+      !i18n.hasPortugueseCounterpart()
+    ) {
+      return null;
+    }
+
+    const targetHref = i18n.getCounterpartUrl(targetLocale);
+    if (!targetHref) return null;
+
+    ensureLocalePromptStyles(doc);
+
+    const banner = doc.createElement ? doc.createElement('section') : $el('section');
+    banner.id = LOCALE_PROMPT_BANNER_ID;
+    banner.className = 'fa-locale-prompt';
+    banner.setAttribute?.('role', 'region');
+    banner.setAttribute?.('aria-label', copy.regionLabel);
+    banner.setAttribute?.('lang', copy.lang);
+
+    const msg = doc.createElement ? doc.createElement('p') : $el('p');
+    msg.className = 'fa-locale-prompt-msg';
+    msg.textContent = copy.message;
+
+    const actions = doc.createElement ? doc.createElement('div') : $el('div');
+    actions.className = 'fa-locale-prompt-actions';
+
+    const cta = doc.createElement ? doc.createElement('a') : $el('a');
+    cta.className = 'fa-locale-prompt-cta';
+    cta.setAttribute?.('href', targetHref);
+    cta.setAttribute?.('hreflang', copy.hreflang);
+    cta.setAttribute?.('lang', copy.lang);
+    cta.setAttribute?.('data-target-lang', targetLocale);
+    cta.textContent = copy.cta;
+    cta.addEventListener?.('click', (event) => {
+      i18n.setLang?.(targetLocale);
+      if (!event?.__faLangSwitchTracked) {
+        if (event && typeof event === 'object') event.__faLangSwitchTracked = true;
+        const sourceLocale = getLocale();
+        const meta = getActiveGameMetadata();
+        trackEvent('language_switch_click', {
+          gameId: meta.gameId,
+          locale: sourceLocale,
+          source_locale: sourceLocale,
+          target_locale: targetLocale,
+          entry_source: 'locale_prompt_banner',
+          extraDetails: `from: ${sourceLocale} | to: ${targetLocale}`,
+        });
+      }
+    });
+
+    const dismissBtn = doc.createElement ? doc.createElement('button') : $el('button');
+    dismissBtn.type = 'button';
+    dismissBtn.className = 'fa-locale-prompt-dismiss';
+    dismissBtn.setAttribute?.('aria-label', copy.dismissLabel);
+    dismissBtn.setAttribute?.('title', copy.dismissLabel);
+    dismissBtn.innerHTML = faIconSvg(ICON_CLOSE, 18);
+    dismissBtn.addEventListener?.('click', () => {
+      try {
+        storage?.setItem?.(LOCALE_PROMPT_DISMISSED_KEY, '1');
+      } catch {}
+      const activeEl = doc.activeElement;
+      const focusInside =
+        activeEl === dismissBtn ||
+        activeEl === cta ||
+        activeEl === banner ||
+        Boolean(banner.contains?.(activeEl));
+      banner.remove?.();
+      if (focusInside) {
+        const fallbackTarget =
+          doc.querySelector?.('main') || doc.querySelector?.('#lang-switcher a') || doc.body;
+        focusSafely(fallbackTarget);
+      }
+    });
+
+    actions.appendChild(cta);
+    actions.appendChild(dismissBtn);
+    banner.appendChild(msg);
+    banner.appendChild(actions);
+
+    const main = doc.querySelector?.('main');
+    if (main) {
+      if (main.insertBefore) main.insertBefore(banner, main.firstChild || null);
+      else main.prepend?.(banner);
+    } else {
+      const header = doc.querySelector?.('header');
+      if (header?.parentNode?.insertBefore) {
+        header.parentNode.insertBefore(banner, header.nextSibling || null);
+      } else if (doc.body?.insertBefore) {
+        doc.body.insertBefore(banner, doc.body.firstChild || null);
+      } else {
+        doc.body?.appendChild?.(banner);
+      }
+    }
+
+    return banner;
+  }
+
   // ── Module: src/footy-ui/js/daily-progress.js ──
   // Shared Daily Progress, UTC Midnight Countdown, and Game Suggestions
 
@@ -14200,6 +14560,11 @@
         currentGame: isLiveDailyGameRoute() ? null : excludedGame,
       })
     );
+  }
+
+  function bootDailyProgressUi() {
+    initGameSuggestions();
+    initDailyRolloverBanner();
   }
 
   runtimeState._initRolloverBanner = initDailyRolloverBanner;
@@ -17081,6 +17446,217 @@
     );
   }
 
+  function _formatStandingsSubtitle({
+    period,
+    isPrivate,
+    snapshot,
+    lang,
+    includePlayerCount = false,
+  }) {
+    const isH2H = isPrivate && period === 'h2h';
+    if (isH2H) {
+      return _formatH2HSubtitle(snapshot, lang);
+    }
+    const isWeekly = period === 'weekly';
+    const isAllTime = period === 'all_time';
+    const baseSub = isAllTime
+      ? _t(
+          'lb_subtitle_all_time',
+          'Cumulative normalized score across all daily games',
+          'Puntuación normalizada acumulada de todos los tiempos',
+          null,
+          lang,
+          'Pontuação normalizada acumulada de todos os tempos'
+        )
+      : isWeekly
+        ? _t(
+            'lb_subtitle_weekly',
+            'Rolling 7-day normalized score across all daily games',
+            'Puntuación normalizada acumulada de los últimos 7 días',
+            null,
+            lang
+          )
+        : _t(
+            'lb_subtitle_daily',
+            'Combined normalized score across all 12 daily games (1,200 pts max)',
+            'Puntuación normalizada combinada en los 12 juegos diarios (máx. 1.200 pts)',
+            null,
+            lang
+          );
+    if (isPrivate) {
+      const memberCount = snapshot?.league?.memberCount ?? snapshot?.totalPlayers;
+      const prefix =
+        typeof memberCount === 'number'
+          ? _t(
+              'lb_private_meta',
+              'Private League · {count} members',
+              'Liga Privada · {count} miembros',
+              { count: _fmtNum(memberCount, lang) },
+              lang
+            )
+          : _t('lb_private_badge', 'Private League', 'Liga Privada', null, lang);
+      return `${prefix} · ${baseSub}`;
+    }
+    const playersSuffix =
+      includePlayerCount && snapshot && typeof snapshot.totalPlayers === 'number'
+        ? ` · ${_t('lb_total_players', '{count} players', '{count} jugadores', { count: _fmtNum(snapshot.totalPlayers, lang) }, lang)}`
+        : '';
+    return baseSub + playersSuffix;
+  }
+
+  function _setPeriodTabState(tabEl, isActive) {
+    tabEl.classList.toggle('is-active', isActive);
+    tabEl.setAttribute('aria-selected', String(isActive));
+    tabEl.setAttribute('tabindex', isActive ? '0' : '-1');
+  }
+
+  function _syncPeriodTabs({
+    tabDaily,
+    tabWeekly,
+    tabAllTime,
+    tabH2H,
+    panel,
+    tabIdPrefix,
+    period,
+    isPrivate,
+    lang,
+    updateCoreLabels = false,
+  }) {
+    const isH2H = isPrivate && period === 'h2h';
+    const isWeekly = period === 'weekly';
+    const isAllTime = period === 'all_time';
+    const isDailyActive = !isWeekly && !isAllTime && !isH2H;
+
+    if (updateCoreLabels) {
+      if (tabDaily) {
+        tabDaily.textContent = _t('lb_tab_daily', 'Daily', 'Diaria', null, lang, 'Diária');
+        _setPeriodTabState(tabDaily, isDailyActive);
+      }
+      if (tabWeekly) {
+        tabWeekly.textContent = _t('lb_tab_weekly', 'Weekly', 'Semanal', null, lang, 'Semanal');
+        _setPeriodTabState(tabWeekly, isWeekly);
+      }
+    } else if (tabDaily && tabWeekly) {
+      _setPeriodTabState(tabDaily, isDailyActive);
+      _setPeriodTabState(tabWeekly, isWeekly);
+    }
+    if (tabAllTime) {
+      tabAllTime.textContent = _t('lb_tab_all_time', 'All-Time', 'Histórica', null, lang, 'Geral');
+      _setPeriodTabState(tabAllTime, isAllTime);
+    }
+    if (tabH2H) {
+      tabH2H.textContent = _t('lb_tab_h2h', 'Head-to-Head', 'Cara a Cara', null, lang);
+      _setHidden(tabH2H, !isPrivate);
+      _setPeriodTabState(tabH2H, isH2H);
+    }
+    if (panel) {
+      const activeSuffix = isH2H ? 'h2h' : isAllTime ? 'all-time' : isWeekly ? 'weekly' : 'daily';
+      panel.setAttribute('aria-labelledby', `${tabIdPrefix}-${activeSuffix}`);
+    }
+  }
+
+  function _renderErrorActionButtonHtml(errObj, scope, isPrivate, lang) {
+    return isPrivate && errObj.code === 'league_not_found'
+      ? `<button type="button" class="fa-lb-retry-btn" data-lb-action="remove-stale-league" data-lb-code="${escapeStatsHtml(scope)}">${escapeStatsHtml(_t('lb_remove_league_btn', 'Remove League', 'Quitar Liga', null, lang))}</button>`
+      : `<button type="button" class="fa-lb-retry-btn" data-lb-action="retry">${escapeStatsHtml(_t('lb_retry_btn', 'Retry', 'Reintentar', null, lang))}</button>`;
+  }
+
+  function _getEmptyStandingsMessage(isPrivate, period, lang) {
+    if (isPrivate) {
+      return _t(
+        'lb_empty_private',
+        'No members in this league yet. Share your invite code to compete!',
+        'Aún no hay miembros en esta liga. ¡Comparte tu código para competir!',
+        null,
+        lang
+      );
+    }
+    if (period === 'all_time') {
+      return _t(
+        'lb_empty_all_time',
+        'No all-time scores posted yet. Be the first on the board!',
+        'Aún no hay puntuaciones históricas. ¡Sé el primero en subir!',
+        null,
+        lang,
+        'Ainda não há pontuações no ranking geral. Seja o primeiro!'
+      );
+    }
+    if (period === 'weekly') {
+      return _t(
+        'lb_empty_weekly',
+        'No weekly scores posted yet. Be the first on the board!',
+        'Aún no hay puntuaciones esta semana. ¡Sé el primero!',
+        null,
+        lang
+      );
+    }
+    return _t(
+      'lb_empty_daily',
+      'No scores posted yet today. Be the first on the board!',
+      'Aún no hay puntuaciones hoy. ¡Sé el primero en subir!',
+      null,
+      lang
+    );
+  }
+
+  function _getEmptyH2HMessage(hasMe, lang) {
+    return hasMe
+      ? _t(
+          'lb_h2h_empty',
+          'No shared puzzles with league members yet. Play today’s games to start rivalries!',
+          'Aún no hay retos compartidos con miembros de la liga. ¡Juega hoy para empezar rivalidades!',
+          null,
+          lang
+        )
+      : _t(
+          'lb_h2h_no_me',
+          'Set a nickname and play a daily game to track your Head-to-Head rivalries.',
+          'Elige un apodo y juega un reto diario para seguir tus duelos cara a cara.',
+          null,
+          lang
+        );
+  }
+
+  function _renderStandingsTableHtml(
+    rows,
+    maxGames,
+    lang,
+    { labelledBy, tbodyId = '', scrollWrap = false } = {}
+  ) {
+    const colRank = _t('lb_col_rank', 'RANK', 'POS', null, lang);
+    const colPlayer = _t('lb_col_player', 'PLAYER', 'JUGADOR', null, lang);
+    const colGames = _t('lb_col_games', 'GAMES', 'JUEGOS', null, lang);
+    const colPoints = _t('lb_col_points', 'POINTS', 'PUNTOS', null, lang);
+    const tbodyAttr = tbodyId ? ` id="${escapeStatsHtml(tbodyId)}"` : '';
+    const tableHtml = `<table class="fa-lb-table" aria-labelledby="${escapeStatsHtml(labelledBy)}"><thead><tr><th scope="col" class="fa-lb-th fa-lb-th--rank">${escapeStatsHtml(colRank)}</th><th scope="col" class="fa-lb-th">${escapeStatsHtml(colPlayer)}</th><th scope="col" class="fa-lb-th fa-lb-th--right">${escapeStatsHtml(colGames)}</th><th scope="col" class="fa-lb-th fa-lb-th--right">${escapeStatsHtml(colPoints)}</th></tr></thead><tbody${tbodyAttr}>${_renderTableRowsHtml(rows, maxGames, lang)}</tbody></table>`;
+    return scrollWrap ? `<div class="fa-lb-table-scroll">${tableHtml}</div>` : tableHtml;
+  }
+
+  function _renderPersonalStatsSpansHtml({
+    rankText,
+    name,
+    gamesCompleted,
+    maxGames,
+    totalPoints,
+    lang,
+  }) {
+    const youLabel = _t('lb_you_named', 'You ({name})', 'Tú ({name})', { name }, lang);
+    const gamesLabel = _formatGamesLabel(gamesCompleted, maxGames, lang);
+    const ptsLabel = _t(
+      'lb_pts_unit',
+      '{pts} pts',
+      '{pts} pts',
+      { pts: _fmtNum(totalPoints, lang) },
+      lang
+    );
+    return (
+      `<span class="fa-lb-personal-rank">${escapeStatsHtml(rankText)}</span>` +
+      `<span class="fa-lb-personal-name">${escapeStatsHtml(youLabel)}</span>` +
+      `<span class="fa-lb-personal-games">${escapeStatsHtml(gamesLabel)}</span>` +
+      `<span class="fa-lb-personal-points">${escapeStatsHtml(ptsLabel)}</span>`
+    );
+  }
+
   function _renderLobbyCard(lang) {
     const section = $id('fa-daily-leaderboard-section');
     if (!section) return;
@@ -17141,86 +17717,26 @@
       }
     }
     if (subtitleEl) {
-      if (isH2H) {
-        subtitleEl.textContent = _formatH2HSubtitle(snapshot, lang);
-      } else {
-        const baseSub = isAllTime
-          ? _t(
-              'lb_subtitle_all_time',
-              'Cumulative normalized score across all daily games',
-              'Puntuación normalizada acumulada de todos los tiempos',
-              null,
-              lang,
-              'Pontuação normalizada acumulada de todos os tempos'
-            )
-          : isWeekly
-            ? _t(
-                'lb_subtitle_weekly',
-                'Rolling 7-day normalized score across all daily games',
-                'Puntuación normalizada acumulada de los últimos 7 días',
-                null,
-                lang
-              )
-            : _t(
-                'lb_subtitle_daily',
-                'Combined normalized score across all 12 daily games (1,200 pts max)',
-                'Puntuación normalizada combinada en los 12 juegos diarios (máx. 1.200 pts)',
-                null,
-                lang
-              );
-        if (isPrivate) {
-          const memberCount = snapshot?.league?.memberCount ?? snapshot?.totalPlayers;
-          const prefix =
-            typeof memberCount === 'number'
-              ? _t(
-                  'lb_private_meta',
-                  'Private League · {count} members',
-                  'Liga Privada · {count} miembros',
-                  { count: _fmtNum(memberCount, lang) },
-                  lang
-                )
-              : _t('lb_private_badge', 'Private League', 'Liga Privada', null, lang);
-          subtitleEl.textContent = `${prefix} · ${baseSub}`;
-        } else {
-          subtitleEl.textContent = baseSub;
-        }
-      }
+      subtitleEl.textContent = _formatStandingsSubtitle({
+        period,
+        isPrivate,
+        snapshot,
+        lang,
+        includePlayerCount: false,
+      });
     }
-    if (tabDaily && tabWeekly) {
-      const isDailyActive = !isWeekly && !isAllTime && !isH2H;
-      tabDaily.classList.toggle('is-active', isDailyActive);
-      tabDaily.setAttribute('aria-selected', String(isDailyActive));
-      tabDaily.setAttribute('tabindex', isDailyActive ? '0' : '-1');
-      tabWeekly.classList.toggle('is-active', isWeekly);
-      tabWeekly.setAttribute('aria-selected', String(isWeekly));
-      tabWeekly.setAttribute('tabindex', isWeekly ? '0' : '-1');
-    }
-    if (tabAllTime) {
-      tabAllTime.textContent = _t('lb_tab_all_time', 'All-Time', 'Histórica', null, lang, 'Geral');
-      tabAllTime.classList.toggle('is-active', isAllTime);
-      tabAllTime.setAttribute('aria-selected', String(isAllTime));
-      tabAllTime.setAttribute('tabindex', isAllTime ? '0' : '-1');
-    }
-    if (tabH2H) {
-      tabH2H.textContent = _t('lb_tab_h2h', 'Head-to-Head', 'Cara a Cara', null, lang);
-      _setHidden(tabH2H, !isPrivate);
-      tabH2H.classList.toggle('is-active', isH2H);
-      tabH2H.setAttribute('aria-selected', String(isH2H));
-      tabH2H.setAttribute('tabindex', isH2H ? '0' : '-1');
-    }
-    const previewPanel = $id('fa-lb-preview-panel');
-    if (previewPanel) {
-      previewPanel.setAttribute(
-        'aria-labelledby',
-        isH2H
-          ? 'fa-lb-tab-h2h'
-          : isAllTime
-            ? 'fa-lb-tab-all-time'
-            : isWeekly
-              ? 'fa-lb-tab-weekly'
-              : 'fa-lb-tab-daily'
-      );
-    }
+    _syncPeriodTabs({
+      tabDaily,
+      tabWeekly,
+      tabAllTime,
+      tabH2H,
+      panel: $id('fa-lb-preview-panel'),
+      tabIdPrefix: 'fa-lb-tab',
+      period,
+      isPrivate,
+      lang,
+      updateCoreLabels: false,
+    });
 
     if (isLoading && !snapshot) {
       if (tableWrap) tableWrap.classList.add('hidden');
@@ -17232,10 +17748,7 @@
       if (tableWrap) tableWrap.classList.add('hidden');
       if (statusEl) {
         statusEl.classList.remove('hidden');
-        const extraBtn =
-          isPrivate && errObj.code === 'league_not_found'
-            ? `<button type="button" class="fa-lb-retry-btn" data-lb-action="remove-stale-league" data-lb-code="${escapeStatsHtml(scope)}">${escapeStatsHtml(_t('lb_remove_league_btn', 'Remove League', 'Quitar Liga', null, lang))}</button>`
-            : `<button type="button" class="fa-lb-retry-btn" data-lb-action="retry">${escapeStatsHtml(_t('lb_retry_btn', 'Retry', 'Reintentar', null, lang))}</button>`;
+        const extraBtn = _renderErrorActionButtonHtml(errObj, scope, isPrivate, lang);
         statusEl.innerHTML = `<p class="fa-lb-status-text fa-lb-status-text--error">${escapeStatsHtml(_formatErrorMessage(errObj, lang, isPrivate ? 'load_private_standings' : 'load_global_standings'))}</p>${extraBtn}`;
       }
     } else if (isH2H) {
@@ -17244,22 +17757,7 @@
         if (tableWrap) tableWrap.classList.add('hidden');
         if (statusEl) {
           statusEl.classList.remove('hidden');
-          const emptyH2H = snapshot?.me
-            ? _t(
-                'lb_h2h_empty',
-                'No shared puzzles with league members yet. Play today’s games to start rivalries!',
-                'Aún no hay retos compartidos con miembros de la liga. ¡Juega hoy para empezar rivalidades!',
-                null,
-                lang
-              )
-            : _t(
-                'lb_h2h_no_me',
-                'Set a nickname and play a daily game to track your Head-to-Head rivalries.',
-                'Elige un apodo y juega un reto diario para seguir tus duelos cara a cara.',
-                null,
-                lang
-              );
-          statusEl.innerHTML = `<p class="fa-lb-status-text">${escapeStatsHtml(emptyH2H)}</p>`;
+          statusEl.innerHTML = `<p class="fa-lb-status-text">${escapeStatsHtml(_getEmptyH2HMessage(Boolean(snapshot?.me), lang))}</p>`;
         }
       } else {
         if (statusEl) {
@@ -17280,39 +17778,7 @@
         if (tableWrap) tableWrap.classList.add('hidden');
         if (statusEl) {
           statusEl.classList.remove('hidden');
-          const emptyMsg = isPrivate
-            ? _t(
-                'lb_empty_private',
-                'No members in this league yet. Share your invite code to compete!',
-                'Aún no hay miembros en esta liga. ¡Comparte tu código para competir!',
-                null,
-                lang
-              )
-            : isAllTime
-              ? _t(
-                  'lb_empty_all_time',
-                  'No all-time scores posted yet. Be the first on the board!',
-                  'Aún no hay puntuaciones históricas. ¡Sé el primero en subir!',
-                  null,
-                  lang,
-                  'Ainda não há pontuações no ranking geral. Seja o primeiro!'
-                )
-              : isWeekly
-                ? _t(
-                    'lb_empty_weekly',
-                    'No weekly scores posted yet. Be the first on the board!',
-                    'Aún no hay puntuaciones esta semana. ¡Sé el primero!',
-                    null,
-                    lang
-                  )
-                : _t(
-                    'lb_empty_daily',
-                    'No scores posted yet today. Be the first on the board!',
-                    'Aún no hay puntuaciones hoy. ¡Sé el primero en subir!',
-                    null,
-                    lang
-                  );
-          statusEl.innerHTML = `<p class="fa-lb-status-text">${escapeStatsHtml(emptyMsg)}</p>`;
+          statusEl.innerHTML = `<p class="fa-lb-status-text">${escapeStatsHtml(_getEmptyStandingsMessage(isPrivate, period, lang))}</p>`;
         }
       } else {
         if (statusEl) {
@@ -17321,11 +17787,11 @@
         }
         if (tableWrap) {
           tableWrap.classList.remove('hidden');
-          const colRank = _t('lb_col_rank', 'RANK', 'POS', null, lang);
-          const colPlayer = _t('lb_col_player', 'PLAYER', 'JUGADOR', null, lang);
-          const colGames = _t('lb_col_games', 'GAMES', 'JUEGOS', null, lang);
-          const colPoints = _t('lb_col_points', 'POINTS', 'PUNTOS', null, lang);
-          tableWrap.innerHTML = `<table class="fa-lb-table" aria-labelledby="fa-lb-title"><thead><tr><th scope="col" class="fa-lb-th fa-lb-th--rank">${escapeStatsHtml(colRank)}</th><th scope="col" class="fa-lb-th">${escapeStatsHtml(colPlayer)}</th><th scope="col" class="fa-lb-th fa-lb-th--right">${escapeStatsHtml(colGames)}</th><th scope="col" class="fa-lb-th fa-lb-th--right">${escapeStatsHtml(colPoints)}</th></tr></thead><tbody id="fa-lb-preview-body">${_renderTableRowsHtml(top5, maxGames, lang)}</tbody></table>`;
+          tableWrap.innerHTML = _renderStandingsTableHtml(top5, maxGames, lang, {
+            labelledBy: 'fa-lb-title',
+            tbodyId: 'fa-lb-preview-body',
+            scrollWrap: false,
+          });
         } else if (bodyEl) {
           bodyEl.innerHTML = _renderTableRowsHtml(top5, maxGames, lang);
         }
@@ -17354,52 +17820,35 @@
 
       if (snapshot?.me) {
         const me = snapshot.me;
-        const youLabel = _t(
-          'lb_you_named',
-          'You ({name})',
-          'Tú ({name})',
-          { name: me.nickname || nickname },
-          lang
-        );
-        const gamesLabel = _formatGamesLabel(me.gamesCompleted, maxGames, lang);
-        const ptsLabel = _t(
-          'lb_pts_unit',
-          '{pts} pts',
-          '{pts} pts',
-          { pts: _fmtNum(me.totalPoints, lang) },
-          lang
-        );
-        infoHtml =
-          `<span class="fa-lb-personal-rank">#${me.rank}</span>` +
-          `<span class="fa-lb-personal-name">${escapeStatsHtml(youLabel)}</span>` +
-          `<span class="fa-lb-personal-games">${escapeStatsHtml(gamesLabel)}</span>` +
-          `<span class="fa-lb-personal-points">${escapeStatsHtml(ptsLabel)}</span>`;
+        infoHtml = _renderPersonalStatsSpansHtml({
+          rankText: `#${me.rank}`,
+          name: me.nickname || nickname,
+          gamesCompleted: me.gamesCompleted,
+          maxGames,
+          totalPoints: me.totalPoints,
+          lang,
+        });
         secondaryActionHtml = `<button type="button" class="fa-lb-link-btn" data-lb-action="edit-nickname">${escapeStatsHtml(editNickLabel)}</button>`;
       } else if (nickname) {
         const localEntries = collectTodayDailyLeaderboardEntries();
         const localPts = localEntries.reduce((s, e) => s + (e.normalizedPoints || 0), 0);
-        const youLabel = _t(
-          'lb_you_named',
-          'You ({name})',
-          'Tú ({name})',
-          { name: nickname },
-          lang
-        );
         if (!isWeekly && !isAllTime && localEntries.length > 0) {
-          const gamesLabel = _formatGamesLabel(localEntries.length, 12, lang);
-          const ptsLabel = _t(
-            'lb_pts_unit',
-            '{pts} pts',
-            '{pts} pts',
-            { pts: _fmtNum(localPts, lang) },
+          infoHtml = _renderPersonalStatsSpansHtml({
+            rankText: '—',
+            name: nickname,
+            gamesCompleted: localEntries.length,
+            maxGames: 12,
+            totalPoints: localPts,
+            lang,
+          });
+        } else {
+          const youLabel = _t(
+            'lb_you_named',
+            'You ({name})',
+            'Tú ({name})',
+            { name: nickname },
             lang
           );
-          infoHtml =
-            `<span class="fa-lb-personal-rank">—</span>` +
-            `<span class="fa-lb-personal-name">${escapeStatsHtml(youLabel)}</span>` +
-            `<span class="fa-lb-personal-games">${escapeStatsHtml(gamesLabel)}</span>` +
-            `<span class="fa-lb-personal-points">${escapeStatsHtml(ptsLabel)}</span>`;
-        } else {
           const hint = isAllTime
             ? _t(
                 'lb_not_ranked_all_time',
@@ -18787,53 +19236,14 @@
           null,
           lang
         );
-      } else if (isH2H) {
-        subtitle.textContent = _formatH2HSubtitle(snapshot, lang);
       } else {
-        const baseSub = isAllTime
-          ? _t(
-              'lb_subtitle_all_time',
-              'Cumulative normalized score across all daily games',
-              'Puntuación normalizada acumulada de todos los tiempos',
-              null,
-              lang,
-              'Pontuação normalizada acumulada de todos os tempos'
-            )
-          : isWeekly
-            ? _t(
-                'lb_subtitle_weekly',
-                'Rolling 7-day normalized score across all daily games',
-                'Puntuación normalizada acumulada de los últimos 7 días',
-                null,
-                lang
-              )
-            : _t(
-                'lb_subtitle_daily',
-                'Combined normalized score across all 12 daily games (1,200 pts max)',
-                'Puntuación normalizada combinada en los 12 juegos diarios (máx. 1.200 pts)',
-                null,
-                lang
-              );
-        if (isPrivate) {
-          const memberCount = snapshot?.league?.memberCount ?? snapshot?.totalPlayers;
-          const prefix =
-            typeof memberCount === 'number'
-              ? _t(
-                  'lb_private_meta',
-                  'Private League · {count} members',
-                  'Liga Privada · {count} miembros',
-                  { count: _fmtNum(memberCount, lang) },
-                  lang
-                )
-              : _t('lb_private_badge', 'Private League', 'Liga Privada', null, lang);
-          subtitle.textContent = `${prefix} · ${baseSub}`;
-        } else {
-          const playersSuffix =
-            snapshot && typeof snapshot.totalPlayers === 'number'
-              ? ` · ${_t('lb_total_players', '{count} players', '{count} jugadores', { count: _fmtNum(snapshot.totalPlayers, lang) }, lang)}`
-              : '';
-          subtitle.textContent = baseSub + playersSuffix;
-        }
+        subtitle.textContent = _formatStandingsSubtitle({
+          period,
+          isPrivate,
+          snapshot,
+          lang,
+          includePlayerCount: true,
+        });
       }
     }
     const modalTablist = modal.querySelector?.('[role="tablist"]');
@@ -18843,45 +19253,18 @@
         _t('lb_timeframe_aria', 'Leaderboard timeframe', 'Periodo de clasificación', null, lang)
       );
     }
-    if (tabDaily) {
-      const isDailyActive = !isWeekly && !isAllTime && !isH2H;
-      tabDaily.textContent = _t('lb_tab_daily', 'Daily', 'Diaria', null, lang, 'Diária');
-      tabDaily.classList.toggle('is-active', isDailyActive);
-      tabDaily.setAttribute('aria-selected', String(isDailyActive));
-      tabDaily.setAttribute('tabindex', isDailyActive ? '0' : '-1');
-    }
-    if (tabWeekly) {
-      tabWeekly.textContent = _t('lb_tab_weekly', 'Weekly', 'Semanal', null, lang, 'Semanal');
-      tabWeekly.classList.toggle('is-active', isWeekly);
-      tabWeekly.setAttribute('aria-selected', String(isWeekly));
-      tabWeekly.setAttribute('tabindex', isWeekly ? '0' : '-1');
-    }
-    if (tabAllTime) {
-      tabAllTime.textContent = _t('lb_tab_all_time', 'All-Time', 'Histórica', null, lang, 'Geral');
-      tabAllTime.classList.toggle('is-active', isAllTime);
-      tabAllTime.setAttribute('aria-selected', String(isAllTime));
-      tabAllTime.setAttribute('tabindex', isAllTime ? '0' : '-1');
-    }
-    if (tabH2H) {
-      tabH2H.textContent = _t('lb_tab_h2h', 'Head-to-Head', 'Cara a Cara', null, lang);
-      _setHidden(tabH2H, !isPrivate);
-      tabH2H.classList.toggle('is-active', isH2H);
-      tabH2H.setAttribute('aria-selected', String(isH2H));
-      tabH2H.setAttribute('tabindex', isH2H ? '0' : '-1');
-    }
-    const modalTabpanel = $id('fa-lb-modal-tabpanel');
-    if (modalTabpanel) {
-      modalTabpanel.setAttribute(
-        'aria-labelledby',
-        isH2H
-          ? 'fa-lb-modal-tab-h2h'
-          : isAllTime
-            ? 'fa-lb-modal-tab-all-time'
-            : isWeekly
-              ? 'fa-lb-modal-tab-weekly'
-              : 'fa-lb-modal-tab-daily'
-      );
-    }
+    _syncPeriodTabs({
+      tabDaily,
+      tabWeekly,
+      tabAllTime,
+      tabH2H,
+      panel: $id('fa-lb-modal-tabpanel'),
+      tabIdPrefix: 'fa-lb-modal-tab',
+      period,
+      isPrivate,
+      lang,
+      updateCoreLabels: true,
+    });
     if (bodyEl) {
       bodyEl.setAttribute(
         'aria-label',
@@ -19021,10 +19404,7 @@
       } else if (isLoading && !snapshot) {
         bodyEl.innerHTML = `<div class="fa-lb-modal-empty"><p class="fa-lb-status-text">${escapeStatsHtml(_t('lb_loading', 'Loading standings...', 'Cargando clasificación...', null, lang))}</p></div>`;
       } else if (errObj && !snapshot) {
-        const actionBtn =
-          isPrivate && errObj.code === 'league_not_found'
-            ? `<button type="button" class="fa-lb-retry-btn" data-lb-action="remove-stale-league" data-lb-code="${escapeStatsHtml(scope)}">${escapeStatsHtml(_t('lb_remove_league_btn', 'Remove League', 'Quitar Liga', null, lang))}</button>`
-            : `<button type="button" class="fa-lb-retry-btn" data-lb-action="retry">${escapeStatsHtml(_t('lb_retry_btn', 'Retry', 'Reintentar', null, lang))}</button>`;
+        const actionBtn = _renderErrorActionButtonHtml(errObj, scope, isPrivate, lang);
         bodyEl.innerHTML = `<div class="fa-lb-modal-empty"><p class="fa-lb-status-text fa-lb-status-text--error">${escapeStatsHtml(_formatErrorMessage(errObj, lang, isPrivate ? 'load_private_standings' : 'load_global_standings'))}</p>${actionBtn}</div>`;
       } else if (isH2H) {
         const allRivals = Array.isArray(snapshot?.headToHead) ? snapshot.headToHead : [];
@@ -19037,22 +19417,7 @@
             )
           : allRivals;
         if (allRivals.length === 0) {
-          const emptyH2H = snapshot?.me
-            ? _t(
-                'lb_h2h_empty',
-                'No shared puzzles with league members yet. Play today’s games to start rivalries!',
-                'Aún no hay retos compartidos con miembros de la liga. ¡Juega hoy para empezar rivalidades!',
-                null,
-                lang
-              )
-            : _t(
-                'lb_h2h_no_me',
-                'Set a nickname and play a daily game to track your Head-to-Head rivalries.',
-                'Elige un apodo y juega un reto diario para seguir tus duelos cara a cara.',
-                null,
-                lang
-              );
-          bodyEl.innerHTML = `<div class="fa-lb-modal-empty"><p class="fa-lb-status-text">${escapeStatsHtml(emptyH2H)}</p></div>`;
+          bodyEl.innerHTML = `<div class="fa-lb-modal-empty"><p class="fa-lb-status-text">${escapeStatsHtml(_getEmptyH2HMessage(Boolean(snapshot?.me), lang))}</p></div>`;
         } else if (filteredRivals.length === 0) {
           bodyEl.innerHTML = `<div class="fa-lb-modal-empty"><p class="fa-lb-status-text">${escapeStatsHtml(_t('lb_search_no_results', 'No players match your search.', 'Ningún jugador coincide con tu búsqueda.', null, lang))}</p></div>`;
         } else {
@@ -19070,47 +19435,14 @@
           : allEntries;
 
         if (allEntries.length === 0) {
-          const emptyMsg = isPrivate
-            ? _t(
-                'lb_empty_private',
-                'No members in this league yet. Share your invite code to compete!',
-                'Aún no hay miembros en esta liga. ¡Comparte tu código para competir!',
-                null,
-                lang
-              )
-            : isAllTime
-              ? _t(
-                  'lb_empty_all_time',
-                  'No all-time scores posted yet. Be the first on the board!',
-                  'Aún no hay puntuaciones históricas. ¡Sé el primero en subir!',
-                  null,
-                  lang,
-                  'Ainda não há pontuações no ranking geral. Seja o primeiro!'
-                )
-              : isWeekly
-                ? _t(
-                    'lb_empty_weekly',
-                    'No weekly scores posted yet. Be the first on the board!',
-                    'Aún no hay puntuaciones esta semana. ¡Sé el primero!',
-                    null,
-                    lang
-                  )
-                : _t(
-                    'lb_empty_daily',
-                    'No scores posted yet today. Be the first on the board!',
-                    'Aún no hay puntuaciones hoy. ¡Sé el primero en subir!',
-                    null,
-                    lang
-                  );
-          bodyEl.innerHTML = `<div class="fa-lb-modal-empty"><p class="fa-lb-status-text">${escapeStatsHtml(emptyMsg)}</p></div>`;
+          bodyEl.innerHTML = `<div class="fa-lb-modal-empty"><p class="fa-lb-status-text">${escapeStatsHtml(_getEmptyStandingsMessage(isPrivate, period, lang))}</p></div>`;
         } else if (filtered.length === 0) {
           bodyEl.innerHTML = `<div class="fa-lb-modal-empty"><p class="fa-lb-status-text">${escapeStatsHtml(_t('lb_search_no_results', 'No players match your search.', 'Ningún jugador coincide con tu búsqueda.', null, lang))}</p></div>`;
         } else {
-          const colRank = _t('lb_col_rank', 'RANK', 'POS', null, lang);
-          const colPlayer = _t('lb_col_player', 'PLAYER', 'JUGADOR', null, lang);
-          const colGames = _t('lb_col_games', 'GAMES', 'JUEGOS', null, lang);
-          const colPoints = _t('lb_col_points', 'POINTS', 'PUNTOS', null, lang);
-          bodyEl.innerHTML = `<div class="fa-lb-table-scroll"><table class="fa-lb-table" aria-labelledby="fa-lb-modal-heading"><thead><tr><th scope="col" class="fa-lb-th fa-lb-th--rank">${escapeStatsHtml(colRank)}</th><th scope="col" class="fa-lb-th">${escapeStatsHtml(colPlayer)}</th><th scope="col" class="fa-lb-th fa-lb-th--right">${escapeStatsHtml(colGames)}</th><th scope="col" class="fa-lb-th fa-lb-th--right">${escapeStatsHtml(colPoints)}</th></tr></thead><tbody>${_renderTableRowsHtml(filtered, maxGames, lang)}</tbody></table></div>`;
+          bodyEl.innerHTML = _renderStandingsTableHtml(filtered, maxGames, lang, {
+            labelledBy: 'fa-lb-modal-heading',
+            scrollWrap: true,
+          });
         }
       }
     }
@@ -19122,23 +19454,15 @@
         _setHidden(footerEl, false);
         if (snapshot?.me) {
           const me = snapshot.me;
-          const youLabel = _t(
-            'lb_you_named',
-            'You ({name})',
-            'Tú ({name})',
-            { name: me.nickname },
-            lang
-          );
-          const gamesLabel = _formatGamesLabel(me.gamesCompleted, maxGames, lang);
-          const ptsLabel = _t(
-            'lb_pts_unit',
-            '{pts} pts',
-            '{pts} pts',
-            { pts: _fmtNum(me.totalPoints, lang) },
-            lang
-          );
           footerEl.innerHTML =
-            `<div class="fa-lb-personal-info"><span class="fa-lb-personal-rank">#${me.rank}</span><span class="fa-lb-personal-name">${escapeStatsHtml(youLabel)}</span><span class="fa-lb-personal-games">${escapeStatsHtml(gamesLabel)}</span><span class="fa-lb-personal-points">${escapeStatsHtml(ptsLabel)}</span></div>` +
+            `<div class="fa-lb-personal-info">${_renderPersonalStatsSpansHtml({
+              rankText: `#${me.rank}`,
+              name: me.nickname,
+              gamesCompleted: me.gamesCompleted,
+              maxGames,
+              totalPoints: me.totalPoints,
+              lang,
+            })}</div>` +
             _renderShareControlsHtml(snapshot, lang, 'lb_modal', { includeInvite: !isPrivate });
         } else {
           const inviteHint = _t(
@@ -19604,153 +19928,22 @@
     const savedNick = getDailyLeaderboardNickname();
 
     if (savedNick) {
-      const today = opts.utcDate || todayStr();
-      const pendingPayload = {
-        utcDate: today,
-        nickname: savedNick,
-        gameId: opts.gameId,
-        score: opts.score,
-        maxScore: opts.maxScore,
-        won: opts.won,
-      };
-      const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
-      const runSync = () => {
-        const onlineNow = typeof navigator === 'undefined' || navigator.onLine !== false;
-        const seq = (container._faLbSyncSeq = (container._faLbSyncSeq || 0) + 1);
-        if (!onlineNow && !opts.fetchImpl) {
-          enqueuePendingDailyLeaderboardSync({ ...pendingPayload, reason: 'offline' });
-          renderPostGameLeaderboardPendingView(container, savedNick, {
-            state: 'offline',
-            lang,
-            onRetry: runSync,
-          });
-          return Promise.resolve({ status: 'error', code: 'offline', retryable: true });
-        }
-        renderPostGameLeaderboardPendingView(container, savedNick, {
-          state: 'syncing',
-          lang,
-        });
-        return syncOptedInDailyScores({
-          apiUrl: opts.apiUrl,
-          fetchImpl: opts.fetchImpl,
-          lang,
-          utcDate: today,
-          gameId: opts.gameId,
-          score: opts.score,
-          maxScore: opts.maxScore,
-          won: opts.won,
-          entrySource: 'post_game_modal',
-        })
-          .then((res) => {
-            if (container._faLbSyncSeq !== seq) return res;
-            if (res?.status === 'success') {
-              clearPendingDailyLeaderboardSync(today);
-              renderPostGameLeaderboardSyncedView(container, savedNick, lang);
-            } else if (res?.status === 'skipped' && !hasPendingDailyLeaderboardSync(today)) {
-              renderPostGameLeaderboardSyncedView(container, savedNick, lang);
-            } else {
-              const stillOffline =
-                typeof navigator !== 'undefined' && navigator.onLine === false && !opts.fetchImpl;
-              enqueuePendingDailyLeaderboardSync({
-                ...pendingPayload,
-                reason: res?.code || (stillOffline ? 'offline' : 'sync_failed'),
-              });
-              renderPostGameLeaderboardPendingView(container, savedNick, {
-                state: stillOffline ? 'offline' : 'failed',
-                lang,
-                onRetry: runSync,
-              });
-            }
-            return res;
-          })
-          .catch(() => {
-            if (container._faLbSyncSeq !== seq) return;
-            const stillOffline =
-              typeof navigator !== 'undefined' && navigator.onLine === false && !opts.fetchImpl;
-            enqueuePendingDailyLeaderboardSync({
-              ...pendingPayload,
-              reason: stillOffline ? 'offline' : 'network_error',
-            });
-            renderPostGameLeaderboardPendingView(container, savedNick, {
-              state: stillOffline ? 'offline' : 'failed',
-              lang,
-              onRetry: runSync,
-            });
-          });
-      };
-
-      if (opts.isRestore) {
-        if (hasPendingDailyLeaderboardSync(today)) {
-          renderPostGameLeaderboardPendingView(container, savedNick, {
-            state: isOnline ? 'failed' : 'offline',
-            lang,
-            onRetry: runSync,
-          });
-        } else {
-          renderPostGameLeaderboardSyncedView(container, savedNick, lang);
-        }
-      } else if (!isOnline && !opts.fetchImpl) {
-        enqueuePendingDailyLeaderboardSync({ ...pendingPayload, reason: 'offline' });
-        renderPostGameLeaderboardPendingView(container, savedNick, {
-          state: 'offline',
-          lang,
-          onRetry: runSync,
-        });
-      } else {
-        return runSync();
-      }
-      return;
+      return runPostGameLeaderboardOptedInSync(container, savedNick, {
+        ...opts,
+        lang,
+        allowOfflineFetch: Boolean(opts.fetchImpl),
+        syncScores: (syncPayload) =>
+          syncOptedInDailyScores({
+            ...syncPayload,
+            apiUrl: opts.apiUrl,
+            fetchImpl: opts.fetchImpl,
+          }),
+      });
     }
 
-    const { form, input, btn, fb, feedbackId } = renderPostGameLeaderboardFormView(container, lang);
-
-    input?.addEventListener('input', () => {
-      setFieldInvalid(input, feedbackId, false);
-    });
-
-    form?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const clean = sanitizeLeaderboardNickname(input?.value || '');
-      if (clean.length < 2) {
-        trackEvent('daily_leaderboard_error', {
-          entry_source: 'post_game_modal',
-          surface: 'post_game_modal',
-          method: 'manual_submit',
-          reason: 'invalid_nickname',
-          locale: lang,
-        });
-        if (fb) {
-          fb.textContent = _t(
-            'lb_nickname_invalid',
-            'Enter a nickname (2–16 characters).',
-            'Introduce un apodo (2–16 caracteres).',
-            null,
-            lang
-          );
-          fb.classList.remove('hidden', 'is-ok');
-          fb.classList.add('is-error');
-        }
-        setFieldInvalid(input, feedbackId, true);
-        input?.focus?.();
-        return;
-      }
-
-      setFieldInvalid(input, feedbackId, false);
-      const origBtnText = btn?.textContent || '';
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = _t('lb_saving', 'Syncing...', 'Sincronizando...', null, lang);
-      }
-      if (fb) fb.classList.add('hidden');
-
-      await _submitPostGameLeaderboardOptIn(container, clean, opts, lang, {
-        btn,
-        fb,
-        input,
-        feedbackId,
-        origBtnText,
-      });
-    });
+    bindPostGameLeaderboardOptInForm(container, lang, (clean, submitUi) =>
+      _submitPostGameLeaderboardOptIn(container, clean, opts, lang, submitUi)
+    );
   }
 
   function _resetDailyLeaderboardStateForTest() {
@@ -21678,6 +21871,26 @@
         ...(entrySource ? { entry_source: entrySource } : {}),
       });
     }
+  }
+
+  function openLobbyStatsTrigger(el, opts) {
+    const ds = el?.dataset;
+    const action = el?.getAttribute?.('data-action');
+    const isTrophy = action === 'open-trophy-shelf';
+    const view = isTrophy ? 'trophies' : ds?.view;
+    return openStatsModal('lobby', el, {
+      ...ds,
+      ...(view && { view }),
+      entrySource:
+        ds?.entrySource ||
+        el?.getAttribute?.('data-entry-source') ||
+        (isTrophy
+          ? 'trophy_shelf_trigger'
+          : el?.id === 'lobby-stats-btn'
+            ? 'lobby_stats_btn'
+            : 'lobby_stats_trigger'),
+      ...opts,
+    });
   }
 
   function openStatsModal(explicitGameId, triggerEl, opts) {
@@ -29852,6 +30065,13 @@
       );
     }
     return existing || null;
+  }
+
+  async function bootChallenges(mod) {
+    await initChallenge();
+    await initOpenChallenge();
+    runtimeState.refreshModalChallengeCards?.(mod);
+    return mod;
   }
 
   // ── Module: src/footy-ui/js/scorecard-image.js ──
@@ -39185,155 +39405,15 @@
             const savedNick = getDailyLeaderboardNickname();
             if (savedNick) {
               lbEl.classList?.remove?.('hidden');
-              const today = todayStr();
-              const pendingPayload = {
-                utcDate: today,
-                nickname: savedNick,
-                gameId: activeGameId,
-                score: opts.score,
-                maxScore: opts.maxScore,
-                won: Boolean(opts.won || outcome === 'win'),
-              };
-              const runOptedInSync = () => {
-                const onlineNow = typeof navigator === 'undefined' || navigator.onLine !== false;
-                const seq = (lbEl._faLbSyncSeq = (lbEl._faLbSyncSeq || 0) + 1);
-                if (!onlineNow) {
-                  enqueuePendingDailyLeaderboardSync({ ...pendingPayload, reason: 'offline' });
-                  renderPostGameLeaderboardPendingView(lbEl, savedNick, {
-                    state: 'offline',
-                    lang: lbLang,
-                    onRetry: runOptedInSync,
-                  });
-                  return;
-                }
-                renderPostGameLeaderboardPendingView(lbEl, savedNick, {
-                  state: 'syncing',
-                  lang: lbLang,
-                });
-                Promise.resolve(
-                  window.FootyUI?.syncOptedInDailyScores?.({
-                    lang: lbLang,
-                    entrySource: 'post_game_modal',
-                    utcDate: today,
-                    gameId: activeGameId,
-                    score: opts.score,
-                    maxScore: opts.maxScore,
-                    won: Boolean(opts.won || outcome === 'win'),
-                  })
-                )
-                  .then((res) => {
-                    if (lbEl._faLbSyncSeq !== seq) return;
-                    if (res?.status === 'success') {
-                      clearPendingDailyLeaderboardSync(today);
-                      renderPostGameLeaderboardSyncedView(lbEl, savedNick, lbLang);
-                    } else if (
-                      res?.status === 'skipped' &&
-                      !hasPendingDailyLeaderboardSync(today)
-                    ) {
-                      renderPostGameLeaderboardSyncedView(lbEl, savedNick, lbLang);
-                    } else {
-                      const stillOffline =
-                        typeof navigator !== 'undefined' && navigator.onLine === false;
-                      enqueuePendingDailyLeaderboardSync({
-                        ...pendingPayload,
-                        reason: res?.code || (stillOffline ? 'offline' : 'sync_failed'),
-                      });
-                      renderPostGameLeaderboardPendingView(lbEl, savedNick, {
-                        state: stillOffline ? 'offline' : 'failed',
-                        lang: lbLang,
-                        onRetry: runOptedInSync,
-                      });
-                    }
-                  })
-                  .catch(() => {
-                    if (lbEl._faLbSyncSeq !== seq) return;
-                    const stillOffline =
-                      typeof navigator !== 'undefined' && navigator.onLine === false;
-                    enqueuePendingDailyLeaderboardSync({
-                      ...pendingPayload,
-                      reason: stillOffline ? 'offline' : 'network_error',
-                    });
-                    renderPostGameLeaderboardPendingView(lbEl, savedNick, {
-                      state: stillOffline ? 'offline' : 'failed',
-                      lang: lbLang,
-                      onRetry: runOptedInSync,
-                    });
-                  });
-              };
-
-              if (isRestore) {
-                if (hasPendingDailyLeaderboardSync(today)) {
-                  renderPostGameLeaderboardPendingView(lbEl, savedNick, {
-                    state: isOnline ? 'failed' : 'offline',
-                    lang: lbLang,
-                    onRetry: runOptedInSync,
-                  });
-                } else {
-                  renderPostGameLeaderboardSyncedView(lbEl, savedNick, lbLang);
-                }
-              } else if (!isOnline) {
-                enqueuePendingDailyLeaderboardSync({ ...pendingPayload, reason: 'offline' });
-                renderPostGameLeaderboardPendingView(lbEl, savedNick, {
-                  state: 'offline',
-                  lang: lbLang,
-                  onRetry: runOptedInSync,
-                });
-              } else {
-                runOptedInSync();
-              }
+              runPostGameLeaderboardOptedInSync(lbEl, savedNick, {
+                ...lbOpts,
+                allowOfflineFetch: false,
+                syncScores: (syncPayload) => window.FootyUI?.syncOptedInDailyScores?.(syncPayload),
+              });
             } else if (isOnline) {
               lbEl.classList?.remove?.('hidden');
-              const { form, input, btn, fb, feedbackId } = renderPostGameLeaderboardFormView(
-                lbEl,
-                lbLang
-              );
-              input?.addEventListener('input', () => {
-                setFieldInvalid(input, feedbackId, false);
-              });
-              let submitting = false;
-              form?.addEventListener('submit', (e) => {
-                e.preventDefault();
-                if (submitting) return;
-                const clean = sanitizeLeaderboardNickname(input?.value || '');
-                if (clean.length < 2) {
-                  trackEvent('daily_leaderboard_error', {
-                    entry_source: 'post_game_modal',
-                    surface: 'post_game_modal',
-                    method: 'manual_submit',
-                    reason: 'invalid_nickname',
-                    locale: lbLang,
-                  });
-                  if (fb) {
-                    fb.textContent = trLeaderboard(
-                      'lb_nickname_invalid',
-                      'Enter a nickname (2–16 characters).',
-                      'Introduce un apodo (2–16 caracteres).',
-                      null,
-                      lbLang
-                    );
-                    fb.classList.remove('hidden', 'is-ok');
-                    fb.classList.add('is-error');
-                  }
-                  setFieldInvalid(input, feedbackId, true);
-                  input?.focus?.();
-                  return;
-                }
-
-                setFieldInvalid(input, feedbackId, false);
-                submitting = true;
-                const origBtnText = btn?.textContent || '';
-                if (btn) {
-                  btn.disabled = true;
-                  btn.textContent = trLeaderboard(
-                    'lb_saving',
-                    'Syncing...',
-                    'Sincronizando...',
-                    null,
-                    lbLang
-                  );
-                }
-                if (fb) fb.classList.add('hidden');
-
+              bindPostGameLeaderboardOptInForm(lbEl, lbLang, (clean, submitUi) => {
+                const { btn, fb, input, feedbackId, origBtnText } = submitUi;
                 const showLoadFailure = () => {
                   trackEvent('daily_leaderboard_error', {
                     entry_source: 'post_game_modal',
@@ -39361,20 +39441,17 @@
                   setFieldInvalid(input, feedbackId, true);
                 };
 
-                Promise.resolve(
+                return Promise.resolve(
                   window.FootyUI?.renderPostGameLeaderboardCard?.(lbEl, {
                     ...lbOpts,
                     submitNickname: clean,
-                    _submitUi: { btn, fb, input, feedbackId, origBtnText },
+                    _submitUi: submitUi,
                   })
                 )
                   .then((res) => {
                     if (res === undefined) showLoadFailure();
                   })
-                  .catch(showLoadFailure)
-                  .finally(() => {
-                    submitting = false;
-                  });
+                  .catch(showLoadFailure);
               });
             } else {
               lbEl.classList?.add?.('hidden');
@@ -42029,6 +42106,7 @@
 
     runtimeState._gas = { fetchGasJson, pruneOverrideCache, syncPuzzleOverridesImpl };
     runtimeState._mp = mixpanelBridge;
+    runtimeState._lp = showLocalePrompt;
 
     bootstrapFootyRuntime(
       global,

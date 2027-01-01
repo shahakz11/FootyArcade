@@ -12,6 +12,7 @@ import {
 import { GAMES_REGISTRY } from './registry.js';
 import { trackEvent } from './analytics.js';
 import { fetchGasJson } from './gas-client.js';
+import { setFieldInvalid } from './dialog.js';
 
 export const ICON_ARROW_BACK = 'M19 12H5m7 7-7-7 7-7';
 const ICON_CLOUD_OFF =
@@ -666,6 +667,109 @@ export function renderPostGameLeaderboardSyncedView(container, savedNick, lang) 
   });
 }
 
+export function runPostGameLeaderboardOptedInSync(container, savedNick, opts = {}) {
+  const lang = getLocale(opts.lang);
+  const today = opts.utcDate || todayStr();
+  const allowOfflineFetch = Boolean(opts.allowOfflineFetch);
+  const pendingPayload = {
+    utcDate: today,
+    nickname: savedNick,
+    gameId: opts.gameId,
+    score: opts.score,
+    maxScore: opts.maxScore,
+    won: opts.won,
+  };
+  const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
+
+  const runSync = () => {
+    const onlineNow = typeof navigator === 'undefined' || navigator.onLine !== false;
+    const seq = (container._faLbSyncSeq = (container._faLbSyncSeq || 0) + 1);
+    if (!onlineNow && !allowOfflineFetch) {
+      enqueuePendingDailyLeaderboardSync({ ...pendingPayload, reason: 'offline' });
+      renderPostGameLeaderboardPendingView(container, savedNick, {
+        state: 'offline',
+        lang,
+        onRetry: runSync,
+      });
+      return Promise.resolve({ status: 'error', code: 'offline', retryable: true });
+    }
+    renderPostGameLeaderboardPendingView(container, savedNick, {
+      state: 'syncing',
+      lang,
+    });
+    const syncPayload = {
+      lang,
+      utcDate: today,
+      gameId: opts.gameId,
+      score: opts.score,
+      maxScore: opts.maxScore,
+      won: opts.won,
+      entrySource: 'post_game_modal',
+    };
+    return Promise.resolve(
+      typeof opts.syncScores === 'function' ? opts.syncScores(syncPayload) : undefined
+    )
+      .then((res) => {
+        if (container._faLbSyncSeq !== seq) return res;
+        if (res?.status === 'success') {
+          clearPendingDailyLeaderboardSync(today);
+          renderPostGameLeaderboardSyncedView(container, savedNick, lang);
+        } else if (res?.status === 'skipped' && !hasPendingDailyLeaderboardSync(today)) {
+          renderPostGameLeaderboardSyncedView(container, savedNick, lang);
+        } else {
+          const stillOffline =
+            typeof navigator !== 'undefined' && navigator.onLine === false && !allowOfflineFetch;
+          enqueuePendingDailyLeaderboardSync({
+            ...pendingPayload,
+            reason: res?.code || (stillOffline ? 'offline' : 'sync_failed'),
+          });
+          renderPostGameLeaderboardPendingView(container, savedNick, {
+            state: stillOffline ? 'offline' : 'failed',
+            lang,
+            onRetry: runSync,
+          });
+        }
+        return res;
+      })
+      .catch(() => {
+        if (container._faLbSyncSeq !== seq) return;
+        const stillOffline =
+          typeof navigator !== 'undefined' && navigator.onLine === false && !allowOfflineFetch;
+        enqueuePendingDailyLeaderboardSync({
+          ...pendingPayload,
+          reason: stillOffline ? 'offline' : 'network_error',
+        });
+        renderPostGameLeaderboardPendingView(container, savedNick, {
+          state: stillOffline ? 'offline' : 'failed',
+          lang,
+          onRetry: runSync,
+        });
+      });
+  };
+
+  if (opts.isRestore) {
+    if (hasPendingDailyLeaderboardSync(today)) {
+      renderPostGameLeaderboardPendingView(container, savedNick, {
+        state: isOnline ? 'failed' : 'offline',
+        lang,
+        onRetry: runSync,
+      });
+    } else {
+      renderPostGameLeaderboardSyncedView(container, savedNick, lang);
+    }
+  } else if (!isOnline && !allowOfflineFetch) {
+    enqueuePendingDailyLeaderboardSync({ ...pendingPayload, reason: 'offline' });
+    renderPostGameLeaderboardPendingView(container, savedNick, {
+      state: 'offline',
+      lang,
+      onRetry: runSync,
+    });
+  } else {
+    return runSync();
+  }
+  return;
+}
+
 export function renderPostGameLeaderboardFormView(container, lang) {
   const resolvedLang = getLocale(lang);
   const title = trLeaderboard(
@@ -715,4 +819,70 @@ export function renderPostGameLeaderboardFormView(container, lang) {
     fb,
     feedbackId: fb?.id || feedbackId,
   };
+}
+
+export function bindPostGameLeaderboardOptInForm(container, lang, onValidSubmit) {
+  const resolvedLang = getLocale(lang);
+  const { form, input, btn, fb, feedbackId } = renderPostGameLeaderboardFormView(
+    container,
+    resolvedLang
+  );
+
+  input?.addEventListener('input', () => {
+    setFieldInvalid(input, feedbackId, false);
+  });
+
+  let submitting = false;
+  form?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (submitting) return;
+    const clean = sanitizeLeaderboardNickname(input?.value || '');
+    if (clean.length < 2) {
+      trackEvent('daily_leaderboard_error', {
+        entry_source: 'post_game_modal',
+        surface: 'post_game_modal',
+        method: 'manual_submit',
+        reason: 'invalid_nickname',
+        locale: resolvedLang,
+      });
+      if (fb) {
+        fb.textContent = trLeaderboard(
+          'lb_nickname_invalid',
+          'Enter a nickname (2–16 characters).',
+          'Introduce un apodo (2–16 caracteres).',
+          null,
+          resolvedLang
+        );
+        fb.classList.remove('hidden', 'is-ok');
+        fb.classList.add('is-error');
+      }
+      setFieldInvalid(input, feedbackId, true);
+      input?.focus?.();
+      return;
+    }
+
+    setFieldInvalid(input, feedbackId, false);
+    submitting = true;
+    const origBtnText = btn?.textContent || '';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = trLeaderboard(
+        'lb_saving',
+        'Syncing...',
+        'Sincronizando...',
+        null,
+        resolvedLang
+      );
+    }
+    if (fb) fb.classList.add('hidden');
+
+    const submitUi = { btn, fb, input, feedbackId, origBtnText };
+    return Promise.resolve(
+      typeof onValidSubmit === 'function' ? onValidSubmit(clean, submitUi) : undefined
+    ).finally(() => {
+      submitting = false;
+    });
+  });
+
+  return { form, input, btn, fb, feedbackId };
 }

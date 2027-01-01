@@ -1921,6 +1921,26 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
   }
 }
 
+export function openLobbyStatsTrigger(el, opts) {
+  const ds = el?.dataset;
+  const action = el?.getAttribute?.('data-action');
+  const isTrophy = action === 'open-trophy-shelf';
+  const view = isTrophy ? 'trophies' : ds?.view;
+  return openStatsModal('lobby', el, {
+    ...ds,
+    ...(view && { view }),
+    entrySource:
+      ds?.entrySource ||
+      el?.getAttribute?.('data-entry-source') ||
+      (isTrophy
+        ? 'trophy_shelf_trigger'
+        : el?.id === 'lobby-stats-btn'
+          ? 'lobby_stats_btn'
+          : 'lobby_stats_trigger'),
+    ...opts,
+  });
+}
+
 export function openStatsModal(explicitGameId, triggerEl, opts) {
   const gameId = resolveStatsGameId(explicitGameId);
   if (!gameId || typeof document === 'undefined' || !document.body) return;
