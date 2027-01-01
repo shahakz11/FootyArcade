@@ -9385,11 +9385,10 @@
       return fb;
     }
   };
-  const ATTRIBUTION_STORAGE_KEYS = csv(
-    'url_source,utm_medium,utm_campaign,utm_content,utm_term'
-  ).map((k) => `fa_${k}`);
-  const ATTRIBUTION_EXPIRY_KEY = 'fa_attr_expires_at';
-  const ATTRIBUTION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+  const ATTR_KEYS = csv('url_source,utm_medium,utm_campaign,utm_content,utm_term').map(
+    (k) => `fa_${k}`
+  );
+  const ATTR_EXP_KEY = 'fa_attr_expires_at';
 
   const W = () => (typeof window < 'u' ? window : null);
   const D = () => (typeof document < 'u' ? document : null);
@@ -9398,50 +9397,42 @@
 
   const getConsent = () => FootyConsent.getConsent();
   const parseJson = (s, fb = null) => (s ? safeTry(() => JSON.parse(s), fb) : fb);
-  const withSession = (fn, fb = '') => safeTry(() => (SS() ? fn(SS()) : fb), fb);
-  const withLocal = (fn, fb = '') => safeTry(() => (LS() ? fn(LS()) : fb), fb);
-  const getSess = (key) => withSession((s) => s.getItem(key) || '');
+  const withSt = (getS, fn, fb = '') => safeTry(() => (getS() ? fn(getS()) : fb), fb);
+  const getSess = (key) => withSt(SS, (s) => s.getItem(key) || '');
   const setSess = (key, value) =>
-    withSession((s) => (value ? s.setItem(key, value) : s.removeItem(key)));
-  const clearLocalAttr = () =>
-    withLocal((s) => {
-      ATTRIBUTION_STORAGE_KEYS.forEach((key) => s.removeItem(key));
-      s.removeItem(ATTRIBUTION_EXPIRY_KEY);
-    });
+    withSt(SS, (s) => (value ? s.setItem(key, value) : s.removeItem(key)));
+  const clearSt = (s, extra) => {
+    ATTR_KEYS.forEach((k) => s.removeItem(k));
+    if (extra) s.removeItem(extra);
+  };
   const clearAttributionStorage = () => {
-    withSession((s) => ATTRIBUTION_STORAGE_KEYS.forEach((key) => s.removeItem(key)));
-    clearLocalAttr();
+    withSt(SS, clearSt);
+    withSt(LS, (s) => clearSt(s, ATTR_EXP_KEY));
   };
   const readLocalAttr = () =>
-    getConsent() !== 'granted'
-      ? null
-      : withLocal((s) => {
-          const exp = Number(s.getItem(ATTRIBUTION_EXPIRY_KEY) || 0);
-          if (!Number.isFinite(exp) || Date.now() > exp) {
-            if (exp || ATTRIBUTION_STORAGE_KEYS.some((k) => s.getItem(k))) clearLocalAttr();
-            return null;
-          }
-          const urlSource = s.getItem('fa_url_source') || '';
-          return urlSource
-            ? {
-                urlSource,
-                utmMedium: s.getItem('fa_utm_medium') || '',
-                utmCampaign: s.getItem('fa_utm_campaign') || '',
-                utmContent: s.getItem('fa_utm_content') || '',
-                utmTerm: s.getItem('fa_utm_term') || '',
-              }
-            : null;
-        }, null);
-  const writeLocalAttr = (ctx, refreshExpiry) => {
-    if (getConsent() !== 'granted' || !ctx.urlSource) return;
-    withLocal((s) => {
-      const vals = [ctx.urlSource, ctx.utmMedium, ctx.utmCampaign, ctx.utmContent, ctx.utmTerm];
-      ATTRIBUTION_STORAGE_KEYS.forEach((key, idx) =>
-        vals[idx] ? s.setItem(key, vals[idx]) : s.removeItem(key)
-      );
-      const curExp = Number(s.getItem(ATTRIBUTION_EXPIRY_KEY) || 0);
-      if (refreshExpiry || !Number.isFinite(curExp) || curExp <= Date.now()) {
-        s.setItem(ATTRIBUTION_EXPIRY_KEY, String(Date.now() + ATTRIBUTION_TTL_MS));
+    getConsent() === 'granted'
+      ? withSt(
+          LS,
+          (s) => {
+            const rawExp = s.getItem(ATTR_EXP_KEY);
+            const exp = +rawExp;
+            if (!(Number.isFinite(exp) && Date.now() <= exp)) {
+              if (rawExp || ATTR_KEYS.some((k) => s.getItem(k))) clearSt(s, ATTR_EXP_KEY);
+              return null;
+            }
+            const vals = ATTR_KEYS.map((k) => s.getItem(k) || '');
+            return vals[0] ? vals : null;
+          },
+          null
+        )
+      : null;
+  const writeLocalAttr = (vals, refresh) => {
+    if (getConsent() !== 'granted' || !vals[0]) return;
+    withSt(LS, (s) => {
+      ATTR_KEYS.forEach((k, i) => (vals[i] ? s.setItem(k, vals[i]) : s.removeItem(k)));
+      const cur = +s.getItem(ATTR_EXP_KEY);
+      if (refresh || !(Number.isFinite(cur) && cur > Date.now())) {
+        s.setItem(ATTR_EXP_KEY, `${Date.now() + 6048e5}`);
       }
     });
   };
@@ -9514,11 +9505,10 @@
         CLICK_ID_MAP[Object.keys(CLICK_ID_MAP).find(g)] ||
         '';
 
-      const prevStoredSource = getSess('fa_url_source');
+      const prevStoredSource = getSess(ATTR_KEYS[0]);
       const localAttr = !explicitUrlSource && !prevStoredSource ? readLocalAttr() : null;
-      const usedLocalFallback = Boolean(localAttr);
       let urlSource =
-        explicitUrlSource || prevStoredSource || localAttr?.urlSource || resolveReferrerSource();
+        explicitUrlSource || prevStoredSource || localAttr?.[0] || resolveReferrerSource();
       let isChallengeFallback = false;
       if (!urlSource) {
         const rawC = readRawChallengeParam();
@@ -9534,43 +9524,33 @@
                 : '';
         isChallengeFallback = !!urlSource;
       }
-      if (urlSource) setSess('fa_url_source', urlSource);
+      if (urlSource) setSess(ATTR_KEYS[0], urlSource);
 
       const sourceChanged =
         explicitUrlSource && prevStoredSource && explicitUrlSource !== prevStoredSource;
-      const hasExplicitUtm = Boolean(
-        explicitUrlSource ||
-        g('utm_medium') ||
-        g('utm_campaign') ||
-        g('utm_content') ||
-        g('utm_term')
-      );
-      const syncUtm = (k, raw = g(`utm_${k}`), localFallback = '') => {
+      const rawUtms = ATTR_KEYS.slice(1).map((k) => g(k.slice(3)));
+      const hasExplicitUtm = !!(explicitUrlSource || rawUtms.some(Boolean));
+      if (!rawUtms[0] && isChallengeFallback && !getSess(ATTR_KEYS[1]) && !localAttr?.[1]) {
+        rawUtms[0] = 'social_share';
+      }
+      const utms = rawUtms.map((raw, i) => {
         const val = trimLow(raw);
-        const sk = `fa_utm_${k}`;
+        const sk = ATTR_KEYS[i + 1];
         if (val || sourceChanged) return (setSess(sk, val), val);
         const sessVal = getSess(sk);
-        if (sessVal) return sessVal;
-        if (localFallback) return (setSess(sk, localFallback), localFallback);
-        return '';
-      };
-
-      const resolvedMedium =
-        g('utm_medium') ||
-        (isChallengeFallback && !getSess('fa_utm_medium') && !localAttr?.utmMedium
-          ? 'social_share'
-          : '');
-
-      const ctx = {
+        const fb = localAttr?.[i + 1];
+        return sessVal || (fb ? (setSess(sk, fb), fb) : '');
+      });
+      if (urlSource) {
+        writeLocalAttr([urlSource, ...utms], !localAttr && (hasExplicitUtm || !prevStoredSource));
+      }
+      return {
         urlSource,
-        utmMedium: syncUtm('medium', resolvedMedium, localAttr?.utmMedium),
-        utmCampaign: syncUtm('campaign', g('utm_campaign'), localAttr?.utmCampaign),
-        utmContent: syncUtm('content', g('utm_content'), localAttr?.utmContent),
-        utmTerm: syncUtm('term', g('utm_term'), localAttr?.utmTerm),
+        utmMedium: utms[0],
+        utmCampaign: utms[1],
+        utmContent: utms[2],
+        utmTerm: utms[3],
       };
-      if (urlSource)
-        writeLocalAttr(ctx, !usedLocalFallback && (hasExplicitUtm || !prevStoredSource));
-      return ctx;
     }, emptyAttr());
   }
 
