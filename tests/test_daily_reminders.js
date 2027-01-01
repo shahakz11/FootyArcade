@@ -863,29 +863,46 @@ test('tracks entry_source for header vs result modal CTA, reminder_cta_click, an
     'Active reminder badge must show saved reminder time'
   );
 
-  // When a reminder is active (addedAt set), post-game modal must suppress #fa-modal-reminder-btn
+  // When a reminder is active (addedAt set), post-game modal must suppress #fa-modal-reminder-card and show #fa-modal-reminder-active
   const postModal = new h.FootyUI.FootyModal({ modalId: 'result-modal' });
   postModal.show({ won: true, score: 8, maxScore: 10, gameId: 'top_transfers', track: false });
   assert.strictEqual(
-    h.document.getElementById('fa-modal-reminder-btn'),
+    h.document.getElementById('fa-modal-reminder-card'),
     null,
-    'Post-game modal must suppress #fa-modal-reminder-btn once a reminder is active'
+    'Post-game modal must suppress #fa-modal-reminder-card once a reminder is active'
+  );
+  assert.ok(
+    h.document.getElementById('fa-modal-reminder-active'),
+    'Post-game modal must keep compact #fa-modal-reminder-active badge once a reminder is active'
   );
 
-  // Clear addedAt to verify #fa-modal-reminder-btn renders and tracks entry_source='result_modal_reminder_cta'
+  // Clear addedAt to verify inline #fa-modal-reminder-card renders calendar fallbacks on non-push browsers
+  // and tracks entry_source='result_modal_reminder_cta' directly inline
   h.window.localStorage.setItem(
     'footy_v2_reminder_prefs',
     JSON.stringify({ time: '18:45', addedAt: null })
   );
   postModal.show({ won: true, score: 8, maxScore: 10, gameId: 'top_transfers', track: false });
-  const reminderBtn = h.document.getElementById('fa-modal-reminder-btn');
-  assert.ok(reminderBtn, 'Post-game reminder CTA must be rendered when no reminder is active');
-  reminderBtn.click();
+  const reminderCard = h.document.getElementById('fa-modal-reminder-card');
+  assert.ok(
+    reminderCard,
+    'Post-game inline #fa-modal-reminder-card must be rendered when no reminder is active'
+  );
+  const inlineIcsBtn = h.document.getElementById('fa-modal-reminder-ics-btn');
+  const inlineGcalBtn = h.document.getElementById('fa-modal-reminder-gcal-btn');
+  assert.ok(inlineIcsBtn, 'Non-push inline card must expose #fa-modal-reminder-ics-btn');
+  assert.ok(inlineGcalBtn, 'Non-push inline card must expose #fa-modal-reminder-gcal-btn');
+  inlineIcsBtn.click();
+  assert.ok(
+    h.document.getElementById('fa-modal-reminder-active'),
+    'Clicking inline .ics button must switch UI to #fa-modal-reminder-active'
+  );
 
+  // Clicking #fa-modal-reminder-active opens Settings focused on reminders so user can adjust time
+  h.document.getElementById('fa-modal-reminder-active').click();
   const ctaTimeInput = h.document.getElementById('fa-reminder-time-input');
   ctaTimeInput.value = '20:15';
   ctaTimeInput.dispatchEvent({ type: 'change', target: ctaTimeInput });
-  h.document.getElementById('fa-reminder-ics-btn').click();
   h.document.getElementById('fa-reminder-gcal-btn').click();
 
   const events = h.flushAnalyticsEvents();
@@ -900,18 +917,20 @@ test('tracks entry_source for header vs result modal CTA, reminder_cta_click, an
   assert.strictEqual(settingsOpens[1].entry_source, 'result_modal_reminder_cta');
 
   const ctaIdx = events.findIndex((e) => e.eventName === 'reminder_cta_click');
-  const modalOpenIdx = events.findIndex(
-    (e) => e.eventName === 'settings_modal_open' && e.entry_source === 'result_modal_reminder_cta'
+  const inlineIcsIdx = events.findIndex(
+    (e) =>
+      e.eventName === 'daily_reminder_ics_download' &&
+      e.entry_source === 'result_modal_reminder_cta'
   );
   assert.ok(ctaIdx >= 0, 'Must emit reminder_cta_click');
-  assert.ok(ctaIdx < modalOpenIdx, 'reminder_cta_click must fire before settings_modal_open');
+  assert.ok(ctaIdx < inlineIcsIdx, 'reminder_cta_click must fire before inline ics download');
   assert.strictEqual(events[ctaIdx].from_game, 'top_transfers');
   assert.strictEqual(typeof events[ctaIdx].daily_completed, 'number');
   assert.strictEqual(events[ctaIdx].locale, 'en');
   assert.strictEqual(
     events[ctaIdx].entry_source,
     'result_modal_reminder_cta',
-    'reminder_cta_click must include entry_source: result_modal_reminder_cta to join with settings_modal_open'
+    'reminder_cta_click must include entry_source: result_modal_reminder_cta'
   );
   const gtagReminderCta = h.gtagCalls.filter((c) => c.eventName === 'reminder_cta_click');
   assert.strictEqual(gtagReminderCta.length, 1);
@@ -991,22 +1010,28 @@ test('direct reminder helpers omit entry_source when absent or blank and accept 
   assert.strictEqual(gtagGcal[1].params.entry_source, 'custom_cta');
 });
 
-test('renders Spanish DAILY REMINDERS in #fa-settings-modal and compact trigger in post-game modal', () => {
+test('renders Spanish DAILY REMINDERS in #fa-settings-modal and inline reminder card in post-game modal', () => {
   const h = createHarness('/es/games/top_transfers.html');
   h.fireDOMContentLoaded();
 
-  // Open post-game modal and verify #fa-modal-reminder-btn beside #fa-modal-reset-timer
+  // Open post-game modal and verify inline #fa-modal-reminder-card with localized Spanish copy
   const postModal = new h.FootyUI.FootyModal({ modalId: 'result-modal' });
   postModal.show({ won: true, score: 8, maxScore: 10, gameId: 'top_transfers', track: false });
 
   const progressEl = h.document.getElementById('fa-modal-daily-progress');
   assert.ok(progressEl.innerHTML.includes('fa-modal-reset-timer'));
-  assert.ok(progressEl.innerHTML.includes('fa-modal-reminder-btn'));
-  assert.ok(progressEl.innerHTML.includes('Recordatorio Diario'));
+  const reminderCard = h.document.getElementById('fa-modal-reminder-card');
+  assert.ok(reminderCard, 'Expected inline #fa-modal-reminder-card in Spanish post-game modal');
+  assert.ok(reminderCard.innerHTML.includes('Recordatorio Diario'));
+  assert.ok(reminderCard.innerHTML.includes('Descargar .ics'));
 
-  // Clicking post-game reminder button opens #fa-settings-modal in Spanish
-  const reminderBtn = h.document.getElementById('fa-modal-reminder-btn');
-  reminderBtn.click();
+  // Clicking inline .ics activates reminder inline and switches to #fa-modal-reminder-active
+  h.document.getElementById('fa-modal-reminder-ics-btn').click();
+  const activeBtn = h.document.getElementById('fa-modal-reminder-active');
+  assert.ok(activeBtn, 'Expected #fa-modal-reminder-active after inline calendar reminder action');
+
+  // Clicking active reminder badge opens #fa-settings-modal in Spanish
+  activeBtn.click();
 
   const settingsModal = h.document.getElementById('fa-settings-modal');
   assert.ok(settingsModal && !settingsModal.classList.contains('hidden'));
@@ -1021,12 +1046,12 @@ test('renders Spanish DAILY REMINDERS in #fa-settings-modal and compact trigger 
   assert.deepStrictEqual(
     { ...h.document.getElementById('fa-settings-reminders')?.scrolledIntoViewOpts },
     { behavior: 'auto', block: 'start' },
-    'Clicking #fa-modal-reminder-btn must scroll #fa-settings-reminders into view'
+    'Clicking #fa-modal-reminder-active must scroll #fa-settings-reminders into view'
   );
   assert.strictEqual(
     h.document.activeElement?.id,
     'fa-reminder-time-input',
-    'Clicking #fa-modal-reminder-btn must focus #fa-reminder-time-input'
+    'Clicking #fa-modal-reminder-active must focus #fa-reminder-time-input'
   );
 });
 

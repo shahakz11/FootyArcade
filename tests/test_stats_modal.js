@@ -1563,4 +1563,56 @@ test('localizes Monthly Streak Calendar tab and ARIA labels in ES and PT-BR', ()
   }
 });
 
+test('stats streak-risk remind button falls back to Settings when push is unavailable', () => {
+  const h = createHarness('/index.html');
+  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  h.localStorage.setItem(
+    'footy_v2_arcade_streak',
+    JSON.stringify({
+      version: 1,
+      current: 3,
+      best: 5,
+      lastPlayedDate: yesterday,
+      freezes: 0,
+      maxFreezes: 2,
+      lastEarnedAtStreak: 0,
+      frozenDates: [],
+      repairedDates: [],
+    })
+  );
+  h.localStorage.setItem(
+    'footy_v2_top_transfers',
+    JSON.stringify({
+      played: 3,
+      won: 3,
+      streak: 3,
+      bestStreak: 3,
+      lastPlayedDate: yesterday,
+      lastPuzzleNum: 99,
+      history: { 99: { won: true, outcome: 'win', score: 5, maxScore: 5, date: yesterday } },
+    })
+  );
+  let openedSettingsOpts = null;
+  h.FootyUI.openSettingsModal = (_trigger, opts) => {
+    openedSettingsOpts = opts;
+  };
+  h.FootyUI.openStatsModal('lobby');
+  const statsModal = h.document.getElementById('stats-modal');
+  const remindBtn = statsModal.querySelector('#stats-streak-risk-remind-btn');
+  assert.ok(remindBtn, 'Expected #stats-streak-risk-remind-btn when streak is at risk');
+  remindBtn.click();
+  assert.strictEqual(
+    statsModal.classList.contains('hidden'),
+    true,
+    'Stats modal must close when falling back to Settings on non-push browser'
+  );
+  assert.deepStrictEqual(
+    { ...openedSettingsOpts },
+    {
+      focusSection: 'reminders',
+      entrySource: 'stats_streak_risk_banner',
+    }
+  );
+});
+
 console.log(`\nAll ${passed} tests passed!`);
