@@ -16,9 +16,9 @@ Outputs: daily_played_with_games.csv
 """
 
 import argparse
-import os
-import json
 import csv
+import json
+import os
 import random
 from collections import defaultdict
 
