@@ -9,7 +9,9 @@ function createHarness(options = {}) {
     lang = 'en',
     hostname = 'localhost',
     pathname = lang === 'es' ? '/es/games/top_transfers.html' : '/games/top_transfers.html',
+    search = '',
     withI18n = true,
+    useShellI18n = false,
     fetchImpl = null,
   } = options;
 
@@ -138,6 +140,11 @@ function createHarness(options = {}) {
       get options() {
         return children.filter((c) => c.tagName === 'OPTION');
       },
+      get selectedIndex() {
+        const opts = el.options;
+        const idx = opts.findIndex((o) => o.value === el.value);
+        return idx >= 0 ? idx : opts.length > 0 ? 0 : -1;
+      },
       closest: () => null,
       getAttribute: (name) => (attrs.has(name) ? attrs.get(name) : null),
       setAttribute: (name, value) => {
@@ -199,10 +206,10 @@ function createHarness(options = {}) {
     sessionStorage: { getItem: () => null, setItem: () => {} },
     location: {
       hostname,
-      search: '',
+      search,
       hash: '',
       pathname,
-      href: `https://${hostname}${pathname}`,
+      href: `https://${hostname}${pathname}${search}`,
       replace: () => {},
     },
   };
@@ -245,8 +252,21 @@ function createHarness(options = {}) {
 
   delete global.FootyI18n;
   if (withI18n) {
-    const i18nCode = fs.readFileSync(path.join(__dirname, '../games/footy-i18n.js'), 'utf8');
-    eval(i18nCode);
+    if (useShellI18n) {
+      const shellI18n = fs.readFileSync(
+        path.join(__dirname, `../games/footy-i18n-shell.${lang}.min.js`),
+        'utf8'
+      );
+      eval(shellI18n);
+      const modalI18n = fs.readFileSync(
+        path.join(__dirname, `../games/footy-i18n-modals.${lang}.min.js`),
+        'utf8'
+      );
+      eval(modalI18n);
+    } else {
+      const i18nCode = fs.readFileSync(path.join(__dirname, '../games/footy-i18n.js'), 'utf8');
+      eval(i18nCode);
+    }
     global.FootyI18n = win.FootyI18n;
   }
 
@@ -946,6 +966,184 @@ async function runTests() {
     );
   }
   console.log('✓ 11. Contact and Report Bug HTML forms carry novalidate in EN and ES');
+
+  // 12. Report Bug #rb-game dropdown parity with games.json across EN, ES, and PT-BR
+  {
+    const games = JSON.parse(fs.readFileSync(path.join(__dirname, '../games.json'), 'utf8'));
+    const decodeEntities = (s) =>
+      s
+        .replace(/&amp;/g, '&')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .trim();
+
+    for (const [lang, relPath, nameKey] of [
+      ['en', 'report-bug.html', 'name'],
+      ['es', 'es/report-bug.html', 'name_es'],
+      ['pt', 'pt/report-bug.html', 'name_pt'],
+    ]) {
+      const html = fs.readFileSync(path.join(__dirname, '..', relPath), 'utf8');
+      const selectMatch = html.match(/<select[^>]*id="rb-game"[^>]*>([\s\S]*?)<\/select>/i);
+      assert.ok(selectMatch, `${relPath} must contain <select id="rb-game">`);
+      const optionsMap = new Map();
+      for (const m of selectMatch[1].matchAll(/<option\s+value="([^"]+)">([^<]+)<\/option>/gi)) {
+        optionsMap.set(m[1], decodeEntities(m[2]));
+      }
+      assert.ok(optionsMap.has('lobby'), `${relPath}: #rb-game must include lobby option`);
+      for (const game of games) {
+        const expectedLabel = game[nameKey];
+        assert.ok(
+          optionsMap.has(game.id),
+          `${relPath} (${lang}): #rb-game is missing <option value="${game.id}">`
+        );
+        assert.strictEqual(
+          optionsMap.get(game.id),
+          expectedLabel,
+          `${relPath} (${lang}): #rb-game label mismatch for ${game.id}`
+        );
+      }
+    }
+    console.log(
+      '✓ 12. Report Bug #rb-game dropdowns match all games.json IDs and localized labels in EN, ES, and PT-BR'
+    );
+  }
+
+  // 13. initReportBugForm hydrates game=more_or_less&puzzle=140 and localizes puzzle_pill via shell i18n
+  {
+    const decodeEntities = (s) =>
+      s
+        .replace(/&amp;/g, '&')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .trim();
+
+    function mountReportBugDom(doc, relPath) {
+      const html = fs.readFileSync(path.join(__dirname, '..', relPath), 'utf8');
+      const selectMatch = html.match(/<select[^>]*id="rb-game"[^>]*>([\s\S]*?)<\/select>/i);
+      const form = doc.createElement('form');
+      form.setAttribute('id', 'report-bug-form');
+      form.dataset = {};
+      const gameEl = doc.createElement('select');
+      gameEl.setAttribute('id', 'rb-game');
+      for (const m of selectMatch[1].matchAll(/<option\s+value="([^"]+)">([^<]+)<\/option>/gi)) {
+        const opt = doc.createElement('option');
+        opt.value = m[1];
+        opt.textContent = decodeEntities(m[2]);
+        gameEl.appendChild(opt);
+      }
+      gameEl.value = 'lobby';
+      const puzzleEl = doc.createElement('input');
+      puzzleEl.setAttribute('id', 'rb-puzzle');
+      const categoryEl = doc.createElement('select');
+      categoryEl.setAttribute('id', 'rb-category');
+      const guessEl = doc.createElement('input');
+      guessEl.setAttribute('id', 'rb-guess');
+      const messageEl = doc.createElement('textarea');
+      messageEl.setAttribute('id', 'rb-message');
+      const emailEl = doc.createElement('input');
+      emailEl.setAttribute('id', 'rb-email');
+      const pillEl = doc.createElement('div');
+      pillEl.setAttribute('id', 'rb-context-pill');
+      pillEl.classList.add('hidden');
+      const statusEl = doc.createElement('div');
+      statusEl.setAttribute('id', 'rb-status');
+      statusEl.classList.add('hidden');
+      const submitBtn = doc.createElement('button');
+      submitBtn.setAttribute('id', 'rb-submit');
+      [
+        gameEl,
+        puzzleEl,
+        categoryEl,
+        guessEl,
+        messageEl,
+        emailEl,
+        pillEl,
+        statusEl,
+        submitBtn,
+      ].forEach((child) => form.appendChild(child));
+      doc.body.appendChild(form);
+      return { gameEl, puzzleEl, pillEl };
+    }
+
+    for (const [lang, relPath, routePath, expectedPill] of [
+      ['en', 'report-bug.html', '/report-bug.html', 'More or Less · Puzzle #140'],
+      ['es', 'es/report-bug.html', '/es/report-bug.html', 'Más o Menos · Puzzle #140'],
+      ['pt', 'pt/report-bug.html', '/pt/report-bug.html', 'Mais ou Menos · Desafio #140'],
+    ]) {
+      const { doc, FootyUI } = createHarness({
+        lang,
+        hostname: 'playmaker.best',
+        pathname: routePath,
+        search: '?game=more_or_less&puzzle=140',
+        withI18n: true,
+        useShellI18n: true,
+      });
+      const { gameEl, puzzleEl, pillEl } = mountReportBugDom(doc, relPath);
+      FootyUI.initReportBugForm();
+
+      assert.strictEqual(
+        gameEl.value,
+        'more_or_less',
+        `${lang}: #rb-game must select more_or_less`
+      );
+      assert.strictEqual(puzzleEl.value, '140', `${lang}: #rb-puzzle must hydrate 140`);
+      assert.ok(
+        !pillEl.classList.contains('hidden'),
+        `${lang}: #rb-context-pill must be visible for valid game`
+      );
+      assert.strictEqual(
+        pillEl.textContent,
+        expectedPill,
+        `${lang}: #rb-context-pill must render localized puzzle_pill`
+      );
+    }
+
+    // Edge cases: unknown or omitted game leaves lobby selected and hides #rb-context-pill
+    for (const qs of ['?game=nonexistent_game&puzzle=140', '?puzzle=140']) {
+      const { doc, FootyUI } = createHarness({
+        lang: 'en',
+        hostname: 'playmaker.best',
+        pathname: '/report-bug.html',
+        search: qs,
+        withI18n: true,
+        useShellI18n: true,
+      });
+      const { gameEl, pillEl } = mountReportBugDom(doc, 'report-bug.html');
+      FootyUI.initReportBugForm();
+
+      assert.strictEqual(gameEl.value, 'lobby', `${qs}: unknown/omitted game must stay on lobby`);
+      assert.ok(
+        pillEl.classList.contains('hidden'),
+        `${qs}: #rb-context-pill must remain hidden when lobby is selected`
+      );
+      assert.strictEqual(pillEl.textContent, '');
+    }
+
+    // Edge case: missing window.FootyI18n falls back cleanly to Puzzle #140 without throwing
+    {
+      const { doc, FootyUI } = createHarness({
+        lang: 'pt',
+        hostname: 'playmaker.best',
+        pathname: '/pt/report-bug.html',
+        search: '?game=more_or_less&puzzle=140',
+        withI18n: false,
+      });
+      const { gameEl, pillEl } = mountReportBugDom(doc, 'pt/report-bug.html');
+      FootyUI.initReportBugForm();
+
+      assert.strictEqual(gameEl.value, 'more_or_less');
+      assert.ok(!pillEl.classList.contains('hidden'));
+      assert.strictEqual(pillEl.textContent, 'Mais ou Menos · Puzzle #140');
+    }
+
+    console.log(
+      '✓ 13. initReportBugForm hydrates more_or_less, localizes puzzle_pill via shell i18n (EN/ES/PT-BR), and handles fallbacks'
+    );
+  }
 
   console.log('ALL FEEDBACK MODAL LOCALIZATION TESTS PASSED!');
 }
