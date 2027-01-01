@@ -154,6 +154,24 @@ MAJOR_CLUBS = [
     {"name": "Galatasaray", "club_id": 141, "country": "Turkey"},
     {"name": "Fenerbahçe", "club_id": 36, "country": "Turkey"},
     {"name": "Beşiktaş", "club_id": 114, "country": "Turkey"},
+    # CONMEBOL / South America
+    {"name": "Flamengo", "club_id": 614, "country": "Brazil"},
+    {"name": "Palmeiras", "club_id": 1023, "country": "Brazil"},
+    {"name": "São Paulo", "club_id": 585, "country": "Brazil"},
+    {"name": "Corinthians", "club_id": "custom:club:corinthians", "country": "Brazil"},
+    {"name": "Atlético-MG", "club_id": 330, "country": "Brazil"},
+    {"name": "Grêmio", "club_id": 210, "country": "Brazil"},
+    {"name": "Internacional", "club_id": 6600, "country": "Brazil"},
+    {"name": "Santos", "club_id": 221, "country": "Brazil"},
+    {"name": "Botafogo", "club_id": 537, "country": "Brazil"},
+    {"name": "Fluminense", "club_id": 2462, "country": "Brazil"},
+    {"name": "Cruzeiro", "club_id": 609, "country": "Brazil"},
+    {"name": "Vasco Da Gama", "club_id": 978, "country": "Brazil"},
+    {"name": "River Plate", "club_id": 209, "country": "Argentina"},
+    {"name": "Boca Juniors", "club_id": 189, "country": "Argentina"},
+    {"name": "Racing Club", "club_id": 1444, "country": "Argentina"},
+    {"name": "Independiente", "club_id": 19309, "country": "Argentina"},
+    {"name": "San Lorenzo", "club_id": "custom:club:san-lorenzo", "country": "Argentina"},
 ]
 
 
@@ -1475,10 +1493,240 @@ def canonicalize_existing_puzzles(out_csv=None, base_dir=None):
     return rows
 
 
+def seed_conmebol_passport_puzzles(
+    csv_path=None,
+    base_dir=None,
+    preserve_max_day=180,
+    freeze_before="2027-01-01",
+    puzzles_per_club=2,
+):
+    """Seed verified CONMEBOL club grids into unscheduled future rows of
+    daily_passport_fc_games.csv using the offline career-club index."""
+    from scripts.csv_prefix_utils import read_existing_csv_prefix
+    from scripts.sync_fixtures_calendar import SOUTH_AMERICAN_TOP_TEAMS, normalize_club_name
+
+    root = base_dir or os.path.dirname(os.path.abspath(__file__))
+    out_csv = csv_path or os.path.join(root, "daily_passport_fc_games.csv")
+    ledger_file = os.path.join(root, "data", "puzzle_schedule_ledger.json")
+
+    published_ids = set(range(1, preserve_max_day + 1))
+    if os.path.exists(ledger_file):
+        with open(ledger_file, encoding="utf-8") as f:
+            ledger = json.load(f)
+        for d_str, entry in ledger.items():
+            if d_str <= str(freeze_before):
+                pid = (entry.get("puzzles") or {}).get("passport_fc")
+                if isinstance(pid, int):
+                    published_ids.add(pid)
+
+    raw_prefix, fieldnames, existing_max_day = read_existing_csv_prefix(
+        out_csv, preserve_max_day=preserve_max_day
+    )
+    with open(out_csv, encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        fieldnames = reader.fieldnames or fieldnames
+        all_rows = list(reader)
+
+    by_day = defaultdict(list)
+    club_day_counts = defaultdict(int)
+    for row in all_rows:
+        gday = int(float(row["game_day"]))
+        by_day[gday].append(row)
+    for gday, drows in by_day.items():
+        if drows:
+            club_day_counts[normalize_name(normalize_club_name(drows[0].get("club", "")))] += 1
+
+    target_clubs = sorted({normalize_club_name(c) for c in SOUTH_AMERICAN_TOP_TEAMS})
+    missing_counts = {
+        c: max(0, puzzles_per_club - club_day_counts.get(normalize_name(c), 0))
+        for c in target_clubs
+    }
+    needed_clubs = [(c, n) for c, n in missing_counts.items() if n > 0]
+    if not needed_clubs:
+        print("✅ All 17 CONMEBOL clubs already have Passport FC grids.")
+        return []
+
+    entity_to_clubs, club_alias_norm = load_offline_career_club_index(base_dir=root)
+    with open(os.path.join(root, "all_players.json"), encoding="utf-8") as f:
+        raw_players = filter_and_canonicalize_players(json.load(f), load_aliases_config())
+
+    # Build {club_key: {nat: [(mv, name, pid), ...]}}
+    target_key_to_name = {normalize_passport_club_key(c, club_alias_norm): c for c in target_clubs}
+    club_nat_entries = defaultdict(lambda: defaultdict(list))
+    seen_club_pid = defaultdict(set)
+    for p in raw_players:
+        pname = (p.get("Name") or "").strip()
+        nat = clean_nation_name(p.get("Nationality") or "")
+        pid = normalize_entity_id(p.get("player_id"))
+        if not pname or not nat or pid is None:
+            continue
+        pid_key = str(pid)
+        clubs = entity_to_clubs.get(pid_key)
+        if not clubs:
+            continue
+        mv = float(p.get("peak_market_value") or p.get("MarketValue") or 0.0)
+        for ck in clubs:
+            cname = target_key_to_name.get(ck)
+            if cname and pid_key not in seen_club_pid[cname]:
+                seen_club_pid[cname].add(pid_key)
+                club_nat_entries[cname][nat].append((mv, pname, pid))
+
+    # Build new 4-step puzzles for each needed club
+    new_puzzles = []
+    difficulties = ["Easy", "Medium", "Hard", "Legendary"]
+    for club, count_needed in needed_clubs:
+        nat_map = club_nat_entries.get(club, {})
+        # Rank nationalities by pool size & star power; require >= 1 verified player
+        ranked_nats = []
+        for nat, entries in nat_map.items():
+            entries_sorted = sorted(entries, key=lambda x: (-x[0], x[1]))
+            valid_players, valid_ids, sample_players = _dedupe_player_entries_by_id(
+                [(nm, pid) for _, nm, pid in entries_sorted]
+            )
+            if not valid_players:
+                continue
+            top_mv = entries_sorted[0][0]
+            ranked_nats.append(
+                (len(valid_players), top_mv, nat, valid_players, valid_ids, sample_players)
+            )
+        ranked_nats.sort(key=lambda x: (-x[0], -x[1], x[2]))
+        if len(ranked_nats) < 4:
+            raise RuntimeError(
+                f"Not enough distinct nationalities ({len(ranked_nats)}) for CONMEBOL club '{club}'"
+            )
+
+        for p_idx in range(count_needed):
+            # Pick 4 distinct nationalities spanning easy -> hard, varying across p_idx
+            pool = ranked_nats
+            if p_idx == 0:
+                idxs = [0, min(1, len(pool) - 1), min(3, len(pool) - 1), min(6, len(pool) - 1)]
+            else:
+                idxs = [
+                    0,
+                    min(2, len(pool) - 1),
+                    min(4, len(pool) - 1),
+                    min(7, len(pool) - 1),
+                ]
+            chosen = []
+            used_n = set()
+            for ix in idxs:
+                item = pool[ix]
+                if item[2] not in used_n:
+                    chosen.append(item)
+                    used_n.add(item[2])
+            for item in pool:
+                if len(chosen) >= 4:
+                    break
+                if item[2] not in used_n:
+                    chosen.append(item)
+                    used_n.add(item[2])
+            chosen.sort(key=lambda x: (-x[0], -x[1], x[2]))
+            new_puzzles.append((club, chosen[:4]))
+
+    # Pick unscheduled future game_days (> existing_max_day, not in published_ids)
+    # Swap non-fixture clubs whose ALL rows are unscheduled 1-for-1 so unique club count
+    # stays at 90 and no European or CONMEBOL fixture club loses any Passport FC grids.
+    from scripts.sync_fixtures_calendar import TOP_TEAMS
+
+    top_teams_norm = {
+        normalize_name(normalize_club_name(c)) for c in (TOP_TEAMS | SOUTH_AMERICAN_TOP_TEAMS)
+    }
+    fixtures_file = os.path.join(root, "data", "fixtures_calendar.json")
+    if os.path.exists(fixtures_file):
+        with open(fixtures_file, encoding="utf-8") as f:
+            cal_data = json.load(f)
+        cal_list = cal_data if isinstance(cal_data, list) else []
+        for fx in cal_list:
+            if isinstance(fx, dict) and str(fx.get("date", "")) >= str(freeze_before):
+                for fld in ("home_club", "away_club"):
+                    val = fx.get(fld)
+                    if val:
+                        top_teams_norm.add(normalize_name(normalize_club_name(val)))
+    club_all_days = defaultdict(list)
+    for gday, drows in sorted(by_day.items()):
+        c_norm = normalize_name(normalize_club_name(drows[0].get("club", "")))
+        club_all_days[c_norm].append(gday)
+
+    swappable_clubs = []
+    for c_norm, days_list in sorted(club_all_days.items()):
+        if c_norm in top_teams_norm:
+            continue
+        if all(d > existing_max_day and d not in published_ids for d in days_list):
+            swappable_clubs.append((len(days_list), min(days_list), c_norm, sorted(days_list)))
+    swappable_clubs.sort()
+
+    selected_days = []
+    for _, _, _, days_list in swappable_clubs:
+        if len(selected_days) >= len(new_puzzles):
+            break
+        for gday in days_list:
+            if len(selected_days) < len(new_puzzles):
+                selected_days.append(gday)
+
+    if len(selected_days) < len(new_puzzles):
+        raise RuntimeError(
+            f"Not enough replaceable unscheduled Passport FC days ({len(selected_days)}) "
+            f"for {len(new_puzzles)} CONMEBOL puzzles"
+        )
+
+    replaced_summary = []
+    for (club, steps), gday in zip(new_puzzles, selected_days):
+        new_day_rows = []
+        for step_idx, (pool_sz, _, nat, valid_players, valid_ids, sample_players) in enumerate(
+            steps, start=1
+        ):
+            new_day_rows.append(
+                {
+                    "game_day": str(gday),
+                    "club": club,
+                    "step_number": str(step_idx),
+                    "total_steps": "4",
+                    "difficulty": difficulties[step_idx - 1],
+                    "nationality": nat,
+                    "pool_size": str(len(valid_players)),
+                    "sample_players": json.dumps(sample_players, ensure_ascii=False),
+                    "valid_players": json.dumps(valid_players, ensure_ascii=False),
+                    "valid_player_ids": json.dumps(valid_ids, ensure_ascii=False),
+                }
+            )
+        by_day[gday] = new_day_rows
+        replaced_summary.append((gday, club, [s[2] for s in steps]))
+
+    tail_rows = []
+    for gday in sorted(by_day.keys()):
+        if gday > existing_max_day:
+            tail_rows.extend(by_day[gday])
+
+    with open(out_csv, "w", encoding="utf-8", newline="") as f:
+        f.write(raw_prefix)
+        writer = csv.DictWriter(
+            f, fieldnames=fieldnames, extrasaction="ignore", lineterminator="\n"
+        )
+        writer.writerows(tail_rows)
+
+    print(f"✅ Seeded {len(replaced_summary)} CONMEBOL Passport FC grids into {out_csv}:")
+    for gday, club, nats in replaced_summary[:10]:
+        print(f"  Day {gday} ({club}): {nats}")
+    if len(replaced_summary) > 10:
+        print(f"  ... and {len(replaced_summary) - 10} more.")
+    return replaced_summary
+
+
 def main():
     import argparse
 
     parser = argparse.ArgumentParser(description="Passport FC Dataset Builder & Enricher")
+    parser.add_argument(
+        "--seed-conmebol",
+        action="store_true",
+        help="Seed verified CONMEBOL club grids into unscheduled future rows of daily_passport_fc_games.csv offline",
+    )
+    parser.add_argument(
+        "--freeze-before",
+        type=str,
+        default="2027-01-01",
+        help="Preserve puzzle IDs published on or before YYYY-MM-DD when seeding (default: 2027-01-01)",
+    )
     parser.add_argument(
         "--backfill-valid-player-ids",
         action="store_true",
@@ -1509,6 +1757,13 @@ def main():
         help="Append new puzzles for Days preserve_days+1..target_days while preserving Days 1..preserve_days verbatim",
     )
     args = parser.parse_args()
+
+    if args.seed_conmebol:
+        seed_conmebol_passport_puzzles(
+            preserve_max_day=args.preserve_days,
+            freeze_before=args.freeze_before,
+        )
+        return
 
     if args.backfill_valid_player_ids:
         backfill_valid_player_ids()

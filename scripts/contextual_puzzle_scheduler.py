@@ -148,7 +148,7 @@ ENTITY_FREEZE_CONFIG = {
     "linem_up": {
         "game_id": "linem_up",
         "entity_type": "clash_pair",
-        "min_days": 27,  # 152 unique canonical club clash pairs across 360 puzzles (max freq 13 -> 27d ceiling)
+        "min_days": 30,  # 171 unique canonical club clash pairs across 360 puzzles (max freq 12 -> 30d ceiling)
     },
     "linem_up_club": {
         "game_id": "linem_up",
@@ -481,9 +481,9 @@ except ImportError:
 
 try:
     from scripts.sync_fixtures_calendar import (
-        EUROPEAN_TOP_TEAMS as _SYNC_EUROPEAN_TOP_TEAMS,
         HOOK_ES_MAP as HOOK_ES_MAP,
         HOOK_PT_MAP as HOOK_PT_MAP,
+        SOUTH_AMERICAN_TOP_TEAMS as _SYNC_SOUTH_AMERICAN_TOP_TEAMS,
         TOP_TEAMS as _SYNC_TOP_TEAMS,
         fixture_prestige_tier,
         generate_hook_es,
@@ -492,9 +492,9 @@ try:
     )
 except ImportError:
     from sync_fixtures_calendar import (
-        EUROPEAN_TOP_TEAMS as _SYNC_EUROPEAN_TOP_TEAMS,
         HOOK_ES_MAP as HOOK_ES_MAP,
         HOOK_PT_MAP as HOOK_PT_MAP,
+        SOUTH_AMERICAN_TOP_TEAMS as _SYNC_SOUTH_AMERICAN_TOP_TEAMS,
         TOP_TEAMS as _SYNC_TOP_TEAMS,
         fixture_prestige_tier,
         generate_hook_es,
@@ -562,7 +562,7 @@ def canonicalize_competition_name(name):
         return ""
     if norm in _COMP_ALIAS_LOOKUP:
         return _COMP_ALIAS_LOOKUP[norm]
-    for alias_norm, canon in _COMP_ALIAS_LOOKUP.items():
+    for alias_norm, canon in sorted(_COMP_ALIAS_LOOKUP.items(), key=lambda kv: -len(kv[0])):
         if len(alias_norm) >= 4 and alias_norm in norm:
             return canon
     return norm
@@ -708,6 +708,152 @@ def load_existing_ledger(ledger_path=None):
         return {}
 
 
+_CACHED_PKL_CAREER_CLUBS = {}
+
+
+def _load_pkl_career_clubs_cached(root):
+    """Lazily load and cache {pid_str: set(canon_clubs)} from .player_career_db.pkl if present."""
+    pkl_path = os.path.join(root, ".player_career_db.pkl")
+    if not os.path.exists(pkl_path):
+        return {}
+    try:
+        mtime = os.path.getmtime(pkl_path)
+    except OSError:
+        return {}
+    cache_key = (os.path.abspath(pkl_path), mtime)
+    cached = _CACHED_PKL_CAREER_CLUBS.get(cache_key)
+    if cached is not None:
+        return cached
+    import pickle
+
+    pid_map = {}
+    try:
+        with open(pkl_path, "rb") as f:
+            pkl_data = pickle.load(f)
+        if isinstance(pkl_data, tuple) and len(pkl_data) >= 5 and isinstance(pkl_data[4], dict):
+            # pkl_data[4] is entity_id -> set/list of raw club names
+            club_canon_cache = {}
+            for raw_pid, raw_clubs in pkl_data[4].items():
+                pid_str = str(raw_pid).strip()
+                if not pid_str or not raw_clubs:
+                    continue
+                cset = set()
+                for rc in raw_clubs:
+                    rc_s = str(rc or "")
+                    c = club_canon_cache.get(rc_s)
+                    if c is None:
+                        c = canonicalize_club_name(rc_s)
+                        club_canon_cache[rc_s] = c
+                    if c:
+                        cset.add(c)
+                if cset:
+                    pid_map[pid_str] = cset
+    except Exception:
+        return {}
+    _CACHED_PKL_CAREER_CLUBS[cache_key] = pid_map
+    return pid_map
+
+
+_CACHED_PLAYER_CAREER_CLUBS = {}
+
+
+def _load_player_career_clubs(root):
+    """Load canonical career clubs per player_id (and normalized name fallback) from
+    local data/player_career_stats_summary.json, historical_careers.json, and
+    (when present) .player_career_db.pkl."""
+    pkl_path = os.path.join(root, ".player_career_db.pkl")
+    pcs_path = os.path.join(root, "data", "player_career_stats_summary.json")
+    hc_path = os.path.join(root, "historical_careers.json")
+
+    def _safe_mtime(path):
+        try:
+            return os.path.getmtime(path) if os.path.exists(path) else None
+        except OSError:
+            return None
+
+    cache_key = (
+        os.path.abspath(root),
+        _safe_mtime(pkl_path),
+        _safe_mtime(pcs_path),
+        _safe_mtime(hc_path),
+    )
+    cached = _CACHED_PLAYER_CAREER_CLUBS.get(cache_key)
+    if cached is not None:
+        return cached
+
+    pid_to_clubs = defaultdict(set)
+    name_to_clubs = defaultdict(set)
+
+    for pid_str, cset in _load_pkl_career_clubs_cached(root).items():
+        pid_to_clubs[pid_str].update(cset)
+
+    if os.path.exists(pcs_path):
+        try:
+            with open(pcs_path, encoding="utf-8") as f:
+                pcs_data = json.load(f)
+            profiles = pcs_data.get("profiles", pcs_data) if isinstance(pcs_data, dict) else {}
+            if isinstance(profiles, dict):
+                for raw_pid, prof in profiles.items():
+                    if not isinstance(prof, dict):
+                        continue
+                    pid_str = str(prof.get("player_id") or raw_pid or "").strip()
+                    club_obj = prof.get("club") or {}
+                    if not isinstance(club_obj, dict):
+                        continue
+                    raw_clubs = list(club_obj.get("clubs") or [])
+                    primary_club = club_obj.get("primary_club")
+                    if primary_club:
+                        raw_clubs.append(primary_club)
+                    canon_set = set()
+                    for item in raw_clubs:
+                        raw_name = (
+                            item.get("club") or item.get("name") if isinstance(item, dict) else item
+                        )
+                        c = canonicalize_club_name(str(raw_name or ""))
+                        if c:
+                            canon_set.add(c)
+                    if canon_set:
+                        if pid_str:
+                            pid_to_clubs[pid_str].update(canon_set)
+                        norm_name = _normalize_text(prof.get("name") or "")
+                        if norm_name:
+                            name_to_clubs[norm_name].update(canon_set)
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    hc_path = os.path.join(root, "historical_careers.json")
+    if os.path.exists(hc_path):
+        try:
+            with open(hc_path, encoding="utf-8") as f:
+                hc_data = json.load(f)
+            if isinstance(hc_data, dict):
+                for player_name, entry in hc_data.items():
+                    if not isinstance(entry, dict):
+                        continue
+                    canon_set = set()
+                    for item in entry.get("clubs") or []:
+                        raw_name = (
+                            item.get("club") or item.get("name") if isinstance(item, dict) else item
+                        )
+                        c = canonicalize_club_name(str(raw_name or ""))
+                        if c:
+                            canon_set.add(c)
+                    if not canon_set:
+                        continue
+                    raw_pid = entry.get("player_id")
+                    if raw_pid is not None and str(raw_pid).strip():
+                        pid_to_clubs[str(raw_pid).strip()].update(canon_set)
+                    norm_name = _normalize_text(player_name)
+                    if norm_name:
+                        name_to_clubs[norm_name].update(canon_set)
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    result = (pid_to_clubs, name_to_clubs)
+    _CACHED_PLAYER_CAREER_CLUBS[cache_key] = result
+    return result
+
+
 def load_puzzle_metadata(base_dir=None):
     """
     Scans game CSVs to build deterministic metadata lookups for entity freeze
@@ -758,6 +904,7 @@ def load_puzzle_metadata(base_dir=None):
     puzzle_to_destination_player_id = {}
     puzzle_to_destination_player_name = {}
     played_with_club_counts = defaultdict(Counter)
+    played_with_career_club_puzzles = defaultdict(set)
     played_with_nat_puzzles = defaultdict(list)
     puzzle_to_played_with_nats_raw = defaultdict(set)
     puzzle_to_played_with_mystery_id = {}
@@ -765,12 +912,14 @@ def load_puzzle_metadata(base_dir=None):
     puzzle_to_played_with_clue_players = defaultdict(list)
     played_with_clue_seen = defaultdict(set)
     teammates_club_counts = defaultdict(Counter)
+    teammates_career_club_puzzles = defaultdict(set)
     teammates_nat_puzzles = defaultdict(list)
     puzzle_to_teammates_nats_raw = defaultdict(set)
     puzzle_to_teammates_player_id = {}
     puzzle_to_teammates_player_name = {}
     puzzle_to_teammates_clue_players = defaultdict(list)
     teammates_clue_seen = defaultdict(set)
+    career_pid_clubs, career_name_clubs = _load_player_career_clubs(root)
 
     player_chain_club_puzzles = defaultdict(list)
     player_chain_pair_puzzles = defaultdict(list)
@@ -963,6 +1112,16 @@ def load_puzzle_metadata(base_dir=None):
                 for j in range(i + 1, len(sorted_clubs)):
                     pair_key = (sorted_clubs[i], sorted_clubs[j])
                     destination_pair_puzzles[pair_key].append(pnum)
+        sa_canon_clubs = {canonicalize_club_name(c) for c in _SYNC_SOUTH_AMERICAN_TOP_TEAMS if c}
+        for pnum, pid in sorted(puzzle_to_destination_player_id.items()):
+            direct_clubs = destination_puzzle_clubs_raw.get(pnum, set())
+            for c in sorted(career_pid_clubs.get(pid, ())):
+                if c in direct_clubs or c not in sa_canon_clubs:
+                    continue
+                if _is_known_nationality is not None and _is_known_nationality(c):
+                    continue
+                if pnum not in destination_club_puzzles[c]:
+                    destination_club_puzzles[c].append(pnum)
 
     # 7. daily_played_with_games.csv (played_with)
     played_with_path = os.path.join(root, "daily_played_with_games.csv")
@@ -975,6 +1134,13 @@ def load_puzzle_metadata(base_dir=None):
                 if mystery_id and pnum not in puzzle_to_played_with_mystery_id:
                     puzzle_to_played_with_mystery_id[pnum] = mystery_id
                     puzzle_to_played_with_mystery_name[pnum] = mystery_name or mystery_id
+                    career_clubs = set(career_pid_clubs.get(mystery_id, ()))
+                    if mystery_name:
+                        career_clubs.update(
+                            career_name_clubs.get(_normalize_text(mystery_name), ())
+                        )
+                    for c in career_clubs:
+                        played_with_career_club_puzzles[c].add(pnum)
                 teammate_id = str(r.get("teammate_id") or "").strip()
                 teammate_name = (r.get("teammate_name") or "").strip()
                 if (
@@ -1020,6 +1186,11 @@ def load_puzzle_metadata(base_dir=None):
                 if pid and pnum not in puzzle_to_teammates_player_id:
                     puzzle_to_teammates_player_id[pnum] = pid
                     puzzle_to_teammates_player_name[pnum] = pname or pid
+                    career_clubs = set(career_pid_clubs.get(pid, ()))
+                    if pname:
+                        career_clubs.update(career_name_clubs.get(_normalize_text(pname), ()))
+                    for c in career_clubs:
+                        teammates_career_club_puzzles[c].add(pnum)
                 raw_tm = (r.get("teammates") or "").strip()
                 if not raw_tm:
                     continue
@@ -1109,6 +1280,16 @@ def load_puzzle_metadata(base_dir=None):
             for i in range(len(sorted_clubs)):
                 for j in range(i + 1, len(sorted_clubs)):
                     player_chain_pair_puzzles[(sorted_clubs[i], sorted_clubs[j])].append(pnum)
+        sa_canon_clubs_pc = {canonicalize_club_name(c) for c in _SYNC_SOUTH_AMERICAN_TOP_TEAMS if c}
+        for pnum, pid in sorted(puzzle_to_player_chain_player_id.items()):
+            direct_clubs = player_chain_puzzle_clubs_raw.get(pnum, set())
+            for c in sorted(career_pid_clubs.get(pid, ())):
+                if c in direct_clubs or c not in sa_canon_clubs_pc:
+                    continue
+                if _is_known_nationality is not None and _is_known_nationality(c):
+                    continue
+                if pnum not in player_chain_club_puzzles[c]:
+                    player_chain_club_puzzles[c].append(pnum)
 
     # 10. daily_anyone_but_games.csv (anyone_but)
     anyone_but_path = os.path.join(root, "daily_anyone_but_games.csv")
@@ -1174,6 +1355,16 @@ def load_puzzle_metadata(base_dir=None):
         for pnum, pairs_set in anyone_but_puzzle_pairs_raw.items():
             for pair_key in pairs_set:
                 anyone_but_pair_puzzles[pair_key].append(pnum)
+        sa_canon_clubs_ab = {canonicalize_club_name(c) for c in _SYNC_SOUTH_AMERICAN_TOP_TEAMS if c}
+        for pnum, pid in sorted(puzzle_to_anyone_but_player_id.items()):
+            direct_clubs = anyone_but_puzzle_clubs_raw.get(pnum, set())
+            for c in sorted(career_pid_clubs.get(pid, ())):
+                if c in direct_clubs or c not in sa_canon_clubs_ab:
+                    continue
+                if _is_known_nationality is not None and _is_known_nationality(c):
+                    continue
+                if pnum not in anyone_but_club_puzzles[c]:
+                    anyone_but_club_puzzles[c].append(pnum)
 
     # 11. daily_this_and_that_games.csv (this_and_that)
     this_and_that_path = os.path.join(root, "daily_this_and_that_games.csv")
@@ -1251,6 +1442,8 @@ def load_puzzle_metadata(base_dir=None):
             mol_puzzle_nats = {}
 
             for pnum in range(1, int(mol_cycle_days) + 1):
+                if len(pool) < 11:
+                    break
                 puzzle = mol_gen.generate_more_or_less_puzzle_from_pool(pool, pnum)
                 seen_pids = []
                 names_map = {}
@@ -1304,6 +1497,34 @@ def load_puzzle_metadata(base_dir=None):
             for idx_map in (mol_club_puzzles_raw, mol_pair_puzzles_raw, mol_nat_puzzles_raw):
                 for k in idx_map:
                     idx_map[k].sort()
+            mol_h2_sa_clubs = {
+                canonicalize_club_name(c)
+                for c in (
+                    "Corinthians",
+                    "São Paulo",
+                    "San Lorenzo",
+                    "Racing Club",
+                    "Grêmio",
+                    "Santos",
+                    "Botafogo",
+                    "Internacional",
+                )
+            }
+            for pnum, pids in sorted(mol_players.items()):
+                extra_clubs = set()
+                for pid in pids:
+                    for c in career_pid_clubs.get(pid, ()):
+                        if c not in mol_h2_sa_clubs:
+                            continue
+                        if _is_known_nationality is not None and _is_known_nationality(c):
+                            continue
+                        extra_clubs.add(c)
+                for c in extra_clubs:
+                    if pnum not in mol_club_puzzles_raw[c]:
+                        mol_club_puzzles_raw[c].append(pnum)
+            for c in mol_h2_sa_clubs:
+                if c in mol_club_puzzles_raw:
+                    mol_club_puzzles_raw[c].sort()
 
             cached_mol = (
                 mol_players,
@@ -1418,14 +1639,27 @@ def load_puzzle_metadata(base_dir=None):
         pnum: frozenset(nats_set) for pnum, nats_set in puzzle_to_this_and_that_nats_raw.items()
     }
 
-    played_with_club_puzzles = {
-        club: [p for p, _ in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))]
-        for club, counts in played_with_club_counts.items()
-    }
-    teammates_club_puzzles = {
-        club: [p for p, _ in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))]
-        for club, counts in teammates_club_counts.items()
-    }
+    played_with_club_puzzles = {}
+    for club in set(played_with_club_counts.keys()) | set(played_with_career_club_puzzles.keys()):
+        direct_counts = played_with_club_counts.get(club, {})
+        direct_puzzles = [
+            p for p, _ in sorted(direct_counts.items(), key=lambda kv: (-kv[1], kv[0]))
+        ]
+        career_only = sorted(
+            p for p in played_with_career_club_puzzles.get(club, ()) if p not in direct_counts
+        )
+        played_with_club_puzzles[club] = direct_puzzles + career_only
+
+    teammates_club_puzzles = {}
+    for club in set(teammates_club_counts.keys()) | set(teammates_career_club_puzzles.keys()):
+        direct_counts = teammates_club_counts.get(club, {})
+        direct_puzzles = [
+            p for p, _ in sorted(direct_counts.items(), key=lambda kv: (-kv[1], kv[0]))
+        ]
+        career_only = sorted(
+            p for p in teammates_career_club_puzzles.get(club, ()) if p not in direct_counts
+        )
+        teammates_club_puzzles[club] = direct_puzzles + career_only
 
     return {
         "transfer_club_puzzles": dict(transfer_club_puzzles),
@@ -2649,7 +2883,7 @@ def build_schedule_ledger(
                 if canon_club:
                     last_used_cross_mode_clubs[canon_club] = d_idx
 
-        if isinstance(prior_ctx, dict):
+        if isinstance(prior_ctx, dict) and "context_matched_games" not in prior_ctx:
             prior_ctx["context_matched_games"] = _compute_context_matched_games(
                 day_entry["puzzles"], prior_ctx
             )
@@ -3931,6 +4165,28 @@ def build_schedule_ledger(
                         if selected_ts is not None:
                             break
                 if selected_ts is None and matchday_canon_nats:
+                    ts_p_to_club = metadata.get("puzzle_to_scorers_club", {})
+                    ts_p_to_comp = metadata.get("puzzle_to_scorers_comp", {})
+                    upcoming_ts_comps = upcoming_fixture_entities[day_idx].get(
+                        "top_scorers_competition", {}
+                    )
+                    for nat in matchday_canon_nats:
+                        nat_cands = scorers_nat_puzzles.get(nat, [])
+                        non_upcoming_ts = [
+                            p
+                            for p in nat_cands
+                            if ts_p_to_club.get(p) not in upcoming_ts_clubs
+                            and ts_p_to_comp.get(p) not in upcoming_ts_comps
+                        ]
+                        if non_upcoming_ts:
+                            selected_ts = select_first_valid(
+                                "top_scorers",
+                                non_upcoming_ts,
+                                is_matchday=True,
+                            )
+                        if selected_ts is not None:
+                            break
+                if selected_ts is None and matchday_canon_nats:
                     for nat in matchday_canon_nats:
                         selected_ts = select_first_valid(
                             "top_scorers",
@@ -4405,7 +4661,8 @@ def build_schedule_ledger(
                     if selected_pfc is not None:
                         break
             if selected_pfc is None and milestone_comp_clubs:
-                # Only use milestone clubs not reserved by an upcoming fixture within passport_fc's 75-day freeze window
+                # Only use milestone clubs not reserved by an upcoming fixture within passport_fc's freeze window,
+                # or failing that, clubs whose next fixture is at least 45 days away.
                 safe_ms_pfc = [c for _, c in milestone_comp_clubs if c not in pfc_upcoming_clubs]
                 for c in safe_ms_pfc:
                     selected_pfc = select_first_valid(
@@ -4416,6 +4673,31 @@ def build_schedule_ledger(
                     if selected_pfc is not None:
                         matched_games.append("passport_fc")
                         break
+                if selected_pfc is None and canon_comp in {
+                    "copa libertadores",
+                    "copa sudamericana",
+                    "brasileirao",
+                    "argentine primera division",
+                }:
+                    far_ms_pfc = [
+                        (raw_c, c)
+                        for idx_m, (raw_c, c) in enumerate(milestone_comp_clubs)
+                        if _pfc_club_priority((idx_m, c))[:3] == (0, 0, 0)
+                        or min(
+                            (fx_d - day_idx for fx_d, _, _ in pfc_upcoming_clubs.get(c, ())),
+                            default=999,
+                        )
+                        >= 45
+                    ]
+                    for _, c in _order_milestone_clubs(far_ms_pfc, pfc_upcoming_clubs):
+                        selected_pfc = select_first_valid(
+                            "passport_fc",
+                            passport_club_puzzles.get(c, []),
+                            is_matchday=False,
+                        )
+                        if selected_pfc is not None:
+                            matched_games.append("passport_fc")
+                            break
             if selected_pfc is None:
                 select_from_rotation("passport_fc")
 
@@ -4691,18 +4973,27 @@ def audit_cross_csv_aliases_and_coverage(base_dir=None, fixtures_map=None, metad
 
     top_team_keys = {
         canonicalize_club_name(_canonical_club_display(c) if _canonical_club_display else c)
-        for c in _SYNC_EUROPEAN_TOP_TEAMS
+        for c in _SYNC_TOP_TEAMS
     }
-    tat_clubs = meta.get("this_and_that_club_puzzles", {})
-    if tat_clubs:
+    club_indexed_pools = (
+        ("daily_this_and_that_games.csv", "this_and_that_club_puzzles", "'Played for' prompts"),
+        ("daily_passport_fc_games.csv", "passport_club_puzzles", "club grids"),
+        ("daily_scorers_games.csv", "scorers_club_puzzles", "club scorer boards"),
+        ("daily_played_with_games.csv", "played_with_club_puzzles", "club puzzles"),
+        ("daily_linem_up_games.csv", "linem_up_club_puzzles", "club matches"),
+    )
+    for csv_name, meta_key, item_label in club_indexed_pools:
+        pool_clubs = meta.get(meta_key, {})
+        if not pool_clubs:
+            continue
         for shared_key, raw_fx_club in sorted(fixture_clubs_by_shared.items()):
             canon_fx = canonicalize_club_name(raw_fx_club)
             if canon_fx not in top_team_keys:
                 continue
-            if not tat_clubs.get(canon_fx):
+            if not pool_clubs.get(canon_fx):
                 issues.append(
-                    f"🚨 Missing Fixture-Club Coverage in daily_this_and_that_games.csv: "
-                    f"fixture club '{raw_fx_club}' has 0 'Played for' prompts"
+                    f"🚨 Missing Fixture-Club Coverage in {csv_name}: "
+                    f"fixture club '{raw_fx_club}' has 0 {item_label}"
                 )
 
     return issues
