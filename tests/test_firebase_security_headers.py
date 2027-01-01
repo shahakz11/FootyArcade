@@ -118,6 +118,7 @@ class TestFirebaseSecurityHeaders(unittest.TestCase):
                 "'self'",
                 "'unsafe-inline'",
                 "https://www.googletagmanager.com",
+                "https://cdn.mxpnl.com",
             }.issubset(script_src)
         )
         self.assertNotIn("https://cdn.tailwindcss.com", script_src)
@@ -130,7 +131,7 @@ class TestFirebaseSecurityHeaders(unittest.TestCase):
         font_src = set(csp.get("font-src", []))
         self.assertTrue({"'self'", "https://fonts.gstatic.com"}.issubset(font_src))
 
-        # Verified image origins (Giphy, Transfermarkt portraits, Tailwind SVG data URIs)
+        # Verified image origins (Giphy, Transfermarkt portraits, Tailwind SVG data URIs, Mixpanel EU)
         img_src = set(csp.get("img-src", []))
         self.assertTrue(
             {
@@ -139,10 +140,11 @@ class TestFirebaseSecurityHeaders(unittest.TestCase):
                 "https://media.giphy.com",
                 "https://*.giphy.com",
                 "https://img.a.transfermarkt.technology",
+                "https://api-eu.mixpanel.com",
             }.issubset(img_src)
         )
 
-        # Verified connect origins (Push Reminders API, Google Apps Script + redirects, Giphy API, GA4)
+        # Verified connect origins (Push Reminders API, Google Apps Script + redirects, Giphy API, GA4, Mixpanel EU)
         connect_src = set(csp.get("connect-src", []))
         self.assertTrue(
             {
@@ -154,12 +156,18 @@ class TestFirebaseSecurityHeaders(unittest.TestCase):
                 "https://www.googletagmanager.com",
                 "https://www.google-analytics.com",
                 "https://*.google-analytics.com",
+                "https://api-eu.mixpanel.com",
+                "https://cdn.mxpnl.com",
             }.issubset(connect_src)
         )
         self.assertFalse(
             any("*.workers.dev" in origin.lower() for origin in connect_src),
             "connect-src must never allowlist wildcard *.workers.dev; allowlist only the exact Worker origin",
         )
+
+        # Verified worker origins (same-origin service worker + blob: for Mixpanel Session Replay worker)
+        worker_src = set(csp.get("worker-src", []))
+        self.assertTrue({"'self'", "blob:"}.issubset(worker_src))
 
     def test_existing_hosting_rules_preserved(self):
         self.assertEqual(self.hosting.get("public"), "dist")
