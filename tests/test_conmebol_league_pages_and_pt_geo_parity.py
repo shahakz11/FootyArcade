@@ -6,6 +6,7 @@ import html as html_lib
 import json
 import os
 import re
+import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -239,11 +240,40 @@ class TestConmebolLeaguePagesAndPtGeoParity(unittest.TestCase):
             "pt/index.html HTML FAQ questions must match FAQPage JSON-LD 1:1",
         )
 
-        # Deterministic idempotency: running generate_all_geo_surfaces produces zero diff on pt/index.html
+        # Deterministic idempotency: running sync_homepage on a temp copy with the committed
+        # dateModified produces zero diff against pt/index.html and is idempotent across runs
+        # without mutating the repository working tree or flaking across UTC midnight rollovers.
+        website_nodes = [n for n in nodes if n.get("@type") == "WebSite"]
+        self.assertEqual(
+            len(website_nodes), 1, "Expected exactly 1 WebSite JSON-LD node in pt/index.html"
+        )
+        committed_date_modified = website_nodes[0].get("dateModified")
+        self.assertTrue(
+            isinstance(committed_date_modified, str)
+            and bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}", committed_date_modified)),
+            f"Expected ISO YYYY-MM-DD dateModified in pt/index.html WebSite JSON-LD, got {committed_date_modified!r}",
+        )
+
         games = build_geo_surfaces.load_games_registry(os.path.join(str(REPO_ROOT), "games.json"))
-        build_geo_surfaces.generate_all_geo_surfaces(games, str(REPO_ROOT))
-        after = pt_home.read_text(encoding="utf-8")
-        self.assertEqual(content, after, "pt/index.html must have zero diff on a second GEO build")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_pt_home = Path(tmpdir) / "index.html"
+            tmp_pt_home.write_text(content, encoding="utf-8")
+            build_geo_surfaces.sync_homepage(
+                games, str(tmp_pt_home), lang="pt", build_date=committed_date_modified
+            )
+            after_first = tmp_pt_home.read_text(encoding="utf-8")
+            self.assertEqual(
+                content, after_first, "pt/index.html must have zero diff on a GEO build"
+            )
+            build_geo_surfaces.sync_homepage(
+                games, str(tmp_pt_home), lang="pt", build_date=committed_date_modified
+            )
+            after_second = tmp_pt_home.read_text(encoding="utf-8")
+            self.assertEqual(
+                after_first,
+                after_second,
+                "pt/index.html must have zero diff on a second GEO build",
+            )
 
 
 if __name__ == "__main__":
