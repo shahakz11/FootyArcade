@@ -10,7 +10,7 @@
   "assets": {
     "games/footy-lobby-critical.min.css": "21ea28bfd31202fe6a9eda23a8a2ea6d65f69652818eb90f94628c23dab58285",
     "games/footy-lobby-deferred.min.css": "06e4cc26396e8a053562155af5392af28d05d6131b916f84991009d494a2b725",
-    "games/footy-ui.min.css": "952918866b26f0a9fa522b5f7cfe56ac097d142beb4a6049045913c4d573d100",
+    "games/footy-ui.min.css": "5146cf122d6e6b8475cd2bf828ca91fbd870a42d82fa01b20abbf05a48d43872",
     "games/footy-lobby.min.js": "d3c247e6f43d805e5a2fbe59ea22d5a345ca5e6e4c075aedea7beb45d6018aea"
   },
   "routes": {
@@ -23,37 +23,37 @@
       "route": "index.html",
       "width": 390,
       "height": 844,
-      "sha256": "7800b58459eea401e64581ad42bb4e7bea4d186a582eb62bddd224453c251452"
+      "sha256": "1bcf3db779366facd43408890c8cdf95b9b3b9b9446f413807621f089f68a5da"
     },
     "home-en-wide.png": {
       "route": "index.html",
       "width": 1280,
       "height": 800,
-      "sha256": "658a0ae797f186c3d65e7b808423d42f8f83a201baad1fa8e48356f27e7e605c"
+      "sha256": "fea2bd7d065a3aebec19e38cfc143371212ee675be3bd8121cd2a338f1944744"
     },
     "home-es-narrow.png": {
       "route": "es/index.html",
       "width": 390,
       "height": 844,
-      "sha256": "c5ad37a0851bc3bcc09595651d0584670c23e9638db0353beb920bade4fb492c"
+      "sha256": "860d84ace78fd1c97af501bf5335dffb2d9f9ec71d9662e29935b726bbbe0750"
     },
     "home-es-wide.png": {
       "route": "es/index.html",
       "width": 1280,
       "height": 800,
-      "sha256": "470cfd15cfe46150aa228f309de39a3116212306b2bad9743c94a8f691dcb467"
+      "sha256": "98ffbf5f58e51e0092f913225edcff6e18cdb9849e9256eb20fe1227ca571e2b"
     },
     "home-pt-narrow.png": {
       "route": "pt/index.html",
       "width": 390,
       "height": 844,
-      "sha256": "3146c1f4cb7d2975f8258ff66041fad14e7558d43d2cbb09729b18cd955129b2"
+      "sha256": "57c09241b307318cdaf9bdd0ca3061d58a65dd727e97e994934a96578c91bf2e"
     },
     "home-pt-wide.png": {
       "route": "pt/index.html",
       "width": 1280,
       "height": 800,
-      "sha256": "03634f8047d33cecb117fd45e31d531642184deb54977ab726f0816546177d2d"
+      "sha256": "66f07faeba45a71e5871158ee68654b09e5cb166e7a395055f34b4eab7a57101"
     }
   }
 }
