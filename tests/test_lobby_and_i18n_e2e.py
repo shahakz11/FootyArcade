@@ -2593,7 +2593,8 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                             f"{mol_route} ({theme}/{contrast}): anchor frame must have visible light border, got {frame_info['borderColor']}",
                         )
 
-                    page.locator("#give-up-btn").click()
+                    page.locator("#fa-header-more-btn").click()
+                    page.locator('#fa-header-overflow-menu [data-source-id="give-up-btn"]').click()
                     page.locator("#fa-confirm-ok").wait_for(state="visible", timeout=5000)
                     page.locator("#fa-confirm-ok").click()
                     page.wait_for_selector("#result-modal:not(.hidden)", timeout=5000)

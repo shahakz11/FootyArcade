@@ -1651,7 +1651,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                 # Exit to Solo restores #give-up-btn and #pnp-trigger-btn and removes #fa-pnp-hud
                 _confirm_pnp_hud_action(page, "#fa-pnp-exit-btn")
                 expect(page.locator("#fa-pnp-hud")).to_be_hidden(timeout=5000)
-                if not is_more_or_less and width < 640:
+                if width < 640:
                     restored_styles = page.evaluate(
                         """() => ({
                             giveUp: document.getElementById('give-up-btn')?.style.display ?? null,
