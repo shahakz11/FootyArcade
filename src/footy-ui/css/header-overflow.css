@@ -96,25 +96,43 @@
     display: flex;
   }
 
+  #fa-lives-actions-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    left: auto;
+  }
+
   #fa-lives-bar #fa-lives-actions-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 44px;
+    gap: 0.375rem;
+    width: auto;
     height: 44px;
     min-width: 44px;
     min-height: 44px;
-    padding: 0;
-    border-radius: 0.625rem;
+    padding: 0 0.75rem;
+    border-radius: 9999px;
     background: #ffffff;
-    border: 1px solid rgba(15, 23, 42, 0.18);
+    border: 1px solid rgba(var(--fa-accent-rgb, 5, 150, 105), 0.48);
     color: #0f172a;
+    font-family: var(--fa-font-mono, ui-monospace, monospace);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
     cursor: pointer;
     flex-shrink: 0;
     box-sizing: border-box;
     transition:
       background-color 0.15s ease,
       border-color 0.15s ease;
+  }
+
+  #fa-lives-bar #fa-lives-actions-btn svg {
+    color: rgb(var(--fa-accent-rgb, 5, 150, 105));
+    flex-shrink: 0;
   }
 
   #fa-lives-bar #fa-lives-actions-btn:hover,
@@ -127,12 +145,23 @@
 
   :root[data-theme='dark'] #fa-lives-bar #fa-lives-actions-btn {
     background: var(--fa-surface, #141619);
-    border-color: var(--fa-border, rgba(255, 255, 255, 0.16));
+    border-color: rgba(var(--fa-accent-rgb, 74, 222, 128), 0.55);
     color: var(--fa-text-primary, #f1f5f9);
   }
 
   :root[data-contrast='high'] #fa-lives-bar #fa-lives-actions-btn {
     border-width: 2px;
+  }
+
+  @media (max-width: 359px) {
+    #fa-lives-bar #fa-lives-actions-btn {
+      width: 44px;
+      padding: 0;
+    }
+
+    #fa-lives-bar #fa-lives-actions-btn .fa-lives-actions-label {
+      display: none;
+    }
   }
 
   #game-note-bar.fa-note-collapsible {
