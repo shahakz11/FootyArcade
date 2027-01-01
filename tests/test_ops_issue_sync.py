@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+import re
 import unittest
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from scripts.ops_issue_sync import (
+    DEFAULT_LABELS,
     MONITORED_WORKFLOWS,
+    _list_open_issues,
     audit_dirty_prs,
     audit_monitored_workflows,
     build_issue_marker,
+    ensure_label,
     reconcile_issue,
 )
 
@@ -292,6 +296,433 @@ class TestOpsIssueSync(unittest.TestCase):
         self.assertIn("python3 scripts/ops_issue_sync.py", text)
         for spec in MONITORED_WORKFLOWS:
             self.assertIn(spec["name"], text)
+
+    def test_list_open_issues_paginates_past_100_items_and_deduplicates(self):
+        requested_endpoints: list[str] = []
+        created_issues: list[dict[str, Any]] = []
+        updated_issues: list[tuple[str, dict[str, Any]]] = []
+        marker = build_issue_marker("workflow:deploy-hosting")
+        page2_issue = {
+            "number": 205,
+            "title": "[Ops] Workflow failing: Deploy Playmaker to Firebase Hosting",
+            "body": f"{marker}\nold body",
+            "labels": [{"name": "source:ci-watchdog"}],
+        }
+
+        def fake_api(endpoint: str, *, method: str = "GET", payload: dict[str, Any] | None = None):
+            requested_endpoints.append(f"{method} {endpoint}")
+            if method == "GET" and endpoint.startswith("repos/owner/repo/issues?"):
+                if endpoint.endswith("&page=1"):
+                    # 100 items on page 1: 90 PRs (filtered out) + 10 unrelated issues
+                    page1 = [
+                        {"number": i, "title": f"PR {i}", "pull_request": {"url": f"pr/{i}"}}
+                        for i in range(1, 91)
+                    ]
+                    page1.extend(
+                        {"number": i, "title": f"Issue {i}", "body": "unrelated"}
+                        for i in range(91, 101)
+                    )
+                    return page1
+                if endpoint.endswith("&page=2"):
+                    return [page2_issue]
+                raise AssertionError(f"Unexpected page request: {endpoint}")
+            if method == "POST" and endpoint.endswith("/labels"):
+                return {"name": payload["name"] if payload else ""}
+            if method == "POST" and endpoint.endswith("/issues"):
+                created_issues.append(payload or {})
+                return {"number": 999}
+            if method == "PATCH" and endpoint.endswith("/issues/205"):
+                updated_issues.append((endpoint, payload or {}))
+                return {"number": 205}
+            return None
+
+        issues = _list_open_issues("owner/repo", api_fn=fake_api)
+        self.assertEqual(len(issues), 11)
+        self.assertIn(205, [item["number"] for item in issues])
+        self.assertEqual(
+            requested_endpoints,
+            [
+                "GET repos/owner/repo/issues?state=open&per_page=100&page=1",
+                "GET repos/owner/repo/issues?state=open&per_page=100&page=2",
+            ],
+        )
+
+        # reconcile_issue (fetching open_issues via _list_open_issues) updates #205 without duplicating
+        result = reconcile_issue(
+            "owner/repo",
+            key="workflow:deploy-hosting",
+            title="[Ops] Workflow failing: Deploy Playmaker to Firebase Hosting",
+            body="new failure details",
+            labels=["sev:p0-outage", "domain:ci-ops"],
+            status="alert",
+            api_fn=fake_api,
+        )
+        self.assertEqual(result["action"], "updated")
+        self.assertEqual(result["issues"], [205])
+        self.assertEqual(created_issues, [])
+        self.assertEqual(len(updated_issues), 1)
+
+    def test_list_open_issues_enforces_max_pages_bound(self):
+        pages_fetched = 0
+
+        def fake_api(endpoint: str, *, method: str = "GET", payload: dict[str, Any] | None = None):
+            nonlocal pages_fetched
+            pages_fetched += 1
+            base = (pages_fetched - 1) * 100
+            return [{"number": base + i, "body": ""} for i in range(1, 101)]
+
+        issues = _list_open_issues("owner/repo", max_pages=3, api_fn=fake_api)
+        self.assertEqual(pages_fetched, 3)
+        self.assertEqual(len(issues), 300)
+
+    def test_audit_dirty_prs_paginates_past_30_and_100_prs(self):
+        now = datetime(2026, 12, 30, 21, 0, tzinfo=UTC)
+        stale_ts = (now - timedelta(hours=6)).isoformat()
+        fresh_ts = (now - timedelta(minutes=20)).isoformat()
+        pull_list_requests: list[str] = []
+        created_payloads: list[dict[str, Any]] = []
+
+        def fake_api(endpoint: str, *, method: str = "GET", payload: dict[str, Any] | None = None):
+            if method == "GET" and endpoint.startswith("repos/owner/repo/pulls?"):
+                pull_list_requests.append(endpoint)
+                if endpoint.endswith("&page=1"):
+                    return [{"number": i} for i in range(1, 101)]
+                if endpoint.endswith("&page=2"):
+                    return [{"number": 101}, {"number": 102}]
+                raise AssertionError(f"Unexpected page request: {endpoint}")
+            if method == "GET" and "/pulls/" in endpoint:
+                pr_num = int(endpoint.rsplit("/", 1)[-1])
+                if pr_num == 102:
+                    return {
+                        "number": 102,
+                        "title": "Page-2 stale dirty PR",
+                        "mergeable_state": "dirty",
+                        "updated_at": stale_ts,
+                        "head": {"ref": "feat/page-2-conflict"},
+                    }
+                return {
+                    "number": pr_num,
+                    "title": f"Clean PR {pr_num}",
+                    "mergeable_state": "clean",
+                    "updated_at": fresh_ts,
+                    "head": {"ref": f"feat/clean-{pr_num}"},
+                }
+            if method == "POST" and endpoint.endswith("/labels"):
+                return {"name": payload["name"] if payload else ""}
+            if method == "POST" and endpoint.endswith("/issues"):
+                created_payloads.append(payload or {})
+                return {"number": 501}
+            return None
+
+        result = audit_dirty_prs(
+            "owner/repo",
+            now_utc=now,
+            stale_hours=2.0,
+            open_issues=[],
+            api_fn=fake_api,
+        )
+        self.assertEqual(
+            pull_list_requests,
+            [
+                "repos/owner/repo/pulls?state=open&base=main&per_page=100&page=1",
+                "repos/owner/repo/pulls?state=open&base=main&per_page=100&page=2",
+            ],
+        )
+        self.assertEqual(result["status"], "alert")
+        self.assertEqual(result["action"], "created")
+        self.assertEqual(len(created_payloads), 1)
+        self.assertIn("#102", created_payloads[0]["body"])
+        self.assertIn("Page-2 stale dirty PR", created_payloads[0]["body"])
+
+    def test_audit_dirty_prs_enforces_max_pages_bound(self):
+        now = datetime(2026, 12, 30, 21, 0, tzinfo=UTC)
+        fresh_ts = (now - timedelta(minutes=10)).isoformat()
+        list_calls = 0
+
+        def fake_api(endpoint: str, *, method: str = "GET", payload: dict[str, Any] | None = None):
+            nonlocal list_calls
+            if endpoint.startswith("repos/owner/repo/pulls?"):
+                list_calls += 1
+                base = (list_calls - 1) * 100
+                return [{"number": base + i} for i in range(1, 101)]
+            if "/pulls/" in endpoint:
+                pr_num = int(endpoint.rsplit("/", 1)[-1])
+                return {
+                    "number": pr_num,
+                    "title": f"Clean PR {pr_num}",
+                    "mergeable_state": "clean",
+                    "updated_at": fresh_ts,
+                    "head": {"ref": f"branch-{pr_num}"},
+                }
+            return None
+
+        result = audit_dirty_prs(
+            "owner/repo",
+            now_utc=now,
+            stale_hours=2.0,
+            dry_run=True,
+            open_issues=[],
+            max_pages=2,
+            api_fn=fake_api,
+        )
+        self.assertEqual(list_calls, 2)
+        self.assertEqual(result["status"], "ok")
+
+    def test_audit_monitored_workflows_handles_over_10_cancelled_runs_success_and_autoclose(self):
+        now = datetime(2026, 12, 30, 21, 0, tzinfo=UTC)
+        fresh_ts = (now - timedelta(hours=2)).isoformat()
+        open_issues = [
+            {
+                "number": 42,
+                "title": "[Ops] Workflow failing: Deploy Playmaker to Firebase Hosting",
+                "body": f"{build_issue_marker('workflow:deploy-hosting')}\nold failure",
+                "labels": [{"name": "source:ci-watchdog"}],
+            }
+        ]
+        cancelled_runs = [
+            {
+                "id": 1000 - i,
+                "conclusion": "cancelled",
+                "created_at": fresh_ts,
+                "updated_at": fresh_ts,
+                "head_sha": f"cancel{i:04d}",
+                "event": "push",
+                "html_url": f"https://example.com/run/{1000 - i}",
+            }
+            for i in range(12)
+        ]
+        success_run = {
+            "id": 900,
+            "conclusion": "success",
+            "created_at": fresh_ts,
+            "updated_at": fresh_ts,
+            "head_sha": "good1234",
+            "event": "push",
+            "html_url": "https://example.com/run/900",
+        }
+        run_requests: list[str] = []
+
+        def fake_api(endpoint: str, *, method: str = "GET", payload: dict[str, Any] | None = None):
+            if endpoint.startswith("repos/owner/repo/actions/workflows?"):
+                return {"workflows": [{"id": 1, "name": "Deploy Playmaker to Firebase Hosting"}]}
+            if "/workflows/1/runs?" in endpoint:
+                run_requests.append(endpoint)
+                return {"workflow_runs": [*cancelled_runs, success_run]}
+            return None
+
+        results = audit_monitored_workflows(
+            "owner/repo",
+            now_utc=now,
+            workflow_name="Deploy Playmaker to Firebase Hosting",
+            dry_run=True,
+            open_issues=open_issues,
+            api_fn=fake_api,
+        )
+        by_key = {item["key"]: item for item in results}
+        self.assertEqual(by_key["workflow:deploy-hosting"]["status"], "ok")
+        self.assertEqual(by_key["workflow:deploy-hosting"]["action"], "would_close")
+        self.assertEqual(by_key["workflow:deploy-hosting"]["issues"], [42])
+        self.assertEqual(by_key["deploy:hosting-stale"]["status"], "ok")
+        self.assertEqual(by_key["deploy:hosting-stale"]["action"], "noop")
+        self.assertEqual(len(run_requests), 1)
+
+    def test_audit_monitored_workflows_handles_over_10_cancelled_runs_followed_by_failure(self):
+        now = datetime(2026, 12, 30, 21, 0, tzinfo=UTC)
+        fresh_ts = (now - timedelta(hours=1)).isoformat()
+        cancelled_runs = [
+            {
+                "id": 2000 - i,
+                "conclusion": "cancelled",
+                "created_at": fresh_ts,
+                "updated_at": fresh_ts,
+                "head_sha": f"cancel{i:04d}",
+                "event": "push",
+                "html_url": f"https://example.com/run/{2000 - i}",
+            }
+            for i in range(12)
+        ]
+        failure_run = {
+            "id": 1900,
+            "conclusion": "failure",
+            "created_at": fresh_ts,
+            "updated_at": fresh_ts,
+            "head_sha": "bad12345",
+            "event": "push",
+            "html_url": "https://example.com/run/1900",
+        }
+
+        def fake_api(endpoint: str, *, method: str = "GET", payload: dict[str, Any] | None = None):
+            if endpoint.startswith("repos/owner/repo/actions/workflows?"):
+                return {"workflows": [{"id": 2, "name": "Live Production Canary"}]}
+            if "/workflows/2/runs?" in endpoint:
+                return {"workflow_runs": [*cancelled_runs, failure_run]}
+            return None
+
+        results = audit_monitored_workflows(
+            "owner/repo",
+            now_utc=now,
+            workflow_name="Live Production Canary",
+            dry_run=True,
+            open_issues=[],
+            api_fn=fake_api,
+        )
+        by_key = {item["key"]: item for item in results}
+        self.assertEqual(by_key["workflow:live-prod-canary"]["status"], "alert")
+        self.assertEqual(by_key["workflow:live-prod-canary"]["action"], "would_create")
+
+    def test_audit_monitored_workflows_paginates_runs_with_early_exit(self):
+        now = datetime(2026, 12, 30, 21, 0, tzinfo=UTC)
+        fresh_ts = (now - timedelta(hours=3)).isoformat()
+        deploy_requests: list[str] = []
+        canary_requests: list[str] = []
+
+        def make_runs(prefix: int, count: int, conclusion: str) -> list[dict[str, Any]]:
+            return [
+                {
+                    "id": prefix + i,
+                    "conclusion": conclusion,
+                    "created_at": fresh_ts,
+                    "updated_at": fresh_ts,
+                    "head_sha": f"{prefix + i:08x}",
+                    "event": "push",
+                    "html_url": f"https://example.com/run/{prefix + i}",
+                }
+                for i in range(count)
+            ]
+
+        def fake_api(endpoint: str, *, method: str = "GET", payload: dict[str, Any] | None = None):
+            if endpoint.startswith("repos/owner/repo/actions/workflows?"):
+                return {
+                    "workflows": [
+                        {"id": 1, "name": "Deploy Playmaker to Firebase Hosting"},
+                        {"id": 2, "name": "Live Production Canary"},
+                    ]
+                }
+            if "/workflows/1/runs?" in endpoint:
+                deploy_requests.append(endpoint)
+                # Page 1 has 30 failures (relevant_run found, but still need success for staleness)
+                if endpoint.endswith("&page=1"):
+                    return {"workflow_runs": make_runs(1000, 30, "failure")}
+                # Page 2 has 29 cancelled + 1 recent success -> should stop before page 3
+                if endpoint.endswith("&page=2"):
+                    return {
+                        "workflow_runs": [
+                            *make_runs(2000, 29, "cancelled"),
+                            *make_runs(2100, 1, "success"),
+                        ]
+                    }
+                raise AssertionError(f"Should have exited early before page 3: {endpoint}")
+            if "/workflows/2/runs?" in endpoint:
+                canary_requests.append(endpoint)
+                # No expected_max_age_hours: 30 failures on page 1 -> should stop after page 1
+                if endpoint.endswith("&page=1"):
+                    return {"workflow_runs": make_runs(3000, 30, "failure")}
+                raise AssertionError(f"Should have exited early on page 1: {endpoint}")
+            return None
+
+        results = audit_monitored_workflows(
+            "owner/repo",
+            now_utc=now,
+            dry_run=True,
+            open_issues=[],
+            api_fn=fake_api,
+        )
+        by_key = {item["key"]: item for item in results}
+        # Deploy workflow found failure on page 1 AND recent success on page 2 -> no false stale alert
+        self.assertEqual(by_key["workflow:deploy-hosting"]["status"], "alert")
+        self.assertEqual(by_key["deploy:hosting-stale"]["status"], "ok")
+        self.assertEqual(len(deploy_requests), 2)
+        # Canary workflow has no expected_max_age_hours -> stops after page 1
+        self.assertEqual(by_key["workflow:live-prod-canary"]["status"], "alert")
+        self.assertEqual(len(canary_requests), 1)
+
+    def test_audit_monitored_workflows_enforces_max_run_pages_bound(self):
+        now = datetime(2026, 12, 30, 21, 0, tzinfo=UTC)
+        fresh_ts = (now - timedelta(hours=1)).isoformat()
+        run_pages_fetched = 0
+
+        def fake_api(endpoint: str, *, method: str = "GET", payload: dict[str, Any] | None = None):
+            nonlocal run_pages_fetched
+            if endpoint.startswith("repos/owner/repo/actions/workflows?"):
+                return {"workflows": [{"id": 1, "name": "Deploy Playmaker to Firebase Hosting"}]}
+            if "/workflows/1/runs?" in endpoint:
+                run_pages_fetched += 1
+                return {
+                    "workflow_runs": [
+                        {
+                            "id": run_pages_fetched * 100 + i,
+                            "conclusion": "cancelled",
+                            "created_at": fresh_ts,
+                            "updated_at": fresh_ts,
+                            "head_sha": "deadbeef",
+                            "event": "push",
+                            "html_url": f"https://example.com/run/{run_pages_fetched * 100 + i}",
+                        }
+                        for i in range(30)
+                    ]
+                }
+            return None
+
+        results = audit_monitored_workflows(
+            "owner/repo",
+            now_utc=now,
+            workflow_name="Deploy Playmaker to Firebase Hosting",
+            dry_run=True,
+            open_issues=[],
+            max_run_pages=5,
+            api_fn=fake_api,
+        )
+        self.assertEqual(run_pages_fetched, 5)
+        by_key = {item["key"]: item for item in results}
+        self.assertEqual(by_key["deploy:hosting-stale"]["status"], "alert")
+        self.assertEqual(by_key["deploy:hosting-stale"]["action"], "would_create")
+
+    def test_default_labels_cover_all_monitored_workflows_and_builtin_checks(self):
+        required_labels = {
+            "source:ci-watchdog",
+            "status:blocked-human",
+            # audit_dirty_prs labels
+            "sev:p1-degraded",
+            "domain:ci-ops",
+        }
+        for spec in MONITORED_WORKFLOWS:
+            required_labels.add(spec["domain"])
+            required_labels.add(spec["severity"])
+
+        missing = sorted(required_labels - set(DEFAULT_LABELS))
+        self.assertEqual(missing, [], f"Labels missing from DEFAULT_LABELS: {missing}")
+
+        hex_color_re = re.compile(r"^[0-9a-fA-F]{6}$")
+        for label, (color, description) in DEFAULT_LABELS.items():
+            self.assertRegex(color, hex_color_re, f"Invalid hex color for {label}: {color!r}")
+            self.assertTrue(description.strip(), f"Empty description for {label}")
+            if label.startswith("domain:"):
+                self.assertEqual(color, "5319e7", f"Domain label {label} should use domain purple")
+
+        self.assertNotEqual(
+            DEFAULT_LABELS["sev:p2-hygiene"][0].lower(),
+            "5319e7",
+            "sev:p2-hygiene must use a distinct non-purple severity color",
+        )
+
+        # Verify ensure_label sends explicit metadata for Wave 3B labels instead of generic fallback
+        posted_labels: dict[str, dict[str, Any]] = {}
+
+        def fake_api(endpoint: str, *, method: str = "GET", payload: dict[str, Any] | None = None):
+            if method == "POST" and endpoint.endswith("/labels") and payload:
+                posted_labels[payload["name"]] = payload
+                return payload
+            return None
+
+        for label in ("domain:hosting-edge", "domain:data-integrity", "sev:p2-hygiene"):
+            ensure_label("owner/repo", label, api_fn=fake_api)
+            self.assertIn(label, posted_labels)
+            expected_color, expected_desc = DEFAULT_LABELS[label]
+            self.assertEqual(posted_labels[label]["color"], expected_color)
+            self.assertEqual(posted_labels[label]["description"], expected_desc)
+            self.assertNotEqual(
+                posted_labels[label]["description"], "Managed by Playmaker Ops Watchdog"
+            )
 
 
 if __name__ == "__main__":
