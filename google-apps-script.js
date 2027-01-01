@@ -7852,8 +7852,12 @@ function handleAdminDiagnostics_() {
       'Events',
       'Puzzle Review',
       'VAR Reviews',
-      'Open_Challenges',
-      'Daily_Leaderboard',
+      OPEN_CHALLENGES_SHEET_NAME,
+      OPEN_CHALLENGE_ENTRIES_SHEET_NAME,
+      DAILY_LEADERBOARD_SHEET_NAME,
+      ALLTIME_LEADERBOARD_SHEET_NAME,
+      PRIVATE_LEAGUES_SHEET_NAME,
+      PRIVATE_LEAGUE_MEMBERS_SHEET_NAME,
     ];
     for (let i = 0; i < targetTabs.length; i++) {
       const name = targetTabs[i];
@@ -7937,7 +7941,7 @@ function handleEnsureTriggers_() {
       installer: installDailyLeaderboardPruneTrigger,
     },
     { handler: 'runDailyBenchmarkRollup', installer: installDailyBenchmarkRollupTrigger },
-    { handler: 'pruneRetentionSheets', installer: installRetentionPruneTrigger },
+    { handler: 'pruneExpiredRetentionTabs', installer: installRetentionPruneTrigger },
   ];
   const existingSet = {};
   if (
@@ -7998,6 +8002,8 @@ function handleRunMaintenance_(payload) {
     purge_synthetic: true,
   };
   const results = {};
+  let executedCount = 0;
+  let errorCount = 0;
   for (let i = 0; i < requested.length; i++) {
     const task = String(requested[i] || '')
       .trim()
@@ -8006,6 +8012,7 @@ function handleRunMaintenance_(payload) {
       results[task || 'unknown'] = { skipped: true, reason: 'unknown_task' };
       continue;
     }
+    executedCount++;
     try {
       if (task === 'dedupe_events') {
         results[task] = dryRun
@@ -8019,12 +8026,20 @@ function handleRunMaintenance_(payload) {
         results[task] = cleanupSyntheticTestSheetRows({ dryRun: dryRun });
       }
     } catch (err) {
+      errorCount++;
       results[task] = { error: String(err && err.message ? err.message : err) };
     }
   }
 
+  const ok = errorCount === 0;
+  let status = 'success';
+  if (errorCount > 0) {
+    status = errorCount < executedCount ? 'partial_error' : 'error';
+  }
+
   return {
-    status: 'success',
+    status: status,
+    ok: ok,
     dryRun: dryRun,
     results: results,
   };
