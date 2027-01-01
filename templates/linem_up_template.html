@@ -222,9 +222,9 @@
                 <!-- Home Club -->
                 <div class="flex-1 flex flex-col-reverse items-center text-center gap-1.5 sm:flex-row sm:justify-end sm:text-right sm:gap-3 min-w-0">
                     <div class="min-w-0 max-w-full">
-                        <h2 id="home-club-name" class="font-headline text-xs sm:text-xl md:text-2xl text-white tracking-wide fa-wrap-club-name">
+                        <div id="home-club-name" class="font-headline text-xs sm:text-xl md:text-2xl text-white tracking-wide fa-wrap-club-name">
                             REAL MADRID
-                        </h2>
+                        </div>
                         <div class="flex flex-col items-center sm:flex-row sm:justify-end gap-1 mt-1 sm:mt-0.5">
                             <span id="home-formation-badge" class="text-[9px] sm:text-[10px] font-mono text-on-surface-variant bg-surface px-1 py-0.5 rounded border border-white/5 whitespace-nowrap max-w-full">
                                 4-3-3
@@ -249,9 +249,9 @@
                 <div class="flex-1 flex flex-col items-center text-center gap-1.5 sm:flex-row sm:justify-start sm:text-left sm:gap-3 min-w-0">
                     <img loading="eager" id="away-club-crest" src="../assets/badges/atletico_madrid.png" alt="" width="48" height="48" class="w-8 h-8 sm:w-12 sm:h-12 object-contain shrink-0 drop-shadow-md" onerror="if(!this.src.endsWith('mystery_origin.png')) this.src=(/\/(?:es|pt)\//.test(window.location.pathname)?'../../':'../')+'assets/badges/mystery_origin.png';"/>
                     <div class="min-w-0 max-w-full">
-                        <h2 id="away-club-name" class="font-headline text-xs sm:text-xl md:text-2xl text-white tracking-wide fa-wrap-club-name">
+                        <div id="away-club-name" class="font-headline text-xs sm:text-xl md:text-2xl text-white tracking-wide fa-wrap-club-name">
                             ATLÉTICO DE MADRID
-                        </h2>
+                        </div>
                         <div class="flex flex-col items-center sm:flex-row sm:justify-start gap-1 mt-1 sm:mt-0.5">
                             <span id="away-formation-badge" class="text-[9px] sm:text-[10px] font-mono text-on-surface-variant bg-surface px-1 py-0.5 rounded border border-white/5 whitespace-nowrap max-w-full">
                                 4-4-2
@@ -295,9 +295,9 @@
         <section id="game-over-banner" class="bg-surface border border-white/10 rounded-3xl p-4 sm:p-5 shadow-xl hidden">
             <div class="flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
                 <div>
-                    <h3 id="game-over-headline" class="font-headline text-lg sm:text-xl text-white tracking-wide uppercase italic">
+                    <h2 id="game-over-headline" class="font-headline text-lg sm:text-xl text-white tracking-wide uppercase italic">
                         {{t.tpl_match_completed}}
-                    </h3>
+                    </h2>
                     <p class="text-xs text-on-surface-variant font-mono">
                         {{t.tpl_review_all_22_starters}}
                     </p>
