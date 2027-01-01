@@ -118,21 +118,11 @@ bootstrapFootyRuntime(
             `#${fb},[data-action="open-feedback"],#${lbId},[data-action="${a1}"],[data-action="${a2}"]`
           );
         if (!el) return;
-        const { id, dataset: ds } = el,
-          ga = (k) => el.getAttribute?.(k),
-          a = ga('data-action'),
-          tr = a === a2,
-          lb = id === lbId;
-        if (lb || a === a1 || tr) {
+        const { id } = el,
+          a = el.getAttribute?.('data-action');
+        if (id === lbId || a === a1 || a === a2) {
           e.preventDefault?.();
-          const view = tr ? 'trophies' : ds?.view;
-          return _openLobbyStats(el, {
-            ...(view && { view }),
-            entrySource:
-              ds?.entrySource ||
-              ga('data-entry-source') ||
-              (tr ? 'trophy_shelf_trigger' : `lobby_stats_${lb ? 'btn' : 'trigger'}`),
-          });
+          return _open(loadStats, (m) => m.openLobbyStatsTrigger(el));
         }
         if (id !== fb) e.preventDefault?.();
         _open(loadFeedback, (m) => m.openFeedback(el));

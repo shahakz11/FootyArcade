@@ -3695,3 +3695,10 @@ export async function initOpenChallenge() {
   }
   return existing || null;
 }
+
+export async function bootChallenges(mod) {
+  await initChallenge();
+  await initOpenChallenge();
+  runtimeState.refreshModalChallengeCards?.(mod);
+  return mod;
+}

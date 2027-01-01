@@ -44,6 +44,7 @@ const FOOTY_UI_JS_MODULES = [
   'pwa-prompt-buffer.js',
   'pwa.js',
   'onboarding.js',
+  'locale-prompt.js',
   'daily-progress.js',
   'daily-progress-ui.js',
   'share-transport.js',
@@ -92,6 +93,7 @@ const FOOTY_SHELL_JS_MODULES = [
   'feedback.js',
   'pwa-prompt-buffer.js',
   'pwa.js',
+  'locale-prompt.js',
   'daily-progress.js',
   'daily-progress-ui.js',
   'share-transport.js',
@@ -2348,6 +2350,7 @@ const SHELL_MODAL_ONLY_MODULES = new Set([
   'lazy-utils.js',
   'daily-scorecard-share.js',
   'share-transport.js',
+  'locale-prompt.js',
 ]);
 
 const GAMEPLAY_ONLY_KEYS = new Set([

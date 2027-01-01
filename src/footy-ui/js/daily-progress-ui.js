@@ -183,4 +183,9 @@ export function initGameSuggestions(opts = {}) {
   );
 }
 
+export function bootDailyProgressUi() {
+  initGameSuggestions();
+  initDailyRolloverBanner();
+}
+
 runtimeState._initRolloverBanner = initDailyRolloverBanner;
