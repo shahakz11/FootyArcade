@@ -198,8 +198,8 @@ class TestLinemUpFrontend(unittest.TestCase):
         """Verify linem_up engine passes matchedPlayer to FootyUI.isPlayerMatch without substring/word includes and all pages load it."""
         en_files = sorted(glob.glob(os.path.join(BASE_DIR, "games", "linem_up*.html")))
         es_files = sorted(glob.glob(os.path.join(BASE_DIR, "es", "games", "linem_up*.html")))
-        self.assertEqual(len(en_files), 8, f"Expected 8 EN linem_up pages, found {len(en_files)}")
-        self.assertEqual(len(es_files), 8, f"Expected 8 ES linem_up pages, found {len(es_files)}")
+        self.assertEqual(len(en_files), 1, f"Expected 1 EN linem_up page, found {len(en_files)}")
+        self.assertEqual(len(es_files), 1, f"Expected 1 ES linem_up page, found {len(es_files)}")
 
         with open(os.path.join(BASE_DIR, "src", "engines", "linem_up.js"), encoding="utf-8") as f:
             engine = f.read()
@@ -318,7 +318,7 @@ console.log('PASS');
                 f"src/engines/linem_up.js must not reintroduce pass-through wrapper {fn_name} (found {len(matches)})",
             )
         all_paths = [TEMPLATE_PATH, *ALL_COMPILED_LINEM_UP_PATHS]
-        self.assertEqual(len(ALL_COMPILED_LINEM_UP_PATHS), 16)
+        self.assertEqual(len(ALL_COMPILED_LINEM_UP_PATHS), 3)
         for path in all_paths:
             self.assertTrue(os.path.exists(path), f"Missing Lin'em Up file: {path}")
             with open(path, encoding="utf-8") as f:

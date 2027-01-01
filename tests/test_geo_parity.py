@@ -3518,7 +3518,7 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
                 f"{rel} still contains bare overflow-x-auto Quick Facts wrapper",
             )
 
-        # 3. All 288 generated EN/ES/PT canonical and 7-day archive game pages
+        # 3. All 42 generated EN/ES/PT canonical daily game shells
         game_page_count = 0
         for rel_dir in ("games", os.path.join("es", "games"), os.path.join("pt", "games")):
             abs_dir = os.path.join(ROOT_DIR, rel_dir)
@@ -3529,8 +3529,8 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
             )
             self.assertEqual(
                 len(html_files),
-                112,
-                f"Expected 112 game pages in {rel_dir}, found {len(html_files)}",
+                14,
+                f"Expected 14 daily game shells in {rel_dir}, found {len(html_files)}",
             )
             for page_path in html_files:
                 html = open(page_path, encoding="utf-8").read()
@@ -3546,8 +3546,8 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
                 game_page_count += 1
         self.assertEqual(
             game_page_count,
-            336,
-            f"Expected 336 EN/ES/PT canonical and archive game pages, checked {game_page_count}",
+            42,
+            f"Expected 42 EN/ES/PT daily game shells, checked {game_page_count}",
         )
 
     def test_homepage_scroll_regions_and_static_ci_guardrail(self):

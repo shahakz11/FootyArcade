@@ -48,15 +48,11 @@ class TestPassportFcFrontend(unittest.TestCase):
         )
 
     def test_all_compiled_en_and_es_pages_match_template_logic(self):
-        """Verify all 16 compiled EN and ES Passport FC pages load the versioned external engine."""
+        """Verify compiled EN and ES Passport FC daily shells load the versioned external engine."""
         en_files = sorted(glob.glob(os.path.join(PROJECT_ROOT, "games", "passport_fc*.html")))
         es_files = sorted(glob.glob(os.path.join(PROJECT_ROOT, "es", "games", "passport_fc*.html")))
-        self.assertEqual(
-            len(en_files), 8, f"Expected 8 EN passport_fc pages, found {len(en_files)}"
-        )
-        self.assertEqual(
-            len(es_files), 8, f"Expected 8 ES passport_fc pages, found {len(es_files)}"
-        )
+        self.assertEqual(len(en_files), 1, f"Expected 1 EN passport_fc page, found {len(en_files)}")
+        self.assertEqual(len(es_files), 1, f"Expected 1 ES passport_fc page, found {len(es_files)}")
 
         for path in en_files + es_files:
             with open(path, encoding="utf-8") as f:
@@ -166,15 +162,11 @@ console.log('PASS');
         self.assertIn("PASS", proc.stdout)
 
     def test_all_compiled_pages_wire_back_in_time_and_modal_i18n(self):
-        """Verify all 16 compiled EN and ES Passport FC pages wire backInTimeLinks and FootyI18n.t() modal keys."""
+        """Verify compiled EN and ES Passport FC daily shells wire backInTimeLinks and FootyI18n.t() modal keys."""
         en_files = sorted(glob.glob(os.path.join(PROJECT_ROOT, "games", "passport_fc*.html")))
         es_files = sorted(glob.glob(os.path.join(PROJECT_ROOT, "es", "games", "passport_fc*.html")))
-        self.assertEqual(
-            len(en_files), 8, f"Expected 8 EN passport_fc pages, found {len(en_files)}"
-        )
-        self.assertEqual(
-            len(es_files), 8, f"Expected 8 ES passport_fc pages, found {len(es_files)}"
-        )
+        self.assertEqual(len(en_files), 1, f"Expected 1 EN passport_fc page, found {len(en_files)}")
+        self.assertEqual(len(es_files), 1, f"Expected 1 ES passport_fc page, found {len(es_files)}")
 
         required_snippets = [
             "FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum)",
@@ -450,15 +442,11 @@ console.log('PASS');
         self.assertIn("PASS", proc.stdout)
 
     def test_all_compiled_pages_restore_modal_and_lives_on_reload(self):
-        """Verify template and all 16 compiled EN/ES pages guard onDead, save lives, and restore lives + modal on reload."""
+        """Verify template and compiled EN/ES daily shells guard onDead, save lives, and restore lives + modal on reload."""
         en_files = sorted(glob.glob(os.path.join(PROJECT_ROOT, "games", "passport_fc*.html")))
         es_files = sorted(glob.glob(os.path.join(PROJECT_ROOT, "es", "games", "passport_fc*.html")))
-        self.assertEqual(
-            len(en_files), 8, f"Expected 8 EN passport_fc pages, found {len(en_files)}"
-        )
-        self.assertEqual(
-            len(es_files), 8, f"Expected 8 ES passport_fc pages, found {len(es_files)}"
-        )
+        self.assertEqual(len(en_files), 1, f"Expected 1 EN passport_fc page, found {len(en_files)}")
+        self.assertEqual(len(es_files), 1, f"Expected 1 ES passport_fc page, found {len(es_files)}")
 
         required_snippets = [
             "if (!gameOver) endGame(false, 'out_of_lives');",

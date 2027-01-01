@@ -2109,8 +2109,8 @@ class TestSpanishLocalization(unittest.TestCase):
 
         self.assertGreaterEqual(
             td_pages_checked,
-            8,
-            "Expected to verify transfer_destination.html and all 7 archive pages",
+            1,
+            "Expected to verify es/games/transfer_destination.html daily shell",
         )
 
     def test_all_nine_player_search_modes_use_localized_spanish_badges(self):

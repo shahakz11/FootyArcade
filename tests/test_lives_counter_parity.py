@@ -275,11 +275,8 @@ class TestLivesCounterParity(unittest.TestCase):
 
                 expected_rels = [
                     "games/more_or_less.html",
-                    "games/more_or_less_d1.html",
-                    "games/more_or_less_d2.html",
                     "es/games/more_or_less.html",
-                    "es/games/more_or_less_d1.html",
-                    "es/games/more_or_less_d2.html",
+                    "pt/games/more_or_less.html",
                 ]
                 explicit_rels = [
                     p.relative_to(tmp_path).as_posix()
@@ -290,10 +287,10 @@ class TestLivesCounterParity(unittest.TestCase):
                 ]
                 self.assertEqual(explicit_rels, expected_rels)
                 self.assertEqual(implicit_rels, expected_rels)
-                self.assertNotIn("games/more_or_less_d3.html", explicit_rels)
-                self.assertNotIn("es/games/more_or_less_d3.html", explicit_rels)
+                self.assertNotIn("games/more_or_less_d1.html", explicit_rels)
+                self.assertNotIn("es/games/more_or_less_d1.html", explicit_rels)
 
-                # Edge cases: future launchDate clamps to 0 archive days; malformed keeps maxBackDays
+                # Edge cases: future launchDate and malformed launchDate still resolve to localized daily shells
                 future_game = {
                     "id": "future_mode",
                     "launchDate": "2026-12-25",
@@ -304,7 +301,11 @@ class TestLivesCounterParity(unittest.TestCase):
                         p.relative_to(tmp_path).as_posix()
                         for p in compiled_page_paths(future_game, build_date=build_date)
                     ],
-                    ["games/future_mode.html", "es/games/future_mode.html"],
+                    [
+                        "games/future_mode.html",
+                        "es/games/future_mode.html",
+                        "pt/games/future_mode.html",
+                    ],
                 )
                 malformed_game = {
                     "id": "bad_date_mode",
@@ -318,11 +319,8 @@ class TestLivesCounterParity(unittest.TestCase):
                     ],
                     [
                         "games/bad_date_mode.html",
-                        "games/bad_date_mode_d1.html",
-                        "games/bad_date_mode_d2.html",
                         "es/games/bad_date_mode.html",
-                        "es/games/bad_date_mode_d1.html",
-                        "es/games/bad_date_mode_d2.html",
+                        "pt/games/bad_date_mode.html",
                     ],
                 )
 
@@ -345,13 +343,8 @@ class TestLivesCounterParity(unittest.TestCase):
                     fallback_rels,
                     [
                         "games/more_or_less.html",
-                        "games/more_or_less_d1.html",
-                        "games/more_or_less_d2.html",
-                        "games/more_or_less_d3.html",
                         "es/games/more_or_less.html",
-                        "es/games/more_or_less_d1.html",
-                        "es/games/more_or_less_d2.html",
-                        "es/games/more_or_less_d3.html",
+                        "pt/games/more_or_less.html",
                     ],
                 )
 

@@ -2989,8 +2989,10 @@ vm.createContext(sandbox);
                         self.assertIn('aria-disabled="true"', front_tag.group(0))
                     checked_pages += 1
 
-        self.assertGreaterEqual(
-            checked_pages, 150, f"Expected >=150 compiled pages checked, got {checked_pages}"
+        self.assertEqual(
+            checked_pages,
+            len(anchor_games) * 2,
+            f"Expected {len(anchor_games) * 2} compiled EN/ES daily shells checked, got {checked_pages}",
         )
 
     def test_runtime_cache_manifest_guardrail(self):

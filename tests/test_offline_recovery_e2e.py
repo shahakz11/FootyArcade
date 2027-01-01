@@ -14,7 +14,7 @@ import re
 import threading
 import unittest
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SW_PATH = os.path.join(REPO_ROOT, "sw.js")
@@ -40,6 +40,11 @@ def _parse_sw_config() -> tuple[str, list[str]]:
     return cache_match.group(1), precache_entries
 
 
+_ARCHIVE_REWRITE_RE = re.compile(
+    r"^/((?:es|pt)/)?games/([a-z0-9_-]+)_(?:d|p)\d+\.html$", re.IGNORECASE
+)
+
+
 class _RecordingQuietHandler(SimpleHTTPRequestHandler):
     """Quiet static file handler that records HTTP response status codes."""
 
@@ -47,6 +52,17 @@ class _RecordingQuietHandler(SimpleHTTPRequestHandler):
         self._recorded_responses = recorded_responses
         self._record_lock = lock
         super().__init__(*args, **kwargs)
+
+    def translate_path(self, path: str) -> str:
+        req_path = urlsplit(path).path
+        m_arch = _ARCHIVE_REWRITE_RE.match(req_path)
+        if m_arch:
+            disk_path = os.path.join(self.directory, req_path.lstrip("/"))
+            if not os.path.isfile(disk_path):
+                prefix = m_arch.group(1) or ""
+                gid = m_arch.group(2)
+                return super().translate_path(f"/{prefix}games/{gid}.html")
+        return super().translate_path(path)
 
     def send_response(self, code, message=None):
         if self._recorded_responses is not None and self._record_lock is not None:
