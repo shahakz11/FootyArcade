@@ -40,7 +40,7 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
-from scripts.audio_manager import (  # noqa: E402
+from scripts.audio_manager import (
     AUDIO_DIR,
     MIN_HEALTHY_AUDIO_POOL,
     MIN_TRACK_DURATION_SEC,
@@ -49,7 +49,7 @@ from scripts.audio_manager import (  # noqa: E402
     _is_sfx_filename,
     get_audio_pool_health,
 )
-from scripts.media_ingest_utils import (  # noqa: E402
+from scripts.media_ingest_utils import (
     WIKIMEDIA_COMMONS_API_URL,
     download_http_stream,
     fetch_json,
@@ -57,7 +57,7 @@ from scripts.media_ingest_utils import (  # noqa: E402
     redact_common_secrets,
     search_wikimedia_commons_items,
 )
-from scripts.render_helpers import get_ffmpeg_exe  # noqa: E402
+from scripts.render_helpers import get_ffmpeg_exe
 
 DEFAULT_AUDIO_MANIFEST_PATH = os.path.join(BASE_DIR, "private", "audio_manifest.json")
 MAX_TRACK_SIZE_BYTES = 2 * 1024 * 1024  # 2 MB cap per compressed track

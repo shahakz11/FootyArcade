@@ -402,15 +402,20 @@ async function runTests() {
         !top10Code.includes('wrongGuesses?.restore?.([])'),
       'footy-top10-engine.js resetBoardState must call wrongGuesses.clear() instead of restore([])'
     );
+    const pnpSrc = fs.readFileSync(path.join(ROOT, 'src', 'footy-pass-and-play.js'), 'utf8');
     assert.ok(
-      thisAndThatCode.includes('wrongGuessesCtrl.clear()') &&
-        !thisAndThatCode.includes('wrongGuessesCtrl.reset'),
-      'this_and_that.js resetBoardForMatch must call wrongGuessesCtrl.clear()'
+      pnpSrc.includes('function createEngineAdapter(') && pnpSrc.includes('wg.clear()'),
+      'src/footy-pass-and-play.js createEngineAdapter must call wrongGuesses.clear()'
     );
     assert.ok(
-      anyoneButCode.includes('wrongGuessesCtrl.clear()') &&
+      thisAndThatCode.includes('wrongGuesses: () => wrongGuessesCtrl') &&
+        !thisAndThatCode.includes('wrongGuessesCtrl.reset'),
+      'this_and_that.js createEngineAdapter config must pass wrongGuessesCtrl'
+    );
+    assert.ok(
+      anyoneButCode.includes('wrongGuesses: () => wrongGuessesCtrl') &&
         !anyoneButCode.includes('wrongGuessesCtrl.reset'),
-      'anyone_but.js resetBoardForMatch must call wrongGuessesCtrl.clear()'
+      'anyone_but.js createEngineAdapter config must pass wrongGuessesCtrl'
     );
     for (const [name, src, requireGameOver] of [
       ['games/footy-top10-engine.js', top10Code, true],
