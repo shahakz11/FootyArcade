@@ -4996,6 +4996,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         "play/pass-and-play/": "pt/jogar/passa-e-joga/",
         "play/online-challenge/": "pt/jogar/desafio-online/",
         "play/practice/": "pt/jogar/pratica/",
+        "play/create/": "pt/jogar/criar/",
         "nations/": "pt/selecoes/",
         "nations/brazil/": "pt/selecoes/brasil/",
         "nations/portugal/": "pt/selecoes/portugal/",
