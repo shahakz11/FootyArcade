@@ -2914,7 +2914,7 @@ const OFFLINE_ESSENTIAL_CHUNK_PREFIXES = [
   'var',
 ];
 
-const PRECACHE_BOOT_CHUNK_PREFIXES = ['delegated-analytics', 'header-overflow'];
+const PRECACHE_BOOT_CHUNK_PREFIXES = ['delegated-analytics', 'focus-handoff', 'header-overflow'];
 
 function isOfflineEssentialChunkName(chunkName) {
   return OFFLINE_ESSENTIAL_CHUNK_PREFIXES.some((prefix) => chunkName.startsWith(`${prefix}-`));

@@ -858,7 +858,7 @@ async function verifyFootyUiApiParity() {
       !repoPrecacheEntries.some((entry) => entry.includes('footy-pass-and-play.min.js')),
       'sw.js PRECACHE_ASSETS must exclude footy-pass-and-play.min.js'
     );
-    for (const bootPrefix of ['delegated-analytics-', 'header-overflow-']) {
+    for (const bootPrefix of ['delegated-analytics-', 'focus-handoff-', 'header-overflow-']) {
       assert.ok(
         repoPrecacheEntries.some((entry) => entry.includes(`/games/chunks/${bootPrefix}`)),
         `sw.js PRECACHE_ASSETS must include boot chunk ${bootPrefix}*.js`
