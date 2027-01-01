@@ -570,8 +570,8 @@ def compute_canonical_sitemap_counts(games, root_dir=None, build_date=None):
     guide_trivia_answers_urls = len(LLMS_FULL_GUIDES) * 2
     latam_hub_en_es_urls = 4  # Brasileirao & Copa Libertadores EN + ES
     # PT-BR home (1) + live daily games + 8 League Mode hubs + 2 LatAm hubs + 7 Lusophone entity hubs
-    # + /pt/ligas/, /pt/clubes/, /pt/selecoes/ (3) + 3 /pt/jogar/ hubs + 6 /pt/guias/ pages + 1 /pt/respostas/ hub + 95 flagship league-mode pages
-    pt_pilot_urls = 18 + len(live_games) + 3 + 3 + 6 + 1 + len(CURATED_LEAGUE_MODE_ROUTES)
+    # + /pt/ligas/, /pt/clubes/, /pt/selecoes/ (3) + 4 /pt/jogar/ hubs + 6 /pt/guias/ pages + 1 /pt/respostas/ hub + 95 flagship league-mode pages
+    pt_pilot_urls = 18 + len(live_games) + 3 + 4 + 6 + 1 + len(CURATED_LEAGUE_MODE_ROUTES)
     core_urls = (
         home_urls
         + live_game_urls
@@ -1398,6 +1398,12 @@ LLMS_FULL_PLAY_MODIFIER_HUBS = [
         "/es/jugar/practica/",
         "Unlimited practice launcher across 7 competitions and 83 Transfermarkt-verified league-mode packs.",
     ),
+    (
+        "Custom Puzzle Studio (Stateless #cp= Builder) / Estudio de Retos Personalizados",
+        "/play/create/",
+        "/es/jugar/crear/",
+        "Zero-sign-up custom football trivia builder for Club Connect, Played With, and Transfer Destination with verified catalog validation and stateless #cp= share links.",
+    ),
 ]
 
 LLMS_FULL_ENTITY_HUBS = [
@@ -1999,7 +2005,7 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
             f"- **Índice de Ligas PT-BR:** {SITE_URL}/pt/ligas/",
             f"- **Hubs LatAm (EN / ES / PT-BR):** {SITE_URL}/leagues/brasileirao/ | {SITE_URL}/es/ligas/brasileirao/ | {SITE_URL}/pt/ligas/brasileirao/ | {SITE_URL}/leagues/copa-libertadores/ | {SITE_URL}/es/ligas/copa-libertadores/ | {SITE_URL}/pt/ligas/copa-libertadores/",
             f"- **Hubs de Ligas & Torneios (PT-BR):** {SITE_URL}/pt/ligas/premier-league/ | {SITE_URL}/pt/ligas/la-liga/ | {SITE_URL}/pt/ligas/bundesliga/ | {SITE_URL}/pt/ligas/serie-a/ | {SITE_URL}/pt/ligas/ligue-1/ | {SITE_URL}/pt/ligas/champions-league/ | {SITE_URL}/pt/ligas/europa-league/ | {SITE_URL}/pt/ligas/copa-do-mundo/",
-            f"- **Modos de Jogo PT-BR (Passa e Joga, Desafio Online, Prática):** {SITE_URL}/pt/jogar/passa-e-joga/ | {SITE_URL}/pt/jogar/desafio-online/ | {SITE_URL}/pt/jogar/pratica/",
+            f"- **Modos de Jogo PT-BR (Passa e Joga, Desafio Online, Prática, Criar Desafio):** {SITE_URL}/pt/jogar/passa-e-joga/ | {SITE_URL}/pt/jogar/desafio-online/ | {SITE_URL}/pt/jogar/pratica/ | {SITE_URL}/pt/jogar/criar/",
             f"- **Guias PT-BR:** {SITE_URL}/pt/guias/ | {SITE_URL}/pt/guias/jogos-wordle-futebol/ | {SITE_URL}/pt/guias/como-jogar/ | {SITE_URL}/pt/guias/verificacao-dados-transferencias/ | {SITE_URL}/pt/guias/alternativas-trivia-futebol-diaria/ | {SITE_URL}/pt/guias/trivia-futebol-2-jogadores/",
             f"- **Respostas de Ontem & Arquivo PT-BR:** {SITE_URL}/pt/respostas/",
             f"- **Seleções & Clubes Lusófonos (PT-BR):** {SITE_URL}/pt/clubes/ | {SITE_URL}/pt/selecoes/ | {SITE_URL}/pt/selecoes/brasil/ | {SITE_URL}/pt/selecoes/portugal/ | {SITE_URL}/pt/clubes/flamengo/ | {SITE_URL}/pt/clubes/palmeiras/ | {SITE_URL}/pt/clubes/benfica/ | {SITE_URL}/pt/clubes/porto/ | {SITE_URL}/pt/clubes/sporting-cp/",
@@ -3921,6 +3927,7 @@ def _render_hub_and_guide_footer_lines(lang="en"):
                 ("/pt/jogar/passa-e-joga/", "Passa e Joga"),
                 ("/pt/jogar/desafio-online/", "Desafio Online"),
                 ("/pt/jogar/pratica/", "Prática"),
+                ("/pt/jogar/criar/", "Criar Desafio"),
                 ("/pt/respostas/", "Respostas de Ontem"),
             ],
             [

@@ -5,7 +5,7 @@
 - **Canonical Site:** https://playmaker.best/ (English) | https://playmaker.best/es/ (Spanish)
 - **Summary Index:** https://playmaker.best/llms.txt
 - **Full Knowledge Base:** https://playmaker.best/llms-full.txt
-- **Sitemap:** https://playmaker.best/sitemap.xml (index: https://playmaker.best/sitemap-core.xml + https://playmaker.best/sitemap-archive.xml — 884 canonical EN/ES URLs: 614 core pages + 270 rolling dated answer archives; zero playable archive URL leaks)
+- **Sitemap:** https://playmaker.best/sitemap.xml (index: https://playmaker.best/sitemap-core.xml + https://playmaker.best/sitemap-archive.xml — 887 canonical EN/ES URLs: 617 core pages + 270 rolling dated answer archives; zero playable archive URL leaks)
 - **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).
 - **Global Daily & Weekly Leaderboard:** Zero-sign-up arcade leaderboard combining 14-mode normalized scoring (up to 1,400 points per day across all 14 daily games) with Daily and Weekly standings views.
 - **Daily Community Benchmarks:** Real-time daily puzzle benchmarks in the post-game stats modal showing today's community win rate, average score, and each player's Top X% percentile rank.
@@ -245,11 +245,12 @@
 - **UEFA Champions League Winners Hub / Ganadores de la Champions League:** https://playmaker.best/awards/champions-league-winners/ | https://playmaker.best/es/premios/ganadores-champions-league/ — Verified UEFA Champions League winners hub backed by 521 resolved champions in Playmaker's honours registry with inline player-naming micro-trivia and nation filters.
 - **FIFA World Cup Winners Hub / Campeones del Mundial:** https://playmaker.best/awards/world-cup-winners/ | https://playmaker.best/es/premios/ganadores-mundial/ — Verified FIFA World Cup winners hub backed by 206 resolved champions in Playmaker's honours registry with inline player-naming micro-trivia and nation filters.
 
-## Playable Modifier Hubs (3 Bilingual Pairs)
+## Playable Modifier Hubs (4 Bilingual Pairs)
 
 - **Pass & Play (2-Player Local Mode) / Pasa y Juega:** https://playmaker.best/play/pass-and-play/ | https://playmaker.best/es/jugar/pasa-y-juega/ — Instant zero-sign-up 2-player local football trivia launcher across 13 turn-based modes on one device.
 - **Online Challenge (Seeded 1v1 Links) / Reto Online:** https://playmaker.best/play/online-challenge/ | https://playmaker.best/es/jugar/reto-online/ — Async online football trivia challenge launcher across all 14 daily modes with identical puzzle seeds.
 - **Unlimited Practice (83 League Packs) / Práctica Ilimitada:** https://playmaker.best/play/practice/ | https://playmaker.best/es/jugar/practica/ — Unlimited practice launcher across 7 competitions and 83 Transfermarkt-verified league-mode packs.
+- **Custom Puzzle Studio (Stateless #cp= Builder) / Estudio de Retos Personalizados:** https://playmaker.best/play/create/ | https://playmaker.best/es/jugar/crear/ — Zero-sign-up custom football trivia builder for Club Connect, Played With, and Transfer Destination with verified catalog validation and stateless #cp= share links.
 
 ## Dated Answer Archives (90 Trilingual Triplets)
 
@@ -908,7 +909,7 @@
 - **Índice de Ligas PT-BR:** https://playmaker.best/pt/ligas/
 - **Hubs LatAm (EN / ES / PT-BR):** https://playmaker.best/leagues/brasileirao/ | https://playmaker.best/es/ligas/brasileirao/ | https://playmaker.best/pt/ligas/brasileirao/ | https://playmaker.best/leagues/copa-libertadores/ | https://playmaker.best/es/ligas/copa-libertadores/ | https://playmaker.best/pt/ligas/copa-libertadores/
 - **Hubs de Ligas & Torneios (PT-BR):** https://playmaker.best/pt/ligas/premier-league/ | https://playmaker.best/pt/ligas/la-liga/ | https://playmaker.best/pt/ligas/bundesliga/ | https://playmaker.best/pt/ligas/serie-a/ | https://playmaker.best/pt/ligas/ligue-1/ | https://playmaker.best/pt/ligas/champions-league/ | https://playmaker.best/pt/ligas/europa-league/ | https://playmaker.best/pt/ligas/copa-do-mundo/
-- **Modos de Jogo PT-BR (Passa e Joga, Desafio Online, Prática):** https://playmaker.best/pt/jogar/passa-e-joga/ | https://playmaker.best/pt/jogar/desafio-online/ | https://playmaker.best/pt/jogar/pratica/
+- **Modos de Jogo PT-BR (Passa e Joga, Desafio Online, Prática, Criar Desafio):** https://playmaker.best/pt/jogar/passa-e-joga/ | https://playmaker.best/pt/jogar/desafio-online/ | https://playmaker.best/pt/jogar/pratica/ | https://playmaker.best/pt/jogar/criar/
 - **Guias PT-BR:** https://playmaker.best/pt/guias/ | https://playmaker.best/pt/guias/jogos-wordle-futebol/ | https://playmaker.best/pt/guias/como-jogar/ | https://playmaker.best/pt/guias/verificacao-dados-transferencias/ | https://playmaker.best/pt/guias/alternativas-trivia-futebol-diaria/ | https://playmaker.best/pt/guias/trivia-futebol-2-jogadores/
 - **Respostas de Ontem & Arquivo PT-BR:** https://playmaker.best/pt/respostas/
 - **Seleções & Clubes Lusófonos (PT-BR):** https://playmaker.best/pt/clubes/ | https://playmaker.best/pt/selecoes/ | https://playmaker.best/pt/selecoes/brasil/ | https://playmaker.best/pt/selecoes/portugal/ | https://playmaker.best/pt/clubes/flamengo/ | https://playmaker.best/pt/clubes/palmeiras/ | https://playmaker.best/pt/clubes/benfica/ | https://playmaker.best/pt/clubes/porto/ | https://playmaker.best/pt/clubes/sporting-cp/

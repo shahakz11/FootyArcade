@@ -437,6 +437,10 @@
       "sha256": "62facb24ea39a24ef043fa17d67ced0b56a7ab3d8900e8a5e8bd40aa229a07d6",
       "lastmod": "2027-01-01"
     },
+    "es/jugar/crear/index.html": {
+      "sha256": "7f169cadafeba5dc52c7c0c163c8c0fdfec4e455a8de7ae7e753b044ec412a33",
+      "lastmod": "2027-01-01"
+    },
     "es/jugar/pasa-y-juega/index.html": {
       "sha256": "f2bae1567a53718688f2bfadaafeab4dc0d3467a083dab268a347074964c69f0",
       "lastmod": "2027-01-01"
@@ -1661,6 +1665,10 @@
       "sha256": "cc98c60b74a560ccd1bec48ab3b06b015114c58de25634313b4e7d1b7d418873",
       "lastmod": "2027-01-01"
     },
+    "play/create/index.html": {
+      "sha256": "ba45a62ffb2a23de9accb53e3ce953786273325e22e7d95c0c5add529819d1ac",
+      "lastmod": "2027-01-01"
+    },
     "play/online-challenge/index.html": {
       "sha256": "35fc3fcc608ae454cad60c8843c1a345efceace394666e95a19f301e2af2995b",
       "lastmod": "2027-01-01"
@@ -1733,12 +1741,16 @@
       "sha256": "86003562fbeecb9a3b9e7b72cd24e82589f209f7bf751e46247dd0274b6c7cd3",
       "lastmod": "2027-01-01"
     },
+    "pt/jogar/criar/index.html": {
+      "sha256": "6d948a113a1298e6e8a0a77f80edba2b6e7c8cab27628f285a896207a04e1644",
+      "lastmod": "2027-01-01"
+    },
     "pt/jogar/desafio-online/index.html": {
-      "sha256": "d95d97ada88d40710abf8ba51a3055ad774a3ef930cebef7a39df76b80e0459a",
+      "sha256": "b44deb875d1234fa0242b14736f3356503106f94c68e2086b9e0d32030064a0b",
       "lastmod": "2027-01-01"
     },
     "pt/jogar/passa-e-joga/index.html": {
-      "sha256": "08389e4708f06612fe40da9db4e25d44f133eae6b19cf7fbb8c31d4baac14038",
+      "sha256": "1ae73131edce4ba34ec84038b58c3b917a7f748a817fd2d425657edcbca81a21",
       "lastmod": "2027-01-01"
     },
     "pt/jogar/pratica/index.html": {
