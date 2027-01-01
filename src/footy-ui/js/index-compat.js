@@ -15,9 +15,9 @@ import {
   isClubMatch,
   isNationalityMatch,
   isPlayerMatch,
-  resolveBoardAwarePlayer,
   dedupePlayers,
 } from './normalization.js';
+import { resolveBoardAwarePlayer } from './board-player.js';
 import { FootyCatalog } from './catalog.js';
 import { FootyStorage } from './storage.js';
 import { FootyDailyProgress } from './daily-progress.js';
@@ -48,6 +48,7 @@ import {
   buildEmojiGrid,
 } from './lives.js';
 import { getActiveGameMetadata, isPassAndPlayActive, trackEvent } from './analytics.js';
+import { showLocalePrompt } from './locale-prompt.js';
 import { mixpanelBridge } from './mixpanel.js';
 import { trackOutreachReferralLanding } from './outreach-referral.js';
 import {
@@ -223,6 +224,7 @@ function initFootyUIRuntime(global) {
 
   runtimeState._gas = { fetchGasJson, pruneOverrideCache, syncPuzzleOverridesImpl };
   runtimeState._mp = mixpanelBridge;
+  runtimeState._lp = showLocalePrompt;
 
   bootstrapFootyRuntime(
     global,

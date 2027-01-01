@@ -2,6 +2,7 @@
 import {
   $id,
   FEEDBACK_WEBHOOK_URL,
+  detectPreferredLocale,
   getDisplayMode,
   getLocale,
   getLocalePrefix,
@@ -336,14 +337,7 @@ export function getActiveGameMetadata() {
 export const getActiveLocale = (params = {}) =>
   (isAStr(params?.locale) && trimLow(params.locale)) || getLocale();
 
-const GAME_START_TRIGGER_EVENTS = new Set([
-  'guess',
-  'hint',
-  'skip',
-  'give_up',
-  'extra_life',
-  'game_end',
-]);
+const GAME_START_TRIGGER_EVENTS = new Set(csv('guess,hint,skip,give_up,extra_life,game_end'));
 
 export const isPassAndPlayActive = () =>
   safeTry(() => !!W()?.FootyPassAndPlay?.isActive?.(), false);
@@ -950,13 +944,12 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     timestamp: ts,
   };
 
-  const EXTRA_EVENT_KEYS =
-    'consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,rec_reason,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,join_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,ios_browser,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
-      ','
-    );
+  const EXTRA_EVENT_KEYS = csv(
+    'slot_picks,consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,rec_reason,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,join_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,ios_browser,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'
+  );
   if (shareChannel) payload.shareChannel = shareChannel;
   if (shareSurface) payload.share_surface = shareSurface;
-  copyDef(payload, ['slot_picks', ...EXTRA_EVENT_KEYS]);
+  copyDef(payload, EXTRA_EVENT_KEYS);
   const fbLeague = params.leagueId || meta.league_id;
   if (payload.league_id === undefined && fbLeague) payload.league_id = fbLeague;
   if (payload.is_replay === undefined && (params.isReplay ?? meta.is_replay)) {
@@ -1029,18 +1022,27 @@ export function initLanguageSwitcher(containerId = 'lang-switcher') {
     de = D()?.documentElement;
   if (de && !de.dir) de.dir = i.getLocaleMeta?.()?.dir || 'ltr';
   const container = $id(containerId);
-  if (!container || container.hasAttribute?.('data-preserve')) return;
-  container.innerHTML = i.renderLanguageSwitcher
-    ? i
-        .renderLanguageSwitcher()
-        .replace(/^<div[^>]*>|<\/div>$/g, '')
-        .replace(/setLang\('(\w+)'\)"/g, '$& data-target-lang="$1"')
-    : getSupportedLocales()
-        .map((c) => `<a href="${i.getCounterpartUrl(c)}" data-target-lang="${c}">${c}</a>`)
-        .join('');
-  for (const link of container.querySelectorAll?.('a') || []) {
-    link?.addEventListener?.('click', (event) => runtimeState._handleLangSwitch?.(link, event));
+  if (container && !container.hasAttribute?.('data-preserve')) {
+    container.innerHTML = i.renderLanguageSwitcher
+      ? i
+          .renderLanguageSwitcher()
+          .replace(/^<div[^>]*>|<\/div>$/g, '')
+          .replace(/setLang\('(\w+)'\)"/g, '$& data-target-lang="$1"')
+      : getSupportedLocales()
+          .map((c) => `<a href="${i.getCounterpartUrl(c)}" data-target-lang="${c}">${c}</a>`)
+          .join('');
+    for (const link of container.querySelectorAll?.('a') || []) {
+      link?.addEventListener?.('click', (event) => runtimeState._handleLangSwitch?.(link, event));
+    }
   }
+  const p = detectPreferredLocale();
+  if (p)
+    runtimeState._lp
+      ? runtimeState._lp(p)
+      : import('./locale-prompt.js').then(
+          (m) => m.showLocalePrompt?.(p),
+          () => {}
+        );
 }
 
 export { bootstrapFootyRuntime } from './runtime-bootstrap.js';

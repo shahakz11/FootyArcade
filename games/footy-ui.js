@@ -202,6 +202,30 @@
     return isSupportedLocale(p) ? p : 'en';
   };
 
+  const detectPreferredLocale = (
+    nav = typeof navigator < 'u' && navigator,
+    activeLocale,
+    st = typeof localStorage < 'u' && localStorage
+  ) => {
+    try {
+      if (
+        !st?.getItem ||
+        ['playmaker_lang', 'footy_lang', 'playmaker_locale_prompt_dismissed'].some((k) =>
+          st.getItem(k)
+        )
+      )
+        return null;
+    } catch {
+      return null;
+    }
+    if (getLocale(activeLocale) !== 'en') return null;
+    for (const t of nav?.languages?.length ? nav.languages : [nav?.language]) {
+      const c = _nl(t);
+      if (isSupportedLocale(c)) return c === 'en' ? null : c;
+    }
+    return null;
+  };
+
   const resolveActiveLocale = getLocale;
 
   const getLocaleMeta = (l) => {
@@ -2785,73 +2809,6 @@
 
   const isPlayerMatch = (g, t) => _matchEntity(g, t, 1);
 
-  async function resolveBoardAwarePlayer({
-    rawGuess,
-    selected,
-    targets,
-    secondaryTargets,
-    pools,
-    fallback,
-  } = {}) {
-    if (selected) return selected;
-    const raw = typeof rawGuess === 'string' ? rawGuess.trim() : '';
-    const normRaw = raw && normalizeStr(raw);
-    const runFb = () => (typeof fallback === 'function' ? fallback() : null);
-    if (!normRaw) return runFb();
-
-    const cat = globalThis.FootyUI?.FootyCatalog?.getLoadedItems?.('players');
-    const poolList = [
-      ...(Array.isArray(pools) ? pools : pools ? [pools] : []),
-      ...(Array.isArray(cat) && cat.length ? [cat] : []),
-    ].filter(Boolean);
-
-    const findByPids = (pids, check) => {
-      for (const pool of poolList) {
-        if (pool instanceof Map) {
-          for (const pid of pids) {
-            const rec = pool.get(pid);
-            if (rec && (!check || check(rec))) return rec;
-          }
-        } else if (Array.isArray(pool)) {
-          for (const p of pool) {
-            const pid = p && _extractId(p, 'player_id');
-            if (pid !== null && pids.has(pid) && (!check || check(p))) return p;
-          }
-        }
-      }
-      return null;
-    };
-    const withName = (rec, fbName = '') =>
-      rec.Name ? rec : { ...rec, Name: _strOf(rec, 1) || fbName };
-
-    const matchList = (list) => {
-      if (!Array.isArray(list) || !list.length) return null;
-      const pids = new Set();
-      for (const t of list) {
-        if (!t) continue;
-        const pid = _extractId(t, 'player_id');
-        if (pid !== null) pids.add(pid);
-        const tName = _strOf(t, 1);
-        if ((tName && normalizeStr(tName) === normRaw) || isPlayerMatch(raw, t)) {
-          const hyd = pid !== null && findByPids(new Set([pid]));
-          if (hyd) return withName(hyd, tName);
-          if (typeof t === 'object') {
-            return {
-              ...t,
-              Name: tName,
-              ...(pid !== null && t.player_id == null ? { player_id: t.id ?? pid } : null),
-            };
-          }
-          return tName ? { Name: tName } : null;
-        }
-      }
-      const hit = pids.size && findByPids(pids, (rec) => isPlayerMatch(raw, rec));
-      return hit ? withName(hit) : null;
-    };
-
-    return matchList(targets) || matchList(secondaryTargets) || runFb();
-  }
-
   function dedupePlayers(rawPlayers) {
     if (!Array.isArray(rawPlayers)) return [];
     const map = new Map();
@@ -2882,6 +2839,83 @@
       );
     }
     return [...map.values()];
+  }
+
+  // ── Module: src/footy-ui/js/board-player.js ──
+  // Lazy-loaded async board-aware player resolver (used on typed guess submission)
+  async function resolveBoardAwarePlayer({
+    rawGuess,
+    selected,
+    targets,
+    secondaryTargets,
+    pools,
+    fallback,
+  } = {}) {
+    if (selected) return selected;
+    const _extractPid = (v) => {
+      if (!v || typeof v !== 'object') return null;
+      const raw = v.player_id ?? v.id;
+      return raw === null || raw === undefined || raw === '' ? null : String(raw);
+    };
+    const _bpStr = (v) =>
+      typeof v === 'object' ? v.Name || v.name || v.player_name || '' : String(v);
+    const ui = (typeof window < 'u' && window.FootyUI) || globalThis.FootyUI;
+    const raw = typeof rawGuess === 'string' ? rawGuess.trim() : '';
+    const normRaw = raw && ui.normalizeStr(raw);
+    const runFb = () => (typeof fallback === 'function' ? fallback() : null);
+    if (!normRaw) return runFb();
+
+    const cat = ui?.FootyCatalog?.getLoadedItems?.('players');
+    const poolList = [
+      ...(Array.isArray(pools) ? pools : pools ? [pools] : []),
+      ...(Array.isArray(cat) && cat.length ? [cat] : []),
+    ].filter(Boolean);
+
+    const findByPids = (pids, check) => {
+      for (const pool of poolList) {
+        if (pool instanceof Map) {
+          for (const pid of pids) {
+            const rec = pool.get(pid);
+            if (rec && (!check || check(rec))) return rec;
+          }
+        } else if (Array.isArray(pool)) {
+          for (const p of pool) {
+            const pid = p && _extractPid(p);
+            if (pid !== null && pids.has(pid) && (!check || check(p))) return p;
+          }
+        }
+      }
+      return null;
+    };
+    const withName = (rec, fbName = '') =>
+      rec.Name ? rec : { ...rec, Name: _bpStr(rec) || fbName };
+
+    const matchList = (list) => {
+      if (!Array.isArray(list) || !list.length) return null;
+      const pids = new Set();
+      for (const t of list) {
+        if (!t) continue;
+        const pid = _extractPid(t);
+        if (pid !== null) pids.add(pid);
+        const tName = _bpStr(t);
+        if ((tName && ui.normalizeStr(tName) === normRaw) || ui.isPlayerMatch(raw, t)) {
+          const hyd = pid !== null && findByPids(new Set([pid]));
+          if (hyd) return withName(hyd, tName);
+          if (typeof t === 'object') {
+            return {
+              ...t,
+              Name: tName,
+              ...(pid !== null && t.player_id == null ? { player_id: t.id ?? pid } : null),
+            };
+          }
+          return tName ? { Name: tName } : null;
+        }
+      }
+      const hit = pids.size && findByPids(pids, (rec) => ui.isPlayerMatch(raw, rec));
+      return hit ? withName(hit) : null;
+    };
+
+    return matchList(targets) || matchList(secondaryTargets) || runFb();
   }
 
   // ── Module: src/footy-ui/js/registry.js ──
@@ -9860,14 +9894,7 @@
   const getActiveLocale = (params = {}) =>
     (isAStr(params?.locale) && trimLow(params.locale)) || getLocale();
 
-  const GAME_START_TRIGGER_EVENTS = new Set([
-    'guess',
-    'hint',
-    'skip',
-    'give_up',
-    'extra_life',
-    'game_end',
-  ]);
+  const GAME_START_TRIGGER_EVENTS = new Set(csv('guess,hint,skip,give_up,extra_life,game_end'));
 
   const isPassAndPlayActive = () => safeTry(() => !!W()?.FootyPassAndPlay?.isActive?.(), false);
   const NAVIGATION_EVENTS = new Set(
@@ -10481,13 +10508,12 @@
       timestamp: ts,
     };
 
-    const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,rec_reason,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,join_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,ios_browser,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
-        ','
-      );
+    const EXTRA_EVENT_KEYS = csv(
+      'slot_picks,consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,rec_reason,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,join_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,ios_browser,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'
+    );
     if (shareChannel) payload.shareChannel = shareChannel;
     if (shareSurface) payload.share_surface = shareSurface;
-    copyDef(payload, ['slot_picks', ...EXTRA_EVENT_KEYS]);
+    copyDef(payload, EXTRA_EVENT_KEYS);
     const fbLeague = params.leagueId || meta.league_id;
     if (payload.league_id === undefined && fbLeague) payload.league_id = fbLeague;
     if (payload.is_replay === undefined && (params.isReplay ?? meta.is_replay)) {
@@ -10560,18 +10586,27 @@
       de = D()?.documentElement;
     if (de && !de.dir) de.dir = i.getLocaleMeta?.()?.dir || 'ltr';
     const container = $id(containerId);
-    if (!container || container.hasAttribute?.('data-preserve')) return;
-    container.innerHTML = i.renderLanguageSwitcher
-      ? i
-          .renderLanguageSwitcher()
-          .replace(/^<div[^>]*>|<\/div>$/g, '')
-          .replace(/setLang\('(\w+)'\)"/g, '$& data-target-lang="$1"')
-      : getSupportedLocales()
-          .map((c) => `<a href="${i.getCounterpartUrl(c)}" data-target-lang="${c}">${c}</a>`)
-          .join('');
-    for (const link of container.querySelectorAll?.('a') || []) {
-      link?.addEventListener?.('click', (event) => runtimeState._handleLangSwitch?.(link, event));
+    if (container && !container.hasAttribute?.('data-preserve')) {
+      container.innerHTML = i.renderLanguageSwitcher
+        ? i
+            .renderLanguageSwitcher()
+            .replace(/^<div[^>]*>|<\/div>$/g, '')
+            .replace(/setLang\('(\w+)'\)"/g, '$& data-target-lang="$1"')
+        : getSupportedLocales()
+            .map((c) => `<a href="${i.getCounterpartUrl(c)}" data-target-lang="${c}">${c}</a>`)
+            .join('');
+      for (const link of container.querySelectorAll?.('a') || []) {
+        link?.addEventListener?.('click', (event) => runtimeState._handleLangSwitch?.(link, event));
+      }
     }
+    const p = detectPreferredLocale();
+    if (p)
+      runtimeState._lp
+        ? runtimeState._lp(p)
+        : import('./locale-prompt.js').then(
+            (m) => m.showLocalePrompt?.(p),
+            () => {}
+          );
   }
 
   // ── Module: src/footy-ui/js/delegated-analytics.js ──
@@ -13597,6 +13632,165 @@
 
   function openHowToPlay(triggerEl, source = 'header_btn') {
     _initHowToPlay({ open: true, triggerEl, source });
+  }
+
+  // ── Module: src/footy-ui/js/locale-prompt.js ──
+  // Lazy browser-locale switch banner (loaded only on first-visit locale mismatch)
+
+  const LOCALE_PROMPT_DISMISSED_KEY = 'playmaker_locale_prompt_dismissed';
+  const LOCALE_PROMPT_BANNER_ID = 'fa-locale-prompt-banner';
+
+  const LOCALE_PROMPT_COPY = {
+    es: {
+      lang: 'es',
+      hreflang: 'es',
+      regionLabel: 'Sugerencia de idioma',
+      message: '¿Prefieres jugar en español?',
+      cta: 'Cambiar a Español',
+      dismissLabel: 'Cerrar sugerencia de idioma',
+    },
+    pt: {
+      lang: 'pt-BR',
+      hreflang: 'pt-BR',
+      regionLabel: 'Sugestão de idioma',
+      message: 'Prefere jogar em português?',
+      cta: 'Mudar para Português',
+      dismissLabel: 'Fechar sugestão de idioma',
+    },
+  };
+
+  const LOCALE_PROMPT_CSS = `
+.fa-locale-prompt{width:100%;max-width:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:.65rem;padding:.5rem .85rem;border-radius:.85rem;border:1px solid rgba(5,150,105,.38);border-left:4px solid #059669;background:#fff;color:#0f172a;box-shadow:0 2px 10px rgba(15,23,42,.06)}
+.fa-locale-prompt-msg{margin:0;min-width:0;flex:1 1 auto;font-size:.875rem;font-weight:600;line-height:1.3;color:var(--fa-text-strong,#0f172a)}
+.fa-locale-prompt-actions{display:inline-flex;align-items:center;flex-shrink:0;gap:.35rem}
+.fa-locale-prompt-cta,.fa-locale-prompt-dismiss{display:inline-flex;align-items:center;justify-content:center;min-height:44px;box-sizing:border-box;cursor:pointer;text-decoration:none}
+.fa-locale-prompt-cta{padding:.45rem .85rem;border-radius:.65rem;border:1px solid #065f46;background:#047857;color:#fff;font-family:var(--fa-font-mono,ui-monospace,monospace);font-size:.75rem;font-weight:700;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;transition:background-color .15s ease,border-color .15s ease}
+.fa-locale-prompt-cta:hover{background:#065f46;border-color:#065f46}
+.fa-locale-prompt-dismiss{min-width:44px;border-radius:.55rem;border:0;background:transparent;color:var(--fa-text-muted,#475569)}
+.fa-locale-prompt-dismiss:hover{color:var(--fa-text-strong,#0f172a);background:var(--fa-surface-subtle-hover-bg,rgba(15,23,42,.06))}
+.fa-locale-prompt-cta:focus-visible,.fa-locale-prompt-dismiss:focus-visible{outline:2px solid rgb(var(--fa-accent-rgb,5,150,105));outline-offset:2px}
+:root[data-theme='dark'] .fa-locale-prompt{background:rgba(16,185,129,.12);border-color:rgba(16,185,129,.48);border-left-color:#10b981;color:#f8fafc}
+:root[data-theme='dark'] .fa-locale-prompt-cta{border-color:#10b981;background:#10b981;color:#022c22}
+:root[data-theme='dark'] .fa-locale-prompt-dismiss{color:#cbd5e1}
+:root[data-contrast='high'] .fa-locale-prompt{border-width:2px;border-left-width:5px}
+@media (max-width:639px){.fa-locale-prompt{gap:.4rem;padding:.4rem .55rem}.fa-locale-prompt-msg{font-size:.8125rem;line-height:1.25}.fa-locale-prompt-cta{padding:.35rem .65rem;font-size:.6875rem;white-space:normal;text-align:center}}
+@media (max-width:359px){.fa-locale-prompt{flex-wrap:wrap}.fa-locale-prompt-msg{flex:1 1 100%}.fa-locale-prompt-actions{flex:1 1 100%;justify-content:flex-end}.fa-locale-prompt-cta{flex:1 1 auto}}
+`;
+
+  function ensureLocalePromptStyles(doc) {
+    const parent = doc?.head || doc?.documentElement;
+    if (!parent || typeof doc.createElement !== 'function') return;
+    if (doc.querySelector?.('style[data-fa-css="locale-prompt"]')) return;
+    const style = doc.createElement('style');
+    style.setAttribute?.('data-fa-css', 'locale-prompt');
+    style.textContent = LOCALE_PROMPT_CSS;
+    parent.appendChild?.(style);
+  }
+
+  function showLocalePrompt(targetLocale, opts = {}) {
+    const copy = LOCALE_PROMPT_COPY[targetLocale];
+    const doc = opts.doc || (typeof document < 'u' ? document : null);
+    const i18n = opts.i18n || (typeof FootyI18n < 'u' ? FootyI18n : null);
+    const storage =
+      opts.storage !== undefined ? opts.storage : typeof localStorage < 'u' ? localStorage : null;
+    if (!copy || !doc || !i18n?.getCounterpartUrl) return null;
+    if (doc.getElementById?.(LOCALE_PROMPT_BANNER_ID)) return null;
+    if (
+      targetLocale === 'pt' &&
+      typeof i18n.hasPortugueseCounterpart === 'function' &&
+      !i18n.hasPortugueseCounterpart()
+    ) {
+      return null;
+    }
+
+    const targetHref = i18n.getCounterpartUrl(targetLocale);
+    if (!targetHref) return null;
+
+    ensureLocalePromptStyles(doc);
+
+    const banner = doc.createElement ? doc.createElement('section') : $el('section');
+    banner.id = LOCALE_PROMPT_BANNER_ID;
+    banner.className = 'fa-locale-prompt';
+    banner.setAttribute?.('role', 'region');
+    banner.setAttribute?.('aria-label', copy.regionLabel);
+    banner.setAttribute?.('lang', copy.lang);
+
+    const msg = doc.createElement ? doc.createElement('p') : $el('p');
+    msg.className = 'fa-locale-prompt-msg';
+    msg.textContent = copy.message;
+
+    const actions = doc.createElement ? doc.createElement('div') : $el('div');
+    actions.className = 'fa-locale-prompt-actions';
+
+    const cta = doc.createElement ? doc.createElement('a') : $el('a');
+    cta.className = 'fa-locale-prompt-cta';
+    cta.setAttribute?.('href', targetHref);
+    cta.setAttribute?.('hreflang', copy.hreflang);
+    cta.setAttribute?.('lang', copy.lang);
+    cta.setAttribute?.('data-target-lang', targetLocale);
+    cta.textContent = copy.cta;
+    cta.addEventListener?.('click', (event) => {
+      i18n.setLang?.(targetLocale);
+      if (!event?.__faLangSwitchTracked) {
+        if (event && typeof event === 'object') event.__faLangSwitchTracked = true;
+        const sourceLocale = getLocale();
+        const meta = getActiveGameMetadata();
+        trackEvent('language_switch_click', {
+          gameId: meta.gameId,
+          locale: sourceLocale,
+          source_locale: sourceLocale,
+          target_locale: targetLocale,
+          entry_source: 'locale_prompt_banner',
+          extraDetails: `from: ${sourceLocale} | to: ${targetLocale}`,
+        });
+      }
+    });
+
+    const dismissBtn = doc.createElement ? doc.createElement('button') : $el('button');
+    dismissBtn.type = 'button';
+    dismissBtn.className = 'fa-locale-prompt-dismiss';
+    dismissBtn.setAttribute?.('aria-label', copy.dismissLabel);
+    dismissBtn.setAttribute?.('title', copy.dismissLabel);
+    dismissBtn.innerHTML = faIconSvg(ICON_CLOSE, 18);
+    dismissBtn.addEventListener?.('click', () => {
+      try {
+        storage?.setItem?.(LOCALE_PROMPT_DISMISSED_KEY, '1');
+      } catch {}
+      const activeEl = doc.activeElement;
+      const focusInside =
+        activeEl === dismissBtn ||
+        activeEl === cta ||
+        activeEl === banner ||
+        Boolean(banner.contains?.(activeEl));
+      banner.remove?.();
+      if (focusInside) {
+        const fallbackTarget =
+          doc.querySelector?.('main') || doc.querySelector?.('#lang-switcher a') || doc.body;
+        focusSafely(fallbackTarget);
+      }
+    });
+
+    actions.appendChild(cta);
+    actions.appendChild(dismissBtn);
+    banner.appendChild(msg);
+    banner.appendChild(actions);
+
+    const main = doc.querySelector?.('main');
+    if (main) {
+      if (main.insertBefore) main.insertBefore(banner, main.firstChild || null);
+      else main.prepend?.(banner);
+    } else {
+      const header = doc.querySelector?.('header');
+      if (header?.parentNode?.insertBefore) {
+        header.parentNode.insertBefore(banner, header.nextSibling || null);
+      } else if (doc.body?.insertBefore) {
+        doc.body.insertBefore(banner, doc.body.firstChild || null);
+      } else {
+        doc.body?.appendChild?.(banner);
+      }
+    }
+
+    return banner;
   }
 
   // ── Module: src/footy-ui/js/daily-progress.js ──
@@ -41542,6 +41736,7 @@
 
     runtimeState._gas = { fetchGasJson, pruneOverrideCache, syncPuzzleOverridesImpl };
     runtimeState._mp = mixpanelBridge;
+    runtimeState._lp = showLocalePrompt;
 
     bootstrapFootyRuntime(
       global,

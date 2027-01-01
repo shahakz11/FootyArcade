@@ -31,7 +31,6 @@ import {
   isClubMatch,
   isNationalityMatch,
   isPlayerMatch,
-  resolveBoardAwarePlayer,
   dedupePlayers,
 } from './normalization.js';
 import { GAMES_REGISTRY } from './registry.js';
@@ -261,7 +260,6 @@ bootstrapFootyRuntime(
     isClubMatch,
     isNationalityMatch,
     isPlayerMatch,
-    resolveBoardAwarePlayer,
     dedupePlayers,
     ONBOARDING_REGISTRY,
     resolveOnboardingGameId: resolveGameIdLight,
@@ -277,6 +275,7 @@ bootstrapFootyRuntime(
   },
   [
     [loadDailyProgressUi, 'initGameSuggestions'],
+    [_once(() => import('./board-player.js')), 'resolveBoardAwarePlayer'],
     [
       _li(() => import('./daily-scorecard-share.js')),
       'buildDailyScorecardUrl,buildDailyScorecardText,copyScorecardText,shareDailyScorecard,resolveScorecardImageUrl,loadScorecardImageModule,shareDailyScorecardImage',

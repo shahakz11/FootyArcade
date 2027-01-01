@@ -121,6 +121,30 @@ export const getLocale = (l) => {
   return isSupportedLocale(p) ? p : 'en';
 };
 
+export const detectPreferredLocale = (
+  nav = typeof navigator < 'u' && navigator,
+  activeLocale,
+  st = typeof localStorage < 'u' && localStorage
+) => {
+  try {
+    if (
+      !st?.getItem ||
+      ['playmaker_lang', 'footy_lang', 'playmaker_locale_prompt_dismissed'].some((k) =>
+        st.getItem(k)
+      )
+    )
+      return null;
+  } catch {
+    return null;
+  }
+  if (getLocale(activeLocale) !== 'en') return null;
+  for (const t of nav?.languages?.length ? nav.languages : [nav?.language]) {
+    const c = _nl(t);
+    if (isSupportedLocale(c)) return c === 'en' ? null : c;
+  }
+  return null;
+};
+
 export const resolveActiveLocale = getLocale;
 
 const getLocaleMeta = (l) => {
