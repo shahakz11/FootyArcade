@@ -37438,7 +37438,9 @@
             if (pid == null) return null;
             const sid = String(pid).trim();
             if (!/^[1-9]\d*$/.test(sid)) return null;
-            return `https://www.transfermarkt.${getLocale() === 'es' ? 'es' : 'com'}/profil/spieler/${sid}`;
+            const lang = getLocale();
+            const tld = lang === 'es' ? 'es' : lang === 'pt' ? 'com.br' : 'com';
+            return `https://www.transfermarkt.${tld}/profil/spieler/${sid}`;
           };
           const profileUrl = opts.extraPlayerId != null ? _buildUrl(opts.extraPlayerId) : null;
           if (profileUrl) {
@@ -37446,14 +37448,15 @@
               el.innerHTML = window.FootyUI.renderPlayerProfileLink(linkName, opts.extraPlayerId);
             } else {
               const safeName = escapeStatsHtml(`${linkName ?? ''}`);
+              const lang = getLocale();
+              const fallbackAria =
+                lang === 'es'
+                  ? `Ver perfil de ${linkName ?? ''} en Transfermarkt`
+                  : lang === 'pt'
+                    ? `Ver perfil de ${linkName ?? ''} no Transfermarkt`
+                    : `View ${linkName ?? ''} on Transfermarkt`;
               const aria = escapeStatsHtml(
-                _tKey(
-                  'player_profile_link_aria',
-                  getLocale() === 'es'
-                    ? `Ver perfil de ${linkName ?? ''} en Transfermarkt`
-                    : `View ${linkName ?? ''} on Transfermarkt`,
-                  { name: `${linkName ?? ''}` }
-                )
+                _tKey('player_profile_link_aria', fallbackAria, { name: `${linkName ?? ''}` })
               );
               const iconSvg = faIconSvg(
                 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3',
