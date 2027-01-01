@@ -11696,6 +11696,233 @@ class TestHistoricalClubsAndLinemUpMarketValueGates(unittest.TestCase):
             f"Explicitly overridden player 777001 must not fail Tier 1 check, got: {err_msgs}",
         )
 
+    def test_club_career_completeness_tier1_guardrails(self):
+        """Tier 1 verifier catches untagged/complete truncated profiles, empty club.clubs, and 50+ goal shortfalls."""
+        from scripts.player_stats_aggregator import (
+            CLUB_STATS_COMPLETENESS_COMPLETE,
+            CLUB_STATS_COMPLETENESS_INCOMPLETE,
+            CLUB_STATS_COMPLETENESS_PARTIAL_POST_2012,
+            CLUB_STATS_SOURCE_DC_POST_2012,
+            CLUB_STATS_SOURCE_NONE,
+            CLUB_STATS_SOURCE_SALIMT,
+            classify_club_stats_completeness,
+        )
+
+        # 1. Pure classifier unit checks
+        self.assertEqual(
+            classify_club_stats_completeness(
+                100, 20, ["Arsenal"], CLUB_STATS_SOURCE_SALIMT, 40, 45
+            ),
+            CLUB_STATS_COMPLETENESS_COMPLETE,
+        )
+        self.assertEqual(
+            classify_club_stats_completeness(200, 20, ["Arsenal"], CLUB_STATS_SOURCE_DC_POST_2012),
+            CLUB_STATS_COMPLETENESS_PARTIAL_POST_2012,
+        )
+        self.assertEqual(
+            classify_club_stats_completeness(0, 0, [], CLUB_STATS_SOURCE_NONE),
+            CLUB_STATS_COMPLETENESS_INCOMPLETE,
+        )
+        self.assertEqual(
+            classify_club_stats_completeness(30, 50, ["Sporting CP"], CLUB_STATS_SOURCE_SALIMT),
+            CLUB_STATS_COMPLETENESS_INCOMPLETE,
+        )
+        self.assertEqual(
+            classify_club_stats_completeness(10, 5, [], CLUB_STATS_SOURCE_SALIMT),
+            CLUB_STATS_COMPLETENESS_INCOMPLETE,
+        )
+        self.assertEqual(
+            classify_club_stats_completeness(
+                287,
+                76,
+                ["Ajax"],
+                CLUB_STATS_SOURCE_SALIMT,
+                overall_total_goals=163,
+                historical_career_goals=321,
+            ),
+            CLUB_STATS_COMPLETENESS_INCOMPLETE,
+        )
+
+        # 2. Verify live data/player_career_stats_summary.json has metadata on all profiles and flags >=60 truncated
+        live_summary_path = os.path.join(PROJECT_ROOT, "data", "player_career_stats_summary.json")
+        with open(live_summary_path, encoding="utf-8") as f:
+            live_profiles = json.load(f).get("profiles", {})
+        self.assertEqual(len(live_profiles), 3639)
+        non_complete_count = 0
+        for pid_k, prof in live_profiles.items():
+            self.assertIn("club_stats_source", prof, f"Missing club_stats_source on {pid_k}")
+            self.assertIn(
+                "club_stats_completeness", prof, f"Missing club_stats_completeness on {pid_k}"
+            )
+            if prof["club_stats_completeness"] != "complete":
+                non_complete_count += 1
+        self.assertGreaterEqual(non_complete_count, 60)
+
+        # 3. Synthetic fixture: audit_supporting_datasets catches all 3 truncation signals when marked 'complete'
+        with tempfile.TemporaryDirectory() as tmpdir:
+            data_dir = os.path.join(tmpdir, "data")
+            os.makedirs(data_dir, exist_ok=True)
+            shutil.copy2(
+                os.path.join(PROJECT_ROOT, "data", "nationality_taxonomy.json"),
+                os.path.join(data_dir, "nationality_taxonomy.json"),
+            )
+            all_players = [
+                {"player_id": 91001, "Name": "Apps LT Caps", "Nationality": "Spain"},
+                {"player_id": 91002, "Name": "Empty Clubs Pos Apps", "Nationality": "Spain"},
+                {"player_id": 91003, "Name": "Goal Shortfall", "Nationality": "Spain"},
+                {"player_id": 91004, "Name": "Properly Tagged Partial", "Nationality": "Spain"},
+            ]
+            with open(os.path.join(tmpdir, "all_players.json"), "w", encoding="utf-8") as f:
+                json.dump(all_players, f)
+            with open(
+                os.path.join(data_dir, "historical_career_goals.json"), "w", encoding="utf-8"
+            ) as f:
+                json.dump(
+                    {
+                        "players": {
+                            "91003": {"player_id": 91003, "career_goals": 250},
+                            "91004": {"player_id": 91004, "career_goals": 250},
+                        }
+                    },
+                    f,
+                )
+            profiles = {
+                "91001": {
+                    "player_id": 91001,
+                    "name": "Apps LT Caps",
+                    "nationality": "Spain",
+                    "club_stats_source": "salimt_player_performances",
+                    "club_stats_completeness": "complete",
+                    "club": {
+                        "appearances": 20,
+                        "goals": 5,
+                        "assists": 2,
+                        "distinct_clubs_count": 1,
+                        "primary_club": "Arsenal",
+                        "clubs": ["Arsenal"],
+                    },
+                    "international": {"caps": 50, "goals": 4},
+                    "overall": {
+                        "total_appearances": 70,
+                        "total_goals": 9,
+                        "total_assists": 2,
+                        "total_ga": 11,
+                    },
+                },
+                "91002": {
+                    "player_id": 91002,
+                    "name": "Empty Clubs Pos Apps",
+                    "nationality": "Spain",
+                    "club_stats_source": "salimt_player_performances",
+                    "club_stats_completeness": "complete",
+                    "club": {
+                        "appearances": 40,
+                        "goals": 3,
+                        "assists": 1,
+                        "distinct_clubs_count": 0,
+                        "primary_club": "",
+                        "clubs": [],
+                    },
+                    "international": {"caps": 10, "goals": 0},
+                    "overall": {
+                        "total_appearances": 50,
+                        "total_goals": 3,
+                        "total_assists": 1,
+                        "total_ga": 4,
+                    },
+                },
+                "91003": {
+                    "player_id": 91003,
+                    "name": "Goal Shortfall",
+                    "nationality": "Spain",
+                    "club_stats_source": "salimt_player_performances",
+                    "club_stats_completeness": "complete",
+                    "club": {
+                        "appearances": 150,
+                        "goals": 100,
+                        "assists": 20,
+                        "distinct_clubs_count": 1,
+                        "primary_club": "Arsenal",
+                        "clubs": ["Arsenal"],
+                    },
+                    "international": {"caps": 30, "goals": 10},
+                    "overall": {
+                        "total_appearances": 180,
+                        "total_goals": 110,
+                        "total_assists": 20,
+                        "total_ga": 130,
+                    },
+                },
+                "91004": {
+                    "player_id": 91004,
+                    "name": "Properly Tagged Partial",
+                    "nationality": "Spain",
+                    "club_stats_source": "davidcariboo_appearances_post_2012",
+                    "club_stats_completeness": "partial_post_2012",
+                    "club": {
+                        "appearances": 10,
+                        "goals": 2,
+                        "assists": 0,
+                        "distinct_clubs_count": 0,
+                        "primary_club": "",
+                        "clubs": [],
+                    },
+                    "international": {"caps": 60, "goals": 15},
+                    "overall": {
+                        "total_appearances": 70,
+                        "total_goals": 17,
+                        "total_assists": 0,
+                        "total_ga": 17,
+                    },
+                },
+            }
+            stats_path = os.path.join(data_dir, "player_career_stats_summary.json")
+            with open(stats_path, "w", encoding="utf-8") as f:
+                json.dump(
+                    {"as_of_date": "2026-06-30", "count": len(profiles), "profiles": profiles}, f
+                )
+
+            verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+            verifier._player_ids = verifier._player_ids | {"91001", "91002", "91003", "91004"}
+            verifier.audit_supporting_datasets(root_dir=tmpdir)
+            errs = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+            self.assertTrue(
+                any(
+                    "91001" in m and "club.appearances (20) < international.caps (50)" in m
+                    for m in errs
+                ),
+                f"Expected club.appearances < international.caps error, got: {errs}",
+            )
+            self.assertTrue(
+                any("91002" in m and "empty club.clubs" in m for m in errs),
+                f"Expected empty club.clubs error, got: {errs}",
+            )
+            self.assertTrue(
+                any("91003" in m and "trails historical_career_goals.json" in m for m in errs),
+                f"Expected 50+ goal shortfall error, got: {errs}",
+            )
+            self.assertFalse(
+                any("91004" in m for m in errs),
+                f"Properly tagged partial_post_2012 profile should not error, got: {errs}",
+            )
+
+            # 4. audit_master_entities must catch positive club.appearances with empty club.clubs when complete
+            verifier_me = PuzzleVerifier(fix_mode=False, dry_run=True)
+            verifier_me.issues = []
+            verifier_me.all_players = all_players
+            verifier_me._stats_summary_path = stats_path
+            with patch.object(verifier_me, "_get_legend_crosswalk", return_value={}):
+                verifier_me.audit_master_entities()
+            me_errs = [i["message"] for i in verifier_me.issues if i["severity"] == "ERROR"]
+            self.assertTrue(
+                any("91002" in m and "empty club.clubs" in m for m in me_errs),
+                f"Expected audit_master_entities empty club.clubs error for 91002, got: {me_errs}",
+            )
+            self.assertFalse(
+                any("91004" in m and "empty club.clubs" in m for m in me_errs),
+                f"Tagged partial_post_2012 profile 91004 should not trigger master_entities error, got: {me_errs}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

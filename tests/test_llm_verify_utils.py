@@ -1697,6 +1697,79 @@ class TestLlmVerifyUtils(unittest.TestCase):
         self.assertTrue(committed_ok)
         self.assertEqual(errs_ok, [])
 
+    def test_evaluate_anyone_but_numeric_cutoffs_routes_incomplete_profiles_to_review(self):
+        """Incomplete club profiles below min_goals return 'review'; complete profiles below min_goals still return 'reject'."""
+        from scripts.llm_verify_utils import evaluate_anyone_but_numeric_cutoffs
+
+        lookup = {
+            "by_id": {
+                "3730": {
+                    "player_id": 3730,
+                    "name": "Kim Källström",
+                    "club_stats_source": "davidcariboo_appearances_post_2012",
+                    "club_stats_completeness": "partial_post_2012",
+                    "overall": {"total_goals": 21},
+                },
+                "999001": {
+                    "player_id": 999001,
+                    "name": "Incomplete Scorer",
+                    "club_stats_source": "none",
+                    "club_stats_completeness": "incomplete",
+                    "overall": {"total_goals": 12},
+                },
+                "999002": {
+                    "player_id": 999002,
+                    "name": "Complete Low Scorer",
+                    "club_stats_source": "salimt_player_performances",
+                    "club_stats_completeness": "complete",
+                    "overall": {"total_goals": 15},
+                },
+                "999003": {
+                    "player_id": 999003,
+                    "name": "Partial High Scorer",
+                    "club_stats_source": "davidcariboo_appearances_post_2012",
+                    "club_stats_completeness": "partial_post_2012",
+                    "overall": {"total_goals": 120},
+                },
+            },
+            "by_name": {},
+        }
+
+        dec_partial, reason_partial = evaluate_anyone_but_numeric_cutoffs(
+            "Swedish players with 50+ career goals",
+            {"player_id": 3730, "Name": "Kim Källström"},
+            canonical_name="Kim Källström",
+            career_stats_lookup=lookup,
+        )
+        self.assertEqual(dec_partial, "review")
+        self.assertIn("partial_post_2012", reason_partial)
+
+        dec_incomplete, reason_incomplete = evaluate_anyone_but_numeric_cutoffs(
+            "Swedish players with 50+ career goals",
+            {"player_id": 999001, "Name": "Incomplete Scorer"},
+            canonical_name="Incomplete Scorer",
+            career_stats_lookup=lookup,
+        )
+        self.assertEqual(dec_incomplete, "review")
+        self.assertIn("incomplete", reason_incomplete)
+
+        dec_complete, reason_complete = evaluate_anyone_but_numeric_cutoffs(
+            "Swedish players with 50+ career goals",
+            {"player_id": 999002, "Name": "Complete Low Scorer"},
+            canonical_name="Complete Low Scorer",
+            career_stats_lookup=lookup,
+        )
+        self.assertEqual(dec_complete, "reject")
+        self.assertIn("below required 50+", reason_complete)
+
+        dec_pass, _ = evaluate_anyone_but_numeric_cutoffs(
+            "Swedish players with 50+ career goals",
+            {"player_id": 999003, "Name": "Partial High Scorer"},
+            canonical_name="Partial High Scorer",
+            career_stats_lookup=lookup,
+        )
+        self.assertEqual(dec_pass, "pass")
+
 
 if __name__ == "__main__":
     unittest.main()
