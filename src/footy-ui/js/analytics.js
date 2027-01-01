@@ -2,6 +2,7 @@
 import {
   $id,
   FEEDBACK_WEBHOOK_URL,
+  detectPreferredLocale,
   getDisplayMode,
   getLocale,
   getLocalePrefix,
@@ -1029,18 +1030,27 @@ export function initLanguageSwitcher(containerId = 'lang-switcher') {
     de = D()?.documentElement;
   if (de && !de.dir) de.dir = i.getLocaleMeta?.()?.dir || 'ltr';
   const container = $id(containerId);
-  if (!container || container.hasAttribute?.('data-preserve')) return;
-  container.innerHTML = i.renderLanguageSwitcher
-    ? i
-        .renderLanguageSwitcher()
-        .replace(/^<div[^>]*>|<\/div>$/g, '')
-        .replace(/setLang\('(\w+)'\)"/g, '$& data-target-lang="$1"')
-    : getSupportedLocales()
-        .map((c) => `<a href="${i.getCounterpartUrl(c)}" data-target-lang="${c}">${c}</a>`)
-        .join('');
-  for (const link of container.querySelectorAll?.('a') || []) {
-    link?.addEventListener?.('click', (event) => runtimeState._handleLangSwitch?.(link, event));
+  if (container && !container.hasAttribute?.('data-preserve')) {
+    container.innerHTML = i.renderLanguageSwitcher
+      ? i
+          .renderLanguageSwitcher()
+          .replace(/^<div[^>]*>|<\/div>$/g, '')
+          .replace(/setLang\('(\w+)'\)"/g, '$& data-target-lang="$1"')
+      : getSupportedLocales()
+          .map((c) => `<a href="${i.getCounterpartUrl(c)}" data-target-lang="${c}">${c}</a>`)
+          .join('');
+    for (const link of container.querySelectorAll?.('a') || []) {
+      link?.addEventListener?.('click', (event) => runtimeState._handleLangSwitch?.(link, event));
+    }
   }
+  const p = detectPreferredLocale();
+  if (p)
+    runtimeState._lp
+      ? runtimeState._lp(p)
+      : import('./locale-prompt.js').then(
+          (m) => m.showLocalePrompt?.(p),
+          () => {}
+        );
 }
 
 export { bootstrapFootyRuntime } from './runtime-bootstrap.js';

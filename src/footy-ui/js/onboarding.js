@@ -495,3 +495,5 @@ export function initHowToPlay() {
 export function openHowToPlay(triggerEl, source = 'header_btn') {
   _initHowToPlay({ open: true, triggerEl, source });
 }
+
+if (runtimeState._onbReg) Object.assign(runtimeState._onbReg, ONBOARDING_REGISTRY);

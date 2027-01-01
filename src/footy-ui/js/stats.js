@@ -26,7 +26,8 @@ const _STATS_ICON_SNOWFLAKE = 'M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93
 const _UTC_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const _LOBBY_VIEWS = ['overview', 'calendar', 'trophies'];
 import { runtimeState } from './state.js';
-import { GAMES_REGISTRY, getGamePuzzleNum } from './registry.js';
+import { utcDayDiff } from './date-utils.js';
+import { GAMES_REGISTRY, PUZZLE_ARCHIVE_RETENTION_DAYS, getGamePuzzleNum } from './registry.js';
 import { FootyAnnouncer } from './accessibility.js';
 import { FootyDialog } from './dialog.js';
 import { FootyStorage } from './storage.js';
@@ -284,6 +285,51 @@ export function computeLobbyStatsData(referenceDate) {
     ? String(referenceDate)
     : todayStr();
 
+  const activityByDate = {};
+  const activitySeen = {};
+  const normalizeHistoryOutcome = (entry) => {
+    if (entry.won === true || entry.outcome === 'win' || entry.outcome === 'won') return 'won';
+    if (entry.outcome === 'partial') return 'partial';
+    return 'loss';
+  };
+  const recordDateActivity = (dateStr, gameId, outcome, isBit) => {
+    if (!_UTC_DATE_RE.test(String(dateStr || ''))) return;
+    if (!activityByDate[dateStr]) {
+      activityByDate[dateStr] = [];
+      activitySeen[dateStr] = Object.create(null);
+    }
+    const existing = activitySeen[dateStr][gameId];
+    if (existing) {
+      if (existing.isBit && !isBit) {
+        existing.item.outcome = outcome;
+        existing.isBit = false;
+      }
+      return;
+    }
+    const item = { gameId, outcome };
+    activityByDate[dateStr].push(item);
+    activitySeen[dateStr][gameId] = { item, isBit: Boolean(isBit) };
+  };
+
+  games.forEach((g, idx) => {
+    const rec = rawRecords[idx];
+    const history =
+      rec?.history && typeof rec.history === 'object' && !Array.isArray(rec.history)
+        ? rec.history
+        : null;
+    if (history) {
+      Object.keys(history).forEach((k) => {
+        const entry = history[k];
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return;
+        const isBit = typeof k === 'string' && k.startsWith('bit_');
+        recordDateActivity(entry.date, g.id, normalizeHistoryOutcome(entry), isBit);
+      });
+    }
+    if (COMPLETED_STATUSES.has(g.status)) {
+      recordDateActivity(todayDate, g.id, g.status, false);
+    }
+  });
+
   return {
     totalPlayed,
     totalWon,
@@ -297,6 +343,7 @@ export function computeLobbyStatsData(referenceDate) {
     playedDates: Array.isArray(streakMetrics.playedDates) ? streakMetrics.playedDates : [],
     frozenDates: Array.isArray(streakMetrics.frozenDates) ? streakMetrics.frozenDates : [],
     repairedDates: Array.isArray(streakMetrics.repairedDates) ? streakMetrics.repairedDates : [],
+    activityByDate,
     todayDate,
     isStreakAtRisk,
     streakRiskTier,
@@ -610,7 +657,236 @@ function getCalendarMonthBounds(lobbyData) {
   return { todayDate, maxYear, maxMonth, maxTotal, minTotal };
 }
 
-function renderStreakCalendarHtml(lobbyData, year, monthIndex, lang) {
+function getCalendarDateState(lobbyData, dateStr, todayDate) {
+  if (dateStr > todayDate) return 'future';
+  if (Array.isArray(lobbyData?.repairedDates) && lobbyData.repairedDates.includes(dateStr)) {
+    return 'repaired';
+  }
+  if (Array.isArray(lobbyData?.playedDates) && lobbyData.playedDates.includes(dateStr)) {
+    return 'played';
+  }
+  if (Array.isArray(lobbyData?.frozenDates) && lobbyData.frozenDates.includes(dateStr)) {
+    return 'frozen';
+  }
+  return 'missed';
+}
+
+function renderCalendarDayDetailHtml(lobbyData, dateStr, lang) {
+  if (!dateStr || !_UTC_DATE_RE.test(String(dateStr))) return '';
+  const bounds = getCalendarMonthBounds(lobbyData);
+  const daysAgo = utcDayDiff(dateStr, bounds.todayDate);
+  if (daysAgo === null || daysAgo < 0) return '';
+
+  const state = getCalendarDateState(lobbyData, dateStr, bounds.todayDate);
+  const isToday = daysAgo === 0;
+  const inArchiveWindow = daysAgo <= PUZZLE_ARCHIVE_RETENTION_DAYS;
+  const intlLocale = lang === 'es' ? 'es' : lang === 'pt' ? 'pt-BR' : 'en-US';
+  const dm = _UTC_DATE_RE.exec(dateStr);
+  let fullDateText = dateStr;
+  if (dm) {
+    try {
+      fullDateText = new Intl.DateTimeFormat(intlLocale, {
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }).format(new Date(Date.UTC(Number(dm[1]), Number(dm[2]) - 1, Number(dm[3]))));
+    } catch (_) {}
+  }
+
+  const statusLabels = {
+    played: statsT('stats_cal_played', 'Played'),
+    frozen: statsT('stats_cal_frozen', 'Frozen'),
+    repaired: statsT('stats_cal_repaired', 'Repaired'),
+    missed: statsT('stats_cal_missed', 'Missed'),
+  };
+  const todayLabel = statsT('stats_cal_today', 'Today');
+  const badgeText = isToday ? `${todayLabel} · ${statusLabels[state]}` : statusLabels[state];
+
+  const gamesById = Object.create(null);
+  (Array.isArray(lobbyData?.games) ? lobbyData.games : []).forEach((g) => {
+    gamesById[g.id] = g;
+  });
+  const resolveGameName = (id) => {
+    if (gamesById[id]?.name) return gamesById[id].name;
+    const reg = GAMES_REGISTRY.find((g) => g.id === id);
+    return reg ? statsT(reg.nameKey, reg.defaultName) : id;
+  };
+
+  const entries = Array.isArray(lobbyData?.activityByDate?.[dateStr])
+    ? lobbyData.activityByDate[dateStr]
+    : [];
+  const playedIds = new Set(entries.map((e) => e.gameId));
+
+  let bodyHtml;
+  if (entries.length > 0) {
+    const heading = statsT(
+      'stats_cal_detail_played_heading',
+      _stPick(lang, 'Played on this day', 'Jugado este día', 'Jogado neste dia')
+    );
+    const chipsHtml = entries
+      .map((entry) => {
+        const meta = getLobbyStatusMeta(entry.outcome, lang);
+        return (
+          `<span class="fa-cal-detail-chip" data-cal-entry-game="${escapeStatsHtml(entry.gameId)}">` +
+          `<span class="fa-cal-detail-chip-name">${escapeStatsHtml(resolveGameName(entry.gameId))}</span>` +
+          `<span class="fa-cal-detail-chip-outcome ${meta.cls}">${escapeStatsHtml(meta.label)}</span>` +
+          `</span>`
+        );
+      })
+      .join('');
+    bodyHtml =
+      `<p class="fa-cal-detail-subheading">${escapeStatsHtml(heading)}</p>` +
+      `<div class="fa-cal-detail-games">${chipsHtml}</div>`;
+  } else {
+    const noteText =
+      daysAgo === 1 && lobbyData?.comebackStatus === 'repair_available'
+        ? statsT(
+            'stats_cal_detail_repair_note',
+            _stPick(
+              lang,
+              'Complete 1 yesterday archive puzzle to restore your streak.',
+              'Completa 1 puzzle del archivo de ayer para restaurar tu racha.',
+              'Complete 1 desafio do arquivo de ontem para restaurar sua sequência.'
+            )
+          )
+        : state === 'frozen'
+          ? statsT(
+              'stats_cal_detail_frozen_note',
+              _stPick(
+                lang,
+                'A Streak Freeze protected your streak on this date.',
+                'Un Escudo de Racha protegió tu racha en esta fecha.',
+                'Um Escudo de Sequência protegeu sua sequência nesta data.'
+              )
+            )
+          : state === 'repaired'
+            ? statsT(
+                'stats_cal_detail_repaired_note',
+                _stPick(
+                  lang,
+                  'You repaired your streak on this date.',
+                  'Reparaste tu racha en esta fecha.',
+                  'Você reparou sua sequência nesta data.'
+                )
+              )
+            : statsT(
+                'stats_cal_detail_no_games',
+                _stPick(
+                  lang,
+                  'No daily puzzles completed on this date.',
+                  'No completaste retos diarios en esta fecha.',
+                  'Nenhum desafio diário concluído nesta data.'
+                )
+              );
+    bodyHtml = `<p class="fa-cal-detail-summary">${escapeStatsHtml(noteText)}</p>`;
+  }
+
+  const prefix = `${getLocalePrefix(lang)}/games/`;
+  const actions = [];
+  let repairGameId = null;
+
+  if (daysAgo === 1 && lobbyData?.comebackStatus === 'repair_available') {
+    const repairTarget =
+      lobbyData.comebackCta?.kind === 'repair'
+        ? lobbyData.comebackCta
+        : resolveComebackCtaTarget('repair_available', {
+            lang,
+            referenceDate: bounds.todayDate,
+            games: lobbyData.games,
+          });
+    if (repairTarget?.gameId && repairTarget?.href) {
+      repairGameId = repairTarget.gameId;
+      const repairLabel = statsT(
+        'stats_cal_detail_repair_cta',
+        _stPick(
+          lang,
+          "Repair Yesterday's Streak",
+          'Reparar Racha de Ayer',
+          'Reparar Sequência de Ontem'
+        )
+      );
+      actions.push(
+        `<a id="stats-cal-repair-cta" href="${escapeStatsHtml(repairTarget.href)}" class="fa-cal-detail-cta is-repair" data-cal-launch="repair" data-cal-launch-game="${escapeStatsHtml(repairTarget.gameId)}" data-cal-launch-date="${dateStr}">` +
+          `<span aria-hidden="true">🛠️</span><span>${escapeStatsHtml(repairLabel)}</span></a>`
+      );
+    }
+  }
+
+  let archiveTargetGameId = repairGameId || null;
+  if (isToday) {
+    const playTodayLabel = statsT(
+      'stats_cal_detail_play_today',
+      _stPick(lang, 'Play Today', 'Jugar Hoy', 'Jogar Hoje')
+    );
+    const unplayedToday = (Array.isArray(lobbyData?.games) ? lobbyData.games : [])
+      .filter((g) => !playedIds.has(g.id))
+      .slice(0, 3);
+    unplayedToday.forEach((g) => {
+      if (!archiveTargetGameId) archiveTargetGameId = g.id;
+      actions.push(
+        `<a href="${escapeStatsHtml(g.href)}" class="fa-cal-detail-cta" data-cal-launch="daily" data-cal-launch-game="${escapeStatsHtml(g.id)}" data-cal-launch-date="${dateStr}" aria-label="${escapeStatsHtml(`${playTodayLabel}: ${g.name}`)}">` +
+          `<span>${escapeStatsHtml(g.name)}</span><span aria-hidden="true">→</span></a>`
+      );
+    });
+  } else if (inArchiveWindow) {
+    const playArchiveLabel = statsT(
+      'stats_cal_detail_play_archive',
+      _stPick(lang, 'Play Archive', 'Jugar Archivo', 'Jogar Arquivo')
+    );
+    const maxLinks = repairGameId ? 2 : 3;
+    let added = 0;
+    for (const reg of GAMES_REGISTRY) {
+      if (added >= maxLinks) break;
+      if (playedIds.has(reg.id) || reg.id === repairGameId) continue;
+      const puzzleNum = getGamePuzzleNum(reg, dateStr);
+      if (!puzzleNum || puzzleNum < 1) continue;
+      if (!archiveTargetGameId) archiveTargetGameId = reg.id;
+      const gameName = resolveGameName(reg.id);
+      const href = `${prefix}${reg.id}_p${puzzleNum}.html`;
+      actions.push(
+        `<a href="${escapeStatsHtml(href)}" class="fa-cal-detail-cta" data-cal-launch="archive" data-cal-launch-game="${escapeStatsHtml(reg.id)}" data-cal-launch-date="${dateStr}" data-cal-launch-pnum="${puzzleNum}" aria-label="${escapeStatsHtml(`${playArchiveLabel}: ${gameName} #${puzzleNum}`)}">` +
+          `<span>${escapeStatsHtml(gameName)} #${puzzleNum}</span><span aria-hidden="true">→</span></a>`
+      );
+      added++;
+    }
+  }
+
+  if (
+    inArchiveWindow &&
+    typeof window !== 'undefined' &&
+    typeof window.FootyUI?.openArchiveBrowser === 'function'
+  ) {
+    const browseLabel = statsT(
+      'stats_cal_detail_browse_archive',
+      _stPick(lang, 'Open 90-Day Archive', 'Abrir Archivo de 90 días', 'Abrir Arquivo de 90 dias')
+    );
+    const fallbackGameId =
+      archiveTargetGameId ||
+      GAMES_REGISTRY.find((g) => getGamePuzzleNum(g, dateStr) >= 1)?.id ||
+      'top_transfers';
+    actions.push(
+      `<button type="button" id="stats-cal-browse-archive-btn" class="fa-cal-detail-archive-btn" data-cal-archive-date="${dateStr}" data-cal-archive-game="${escapeStatsHtml(fallbackGameId)}">${escapeStatsHtml(browseLabel)}</button>`
+    );
+  }
+
+  const actionsHtml = actions.length
+    ? `<div class="fa-cal-detail-actions">${actions.join('')}</div>`
+    : '';
+
+  return (
+    `<div class="fa-cal-detail-card" data-cal-detail-date="${dateStr}" data-cal-detail-state="${state}">` +
+    `<div class="fa-cal-detail-header">` +
+    `<h4 class="font-headline fa-cal-detail-date">${escapeStatsHtml(fullDateText)}</h4>` +
+    `<span class="fa-cal-detail-badge is-${state}">${escapeStatsHtml(badgeText)}</span>` +
+    `</div>` +
+    bodyHtml +
+    actionsHtml +
+    `</div>`
+  );
+}
+
+function renderStreakCalendarHtml(lobbyData, year, monthIndex, lang, selectedDate = null) {
   const bounds = getCalendarMonthBounds(lobbyData);
   const rawTotal = year * 12 + monthIndex;
   const currentTotal = Math.max(bounds.minTotal, Math.min(bounds.maxTotal, rawTotal));
@@ -714,11 +990,30 @@ function renderStreakCalendarHtml(lobbyData, year, monthIndex, lang) {
           ? `<span class="fa-cal-cell-icon" aria-hidden="true">${statsSvg(10, 2.4, _STATS_ICON_SNOWFLAKE)}</span>`
           : '';
 
-    cells.push(
-      `<td class="fa-cal-td" data-cal-date="${dateStr}" data-cal-state="${state}"${isToday ? ' data-cal-today="true"' : ''} aria-label="${escapeStatsHtml(ariaLabel)}" title="${escapeStatsHtml(ariaLabel)}">` +
-        `<div class="fa-cal-cell is-${state}${isToday ? ' is-today' : ''}">` +
-        `<span class="fa-cal-day-num" aria-hidden="true">${day}</span>${iconHtml}</div></td>`
-    );
+    const daysAgo = utcDayDiff(dateStr, bounds.todayDate);
+    const inArchiveWindow =
+      daysAgo !== null && daysAgo >= 0 && daysAgo <= PUZZLE_ARCHIVE_RETENTION_DAYS;
+    const hasRecordedActivity =
+      state === 'played' ||
+      state === 'repaired' ||
+      state === 'frozen' ||
+      Boolean(lobbyData?.activityByDate?.[dateStr]?.length);
+    const isInteractive = state !== 'future' && (inArchiveWindow || hasRecordedActivity);
+    const isSelected = isInteractive && selectedDate === dateStr;
+
+    if (isInteractive) {
+      cells.push(
+        `<td class="fa-cal-td" data-cal-date="${dateStr}" data-cal-state="${state}"${isToday ? ' data-cal-today="true"' : ''}>` +
+          `<button type="button" class="fa-cal-cell is-${state}${isToday ? ' is-today' : ''}${isSelected ? ' is-selected' : ''} is-interactive" data-cal-date="${dateStr}" data-cal-state="${state}" aria-pressed="${isSelected ? 'true' : 'false'}" aria-label="${escapeStatsHtml(ariaLabel)}" title="${escapeStatsHtml(ariaLabel)}">` +
+          `<span class="fa-cal-day-num" aria-hidden="true">${day}</span>${iconHtml}</button></td>`
+      );
+    } else {
+      cells.push(
+        `<td class="fa-cal-td" data-cal-date="${dateStr}" data-cal-state="${state}"${isToday ? ' data-cal-today="true"' : ''} aria-label="${escapeStatsHtml(ariaLabel)}" title="${escapeStatsHtml(ariaLabel)}">` +
+          `<div class="fa-cal-cell is-${state}${isToday ? ' is-today' : ''}">` +
+          `<span class="fa-cal-day-num" aria-hidden="true">${day}</span>${iconHtml}</div></td>`
+      );
+    }
   }
 
   const trailingPads = (7 - (cells.length % 7)) % 7;
@@ -735,6 +1030,7 @@ function renderStreakCalendarHtml(lobbyData, year, monthIndex, lang) {
   const emptyHtml = !hasMonthActivity
     ? `<p id="stats-cal-empty" class="fa-cal-empty">${escapeStatsHtml(emptyMonthLabel)}</p>`
     : '';
+  const detailHtml = selectedDate ? renderCalendarDayDetailHtml(lobbyData, selectedDate, lang) : '';
 
   return (
     `<div class="fa-cal-header">` +
@@ -756,6 +1052,7 @@ function renderStreakCalendarHtml(lobbyData, year, monthIndex, lang) {
     `<tbody>${rowsHtml.join('')}</tbody>` +
     `</table>` +
     emptyHtml +
+    `<div id="stats-cal-day-detail" class="fa-cal-day-detail${detailHtml ? '' : ' is-empty'}" role="region" aria-label="${escapeStatsHtml(statsT('stats_cal_aria', 'Monthly Streak Calendar'))}">${detailHtml}</div>` +
     `</div>` +
     `<div class="fa-cal-legend" aria-label="${escapeStatsHtml(statsT('stats_cal_aria', 'Monthly Streak Calendar'))}">` +
     `<span class="fa-cal-legend-item"><span class="fa-cal-swatch is-played" aria-hidden="true"></span><span>${escapeStatsHtml(statusLabels.played)}</span></span>` +
@@ -791,6 +1088,7 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
     activeView: initialView,
     calendarYear: calBounds.maxYear,
     calendarMonth: calBounds.maxMonth,
+    selectedCalDate: null,
     selectedGameId: defaultSelectedId,
     isDrillDown: false,
     lang,
@@ -1346,6 +1644,7 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
     const clamped = Math.max(bounds.minTotal, Math.min(bounds.maxTotal, nextYear * 12 + nextMonth));
     lobbyModalState.calendarYear = Math.floor(clamped / 12);
     lobbyModalState.calendarMonth = clamped - lobbyModalState.calendarYear * 12;
+    lobbyModalState.selectedCalDate = null;
     const calPanel =
       $id('stats-streak-calendar') || modal.querySelector?.('#stats-streak-calendar');
     if (calPanel) {
@@ -1353,8 +1652,59 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
         lobbyModalState.lobbyData,
         lobbyModalState.calendarYear,
         lobbyModalState.calendarMonth,
-        lobbyModalState.lang
+        lobbyModalState.lang,
+        null
       );
+    }
+  };
+
+  const selectCalendarDate = (dateStr) => {
+    if (!lobbyModalState || !dateStr) return;
+    const nextDate = lobbyModalState.selectedCalDate === dateStr ? null : dateStr;
+    lobbyModalState.selectedCalDate = nextDate;
+    const calPanel =
+      $id('stats-streak-calendar') || modal.querySelector?.('#stats-streak-calendar');
+    if (calPanel) {
+      const dayBtns = calPanel.querySelectorAll?.('button.fa-cal-cell[data-cal-date]') || [];
+      dayBtns.forEach((btn) => {
+        const match = Boolean(nextDate && btn.getAttribute?.('data-cal-date') === nextDate);
+        btn.classList?.toggle?.('is-selected', match);
+        btn.setAttribute?.('aria-pressed', match ? 'true' : 'false');
+      });
+      const detailEl =
+        calPanel.querySelector?.('#stats-cal-day-detail') || $id('stats-cal-day-detail');
+      if (detailEl) {
+        const detailHtml = nextDate
+          ? renderCalendarDayDetailHtml(lobbyModalState.lobbyData, nextDate, lobbyModalState.lang)
+          : '';
+        detailEl.innerHTML = detailHtml;
+        detailEl.classList?.toggle?.('is-empty', !detailHtml);
+      } else {
+        calPanel.innerHTML = renderStreakCalendarHtml(
+          lobbyModalState.lobbyData,
+          lobbyModalState.calendarYear,
+          lobbyModalState.calendarMonth,
+          lobbyModalState.lang,
+          nextDate
+        );
+      }
+    }
+    if (nextDate) {
+      const bounds = getCalendarMonthBounds(lobbyModalState.lobbyData);
+      const dayState = getCalendarDateState(lobbyModalState.lobbyData, nextDate, bounds.todayDate);
+      const daysAgo = utcDayDiff(nextDate, bounds.todayDate);
+      const selectedBtn = calPanel?.querySelector?.(
+        `button.fa-cal-cell[data-cal-date="${nextDate}"]`
+      );
+      const announcement = selectedBtn?.getAttribute?.('aria-label') || `${nextDate}, ${dayState}`;
+      FootyAnnouncer.announce(announcement, 'polite');
+      trackEvent('stats_calendar_day_select', {
+        game_id: 'lobby',
+        surface: 'streak_calendar',
+        date_key: nextDate,
+        target_status: dayState,
+        ...(daysAgo !== null ? { days_ago: daysAgo } : {}),
+      });
     }
   };
 
@@ -1416,18 +1766,73 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
   const calPanelEl =
     $id('stats-streak-calendar') || modal.querySelector?.('#stats-streak-calendar');
   calPanelEl?.addEventListener?.('click', (e) => {
+    if (!lobbyModalState) return;
     const navBtn = e?.target?.closest?.('#stats-cal-prev, #stats-cal-next');
-    if (!navBtn || navBtn.disabled || !lobbyModalState) return;
-    const isPrev = navBtn.id === 'stats-cal-prev';
-    setCalendarMonth(
-      lobbyModalState.calendarYear,
-      lobbyModalState.calendarMonth + (isPrev ? -1 : 1)
-    );
-    const refreshedBtn = calPanelEl.querySelector?.(`#${navBtn.id}`);
-    if (refreshedBtn && !refreshedBtn.disabled) {
-      refreshedBtn.focus?.();
-    } else {
-      calPanelEl.querySelector?.(isPrev ? '#stats-cal-next' : '#stats-cal-prev')?.focus?.();
+    if (navBtn) {
+      if (navBtn.disabled) return;
+      const isPrev = navBtn.id === 'stats-cal-prev';
+      setCalendarMonth(
+        lobbyModalState.calendarYear,
+        lobbyModalState.calendarMonth + (isPrev ? -1 : 1)
+      );
+      const refreshedBtn = calPanelEl.querySelector?.(`#${navBtn.id}`);
+      if (refreshedBtn && !refreshedBtn.disabled) {
+        refreshedBtn.focus?.();
+      } else {
+        calPanelEl.querySelector?.(isPrev ? '#stats-cal-next' : '#stats-cal-prev')?.focus?.();
+      }
+      return;
+    }
+
+    const dayBtn = e?.target?.closest?.('button.fa-cal-cell[data-cal-date]');
+    if (dayBtn) {
+      const dateStr = dayBtn.getAttribute?.('data-cal-date');
+      if (dateStr) selectCalendarDate(dateStr);
+      return;
+    }
+
+    const launchLink = e?.target?.closest?.('a[data-cal-launch]');
+    if (launchLink) {
+      const toGame = launchLink.getAttribute?.('data-cal-launch-game') || '';
+      const launchKind = launchLink.getAttribute?.('data-cal-launch') || 'archive';
+      const launchDate = launchLink.getAttribute?.('data-cal-launch-date') || '';
+      if (toGame) {
+        trackEvent('stats_calendar_day_launch', {
+          game_id: 'lobby',
+          from_game: 'lobby',
+          to_game: toGame,
+          surface: 'calendar_day_detail',
+          method: launchKind,
+          date_key: launchDate,
+          useBeacon: true,
+        });
+      }
+      return;
+    }
+
+    const archiveBtn = e?.target?.closest?.('#stats-cal-browse-archive-btn');
+    if (archiveBtn) {
+      const targetDate = archiveBtn.getAttribute?.('data-cal-archive-date') || '';
+      const targetGame = archiveBtn.getAttribute?.('data-cal-archive-game') || 'top_transfers';
+      const currentLang = lobbyModalState.lang;
+      trackEvent('stats_calendar_day_launch', {
+        game_id: 'lobby',
+        from_game: 'lobby',
+        to_game: targetGame,
+        surface: 'calendar_day_detail',
+        method: 'archive_browser',
+        date_key: targetDate,
+      });
+      if (
+        typeof window !== 'undefined' &&
+        typeof window.FootyUI?.openArchiveBrowser === 'function'
+      ) {
+        closeStatsModal();
+        window.FootyUI.openArchiveBrowser(targetGame, {
+          targetDate,
+          lang: currentLang,
+        });
+      }
     }
   });
 
@@ -1464,6 +1869,7 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
   modal._faLobbyReturnToOverview = returnToOverview;
   modal._faLobbySetView = setLobbyView;
   modal._faLobbySetCalendarMonth = setCalendarMonth;
+  modal._faLobbySelectCalendarDate = selectCalendarDate;
 
   stopStatsCountdown();
   stopStatsCountdownFn = FootyDailyProgress.startUtcCountdown(
@@ -1512,6 +1918,26 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
       ...(entrySource ? { entry_source: entrySource } : {}),
     });
   }
+}
+
+export function openLobbyStatsTrigger(el, opts) {
+  const ds = el?.dataset;
+  const action = el?.getAttribute?.('data-action');
+  const isTrophy = action === 'open-trophy-shelf';
+  const view = isTrophy ? 'trophies' : ds?.view;
+  return openStatsModal('lobby', el, {
+    ...ds,
+    ...(view && { view }),
+    entrySource:
+      ds?.entrySource ||
+      el?.getAttribute?.('data-entry-source') ||
+      (isTrophy
+        ? 'trophy_shelf_trigger'
+        : el?.id === 'lobby-stats-btn'
+          ? 'lobby_stats_btn'
+          : 'lobby_stats_trigger'),
+    ...opts,
+  });
 }
 
 export function openStatsModal(explicitGameId, triggerEl, opts) {

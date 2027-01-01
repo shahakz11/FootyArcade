@@ -84,7 +84,7 @@ if (import.meta.url) {
   runtimeState.entryScriptUrl = import.meta.url;
 }
 
-const ONBOARDING_REGISTRY = {};
+const ONBOARDING_REGISTRY = (runtimeState._onbReg = {});
 
 // Cached dynamic imports grouped by on-demand feature
 const _noop = () => {};
@@ -103,16 +103,13 @@ const loadChallenge = _li(() =>
 );
 const loadFeedback = _li(() => import('./feedback.js'));
 const loadStats = _li(() => import('./stats.js'));
-const loadOnboarding = _once(() =>
-  import('./onboarding.js').then(
-    (mod) => (Object.assign(ONBOARDING_REGISTRY, mod?.ONBOARDING_REGISTRY), mod)
-  )
-);
+const loadOnboarding = _once(() => import('./onboarding.js'));
 const loadSettings = _li(() => import('./settings.js'));
 const loadPwa = _once(() => import('./pwa.js'));
 const loadModal = _li(() => import('./modal.js'));
 const loadShare = _li(() => import('./share.js'));
-let preloadShare = () => (_isOnline() ? loadShare().catch(_noop) : Promise.resolve());
+const preloadShare = () => (_isOnline() ? loadShare().catch(_noop) : Promise.resolve());
+runtimeState._preloadShare = preloadShare;
 const loadHeaderOverflow = _once(() => import('./header-overflow.js'));
 const loadDelegatedAnalytics = _once(() => import('./delegated-analytics.js'));
 const FootyShortcuts = new Proxy(
@@ -124,9 +121,7 @@ const FootyShortcuts = new Proxy(
   }
 );
 const loadDailyProgressUi = () =>
-  _isOnline()
-    ? _importDailyProgressUi()
-    : Promise.resolve({ initGameSuggestions: _noop, initDailyRolloverBanner: _noop });
+  _isOnline() ? _importDailyProgressUi() : Promise.resolve({ initGameSuggestions: _noop });
 runtimeState._loadDialog = _once(() => import('./dialog.js'));
 runtimeState._loadConsentUi = _once(() => import('./consent-ui.js'));
 runtimeState._lmp = _once(() => import('./mixpanel.js'));
@@ -183,12 +178,7 @@ const autoInitHowToPlay = createAutoInitHowToPlay(() =>
 const autoInitChallenge = createAutoInitChallenge(
   () =>
     (runtimeState.challengeInitPromise = loadChallenge()
-      .then(async (m) => {
-        await m.initChallenge();
-        await m.initOpenChallenge();
-        runtimeState.refreshModalChallengeCards?.(m);
-        return m;
-      })
+      .then((m) => m.bootChallenges(m))
       .catch(() => null))
 );
 
@@ -284,10 +274,6 @@ bootstrapFootyRuntime(
     [
       loadShare,
       'share,shareWhatsApp,shareX,shareImage,renderScorecardPreview,shareOpenChallengeImage,buildShareText,buildShareUrl',
-      (preload) => {
-        preloadShare = () => (_isOnline() ? preload().catch(_noop) : Promise.resolve());
-        runtimeState._preloadShare = preloadShare;
-      },
     ],
     [_once(() => import('./var.js')), 'showFeedback,startVarReview'],
     [
@@ -325,33 +311,16 @@ bootstrapFootyRuntime(
       );
       if (!el) return;
       const id = el.id;
-      const action = el.getAttribute?.('data-action');
       if (id === 'how-to-play-btn') {
         clearHowToPlayCue(resolveGameIdLight());
-        return _openLazy(loadOnboarding, (m) => m.openHowToPlay(el, 'header_btn'));
+        return _openLazy(loadOnboarding, (m) => m.openHowToPlay(el));
       }
-      if (id !== 'fa-feedback-btn') e.preventDefault?.();
-      const isTrophy = action === 'open-trophy-shelf';
-      const isLobbyBtn = id === 'lobby-stats-btn';
-      const isLobbyStats = isLobbyBtn || action === 'open-lobby-stats' || isTrophy;
-      _openWithOverride(isLobbyStats ? loadStats : loadFeedback, (m, b, o) => {
-        if (!m.openStatsModal) return m.openFeedback(b, o);
-        const ds = b.dataset;
-        const view = isTrophy ? 'trophies' : ds?.view;
-        return m.openStatsModal('lobby', b, {
-          ...ds,
-          ...(view && { view }),
-          entrySource:
-            ds?.entrySource ||
-            b.getAttribute?.('data-entry-source') ||
-            (isTrophy
-              ? 'trophy_shelf_trigger'
-              : isLobbyBtn
-                ? 'lobby_stats_btn'
-                : 'lobby_stats_trigger'),
-          ...o,
-        });
-      })(el);
+      const isFbBtn = id === 'fa-feedback-btn';
+      if (!isFbBtn) e.preventDefault?.();
+      _openWithOverride(
+        isFbBtn || el.getAttribute?.('data-action') === 'open-feedback' ? loadFeedback : loadStats,
+        (m, b, o) => (m.openLobbyStatsTrigger || m.openFeedback)(b, o)
+      )(el);
     });
   },
   () => {
@@ -385,9 +354,7 @@ bootstrapFootyRuntime(
     bootLazyModules([
       [loadHeaderOverflow, (m) => m._mo()],
       [loadDelegatedAnalytics, (m) => m.initDelegatedAnalyticsTracking()],
-      ...(daily
-        ? [[loadDailyProgressUi, (m) => (m.initGameSuggestions?.(), m.initDailyRolloverBanner?.())]]
-        : []),
+      ...(daily ? [[loadDailyProgressUi, (m) => m.bootDailyProgressUi?.()]] : []),
     ]);
     if (daily) autoInitChallenge();
   },
