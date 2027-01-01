@@ -251,9 +251,9 @@ export function initBypassAndLandmarks() {
   let nav = null;
   const header = q(doc, 'header');
   if (header) {
-    nav = _attr(header, 'role') === 'navigation' ? header : q(header, 'nav,[role="navigation"]');
+    nav = _attr(header, 'role') === 'navigation' ? header : q(header, 'nav, [role="navigation"]');
     if (!nav) {
-      const isNav = (el) => !!(q(el, 'a[href],button') && !q(el, 'h1,h2,h3,h4,h5,h6'));
+      const isNav = (el) => !!(q(el, 'a[href], button') && !q(el, 'h1, h2, h3, h4, h5, h6'));
       const navTarget =
         q(header, '.fa-game-header-controls') ||
         [...(header.children || [])]
