@@ -163,8 +163,52 @@ class TestGeoParity(unittest.TestCase):
         self.assertIn("dezembro de 2026", content)
         self.assertIn("Transfermarkt", content)
         self.assertIn("00:00 UTC", content)
-        self.assertIn("7-day", content)
+        self.assertIn("90-day", content)
+        self.assertNotIn("7-day", content)
+        self.assertIn("All-Time", content)
+        self.assertIn("Custom Puzzle Studio", content)
         self.assertIn("VAR", content)
+        self.assertNotIn("Pasar y Jugar", content, "llms.txt must use canonical 'Pasa y Juega'")
+
+        from scripts.build_entity_hubs import PT_PILOT_ENTITY_ROUTES
+        from scripts.jsonld_graph import CURATED_LEAGUE_MODE_PT_BY_EN, CURATED_LEAGUE_MODE_ROUTES
+
+        expected_league_mode_pages = len(CURATED_LEAGUE_MODE_ROUTES) * 2 + len(
+            CURATED_LEAGUE_MODE_PT_BY_EN
+        )
+        expected_entity_hubs = len(build_geo_surfaces.LLMS_FULL_ENTITY_HUBS) * 2 + len(
+            PT_PILOT_ENTITY_ROUTES
+        )
+        self.assertEqual(expected_league_mode_pages, 327)
+        self.assertEqual(expected_entity_hubs, 125)
+        self.assertIn(
+            f"Leagues ({expected_league_mode_pages} League x Mode Pages, EN/ES/PT",
+            content,
+        )
+        self.assertIn(f"Directories ({expected_entity_hubs} Hubs, EN/ES/PT)", content)
+
+        for required_hub in (
+            f"{SITE_URL}/pt/ligas/bundesliga/",
+            f"{SITE_URL}/pt/ligas/europa-league/",
+            f"{SITE_URL}/pt/ligas/ligue-1/",
+            f"{SITE_URL}/pt/ligas/serie-a/",
+            f"{SITE_URL}/pt/jogar/passa-e-joga/",
+            f"{SITE_URL}/pt/jogar/desafio-online/",
+            f"{SITE_URL}/pt/jogar/pratica/",
+            f"{SITE_URL}/pt/jogar/criar/",
+            f"{SITE_URL}/play/create/",
+            f"{SITE_URL}/es/jugar/crear/",
+        ):
+            self.assertIn(required_hub, content, f"llms.txt missing hub URL: {required_hub}")
+
+        bare_rel_re = re.compile(r"`/[a-z0-9/_-]+/`")
+        for line in content.splitlines():
+            if line.startswith("|"):
+                continue
+            self.assertIsNone(
+                bare_rel_re.search(line),
+                f"llms.txt must not contain bare relative paths: {line}",
+            )
         for forbidden in FORBIDDEN_GLOBAL_PHRASES:
             self.assertNotIn(
                 forbidden, content.lower(), f"llms.txt contains forbidden phrase: {forbidden}"
@@ -224,6 +268,22 @@ class TestGeoParity(unittest.TestCase):
         self.assertIn("Transfermarkt", content)
         self.assertIn("June 2026", content)
         self.assertIn("00:00 UTC", content)
+        self.assertIn("90-day Archive Browser modal", content)
+        self.assertIn("All-Time", content)
+        self.assertIn("Custom Puzzle Studio", content)
+        self.assertIn(f"{SITE_URL}/play/create/", content)
+        self.assertIn(f"{SITE_URL}/es/jugar/crear/", content)
+        self.assertIn(f"{SITE_URL}/pt/jogar/criar/", content)
+        self.assertNotIn(
+            "Pasar y Jugar", content, "llms-full.txt must use canonical 'Pasa y Juega'"
+        )
+        from scripts.jsonld_graph import CURATED_LEAGUE_MODE_PT_BY_EN
+
+        self.assertIn(
+            f"**{len(CURATED_LEAGUE_MODE_PT_BY_EN)} Pacotes Jogáveis Liga × Modo PT-BR:**",
+            content,
+        )
+        self.assertNotIn("**95 Pacotes Jogáveis Liga × Modo PT-BR:**", content)
         self.assertNotIn("Piloto em Português", content)
         self.assertIn("Registros verificados do Transfermarkt até junho de 2026", content)
         for forbidden in FORBIDDEN_GLOBAL_PHRASES:
@@ -2624,12 +2684,12 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
         pnp_count = len(pnp_games)
         self.assertGreaterEqual(pnp_count, 12)
 
-        # 1. Every supportsPassAndPlay mode emits a Pass & Play / Pasar y Jugar Q&A in FAQPage JSON-LD
+        # 1. Every supportsPassAndPlay mode emits a Pass & Play / Pasa y Juega Q&A in FAQPage JSON-LD
         for g in pnp_games:
             gid = g["id"]
             for rel, needle in (
                 (f"games/{gid}.html", "pass & play"),
-                (f"es/games/{gid}.html", "pasar y jugar"),
+                (f"es/games/{gid}.html", "pasa y juega"),
             ):
                 html = open(os.path.join(ROOT_DIR, rel), encoding="utf-8").read()
                 faq_nodes = []
