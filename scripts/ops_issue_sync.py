@@ -18,6 +18,9 @@ from typing import Any
 
 ISSUE_KEY_MARKER_PREFIX = "<!-- PLAYMAKER_ISSUE_KEY: "
 ISSUE_KEY_MARKER_SUFFIX = " -->"
+MANAGED_WATCHDOG_LABEL = "source:ci-watchdog"
+TRUSTED_WATCHDOG_ACTORS = frozenset({"github-actions[bot]"})
+TRUSTED_AUTHOR_ASSOCIATIONS = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
 
 DEFAULT_LABELS: dict[str, tuple[str, str]] = {
     "source:ci-watchdog": ("1d76db", "Managed automatically by Playmaker Ops Watchdog"),
@@ -263,7 +266,7 @@ def _list_open_issues(
     seen_numbers: set[int] = set()
     for page in range(1, max_pages + 1):
         items = api_fn(
-            f"repos/{repo}/issues?state=open&labels=source:ci-watchdog"
+            f"repos/{repo}/issues?state=open&labels={MANAGED_WATCHDOG_LABEL}"
             f"&per_page={DEFAULT_OPEN_ISSUES_PER_PAGE}&page={page}"
         )
         if not isinstance(items, list):
@@ -373,27 +376,6 @@ def ensure_label(
         print(f"⚠️ Could not ensure label {label!r} on {repo}: {exc}", file=sys.stderr)
 
 
-def find_open_issues_by_key(
-    repo: str,
-    key: str,
-    *,
-    open_issues: list[dict[str, Any]] | None = None,
-    api_fn: ApiFn = run_gh_api,
-) -> list[dict[str, Any]]:
-    """Return open non-PR issues carrying the exact PLAYMAKER_ISSUE_KEY marker."""
-    marker = build_issue_marker(key)
-    issues = _list_open_issues(repo, api_fn=api_fn) if open_issues is None else open_issues
-    matches = [
-        item
-        for item in issues
-        if isinstance(item, dict)
-        and "pull_request" not in item
-        and marker in str(item.get("body") or "")
-    ]
-    matches.sort(key=lambda issue: int(issue.get("number") or 0))
-    return matches
-
-
 def _extract_label_names(issue: dict[str, Any]) -> list[str]:
     names: list[str] = []
     for entry in issue.get("labels") or []:
@@ -402,6 +384,38 @@ def _extract_label_names(issue: dict[str, Any]) -> list[str]:
         elif isinstance(entry, str) and entry:
             names.append(entry)
     return sorted(set(names))
+
+
+def _is_trusted_watchdog_issue(issue: dict[str, Any]) -> bool:
+    """Return True only when an issue carries the managed label and a trusted author."""
+    if MANAGED_WATCHDOG_LABEL not in _extract_label_names(issue):
+        return False
+    user = issue.get("user")
+    login = str(user.get("login") or "").strip().lower() if isinstance(user, dict) else ""
+    author_association = str(issue.get("author_association") or "").strip().upper()
+    return login in TRUSTED_WATCHDOG_ACTORS or author_association in TRUSTED_AUTHOR_ASSOCIATIONS
+
+
+def find_open_issues_by_key(
+    repo: str,
+    key: str,
+    *,
+    open_issues: list[dict[str, Any]] | None = None,
+    api_fn: ApiFn = run_gh_api,
+) -> list[dict[str, Any]]:
+    """Return open managed non-PR issues carrying the exact PLAYMAKER_ISSUE_KEY marker."""
+    marker = build_issue_marker(key)
+    issues = _list_open_issues(repo, api_fn=api_fn) if open_issues is None else open_issues
+    matches = [
+        item
+        for item in issues
+        if isinstance(item, dict)
+        and "pull_request" not in item
+        and _is_trusted_watchdog_issue(item)
+        and marker in str(item.get("body") or "")
+    ]
+    matches.sort(key=lambda issue: int(issue.get("number") or 0))
+    return matches
 
 
 def reconcile_issue(
@@ -420,7 +434,7 @@ def reconcile_issue(
     """Create, update, no-op, or auto-close a deduplicated ops tracking issue."""
     marker = build_issue_marker(key)
     full_body = body if marker in body else f"{marker}\n{body}"
-    desired_labels = sorted(set(labels) | {"source:ci-watchdog"})
+    desired_labels = sorted(set(labels) | {MANAGED_WATCHDOG_LABEL})
     matches = find_open_issues_by_key(repo, key, open_issues=open_issues, api_fn=api_fn)
 
     if status == "ok":
