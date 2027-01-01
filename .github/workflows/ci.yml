@@ -123,6 +123,7 @@ jobs:
             tests/test_trivia_and_answer_hubs.py \
             tests/test_unicode_normalization_and_reconciliation.py \
             tests/test_unified_non_senior_club_filter.py \
+            tests/test_upload_launchers.py \
             tests/test_var_retry_feedback_404.py \
             tests/test_verify_daily_puzzles_perf.py \
             tests/test_verify_outreach_leads.py \
