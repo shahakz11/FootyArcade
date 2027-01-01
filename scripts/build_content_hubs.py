@@ -2902,12 +2902,13 @@ def _get_league_pack_total(league_slug, game_id):
 
 
 def get_league_pack_summary():
-    """Return (league_count, total_packs, packs_by_slug) derived from LEAGUE_CONFIGS."""
+    """Return (league_count, total_packs, packs_by_slug) derived from LEAGUE_CONFIGS and LATAM_LEAGUE_CONFIGS."""
     from scripts import build_league_packs
 
+    all_configs = [*LEAGUE_CONFIGS, *LATAM_LEAGUE_CONFIGS]
     packs_by_slug = {}
     total_packs = 0
-    for cfg in LEAGUE_CONFIGS:
+    for cfg in all_configs:
         slug = cfg["slug"]
         modes = (
             build_league_packs.INTERNATIONAL_MODES
@@ -2917,7 +2918,7 @@ def get_league_pack_summary():
         count = sum(1 for mode_id in modes if _get_league_pack_total(slug, mode_id) > 0)
         packs_by_slug[slug] = count
         total_packs += count
-    return len(LEAGUE_CONFIGS), total_packs, packs_by_slug
+    return len(all_configs), total_packs, packs_by_slug
 
 
 def _build_pt_league_editorial_and_faqs(cfg, records, fmt_ctx):

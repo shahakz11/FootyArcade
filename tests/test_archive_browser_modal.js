@@ -279,6 +279,8 @@ function run() {
       titleSub: 'Club Connect Archive',
       playedSub: 'PLAYED',
       jumpSub: 'Jump to #',
+      randomSub: 'Random Unplayed',
+      randomAllSub: 'Random Replay',
     },
     {
       lang: 'es',
@@ -286,6 +288,8 @@ function run() {
       titleSub: 'Archivo de Conexión de Clubes',
       playedSub: 'JUGADOS',
       jumpSub: 'Ir al #',
+      randomSub: 'Aleatorio sin jugar',
+      randomAllSub: 'Repetir al azar',
     },
     {
       lang: 'pt',
@@ -293,6 +297,8 @@ function run() {
       titleSub: 'Arquivo de Conexão de Clubes',
       playedSub: 'JOGADOS',
       jumpSub: 'Ir para #',
+      randomSub: 'Aleatório não jogado',
+      randomAllSub: 'Repetir aleatório',
     },
   ]) {
     const triggerBtn = createEl('BUTTON', 'puzzle-badge');
@@ -325,6 +331,11 @@ function run() {
       `${tc.lang}: counter must show 3 / ${retainedTotal} ${tc.playedSub}`
     );
     assert.ok(modal.element.innerHTML.includes(tc.jumpSub), `${tc.lang}: missing jump label`);
+    assert.ok(
+      modal.element.innerHTML.includes('data-ab-random="true"') &&
+        modal.element.innerHTML.includes(tc.randomSub),
+      `${tc.lang}: missing localized Random Unplayed button`
+    );
     assert.ok(
       modal.element.innerHTML.includes(`min="${minNum}" max="${todayNum}"`),
       `${tc.lang}: jump input must enforce [${minNum}..${todayNum}] bounds`
@@ -1081,6 +1092,129 @@ function run() {
   }
   console.log('  ✓ 11. Trilingual EN/ES/PT retention copy verified for pruned and unpruned modes');
 
+  // 12. Random Unplayed shuffle: unplayed-only selection, todayNum exclusion, all-played fallback, and analytics
+  {
+    // 12a. Excludes played puzzles and todayNum when past unplayed/in_progress puzzles exist
+    const env = createSandbox({
+      pathname: '/games/club_connect.html',
+      nowMs: Date.UTC(2026, 11, 15, 12, 0, 0),
+    });
+    const { FootyUI } = env.sandbox;
+    const todayNum = FootyUI.getGamePuzzleNum('club_connect');
+    const minNum = FootyUI.getMinArchivePuzzleNum(todayNum);
+    const st = new FootyUI.FootyStorage('club_connect', { dailyOnly: true });
+    const expectedUnplayed = new Set([todayNum - 5, todayNum - 10]);
+    for (let n = minNum; n < todayNum; n++) {
+      if (expectedUnplayed.has(n)) continue;
+      st.recordResult(n, true, 5, 5, true, 'win');
+    }
+    // Leave todayNum unplayed as well; past unplayed must be preferred over todayNum
+    const pickedNums = new Set();
+    for (const rVal of [0, 0.99]) {
+      env.tracked.length = 0;
+      const origRandom = env.sandbox.Math.random;
+      env.sandbox.Math.random = () => rVal;
+      const modal = FootyUI.openArchiveBrowser('club_connect', { source: 'lobby_card' });
+      assert.ok(
+        modal.element.innerHTML.includes('data-ab-random-mode="unplayed"') &&
+          modal.element.innerHTML.includes('Random Unplayed'),
+        'Random button must show unplayed state when past unplayed puzzles exist'
+      );
+      const randomBtn = createEl('BUTTON');
+      randomBtn.setAttribute('data-ab-random', 'true');
+      randomBtn.closest = (sel) => (sel === '[data-ab-random]' ? randomBtn : null);
+      modal.element.dispatch('click', { target: randomBtn });
+      env.sandbox.Math.random = origRandom;
+
+      const replayEv = env.tracked.find((e) => e.name === 'archive_replay_click');
+      assert.ok(replayEv, 'Random unplayed click must emit archive_replay_click');
+      assert.strictEqual(
+        replayEv.params.extraDetails,
+        'surface: archive_browser_random',
+        'Random unplayed click must tag surface: archive_browser_random'
+      );
+      assert.strictEqual(
+        replayEv.params.entry_source,
+        'lobby_card',
+        'Random unplayed click must preserve entry_source from openArchiveBrowser'
+      );
+      assert.ok(
+        expectedUnplayed.has(replayEv.params.puzzle_num),
+        `Random unplayed must pick only from past unplayed set, got #${replayEv.params.puzzle_num}`
+      );
+      assert.notStrictEqual(
+        replayEv.params.puzzle_num,
+        todayNum,
+        'Random unplayed must exclude todayNum when past unplayed puzzles exist'
+      );
+      assert.strictEqual(
+        env.sandbox.location.href,
+        `club_connect_p${replayEv.params.puzzle_num}.html`,
+        'Random unplayed must navigate to picked archive permalink'
+      );
+      pickedNums.add(replayEv.params.puzzle_num);
+    }
+    assert.strictEqual(pickedNums.size, 2, 'Uniform random selection must cover all candidates');
+
+    // 12b. When all past puzzles are played but todayNum is unplayed, picks todayNum
+    st.recordResult(todayNum - 5, true, 5, 5, true, 'win');
+    st.recordResult(todayNum - 10, false, 2, 5, true, 'partial');
+    env.tracked.length = 0;
+    const modalTodayOnly = FootyUI.openArchiveBrowser('club_connect');
+    assert.ok(
+      modalTodayOnly.element.innerHTML.includes('data-ab-random-mode="unplayed"'),
+      'When todayNum is still unplayed, random button remains in unplayed mode'
+    );
+    const randomBtnToday = createEl('BUTTON');
+    randomBtnToday.setAttribute('data-ab-random', 'true');
+    randomBtnToday.closest = (sel) => (sel === '[data-ab-random]' ? randomBtnToday : null);
+    modalTodayOnly.element.dispatch('click', { target: randomBtnToday });
+    const dailyEv = env.tracked.find((e) => e.name === 'daily_return_click');
+    assert.ok(dailyEv, 'When only todayNum is unplayed, random click must emit daily_return_click');
+    assert.strictEqual(dailyEv.params.extraDetails, 'surface: archive_browser_random');
+    assert.strictEqual(env.sandbox.location.href, 'club_connect.html');
+
+    // 12c. All-played fallback across EN / ES / PT: updates button label and picks a retained archive puzzle
+    for (const tc of [
+      { lang: 'en', path: '/games/club_connect.html', label: 'Random Replay' },
+      { lang: 'es', path: '/es/games/club_connect.html', label: 'Repetir al azar' },
+      { lang: 'pt', path: '/pt/games/club_connect.html', label: 'Repetir aleatório' },
+    ]) {
+      const allEnv = createSandbox({
+        pathname: tc.path,
+        nowMs: Date.UTC(2026, 11, 15, 12, 0, 0),
+      });
+      const allUI = allEnv.sandbox.FootyUI;
+      const tNum = allUI.getGamePuzzleNum('club_connect');
+      const mNum = allUI.getMinArchivePuzzleNum(tNum);
+      const allSt = new allUI.FootyStorage('club_connect', { dailyOnly: true });
+      for (let n = mNum; n <= tNum; n++) {
+        allSt.recordResult(n, n % 3 !== 0, 5, 5, true, n % 3 === 0 ? 'loss' : 'win');
+      }
+      const allModal = allUI.openArchiveBrowser('club_connect');
+      assert.ok(
+        allModal.element.innerHTML.includes('data-ab-random-mode="replay"') &&
+          allModal.element.innerHTML.includes(tc.label),
+        `${tc.lang}: all-played fallback must render "${tc.label}" with replay mode`
+      );
+      const rBtn = createEl('BUTTON');
+      rBtn.setAttribute('data-ab-random', 'true');
+      rBtn.closest = (sel) => (sel === '[data-ab-random]' ? rBtn : null);
+      allModal.element.dispatch('click', { target: rBtn });
+      const ev = allEnv.tracked.find((e) => e.name === 'archive_replay_click');
+      assert.ok(ev, `${tc.lang}: all-played random click must emit archive_replay_click`);
+      assert.strictEqual(ev.params.extraDetails, 'surface: archive_browser_random');
+      assert.strictEqual(ev.params.entry_source, 'direct');
+      assert.strictEqual(ev.params.locale, tc.lang);
+      assert.ok(
+        ev.params.puzzle_num >= mNum && ev.params.puzzle_num < tNum,
+        `${tc.lang}: all-played fallback must pick within [${mNum}..${tNum - 1}], got #${ev.params.puzzle_num}`
+      );
+    }
+  }
+  console.log(
+    '  ✓ 12. Random Unplayed shuffle, todayNum exclusion, all-played fallback (EN/ES/PT), and analytics verified'
+  );
   console.log('All Archive Browser modal tests passed!');
 }
 
