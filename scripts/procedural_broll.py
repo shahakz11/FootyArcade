@@ -27,15 +27,15 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
-from scripts.broll_ffmpeg import DEFAULT_CRF, DEFAULT_PRESET  # noqa: E402
-from scripts.broll_manager import (  # noqa: E402
+from scripts.broll_ffmpeg import DEFAULT_CRF, DEFAULT_PRESET
+from scripts.broll_manager import (
     ASPECT_RATIO_TOLERANCE,
     PREFERRED_BROLL_HEIGHT,
     PREFERRED_BROLL_WIDTH,
     _get_video_dimensions,
     validate_broll_dimensions,
 )
-from scripts.render_helpers import get_ffmpeg_exe  # noqa: E402
+from scripts.render_helpers import get_ffmpeg_exe
 
 DEFAULT_PROCEDURAL_WIDTH = PREFERRED_BROLL_WIDTH  # 720
 DEFAULT_PROCEDURAL_HEIGHT = PREFERRED_BROLL_HEIGHT  # 1280

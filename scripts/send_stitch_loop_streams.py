@@ -16,7 +16,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from fetch_analytics import fetch_outreach_attribution  # noqa: E402
+from fetch_analytics import fetch_outreach_attribution
 
 
 def _ensure_large_csv_field_limit() -> None:

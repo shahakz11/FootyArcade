@@ -1140,7 +1140,7 @@ def main():
     parsed_dates = pd.to_datetime(df_transfers["transfer_date"], errors="coerce")
     df_transfers = df_transfers[(parsed_dates.isna()) | (parsed_dates <= cutoff_str)].copy()
 
-    # Load aliases from private/aliases_config.json if available
+    # Load aliases from data/aliases_config.json if available
     alias_cfg = load_aliases_config()
     loaded_aliases = get_club_alias_map(alias_cfg)
 

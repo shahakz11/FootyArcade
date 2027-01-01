@@ -37,7 +37,6 @@ except ImportError:
     from nationality_utils import is_known_nationality, normalize_nationality
 
 CONFIG_RELATIVE_PATH = os.path.join("data", "aliases_config.json")
-LEGACY_CONFIG_RELATIVE_PATH = os.path.join("private", "aliases_config.json")
 
 
 def has_invisible_format_chars(text):
@@ -1328,32 +1327,18 @@ canonicalize_club_key.cache_clear = _canonicalize_club_key_cached.cache_clear
 
 def get_config_path(root_dir=None, for_writing=False):
     """
-    Return the path to aliases_config.json.
-    Prioritizes data/aliases_config.json (tracked in git for production deployment).
-    Falls back to legacy private/aliases_config.json if data/ does not exist during reads.
+    Return the path to data/aliases_config.json (tracked in git for production deployment).
     """
     if not root_dir:
         cur_dir = os.path.dirname(os.path.abspath(__file__))
         root_dir = os.path.abspath(os.path.join(cur_dir, ".."))
 
-    primary_path = os.path.join(root_dir, CONFIG_RELATIVE_PATH)
-    if for_writing:
-        return primary_path
-
-    if os.path.exists(primary_path):
-        return primary_path
-
-    legacy_path = os.path.join(root_dir, LEGACY_CONFIG_RELATIVE_PATH)
-    if os.path.exists(legacy_path):
-        return legacy_path
-
-    return primary_path
+    return os.path.join(root_dir, CONFIG_RELATIVE_PATH)
 
 
 def load_aliases_config(root_dir=None):
     """
-    Load aliases_config.json from data/ (or legacy private/) folder via the shared
-    stat-keyed JSON cache.
+    Load aliases_config.json from data/ folder via the shared stat-keyed JSON cache.
     If missing or invalid, returns an empty default schema.
     Callers must treat the returned dict as read-only (copy before mutating).
     """
