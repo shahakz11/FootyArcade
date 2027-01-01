@@ -493,6 +493,27 @@ function buildPlayedCacheKey(endpointHash, utcDate) {
   );
 }
 
+async function invalidatePlayedCache(playedCache, endpointHash, nowDate) {
+  if (!playedCache || typeof playedCache.delete !== 'function') return;
+  const todayUtc = getUtcDateKey(nowDate);
+  const yesterdayUtc = shiftDateKey(todayUtc, -1);
+  for (const utcDate of [todayUtc, yesterdayUtc]) {
+    try {
+      await playedCache.delete(buildPlayedCacheKey(endpointHash, utcDate));
+    } catch {
+      // Non-fatal if edge cache delete throws
+    }
+  }
+}
+
+function didStatementMutateRow(result) {
+  if (!result || result.success === false) return false;
+  if (result.meta && typeof result.meta.changes === 'number') {
+    return result.meta.changes > 0;
+  }
+  return true;
+}
+
 function getCorsHeaders(request, env) {
   const origin = (request.headers.get('Origin') || '').trim();
   const allowlist = getAllowedOrigins(env);
@@ -663,6 +684,7 @@ export async function handleFetch(request, env, deps = {}) {
     const updatedAt = nowDate.toISOString();
     const todayUtcDate = getUtcDateKey(nowDate);
 
+    let shouldInvalidatePlayedCache;
     try {
       const existing = await env.PUSH_DB.prepare(
         'SELECT last_sent_date, last_sent_utc_date, last_played_utc_date FROM push_subscriptions WHERE endpoint_hash = ?'
@@ -674,6 +696,7 @@ export async function handleFetch(request, env, deps = {}) {
         isValidUtcDate(existing.last_played_utc_date)
           ? existing.last_played_utc_date.trim()
           : existing?.last_played_utc_date || null;
+      shouldInvalidatePlayedCache = !existing || existingLastPlayedUtcDate !== todayUtcDate;
       const mergedLastPlayedUtcDate =
         clientLastPlayedUtcDate && existingLastPlayedUtcDate
           ? clientLastPlayedUtcDate >= existingLastPlayedUtcDate
@@ -727,6 +750,10 @@ export async function handleFetch(request, env, deps = {}) {
         .run();
     } catch (err) {
       return dbErrorResponse(err);
+    }
+
+    if (shouldInvalidatePlayedCache) {
+      await invalidatePlayedCache(getPlayedDedupeCache(deps), endpointHash, nowDate);
     }
 
     return jsonResponse({ ok: true, time, timeZone, locale }, 200, corsHeaders);
@@ -846,6 +873,8 @@ export async function handleFetch(request, env, deps = {}) {
     } catch (err) {
       return dbErrorResponse(err);
     }
+
+    await invalidatePlayedCache(getPlayedDedupeCache(deps), endpointHash, new Date(nowMs));
 
     return jsonResponse({ ok: true }, 200, corsHeaders);
   }
@@ -998,6 +1027,7 @@ export async function handleScheduled(event, env, deps = {}) {
     sent: 0,
     deleted: 0,
     failed: 0,
+    checkpointFailures: 0,
   };
   if (!env?.PUSH_DB) {
     return stats;
@@ -1013,19 +1043,37 @@ export async function handleScheduled(event, env, deps = {}) {
 
   const runBatchOrSequential = async (statements) => {
     if (typeof env.PUSH_DB.batch === 'function') {
-      await env.PUSH_DB.batch(statements);
-    } else {
-      for (const stmt of statements) {
-        await stmt.run();
-      }
+      const results = await env.PUSH_DB.batch(statements);
+      return Array.isArray(results) ? results : statements.map(() => ({ success: true }));
     }
+    const results = [];
+    for (const stmt of statements) {
+      results.push(await stmt.run());
+    }
+    return results;
   };
 
   const flushStatements = async (statements, { retry = false, phase = 'checkpoint' } = {}) => {
-    if (statements.length === 0) return true;
+    if (statements.length === 0) return { ok: true, results: [] };
     try {
-      await runBatchOrSequential(statements);
-      return true;
+      const results = await runBatchOrSequential(statements);
+      const failedCount = results.filter((res) => res?.success === false).length;
+      if (failedCount === 0) {
+        return { ok: true, results };
+      }
+      if (!retry) {
+        logger.error(
+          JSON.stringify({
+            event: 'push_db_checkpoint_error',
+            phase,
+            batch_size: statements.length,
+            failed_count: failedCount,
+            error: 'D1StatementFailed',
+          })
+        );
+        return { ok: false, results };
+      }
+      throw new Error('D1StatementFailed');
     } catch (firstErr) {
       if (!retry) {
         logger.error(
@@ -1036,22 +1084,35 @@ export async function handleScheduled(event, env, deps = {}) {
             error: firstErr?.name || 'Error',
           })
         );
-        return false;
+        return { ok: false, results: statements.map(() => ({ success: false, error: firstErr })) };
       }
 
       // Retry batch once before falling back to per-statement writes.
       try {
-        await runBatchOrSequential(statements);
-        return true;
+        const retryResults = await runBatchOrSequential(statements);
+        const retryFailedCount = retryResults.filter((res) => res?.success === false).length;
+        if (retryFailedCount === 0) {
+          return { ok: true, results: retryResults };
+        }
+        throw new Error('D1StatementFailed', { cause: firstErr });
       } catch (retryErr) {
         let failedCount = 0;
         let lastErr = retryErr;
+        const fallbackResults = [];
         for (const stmt of statements) {
           try {
-            await stmt.run();
+            const stmtRes = await stmt.run();
+            if (stmtRes?.success === false) {
+              failedCount += 1;
+              lastErr = new Error('D1StatementFailed');
+              fallbackResults.push({ ...stmtRes, success: false, error: lastErr });
+            } else {
+              fallbackResults.push(stmtRes);
+            }
           } catch (stmtErr) {
             failedCount += 1;
             lastErr = stmtErr;
+            fallbackResults.push({ success: false, error: stmtErr });
           }
         }
         if (failedCount > 0) {
@@ -1064,25 +1125,42 @@ export async function handleScheduled(event, env, deps = {}) {
               error: lastErr?.name || 'Error',
             })
           );
-          return false;
+          return { ok: false, results: fallbackResults };
         }
-        return true;
+        return { ok: true, results: fallbackResults };
       }
     }
   };
 
+  let cursorNextDue = null;
+  let cursorEndpointHash = null;
+
   for (let page = 0; page < MAX_SCAN_PAGES && dueBatch.length < batchLimit; page += 1) {
-    const queryResult = await env.PUSH_DB.prepare(
-      `SELECT endpoint_hash, endpoint, p256dh, auth, time, time_zone, locale,
-              last_sent_date, last_sent_utc_date, last_played_utc_date,
-              next_due_at, consecutive_failures
-       FROM push_subscriptions
-       WHERE next_due_at <= ?
-       ORDER BY next_due_at ASC, endpoint_hash ASC
-       LIMIT ?`
-    )
-      .bind(nowIso, scanLimit)
-      .all();
+    const queryResult =
+      cursorNextDue !== null && cursorEndpointHash !== null
+        ? await env.PUSH_DB.prepare(
+            `SELECT endpoint_hash, endpoint, p256dh, auth, time, time_zone, locale,
+                    last_sent_date, last_sent_utc_date, last_played_utc_date,
+                    next_due_at, consecutive_failures, updated_at
+             FROM push_subscriptions
+             WHERE next_due_at <= ?
+               AND (next_due_at > ? OR (next_due_at = ? AND endpoint_hash > ?))
+             ORDER BY next_due_at ASC, endpoint_hash ASC
+             LIMIT ?`
+          )
+            .bind(nowIso, cursorNextDue, cursorNextDue, cursorEndpointHash, scanLimit)
+            .all()
+        : await env.PUSH_DB.prepare(
+            `SELECT endpoint_hash, endpoint, p256dh, auth, time, time_zone, locale,
+                    last_sent_date, last_sent_utc_date, last_played_utc_date,
+                    next_due_at, consecutive_failures, updated_at
+             FROM push_subscriptions
+             WHERE next_due_at <= ?
+             ORDER BY next_due_at ASC, endpoint_hash ASC
+             LIMIT ?`
+          )
+            .bind(nowIso, scanLimit)
+            .all();
 
     const rows = Array.isArray(queryResult?.results) ? queryResult.results : [];
     const preDispatchStatements = [];
@@ -1109,9 +1187,9 @@ export async function handleScheduled(event, env, deps = {}) {
       ) {
         if (row?.endpoint_hash) {
           preDispatchStatements.push(
-            env.PUSH_DB.prepare('DELETE FROM push_subscriptions WHERE endpoint_hash = ?').bind(
-              row.endpoint_hash
-            )
+            env.PUSH_DB.prepare(
+              'DELETE FROM push_subscriptions WHERE endpoint_hash = ? AND updated_at = ?'
+            ).bind(row.endpoint_hash, row.updated_at)
           );
           stats.deleted += 1;
         }
@@ -1222,8 +1300,8 @@ export async function handleScheduled(event, env, deps = {}) {
         });
         preDispatchStatements.push(
           env.PUSH_DB.prepare(
-            'UPDATE push_subscriptions SET consecutive_failures = 0, next_due_at = ?, updated_at = ? WHERE endpoint_hash = ?'
-          ).bind(normalizedNextDue, nowIso, row.endpoint_hash)
+            'UPDATE push_subscriptions SET consecutive_failures = 0, next_due_at = ?, updated_at = ? WHERE endpoint_hash = ? AND updated_at = ?'
+          ).bind(normalizedNextDue, nowIso, row.endpoint_hash, row.updated_at)
         );
         continue;
       }
@@ -1243,8 +1321,8 @@ export async function handleScheduled(event, env, deps = {}) {
         });
         preDispatchStatements.push(
           env.PUSH_DB.prepare(
-            'UPDATE push_subscriptions SET consecutive_failures = 0, next_due_at = ?, updated_at = ? WHERE endpoint_hash = ?'
-          ).bind(nextDueAfterPlay, nowIso, row.endpoint_hash)
+            'UPDATE push_subscriptions SET consecutive_failures = 0, next_due_at = ?, updated_at = ? WHERE endpoint_hash = ? AND updated_at = ?'
+          ).bind(nextDueAfterPlay, nowIso, row.endpoint_hash, row.updated_at)
         );
         continue;
       }
@@ -1258,16 +1336,23 @@ export async function handleScheduled(event, env, deps = {}) {
       });
     }
 
-    const preFlushOk = await flushStatements(preDispatchStatements, {
+    const preFlush = await flushStatements(preDispatchStatements, {
       retry: true,
       phase: 'pre_dispatch',
     });
 
+    if (rows.length > 0) {
+      const lastRow = rows[rows.length - 1];
+      cursorNextDue = lastRow?.next_due_at ?? null;
+      cursorEndpointHash = lastRow?.endpoint_hash ?? null;
+    }
+
     if (
       dueBatch.length >= batchLimit ||
       rows.length < scanLimit ||
-      preDispatchStatements.length === 0 ||
-      !preFlushOk
+      !preFlush.ok ||
+      cursorNextDue === null ||
+      cursorEndpointHash === null
     ) {
       break;
     }
@@ -1283,7 +1368,7 @@ export async function handleScheduled(event, env, deps = {}) {
   });
 
   const scheduleFailureUpdate = (
-    statements,
+    statementEntries,
     row,
     consecutiveFailures,
     status,
@@ -1307,20 +1392,24 @@ export async function handleScheduled(event, env, deps = {}) {
     stats.failed += 1;
 
     if (shouldDelete) {
-      statements.push(
-        env.PUSH_DB.prepare('DELETE FROM push_subscriptions WHERE endpoint_hash = ?').bind(
-          row.endpoint_hash
-        )
-      );
+      statementEntries.push({
+        statement: env.PUSH_DB.prepare(
+          'DELETE FROM push_subscriptions WHERE endpoint_hash = ? AND updated_at = ?'
+        ).bind(row.endpoint_hash, nowIso),
+        kind: 'delete',
+        endpointHash: row.endpoint_hash,
+      });
       stats.deleted += 1;
     } else {
       const backoffSec = computeFailureBackoffSeconds(nextFailures, retryAfterSeconds);
       const backoffNextDue = new Date(nowMs + backoffSec * 1000).toISOString();
-      statements.push(
-        env.PUSH_DB.prepare(
-          'UPDATE push_subscriptions SET consecutive_failures = ?, next_due_at = ?, updated_at = ? WHERE endpoint_hash = ?'
-        ).bind(nextFailures, backoffNextDue, nowIso, row.endpoint_hash)
-      );
+      statementEntries.push({
+        statement: env.PUSH_DB.prepare(
+          'UPDATE push_subscriptions SET consecutive_failures = ?, next_due_at = ?, updated_at = ? WHERE endpoint_hash = ? AND updated_at = ?'
+        ).bind(nextFailures, backoffNextDue, nowIso, row.endpoint_hash, nowIso),
+        kind: 'backoff',
+        endpointHash: row.endpoint_hash,
+      });
     }
   };
 
@@ -1342,21 +1431,29 @@ export async function handleScheduled(event, env, deps = {}) {
 
     // Pre-claim this chunk in D1 by advancing next_due_at to the next day's due time
     // before calling sendPush so transient post-send checkpoint errors never duplicate pushes.
+    // Guard with CAS predicates so overlapping cron ticks or concurrent schedule edits never collide.
     const preClaimStatements = chunk.map(({ row, claimedNextDue }) =>
       env.PUSH_DB.prepare(
-        'UPDATE push_subscriptions SET next_due_at = ?, updated_at = ? WHERE endpoint_hash = ?'
-      ).bind(claimedNextDue, nowIso, row.endpoint_hash)
+        'UPDATE push_subscriptions SET next_due_at = ?, updated_at = ? WHERE endpoint_hash = ? AND next_due_at = ? AND updated_at = ?'
+      ).bind(claimedNextDue, nowIso, row.endpoint_hash, row.next_due_at, row.updated_at)
     );
-    const preClaimOk = await flushStatements(preClaimStatements, {
+    const preClaimFlush = await flushStatements(preClaimStatements, {
       retry: false,
       phase: 'pre_claim',
     });
-    if (!preClaimOk) {
+    if (!preClaimFlush.ok) {
+      continue;
+    }
+
+    const claimedChunk = chunk.filter((_, idx) =>
+      didStatementMutateRow(preClaimFlush.results[idx])
+    );
+    if (claimedChunk.length === 0) {
       continue;
     }
 
     const chunkResults = await Promise.all(
-      chunk.map(async ({ row, dateKey, utcDate, consecutiveFailures, claimedNextDue }) => {
+      claimedChunk.map(async ({ row, dateKey, utcDate, consecutiveFailures, claimedNextDue }) => {
         const payload = buildNotificationPayload(row.locale);
         stats.dispatched += 1;
         try {
@@ -1394,7 +1491,7 @@ export async function handleScheduled(event, env, deps = {}) {
       })
     );
 
-    const chunkStatements = [];
+    const chunkStatementEntries = [];
     for (const {
       row,
       dateKey,
@@ -1406,7 +1503,7 @@ export async function handleScheduled(event, env, deps = {}) {
     } of chunkResults) {
       if (error) {
         scheduleFailureUpdate(
-          chunkStatements,
+          chunkStatementEntries,
           row,
           consecutiveFailures,
           0,
@@ -1414,23 +1511,27 @@ export async function handleScheduled(event, env, deps = {}) {
           error?.name || 'Error'
         );
       } else if (result && (result.status === 404 || result.status === 410)) {
-        chunkStatements.push(
-          env.PUSH_DB.prepare('DELETE FROM push_subscriptions WHERE endpoint_hash = ?').bind(
-            row.endpoint_hash
-          )
-        );
+        chunkStatementEntries.push({
+          statement: env.PUSH_DB.prepare(
+            'DELETE FROM push_subscriptions WHERE endpoint_hash = ? AND updated_at = ?'
+          ).bind(row.endpoint_hash, nowIso),
+          kind: 'delete',
+          endpointHash: row.endpoint_hash,
+        });
         stats.deleted += 1;
       } else if (result && result.ok) {
-        chunkStatements.push(
-          env.PUSH_DB.prepare(
-            'UPDATE push_subscriptions SET last_sent_date = ?, last_sent_utc_date = ?, consecutive_failures = 0, next_due_at = ?, updated_at = ? WHERE endpoint_hash = ?'
-          ).bind(dateKey, utcDate, claimedNextDue, nowIso, row.endpoint_hash)
-        );
+        chunkStatementEntries.push({
+          statement: env.PUSH_DB.prepare(
+            'UPDATE push_subscriptions SET last_sent_date = ?, last_sent_utc_date = ?, consecutive_failures = 0, next_due_at = ?, updated_at = ? WHERE endpoint_hash = ? AND updated_at = ?'
+          ).bind(dateKey, utcDate, claimedNextDue, nowIso, row.endpoint_hash, nowIso),
+          kind: 'sent',
+          endpointHash: row.endpoint_hash,
+        });
         stats.sent += 1;
       } else {
         const status = result ? result.status : 0;
         scheduleFailureUpdate(
-          chunkStatements,
+          chunkStatementEntries,
           row,
           consecutiveFailures,
           status,
@@ -1439,7 +1540,45 @@ export async function handleScheduled(event, env, deps = {}) {
       }
     }
 
-    await flushStatements(chunkStatements, { retry: true, phase: 'post_send' });
+    const postSendFlush = await flushStatements(
+      chunkStatementEntries.map((entry) => entry.statement),
+      { retry: true, phase: 'post_send' }
+    );
+
+    if (!postSendFlush.ok) {
+      for (let idx = 0; idx < chunkStatementEntries.length; idx += 1) {
+        const entry = chunkStatementEntries[idx];
+        const stmtResult = postSendFlush.results[idx];
+        if (stmtResult && stmtResult.success !== false) {
+          continue;
+        }
+        if (entry.kind === 'backoff' || entry.kind === 'delete') {
+          let recovered = false;
+          let finalErr = stmtResult?.error || null;
+          try {
+            const retryRes = await entry.statement.run();
+            if (retryRes && retryRes.success !== false) {
+              recovered = true;
+            }
+          } catch (retryErr) {
+            finalErr = retryErr;
+          }
+          if (!recovered) {
+            stats.checkpointFailures += 1;
+            logger.error(
+              JSON.stringify({
+                event: 'push_post_send_checkpoint_failed',
+                endpoint_hash: entry.endpointHash,
+                action: entry.kind,
+                error: finalErr?.name || 'Error',
+              })
+            );
+          }
+        } else {
+          stats.checkpointFailures += 1;
+        }
+      }
+    }
   }
 
   return stats;

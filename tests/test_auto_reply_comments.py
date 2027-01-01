@@ -1008,6 +1008,538 @@ class TestYouTubePoolMatchingPaginationAndInstagramIdentity(unittest.TestCase):
             self.assertIn("username lookup down", output)
             self.assertEqual(load_ledger(ig_ledger), {})
 
+    def test_instagram_prefilters_unmatched_captions_without_comment_calls_or_pool(self):
+        import concurrent.futures
+        import io
+        import json
+        from contextlib import redirect_stdout
+        from unittest.mock import patch
+        import scripts.auto_reply_comments as ar
+
+        def make_resp(payload):
+            raw = json.dumps(payload).encode("utf-8")
+
+            class _Resp:
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *args):
+                    return False
+
+                def read(self):
+                    return raw
+
+            return _Resp()
+
+        pools = [
+            {
+                "type": "this_and_that",
+                "game_day": 5,
+                "statement_a": "Premier League",
+                "statement_b": "Champions League",
+                "players": ["Didier Drogba", "Thierry Henry"],
+            }
+        ]
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ig_cfg = os.path.join(tmpdir, "instagram_config.json")
+            ig_ledger = os.path.join(tmpdir, "ig_ledger.json")
+            with open(ig_cfg, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "access_token": "TEST_IG_TOKEN",
+                        "ig_user_id": "999000",
+                        "username": "playmaker.official",
+                    },
+                    f,
+                )
+
+            comment_urls = []
+            posted_replies = []
+
+            def fake_urlopen_single_match(req, timeout=10):
+                if "/media?" in req.full_url:
+                    return make_resp(
+                        {
+                            "data": [
+                                {
+                                    "id": "m_zero",
+                                    "caption": "Unmatched zero-comment reel",
+                                    "comments_count": 0,
+                                },
+                                {
+                                    "id": "m_unmatched",
+                                    "caption": "Promo reel with no puzzle info",
+                                    "comments_count": 5,
+                                },
+                                {
+                                    "id": "m_empty_caption",
+                                    "caption": "",
+                                    "comments_count": 2,
+                                },
+                                {
+                                    "id": "m_matched",
+                                    "caption": "⚡ THIS & THAT #5: Premier League & Champions League",
+                                    "comments_count": 1,
+                                },
+                            ]
+                        }
+                    )
+                if "/comments?" in req.full_url:
+                    comment_urls.append(req.full_url)
+                    self.assertIn("/m_matched/comments?", req.full_url)
+                    return make_resp(
+                        {
+                            "data": [
+                                {
+                                    "id": "c_match_1",
+                                    "username": "real_fan",
+                                    "from": {"id": "12345"},
+                                    "text": "Didier Drogba",
+                                    "replies": {"data": []},
+                                }
+                            ]
+                        }
+                    )
+                if "/c_match_1/replies" in req.full_url:
+                    posted_replies.append(req.full_url)
+                    return make_resp({"id": "ig_rep_single"})
+                raise AssertionError(f"Unexpected URL: {req.full_url}")
+
+            buf = io.StringIO()
+            with (
+                patch.object(ar, "IG_CONFIG_FILE", ig_cfg),
+                patch.object(ar, "IG_LEDGER_FILE", ig_ledger),
+                patch.object(ar, "get_all_active_daily_answer_pools", return_value=pools),
+                patch("urllib.request.urlopen", side_effect=fake_urlopen_single_match),
+                patch.object(
+                    concurrent.futures,
+                    "ThreadPoolExecutor",
+                    side_effect=AssertionError("Should not spawn executor for <= 1 matched post"),
+                ),
+                redirect_stdout(buf),
+            ):
+                res = ar.run_instagram_auto_replies(dry_run=False, limit=10)
+
+            output = buf.getvalue()
+            self.assertEqual(len(comment_urls), 1)
+            self.assertEqual(len(posted_replies), 1)
+            self.assertEqual(
+                res,
+                {
+                    "platform": "instagram",
+                    "ok": True,
+                    "error_type": None,
+                    "error": None,
+                    "checked": 1,
+                    "matched": 1,
+                    "replied": 1,
+                },
+            )
+            self.assertIn("Promo reel with no puzzle info", output)
+            self.assertNotIn("Unmatched zero-comment reel", output)
+
+            # Zero matched posts should also make zero /comments calls and spawn no executor.
+            zero_comment_urls = []
+
+            def fake_urlopen_zero_matches(req, timeout=10):
+                if "/media?" in req.full_url:
+                    return make_resp(
+                        {
+                            "data": [
+                                {
+                                    "id": "m_only_unmatched",
+                                    "caption": "Behind the scenes clip",
+                                    "comments_count": 4,
+                                }
+                            ]
+                        }
+                    )
+                if "/comments?" in req.full_url:
+                    zero_comment_urls.append(req.full_url)
+                raise AssertionError(f"Unexpected URL: {req.full_url}")
+
+            with (
+                patch.object(ar, "IG_CONFIG_FILE", ig_cfg),
+                patch.object(ar, "IG_LEDGER_FILE", ig_ledger),
+                patch.object(ar, "get_all_active_daily_answer_pools", return_value=pools),
+                patch("urllib.request.urlopen", side_effect=fake_urlopen_zero_matches),
+                patch.object(
+                    concurrent.futures,
+                    "ThreadPoolExecutor",
+                    side_effect=AssertionError("Should not spawn executor for 0 matched posts"),
+                ),
+                redirect_stdout(io.StringIO()),
+            ):
+                res_zero = ar.run_instagram_auto_replies(dry_run=False, limit=10)
+
+            self.assertEqual(zero_comment_urls, [])
+            self.assertEqual(res_zero["checked"], 0)
+            self.assertEqual(res_zero["matched"], 0)
+            self.assertEqual(res_zero["replied"], 0)
+
+    def test_instagram_parallel_comment_fetches_preserve_order_stats_and_isolate_errors(self):
+        import io
+        import json
+        import threading
+        from contextlib import redirect_stdout
+        from unittest.mock import patch
+        import scripts.auto_reply_comments as ar
+
+        def make_resp(payload):
+            raw = json.dumps(payload).encode("utf-8")
+
+            class _Resp:
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *args):
+                    return False
+
+                def read(self):
+                    return raw
+
+            return _Resp()
+
+        pools = [
+            {
+                "type": "this_and_that",
+                "game_day": 5,
+                "statement_a": "Premier League",
+                "statement_b": "Champions League",
+                "players": ["Didier Drogba", "Thierry Henry"],
+            }
+        ]
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ig_cfg = os.path.join(tmpdir, "instagram_config.json")
+            ig_ledger = os.path.join(tmpdir, "ig_ledger.json")
+            with open(ig_cfg, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "access_token": "SECRET_IG_TOKEN_123",
+                        "ig_user_id": "999000",
+                        "username": "playmaker.official",
+                    },
+                    f,
+                )
+
+            all_four_started = threading.Barrier(4, timeout=5)
+            fast_post_finished = threading.Event()
+            lock = threading.Lock()
+            in_flight_reads = 0
+            max_in_flight_reads = 0
+            in_flight_writes = 0
+            max_in_flight_writes = 0
+            reply_order = []
+            saved_ledger_order = []
+            orig_save_ledger = ar.save_ledger
+
+            def tracking_save_ledger(filepath, ledger_data):
+                saved_ledger_order.append(list(ledger_data.keys()))
+                return orig_save_ledger(filepath, ledger_data)
+
+            def fake_urlopen(req, timeout=10):
+                nonlocal in_flight_reads, max_in_flight_reads
+                nonlocal in_flight_writes, max_in_flight_writes
+                url = req.full_url
+                if "/media?" in url:
+                    return make_resp(
+                        {
+                            "data": [
+                                {
+                                    "id": "m_slow_first",
+                                    "caption": "⚡ THIS & THAT #5: Premier League & Champions League",
+                                    "comments_count": 1,
+                                },
+                                {
+                                    "id": "m_skip",
+                                    "caption": "Unmatched promo clip",
+                                    "comments_count": 9,
+                                },
+                                {
+                                    "id": "m_error",
+                                    "caption": "⚡ THIS & THAT #5: Premier League & Champions League",
+                                    "comments_count": 1,
+                                },
+                                {
+                                    "id": "m_partial_error",
+                                    "caption": "⚡ THIS & THAT #5: Premier League & Champions League",
+                                    "comments_count": 2,
+                                },
+                                {
+                                    "id": "m_fast_last",
+                                    "caption": "⚡ THIS & THAT #5: Premier League & Champions League",
+                                    "comments_count": 1,
+                                },
+                            ]
+                        }
+                    )
+                if "/comments?" in url:
+                    self.assertNotIn("/m_skip/", url)
+                    with lock:
+                        in_flight_reads += 1
+                        max_in_flight_reads = max(max_in_flight_reads, in_flight_reads)
+                    try:
+                        if "after=PAGE_2" not in url:
+                            all_four_started.wait()
+                        if "/m_slow_first/comments?" in url:
+                            # Force m_slow_first to complete after m_fast_last.
+                            self.assertTrue(fast_post_finished.wait(timeout=5))
+                            return make_resp(
+                                {
+                                    "data": [
+                                        {
+                                            "id": "c_first",
+                                            "username": "fan_1",
+                                            "from": {"id": "101"},
+                                            "text": "Didier Drogba",
+                                            "replies": {"data": []},
+                                        }
+                                    ]
+                                }
+                            )
+                        if "/m_error/comments?" in url:
+                            raise RuntimeError("graph timeout SECRET_IG_TOKEN_123")
+                        if "/m_partial_error/comments?" in url and "after=PAGE_2" not in url:
+                            return make_resp(
+                                {
+                                    "data": [
+                                        {
+                                            "id": "c_partial_p1",
+                                            "username": "fan_2",
+                                            "from": {"id": "102"},
+                                            "text": "Thierry Henry",
+                                            "replies": {"data": []},
+                                        }
+                                    ],
+                                    "paging": {
+                                        "next": "https://graph.facebook.com/v21.0/m_partial_error/comments?after=PAGE_2"
+                                    },
+                                }
+                            )
+                        if "/m_partial_error/comments?" in url and "after=PAGE_2" in url:
+                            raise RuntimeError("page 2 rate limit")
+                        if "/m_fast_last/comments?" in url:
+                            fast_post_finished.set()
+                            return make_resp(
+                                {
+                                    "data": [
+                                        {
+                                            "id": "c_last",
+                                            "username": "fan_3",
+                                            "from": {"id": "103"},
+                                            "text": "Didier Drogba",
+                                            "replies": {"data": []},
+                                        }
+                                    ]
+                                }
+                            )
+                    finally:
+                        with lock:
+                            in_flight_reads -= 1
+                if "/replies" in url:
+                    with lock:
+                        in_flight_writes += 1
+                        max_in_flight_writes = max(max_in_flight_writes, in_flight_writes)
+                    try:
+                        comment_id = url.split("/v21.0/")[1].split("/replies")[0]
+                        reply_order.append(comment_id)
+                        return make_resp({"id": f"rep_{comment_id}"})
+                    finally:
+                        with lock:
+                            in_flight_writes -= 1
+                raise AssertionError(f"Unexpected URL: {url}")
+
+            buf = io.StringIO()
+            with (
+                patch.object(ar, "IG_CONFIG_FILE", ig_cfg),
+                patch.object(ar, "IG_LEDGER_FILE", ig_ledger),
+                patch.object(ar, "get_all_active_daily_answer_pools", return_value=pools),
+                patch.object(ar, "save_ledger", side_effect=tracking_save_ledger),
+                patch("urllib.request.urlopen", side_effect=fake_urlopen),
+                redirect_stdout(buf),
+            ):
+                res = ar.run_instagram_auto_replies(dry_run=False, limit=10)
+
+            output = buf.getvalue()
+            # Concurrent read-only fetches across all 4 matched posts
+            self.assertEqual(max_in_flight_reads, 4)
+            # Strictly sequential reply POSTs and ledger writes in original media_items order
+            self.assertEqual(max_in_flight_writes, 1)
+            self.assertEqual(reply_order, ["c_first", "c_partial_p1", "c_last"])
+            self.assertEqual(
+                saved_ledger_order,
+                [
+                    ["c_first"],
+                    ["c_first", "c_partial_p1"],
+                    ["c_first", "c_partial_p1", "c_last"],
+                ],
+            )
+            self.assertEqual(
+                res,
+                {
+                    "platform": "instagram",
+                    "ok": True,
+                    "error_type": None,
+                    "error": None,
+                    "checked": 3,
+                    "matched": 3,
+                    "replied": 3,
+                },
+            )
+            # Error isolation & token redaction
+            self.assertIn("Failed to fetch Instagram comments for media m_error (page 1)", output)
+            self.assertIn("[REDACTED]", output)
+            self.assertNotIn("SECRET_IG_TOKEN_123", output)
+            self.assertIn(
+                "Failed to fetch Instagram comments for media m_partial_error (page 2): page 2 rate limit",
+                output,
+            )
+
+    def test_instagram_mixed_20_post_workload_bounds_workers_and_skips_unmatched(self):
+        import io
+        import json
+        import threading
+        import time
+        from contextlib import redirect_stdout
+        from unittest.mock import patch
+        import scripts.auto_reply_comments as ar
+
+        def make_resp(payload):
+            raw = json.dumps(payload).encode("utf-8")
+
+            class _Resp:
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *args):
+                    return False
+
+                def read(self):
+                    return raw
+
+            return _Resp()
+
+        pools = [
+            {
+                "type": "this_and_that",
+                "game_day": 5,
+                "statement_a": "Premier League",
+                "statement_b": "Champions League",
+                "players": ["Didier Drogba", "Thierry Henry"],
+            }
+        ]
+        media_items = [
+            {
+                "id": f"m_{i}",
+                "caption": (
+                    "⚡ THIS & THAT #5: Premier League & Champions League"
+                    if i % 2 == 0
+                    else f"Promo clip #{i} without puzzle metadata"
+                ),
+                "comments_count": 3,
+            }
+            for i in range(20)
+        ]
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ig_cfg = os.path.join(tmpdir, "instagram_config.json")
+            ig_ledger = os.path.join(tmpdir, "ig_ledger.json")
+            with open(ig_cfg, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "access_token": "TEST_IG_TOKEN",
+                        "ig_user_id": "999000",
+                        "username": "playmaker.official",
+                    },
+                    f,
+                )
+
+            lock = threading.Lock()
+            in_flight = 0
+            max_in_flight = 0
+            comment_calls = 0
+            unmatched_comment_calls = 0
+
+            def fake_urlopen(req, timeout=10):
+                nonlocal in_flight, max_in_flight, comment_calls, unmatched_comment_calls
+                url = req.full_url
+                if "/media?" in url:
+                    return make_resp({"data": media_items})
+                if "/comments?" in url:
+                    media_id = url.split("/v21.0/")[1].split("/comments")[0]
+                    idx = int(media_id.split("_")[1])
+                    with lock:
+                        in_flight += 1
+                        max_in_flight = max(max_in_flight, in_flight)
+                        comment_calls += 1
+                        if idx % 2 == 1:
+                            unmatched_comment_calls += 1
+                    try:
+                        time.sleep(0.01)
+                        if "page=3" in url:
+                            return make_resp(
+                                {
+                                    "data": [
+                                        {
+                                            "id": f"c_{idx}_3",
+                                            "username": "fan",
+                                            "from": {"id": "1"},
+                                            "text": "Didier Drogba",
+                                            "replies": {"data": []},
+                                        }
+                                    ]
+                                }
+                            )
+                        if "page=2" in url:
+                            return make_resp(
+                                {
+                                    "data": [],
+                                    "paging": {
+                                        "next": f"https://graph.facebook.com/v21.0/{media_id}/comments?page=3"
+                                    },
+                                }
+                            )
+                        return make_resp(
+                            {
+                                "data": [],
+                                "paging": {
+                                    "next": f"https://graph.facebook.com/v21.0/{media_id}/comments?page=2"
+                                },
+                            }
+                        )
+                    finally:
+                        with lock:
+                            in_flight -= 1
+                raise AssertionError(f"Unexpected URL: {url}")
+
+            with (
+                patch.object(ar, "IG_CONFIG_FILE", ig_cfg),
+                patch.object(ar, "IG_LEDGER_FILE", ig_ledger),
+                patch.object(ar, "get_all_active_daily_answer_pools", return_value=pools),
+                patch("urllib.request.urlopen", side_effect=fake_urlopen),
+                redirect_stdout(io.StringIO()),
+            ):
+                res = ar.run_instagram_auto_replies(dry_run=True, limit=20)
+
+            self.assertEqual(unmatched_comment_calls, 0)
+            self.assertEqual(comment_calls, 30)
+            self.assertGreater(max_in_flight, 1)
+            self.assertLessEqual(max_in_flight, ar.MAX_INSTAGRAM_COMMENT_FETCH_WORKERS)
+            self.assertEqual(
+                res,
+                {
+                    "platform": "instagram",
+                    "ok": True,
+                    "error_type": None,
+                    "error": None,
+                    "checked": 10,
+                    "matched": 10,
+                    "replied": 0,
+                },
+            )
+
 
 class TestBilingualSpanishAutoReply(unittest.TestCase):
     """Tests for Spanish chatter filtering, language detection, caption extraction, and bilingual replies."""

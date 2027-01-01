@@ -959,5 +959,202 @@ class TestDetectGasChanges(unittest.TestCase):
             mock_urlopen.assert_not_called()
 
 
+class TestHostingDeployFreshnessGuard(unittest.TestCase):
+    def test_deploy_job_wires_freshness_guard_and_serialized_concurrency(self):
+        with open(WORKFLOW_PATH, encoding="utf-8") as fh:
+            workflow_text = fh.read()
+
+        deploy_start = workflow_text.index("\n  deploy:")
+        deploy_block = workflow_text[deploy_start:]
+
+        self.assertIn("group: deploy-prod-hosting-${{ github.ref }}", deploy_block)
+        self.assertIn("cancel-in-progress: false", deploy_block)
+        self.assertRegex(
+            deploy_block,
+            r"permissions:\s*\n\s+contents:\s*read\s*\n\s+actions:\s*read",
+        )
+        self.assertRegex(deploy_block, r"(?m)^\s+fetch-depth:\s*0\s*$")
+        self.assertIn("python3 scripts/check_deploy_freshness.py", deploy_block)
+        self.assertEqual(
+            deploy_block.count("if: steps.freshness.outputs.should_deploy == 'true'"),
+            3,
+            "deploy job must gate artifact download, staging verification, and Firebase Hosting publish on freshness output",
+        )
+
+    def test_freshness_guard_skips_stale_push_and_allows_newer_or_dispatch(self):
+        from scripts import check_deploy_freshness
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+
+            def git(*args):
+                return subprocess.check_output(["git", *args], cwd=tmpdir, text=True).strip()
+
+            git("init")
+            git("config", "user.email", "test@example.com")
+            git("config", "user.name", "Test")
+
+            for name, content in (("index.html", "v1"),):
+                with open(os.path.join(tmpdir, name), "w", encoding="utf-8") as fh:
+                    fh.write(content)
+            git("add", ".")
+            git("commit", "-m", "commit A")
+            sha_a = git("rev-parse", "HEAD")
+
+            with open(os.path.join(tmpdir, "index.html"), "w", encoding="utf-8") as fh:
+                fh.write("v2")
+            git("add", "index.html")
+            git("commit", "-m", "commit B")
+            sha_b = git("rev-parse", "HEAD")
+
+            with open(os.path.join(tmpdir, "index.html"), "w", encoding="utf-8") as fh:
+                fh.write("v3")
+            git("add", "index.html")
+            git("commit", "-m", "commit C")
+            sha_c = git("rev-parse", "HEAD")
+
+            # 1. Older push (sha_a) must skip when newer commit (sha_b) already published
+            runs = [
+                {
+                    "id": 902,
+                    "event": "push",
+                    "conclusion": "success",
+                    "head_sha": sha_b,
+                },
+            ]
+            jobs_by_run = {
+                902: [
+                    {
+                        "name": "Deploy to Firebase Hosting",
+                        "conclusion": "success",
+                        "steps": [
+                            {"name": "Deploy to Firebase Hosting", "conclusion": "success"},
+                        ],
+                    }
+                ],
+            }
+            with mock.patch(
+                "scripts.clasp_deploy_utils.urllib.request.urlopen",
+                side_effect=_make_actions_api_urlopen(runs, jobs_by_run),
+            ):
+                should_deploy, reason, newer_sha = (
+                    check_deploy_freshness.check_hosting_deploy_freshness(
+                        event_name="push",
+                        current_sha=sha_a,
+                        repo="shahakz11/FootyArcade",
+                        token="ghs_test",
+                        branch="main",
+                        current_run_id="901",
+                        repo_dir=tmpdir,
+                    )
+                )
+            self.assertFalse(should_deploy)
+            self.assertEqual(reason, "superseded_by_newer_deploy")
+            self.assertEqual(newer_sha, sha_b)
+
+            # 2. Newer push (sha_c) deploys even after sha_b published
+            with mock.patch(
+                "scripts.clasp_deploy_utils.urllib.request.urlopen",
+                side_effect=_make_actions_api_urlopen(runs, jobs_by_run),
+            ):
+                should_deploy, reason, newer_sha = (
+                    check_deploy_freshness.check_hosting_deploy_freshness(
+                        event_name="push",
+                        current_sha=sha_c,
+                        repo="shahakz11/FootyArcade",
+                        token="ghs_test",
+                        branch="main",
+                        current_run_id="903",
+                        repo_dir=tmpdir,
+                    )
+                )
+            self.assertTrue(should_deploy)
+            self.assertEqual(reason, "fresh_commit")
+            self.assertEqual(newer_sha, "")
+
+            # 3. workflow_dispatch ALWAYS deploys even on the exact same HEAD (00:00 UTC rollover)
+            with mock.patch("scripts.clasp_deploy_utils.urllib.request.urlopen") as mock_urlopen:
+                should_deploy, reason, newer_sha = (
+                    check_deploy_freshness.check_hosting_deploy_freshness(
+                        event_name="workflow_dispatch",
+                        current_sha=sha_b,
+                        repo="shahakz11/FootyArcade",
+                        token="ghs_test",
+                        branch="main",
+                        current_run_id="904",
+                        repo_dir=tmpdir,
+                    )
+                )
+            self.assertTrue(should_deploy)
+            self.assertEqual(reason, "event_always_deploys")
+            self.assertEqual(newer_sha, "")
+            mock_urlopen.assert_not_called()
+
+            # 4. A run whose Deploy to Firebase Hosting step was skipped must not mask sha_b
+            runs_with_skipped = [
+                {
+                    "id": 905,
+                    "event": "push",
+                    "conclusion": "success",
+                    "head_sha": sha_a,
+                },
+                {
+                    "id": 902,
+                    "event": "push",
+                    "conclusion": "success",
+                    "head_sha": sha_b,
+                },
+            ]
+            jobs_with_skipped = {
+                905: [
+                    {
+                        "name": "Deploy to Firebase Hosting",
+                        "conclusion": "success",
+                        "steps": [
+                            {"name": "Deploy to Firebase Hosting", "conclusion": "skipped"},
+                        ],
+                    }
+                ],
+                902: jobs_by_run[902],
+            }
+            with mock.patch(
+                "scripts.clasp_deploy_utils.urllib.request.urlopen",
+                side_effect=_make_actions_api_urlopen(runs_with_skipped, jobs_with_skipped),
+            ):
+                should_deploy, reason, newer_sha = (
+                    check_deploy_freshness.check_hosting_deploy_freshness(
+                        event_name="push",
+                        current_sha=sha_a,
+                        repo="shahakz11/FootyArcade",
+                        token="ghs_test",
+                        branch="main",
+                        current_run_id="906",
+                        repo_dir=tmpdir,
+                    )
+                )
+            self.assertFalse(should_deploy)
+            self.assertEqual(reason, "superseded_by_newer_deploy")
+            self.assertEqual(newer_sha, sha_b)
+
+            # 5. API failure fails open so transient outages never block production deploys
+            with mock.patch(
+                "scripts.clasp_deploy_utils.urllib.request.urlopen",
+                side_effect=OSError("network down"),
+            ):
+                should_deploy, reason, newer_sha = (
+                    check_deploy_freshness.check_hosting_deploy_freshness(
+                        event_name="push",
+                        current_sha=sha_a,
+                        repo="shahakz11/FootyArcade",
+                        token="ghs_test",
+                        branch="main",
+                        current_run_id="907",
+                        repo_dir=tmpdir,
+                    )
+                )
+            self.assertTrue(should_deploy)
+            self.assertEqual(reason, "api_error_fail_open")
+            self.assertEqual(newer_sha, "")
+
+
 if __name__ == "__main__":
     unittest.main()
