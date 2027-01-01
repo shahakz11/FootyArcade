@@ -756,7 +756,7 @@ async function runTests() {
 
     assert.match(
       onBlock,
-      /^  workflow_dispatch:\s*$/m,
+      /^ {2}workflow_dispatch:\s*$/m,
       'auto-update-prs.yml must declare workflow_dispatch under on:'
     );
     assert.match(
@@ -778,12 +778,12 @@ async function runTests() {
     );
     assert.match(
       workflowYaml,
-      /^  group: auto-update-prs-\$\{\{ github\.ref \}\}\s*$/m,
+      /^ {2}group: auto-update-prs-\$\{\{ github\.ref \}\}\s*$/m,
       'auto-update-prs.yml must use simplified ref-scoped concurrency group'
     );
     assert.match(
       workflowYaml,
-      /^  cancel-in-progress: false\s*$/m,
+      /^ {2}cancel-in-progress: false\s*$/m,
       'auto-update-prs.yml must set cancel-in-progress: false'
     );
   }
