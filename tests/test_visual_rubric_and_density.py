@@ -4137,5 +4137,193 @@ class TestResultModalShareCardAndDrawer(unittest.TestCase):
                         ctx.close()
 
 
+class TestArchiveBrowserMobileLayout(unittest.TestCase):
+    """Playwright visual rubric checks for the 90-day Archive Browser modal on mobile and desktop."""
+
+    server: LocalStaticServer
+    base_url: str
+    pw: Any
+    browser: Any
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.server = LocalStaticServer(REPO_ROOT)
+        cls.server.__enter__()
+        cls.base_url = cls.server.base_url
+        cls.pw = sync_playwright().start()
+        cls.browser = cls.pw.chromium.launch(args=["--no-sandbox"])
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        if getattr(cls, "browser", None):
+            cls.browser.close()
+        if getattr(cls, "pw", None):
+            cls.pw.stop()
+        if getattr(cls, "server", None):
+            cls.server.__exit__(None, None, None)
+
+    def test_archive_browser_mobile_footer_touch_targets_and_chrome_ratio(self) -> None:
+        """Verify 0px footer clipping, >=44x44px touch targets, 0 overlaps/overflow, and <35% fixed chrome across EN/ES/PT in light and dark modes."""
+        routes = (
+            "/games/club_connect.html",
+            "/es/games/club_connect.html",
+            "/pt/games/club_connect.html",
+        )
+        viewports = (
+            ("320x568", NARROW_VIEWPORT, True),
+            ("390x844", MOBILE_VIEWPORT, True),
+            ("430x932", {"width": 430, "height": 932}, False),
+        )
+        themes = ("light", "dark")
+        embedded_puzzle_date = _get_embedded_puzzle_utc_date(
+            "club_connect", "games/club_connect.html"
+        )
+        embedded_puzzle_clock_iso = f"{embedded_puzzle_date}T12:00:00Z"
+
+        measure_archive_js = """() => {
+            const dialog = document.getElementById('fa-archive-dialog');
+            if (!dialog) return { found: false };
+            const dr = dialog.getBoundingClientRect();
+            const hdr = dialog.querySelector('.fa-ab-hdr');
+            const ftr = dialog.querySelector('.fa-ab-ftr');
+            const jbtn = dialog.querySelector('.fa-ab-jbtn');
+            const hr = hdr ? hdr.getBoundingClientRect() : null;
+            const fr = ftr ? ftr.getBoundingClientRect() : null;
+            const jr = jbtn ? jbtn.getBoundingClientRect() : null;
+            const ftrClippedPx = fr
+                ? Math.max(0, Math.round((fr.bottom - dr.bottom) * 10) / 10)
+                : null;
+            const jbtnClippedPx = jr
+                ? Math.max(0, Math.round((jr.bottom - dr.bottom) * 10) / 10)
+                : null;
+            const jbtnVisible = Boolean(
+                jr &&
+                jr.width >= 43.5 &&
+                jr.height >= 43.5 &&
+                jr.top >= dr.top - 0.5 &&
+                jr.bottom <= dr.bottom + 0.5 &&
+                jr.left >= dr.left - 0.5 &&
+                jr.right <= dr.right + 0.5
+            );
+            const chromeHeight = (hr ? hr.height : 0) + (fr ? fr.height : 0);
+            const chromeRatio = dr.height > 0 ? chromeHeight / dr.height : 1;
+            const docOverflowPx = Math.max(
+                0,
+                document.documentElement.scrollWidth - document.documentElement.clientWidth
+            );
+            const dialogOverflowPx = Math.max(0, dialog.scrollWidth - dialog.clientWidth);
+            return {
+                found: true,
+                dialogHeight: Math.round(dr.height * 10) / 10,
+                hdrHeight: hr ? Math.round(hr.height * 10) / 10 : null,
+                ftrHeight: fr ? Math.round(fr.height * 10) / 10 : null,
+                chromeRatio: Math.round(chromeRatio * 1000) / 1000,
+                ftrClippedPx,
+                jbtnClippedPx,
+                jbtnVisible,
+                docOverflowPx,
+                dialogOverflowPx,
+            };
+        }"""
+
+        for route in routes:
+            for vp_label, viewport, enforce_chrome_cap in viewports:
+                for theme in themes:
+                    with self.subTest(route=route, viewport=vp_label, theme=theme):
+                        ctx = self.browser.new_context(
+                            viewport=viewport,
+                            service_workers="block",
+                            reduced_motion="reduce",
+                        )
+                        ctx.clock.install(time=embedded_puzzle_clock_iso)
+                        ctx.add_init_script(
+                            "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                            "localStorage.setItem('footy_v2_club_connect_htp_seen', '1');"
+                            "localStorage.setItem('footy_rules_seen_club_connect', '1');"
+                            f"localStorage.setItem('footy_theme', '{theme}');"
+                        )
+                        try:
+                            page, guard = open_guarded_page(ctx)
+                            install_external_route_blocker(page)
+                            page.goto(f"{self.base_url}{route}", wait_until="domcontentloaded")
+                            page.wait_for_function(
+                                "() => Boolean(window.FootyUI && window.FootyUI.openArchiveBrowser)",
+                                timeout=10000,
+                            )
+                            page.evaluate(
+                                f"() => document.documentElement.setAttribute('data-theme', '{theme}')"
+                            )
+                            page.evaluate("() => window.FootyUI.openArchiveBrowser('club_connect')")
+                            page.locator("#fa-archive-dialog").wait_for(
+                                state="visible", timeout=5000
+                            )
+                            page.wait_for_timeout(150)
+
+                            arch = page.evaluate(measure_archive_js)
+                            overlay = page.evaluate(
+                                _MEASURE_OVERLAY_JS,
+                                {
+                                    "containerSelector": "#fa-archive-dialog",
+                                    "extraSelectors": [],
+                                    "minTouchPx": 44,
+                                },
+                            )
+
+                            ctx_label = f"{route} ({vp_label}, {theme})"
+                            self.assertTrue(
+                                arch["found"], f"{ctx_label}: #fa-archive-dialog missing"
+                            )
+                            self.assertEqual(
+                                arch["ftrClippedPx"],
+                                0,
+                                f"{ctx_label}: .fa-ab-ftr clipped by {arch['ftrClippedPx']}px",
+                            )
+                            self.assertEqual(
+                                arch["jbtnClippedPx"],
+                                0,
+                                f"{ctx_label}: .fa-ab-jbtn clipped by {arch['jbtnClippedPx']}px",
+                            )
+                            self.assertTrue(
+                                arch["jbtnVisible"],
+                                f"{ctx_label}: .fa-ab-jbtn not fully visible inside dialog",
+                            )
+                            self.assertEqual(
+                                arch["docOverflowPx"],
+                                0,
+                                f"{ctx_label}: page horizontal overflow {arch['docOverflowPx']}px",
+                            )
+                            self.assertEqual(
+                                arch["dialogOverflowPx"],
+                                0,
+                                f"{ctx_label}: dialog horizontal overflow {arch['dialogOverflowPx']}px",
+                            )
+                            if enforce_chrome_cap:
+                                self.assertLess(
+                                    arch["chromeRatio"],
+                                    0.35,
+                                    f"{ctx_label}: fixed header+footer chrome {arch['chromeRatio']:.1%} >= 35% "
+                                    f"(hdr={arch['hdrHeight']}px, ftr={arch['ftrHeight']}px, dialog={arch['dialogHeight']}px)",
+                                )
+                            self.assertTrue(overlay["found"])
+                            self.assertGreaterEqual(
+                                overlay["controlCount"],
+                                12,
+                                f"{ctx_label}: expected >=12 interactive controls, found {overlay['controlCount']}",
+                            )
+                            self.assertEqual(
+                                overlay["undersizedTargets"],
+                                [],
+                                f"{ctx_label}: interactive controls below 44x44px: {overlay['undersizedTargets']}",
+                            )
+                            self.assertEqual(
+                                overlay["hitboxOverlaps"],
+                                [],
+                                f"{ctx_label}: hitbox overlaps inside #fa-archive-dialog: {overlay['hitboxOverlaps']}",
+                            )
+                            guard.assert_no_errors(context=ctx_label)
+                        finally:
+                            ctx.close()
+
+
 if __name__ == "__main__":
     unittest.main()
