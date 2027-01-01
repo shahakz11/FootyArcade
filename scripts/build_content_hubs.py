@@ -7783,7 +7783,7 @@ def _render_structured_guide_page(
     ]
     if item_list_games:
         list_name = (
-            "Modos de Trivia de Fútbol para 2 Jugadores (Pasar y Jugar) en Playmaker"
+            "Modos de Trivia de Fútbol para 2 Jugadores (Pasa y Juega) en Playmaker"
             if is_es
             else "Playmaker 2-Player Pass & Play Football Trivia Modes"
         )
@@ -7946,7 +7946,7 @@ def _render_structured_guide_page(
         lang,
         query_suffix="?mode=pass-and-play" if item_list_games else "",
         label_suffix=(
-            " · Pasar y Jugar 2P"
+            " · Pasa y Juega 2P"
             if (item_list_games and is_es)
             else (" · 2P Pass & Play" if item_list_games else "")
         ),
@@ -8458,7 +8458,7 @@ def render_guides_index(games, lang, date_modified=None):
                 "badge": f"MULTIJUGADOR · {pnp_count} MODOS 2P",
                 "title": "Trivia de Fútbol para 2 Jugadores",
                 "desc": (
-                    f"Reglas y estrategia para Pasar y Jugar en un mismo dispositivo ({pnp_count} modos), "
+                    f"Reglas y estrategia para Pasa y Juega en un mismo dispositivo ({pnp_count} modos), "
                     "reloj de turno opcional, serie acumulada, Desafío Abierto en vivo (hasta 200 entradas), "
                     "recordatorios .ics y tarjetas PNG."
                 ),
