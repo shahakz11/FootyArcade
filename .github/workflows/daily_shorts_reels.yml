@@ -265,9 +265,9 @@ jobs:
               TT_HEALTH="PASS"
               TT_CLASS="ok"
             elif [ "$TT_RC" -eq 2 ]; then
-              TT_HEALTH="PASS (Inbox Fallback)"
-              TT_CLASS="inbox_fallback"
-              echo "::notice title=TikTok Creator Inbox Fallback::TikTok OAuth is valid, but PUBLIC_TO_EVERYONE Direct Post is not yet approved. Uploads will automatically fall back to TikTok Creator Inbox."
+              TT_HEALTH="DEGRADED (Audit Required)"
+              TT_CLASS="audit_required"
+              echo "::warning title=TikTok Direct Post Audit Required::TikTok OAuth is valid, but PUBLIC_TO_EVERYONE Direct Post is not yet approved. Uploads will be paced into non-public Creator Inbox drafts within the 24-hour cap until audit approval is granted."
             else
               TT_HEALTH="FAIL"
               TT_CLASS="credential_error"
@@ -396,6 +396,11 @@ jobs:
             --outcome-json "$OUTCOME_JSON" \
             --force "$INPUT_FORCE" \
             --github-output "$GITHUB_OUTPUT"
+
+      - name: Emit Daily TikTok Reach Summary
+        if: always() && steps.window-guard.outputs.skip != 'true' && steps.slot-guard.outputs.skip != 'true'
+        run: |
+          python3 scripts/tiktok_uploader.py --reach-summary --step-summary "$GITHUB_STEP_SUMMARY"
 
       - name: Auto-Reply to Correct Answers on Recent Reels
         if: (success() || (failure() && steps.record-slot.outputs.instagram_succeeded == 'true')) && steps.resolve-slot.outputs.dry_run != 'true' && steps.slot-guard.outputs.skip != 'true' && steps.window-guard.outputs.skip != 'true'

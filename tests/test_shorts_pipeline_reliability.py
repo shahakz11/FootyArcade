@@ -351,9 +351,11 @@ class TestUploadDailyShortsExitCodes(unittest.TestCase):
             with open(outcome_path, encoding="utf-8") as f:
                 payload = json.load(f)
             self.assertFalse(payload["has_failures"])
+            self.assertTrue(payload["has_warnings"])
             self.assertEqual(payload["platforms"]["youtube"]["status"], "skipped")
             self.assertEqual(payload["platforms"]["instagram"]["status"], "skipped")
-            self.assertEqual(payload["platforms"]["tiktok"]["status"], "completed")
+            self.assertEqual(payload["platforms"]["tiktok"]["status"], "draft_only")
+            self.assertEqual(payload["platforms"]["tiktok"]["classification"], "draft_only")
 
     def test_main_exits_0_and_writes_degraded_summary_and_outcome_on_tiktok_inbox_full(self):
         degraded_results = [
@@ -551,7 +553,14 @@ class TestDailyShortsWorkflowGuards(unittest.TestCase):
             "python3 scripts/tiktok_uploader.py --verify --require-direct-post", self.workflow_text
         )
         self.assertNotIn("tiktok_uploader.py --verify || true", self.workflow_text)
-        self.assertIn('TT_CLASS="inbox_fallback"', self.workflow_text)
+        self.assertIn('TT_HEALTH="DEGRADED (Audit Required)"', self.workflow_text)
+        self.assertIn('TT_CLASS="audit_required"', self.workflow_text)
+        self.assertIn("::warning title=TikTok Direct Post Audit Required::", self.workflow_text)
+        self.assertNotIn("PASS (Inbox Fallback)", self.workflow_text)
+        self.assertIn(
+            'python3 scripts/tiktok_uploader.py --reach-summary --step-summary "$GITHUB_STEP_SUMMARY"',
+            self.workflow_text,
+        )
 
     def test_auto_reply_step_is_gated_on_dry_run(self):
         marker = "- name: Auto-Reply to Correct Answers on Recent Reels"

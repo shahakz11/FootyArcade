@@ -581,11 +581,17 @@ class TestTikTokStatusMapping(unittest.IsolatedAsyncioTestCase):
         import io
         from contextlib import redirect_stdout
 
-        from scripts.tiktok_uploader import TikTokAuditRequiredError, TikTokInboxFullError
+        from scripts.tiktok_uploader import (
+            TikTokAuditRequiredError,
+            TikTokDraftCapExceededError,
+            TikTokInboxFullError,
+        )
         from scripts.upload_daily_shorts import (
             TIKTOK_AUDIT_REQUIRED_STATUS,
+            TIKTOK_DRAFT_CAP_STATUS,
             TIKTOK_INBOX_DRAFT_STATUS,
             TIKTOK_INBOX_FULL_STATUS,
+            build_platform_outcome_summary,
             classify_failure_status,
             classify_warning_status,
             has_pipeline_failures,
@@ -629,10 +635,52 @@ class TestTikTokStatusMapping(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(results_draft), 1)
             self.assertEqual(results_draft[0]["tt_status"], TIKTOK_INBOX_DRAFT_STATUS)
             self.assertFalse(has_pipeline_failures(results_draft))
-            self.assertFalse(has_pipeline_warnings(results_draft))
+            self.assertTrue(has_pipeline_warnings(results_draft))
+            self.assertEqual(classify_warning_status(TIKTOK_INBOX_DRAFT_STATUS), "draft_only")
+            self.assertIn(
+                "::warning title=TikTok Creator Inbox Draft (Non-Public)::", buf_draft.getvalue()
+            )
             self.assertNotIn("::error", buf_draft.getvalue())
+            draft_outcome = build_platform_outcome_summary(results_draft, mode="played_with")
+            self.assertEqual(draft_outcome["platforms"]["tiktok"]["status"], "draft_only")
+            self.assertEqual(draft_outcome["platforms"]["tiktok"]["classification"], "draft_only")
+            # Unaudited check_connection (direct_post_available absent/False) -> allow_inbox_draft=True
+            self.assertTrue(mock_upload_tt.call_args.kwargs["allow_inbox_draft"])
             mock_mark_tt.assert_called_once()
             mock_mark_tt.reset_mock()
+
+            # 1b. TikTokDraftCapExceededError -> non-fatal Skipped (24h Draft Cap) warning + CI ::warning::
+            mock_upload_tt.side_effect = TikTokDraftCapExceededError(recent_drafts=4, draft_cap=4)
+            buf_cap = io.StringIO()
+            with (
+                patch.dict(os.environ, {"CI": "true", "GITHUB_ACTIONS": "true"}, clear=False),
+                patch(
+                    "os.path.exists",
+                    side_effect=lambda p: (
+                        True if str(p).endswith("tiktok_config.json") else real_exists(p)
+                    ),
+                ),
+                redirect_stdout(buf_cap),
+            ):
+                results_cap = await process_all_games(
+                    mode="played_with",
+                    selected_game="played_with",
+                    dry_run=False,
+                    day=1,
+                    no_youtube=True,
+                    no_instagram=True,
+                    no_tiktok=False,
+                )
+            self.assertEqual(len(results_cap), 1)
+            self.assertEqual(results_cap[0]["tt_status"], TIKTOK_DRAFT_CAP_STATUS)
+            self.assertFalse(has_pipeline_failures(results_cap))
+            self.assertTrue(has_pipeline_warnings(results_cap))
+            self.assertEqual(classify_warning_status(TIKTOK_DRAFT_CAP_STATUS), "tiktok_draft_cap")
+            self.assertIn("::warning title=TikTok 24h Draft Cap Reached::", buf_cap.getvalue())
+            cap_outcome = build_platform_outcome_summary(results_cap, mode="played_with")
+            self.assertEqual(cap_outcome["platforms"]["tiktok"]["status"], "skipped")
+            self.assertEqual(cap_outcome["platforms"]["tiktok"]["reason"], "tiktok_draft_cap")
+            mock_mark_tt.assert_not_called()
 
             # 2. TikTokInboxFullError -> non-fatal Skipped (Inbox Full) warning + CI ::warning::
             mock_upload_tt.side_effect = TikTokInboxFullError(http_status=400, log_id="log_123")
@@ -718,6 +766,105 @@ class TestTikTokStatusMapping(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(results_err[0]["tt_status"], "Upload Error")
             self.assertTrue(has_pipeline_failures(results_err))
             mock_mark_tt.assert_not_called()
+        finally:
+            if real_exists(fake_video):
+                os.remove(fake_video)
+
+    @patch("scripts.upload_daily_shorts.select_broll_clip", return_value=None)
+    @patch("scripts.upload_daily_shorts.mark_tt_as_posted")
+    @patch("scripts.upload_daily_shorts.upload_tiktok_now")
+    @patch("scripts.upload_daily_shorts.is_tt_already_posted", return_value=(False, ""))
+    @patch(
+        "scripts.upload_daily_shorts.check_tt_connection",
+        return_value={
+            "username": "playmaker.best",
+            "display_name": "Playmaker",
+            "open_id": "oid_1",
+            "privacy_levels": ["PUBLIC_TO_EVERYONE", "SELF_ONLY"],
+            "direct_post_available": True,
+        },
+    )
+    @patch(
+        "render_played_with_short.generate_social_copy",
+        return_value={
+            "youtube_title": "WHO AM I? #1 #Shorts",
+            "caption": "WHO AM I? #1 playmaker.best",
+            "hashtags": ["#football"],
+        },
+    )
+    @patch(
+        "render_played_with_short.load_played_with_puzzle",
+        return_value={"mystery_player": "Test Player", "game_day": 1},
+    )
+    @patch("render_played_with_short.render_played_with_video")
+    async def test_tiktok_auto_cutover_disables_inbox_fallback_when_direct_post_available(
+        self,
+        mock_render,
+        _mock_load_puzzle,
+        _mock_social_copy,
+        _mock_tt_conn,
+        _mock_tt_dedupe,
+        mock_upload_tt,
+        mock_mark_tt,
+        _mock_broll,
+    ):
+        from scripts.upload_daily_shorts import build_platform_outcome_summary
+
+        fake_video = os.path.join(BASE_DIR, "output_shorts", "mock_tt_cutover.mp4")
+        mock_render.return_value = fake_video
+        os.makedirs(os.path.dirname(fake_video), exist_ok=True)
+        with open(fake_video, "w") as f:
+            f.write("mock video content")
+
+        real_exists = os.path.exists
+        try:
+            # 1. PUBLISH_COMPLETE -> allow_inbox_draft=False and completed outcome
+            mock_upload_tt.return_value = (
+                "v_pub_file~v2.900",
+                {"status": "PUBLISH_COMPLETE", "publicaly_available_post_id": [12345]},
+            )
+            with patch(
+                "os.path.exists",
+                side_effect=lambda p: (
+                    True if str(p).endswith("tiktok_config.json") else real_exists(p)
+                ),
+            ):
+                results_pub = await process_all_games(
+                    mode="played_with",
+                    selected_game="played_with",
+                    dry_run=False,
+                    day=1,
+                    no_youtube=True,
+                    no_instagram=True,
+                    no_tiktok=False,
+                )
+            self.assertFalse(mock_upload_tt.call_args.kwargs["allow_inbox_draft"])
+            self.assertEqual(results_pub[0]["tt_status"], "Live Now")
+            pub_outcome = build_platform_outcome_summary(results_pub, mode="played_with")
+            self.assertEqual(pub_outcome["platforms"]["tiktok"]["status"], "completed")
+
+            # 2. Timed-out PROCESSING_UPLOAD -> NOT marked completed
+            mock_upload_tt.return_value = ("v_pub_file~v2.901", {"status": "PROCESSING_UPLOAD"})
+            with patch(
+                "os.path.exists",
+                side_effect=lambda p: (
+                    True if str(p).endswith("tiktok_config.json") else real_exists(p)
+                ),
+            ):
+                results_proc = await process_all_games(
+                    mode="played_with",
+                    selected_game="played_with",
+                    dry_run=False,
+                    day=1,
+                    no_youtube=True,
+                    no_instagram=True,
+                    no_tiktok=False,
+                )
+            self.assertFalse(mock_upload_tt.call_args.kwargs["allow_inbox_draft"])
+            self.assertEqual(results_proc[0]["tt_status"], "Processing")
+            proc_outcome = build_platform_outcome_summary(results_proc, mode="played_with")
+            self.assertNotEqual(proc_outcome["platforms"]["tiktok"]["status"], "completed")
+            self.assertEqual(proc_outcome["platforms"]["tiktok"]["reason"], "publish_processing")
         finally:
             if real_exists(fake_video):
                 os.remove(fake_video)

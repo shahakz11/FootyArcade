@@ -58,6 +58,7 @@ from scripts.instagram_uploader import (
 try:
     from scripts.tiktok_uploader import (
         TikTokAuditRequiredError,
+        TikTokDraftCapExceededError,
         TikTokInboxFullError,
         check_connection as check_tt_connection,
         upload_tiktok_now,
@@ -72,6 +73,9 @@ except ImportError:
         pass
 
     class TikTokInboxFullError(RuntimeError):
+        pass
+
+    class TikTokDraftCapExceededError(TikTokInboxFullError):
         pass
 
     check_tt_connection = None
@@ -186,6 +190,7 @@ def select_games_for_mode(
 TIKTOK_INBOX_DRAFT_STATUS = "Inbox Draft"
 TIKTOK_AUDIT_REQUIRED_STATUS = "Audit Required"
 TIKTOK_INBOX_FULL_STATUS = "Skipped (Inbox Full)"
+TIKTOK_DRAFT_CAP_STATUS = "Skipped (24h Draft Cap)"
 
 FAILURE_STATUSES = frozenset(
     {
@@ -198,7 +203,14 @@ FAILURE_STATUSES = frozenset(
     }
 )
 
-WARNING_STATUSES = frozenset({TIKTOK_INBOX_FULL_STATUS})
+WARNING_STATUSES = frozenset(
+    {
+        TIKTOK_INBOX_DRAFT_STATUS,
+        TIKTOK_INBOX_FULL_STATUS,
+        TIKTOK_DRAFT_CAP_STATUS,
+        "Processing",
+    }
+)
 
 _FAILURE_CLASSIFICATION_MAP = {
     "Auth Error": "credential_error",
@@ -210,7 +222,10 @@ _FAILURE_CLASSIFICATION_MAP = {
 }
 
 _WARNING_CLASSIFICATION_MAP = {
+    TIKTOK_INBOX_DRAFT_STATUS: "draft_only",
     TIKTOK_INBOX_FULL_STATUS: "tiktok_inbox_full",
+    TIKTOK_DRAFT_CAP_STATUS: "tiktok_draft_cap",
+    "Processing": "publish_processing",
 }
 
 
@@ -376,9 +391,7 @@ def has_pipeline_warnings(results):
     return False
 
 
-OUTCOME_SUCCESS_STATUSES = frozenset(
-    {"Live Now", "Scheduled", "Already Uploaded", TIKTOK_INBOX_DRAFT_STATUS, "Processing"}
-)
+OUTCOME_SUCCESS_STATUSES = frozenset({"Live Now", "Scheduled", "Already Uploaded"})
 OUTCOME_DRY_RUN_STATUSES = frozenset({"Dry Run", "Rendered (Dry Run)", "Preview Generated"})
 
 
@@ -403,6 +416,14 @@ def _normalize_platform_outcome(raw_statuses, unexpected_error=None):
     for status in cleaned:
         if status in OUTCOME_SUCCESS_STATUSES or status.startswith("Queued"):
             return {"status": "completed", "raw_status": status}
+
+    for status in cleaned:
+        if status == TIKTOK_INBOX_DRAFT_STATUS:
+            return {
+                "status": "draft_only",
+                "raw_status": status,
+                "classification": "draft_only",
+            }
 
     for status in cleaned:
         if status in OUTCOME_DRY_RUN_STATUSES:
@@ -961,6 +982,7 @@ async def process_all_games(
     tt_username = None
     tt_open_id = None
     tt_auth_error = None
+    tt_direct_post_available = False
     if not no_tiktok and check_tt_connection:
         tt_config_path = os.path.join(BASE_DIR, "private", "tiktok_config.json")
         if not os.path.exists(tt_config_path):
@@ -977,8 +999,15 @@ async def process_all_games(
                 else:
                     tt_username = tt_info.get("username") or None
                     tt_open_id = tt_info.get("open_id") or None
+                    tt_direct_post_available = bool(tt_info.get("direct_post_available", False))
+                    dp_label = (
+                        "Direct Post ENABLED (PUBLIC_TO_EVERYONE)"
+                        if tt_direct_post_available
+                        else "Direct Post AUDIT REQUIRED (Creator Inbox draft fallback)"
+                    )
                     print(
-                        f"🎵 TikTok Account: \033[1;32m@{tt_username or 'unknown'}\033[0m ({tt_info.get('display_name', '')})"
+                        f"🎵 TikTok Account: \033[1;32m@{tt_username or 'unknown'}\033[0m "
+                        f"({tt_info.get('display_name', '')}) — {dp_label}"
                     )
             except Exception as e:
                 tt_auth_error = str(e)
@@ -1961,13 +1990,24 @@ async def process_all_games(
                         explicit_day=day,
                     )["tt_caption"]
                 try:
-                    print("🎵 Uploading video to TikTok (Privacy: PUBLIC_TO_EVERYONE)...")
+                    allow_inbox_draft = not tt_direct_post_available
+                    if tt_direct_post_available:
+                        print(
+                            "🎵 Uploading video to TikTok Direct Post "
+                            "(PUBLIC_TO_EVERYONE verified; Creator Inbox fallback disabled)..."
+                        )
+                    else:
+                        print(
+                            "🎵 Uploading video to TikTok (Direct Post unaudited; "
+                            "Creator Inbox fallback enabled within 24h draft cap)..."
+                        )
                     publish_id, tt_res = upload_tiktok_now(
                         video_path=video_path,
                         caption=tt_caption,
                         privacy_level="PUBLIC_TO_EVERYONE",
                         poll_status=True,
                         lang=norm_lang,
+                        allow_inbox_draft=allow_inbox_draft,
                     )
                     if mark_tt_as_posted:
                         mark_tt_as_posted(
@@ -1988,9 +2028,18 @@ async def process_all_games(
                     if is_inbox_draft:
                         tt_status = TIKTOK_INBOX_DRAFT_STATUS
                         print(
-                            f"📥 TikTok upload for {game_name} delivered to Creator Inbox "
+                            f"⚠️ TikTok upload for {game_name} landed as a non-public Creator Inbox draft "
                             f"(PublishID: {publish_id})."
                         )
+                        if (
+                            os.environ.get("GITHUB_ACTIONS") == "true"
+                            or os.environ.get("CI") == "true"
+                        ):
+                            print(
+                                "::warning title=TikTok Creator Inbox Draft (Non-Public)::"
+                                f"{game_name} uploaded to Creator Inbox (SEND_TO_USER_INBOX), "
+                                "not published publicly."
+                            )
                     elif raw_tt_status in ("PUBLISH_COMPLETE", "SUCCESS"):
                         tt_status = "Live Now"
                     else:
@@ -2002,6 +2051,13 @@ async def process_all_games(
                     if os.environ.get("GITHUB_ACTIONS") == "true" or os.environ.get("CI") == "true":
                         print(f"::error title=TikTok Direct Post Audit Required::{safe_msg}")
                     tt_status = TIKTOK_AUDIT_REQUIRED_STATUS
+                    tt_url = safe_msg
+                except TikTokDraftCapExceededError as e:
+                    safe_msg = _sanitize_diagnostic_text(e, max_len=400)
+                    print(f"⚠️ TikTok 24h draft cap reached for {game_name}: {safe_msg}")
+                    if os.environ.get("GITHUB_ACTIONS") == "true" or os.environ.get("CI") == "true":
+                        print(f"::warning title=TikTok 24h Draft Cap Reached::{safe_msg}")
+                    tt_status = TIKTOK_DRAFT_CAP_STATUS
                     tt_url = safe_msg
                 except TikTokInboxFullError as e:
                     safe_msg = _sanitize_diagnostic_text(e, max_len=400)
