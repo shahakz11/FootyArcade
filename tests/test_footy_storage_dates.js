@@ -306,16 +306,18 @@ localStorage.setItem(
 const partialAfterGap = storage.recordResult(20, false, 3, 4, false, 'partial');
 assert.strictEqual(
   partialAfterGap.streak,
-  0,
-  'Partial after missed UTC days must reset streak to 0'
+  1,
+  'Partial after missed UTC days must start a fresh streak at 1'
 );
 assert.strictEqual(
   partialAfterGap.bestStreak,
   5,
   'Partial after missed UTC days must preserve bestStreak'
 );
-assert.strictEqual(storage.getStreak(), 0, 'getStreak() must be 0 after gap partial');
-console.log('  ✓ Partial outcome preserved streak on consecutive UTC day and reset to 0 after gap');
+assert.strictEqual(storage.getStreak(), 1, 'getStreak() must be 1 after gap partial');
+console.log(
+  '  ✓ Partial outcome preserved streak on consecutive UTC day and started a fresh streak at 1 after gap'
+);
 
 // 7. Archive play isolation with existing expired/active streak and in-progress state
 console.log(

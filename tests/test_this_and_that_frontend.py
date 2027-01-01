@@ -201,9 +201,8 @@ console.log('DAY1_AND_OFFSETS_NAV_PASS');
         self.assertIn("DAY1_AND_OFFSETS_NAV_PASS", proc.stdout)
 
     def test_partial_win_and_streak_recording(self):
-        """Verify partial win (50%+ without surrender) and streak recording via storage.recordResult."""
-        self.assertIn("score >= Math.ceil(totalAnswers / 2)", self.template_html)
-        self.assertIn("!isFullWin && !isSurrender", self.template_html)
+        """Verify partial win (score > 0 including surrender) and streak recording via storage.recordResult."""
+        self.assertIn("const isPartial = !isFullWin && score > 0;", self.template_html)
         compact = " ".join(self.engine_js.split())
         self.assertIn(
             "storage.recordResult( puzzleNum, isFullWin, score, totalAnswers, isBackInTime, outcome",
@@ -248,12 +247,12 @@ console.log('DAY1_AND_OFFSETS_NAV_PASS');
         )
 
     def test_reopen_modal_preserves_outcome(self):
-        """Verify reopen modal button preserves gameSurrendered, excludes surrendered boards from partial, and passes isRestore=true."""
+        """Verify reopen modal button preserves gameSurrendered, grants partial when score > 0, and passes isRestore=true."""
         self.assertIn("let gameSurrendered = false;", self.template_html)
         self.assertIn("gameSurrendered = Boolean(isSurrender);", self.template_html)
         self.assertIn("const isFullWin = score >= totalAnswers;", self.template_html)
         self.assertIn(
-            "const isPartial = !isFullWin && !gameSurrendered && score >= Math.ceil(totalAnswers / 2);",
+            "const isPartial = !isFullWin && score > 0;",
             self.template_html,
         )
         self.assertIn(
@@ -267,14 +266,14 @@ console.log('DAY1_AND_OFFSETS_NAV_PASS');
         self.assertIn("isRestore: Boolean(isRestore),", self.template_html)
 
     def test_check_already_played_preserves_surrendered_loss(self):
-        """Verify checkAlreadyPlayed restores surrender state and does not promote surrendered 50%+ boards to partial."""
+        """Verify checkAlreadyPlayed restores surrender state and grants partial credit when score > 0."""
         compact = " ".join(self.engine_js.split())
         self.assertIn(
             "saved ? saved.isSurrender : !isFullWin && result.outcome === 'loss' && score >= Math.ceil(totalAnswers / 2)",
             compact,
         )
         self.assertIn(
-            "const isPartial = !isFullWin && !gameSurrendered && (result.outcome === 'partial' || (!result.outcome && score >= Math.ceil(totalAnswers / 2)));",
+            "const isPartial = !isFullWin && (result.outcome === 'partial' || (!result.outcome && score > 0));",
             compact,
         )
         self.assertIn("} else if (gameSurrendered) {", self.template_html)

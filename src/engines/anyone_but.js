@@ -1614,7 +1614,7 @@ FootyUI.bootGamePermalink(
       });
 
       const isFullWin = won && totalSolved === totalTarget;
-      const isPartial = !isFullWin && totalSolved >= Math.ceil(totalTarget / 2);
+      const isPartial = !isFullWin && totalSolved > 0;
       const outcome = isFullWin ? 'win' : isPartial ? 'partial' : 'loss';
 
       if (FootyEngineKit.isPassAndPlayActive()) {
