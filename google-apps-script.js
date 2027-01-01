@@ -4752,7 +4752,7 @@ function getVarGameCriteria_(gameId, theme, guess) {
       ') does NOT need to be a teammate of, or have any career connection to, the Target Player.\n' +
       "   * ONLY the clubs and/or national teams listed in the step constraint (e.g. 'Must have played for Club A & Club B & Country C') apply. The guessed player (" +
       guess +
-      ") MUST have played senior professional matches for ALL listed clubs and represented any listed national team internationally. If they missed even one requirement, set accepted=false. Return 'nationality' when a national team is required.",
+      ") MUST have played senior first-team professional matches for ALL listed clubs and represented any listed national team internationally. Youth academy, reserve, Castilla, B-team, and youth age-group appearances do NOT qualify unless the player also made senior first-team appearances for that club. If they missed even one requirement, set accepted=false. Return 'nationality' when a national team is required.",
     passport_fc:
       "- For 'passport_fc':\n" +
       '   * The theme is the Anchor Club and the context specifies the nationality. The guessed player (' +
@@ -6045,14 +6045,14 @@ function handleVarCheck(payload) {
         } else if (gameId === 'player_chain') {
           const requiredClubs =
             payloadClubs.length > 0 ? payloadClubs : parsePlayerChainClubsFromContext_(context);
-          const clubEvidence = [
-            varResult.club || '',
+          const substantiveClubFields = [
             varResult.from_club || '',
             varResult.to_club || '',
             varResult.stat || '',
             rawParsedReason || '',
             rawParsedReasonEn || '',
-          ].join(' ');
+          ].filter((field) => Boolean(String(field).trim()));
+          const clubEvidence = substantiveClubFields.join(' ');
           const chainEvidence = [clubEvidence, varResult.nationality || ''].join(' ');
           let allClubsMatched = requiredClubs.length > 0;
           let matchedRequiredCountry = '';
@@ -6073,9 +6073,29 @@ function handleVarCheck(payload) {
               if (!matchedRequiredCountry) {
                 matchedRequiredCountry = req;
               }
-            } else if (!evidenceMentionsClub_(clubEvidence, req)) {
-              allClubsMatched = false;
-              break;
+            } else {
+              let clubMentioned = false;
+              let tiedToNonSenior = false;
+              let seniorSubstantiated = false;
+              for (let fi = 0; fi < substantiveClubFields.length; fi++) {
+                const field = substantiveClubFields[fi];
+                if (!clubMentioned && evidenceMentionsClub_(field, req)) {
+                  clubMentioned = true;
+                }
+                if (!tiedToNonSenior && evidenceTiesClubToNonSeniorSquad_(field, req)) {
+                  tiedToNonSenior = true;
+                }
+                if (
+                  !seniorSubstantiated &&
+                  evidenceSubstantiatesSeniorClubAppearances_(field, req)
+                ) {
+                  seniorSubstantiated = true;
+                }
+              }
+              if (!clubMentioned || (tiedToNonSenior && !seniorSubstantiated)) {
+                allClubsMatched = false;
+                break;
+              }
             }
           }
           if (allClubsMatched && matchedRequiredCountry) {
@@ -10774,12 +10794,12 @@ function clubMatchesTheme_(clubName, themeName) {
  * word-boundary token matching across canonical aliases while masking competing
  * multi-word clubs to prevent cross-club collisions (e.g. Inter Milan vs AC Milan).
  */
-function evidenceMentionsClub_(evidenceStr, requiredClub) {
+function prepareVarClubEvidence_(evidenceStr, requiredClub) {
   const cleanEvidence = stripClubDisbandmentSuffix_(evidenceStr);
   const cleanClub = stripClubDisbandmentSuffix_(requiredClub);
   const normEvidence = normalizeVarText_(cleanEvidence);
   const normClub = normalizeVarText_(cleanClub);
-  if (!normEvidence || !normClub) return false;
+  if (!normEvidence || !normClub) return null;
 
   const targetCanon = canonicalVarClub_(cleanClub);
   let paddedEvidence = ' ' + normEvidence + ' ';
@@ -10859,6 +10879,67 @@ function evidenceMentionsClub_(evidenceStr, requiredClub) {
     }
   }
 
+  candidates.sort((a, b) => b.length - a.length);
+
+  return {
+    normClub: normClub,
+    paddedEvidence: paddedEvidence,
+    candidates: candidates,
+    abbrevSuffix: abbrevSuffix,
+  };
+}
+
+function isTokenSpanCovered_(spanStart, spanEnd, spans) {
+  for (let i = 0; i < spans.length; i++) {
+    if (spanStart >= spans[i][0] && spanEnd <= spans[i][1]) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function buildDisallowedClubQualifiersMap_(normClub, qualifierTokens) {
+  const paddedNormClub = ' ' + normClub + ' ';
+  const disallowed = {};
+  for (let qi = 0; qi < qualifierTokens.length; qi++) {
+    const q = qualifierTokens[qi];
+    if (paddedNormClub.indexOf(' ' + q + ' ') === -1) {
+      disallowed[q] = true;
+    }
+  }
+  return disallowed;
+}
+
+function hasAdjacentDisallowedClubQualifier_(beforeText, afterText, disallowedQualifiers) {
+  const beforeTrim = beforeText.trim();
+  const afterTrim = afterText.trim();
+  const effectiveAfter = afterTrim.replace(/^s(?:\s+|$)/, '');
+  const prevTok = beforeTrim ? beforeTrim.slice(beforeTrim.lastIndexOf(' ') + 1) : '';
+  const nextSpace = effectiveAfter.indexOf(' ');
+  const nextTok = effectiveAfter
+    ? nextSpace === -1
+      ? effectiveAfter
+      : effectiveAfter.slice(0, nextSpace)
+    : '';
+  if ((prevTok && disallowedQualifiers[prevTok]) || (nextTok && disallowedQualifiers[nextTok])) {
+    return true;
+  }
+  const prevHyphenAge = beforeTrim.match(/(?:^|\s)u\s+(23|21|19|18)$/);
+  if (prevHyphenAge && disallowedQualifiers['u' + prevHyphenAge[1]]) {
+    return true;
+  }
+  const nextHyphenAge = effectiveAfter.match(/^u\s+(23|21|19|18)(?:\s|$)/);
+  if (nextHyphenAge && disallowedQualifiers['u' + nextHyphenAge[1]]) {
+    return true;
+  }
+  return false;
+}
+
+function evidenceMentionsClub_(evidenceStr, requiredClub) {
+  const prepared = prepareVarClubEvidence_(evidenceStr, requiredClub);
+  if (!prepared) return false;
+  const { normClub, paddedEvidence, candidates, abbrevSuffix } = prepared;
+
   const clubQualifierTokens = [
     'b',
     'ii',
@@ -10880,45 +10961,26 @@ function evidenceMentionsClub_(evidenceStr, requiredClub) {
     'frauen',
     'wfc',
   ];
-  const paddedNormClub = ' ' + normClub + ' ';
-  const disallowedQualifiers = {};
-  for (let qi = 0; qi < clubQualifierTokens.length; qi++) {
-    const q = clubQualifierTokens[qi];
-    if (paddedNormClub.indexOf(' ' + q + ' ') === -1) {
-      disallowedQualifiers[q] = true;
-    }
-  }
-  const hasAdjacentDisallowedClubQualifier = (beforeText, afterText) => {
-    const beforeTrim = beforeText.trim();
-    const afterTrim = afterText.trim();
-    const prevTok = beforeTrim ? beforeTrim.slice(beforeTrim.lastIndexOf(' ') + 1) : '';
-    const nextSpace = afterTrim.indexOf(' ');
-    const nextTok = afterTrim ? (nextSpace === -1 ? afterTrim : afterTrim.slice(0, nextSpace)) : '';
-    if ((prevTok && disallowedQualifiers[prevTok]) || (nextTok && disallowedQualifiers[nextTok])) {
-      return true;
-    }
-    const prevHyphenAge = beforeTrim.match(/(?:^|\s)u\s+(23|21|19|18)$/);
-    if (prevHyphenAge && disallowedQualifiers['u' + prevHyphenAge[1]]) {
-      return true;
-    }
-    const nextHyphenAge = afterTrim.match(/^u\s+(23|21|19|18)(?:\s|$)/);
-    if (nextHyphenAge && disallowedQualifiers['u' + nextHyphenAge[1]]) {
-      return true;
-    }
-    return false;
-  };
+  const disallowedQualifiers = buildDisallowedClubQualifiersMap_(normClub, clubQualifierTokens);
+  const disqualifiedSpans = [];
 
   for (let i = 0; i < candidates.length; i++) {
     const needle = ' ' + candidates[i] + ' ';
     let pos = paddedEvidence.indexOf(needle, 0);
     while (pos !== -1) {
-      if (
-        !hasAdjacentDisallowedClubQualifier(
-          paddedEvidence.slice(0, pos),
-          paddedEvidence.slice(pos + needle.length)
-        )
-      ) {
-        return true;
+      const spanStart = pos + 1;
+      const spanEnd = pos + needle.length - 1;
+      if (!isTokenSpanCovered_(spanStart, spanEnd, disqualifiedSpans)) {
+        if (
+          !hasAdjacentDisallowedClubQualifier_(
+            paddedEvidence.slice(0, pos),
+            paddedEvidence.slice(pos + needle.length),
+            disallowedQualifiers
+          )
+        ) {
+          return true;
+        }
+        disqualifiedSpans.push([spanStart, spanEnd]);
       }
       pos = paddedEvidence.indexOf(needle, pos + 1);
     }
@@ -10934,12 +10996,203 @@ function evidenceMentionsClub_(evidenceStr, requiredClub) {
     while (pos !== -1) {
       const afterStart = paddedEvidence.indexOf(' ', pos + abbrevNeedle.length);
       const afterSlice = afterStart === -1 ? '' : paddedEvidence.slice(afterStart + 1);
-      if (!hasAdjacentDisallowedClubQualifier(paddedEvidence.slice(0, pos), afterSlice)) {
+      const spanStart = pos + 1;
+      const spanEnd = afterStart === -1 ? paddedEvidence.length - 1 : afterStart;
+      if (!isTokenSpanCovered_(spanStart, spanEnd, disqualifiedSpans)) {
+        if (
+          !hasAdjacentDisallowedClubQualifier_(
+            paddedEvidence.slice(0, pos),
+            afterSlice,
+            disallowedQualifiers
+          )
+        ) {
+          return true;
+        }
+        disqualifiedSpans.push([spanStart, spanEnd]);
+      }
+      pos = paddedEvidence.indexOf(abbrevNeedle, pos + 1);
+    }
+  }
+  return false;
+}
+
+/**
+ * Checks whether a substantive evidence field ties a required club to a non-senior squad
+ * (Castilla, Youth, Academy, Reserves, B, II, U18, U19, U21, U23, Juvenil, or Youth Graduate),
+ * ignoring qualifier tokens that belong to the required club's own canonical name.
+ */
+function evidenceTiesClubToNonSeniorSquad_(evidenceStr, requiredClub) {
+  const prepared = prepareVarClubEvidence_(evidenceStr, requiredClub);
+  if (!prepared) return false;
+  const { normClub, paddedEvidence, candidates, abbrevSuffix } = prepared;
+
+  const nonSeniorQualifierTokens = [
+    'castilla',
+    'youth',
+    'academy',
+    'reserves',
+    'b',
+    'ii',
+    'u18',
+    'u19',
+    'u21',
+    'u23',
+    'juvenil',
+  ];
+  const disallowedNonSenior = buildDisallowedClubQualifiersMap_(normClub, nonSeniorQualifierTokens);
+
+  const isTiedAt = (beforeText, afterText) => {
+    if (hasAdjacentDisallowedClubQualifier_(beforeText, afterText, disallowedNonSenior)) {
+      return true;
+    }
+    const beforeTrim = beforeText.trim();
+    const prepMatch = beforeTrim.match(
+      /(?:^|\s)(youth|academy|reserves|castilla|juvenil|u\s*(?:18|19|21|23))(?:\s+(?:team|squad|academy|graduate|product|system|ranks|setup|side))?\s+(?:of|at|for|with|from)$/
+    );
+    if (prepMatch) {
+      const qKey = prepMatch[1].replace(/\s+/g, '');
+      if (disallowedNonSenior[qKey]) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  for (let i = 0; i < candidates.length; i++) {
+    const needle = ' ' + candidates[i] + ' ';
+    let pos = paddedEvidence.indexOf(needle, 0);
+    while (pos !== -1) {
+      if (isTiedAt(paddedEvidence.slice(0, pos), paddedEvidence.slice(pos + needle.length))) {
+        return true;
+      }
+      pos = paddedEvidence.indexOf(needle, pos + 1);
+    }
+  }
+
+  if (abbrevSuffix) {
+    const abbrevNeedle = ' ' + abbrevSuffix;
+    let pos = paddedEvidence.indexOf(abbrevNeedle, 0);
+    while (pos !== -1) {
+      const afterStart = paddedEvidence.indexOf(' ', pos + abbrevNeedle.length);
+      const afterSlice = afterStart === -1 ? '' : paddedEvidence.slice(afterStart + 1);
+      if (isTiedAt(paddedEvidence.slice(0, pos), afterSlice)) {
         return true;
       }
       pos = paddedEvidence.indexOf(abbrevNeedle, pos + 1);
     }
   }
+
+  return false;
+}
+
+/**
+ * Checks whether a substantive evidence field explicitly substantiates non-negated senior
+ * first-team appearances for a required club in the same clause as an unflagged club mention.
+ */
+function evidenceSubstantiatesSeniorClubAppearances_(evidenceStr, requiredClub) {
+  const raw = String(evidenceStr || '').trim();
+  if (!raw || !requiredClub) return false;
+
+  const clubQualifierTokens = [
+    'b',
+    'ii',
+    'castilla',
+    'atletic',
+    'u23',
+    'u21',
+    'u19',
+    'u18',
+    'youth',
+    'academy',
+    'reserves',
+    'juvenil',
+    'women',
+    'ladies',
+    'femenino',
+    'feminines',
+    'femminile',
+    'frauen',
+    'wfc',
+  ];
+  const seniorTermRe =
+    /\b(?:senior|first\s+team|primer\s+equipo|equipo\s+principal|equipe\s+principal)\b/;
+  const negationRe =
+    /\b(?:never|no|not|without|failed\s+to|zero|0|didn\s+t|did\s+not|nunca|sin|sem|nao)\b/;
+  const clauseBreakRe = /\b(?:and|but|before|after|while|whereas|then|until|though|although)\b/;
+
+  const sentences = raw.split(/[.!?;]+/);
+  for (let si = 0; si < sentences.length; si++) {
+    const sentence = sentences[si].trim();
+    if (!sentence) continue;
+    const prepared = prepareVarClubEvidence_(sentence, requiredClub);
+    if (!prepared) continue;
+    const { normClub, paddedEvidence, candidates, abbrevSuffix } = prepared;
+    const disallowedQualifiers = buildDisallowedClubQualifiersMap_(normClub, clubQualifierTokens);
+    const disqualifiedSpans = [];
+
+    const checkUnflaggedMatch = (beforeText, afterText, spanStart, spanEnd) => {
+      if (isTokenSpanCovered_(spanStart, spanEnd, disqualifiedSpans)) {
+        return false;
+      }
+      if (hasAdjacentDisallowedClubQualifier_(beforeText, afterText, disallowedQualifiers)) {
+        disqualifiedSpans.push([spanStart, spanEnd]);
+        return false;
+      }
+      const beforeParts = beforeText.trim().split(clauseBreakRe);
+      const beforeClause = beforeParts[beforeParts.length - 1].trim();
+      const beforeWords = beforeClause ? beforeClause.split(/\s+/).slice(-10).join(' ') : '';
+      if (beforeWords && seniorTermRe.test(beforeWords) && !negationRe.test(beforeWords)) {
+        return true;
+      }
+
+      const afterParts = afterText.trim().split(clauseBreakRe);
+      const afterClause = afterParts[0].trim();
+      const afterWords = afterClause ? afterClause.split(/\s+/).slice(0, 6).join(' ') : '';
+      if (
+        afterWords &&
+        seniorTermRe.test(afterWords) &&
+        !negationRe.test(afterWords) &&
+        !negationRe.test(beforeWords)
+      ) {
+        return true;
+      }
+      return false;
+    };
+
+    for (let i = 0; i < candidates.length; i++) {
+      const needle = ' ' + candidates[i] + ' ';
+      let pos = paddedEvidence.indexOf(needle, 0);
+      while (pos !== -1) {
+        if (
+          checkUnflaggedMatch(
+            paddedEvidence.slice(0, pos),
+            paddedEvidence.slice(pos + needle.length),
+            pos + 1,
+            pos + needle.length - 1
+          )
+        ) {
+          return true;
+        }
+        pos = paddedEvidence.indexOf(needle, pos + 1);
+      }
+    }
+
+    if (abbrevSuffix) {
+      const abbrevNeedle = ' ' + abbrevSuffix;
+      let pos = paddedEvidence.indexOf(abbrevNeedle, 0);
+      while (pos !== -1) {
+        const afterStart = paddedEvidence.indexOf(' ', pos + abbrevNeedle.length);
+        const afterSlice = afterStart === -1 ? '' : paddedEvidence.slice(afterStart + 1);
+        const spanStart = pos + 1;
+        const spanEnd = afterStart === -1 ? paddedEvidence.length - 1 : afterStart;
+        if (checkUnflaggedMatch(paddedEvidence.slice(0, pos), afterSlice, spanStart, spanEnd)) {
+          return true;
+        }
+        pos = paddedEvidence.indexOf(abbrevNeedle, pos + 1);
+      }
+    }
+  }
+
   return false;
 }
 
