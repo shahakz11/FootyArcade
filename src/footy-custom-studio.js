@@ -3,7 +3,10 @@
  * Supports: club_connect, played_with, transfer_destination
  * Bound to FootyCatalog & FootyDropdown for verified players and clubs.
  */
-import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js';
+import {
+  encodeCustomPuzzlePayload,
+  sanitizeCustomText,
+} from './footy-ui/js/custom-puzzle-codec.js';
 
 (function () {
   'use strict';
@@ -393,32 +396,17 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
   const CHALLENGE_NAME_KEY = 'fa_challenge_name';
 
   function readSavedCreatorName() {
-    const ui = getUI();
-    if (ui?.getChallengeName) {
-      const val = ui.getChallengeName();
-      if (typeof val === 'string') return val;
-    }
     try {
       const raw = window.localStorage?.getItem(CHALLENGE_NAME_KEY) || '';
-      return ui?.sanitizeCustomText ? ui.sanitizeCustomText(raw, 16) : raw.trim().slice(0, 16);
+      return sanitizeCustomText(raw, 16);
     } catch {
       return '';
     }
   }
 
   function saveCreatorName(val) {
-    const ui = getUI();
-    if (ui?.setChallengeName) {
-      ui.setChallengeName(val);
-      return;
-    }
     try {
-      const clean = ui?.sanitizeCustomText
-        ? ui.sanitizeCustomText(val, 16)
-        : String(val || '')
-            .replace(/[<>]/g, '')
-            .trim()
-            .slice(0, 16);
+      const clean = sanitizeCustomText(val, 16);
       if (clean) window.localStorage?.setItem(CHALLENGE_NAME_KEY, clean);
       else window.localStorage?.removeItem(CHALLENGE_NAME_KEY);
     } catch {
@@ -573,7 +561,7 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
       game_id: state.mode,
       mode: state.mode,
       payload_len: result.encodedLen || 0,
-      has_creator_name: Boolean(state.creatorName.trim()),
+      has_creator_name: Boolean(String(state.creatorName || '').trim()),
       has_note: Boolean(state.note.trim()),
       share_channel: channel,
     });
@@ -932,7 +920,7 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
     const mode = state.mode;
     const b = state.boards[mode];
     const reveal = state.previewReveal;
-    const creatorLabel = state.creatorName.trim() || T.anonymous;
+    const creatorLabel = String(state.creatorName || '').trim() || T.anonymous;
     const noteHtml = state.note.trim()
       ? `<div class="cps-preview-note">“${esc(state.note.trim())}”</div>`
       : '';
