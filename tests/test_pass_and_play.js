@@ -1364,10 +1364,9 @@ async function runTests() {
           "const GAME_ID = 'linem_up'",
           'gameId: GAME_ID',
           'consumePassAndPlayHint',
-          'resetBoardForMatch',
-          'exitToSolo',
+          'createEngineAdapter',
           'tagSlot',
-          'revealAllRemaining',
+          'onRevealAll',
           'applySlotOwnerClass',
           'bindPassAndPlay',
         ],
@@ -1381,8 +1380,7 @@ async function runTests() {
           'initialLives: 5',
           "anchorSelector: '#active-round-card'",
           'consumePassAndPlayHint',
-          'resetBoardForMatch',
-          'exitToSolo',
+          'createEngineAdapter',
           'revealAllRemaining',
           'onReveal',
           'applySlotOwnerClass',
@@ -1396,8 +1394,7 @@ async function runTests() {
           "const GAME_ID = 'player_chain'",
           'gameId: GAME_ID',
           'consumePassAndPlayHint',
-          'resetBoardForMatch',
-          'exitToSolo',
+          'createEngineAdapter',
           'revealAllRemaining',
           'syncPromptLabel',
           'onReveal',
@@ -1412,10 +1409,9 @@ async function runTests() {
         requiredSnippets: [
           "const GAME_ID = 'transfer_destination'",
           'gameId: GAME_ID',
-          'resetBoardForMatch',
-          'exitToSolo',
+          'createEngineAdapter',
           'tagSlot',
-          'revealAllRemaining',
+          'onRevealAll',
           'syncPromptLabel',
           'onReveal',
           'applySlotOwnerClass',
@@ -2354,8 +2350,9 @@ async function runTests() {
         `${relPath}: Pass & Play adapter must configure initialLives`
       );
       assert.ok(
-        /\brevealAllRemaining\b/.test(src),
-        `${relPath}: Pass & Play adapter must implement revealAllRemaining`
+        /\brevealAllRemaining\b/.test(src) ||
+          (src.includes('createEngineAdapter(') && /\bonRevealAll\s*:/.test(src)),
+        `${relPath}: Pass & Play adapter must implement revealAllRemaining (directly or via createEngineAdapter onRevealAll)`
       );
       assert.ok(
         !/\bdefaultLives\s*:/.test(src),
@@ -5317,18 +5314,18 @@ async function runTests() {
       'utf8'
     );
     assert.ok(
-      /function revealAllRemaining\(\)\s*\{[\s\S]*?varLifecycle\.clearPendingLoss\(\)[\s\S]*?gameOver\s*=\s*true[\s\S]*?fa-guess-panel[\s\S]*?give-up-btn[\s\S]*?input\.blur\(\)[\s\S]*?revealAllStepsVisual\(\)/.test(
+      /createEngineAdapter\(\{[\s\S]*?varLifecycle:\s*\(\)\s*=>\s*varLifecycle[\s\S]*?setGameOver:[\s\S]*?revealGuessPanelMode:\s*'display'[\s\S]*?hideOnReveal:\s*\['give-up-btn'\][\s\S]*?blurInputOnReveal:\s*true[\s\S]*?onRevealAll:\s*\(\)\s*=>\s*revealAllStepsVisual\(\)/.test(
         tdSrc
       ),
-      'transfer_destination.js revealAllRemaining must lock board, clear VAR, hide inputs, blur, and reveal steps'
+      'transfer_destination.js createEngineAdapter config must lock board, clear VAR, hide inputs, blur, and reveal steps'
     );
 
     const linemUpSrc = fs.readFileSync(path.join(ROOT, 'src', 'engines', 'linem_up.js'), 'utf8');
     assert.ok(
-      /function revealAllRemaining\(\)\s*\{[\s\S]*?gameOver\s*=\s*true[\s\S]*?fa-guess-panel[\s\S]*?give-up-btn[\s\S]*?input\.blur\(\)[\s\S]*?revealAllUnsolved\(\)/.test(
+      /createEngineAdapter\(\{[\s\S]*?setGameOver:[\s\S]*?revealGuessPanelMode:\s*'class'[\s\S]*?hideOnReveal:\s*\['give-up-btn',\s*'game-over-banner'\][\s\S]*?blurInputOnReveal:\s*true[\s\S]*?onRevealAll:\s*\(\)\s*=>\s*revealAllUnsolved\(\)/.test(
         linemUpSrc
       ),
-      'linem_up.js revealAllRemaining must lock board, hide inputs, blur, and reveal unsolved starters'
+      'linem_up.js createEngineAdapter config must lock board, hide inputs, blur, and reveal unsolved starters'
     );
     assert.ok(
       linemUpSrc.includes("banner.classList.toggle('hidden', pnpActive)"),
@@ -5358,10 +5355,8 @@ async function runTests() {
       'utf8'
     );
     assert.ok(
-      /function resetBoardForMatch[\s\S]*?const giveUpBtn = document\.getElementById\('give-up-btn'\);\s*if \(giveUpBtn\) giveUpBtn\.classList\.remove\('hidden'\);/.test(
-        passportSrc
-      ),
-      'passport_fc.js resetBoardForMatch must restore #give-up-btn visibility'
+      /createEngineAdapter\(\{[\s\S]*?showOnReset:\s*\['give-up-btn'\]/.test(passportSrc),
+      'passport_fc.js createEngineAdapter config must restore #give-up-btn visibility on reset'
     );
 
     const top10Src = fs.readFileSync(path.join(ROOT, 'games', 'footy-top10-engine.js'), 'utf8');
@@ -6000,17 +5995,22 @@ async function runTests() {
     );
   }
 
-  // ── Regression: anyone_but.js and passport_fc.js resetBoardForMatch clears inline display ──
-  for (const engineFile of ['src/engines/anyone_but.js', 'src/engines/passport_fc.js']) {
-    const src = fs.readFileSync(path.join(ROOT, engineFile), 'utf8');
-    const fnIdx = src.indexOf('function resetBoardForMatch(');
-    assert.ok(fnIdx !== -1, `${engineFile} must define resetBoardForMatch()`);
-    const snippet = src.slice(fnIdx, fnIdx + 1600);
+  // ── Regression: anyone_but.js and passport_fc.js createEngineAdapter clears both hidden class and inline display ──
+  {
+    const pnpFactorySrc = fs.readFileSync(path.join(ROOT, 'src', 'footy-pass-and-play.js'), 'utf8');
     assert.ok(
-      snippet.includes("gp.classList.remove('hidden')") &&
-        snippet.includes("gp.style.display = ''"),
-      `${engineFile} resetBoardForMatch() must clear both hidden class and inline style.display on #fa-guess-panel`
+      pnpFactorySrc.includes("gpMode === 'class-and-display'") &&
+        pnpFactorySrc.includes("gp.classList?.remove('hidden')") &&
+        pnpFactorySrc.includes("gp.style.display = ''"),
+      'createEngineAdapter() must clear both hidden class and inline style.display on #fa-guess-panel in class-and-display mode'
     );
+    for (const engineFile of ['src/engines/anyone_but.js', 'src/engines/passport_fc.js']) {
+      const src = fs.readFileSync(path.join(ROOT, engineFile), 'utf8');
+      assert.ok(
+        /createEngineAdapter\(\{[\s\S]*?guessPanelMode:\s*'class-and-display'/.test(src),
+        `${engineFile} createEngineAdapter() config must use guessPanelMode: 'class-and-display'`
+      );
+    }
   }
 
   // ── Regression: teammates.js & more_or_less.js render #inline-summary-card with P1/P2 badges & suppress solo buttons in PnP ──
@@ -6213,6 +6213,13 @@ async function runTests() {
     };
     tmCtx.window = tmCtx;
     tmCtx.globalThis = tmCtx;
+    const tmPnpStub = tmCtx.FootyPassAndPlay;
+    vm.runInNewContext(
+      fs.readFileSync(path.join(ROOT, 'games', 'footy-pass-and-play.js'), 'utf8'),
+      tmCtx,
+      { filename: 'games/footy-pass-and-play.js' }
+    );
+    tmCtx.FootyPassAndPlay = { ...tmCtx.FootyPassAndPlay, ...tmPnpStub };
     vm.runInNewContext(tmSrc, tmCtx, { filename: 'src/engines/teammates.js' });
     assert.ok(typeof tmBootFn === 'function', 'teammates.js must register bootGame callback');
     tmBootFn({
@@ -6467,6 +6474,13 @@ async function runTests() {
     };
     molCtx.window = molCtx;
     molCtx.globalThis = molCtx;
+    const molPnpStub = molCtx.FootyPassAndPlay;
+    vm.runInNewContext(
+      fs.readFileSync(path.join(ROOT, 'games', 'footy-pass-and-play.js'), 'utf8'),
+      molCtx,
+      { filename: 'games/footy-pass-and-play.js' }
+    );
+    molCtx.FootyPassAndPlay = { ...molCtx.FootyPassAndPlay, ...molPnpStub };
     vm.runInNewContext(molSrc, molCtx, { filename: 'src/engines/more_or_less.js' });
     assert.ok(typeof molBootFn === 'function', 'more_or_less.js must register bootGame callback');
     molBootFn({
@@ -8363,6 +8377,322 @@ async function runTests() {
         'onMatchEnd must not throw without #guess-input'
       );
     }
+  }
+
+  // ── Unit tests for shared FootyPassAndPlay.createEngineAdapter(config) ──
+  {
+    // 1. All ten refactored engines delegate lifecycle to createEngineAdapter with zero duplicated boilerplate
+    const refactoredEngines = [
+      'src/engines/anyone_but.js',
+      'src/engines/club_connect.js',
+      'src/engines/linem_up.js',
+      'src/engines/more_or_less.js',
+      'src/engines/passport_fc.js',
+      'src/engines/played_with.js',
+      'src/engines/player_chain.js',
+      'src/engines/teammates.js',
+      'src/engines/this_and_that.js',
+      'src/engines/transfer_destination.js',
+    ];
+    for (const rel of refactoredEngines) {
+      const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+      assert.ok(
+        src.includes('window.FootyPassAndPlay.createEngineAdapter('),
+        `${rel} must delegate Pass & Play lifecycle to window.FootyPassAndPlay.createEngineAdapter(...)`
+      );
+      assert.strictEqual(
+        src.includes('function resetBoardForMatch('),
+        false,
+        `${rel} must not duplicate function resetBoardForMatch(`
+      );
+      assert.strictEqual(
+        src.includes('function exitToSolo('),
+        false,
+        `${rel} must not duplicate function exitToSolo(`
+      );
+    }
+
+    // 2. Comprehensive branch coverage of createEngineAdapter(config)
+    const { pnp, document } = createTestEnv({ lang: 'en' });
+    assert.strictEqual(
+      typeof pnp.createEngineAdapter,
+      'function',
+      'FootyPassAndPlay must export createEngineAdapter'
+    );
+
+    const makeEl = (id) => {
+      const existing = document.getElementById(id);
+      if (existing) return existing;
+      const el = createFakeElement('div');
+      el.id = id;
+      document.body.appendChild(el);
+      return el;
+    };
+    const gp = makeEl('fa-guess-panel');
+    const summarySec = makeEl('endgame-summary-section');
+    const giveUpBtn = makeEl('give-up-btn');
+    const addLifeBtn = makeEl('add-life-btn');
+    const errMsg = makeEl('error-message');
+    const wrongCountEl = makeEl('wrong-count');
+    const wgSec = makeEl('wrong-guesses-section');
+    const wgBox = makeEl('wrong-guesses-container');
+    const input = makeEl('guess-input');
+    let blurred = false;
+    input.blur = () => {
+      blurred = true;
+    };
+
+    const callLog = [];
+    let currentGameOver = false;
+    let appliedData = null;
+    let restoredInitialCount = 0;
+    let restoredOnExitCount = 0;
+    let livesSetArgs = [];
+    let wgCleared = 0;
+    let ddCleared = 0;
+    let ddReset = 0;
+    const varLifecycle = {
+      clearPendingLoss: (opts) => callLog.push(['varClear', opts]),
+    };
+    const wrongGuessesCtrl = {
+      clear: () => {
+        wgCleared += 1;
+        callLog.push(['wgClear']);
+      },
+    };
+    const livesCtrl = {
+      set: (n, opts) => {
+        livesSetArgs.push([n, opts]);
+        callLog.push(['livesSet', n, opts]);
+      },
+    };
+    const dropdown = {
+      clearSelection: () => {
+        ddCleared += 1;
+      },
+      reset: () => {
+        ddReset += 1;
+      },
+    };
+    const persistence = {
+      checkPlayed: () => {
+        callLog.push(['checkPlayed']);
+        return currentGameOver;
+      },
+      restore: () => {
+        callLog.push(['restore']);
+      },
+    };
+
+    const fullAdapter = pnp.createEngineAdapter({
+      gameId: 'anyone_but',
+      accentColor: '#10b981',
+      initialLives: 5,
+      supportsHints: false,
+      anchorSelector: '#fa-guess-panel',
+      getPuzzleNum: () => 12,
+      getMaxBackDays: () => 7,
+      getRevealedAnswer: () => ({ label: 'ANS', value: 'Messi' }),
+      tagSlot: () => {},
+      replayReveal: () => {},
+      varLifecycle: () => varLifecycle,
+      beforeReset: () => callLog.push(['beforeReset']),
+      applyPuzzleData: (d, m) => {
+        appliedData = { d, m };
+        callLog.push(['applyPuzzleData']);
+      },
+      restoreInitialPuzzle: () => {
+        restoredInitialCount += 1;
+        callLog.push(['restoreInitialPuzzle']);
+      },
+      restoreInitialOnExit: () => {
+        restoredOnExitCount += 1;
+        callLog.push(['restoreInitialOnExit']);
+      },
+      resetState: () => {
+        currentGameOver = false;
+        callLog.push(['resetState']);
+      },
+      wrongGuesses: () => wrongGuessesCtrl,
+      resetWrongCountEl: true,
+      livesCtrl: () => livesCtrl,
+      useMetaLivesPerPlayer: true,
+      silentLivesReset: true,
+      beforePanelReset: () => callLog.push(['beforePanelReset']),
+      hideEndgameSummary: true,
+      guessPanelMode: 'class-and-display',
+      showOnReset: ['give-up-btn'],
+      hideOnReset: ['error-message'],
+      clearInputOnReset: true,
+      dropdown: () => dropdown,
+      resetDropdownOnReset: 'clear-and-reset',
+      onAfterReset: () => callLog.push(['onAfterReset']),
+      beforeExit: () => callLog.push(['beforeExit']),
+      showOnExit: ['add-life-btn'],
+      persistence: () => persistence,
+      isGameOver: () => currentGameOver,
+      onAfterExit: () => callLog.push(['onAfterExit']),
+      setGameOver: (v) => {
+        currentGameOver = v;
+      },
+      revealGuessPanelMode: 'class',
+      hideOnReveal: ['add-life-btn', 'give-up-btn'],
+      blurInputOnReveal: true,
+      onRevealAll: () => callLog.push(['onRevealAll']),
+    });
+
+    assert.strictEqual(fullAdapter.supportsHints, false);
+    assert.strictEqual(typeof fullAdapter.getRevealedAnswer, 'function');
+    assert.strictEqual(typeof fullAdapter.tagSlot, 'function');
+    assert.strictEqual(typeof fullAdapter.replayReveal, 'function');
+
+    // Prepare dirty DOM state
+    gp.classList.add('hidden');
+    gp.style.display = 'none';
+    summarySec.classList.remove('hidden');
+    giveUpBtn.classList.add('hidden');
+    errMsg.classList.remove('hidden');
+    wrongCountEl.textContent = '3';
+    input.value = 'stale';
+
+    // resetBoardForMatch with newData + meta.livesPerPlayer
+    fullAdapter.resetBoardForMatch({ id: 'p2' }, { puzzleNum: 2, livesPerPlayer: 3 });
+    assert.deepStrictEqual(appliedData, {
+      d: { id: 'p2' },
+      m: { puzzleNum: 2, livesPerPlayer: 3 },
+    });
+    assert.strictEqual(wgCleared, 1);
+    assert.strictEqual(wrongCountEl.textContent, '0');
+    assert.strictEqual(livesSetArgs[0][0], 3);
+    assert.strictEqual(livesSetArgs[0][1]?.silent, true);
+    assert.strictEqual(gp.classList.contains('hidden'), false);
+    assert.strictEqual(gp.style.display, '');
+    assert.strictEqual(summarySec.classList.contains('hidden'), true);
+    assert.strictEqual(giveUpBtn.classList.contains('hidden'), false);
+    assert.strictEqual(errMsg.classList.contains('hidden'), true);
+    assert.strictEqual(input.value, '');
+    assert.strictEqual(ddCleared, 1);
+    assert.strictEqual(ddReset, 1);
+    assert.strictEqual(callLog[0][0], 'beforeReset');
+    assert.strictEqual(callLog[1][0], 'varClear');
+    assert.strictEqual(callLog[1][1]?.preserveStorage, true);
+    assert.strictEqual(callLog[callLog.length - 1][0], 'onAfterReset');
+
+    // resetBoardForMatch with meta.restoreInitial
+    fullAdapter.resetBoardForMatch(null, { restoreInitial: true });
+    assert.strictEqual(restoredInitialCount, 1);
+    assert.strictEqual(livesSetArgs[1][0], 5);
+    assert.strictEqual(livesSetArgs[1][1]?.silent, true);
+
+    // revealAllRemaining shared branch
+    callLog.length = 0;
+    fullAdapter.revealAllRemaining();
+    assert.strictEqual(currentGameOver, true);
+    assert.strictEqual(gp.classList.contains('hidden'), true);
+    assert.strictEqual(addLifeBtn.classList.contains('hidden'), true);
+    assert.strictEqual(giveUpBtn.classList.contains('hidden'), true);
+    assert.strictEqual(blurred, true);
+    assert.strictEqual(callLog[0][0], 'varClear');
+    assert.strictEqual(callLog[0][1], undefined);
+    assert.strictEqual(callLog[1][0], 'onRevealAll');
+
+    // exitToSolo branch (in-progress solo -> restore() runs)
+    callLog.length = 0;
+    fullAdapter.exitToSolo();
+    assert.strictEqual(restoredOnExitCount, 1);
+    assert.strictEqual(addLifeBtn.classList.contains('hidden'), false);
+    assert.ok(callLog.some(([k]) => k === 'beforeExit'));
+    assert.ok(callLog.some(([k]) => k === 'checkPlayed'));
+    assert.ok(callLog.some(([k]) => k === 'restore'));
+    assert.ok(callLog.some(([k]) => k === 'onAfterExit'));
+
+    // 3. Fallback DOM wrong-guesses clear, guessPanelMode: 'none', non-silent lives, and !played persistence mode
+    wgSec.classList.remove('hidden');
+    wgBox.textContent = 'Wrong Guy';
+    gp.classList.add('hidden');
+    gp.style.display = 'none';
+    const altLivesCalls = [];
+    let altRestoreCalled = 0;
+    const altAdapter = pnp.createEngineAdapter({
+      gameId: 'more_or_less',
+      initialLives: 4,
+      wrongGuesses: () => null,
+      wrongGuessesFallbackDom: true,
+      livesCtrl: () => ({ set: (n, o) => altLivesCalls.push([n, o]) }),
+      guessPanelMode: 'none',
+      persistence: () => ({
+        checkPlayed: () => true,
+        restore: () => {
+          altRestoreCalled += 1;
+        },
+      }),
+      revealGuessPanelMode: 'display',
+    });
+    altAdapter.resetBoardForMatch(null, { livesPerPlayer: 2 });
+    assert.strictEqual(wgSec.classList.contains('hidden'), true);
+    assert.strictEqual(wgBox.textContent, '');
+    assert.deepStrictEqual(altLivesCalls[0], [4, undefined]);
+    assert.strictEqual(
+      gp.classList.contains('hidden'),
+      true,
+      "guessPanelMode 'none' must not touch #fa-guess-panel"
+    );
+    assert.strictEqual(gp.style.display, 'none');
+
+    // exitToSolo when checkPlayed() returns true and no isGameOver is provided -> must NOT call restore()
+    altAdapter.exitToSolo();
+    assert.strictEqual(
+      altRestoreCalled,
+      0,
+      'exitToSolo without isGameOver must skip restore() when checkPlayed() is true'
+    );
+
+    // revealGuessPanelMode: 'display' sets style.display = 'none'
+    gp.style.display = '';
+    altAdapter.revealAllRemaining();
+    assert.strictEqual(gp.style.display, 'none');
+
+    // 4. Custom revealAllRemaining override and display-only guessPanelMode
+    let customRevealCalled = 0;
+    const customAdapter = pnp.createEngineAdapter({
+      gameId: 'teammates',
+      initialLives: 5,
+      guessPanelMode: 'display',
+      revealAllRemaining: () => {
+        customRevealCalled += 1;
+      },
+    });
+    gp.classList.add('hidden');
+    gp.style.display = 'none';
+    customAdapter.resetBoardForMatch();
+    assert.strictEqual(gp.style.display, '', "guessPanelMode 'display' must clear style.display");
+    assert.strictEqual(
+      gp.classList.contains('hidden'),
+      true,
+      "guessPanelMode 'display' must leave hidden class untouched"
+    );
+    customAdapter.revealAllRemaining();
+    assert.strictEqual(customRevealCalled, 1);
+
+    // 5. Legacy plain adapter compatibility in startMatch and openSetup
+    let legacyResetCount = 0;
+    let legacyExitCount = 0;
+    const legacyAdapter = {
+      gameId: 'top_scorers',
+      initialLives: 5,
+      getPuzzleNum: () => 1,
+      resetBoardForMatch: () => {
+        legacyResetCount += 1;
+      },
+      revealAllRemaining: () => {},
+      exitToSolo: () => {
+        legacyExitCount += 1;
+      },
+    };
+    pnp.startMatch(legacyAdapter, { p1Name: 'A', p2Name: 'B', livesPerPlayer: 5 });
+    assert.strictEqual(legacyResetCount, 1, 'Legacy plain adapter must work in startMatch');
+    pnp.exitToSolo();
+    assert.strictEqual(legacyExitCount, 1, 'Legacy plain adapter must work in exitToSolo');
   }
 
   console.log('test_pass_and_play.js: all checks passed');

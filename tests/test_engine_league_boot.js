@@ -480,8 +480,8 @@ async function flushAsync(turns = 10) {
     const brokenCode = playedWithCode
       .replace(match[1], '\n')
       .replace(
-        '\n    function resetBoardForMatch(',
-        `${match[1]}\n    function resetBoardForMatch(`
+        '\n    function getRevealedPlayerInfo(',
+        `${match[1]}\n    function getRevealedPlayerInfo(`
       );
     const { sandbox } = createEngineSandbox({
       pathname: '/games/played_with.html',

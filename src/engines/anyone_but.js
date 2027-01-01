@@ -646,88 +646,64 @@ FootyUI.bootGamePermalink(
       if (totalEl) totalEl.textContent = totalTarget;
     }
 
-    function resetBoardForMatch(newData, meta) {
-      if (varLifecycle) varLifecycle.clearPendingLoss({ preserveStorage: true });
-      if (newData && typeof newData === 'object') {
-        activeGameData = newData;
-        if (meta?.puzzleNum != null) puzzleNum = meta.puzzleNum;
-        if (meta?.puzzleId != null) puzzleId = meta.puzzleId;
-        syncActivePlayersToCatalog();
-      } else if (meta?.restoreInitial) {
-        activeGameData = initialGameData;
-        puzzleNum = initialPuzzleNum;
-        puzzleId = initialPuzzleId;
-        syncActivePlayersToCatalog();
-      }
-      solvedAnswers = {};
-      slotOwners = {};
-      guessedPlayers = new Set();
-      revealedHints = new Set();
-      gameOver = false;
-      if (wrongGuessesCtrl && typeof wrongGuessesCtrl.clear === 'function') {
-        wrongGuessesCtrl.clear();
-      } else {
-        const wgSec = document.getElementById('wrong-guesses-section');
-        const wgBox = document.getElementById('wrong-guesses-container');
-        if (wgSec) wgSec.classList.add('hidden');
-        if (wgBox) wgBox.textContent = '';
-      }
-      if (livesCtrl) livesCtrl.set(INITIAL_LIVES);
-      const gp = document.getElementById('fa-guess-panel');
-      if (gp) {
-        gp.classList.remove('hidden');
-        gp.style.display = '';
-      }
-      const giveUpBtn = document.getElementById('give-up-btn');
-      if (giveUpBtn) giveUpBtn.classList.remove('hidden');
-      const input = document.getElementById('guess-input');
-      if (input) input.value = '';
-      if (dropdown) {
-        dropdown.clearSelection();
-        dropdown.reset();
-      }
-      initGame();
-    }
-
-    function exitToSolo() {
-      activeGameData = initialGameData;
-      puzzleNum = initialPuzzleNum;
-      puzzleId = initialPuzzleId;
-      resetBoardForMatch();
-      const addLifeBtn = document.getElementById('add-life-btn');
-      if (addLifeBtn) addLifeBtn.classList.remove('hidden');
-      persistence.checkPlayed();
-      if (!gameOver) persistence.restore();
-    }
-
-    function revealAllRemaining() {
-      if (varLifecycle) varLifecycle.clearPendingLoss();
-      gameOver = true;
-      const guessPanel = document.getElementById('fa-guess-panel');
-      if (guessPanel) guessPanel.classList.add('hidden');
-      const addLifeBtn = document.getElementById('add-life-btn');
-      if (addLifeBtn) addLifeBtn.classList.add('hidden');
-      const giveUpBtn = document.getElementById('give-up-btn');
-      if (giveUpBtn) giveUpBtn.classList.add('hidden');
-      renderTables();
-      updateScoreBar();
-    }
-
-    const pnpAdapter = {
-      gameId: GAME_ID,
-      accentColor: ACCENT_HEX,
-      initialLives: INITIAL_LIVES,
-      anchorSelector: '#fa-guess-panel',
-      getPuzzleNum: () => puzzleNum,
-      getMaxBackDays: () => maxBackDays,
-      revealAllRemaining,
-      resetBoardForMatch,
-      exitToSolo,
-    };
-
     function setupEvents() {
       document.getElementById('submit-btn').addEventListener('click', submitGuess);
-      FootyEngineKit.bindPassAndPlay(() => pnpAdapter);
+      FootyEngineKit.bindPassAndPlay(() =>
+        window.FootyPassAndPlay.createEngineAdapter({
+          gameId: GAME_ID,
+          accentColor: ACCENT_HEX,
+          initialLives: INITIAL_LIVES,
+          anchorSelector: '#fa-guess-panel',
+          getPuzzleNum: () => puzzleNum,
+          getMaxBackDays: () => maxBackDays,
+          varLifecycle: () => varLifecycle,
+          applyPuzzleData: (newData, meta) => {
+            activeGameData = newData;
+            if (meta?.puzzleNum != null) puzzleNum = meta.puzzleNum;
+            if (meta?.puzzleId != null) puzzleId = meta.puzzleId;
+            syncActivePlayersToCatalog();
+          },
+          restoreInitialPuzzle: () => {
+            activeGameData = initialGameData;
+            puzzleNum = initialPuzzleNum;
+            puzzleId = initialPuzzleId;
+            syncActivePlayersToCatalog();
+          },
+          restoreInitialOnExit: () => {
+            activeGameData = initialGameData;
+            puzzleNum = initialPuzzleNum;
+            puzzleId = initialPuzzleId;
+          },
+          resetState: () => {
+            solvedAnswers = {};
+            slotOwners = {};
+            guessedPlayers = new Set();
+            revealedHints = new Set();
+            gameOver = false;
+          },
+          wrongGuesses: () => wrongGuessesCtrl,
+          wrongGuessesFallbackDom: true,
+          livesCtrl: () => livesCtrl,
+          guessPanelMode: 'class-and-display',
+          showOnReset: ['give-up-btn'],
+          clearInputOnReset: true,
+          dropdown: () => dropdown,
+          resetDropdownOnReset: 'clear-and-reset',
+          onAfterReset: () => initGame(),
+          showOnExit: ['add-life-btn'],
+          persistence: () => persistence,
+          isGameOver: () => gameOver,
+          setGameOver: (v) => {
+            gameOver = v;
+          },
+          revealGuessPanelMode: 'class',
+          hideOnReveal: ['add-life-btn', 'give-up-btn'],
+          onRevealAll: () => {
+            renderTables();
+            updateScoreBar();
+          },
+        })
+      );
 
       FootyEngineKit.bindGuessEnter({
         mode: 'select-and-submit',
