@@ -511,19 +511,17 @@ class TestResponsiveReflow(unittest.TestCase):
                         open_guarded_page,
                     )
 
-                    control_ids = (
-                        "fa-oc-lobby-btn",
-                        "pnp-trigger-btn",
-                        "give-up-btn",
-                        "nav-back-btn",
-                        "puzzle-badge",
-                        "nav-front-btn",
-                    )
-
                     for route in routes:
                         is_more_or_less = "more_or_less" in route
                         expected_control_ids = (
-                            control_ids
+                            (
+                                "fa-header-more-btn",
+                                "nav-back-btn",
+                                "puzzle-badge",
+                                "nav-front-btn",
+                                "btn-more",
+                                "btn-less",
+                            )
                             if is_more_or_less
                             else (
                                 "fa-lives-actions-btn",
@@ -548,7 +546,9 @@ class TestResponsiveReflow(unittest.TestCase):
                             page, guard = open_guarded_page(ctx)
                             page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
                             page.wait_for_selector(
-                                "#fa-oc-lobby-btn" if is_more_or_less else "#fa-lives-actions-btn"
+                                "#fa-header-more-btn"
+                                if is_more_or_less
+                                else "#fa-lives-actions-btn"
                             )
 
                             metrics = page.evaluate(
@@ -749,11 +749,16 @@ class TestResponsiveReflow(unittest.TestCase):
                                 f"{route} Give Up menuitem must render flag icon (got {give_up_item})",
                             )
                         else:
-                            self.assertIn(
+                            for expected_id in (
                                 "fa-open-challenge-btn",
-                                header_overflow_source_ids,
-                                f"{route} #fa-header-overflow-menu must keep Open Challenge when #fa-lives-bar is absent",
-                            )
+                                "pnp-trigger-btn",
+                                "give-up-btn",
+                            ):
+                                self.assertIn(
+                                    expected_id,
+                                    header_overflow_source_ids,
+                                    f"{route} #fa-header-overflow-menu must keep {expected_id} when #fa-lives-bar is absent",
+                                )
                         if not is_more_or_less:
                             self.assertTrue(
                                 "fa-oc-lobby-btn" in source_ids

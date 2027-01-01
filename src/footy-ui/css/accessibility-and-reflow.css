@@ -254,7 +254,7 @@ footer div:has(> .fa-social-link) {
   }
 
   #status-hud {
-    min-height: 188px;
+    min-height: 78px;
   }
 
   main:has(#fa-pnp-hud) #status-hud {
@@ -292,7 +292,11 @@ footer div:has(> .fa-social-link) {
   #fa-lives-bar #fa-oc-lobby-btn,
   #active-round-card #give-up-btn,
   #active-round-card #pnp-trigger-btn,
-  #active-round-card #fa-oc-lobby-btn {
+  #active-round-card #fa-oc-lobby-btn,
+  #status-hud #give-up-btn,
+  #status-hud #pnp-trigger-btn,
+  #status-hud #fa-oc-lobby-btn,
+  #status-hud > div:first-child > div:last-child {
     display: none !important;
   }
 
@@ -317,6 +321,10 @@ footer div:has(> .fa-social-link) {
   header:not(.fa-game-header) img[src*='playmaker_header_logo'] {
     max-height: 28px;
     width: auto;
+  }
+
+  #anchor-card {
+    min-height: 116px;
   }
 }
 

@@ -438,6 +438,33 @@ _MEASURE_MOBILE_JS = """(params) => {
         }
         const livesBarEl = document.getElementById('fa-lives-bar');
         const livesBarRect = livesBarEl ? livesBarEl.getBoundingClientRect() : null;
+        const statusHudEl = document.getElementById('status-hud');
+        const statusHudRect = statusHudEl ? statusHudEl.getBoundingClientRect() : null;
+        const statusHudActionButtonsVisible = statusHudEl
+            ? Array.from(
+                  statusHudEl.querySelectorAll('#give-up-btn, #pnp-trigger-btn, #fa-oc-lobby-btn')
+              ).filter((el) => {
+                  if (el.closest('.hidden, [hidden], [aria-hidden="true"]')) return false;
+                  const st = getComputedStyle(el);
+                  const r = el.getBoundingClientRect();
+                  return st.display !== 'none' && st.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+              }).length
+            : 0;
+        const measureVisibleBtn = (id) => {
+            const el = document.getElementById(id);
+            if (!el || el.closest('.hidden, [hidden], [aria-hidden="true"]')) return null;
+            const st = getComputedStyle(el);
+            const r = el.getBoundingClientRect();
+            if (st.display === 'none' || st.visibility === 'hidden' || r.width <= 0 || r.height <= 0) {
+                return null;
+            }
+            return {
+                top: Math.round(r.top * 10) / 10,
+                bottom: Math.round(r.bottom * 10) / 10,
+                width: Math.round(r.width * 10) / 10,
+                height: Math.round(r.height * 10) / 10,
+            };
+        };
         const matchdayPillEl = document.querySelector('.fa-game-matchday-pill');
         const matchdayPillRect = matchdayPillEl ? matchdayPillEl.getBoundingClientRect() : null;
         fold = {
@@ -447,6 +474,13 @@ _MEASURE_MOBILE_JS = """(params) => {
                 livesBarRect && livesBarRect.height > 0
                     ? Math.round(livesBarRect.height * 10) / 10
                     : null,
+            statusHudHeight:
+                statusHudRect && statusHudRect.height > 0
+                    ? Math.round(statusHudRect.height * 10) / 10
+                    : null,
+            statusHudActionButtonsVisible,
+            btnMore: measureVisibleBtn('btn-more'),
+            btnLess: measureVisibleBtn('btn-less'),
             matchdayPillHeight:
                 matchdayPillRect && matchdayPillRect.height > 0
                     ? Math.round(matchdayPillRect.height * 10) / 10
@@ -1680,6 +1714,96 @@ def evaluate_compact_mobile_input_fold(
             failures.append(
                 f"{route} (320x568): .fa-game-matchday-pill height={pill_h}px exceeds {pill_cap}px single-line cap"
             )
+
+    return failures
+
+
+def evaluate_compact_mobile_more_or_less_fold(
+    routes_data: dict[str, dict[str, Any]],
+    baseline: dict[str, Any],
+) -> list[str]:
+    """Enforce compact #status-hud height, hidden duplicate inline actions, #btn-more/#btn-less fold placement, CLS, and EN/ES/PT parity."""
+    cfg = baseline["above_the_fold"]
+    cls_cap = float(baseline.get("cls", {}).get("max_cls", 0.10))
+    narrow_fold_px = float(cfg.get("narrow_input_fold_height_px", 568))
+    max_status_hud_px = 80.0
+    max_mobile_btn_bottom_px = 620.0
+    max_narrow_btn_bottom_px = 620.0
+    max_locale_hud_delta_px = 4.0
+
+    mol_routes = (
+        "/games/more_or_less.html",
+        "/es/games/more_or_less.html",
+        "/pt/games/more_or_less.html",
+    )
+    failures: list[str] = []
+    hud_heights_by_vp: dict[str, dict[str, float]] = {"390x844": {}, "320x568": {}}
+
+    for route in mol_routes:
+        metrics = routes_data.get(route)
+        if not metrics:
+            failures.append(f"{route}: missing audit metrics for More or Less mobile fold check")
+            continue
+
+        fold_390 = metrics.get("fold") or {}
+        fold_320 = metrics.get("narrow_fold") or {}
+
+        for vp_label, fdata, btn_bottom_cap, require_top_in_fold in (
+            ("390x844", fold_390, max_mobile_btn_bottom_px, False),
+            ("320x568", fold_320, max_narrow_btn_bottom_px, True),
+        ):
+            hud_h = fdata.get("statusHudHeight")
+            if hud_h is None:
+                failures.append(f"{route} ({vp_label}): missing #status-hud height measurement")
+            else:
+                hud_val = float(hud_h)
+                hud_heights_by_vp[vp_label][route] = hud_val
+                if hud_val > max_status_hud_px:
+                    failures.append(
+                        f"{route} ({vp_label}): #status-hud height={hud_val}px exceeds "
+                        f"{max_status_hud_px}px compact mobile cap"
+                    )
+
+            visible_dups = int(fdata.get("statusHudActionButtonsVisible", 0))
+            if visible_dups > 0:
+                failures.append(
+                    f"{route} ({vp_label}): {visible_dups} duplicate inline action button(s) "
+                    "remain visible inside #status-hud on mobile"
+                )
+
+            for btn_key, btn_sel in (("btnMore", "#btn-more"), ("btnLess", "#btn-less")):
+                btn = fdata.get(btn_key)
+                if not btn:
+                    failures.append(f"{route} ({vp_label}): missing visible {btn_sel}")
+                    continue
+                btn_top = float(btn["top"])
+                btn_bottom = float(btn["bottom"])
+                if require_top_in_fold and btn_top >= narrow_fold_px:
+                    failures.append(
+                        f"{route} ({vp_label}): {btn_sel} top={btn_top}px is below "
+                        f"{narrow_fold_px}px narrow fold"
+                    )
+                if btn_bottom > btn_bottom_cap:
+                    failures.append(
+                        f"{route} ({vp_label}): {btn_sel} bottom={btn_bottom}px exceeds "
+                        f"{btn_bottom_cap}px compact mobile cap"
+                    )
+
+        for vp_label, cls_key in (("390x844", "cls_mobile"), ("320x568", "cls_narrow")):
+            cls_val = float(metrics.get(cls_key, 0.0))
+            if cls_val >= cls_cap:
+                failures.append(
+                    f"{route} ({vp_label}): CLS={cls_val:.4f} exceeds budget {cls_cap:.4f}"
+                )
+
+    for vp_label, heights in hud_heights_by_vp.items():
+        if len(heights) == len(mol_routes):
+            span = max(heights.values()) - min(heights.values())
+            if span > max_locale_hud_delta_px:
+                failures.append(
+                    f"More or Less ({vp_label}): EN/ES/PT #status-hud height parity drift "
+                    f"{span:.1f}px > {max_locale_hud_delta_px}px ({heights})"
+                )
 
     return failures
 
@@ -3314,6 +3438,12 @@ class TestVisualRubricAndDensity(unittest.TestCase):
 
     def test_compact_mobile_input_fold_and_hud_heights(self) -> None:
         failures = evaluate_compact_mobile_input_fold(self.audit_report["routes"], self.baseline)
+        self.assertEqual(failures, [], "\n".join(failures))
+
+    def test_compact_mobile_more_or_less_fold_and_hud_height(self) -> None:
+        failures = evaluate_compact_mobile_more_or_less_fold(
+            self.audit_report["routes"], self.baseline
+        )
         self.assertEqual(failures, [], "\n".join(failures))
 
     def test_touch_targets_above_the_fold(self) -> None:
