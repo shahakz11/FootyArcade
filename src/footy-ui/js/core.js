@@ -349,7 +349,7 @@ export function applyDisplayPrefs(prefs, notify) {
         (meta = $el('meta')).name = 'theme-color';
         document.head.appendChild(meta);
       }
-      meta?.setAttribute?.('content', isDark ? '#0f172a' : '#f8fafc');
+      meta?.setAttribute?.('content', n.theme === 'dark' ? '#0f172a' : '#f8fafc');
     }
     [
       ['dark-theme', isDark],
