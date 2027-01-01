@@ -580,7 +580,7 @@
     'chunk-X5PMZB7M.js',
     'chunk-ZPFE32AE.js',
     'daily-scorecard-share-JSJGBMG6.js',
-    'modal-YXD2AC77.js',
+    'modal-I4B3CDXU.js',
     'onboarding-EESBUCUE.js',
     'pwa-XI6G6KU3.js',
     'settings-A53UWQ5B.js',
