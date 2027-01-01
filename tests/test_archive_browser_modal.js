@@ -324,15 +324,13 @@ function run() {
       modal.element.innerHTML.includes(`min="${minNum}" max="${todayNum}"`),
       `${tc.lang}: jump input must enforce [${minNum}..${todayNum}] bounds`
     );
-    // Calendar view opens on today's UTC month; on days 1–3 of a month,
-    // todayNum - 1..3 span into the previous month, so navigate back one month.
-    let calendarHtml = modal.element.innerHTML;
     assert.ok(
-      calendarHtml.includes(`data-ab-pnum="${todayNum}"`),
-      `${tc.lang}: today puzzle cell missing in initial calendar month`
+      modal.element.innerHTML.includes(`data-ab-pnum="${todayNum}"`),
+      `${tc.lang}: today puzzle cell missing in current calendar month`
     );
-    const todayIso = FootyUI.getGamePuzzleDate('club_connect', todayNum);
-    if (Number(String(todayIso || '').slice(8, 10)) <= 3) {
+    // On UTC days 1-3 of any month, todayNum - 1..3 span into the previous calendar month.
+    let calendarHtml = modal.element.innerHTML;
+    if (!calendarHtml.includes(`data-ab-pnum="${todayNum - 3}"`)) {
       const prevMonthBtn = createEl('BUTTON');
       prevMonthBtn.setAttribute('data-ab-month', '-1');
       prevMonthBtn.closest = (sel) => (sel === '[data-ab-month]' ? prevMonthBtn : null);
