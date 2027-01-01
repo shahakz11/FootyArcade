@@ -29,10 +29,12 @@ sys.path.insert(0, BASE_DIR)
 from scripts.tiktok_uploader import (
     TIKTOK_AUDIT_REQUIRED_EXIT_CODE,
     TIKTOK_INBOX_FULL_ERROR_CODE,
+    TIKTOK_OAUTH_TOKEN_URL,
     TIKTOK_UNAUDITED_ERROR_CODE,
     TikTokAuditRequiredError,
     TikTokInboxFullError,
     load_config,
+    post_tiktok_oauth_token,
     refresh_access_token,
     get_valid_access_token,
     check_connection,
@@ -94,6 +96,148 @@ class TestTikTokUploader(unittest.TestCase):
         self.assertEqual(updated_config["access_token"], "act.new_refreshed_token_999")
         self.assertEqual(updated_config["refresh_token"], "rft.new_refresh_token_999")
         self.assertTrue(updated_config["expires_at"] > int(time.time()))
+        mock_save_config.assert_called_once()
+
+    @patch("scripts.tiktok_uploader.time.time", return_value=1700000000)
+    @patch("urllib.request.urlopen")
+    def test_post_tiktok_oauth_token_nested_data_response(self, mock_urlopen, _mock_time):
+        from urllib.parse import parse_qs
+
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = json.dumps(
+            {
+                "data": {
+                    "access_token": "act.nested_123",
+                    "refresh_token": "rft.nested_456",
+                    "open_id": "open_nested_789",
+                    "expires_in": 7200,
+                    "refresh_expires_in": 2592000,
+                }
+            }
+        ).encode("utf-8")
+        mock_urlopen.return_value.__enter__.return_value = mock_resp
+
+        result = post_tiktok_oauth_token(
+            {
+                "client_key": "ck_1",
+                "client_secret": "cs_1",
+                "grant_type": "refresh_token",
+                "refresh_token": "rft.old",
+            }
+        )
+
+        self.assertEqual(
+            result,
+            {
+                "access_token": "act.nested_123",
+                "refresh_token": "rft.nested_456",
+                "open_id": "open_nested_789",
+                "expires_in": 7200,
+                "expires_at": 1700007200,
+                "refresh_expires_at": 1702592000,
+            },
+        )
+        req, kwargs = mock_urlopen.call_args[0][0], mock_urlopen.call_args[1]
+        self.assertEqual(req.full_url, TIKTOK_OAUTH_TOKEN_URL)
+        self.assertEqual(req.get_method(), "POST")
+        self.assertEqual(req.get_header("Content-type"), "application/x-www-form-urlencoded")
+        self.assertEqual(kwargs.get("timeout"), 20)
+        body = parse_qs(req.data.decode("utf-8"))
+        self.assertEqual(body["grant_type"], ["refresh_token"])
+        self.assertEqual(body["client_key"], ["ck_1"])
+
+    @patch("scripts.tiktok_uploader.time.time", return_value=1700000000)
+    @patch("urllib.request.urlopen")
+    def test_post_tiktok_oauth_token_flat_response_and_default_expiries(
+        self, mock_urlopen, _mock_time
+    ):
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = json.dumps({"access_token": "act.flat_only"}).encode("utf-8")
+        mock_urlopen.return_value.__enter__.return_value = mock_resp
+
+        result = post_tiktok_oauth_token({"grant_type": "refresh_token"})
+        self.assertEqual(result["access_token"], "act.flat_only")
+        self.assertEqual(result["refresh_token"], "")
+        self.assertEqual(result["open_id"], "")
+        self.assertEqual(result["expires_in"], 86400)
+        self.assertEqual(result["expires_at"], 1700086400)
+        self.assertEqual(result["refresh_expires_at"], 1731536000)
+
+    @patch("urllib.request.urlopen")
+    def test_post_tiktok_oauth_token_http_error(self, mock_urlopen):
+        import io
+        import urllib.error
+
+        mock_urlopen.side_effect = urllib.error.HTTPError(
+            url=TIKTOK_OAUTH_TOKEN_URL,
+            code=401,
+            msg="Unauthorized",
+            hdrs={},
+            fp=io.BytesIO(b'{"error":"invalid_grant"}'),
+        )
+
+        with self.assertRaises(RuntimeError) as ctx:
+            post_tiktok_oauth_token(
+                {"grant_type": "refresh_token"},
+                http_error_prefix="TikTok token refresh HTTP error",
+            )
+        self.assertEqual(
+            str(ctx.exception),
+            'TikTok token refresh HTTP error (401): {"error":"invalid_grant"}',
+        )
+
+    @patch("urllib.request.urlopen")
+    def test_post_tiktok_oauth_token_network_failure(self, mock_urlopen):
+        import urllib.error
+
+        mock_urlopen.side_effect = urllib.error.URLError("DNS lookup failed")
+
+        with self.assertRaises(RuntimeError) as ctx:
+            post_tiktok_oauth_token(
+                {"grant_type": "refresh_token"},
+                request_error_prefix="TikTok token refresh failed",
+            )
+        self.assertIn("TikTok token refresh failed:", str(ctx.exception))
+        self.assertIn("DNS lookup failed", str(ctx.exception))
+
+    @patch("urllib.request.urlopen")
+    def test_post_tiktok_oauth_token_missing_access_token_fallbacks(self, mock_urlopen):
+        cases = [
+            ({"error_description": "expired refresh token"}, "expired refresh token"),
+            ({"message": "bad request payload"}, "bad request payload"),
+            ({"error": "unknown_failure"}, '{"error": "unknown_failure"}'),
+        ]
+        for payload, expected_detail in cases:
+            with self.subTest(payload=payload):
+                mock_resp = MagicMock()
+                mock_resp.read.return_value = json.dumps(payload).encode("utf-8")
+                mock_urlopen.return_value.__enter__.return_value = mock_resp
+
+                with self.assertRaises(RuntimeError) as ctx:
+                    post_tiktok_oauth_token(
+                        {"grant_type": "refresh_token"},
+                        missing_token_prefix="TikTok token refresh returned no access_token",
+                    )
+                self.assertEqual(
+                    str(ctx.exception),
+                    f"TikTok token refresh returned no access_token: {expected_detail}",
+                )
+
+    @patch("scripts.tiktok_uploader.save_config")
+    @patch("urllib.request.urlopen")
+    def test_refresh_access_token_preserves_existing_refresh_token_and_open_id_when_omitted(
+        self, mock_urlopen, mock_save_config
+    ):
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = json.dumps(
+            {"access_token": "act.refreshed_without_rotation"}
+        ).encode("utf-8")
+        mock_urlopen.return_value.__enter__.return_value = mock_resp
+
+        updated_config = refresh_access_token(self.mock_config.copy())
+        self.assertEqual(updated_config["access_token"], "act.refreshed_without_rotation")
+        self.assertEqual(updated_config["refresh_token"], self.mock_config["refresh_token"])
+        self.assertEqual(updated_config["open_id"], self.mock_config["open_id"])
         mock_save_config.assert_called_once()
 
     @patch("scripts.tiktok_uploader.refresh_access_token")

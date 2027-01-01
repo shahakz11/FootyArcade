@@ -13,17 +13,19 @@ Interactive helper CLI to guide TikTok OAuth 2.0 Authorization Code exchange.
 import os
 import sys
 import json
-import time
 import hmac
 import secrets
 import getpass
-import urllib.request
 import urllib.parse
-import urllib.error
 import argparse
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE_DIR)
+
+try:
+    from scripts.tiktok_uploader import post_tiktok_oauth_token
+except ImportError:
+    from tiktok_uploader import post_tiktok_oauth_token
 
 PRIVATE_DIR = os.path.join(BASE_DIR, "private")
 CONFIG_FILE = os.path.join(PRIVATE_DIR, "tiktok_config.json")
@@ -79,55 +81,29 @@ def exchange_code_for_tokens(client_key, client_secret, code, redirect_uri):
     POST https://open.tiktokapis.com/v2/oauth/token/
     grant_type=authorization_code
     """
-    url = "https://open.tiktokapis.com/v2/oauth/token/"
-    payload = urllib.parse.urlencode(
+    token_result = post_tiktok_oauth_token(
         {
             "client_key": client_key,
             "client_secret": client_secret,
             "code": code.strip(),
             "grant_type": "authorization_code",
             "redirect_uri": redirect_uri,
-        }
-    ).encode("utf-8")
-
-    req = urllib.request.Request(
-        url,
-        data=payload,
-        headers={"Content-Type": "application/x-www-form-urlencoded"},
-        method="POST",
+        },
+        http_error_prefix="TikTok token exchange HTTP error",
+        request_error_prefix="TikTok token exchange request failed",
+        missing_token_prefix="Failed to receive access token",
     )
 
-    try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        err_msg = e.read().decode("utf-8")
-        raise RuntimeError(f"TikTok token exchange HTTP error ({e.code}): {err_msg}")
-    except Exception as e:
-        raise RuntimeError(f"TikTok token exchange request failed: {e}")
-
-    token_data = data.get("data", data)
-    access_token = token_data.get("access_token")
-    if not access_token:
-        err_desc = data.get("error_description", data.get("message", json.dumps(data)))
-        raise RuntimeError(f"Failed to receive access token: {err_desc}")
-
-    now_ts = int(time.time())
-    expires_in = token_data.get("expires_in", 86400)
-    refresh_expires_in = token_data.get("refresh_expires_in", 31536000)
-
-    result = {
+    return {
         "client_key": client_key,
         "client_secret": client_secret,
         "redirect_uri": redirect_uri,
-        "access_token": access_token,
-        "refresh_token": token_data.get("refresh_token", ""),
-        "open_id": token_data.get("open_id", ""),
-        "expires_at": now_ts + int(expires_in),
-        "refresh_expires_at": now_ts + int(refresh_expires_in),
+        "access_token": token_result["access_token"],
+        "refresh_token": token_result["refresh_token"],
+        "open_id": token_result["open_id"],
+        "expires_at": token_result["expires_at"],
+        "refresh_expires_at": token_result["refresh_expires_at"],
     }
-
-    return result
 
 
 def main():

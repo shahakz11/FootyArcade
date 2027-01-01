@@ -610,6 +610,7 @@
   const DAILY_PACK_LAZY_CHUNKS = [
     'chunk-3PIKQ4WX.js',
     'chunk-6YWW3JYV.js',
+    'chunk-EL5FN7YJ.js',
     'chunk-FLOZKTME.js',
     'chunk-GS4EXMFR.js',
     'chunk-IRD4DWI6.js',
@@ -627,12 +628,12 @@
     'modal-XS5FQXF5.js',
     'onboarding-ZA47DZ6J.js',
     'pwa-LSJIQFBY.js',
-    'settings-GPC2I6WG.js',
+    'settings-4T53ETP5.js',
     'share-TAU2E4SH.js',
     'shell-i18n-TZM7LEQW.js',
     'shortcuts-FLE6C7U3.js',
-    'stats-KIWQJAS4.js',
-    'var-J66GFL3Q.js',
+    'stats-F22CDZIZ.js',
+    'var-VOEIJ45Y.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 

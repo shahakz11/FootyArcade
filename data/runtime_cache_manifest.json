@@ -1,12 +1,13 @@
 {
   "assetVersion": "227",
   "chunks": [
-    "challenge-22WIISP4.js",
+    "challenge-KMY2N3BX.js",
     "chunk-3PIKQ4WX.js",
     "chunk-3YV6FPGY.js",
     "chunk-6YWW3JYV.js",
     "chunk-7FHDMKOI.js",
     "chunk-DJYORCQI.js",
+    "chunk-EL5FN7YJ.js",
     "chunk-FLOZKTME.js",
     "chunk-GQKLRPXU.js",
     "chunk-GS4EXMFR.js",
@@ -28,29 +29,29 @@
     "daily-scorecard-share-T7NRPZUY.js",
     "delegated-analytics-CU57UWHV.js",
     "dialog-RUGIVX7C.js",
-    "feedback-RWBOR5X6.js",
+    "feedback-2XUGA4S2.js",
     "focus-handoff-WT52F6NY.js",
     "gas-client-SAOPW2WM.js",
     "header-overflow-ICZLSZWA.js",
-    "leaderboard-CCGZT4AN.js",
+    "leaderboard-LHUSXQWG.js",
     "locale-prompt-26IYXNZR.js",
     "mixpanel-JBQO2QVE.js",
     "modal-XS5FQXF5.js",
     "onboarding-ZA47DZ6J.js",
     "pwa-LSJIQFBY.js",
     "scorecard-image-2FK4P645.js",
-    "settings-GPC2I6WG.js",
+    "settings-4T53ETP5.js",
     "share-TAU2E4SH.js",
     "shell-i18n-TZM7LEQW.js",
     "shortcuts-FLE6C7U3.js",
-    "stats-KIWQJAS4.js",
+    "stats-F22CDZIZ.js",
     "streak-core-UHPGTUKI.js",
     "streak-risk-banner-ZDRC5G62.js",
-    "var-J66GFL3Q.js"
+    "var-VOEIJ45Y.js"
   ],
   "bundles": {
-    "games/footy-ui.min.js": "68a95584816ca678",
-    "games/footy-shell.min.js": "a1f33147d21c5d46",
+    "games/footy-ui.min.js": "ab403a5e97b9d72c",
+    "games/footy-shell.min.js": "d529bf013377e735",
     "games/footy-ui.min.css": "952918866b26f0a9",
     "games/footy-lobby-critical.min.css": "21ea28bfd31202fe",
     "games/footy-ui-deferred.min.css": "a526eccb96e4bad8",
@@ -65,7 +66,7 @@
     "games/footy-i18n-modals.en.min.js": "25ecc2af36b19cdc",
     "games/footy-i18n-modals.es.min.js": "c90363811f8d306f",
     "games/footy-i18n-modals.pt.min.js": "ba35aa40e61a9396",
-    "games/footy-lobby.min.js": "32bab6a2dcfab2f1",
+    "games/footy-lobby.min.js": "f6f321a59673f219",
     "games/footy-permalink.min.js": "81f936cc8835bdaf",
     "games/footy-league-mode.min.js": "666917a3e99e6546",
     "games/footy-league-hub.min.js": "09890419b63612cf",
@@ -88,5 +89,5 @@
     "games/engines/top_transfers.min.js": "4686d5e21c11f5aa",
     "games/engines/transfer_destination.min.js": "5e6122571661e504"
   },
-  "runtimeFingerprint": "3ad62c42390c58c0"
+  "runtimeFingerprint": "6619745e837e1ac9"
 }

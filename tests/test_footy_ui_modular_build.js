@@ -94,6 +94,7 @@ const EXPECTED_GAMEPLAY_DEFERRED_CSS_PARTIALS = ['dropdown.css', 'gameplay.css']
 const EXPECTED_LAZY_CSS_PARTIALS = [
   'lazy-tokens.css',
   'modals.css',
+  'modal-shell.css',
   'header-overflow.css',
   'notifications-modal.css',
   'feedback-modal.css',
