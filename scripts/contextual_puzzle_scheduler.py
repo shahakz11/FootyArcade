@@ -56,8 +56,10 @@ LEGACY_ENTITY_FREEZE_CUTOFF = datetime.date(2026, 12, 19)
 # this_and_that_statement) so already-published dates through this cutoff are preserved verbatim.
 MULTI_ENTITY_FREEZE_CUTOFF = datetime.date(2026, 12, 24)
 
-# Rollout cutoff for cross-mode player/club guards and more_or_less 7-day player freeze.
-CROSS_MODE_FREEZE_CUTOFF = datetime.date(2026, 12, 24)
+# Rollout cutoff for cross-mode player/club guards and more_or_less 7-day player freeze
+# (advanced to 2027-01-01 after Wikimedia Commons P18 portrait migration updated the
+# eligible more_or_less player pool so already-published dates through 2027-01-01 are preserved verbatim).
+CROSS_MODE_FREEZE_CUTOFF = datetime.date(2027, 1, 1)
 
 # Rollout cutoff for dynamic pool-derived freeze windows (passport_fc) and
 # top_scorers_competition tracking so already-published dates through this cutoff
