@@ -9948,7 +9948,14 @@
   const getActiveLocale = (params = {}) =>
     (isAStr(params?.locale) && trimLow(params.locale)) || getLocale();
 
-  const GAME_START_TRIGGER_EVENTS = new Set(csv('guess,hint,skip,give_up,extra_life,game_end'));
+  const GAME_START_TRIGGER_EVENTS = new Set([
+    'guess',
+    'hint',
+    'skip',
+    'give_up',
+    'extra_life',
+    'game_end',
+  ]);
 
   const isPassAndPlayActive = () => safeTry(() => !!W()?.FootyPassAndPlay?.isActive?.(), false);
   const NAVIGATION_EVENTS = new Set(
@@ -10562,12 +10569,13 @@
       timestamp: ts,
     };
 
-    const EXTRA_EVENT_KEYS = csv(
-      'slot_picks,consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,rec_reason,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,join_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,ios_browser,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'
-    );
+    const EXTRA_EVENT_KEYS =
+      'consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,rec_reason,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,join_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,ios_browser,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
+        ','
+      );
     if (shareChannel) payload.shareChannel = shareChannel;
     if (shareSurface) payload.share_surface = shareSurface;
-    copyDef(payload, EXTRA_EVENT_KEYS);
+    copyDef(payload, ['slot_picks', ...EXTRA_EVENT_KEYS]);
     const fbLeague = params.leagueId || meta.league_id;
     if (payload.league_id === undefined && fbLeague) payload.league_id = fbLeague;
     if (payload.is_replay === undefined && (params.isReplay ?? meta.is_replay)) {
