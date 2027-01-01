@@ -759,7 +759,7 @@ async function runTests() {
     .readdirSync(templatesDir)
     .filter((f) => f.endsWith('_template.html'))
     .sort();
-  assert.strictEqual(templateFiles.length, 13, 'Expected 13 game templates');
+  assert.strictEqual(templateFiles.length, 14, 'Expected 14 game templates');
 
   const top10EngineContent = fs.readFileSync(
     path.join(rootDir, 'games', 'footy-top10-engine.js'),

@@ -168,7 +168,7 @@ class TestCareerFlightShort(unittest.TestCase):
         yt_desc = meta["youtube_description"]
         self.assertNotIn("Danilo", yt_desc.splitlines()[0])
         self.assertIn("Total Distance Flown", yt_desc)
-        self.assertIn("https://playmaker.best/games/transfer_destination.html", yt_desc)
+        self.assertIn("https://playmaker.best/games/career_flight.html", yt_desc)
         self.assertIn("#football", yt_desc)
         self.assertIn("#Danilo", yt_desc)
 
