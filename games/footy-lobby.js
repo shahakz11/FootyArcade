@@ -623,13 +623,13 @@
     'chunk-X5PMZB7M.js',
     'chunk-ZPFE32AE.js',
     'daily-scorecard-share-44V2RZVC.js',
-    'modal-KHIN4WZ2.js',
+    'modal-42MI2P4V.js',
     'onboarding-6CJEWZRD.js',
     'pwa-F6JCKMH2.js',
-    'settings-D7ADUUYF.js',
+    'settings-S3PIJHZB.js',
     'share-IZYYXYOJ.js',
     'shell-i18n-M3VC3D4U.js',
-    'stats-DCUZX4VW.js',
+    'stats-X7JDJLV7.js',
     'var-RAUKOIUP.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
