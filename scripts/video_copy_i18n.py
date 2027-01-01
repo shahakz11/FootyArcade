@@ -20,7 +20,6 @@ try:
         translate_nationality_es,
     )
     from scripts.i18n_locale import (
-        normalize_locale_code as _normalize_locale_code,
         translate_match_round as _translate_match_round_locale,
     )
     from scripts.i18n_pt import (
@@ -34,13 +33,13 @@ try:
         is_known_nationality,
         normalize_nationality,
     )
+    from scripts.social_config import normalize_lang
 except ImportError:
     from i18n_es import (
         NATIONALITIES_ES,
         translate_nationality_es,
     )
     from i18n_locale import (
-        normalize_locale_code as _normalize_locale_code,
         translate_match_round as _translate_match_round_locale,
     )
     from i18n_pt import (
@@ -54,6 +53,7 @@ except ImportError:
         is_known_nationality,
         normalize_nationality,
     )
+    from social_config import normalize_lang
 
 # Canonical display names for competition slugs used in Line'm Up and video HUDs.
 COMPETITION_DISPLAY_NAMES: dict[str, dict[str, str]] = {
@@ -135,12 +135,6 @@ _COMPETITION_CODE_TO_SLUG: dict[str, str] = {
     "FAC": "fa-cup",
     "EL": "uefa-europa-league",
 }
-
-
-def normalize_lang(lang: str | None = "en") -> str:
-    """Normalizes a language tag to 'en', 'es', or 'pt'."""
-    code = _normalize_locale_code(lang)
-    return code if code in ("en", "es", "pt") else "en"
 
 
 def format_fifa_code(nationality: str, *, strict: bool = False) -> str:

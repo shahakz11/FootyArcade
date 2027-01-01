@@ -40,6 +40,7 @@ from scripts.brand_tokens import (
     TEXT_CRISP_RGB,
     rgba,
 )
+from scripts.social_config import normalize_lang
 from scripts.video_copy_i18n import extract_player_surname
 from scripts.render_helpers import (
     FFMPEG_EXE,
@@ -193,15 +194,6 @@ def load_played_with_puzzle(day: int | None = None, date_str: str | None = None)
 extract_puzzle_data = load_played_with_puzzle
 
 
-def _norm_lang(lang: str | None) -> str:
-    raw = (lang or "en").strip().lower().replace("_", "-")
-    if raw == "es" or raw.startswith("es-"):
-        return "es"
-    if raw == "pt" or raw.startswith("pt-"):
-        return "pt"
-    return "en"
-
-
 def calculate_adaptive_font_size(
     clues: list,
     max_width: int = CARD_TEXT_MAX_WIDTH,
@@ -221,7 +213,7 @@ def calculate_adaptive_font_size(
     if not clues:
         return base_size
 
-    norm_lang = _norm_lang(lang)
+    norm_lang = normalize_lang(lang)
     effective_min = min_size
     shadow_clearance = max(0, int(shadow_offset))
     for size in range(base_size, effective_min - 1, -1):
@@ -273,7 +265,7 @@ class SocialCopy(dict):
 
 def generate_youtube_title(puzzle_data: dict, lang: str = "en") -> str:
     """Generates engaging YouTube Shorts title strictly < 95 characters."""
-    norm_lang = _norm_lang(lang)
+    norm_lang = normalize_lang(lang)
     day = puzzle_data.get("chrono_pnum") or puzzle_data.get("game_day") or puzzle_data.get("day")
     steps = puzzle_data.get("steps", [])
 
@@ -350,7 +342,7 @@ def generate_social_copy(puzzle_data: dict, lang: str = "en") -> SocialCopy:
     Generates high-converting platform social copy, YouTube Shorts title,
     comment CTA, and playmaker.best promo.
     """
-    norm_lang = _norm_lang(lang)
+    norm_lang = normalize_lang(lang)
     day = puzzle_data.get("chrono_pnum") or puzzle_data.get("game_day") or puzzle_data.get("day")
     steps = puzzle_data.get("steps", [])
 
@@ -485,7 +477,7 @@ def _build_played_with_ui_overlay(
     overlay = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
     draw_ol = ImageDraw.Draw(overlay)
 
-    norm_lang = _norm_lang(lang)
+    norm_lang = normalize_lang(lang)
     steps = puzzle_data.get("steps", [])
 
     # Clue ladder vertical centers (strictly inside SAFE_TOP..SAFE_BOTTOM & left of right rail)
@@ -758,7 +750,7 @@ def render_played_with_frame(
         is_hook_active = True
         hook_frame = frame_idx - hook_start_frame
 
-    norm_lang = _norm_lang(lang)
+    norm_lang = normalize_lang(lang)
     steps = puzzle_data.get("steps", [])
     if font_size is None:
         font_size = calculate_adaptive_font_size(
@@ -809,7 +801,7 @@ def render_played_with_video(
     - Mixes timeline SFX over curated music bed with 1.5s fade-out via build_audio_track
     - Returns output_path string
     """
-    norm_lang = _norm_lang(lang)
+    norm_lang = normalize_lang(lang)
     if duration < 7.0 or duration > MAX_DURATION_SEC:
         raise ValueError(
             f"Target duration must be strictly between 7.0 and {MAX_DURATION_SEC:.1f} seconds, got {duration}"

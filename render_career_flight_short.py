@@ -62,6 +62,7 @@ from scripts.render_helpers import (
     open_rawvideo_ffmpeg_pipe,
 )
 from scripts.schedule_resolver import resolve_game_puzzle_ids
+from scripts.social_config import normalize_lang
 from scripts.social_uploader_utils import get_operational_date
 from scripts.video_copy_i18n import (
     format_club_display_name,
@@ -111,15 +112,6 @@ HUD_BADGE_BOX = (
 )  # (680, 1462, 916, 1508)
 
 
-def _norm_lang(lang: str | None) -> str:
-    raw = (lang or "en").strip().lower().replace("_", "-")
-    if raw == "es" or raw.startswith("es-"):
-        return "es"
-    if raw == "pt" or raw.startswith("pt-"):
-        return "pt"
-    return "en"
-
-
 def fit_career_flight_hud_text(
     surface: str,
     text: str,
@@ -129,7 +121,7 @@ def fit_career_flight_hud_text(
     base_dir: str | None = None,
 ) -> dict:
     """Fits a Career Flight HUD text surface to its container and caches results in render_cache."""
-    norm_lang = _norm_lang(lang)
+    norm_lang = normalize_lang(lang)
     cache_key = (surface, text, norm_lang)
     text_cache = None
     if render_cache is not None and base_dir is None:
@@ -283,7 +275,7 @@ def draw_flag_badge(country_name, size=(44, 30)):
 
 def format_fee_label(fee_val, lang="en"):
     """Formats transfer fee cleanly: e.g. '€105M FEE' or 'FREE TRANSFER' (or ES/PT equivalents)."""
-    norm_lang = _norm_lang(lang)
+    norm_lang = normalize_lang(lang)
     try:
         f = float(fee_val or 0.0)
     except Exception:
@@ -536,7 +528,7 @@ def generate_career_flight_metadata(puzzle_data, lang="en"):
     - YouTube Tags: target player, clubs, general football SEO tags
     - Instagram Caption: emoji route timeline, engaging rating question, call to action, 18+ high-intent hashtags
     """
-    norm_lang = _norm_lang(lang)
+    norm_lang = normalize_lang(lang)
     default_legend = (
         "Leyenda del Fútbol"
         if norm_lang == "es"
@@ -1041,7 +1033,7 @@ def render_flight_frame(
     render_cache=None,
 ):
     """Renders a single 1080x1920 video frame with 3D Earth, flight/road trajectory, and HUD cards."""
-    norm_lang = _norm_lang(lang)
+    norm_lang = normalize_lang(lang)
     if car_sprite is None and os.path.exists(CAR_PATH):
         try:
             car_sprite = Image.open(CAR_PATH).convert("RGBA")
@@ -1704,7 +1696,7 @@ def render_career_flight_video(
     Synthesizes the complete 1080x1920 MP4 video for the career flight short.
     Uses FFmpeg stdin pipe to encode at high speed without creating millions of temp image files on disk.
     """
-    norm_lang = _norm_lang(lang)
+    norm_lang = normalize_lang(lang)
     print(f"🌍 Initializing Playmaker Career Flight Video Generator [{norm_lang.upper()}]...")
 
     puzzle_data = load_destination_puzzle(target_date=target_date, puzzle_num_override=puzzle_num)

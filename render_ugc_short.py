@@ -29,6 +29,7 @@ from scripts.brand_tokens import (
     SAFE_RIGHT,
     TEXT_CRISP_RGBA,
 )
+from scripts.social_config import normalize_lang
 from scripts.social_uploader_utils import get_operational_date
 from scripts.video_copy_i18n import (
     format_ugc_nationality_caption_lead,
@@ -145,18 +146,9 @@ def extract_puzzle_data(game_type, day=None, custom_seed=None, target_date=None)
         }
 
 
-def _norm_ugc_lang(lang: str | None = "en") -> str:
-    raw = str(lang or "en").strip().replace("_", "-").lower()
-    if raw == "es" or raw.startswith("es-"):
-        return "es"
-    if raw == "pt" or raw.startswith("pt-"):
-        return "pt"
-    return "en"
-
-
 def build_ugc_static_overlay(data: dict, lang: str = "en") -> Image.Image:
     """Builds the 1080x1920 RGBA typography overlay for UGC shorts strictly inside safe zones."""
-    norm_lang = _norm_ugc_lang(lang)
+    norm_lang = normalize_lang(lang)
 
     static_overlay = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 50))
     draw = ImageDraw.Draw(static_overlay)
@@ -403,7 +395,7 @@ def render_ugc_video(
     lang="en",
 ):
     """Renders authentic clean white text over background video with mixed music bed and SFX."""
-    norm_lang = _norm_ugc_lang(lang)
+    norm_lang = normalize_lang(lang)
 
     if not bg_video_path or not os.path.exists(bg_video_path):
         raise FileNotFoundError(f"❌ Background video file not found: {bg_video_path}")
@@ -468,7 +460,7 @@ def generate_social_copy(data, lang="en"):
     """Generates viral Instagram/TikTok captions with clean Playmaker domain CTAs."""
     from scripts.social_config import format_platform_cta_url
 
-    norm_lang = _norm_ugc_lang(lang)
+    norm_lang = normalize_lang(lang)
     mode = data.get("mode") or "player_chain"
     play_url = format_platform_cta_url(
         platform="instagram",
