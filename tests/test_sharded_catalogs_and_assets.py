@@ -1190,6 +1190,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         all_chunks_text = "\n".join(chunk_contents.values())
         for lazy_modal_selector in (
             ".fa-modal-card{",
+            ".fa-dialog-backdrop{",
             ".fa-bit-link{",
             ".fa-bit-status--won{",
             ".fa-confirm-backdrop{",
@@ -1277,9 +1278,10 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 f"Leaderboard shell selector {lb_shell_selector} missing from lazy chunks under games/chunks/",
             )
 
-        # Shared modals.css and lazy-tokens.css rules must be emitted once in a single deduplicated chunk
+        # Shared modals.css, modal-shell.css, and lazy-tokens.css rules must be emitted once in a single deduplicated chunk
         for shared_modal_token in (
             ".fa-modal-card{",
+            ".fa-dialog-backdrop{",
             "@keyframes fa-modal-card-in{",
             "--fa-card-shadow:",
             "--fa-stats-bar-bg:",
@@ -1292,6 +1294,31 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 1,
                 f"Expected shared lazy CSS token {shared_modal_token} in exactly 1 lazy chunk, found in {matching_chunks}",
             )
+
+        # Leaderboard lazy chunk must import modal-shell.css without pulling in modals.css
+        modals_css_chunks = [
+            name for name, text in chunk_contents.items() if ".fa-modal-card{" in text
+        ]
+        modal_shell_chunks = [
+            name for name, text in chunk_contents.items() if ".fa-dialog-backdrop{" in text
+        ]
+        leaderboard_chunks = [
+            name for name, text in chunk_contents.items() if ".fa-lb-modal-panel{" in text
+        ]
+        self.assertEqual(
+            len(leaderboard_chunks), 1, f"Expected 1 leaderboard chunk, got {leaderboard_chunks}"
+        )
+        lb_chunk_text = chunk_contents[leaderboard_chunks[0]]
+        self.assertIn(
+            modal_shell_chunks[0],
+            lb_chunk_text,
+            f"Leaderboard chunk {leaderboard_chunks[0]} must import modal-shell chunk {modal_shell_chunks[0]}",
+        )
+        self.assertNotIn(
+            modals_css_chunks[0],
+            lb_chunk_text,
+            f"Leaderboard chunk {leaderboard_chunks[0]} must not depend on modals.css chunk {modals_css_chunks[0]}",
+        )
 
         # Every HTML page loading footy-ui.min.css must load footy-ui-deferred.min.css asynchronously + <noscript>;
         # only lobby hub routes (index.html, es/index.html, pt/index.html) may load footy-lobby-deferred.min.css.

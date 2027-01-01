@@ -1,6 +1,7 @@
 // Stateless URL challenge links, arrival banner, head-to-head comparison, and display-name storage
 import '../css/lazy-tokens.css';
 import '../css/modals.css';
+import '../css/modal-shell.css';
 import '../css/challenge.css';
 import {
   $id,
@@ -2188,11 +2189,11 @@ function _ensureOpenChallengeModal() {
   if (modal) return modal;
   modal = $el('div');
   modal.id = 'fa-open-challenge-modal';
-  modal.className = 'hidden';
+  modal.className = 'fa-dialog-backdrop hidden';
   modal.setAttribute('role', 'dialog');
   modal.setAttribute('aria-modal', 'true');
   modal.setAttribute('aria-labelledby', 'fa-oc-modal-title');
-  modal.innerHTML = `<div class="fa-oc-card" id="fa-oc-card"></div>`;
+  modal.innerHTML = `<div class="fa-dialog-card fa-oc-card" id="fa-oc-card"></div>`;
   modal.addEventListener?.('click', (e) => {
     if (e.target === modal) closeOpenChallengeModal();
   });
@@ -2212,7 +2213,7 @@ function _ocSetCardBody(card, title, subtitle, bodyHtml, opts = {}) {
   const headerActionsHtml = opts.headerActionsHtml || '';
   const footerHtml = opts.footerHtml ? `<div class="fa-oc-footer">${opts.footerHtml}</div>` : '';
   card.innerHTML =
-    `<div class="fa-oc-header"><div class="fa-oc-header-copy"><h2 id="fa-oc-modal-title" class="fa-oc-title">${escapeStatsHtml(title)}</h2><p class="fa-oc-subtitle">${escapeStatsHtml(subtitle)}</p></div><div class="fa-oc-header-actions">${headerActionsHtml}<button id="fa-oc-close-btn" type="button" class="fa-oc-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${faIconSvg(ICON_CLOSE, 20)}</button></div></div>` +
+    `<div class="fa-dialog-header fa-oc-header"><div class="fa-oc-header-copy"><h2 id="fa-oc-modal-title" class="fa-dialog-title fa-oc-title">${escapeStatsHtml(title)}</h2><p class="fa-dialog-subtitle fa-oc-subtitle">${escapeStatsHtml(subtitle)}</p></div><div class="fa-oc-header-actions">${headerActionsHtml}<button id="fa-oc-close-btn" type="button" class="fa-dialog-close-btn fa-oc-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${faIconSvg(ICON_CLOSE, 20)}</button></div></div>` +
     `<div class="fa-oc-body">${bodyHtml}</div>` +
     footerHtml;
   const closeBtn = _ocQ(card, 'fa-oc-close-btn');

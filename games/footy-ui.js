@@ -11709,7 +11709,7 @@
 
     // Create modal
     const modal = $el('div');
-    modal.className = 'fa-feedback-modal-backdrop hidden';
+    modal.className = 'fa-dialog-backdrop fa-feedback-modal-backdrop hidden';
     modal.id = 'fa-feedback-modal';
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
@@ -11724,7 +11724,7 @@
       ['General Contact', 'feedback_cat_general_contact'],
     ];
     modal.innerHTML =
-      `<div class="fa-feedback-modal-card">` +
+      `<div class="fa-dialog-card fa-feedback-modal-card">` +
       `<button id="fa-feedback-close" aria-label="${t('feedback_close_aria', 'Close')}" class="absolute top-4 right-4 text-on-surface-variant hover:text-white transition-colors" type="button">${faIconSvg(ICON_CLOSE, 22)}</button>` +
       `<h2 id="fa-feedback-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${t('feedback_modal_title_puzzle', '')}</h2>` +
       `<div id="fa-feedback-context-pill" class="fa-feedback-context-pill hidden" aria-live="polite"></div>` +
@@ -17592,7 +17592,7 @@
     if (modal) return modal;
     modal = $el('div');
     modal.id = 'fa-daily-leaderboard-modal';
-    modal.className = 'fa-lb-modal-backdrop hidden';
+    modal.className = 'fa-dialog-backdrop fa-lb-modal-backdrop hidden';
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
     modal.setAttribute('aria-labelledby', 'fa-lb-modal-heading');
@@ -17611,10 +17611,10 @@
       lang
     );
     modal.innerHTML =
-      `<div class="fa-lb-modal-panel" tabindex="-1">` +
-      `<div class="fa-lb-modal-header">` +
-      `<div><h2 id="fa-lb-modal-heading" class="fa-lb-modal-title"></h2><p id="fa-lb-modal-subtitle" class="fa-lb-modal-subtitle"></p></div>` +
-      `<button type="button" id="fa-lb-modal-close" class="fa-lb-modal-close" aria-label="${escapeStatsHtml(_t('lb_close_aria', 'Close leaderboard', 'Cerrar clasificación', null, lang))}">&times;</button>` +
+      `<div class="fa-dialog-card fa-lb-modal-panel" tabindex="-1">` +
+      `<div class="fa-dialog-header fa-lb-modal-header">` +
+      `<div><h2 id="fa-lb-modal-heading" class="fa-dialog-title fa-lb-modal-title"></h2><p id="fa-lb-modal-subtitle" class="fa-dialog-subtitle fa-lb-modal-subtitle"></p></div>` +
+      `<button type="button" id="fa-lb-modal-close" class="fa-dialog-close-btn fa-lb-modal-close" aria-label="${escapeStatsHtml(_t('lb_close_aria', 'Close leaderboard', 'Cerrar clasificación', null, lang))}">&times;</button>` +
       `</div>` +
       `<nav id="fa-lb-modal-scope-bar" class="fa-lb-scope-bar" aria-label="${escapeStatsHtml(_t('lb_scope_switcher_aria', 'League switcher', 'Selector de liga', null, lang))}"></nav>` +
       `<div id="fa-lb-modal-toolbar" class="fa-lb-modal-toolbar">` +
@@ -20102,7 +20102,7 @@
     if (!modal) {
       modal = $el('div');
       modal.id = 'stats-modal';
-      modal.className = 'hidden';
+      modal.className = 'fa-dialog-backdrop hidden';
       modal.addEventListener('click', (e) => {
         if (e.target === modal) closeStatsModal();
       });
@@ -20839,16 +20839,16 @@
     const trophyShelfHtml = renderTrophyShelfHtml(trophyData);
 
     modal.innerHTML =
-      `<section class="fa-modal-card fa-stats-card fa-stats-card--lobby${emptyCardCls}${isTrophyInitial ? ' is-trophy-view' : ''}${isCalendarInitial ? ' is-calendar-view' : ''}" data-stats-game="lobby" data-lobby-view="${initialView}">` +
-      `<div class="fa-stats-header fa-lobby-stats-header"><div><h2 id="stats-modal-title" class="font-headline fa-stats-title">${escapeStatsHtml(title)}</h2>` +
-      `<p class="fa-stats-subtitle">${escapeStatsHtml(subtitle)}</p></div>` +
+      `<section class="fa-modal-card fa-dialog-card fa-stats-card fa-stats-card--lobby${emptyCardCls}${isTrophyInitial ? ' is-trophy-view' : ''}${isCalendarInitial ? ' is-calendar-view' : ''}" data-stats-game="lobby" data-lobby-view="${initialView}">` +
+      `<div class="fa-dialog-header fa-stats-header fa-lobby-stats-header"><div><h2 id="stats-modal-title" class="font-headline fa-dialog-title fa-stats-title">${escapeStatsHtml(title)}</h2>` +
+      `<p class="fa-dialog-subtitle fa-stats-subtitle">${escapeStatsHtml(subtitle)}</p></div>` +
       `<div class="fa-lobby-header-controls">` +
       `<div class="fa-lobby-view-tabs" role="tablist" aria-label="${escapeStatsHtml(tabsAria)}">` +
       `<button id="stats-tab-overview" type="button" role="tab" aria-selected="${isOverviewInitial ? 'true' : 'false'}" aria-controls="stats-lobby-body" class="fa-lobby-view-tab${isOverviewInitial ? ' is-active' : ''}" data-lobby-tab="overview">${escapeStatsHtml(overviewTabLabel)}</button>` +
       `<button id="stats-tab-calendar" type="button" role="tab" aria-selected="${isCalendarInitial ? 'true' : 'false'}" aria-controls="stats-streak-calendar" class="fa-lobby-view-tab${isCalendarInitial ? ' is-active' : ''}" data-lobby-tab="calendar">${escapeStatsHtml(calendarTabLabel)}</button>` +
       `<button id="stats-tab-trophies" type="button" role="tab" aria-selected="${isTrophyInitial ? 'true' : 'false'}" aria-controls="stats-trophy-shelf" class="fa-lobby-view-tab${isTrophyInitial ? ' is-active' : ''}" data-lobby-tab="trophies">${escapeStatsHtml(trophyTabLabel)}</button>` +
       `</div>` +
-      `<button id="stats-close-btn" type="button" class="fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${statsSvg(20, 2, ICON_CLOSE)}</button></div></div>` +
+      `<button id="stats-close-btn" type="button" class="fa-dialog-close-btn fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${statsSvg(20, 2, ICON_CLOSE)}</button></div></div>` +
       riskBannerHtml +
       `<div class="fa-stats-strip fa-lobby-stats-strip fa-lobby-stats-strip--5" role="group" aria-label="${escapeStatsHtml(title)}">${summaryHtml}` +
       `<div class="fa-lobby-badges-summary-row"><span id="stats-badges-count-pill" class="fa-lobby-badges-count-pill">${escapeStatsHtml(badgesCountLabel)}</span></div></div>` +
@@ -21353,10 +21353,10 @@
     const communityAvgLabel = statsT('b_ca', 'Community Avg');
 
     modal.innerHTML =
-      `<section class="fa-modal-card fa-stats-card" data-stats-game="${escapeStatsHtml(gameId)}"${leagueAttr}>` +
-      `<div class="fa-stats-header"><div><h2 id="stats-modal-title" class="font-headline fa-stats-title">${escapeStatsHtml(gameTitle)}</h2>` +
-      `<p class="fa-stats-subtitle">${escapeStatsHtml(modalSubtitle)}</p></div>` +
-      `<button id="stats-close-btn" type="button" class="fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${statsSvg(20, 2, ICON_CLOSE)}</button></div>` +
+      `<section class="fa-modal-card fa-dialog-card fa-stats-card" data-stats-game="${escapeStatsHtml(gameId)}"${leagueAttr}>` +
+      `<div class="fa-dialog-header fa-stats-header"><div><h2 id="stats-modal-title" class="font-headline fa-dialog-title fa-stats-title">${escapeStatsHtml(gameTitle)}</h2>` +
+      `<p class="fa-dialog-subtitle fa-stats-subtitle">${escapeStatsHtml(modalSubtitle)}</p></div>` +
+      `<button id="stats-close-btn" type="button" class="fa-dialog-close-btn fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${statsSvg(20, 2, ICON_CLOSE)}</button></div>` +
       `<div class="fa-stats-strip" role="group" aria-label="${escapeStatsHtml(statsTitle)}">${metricsHtml}</div>` +
       speedRowHtml +
       `<section id="stats-community-benchmark" class="fa-community-bench hidden" aria-label="${escapeStatsHtml(benchTitle)}"></section>` +
@@ -23716,7 +23716,7 @@
     if (!modal) {
       modal = $el('div');
       modal.id = 'fa-settings-modal';
-      modal.className = 'hidden';
+      modal.className = 'fa-dialog-backdrop hidden';
       modal.addEventListener('click', (e) => {
         if (e.target === modal) closeSettingsModal();
       });
@@ -24156,10 +24156,10 @@
         `</div>`;
 
     modal.innerHTML =
-      `<div class="fa-settings-card"><div class="fa-settings-header"><div>` +
-      `<h2 id="fa-settings-modal-title" class="fa-settings-title font-headline">${esc(_sKey('settings_title', pick('Settings', 'Ajustes', 'Configurações')))}</h2>` +
-      `<p class="fa-settings-subtitle">${esc(_sKey('settings_subtitle', 'DISPLAY PREFERENCES'))}</p>` +
-      `</div><button type="button" id="fa-settings-close-btn" class="fa-settings-close-btn" aria-label="${esc(_sKey('settings_close_aria', 'Close settings'))}">` +
+      `<div class="fa-dialog-card fa-settings-card"><div class="fa-dialog-header fa-settings-header"><div>` +
+      `<h2 id="fa-settings-modal-title" class="fa-dialog-title fa-settings-title font-headline">${esc(_sKey('settings_title', pick('Settings', 'Ajustes', 'Configurações')))}</h2>` +
+      `<p class="fa-dialog-subtitle fa-settings-subtitle">${esc(_sKey('settings_subtitle', 'DISPLAY PREFERENCES'))}</p>` +
+      `</div><button type="button" id="fa-settings-close-btn" class="fa-dialog-close-btn fa-settings-close-btn" aria-label="${esc(_sKey('settings_close_aria', 'Close settings'))}">` +
       faIconSvg(ICON_CLOSE, 20, '', '', 2.25) +
       `</button></div><div class="fa-settings-list">` +
       renderRow(
@@ -27928,11 +27928,11 @@
     if (modal) return modal;
     modal = $el('div');
     modal.id = 'fa-open-challenge-modal';
-    modal.className = 'hidden';
+    modal.className = 'fa-dialog-backdrop hidden';
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
     modal.setAttribute('aria-labelledby', 'fa-oc-modal-title');
-    modal.innerHTML = `<div class="fa-oc-card" id="fa-oc-card"></div>`;
+    modal.innerHTML = `<div class="fa-dialog-card fa-oc-card" id="fa-oc-card"></div>`;
     modal.addEventListener?.('click', (e) => {
       if (e.target === modal) closeOpenChallengeModal();
     });
@@ -27952,7 +27952,7 @@
     const headerActionsHtml = opts.headerActionsHtml || '';
     const footerHtml = opts.footerHtml ? `<div class="fa-oc-footer">${opts.footerHtml}</div>` : '';
     card.innerHTML =
-      `<div class="fa-oc-header"><div class="fa-oc-header-copy"><h2 id="fa-oc-modal-title" class="fa-oc-title">${escapeStatsHtml(title)}</h2><p class="fa-oc-subtitle">${escapeStatsHtml(subtitle)}</p></div><div class="fa-oc-header-actions">${headerActionsHtml}<button id="fa-oc-close-btn" type="button" class="fa-oc-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${faIconSvg(ICON_CLOSE, 20)}</button></div></div>` +
+      `<div class="fa-dialog-header fa-oc-header"><div class="fa-oc-header-copy"><h2 id="fa-oc-modal-title" class="fa-dialog-title fa-oc-title">${escapeStatsHtml(title)}</h2><p class="fa-dialog-subtitle fa-oc-subtitle">${escapeStatsHtml(subtitle)}</p></div><div class="fa-oc-header-actions">${headerActionsHtml}<button id="fa-oc-close-btn" type="button" class="fa-dialog-close-btn fa-oc-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${faIconSvg(ICON_CLOSE, 20)}</button></div></div>` +
       `<div class="fa-oc-body">${bodyHtml}</div>` +
       footerHtml;
     const closeBtn = _ocQ(card, 'fa-oc-close-btn');
@@ -34484,10 +34484,10 @@
 
     // Build Loading Modal DOM
     const modalBackdrop = $el('div');
-    modalBackdrop.className = 'fa-var-modal-backdrop';
+    modalBackdrop.className = 'fa-dialog-backdrop fa-var-modal-backdrop';
 
     const modalCard = $el('div');
-    modalCard.className = 'fa-var-modal-card';
+    modalCard.className = 'fa-dialog-card fa-var-modal-card';
     const varT = uiT;
 
     modalCard.innerHTML =
