@@ -53,7 +53,9 @@ class TestBordersTouchTargetsFormatting(unittest.TestCase):
             + sorted(glob.glob(os.path.join(BASE_DIR, "games", "*.html")))
             + sorted(glob.glob(os.path.join(BASE_DIR, "es", "games", "*.html")))
         )
-        self.assertGreater(len(search_paths), 100, "Expected templates and compiled EN/ES pages")
+        self.assertGreaterEqual(
+            len(search_paths), 42, "Expected templates and compiled EN/ES daily pages"
+        )
 
         offenders = []
         for path in search_paths:
@@ -231,7 +233,9 @@ class TestBordersTouchTargetsFormatting(unittest.TestCase):
             + sorted(glob.glob(os.path.join(BASE_DIR, "games", "*.html")))
             + sorted(glob.glob(os.path.join(BASE_DIR, "es", "games", "*.html")))
         )
-        self.assertGreater(len(search_paths), 100, "Expected templates and compiled EN/ES pages")
+        self.assertGreaterEqual(
+            len(search_paths), 42, "Expected templates and compiled EN/ES daily pages"
+        )
 
         for path in search_paths:
             rel = os.path.relpath(path, BASE_DIR)

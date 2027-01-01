@@ -139,10 +139,15 @@
         : typeof window !== 'undefined' && window.location && window.location.pathname
           ? window.location.pathname
           : '';
-    const match = path.match(/\/(?:[a-z]{2}\/)?games\/([a-zA-Z0-9_-]+)_p(\d+)\.html$/i);
+    const match = path.match(/\/(?:[a-z]{2}\/)?games\/([a-zA-Z0-9_-]+)_(p|d)(\d+)\.html$/i);
     if (!match) return null;
-    const puzzleNum = parseInt(match[2], 10);
-    return Number.isFinite(puzzleNum) ? { gameId: match[1], puzzleNum } : null;
+    const kind = match[2].toLowerCase();
+    const num = parseInt(match[3], 10);
+    if (!Number.isFinite(num)) return null;
+    if (kind === 'd') {
+      return { gameId: match[1], dayOffset: num };
+    }
+    return { gameId: match[1], puzzleNum: num };
   }
 
   function resolveAssetVersion() {
@@ -210,7 +215,7 @@
           meta.setAttribute('content', 'noindex, follow');
         }
       }
-      if (typeof document.title === 'string' && document.title) {
+      if (typeof document.title === 'string' && document.title && puzzleNum >= 1) {
         const s = `Puzzle #${puzzleNum}`;
         if (!document.title.includes(s)) {
           document.title = /Puzzle\s*#\d+/i.test(document.title)
@@ -261,12 +266,20 @@
     const showOldestCta = isArchived && minArchiveNum >= 1 && todayPuzzleNum > minArchiveNum;
     const lang = _getNavLocale();
     const pick = (en, esStr, ptStr) => (lang === 'es' ? esStr : lang === 'pt' ? ptStr : en);
+    const hasValidNum =
+      typeof puzzleNum === 'number' && Number.isFinite(puzzleNum) && puzzleNum >= 1;
     const title = isOffline
-      ? pick(
-          `Puzzle #${puzzleNum} isn't available offline`,
-          `El Puzzle #${puzzleNum} no está disponible sin conexión`,
-          `O Desafio #${puzzleNum} não está disponível offline`
-        )
+      ? hasValidNum
+        ? pick(
+            `Puzzle #${puzzleNum} isn't available offline`,
+            `El Puzzle #${puzzleNum} no está disponible sin conexión`,
+            `O Desafio #${puzzleNum} não está disponível offline`
+          )
+        : pick(
+            "This archive puzzle isn't available offline",
+            'Este puzzle de archivo no está disponible sin conexión',
+            'Este desafio de arquivo não está disponível offline'
+          )
       : isFuture
         ? pick(
             `Puzzle #${puzzleNum} isn't available yet`,
@@ -279,11 +292,17 @@
               `El Puzzle #${puzzleNum} ya no está en el archivo`,
               `O Desafio #${puzzleNum} não está mais no arquivo`
             )
-          : pick(
-              `Puzzle #${puzzleNum} could not be found`,
-              `No se encontró el Puzzle #${puzzleNum}`,
-              `O Desafio #${puzzleNum} não foi encontrado`
-            );
+          : hasValidNum
+            ? pick(
+                `Puzzle #${puzzleNum} could not be found`,
+                `No se encontró el Puzzle #${puzzleNum}`,
+                `O Desafio #${puzzleNum} não foi encontrado`
+              )
+            : pick(
+                'This archive puzzle could not be found',
+                'No se encontró este puzzle de archivo',
+                'Este desafio de arquivo não foi encontrado'
+              );
     const body = isOffline
       ? pick(
           `Archive puzzle #${puzzleNum} hasn\u2019t been saved for offline play yet. Reconnect and try again, or jump into today\u2019s cached puzzle.`,
@@ -327,22 +346,25 @@
         : lang === 'en'
           ? '/'
           : `/${lang}/`;
+    const badgePrefix = hasValidNum
+      ? pick(`PUZZLE #${puzzleNum}`, `PUZZLE #${puzzleNum}`, `DESAFIO #${puzzleNum}`)
+      : pick('ARCHIVE', 'ARCHIVO', 'ARQUIVO');
     const badgeTxt = isOffline
       ? pick(
-          `PUZZLE #${puzzleNum} — OFFLINE`,
-          `PUZZLE #${puzzleNum} — SIN CONEXIÓN`,
-          `DESAFIO #${puzzleNum} — OFFLINE`
+          `${badgePrefix} — OFFLINE`,
+          `${badgePrefix} — SIN CONEXIÓN`,
+          `${badgePrefix} — OFFLINE`
         )
       : isArchived
         ? pick(
-            `PUZZLE #${puzzleNum} — ARCHIVED`,
-            `PUZZLE #${puzzleNum} — ARCHIVADO`,
-            `DESAFIO #${puzzleNum} — ARQUIVADO`
+            `${badgePrefix} — ARCHIVED`,
+            `${badgePrefix} — ARCHIVADO`,
+            `${badgePrefix} — ARQUIVADO`
           )
         : pick(
-            `PUZZLE #${puzzleNum} — UNAVAILABLE`,
-            `PUZZLE #${puzzleNum} — NO DISPONIBLE`,
-            `DESAFIO #${puzzleNum} — INDISPONÍVEL`
+            `${badgePrefix} — UNAVAILABLE`,
+            `${badgePrefix} — NO DISPONIBLE`,
+            `${badgePrefix} — INDISPONÍVEL`
           );
 
     const iconMarkup = isOffline
@@ -974,7 +996,14 @@
           : 7;
 
     const route = parsePermalinkRoute(opts.pathname);
-    if (!route || (gameId && route.gameId !== gameId)) {
+    if (
+      !route ||
+      (gameId && route.gameId !== gameId) ||
+      (typeof route.dayOffset === 'number' &&
+        route.dayOffset >= 1 &&
+        embeddedDayOffset === route.dayOffset &&
+        embeddedData)
+    ) {
       syncWindowPuzzleMaxScore(gameId, embeddedData);
       return startFn({
         gameData: embeddedData,
@@ -986,7 +1015,8 @@
       });
     }
 
-    const requestedNum = route.puzzleNum;
+    const isOffsetRoute = typeof route.dayOffset === 'number';
+    const requestedOffset = isOffsetRoute ? route.dayOffset : 0;
     const getPuzzleNum =
       typeof window !== 'undefined' &&
       window.FootyUI &&
@@ -997,7 +1027,16 @@
       typeof opts.todayPuzzleNum === 'number' && opts.todayPuzzleNum > 0
         ? opts.todayPuzzleNum
         : (getPuzzleNum ? getPuzzleNum(gameId) : 0) ||
-          (embeddedDayOffset === 0 ? embeddedPuzzleNum : 0);
+          (embeddedDayOffset === 0
+            ? embeddedPuzzleNum
+            : embeddedPuzzleNum > 0 && embeddedDayOffset > 0
+              ? embeddedPuzzleNum + embeddedDayOffset
+              : 0);
+    const requestedNum = isOffsetRoute
+      ? liveTodayNum > 0
+        ? liveTodayNum - requestedOffset
+        : 0
+      : route.puzzleNum;
 
     const minArchiveNum = _getMinArchivePuzzleNum(liveTodayNum);
 
@@ -1006,6 +1045,7 @@
       renderPermalinkRecovery({
         gameId,
         puzzleNum: requestedNum,
+        dayOffset: isOffsetRoute ? requestedOffset : undefined,
         todayPuzzleNum: liveTodayNum,
         minArchiveNum,
         maxBackDays,
@@ -1014,6 +1054,9 @@
       return null;
     };
 
+    if (isOffsetRoute && (requestedOffset < 1 || requestedOffset > maxBackDays)) {
+      return fail('invalid');
+    }
     if (requestedNum < 1 || (liveTodayNum > 0 && requestedNum > liveTodayNum)) {
       return fail(liveTodayNum > 0 && requestedNum > liveTodayNum ? 'future' : 'invalid');
     }
@@ -1067,8 +1110,16 @@
     };
 
     if (requestedNum === embeddedPuzzleNum && embeddedData) {
-      const isSameDay = liveTodayNum > 0 ? requestedNum === liveTodayNum : !embeddedIsBackInTime;
-      const offset = liveTodayNum > 0 ? Math.max(0, liveTodayNum - requestedNum) : 0;
+      const isSameDay = isOffsetRoute
+        ? false
+        : liveTodayNum > 0
+          ? requestedNum === liveTodayNum
+          : !embeddedIsBackInTime;
+      const offset = isOffsetRoute
+        ? requestedOffset
+        : liveTodayNum > 0
+          ? Math.max(0, liveTodayNum - requestedNum)
+          : 0;
       return launch(
         embeddedData,
         embeddedPuzzleId,
@@ -1113,8 +1164,12 @@
         if (!data || typeof data !== 'object') throw new Error('Invalid payload');
         const pid = payload && payload.puzzleId !== undefined ? payload.puzzleId : requestedNum;
         const payloadDate = extractValidIsoDate(payload) || extractValidIsoDate(data);
-        const isSameDay = liveTodayNum > 0 && requestedNum === liveTodayNum;
-        const offset = liveTodayNum > 0 ? Math.max(0, liveTodayNum - requestedNum) : 1;
+        const isSameDay = isOffsetRoute ? false : liveTodayNum > 0 && requestedNum === liveTodayNum;
+        const offset = isOffsetRoute
+          ? requestedOffset
+          : liveTodayNum > 0
+            ? Math.max(0, liveTodayNum - requestedNum)
+            : 1;
         return launch(data, pid, isSameDay, offset, payloadDate);
       })
       .catch((err) => fail(isOfflinePermalinkError(err) ? 'offline' : 'unavailable'));

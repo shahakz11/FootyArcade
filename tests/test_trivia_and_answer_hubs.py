@@ -184,29 +184,25 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                 self.assertIn(
                     f'href="{prefix}{gid}.html"', html, f"{rel_path} missing live CTA for {gid}"
                 )
-                rel_d1 = f"{prefix.lstrip('/')}{gid}_d1.html"
-                if (REPO_ROOT / rel_d1).is_file():
+                shell_rel = f"{prefix.lstrip('/')}{gid}.html"
+                p1_json = REPO_ROOT / "games" / "puzzles" / gid / f"p{p1}.json"
+                if (REPO_ROOT / shell_rel).is_file() and p1_json.is_file():
                     self.assertIn(
                         f'href="{prefix}{gid}_d1.html"',
                         html,
                         f"{rel_path} missing yesterday archive link {gid}_d1.html",
                     )
-                else:
-                    self.assertNotIn(
-                        f'href="{prefix}{gid}_d1.html"',
-                        html,
-                        f"{rel_path} emitted dead yesterday archive link {gid}_d1.html",
-                    )
 
-            # Every emitted archive href on the rolling answers hub must exist on disk
+            # Every emitted archive href on the rolling answers hub must map to a daily shell + firebase.json rewrite
             emitted_archive_hrefs = set(
-                re.findall(r'href="(/(?:es/)?games/[a-z0-9_]+_d[1-7]\.html)"', html)
+                re.findall(r'href="(/(?:es/|pt/)?games/[a-z0-9_]+_d[1-7]\.html)"', html)
             )
             for href in sorted(emitted_archive_hrefs):
-                disk_path = REPO_ROOT / href.lstrip("/")
+                shell_href = re.sub(r"_d[1-7]\.html$", ".html", href)
+                disk_path = REPO_ROOT / shell_href.lstrip("/")
                 self.assertTrue(
                     disk_path.is_file(),
-                    f"{rel_path} links to non-existent archive file: {href}",
+                    f"{rel_path} links to archive route with missing daily shell: {href} -> {shell_href}",
                 )
 
     def test_rolling_index_and_trivia_size_budgets(self):
@@ -1637,11 +1633,9 @@ class TestFetchDailyHubBuildGuard(unittest.TestCase):
         )
 
     def test_compiled_spanish_anyone_but_pages_have_no_played_for_both_leaks(self):
-        """Verify all compiled Spanish Anyone But live and archive pages translate dual-club labels."""
+        """Verify compiled Spanish Anyone But daily shell translates dual-club labels."""
         es_pages = sorted((REPO_ROOT / "es" / "games").glob("anyone_but*.html"))
-        self.assertGreaterEqual(
-            len(es_pages), 8, "Expected live + 7 archive Spanish Anyone But HTML pages"
-        )
+        self.assertEqual(len(es_pages), 1, "Expected 1 daily shell Spanish Anyone But HTML page")
         for page_path in es_pages:
             html_text = page_path.read_text(encoding="utf-8")
             self.assertNotIn(
@@ -1730,9 +1724,9 @@ class TestFetchDailyHubBuildGuard(unittest.TestCase):
             if m_live:
                 self.assertNotIn(f"DESAFIO #{m_live.group(1)}", pt_html)
 
-        # All 112 PT-BR game pages (14 daily + 98 _d1.._d7) must link to /pt/respostas/
+        # All 14 PT-BR daily game shells (serving _d1.._d7 via firebase.json rewrites) must link to /pt/respostas/
         pt_game_pages = sorted((REPO_ROOT / "pt" / "games").glob("*.html"))
-        self.assertEqual(len(pt_game_pages), 112)
+        self.assertEqual(len(pt_game_pages), 14)
         for page_path in pt_game_pages:
             self.assertIn(
                 'href="/pt/respostas/"',

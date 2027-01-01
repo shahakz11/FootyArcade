@@ -102,7 +102,7 @@ class TestPtBrLocalizationGuard(unittest.TestCase):
 
     def test_built_pt_game_pages_have_zero_portuglish_strings(self):
         pt_games = sorted((REPO_ROOT / "pt" / "games").glob("*.html"))
-        self.assertEqual(len(pt_games), 112)
+        self.assertEqual(len(pt_games), 14)
         violations: list[tuple[str, str]] = []
         for page in pt_games:
             html = page.read_text(encoding="utf-8")
@@ -131,7 +131,7 @@ class TestPtBrLocalizationGuard(unittest.TestCase):
         page_violations: list[tuple[str, str]] = []
         for locale in ("es", "pt"):
             pages = sorted((REPO_ROOT / locale / "games").glob("*.html"))
-            self.assertEqual(len(pages), 112)
+            self.assertEqual(len(pages), 14)
             for page in pages:
                 html = page.read_text(encoding="utf-8")
                 for rx in HARDCODED_EN_UI_PATTERNS:
@@ -166,7 +166,7 @@ class TestPtBrLocalizationGuard(unittest.TestCase):
         )
 
         tat_pages = sorted((REPO_ROOT / "pt" / "games").glob("this_and_that*.html"))
-        self.assertEqual(len(tat_pages), 8)
+        self.assertEqual(len(tat_pages), 1)
         for page in tat_pages:
             html = page.read_text(encoding="utf-8")
             match = TAT_PAYLOAD_RE.search(html)
@@ -197,7 +197,7 @@ class TestPtBrLocalizationGuard(unittest.TestCase):
         checked = 0
         for mode in target_modes:
             pages = sorted((REPO_ROOT / "pt" / "games").glob(f"{mode}*.html"))
-            self.assertEqual(len(pages), 8, f"Expected 8 PT pages for {mode}")
+            self.assertEqual(len(pages), 1, f"Expected 1 PT daily page for {mode}")
             for page in pages:
                 checked += 1
                 html = page.read_text(encoding="utf-8")
@@ -212,7 +212,7 @@ class TestPtBrLocalizationGuard(unittest.TestCase):
                         kw,
                         f"English keyword marker {marker!r} leaked into pt/games/{page.name}: {kw!r}",
                     )
-        self.assertEqual(checked, 24)
+        self.assertEqual(checked, 3)
 
     def test_pt_jsonld_freshness_dates_localized(self):
         self.assertEqual(jsonld_graph.get_dataset_cutoff(lang="pt"), "junho de 2026")

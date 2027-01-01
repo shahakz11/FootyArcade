@@ -20,8 +20,12 @@ import re
 import socketserver
 import threading
 import unittest
+from urllib.parse import urlsplit
 
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+_ARCHIVE_REWRITE_RE = re.compile(
+    r"^/((?:es|pt)/)?games/([a-z0-9_-]+)_(?:d|p)\d+\.html$", re.IGNORECASE
+)
 
 SC_1_4_12_CSS = """
 * {
@@ -204,14 +208,11 @@ class TestTextSpacing(unittest.TestCase):
         self.assertRegex(player_chain, r'id="revealed-target-name"[^>]*fa-wrap-text')
 
     def test_compiled_en_es_and_archive_pages_match_templates(self):
-        # Requirement 6: Compiled EN, ES, and archive HTML pages include template fixes and load engines
+        # Requirement 6: Compiled EN, ES, and PT daily shell HTML pages (served for _d1.._d7 via rewrites) include template fixes and load engines
         for rel in (
             "games/linem_up.html",
             "es/games/linem_up.html",
-            "games/linem_up_d1.html",
-            "es/games/linem_up_d1.html",
-            "games/linem_up_d3.html",
-            "es/games/linem_up_d3.html",
+            "pt/games/linem_up.html",
         ):
             html = read_file(rel)
             self.assertNotIn("line-clamp-", html, f"{rel} still contains line-clamp-*")
@@ -249,7 +250,25 @@ class TestTextSpacing(unittest.TestCase):
         except ImportError:
             self.skipTest("playwright not installed")
 
+        from tests._playwright_e2e_helpers import try_serve_puzzle_json
+
         class QuietHandler(http.server.SimpleHTTPRequestHandler):
+            def do_GET(self):
+                if try_serve_puzzle_json(self, urlsplit(self.path).path):
+                    return
+                super().do_GET()
+
+            def translate_path(self, path: str) -> str:
+                req_path = urlsplit(path).path
+                m_arch = _ARCHIVE_REWRITE_RE.match(req_path)
+                if m_arch:
+                    disk_path = os.path.join(self.directory, req_path.lstrip("/"))
+                    if not os.path.isfile(disk_path):
+                        prefix = m_arch.group(1) or ""
+                        gid = m_arch.group(2)
+                        return super().translate_path(f"/{prefix}games/{gid}.html")
+                return super().translate_path(path)
+
             def log_message(self, format, *args):
                 pass
 

@@ -45,7 +45,7 @@ const CRITICAL_PRECACHE_ASSETS = new Set([
 ]);
 
 function getCanonicalHtmlPathname(pathname) {
-  return pathname.replace(/^(\/(?:(?:es|pt)\/)?games\/[a-z0-9_-]+)_p\d+\.html$/, '$1.html');
+  return pathname.replace(/^(\/(?:(?:es|pt)\/)?games\/[a-z0-9_-]+)_(?:p|d)\d+\.html$/, '$1.html');
 }
 
 function isGamesCatalogPathname(pathname) {

@@ -50,11 +50,11 @@ class TestAnyoneButFrontend(unittest.TestCase):
         self.assertLess(has_idx, lose_idx)
 
     def test_all_compiled_en_and_es_pages_match_template_logic(self):
-        """Verify all 16 compiled EN and ES Anyone But pages load the versioned external engine."""
+        """Verify compiled EN and ES Anyone But daily shells load the versioned external engine."""
         en_files = sorted(glob.glob(os.path.join(PROJECT_ROOT, "games", "anyone_but*.html")))
         es_files = sorted(glob.glob(os.path.join(PROJECT_ROOT, "es", "games", "anyone_but*.html")))
-        self.assertEqual(len(en_files), 8, f"Expected 8 EN anyone_but pages, found {len(en_files)}")
-        self.assertEqual(len(es_files), 8, f"Expected 8 ES anyone_but pages, found {len(es_files)}")
+        self.assertEqual(len(en_files), 1, f"Expected 1 EN anyone_but page, found {len(en_files)}")
+        self.assertEqual(len(es_files), 1, f"Expected 1 ES anyone_but page, found {len(es_files)}")
 
         for path in en_files + es_files:
             with open(path, encoding="utf-8") as f:
@@ -230,13 +230,11 @@ console.log('PASS');
 
         expected_offsets = {
             "anyone_but.html": 0,
-            "anyone_but_d1.html": 1,
-            "anyone_but_d2.html": 2,
-            "anyone_but_d7.html": 7,
         }
         for folder in (
             os.path.join(PROJECT_ROOT, "games"),
             os.path.join(PROJECT_ROOT, "es", "games"),
+            os.path.join(PROJECT_ROOT, "pt", "games"),
         ):
             for filename, expected_offset in expected_offsets.items():
                 page_path = os.path.join(folder, filename)

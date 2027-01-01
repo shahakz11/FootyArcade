@@ -677,6 +677,174 @@
       {
         "source": "/pt/games/career_flight_p*.html",
         "destination": "/pt/games/career_flight.html"
+      },
+      {
+        "source": "/games/top_transfers_d*.html",
+        "destination": "/games/top_transfers.html"
+      },
+      {
+        "source": "/es/games/top_transfers_d*.html",
+        "destination": "/es/games/top_transfers.html"
+      },
+      {
+        "source": "/pt/games/top_transfers_d*.html",
+        "destination": "/pt/games/top_transfers.html"
+      },
+      {
+        "source": "/games/transfer_destination_d*.html",
+        "destination": "/games/transfer_destination.html"
+      },
+      {
+        "source": "/es/games/transfer_destination_d*.html",
+        "destination": "/es/games/transfer_destination.html"
+      },
+      {
+        "source": "/pt/games/transfer_destination_d*.html",
+        "destination": "/pt/games/transfer_destination.html"
+      },
+      {
+        "source": "/games/top_scorers_d*.html",
+        "destination": "/games/top_scorers.html"
+      },
+      {
+        "source": "/es/games/top_scorers_d*.html",
+        "destination": "/es/games/top_scorers.html"
+      },
+      {
+        "source": "/pt/games/top_scorers_d*.html",
+        "destination": "/pt/games/top_scorers.html"
+      },
+      {
+        "source": "/games/club_connect_d*.html",
+        "destination": "/games/club_connect.html"
+      },
+      {
+        "source": "/es/games/club_connect_d*.html",
+        "destination": "/es/games/club_connect.html"
+      },
+      {
+        "source": "/pt/games/club_connect_d*.html",
+        "destination": "/pt/games/club_connect.html"
+      },
+      {
+        "source": "/games/player_chain_d*.html",
+        "destination": "/games/player_chain.html"
+      },
+      {
+        "source": "/es/games/player_chain_d*.html",
+        "destination": "/es/games/player_chain.html"
+      },
+      {
+        "source": "/pt/games/player_chain_d*.html",
+        "destination": "/pt/games/player_chain.html"
+      },
+      {
+        "source": "/games/played_with_d*.html",
+        "destination": "/games/played_with.html"
+      },
+      {
+        "source": "/es/games/played_with_d*.html",
+        "destination": "/es/games/played_with.html"
+      },
+      {
+        "source": "/pt/games/played_with_d*.html",
+        "destination": "/pt/games/played_with.html"
+      },
+      {
+        "source": "/games/passport_fc_d*.html",
+        "destination": "/games/passport_fc.html"
+      },
+      {
+        "source": "/es/games/passport_fc_d*.html",
+        "destination": "/es/games/passport_fc.html"
+      },
+      {
+        "source": "/pt/games/passport_fc_d*.html",
+        "destination": "/pt/games/passport_fc.html"
+      },
+      {
+        "source": "/games/this_and_that_d*.html",
+        "destination": "/games/this_and_that.html"
+      },
+      {
+        "source": "/es/games/this_and_that_d*.html",
+        "destination": "/es/games/this_and_that.html"
+      },
+      {
+        "source": "/pt/games/this_and_that_d*.html",
+        "destination": "/pt/games/this_and_that.html"
+      },
+      {
+        "source": "/games/anyone_but_d*.html",
+        "destination": "/games/anyone_but.html"
+      },
+      {
+        "source": "/es/games/anyone_but_d*.html",
+        "destination": "/es/games/anyone_but.html"
+      },
+      {
+        "source": "/pt/games/anyone_but_d*.html",
+        "destination": "/pt/games/anyone_but.html"
+      },
+      {
+        "source": "/games/linem_up_d*.html",
+        "destination": "/games/linem_up.html"
+      },
+      {
+        "source": "/es/games/linem_up_d*.html",
+        "destination": "/es/games/linem_up.html"
+      },
+      {
+        "source": "/pt/games/linem_up_d*.html",
+        "destination": "/pt/games/linem_up.html"
+      },
+      {
+        "source": "/games/teammates_d*.html",
+        "destination": "/games/teammates.html"
+      },
+      {
+        "source": "/es/games/teammates_d*.html",
+        "destination": "/es/games/teammates.html"
+      },
+      {
+        "source": "/pt/games/teammates_d*.html",
+        "destination": "/pt/games/teammates.html"
+      },
+      {
+        "source": "/games/more_or_less_d*.html",
+        "destination": "/games/more_or_less.html"
+      },
+      {
+        "source": "/es/games/more_or_less_d*.html",
+        "destination": "/es/games/more_or_less.html"
+      },
+      {
+        "source": "/pt/games/more_or_less_d*.html",
+        "destination": "/pt/games/more_or_less.html"
+      },
+      {
+        "source": "/games/footy_grid_d*.html",
+        "destination": "/games/footy_grid.html"
+      },
+      {
+        "source": "/es/games/footy_grid_d*.html",
+        "destination": "/es/games/footy_grid.html"
+      },
+      {
+        "source": "/pt/games/footy_grid_d*.html",
+        "destination": "/pt/games/footy_grid.html"
+      },
+      {
+        "source": "/games/career_flight_d*.html",
+        "destination": "/games/career_flight.html"
+      },
+      {
+        "source": "/es/games/career_flight_d*.html",
+        "destination": "/es/games/career_flight.html"
+      },
+      {
+        "source": "/pt/games/career_flight_d*.html",
+        "destination": "/pt/games/career_flight.html"
       }
     ],
     "redirects": [

@@ -320,8 +320,8 @@ class TestMaterialSymbolsSubset(unittest.TestCase):
 
         self.assertEqual(len(static_paths), 7, "Expected 7 static HTML files")
         self.assertEqual(len(template_paths), 14, "Expected 14 game templates")
-        self.assertGreaterEqual(len(en_game_paths), 61, "Expected compiled EN game HTML files")
-        self.assertGreaterEqual(len(es_game_paths), 61, "Expected compiled ES game HTML files")
+        self.assertEqual(len(en_game_paths), 14, "Expected 14 compiled EN daily game HTML files")
+        self.assertEqual(len(es_game_paths), 14, "Expected 14 compiled ES daily game HTML files")
 
         all_errors: list[str] = []
         for fpath in static_paths + template_paths + en_game_paths + es_game_paths:

@@ -37,12 +37,28 @@ def _parse_sw_constants() -> tuple[str, list[str]]:
     return cache_match.group(1), assets
 
 
+_ARCHIVE_REWRITE_RE = re.compile(
+    r"^/((?:es|pt)/)?games/([a-z0-9_-]+)_(?:d|p)\d+\.html$", re.IGNORECASE
+)
+
+
 class _QuietStaticHandler(SimpleHTTPRequestHandler):
     """Silent static HTTP handler for local E2E testing."""
 
     _fail_once_lock = threading.Lock()
     fail_once_paths: set[str] = set()
     html_overrides: dict[str, bytes] = {}
+
+    def translate_path(self, path: str) -> str:
+        req_path = urlsplit(path).path
+        m_arch = _ARCHIVE_REWRITE_RE.match(req_path)
+        if m_arch:
+            disk_path = os.path.join(self.directory, req_path.lstrip("/"))
+            if not os.path.isfile(disk_path):
+                prefix = m_arch.group(1) or ""
+                gid = m_arch.group(2)
+                return super().translate_path(f"/{prefix}games/{gid}.html")
+        return super().translate_path(path)
 
     @classmethod
     def add_fail_once_path(cls, path: str) -> None:
@@ -86,6 +102,10 @@ class _QuietStaticHandler(SimpleHTTPRequestHandler):
             self.send_header("Content-Length", str(len(override_body)))
             self.end_headers()
             self.wfile.write(override_body)
+            return
+        from tests._playwright_e2e_helpers import try_serve_puzzle_json
+
+        if try_serve_puzzle_json(self, request_path):
             return
         super().do_GET()
 
@@ -1792,7 +1812,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                 "/?utm_source=pwa&utm_medium=homescreen",
                 "/es/",
                 "/games/club_connect.html",
-                "/games/club_connect_d20250101.html",
+                "/games/uncached_offline_probe.html",
             ),
             (
                 "es",
@@ -1801,7 +1821,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                 "/es/?utm_source=pwa&utm_medium=homescreen",
                 "/",
                 "/es/games/club_connect.html",
-                "/es/games/club_connect_d20250101.html",
+                "/es/games/uncached_offline_probe.html",
             ),
         ]
 

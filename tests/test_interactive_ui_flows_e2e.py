@@ -1365,14 +1365,14 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
             (
                 "permalink_en",
                 "/games/passport_fc_p1.html",
-                "/games/passport_fc_d1.html",
+                "/games/passport_fc.html",
                 "Estimated rarity",
                 "20 plays",
             ),
             (
                 "permalink_es",
                 "/es/games/passport_fc_p1.html",
-                "/es/games/passport_fc_d1.html",
+                "/es/games/passport_fc.html",
                 "Rareza estimada",
                 "20 partidas",
             ),

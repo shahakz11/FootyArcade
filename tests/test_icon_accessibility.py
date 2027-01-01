@@ -546,8 +546,8 @@ class TestIconAccessibility(unittest.TestCase):
 
             en_files = sorted(glob.glob(os.path.join(ROOT_DIR, "games", f"{game_id}*.html")))
             es_files = sorted(glob.glob(os.path.join(ROOT_DIR, "es", "games", f"{game_id}*.html")))
-            self.assertGreaterEqual(len(en_files), 8, f"Expected >= 8 EN pages for {game_id}")
-            self.assertGreaterEqual(len(es_files), 8, f"Expected >= 8 ES pages for {game_id}")
+            self.assertEqual(len(en_files), 1, f"Expected 1 EN daily page for {game_id}")
+            self.assertEqual(len(es_files), 1, f"Expected 1 ES daily page for {game_id}")
             for fpath in en_files + es_files:
                 total_checked += 1
                 rel = os.path.relpath(fpath, ROOT_DIR)
@@ -569,7 +569,7 @@ class TestIconAccessibility(unittest.TestCase):
                         "Reveal Partidos", content, f"{rel} still contains broken 'Reveal Partidos'"
                     )
         self.assertGreaterEqual(
-            total_checked, 96, f"Expected >= 96 compiled pages checked, got {total_checked}"
+            total_checked, 12, f"Expected >= 12 compiled daily pages checked, got {total_checked}"
         )
 
     def test_fixture_fails_when_i18n_placeholder_missing(self):
