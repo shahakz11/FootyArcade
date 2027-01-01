@@ -693,12 +693,17 @@ function createMiniDom(lang = 'en') {
     localStorage,
     sessionStorage: localStorage,
     location: {
-      href: lang === 'es' ? 'https://playmaker.best/es/' : 'https://playmaker.best/',
-      pathname: lang === 'es' ? '/es/' : '/',
+      href:
+        lang === 'es'
+          ? 'https://playmaker.best/es/'
+          : lang === 'pt'
+            ? 'https://playmaker.best/pt/'
+            : 'https://playmaker.best/',
+      pathname: lang === 'es' ? '/es/' : lang === 'pt' ? '/pt/' : '/',
       search: '',
       hash: '',
     },
-    navigator: { language: lang === 'es' ? 'es-ES' : 'en-US' },
+    navigator: { language: lang === 'es' ? 'es-ES' : lang === 'pt' ? 'pt-BR' : 'en-US' },
     addEventListener: () => {},
     matchMedia: () => ({ matches: false }),
     setTimeout,
@@ -731,7 +736,7 @@ function createMiniDom(lang = 'en') {
   ctx.globalThis = ctx;
   vm.createContext(ctx);
   vm.runInContext(FOOTY_I18N_CODE, ctx, { filename: 'footy-i18n.js' });
-  if (lang === 'es') ctx.FootyI18n.setLang('es');
+  if (lang === 'es' || lang === 'pt') ctx.FootyI18n.setLang(lang);
   vm.runInContext(FOOTY_SHELL_CODE, ctx, { filename: 'footy-shell.js' });
 
   return { ctx, windowObj, document, localStorage, storageMap, elMap, lbSection };
@@ -10429,6 +10434,318 @@ async function run() {
         );
         assert.ok(msg.length > 0, `Validation code ${code} must return non-empty copy`);
       }
+    }
+  });
+
+  await test('Client: H2H lobby card, modal, expanded rival row, and share output interpolate cleanly across EN, ES, and PT with zero raw placeholders or duplicated prefixes', async () => {
+    const h2hSnapshot = {
+      status: 'success',
+      period: 'weekly',
+      utcDate: '2026-12-31',
+      maxGames: 84,
+      totalPlayers: 6,
+      league: { code: 'K7P9M2', name: 'Sunday 5-a-Side', memberCount: 6 },
+      me: { rank: 1, nickname: 'TikiTaka99', gamesCompleted: 14, totalPoints: 1180, isMe: true },
+      entries: [
+        { rank: 1, nickname: 'TikiTaka99', gamesCompleted: 14, totalPoints: 1180, isMe: true },
+        { rank: 2, nickname: 'FalseNine', gamesCompleted: 12, totalPoints: 1020, isMe: false },
+      ],
+      headToHead: [
+        {
+          nickname: 'FalseNine',
+          wins: 3,
+          draws: 1,
+          losses: 1,
+          sharedGames: 5,
+          netPoints: 45,
+          games: [
+            {
+              gameId: 'top_transfers',
+              utcDate: '2026-12-31',
+              myPoints: 90,
+              rivalPoints: 70,
+              outcome: 'win',
+            },
+          ],
+        },
+        {
+          nickname: 'Libero08',
+          wins: 2,
+          draws: 0,
+          losses: 1,
+          sharedGames: 3,
+          netPoints: 30,
+          games: [
+            {
+              gameId: 'player_chain',
+              utcDate: '2026-12-31',
+              myPoints: 100,
+              rivalPoints: 70,
+              outcome: 'win',
+            },
+          ],
+        },
+      ],
+    };
+
+    const expectedByLang = {
+      en: {
+        subtitle: 'Private League · 6 members · Rolling 7-day rivalries',
+        prefixRe: /private league/gi,
+        summary: 'Your 7-Day Rivalry Record: 5W - 1D - 2L across 8 shared puzzles',
+        youVs: 'You 90 vs 70',
+        shareHeadline: 'Head-to-Head',
+        shareRecord: '5W - 1D - 2L',
+        shareBtn: 'Share H2H Record',
+        pngBtn: 'Weekly PNG',
+      },
+      es: {
+        subtitle: 'Liga privada · 6 miembros · Rivalidades de 7 días',
+        prefixRe: /liga privada/gi,
+        summary: 'Tu historial en 7 días: 5V - 1E - 2D en 8 retos compartidos',
+        youVs: 'Tú 90 vs 70',
+        shareHeadline: 'Cara a cara',
+        shareRecord: '5V - 1E - 2D',
+        shareBtn: 'Compartir Cara a Cara',
+        pngBtn: 'PNG Semanal',
+      },
+      pt: {
+        subtitle: 'Liga privada · 6 membros · Rivalidades de 7 dias',
+        prefixRe: /liga privada/gi,
+        summary: 'Seu histórico de 7 dias: 5V - 1E - 2D em 8 jogos em comum',
+        youVs: 'Você 90 x 70',
+        shareHeadline: 'Confronto direto',
+        shareRecord: '5V - 1E - 2D',
+        shareBtn: 'Compartilhar Confronto',
+        pngBtn: 'PNG Semanal',
+      },
+    };
+
+    for (const lang of ['en', 'es', 'pt']) {
+      const { ctx, localStorage, elMap, lbSection } = createMiniDom(lang);
+      const tabH2H = ctx.document.createElement('button');
+      tabH2H.id = 'fa-lb-tab-h2h';
+      tabH2H.setAttribute('role', 'tab');
+      tabH2H.setAttribute('data-lb-period', 'h2h');
+      lbSection.appendChild(tabH2H);
+      elMap['fa-lb-tab-h2h'] = tabH2H;
+
+      localStorage.setItem('fa_daily_lb_nickname', 'TikiTaka99');
+      localStorage.setItem(
+        'fa_private_leagues_v1',
+        JSON.stringify([{ code: 'K7P9M2', name: 'Sunday 5-a-Side', joinedAt: '2026-12-26' }])
+      );
+      localStorage.setItem('fa_daily_lb_scope', 'K7P9M2');
+
+      const ui = ctx.FootyUI;
+      ui._resetDailyLeaderboardStateForTest();
+
+      const mockFetch = async () => ({
+        ok: true,
+        status: 200,
+        json: async () => h2hSnapshot,
+      });
+
+      await ui.initDailyLeaderboardLobby({
+        lang,
+        fetchImpl: mockFetch,
+        apiUrl: 'https://mock.test/api',
+      });
+
+      // Switch to Head-to-Head tab on the lobby card
+      await tabH2H.click();
+
+      const exp = expectedByLang[lang];
+      const lobbySubtitle = elMap['fa-lb-subtitle'].textContent;
+      assert.strictEqual(
+        lobbySubtitle,
+        exp.subtitle,
+        `[${lang}] Lobby H2H subtitle mismatch: ${lobbySubtitle}`
+      );
+      assert.strictEqual(
+        (lobbySubtitle.match(exp.prefixRe) || []).length,
+        1,
+        `[${lang}] Lobby H2H subtitle must not duplicate Private League prefix: ${lobbySubtitle}`
+      );
+      assert.strictEqual(
+        /\{[^}]+\}/.test(lobbySubtitle),
+        false,
+        `[${lang}] Lobby H2H subtitle must contain zero raw placeholders: ${lobbySubtitle}`
+      );
+
+      // Expand FalseNine rival row via delegated click on lobby card
+      const toggleTarget = ctx.document.createElement('tr');
+      toggleTarget.setAttribute('data-lb-h2h-toggle', 'FalseNine');
+      lbSection.dispatchEvent({ type: 'click', target: toggleTarget });
+
+      const lobbyTableHtml = elMap['fa-lb-preview-table-wrap'].innerHTML;
+      assert.ok(
+        lobbyTableHtml.includes(exp.summary),
+        `[${lang}] Lobby H2H summary missing expected copy: ${lobbyTableHtml}`
+      );
+      assert.ok(
+        lobbyTableHtml.includes(exp.youVs),
+        `[${lang}] Lobby H2H expanded row missing expected vs copy: ${lobbyTableHtml}`
+      );
+      assert.strictEqual(
+        /\{[^}]+\}/.test(lobbyTableHtml),
+        false,
+        `[${lang}] Lobby H2H table HTML must contain zero raw placeholders: ${lobbyTableHtml}`
+      );
+
+      const personalBarHtml = elMap['fa-lb-personal-bar'].innerHTML;
+      assert.ok(
+        personalBarHtml.includes(exp.shareBtn),
+        `[${lang}] Lobby H2H share button should clearly label H2H share: ${personalBarHtml}`
+      );
+      assert.ok(
+        personalBarHtml.includes(exp.pngBtn),
+        `[${lang}] Lobby H2H PNG button should clearly label Weekly PNG: ${personalBarHtml}`
+      );
+
+      // Open full modal while on H2H tab with rival expanded
+      ui.openDailyLeaderboardModal({ lang, fetchImpl: mockFetch, apiUrl: 'https://mock.test/api' });
+      const modalSubtitle = ctx.document.getElementById('fa-lb-modal-subtitle').textContent;
+      assert.strictEqual(
+        modalSubtitle,
+        exp.subtitle,
+        `[${lang}] Modal H2H subtitle mismatch: ${modalSubtitle}`
+      );
+      assert.strictEqual(
+        (modalSubtitle.match(exp.prefixRe) || []).length,
+        1,
+        `[${lang}] Modal H2H subtitle must not duplicate Private League prefix: ${modalSubtitle}`
+      );
+      assert.strictEqual(
+        /\{[^}]+\}/.test(modalSubtitle),
+        false,
+        `[${lang}] Modal H2H subtitle must contain zero raw placeholders: ${modalSubtitle}`
+      );
+
+      const modalBodyHtml = ctx.document.getElementById('fa-lb-modal-body').innerHTML;
+      assert.ok(
+        modalBodyHtml.includes(exp.summary),
+        `[${lang}] Modal H2H summary missing expected copy: ${modalBodyHtml}`
+      );
+      assert.ok(
+        modalBodyHtml.includes(exp.youVs),
+        `[${lang}] Modal H2H expanded row missing expected vs copy: ${modalBodyHtml}`
+      );
+      assert.strictEqual(
+        /\{[^}]+\}/.test(modalBodyHtml),
+        false,
+        `[${lang}] Modal H2H body HTML must contain zero raw placeholders: ${modalBodyHtml}`
+      );
+
+      // Verify H2H share text and WhatsApp share output when on H2H tab
+      const clipboardWrites = [];
+      ctx.navigator.clipboard = {
+        writeText: async (txt) => {
+          clipboardWrites.push(txt);
+        },
+      };
+      const shareRes = await ui.shareGlobalLeaderboardRankText({ lang, forceClipboard: true });
+      assert.ok(
+        shareRes.text.includes(exp.shareHeadline),
+        `[${lang}] H2H share text should include H2H label: ${shareRes.text}`
+      );
+      assert.ok(
+        shareRes.text.includes(exp.shareRecord),
+        `[${lang}] H2H share text should include W-D-L record: ${shareRes.text}`
+      );
+      assert.ok(
+        shareRes.text.includes('utm_campaign=private_league_h2h'),
+        `[${lang}] H2H share URL should tag private_league_h2h campaign: ${shareRes.text}`
+      );
+      assert.strictEqual(
+        /\{[^}]+\}/.test(shareRes.text),
+        false,
+        `[${lang}] H2H share text must contain zero raw placeholders: ${shareRes.text}`
+      );
+
+      const waRes = ui.shareGlobalLeaderboardRankWhatsApp({
+        lang,
+        openImpl: () => ({ closed: false, opener: null }),
+      });
+      assert.ok(
+        waRes.text.includes(exp.shareRecord),
+        `[${lang}] H2H WhatsApp share text should include W-D-L record: ${waRes.text}`
+      );
+
+      // Edge case: empty headToHead array falls back cleanly to Weekly standings copy with Weekly label
+      const emptyH2HSnapshot = { ...h2hSnapshot, headToHead: [] };
+      const fallbackShare = ui.buildPrivateLeagueShareText(emptyH2HSnapshot, h2hSnapshot.league, {
+        lang,
+        period: 'h2h',
+      });
+      assert.ok(
+        !fallbackShare.includes(exp.shareHeadline),
+        `[${lang}] Empty H2H fallback should not claim Head-to-Head record: ${fallbackShare}`
+      );
+      assert.ok(
+        fallbackShare.includes('1,180') || fallbackShare.includes('1.180'),
+        `[${lang}] Empty H2H fallback should include weekly standings points: ${fallbackShare}`
+      );
+    }
+
+    // Edge case: memberCount undefined on H2H tab omits {count} cleanly (and works without FootyI18n too)
+    for (const lang of ['en', 'es', 'pt']) {
+      const { ctx, localStorage, elMap, lbSection } = createMiniDom(lang);
+      const tabH2H = ctx.document.createElement('button');
+      tabH2H.id = 'fa-lb-tab-h2h';
+      tabH2H.setAttribute('role', 'tab');
+      tabH2H.setAttribute('data-lb-period', 'h2h');
+      lbSection.appendChild(tabH2H);
+      elMap['fa-lb-tab-h2h'] = tabH2H;
+
+      localStorage.setItem('fa_daily_lb_nickname', 'TikiTaka99');
+      localStorage.setItem(
+        'fa_private_leagues_v1',
+        JSON.stringify([{ code: 'K7P9M2', name: 'Sunday 5-a-Side', joinedAt: '2026-12-26' }])
+      );
+      localStorage.setItem('fa_daily_lb_scope', 'K7P9M2');
+
+      const ui = ctx.FootyUI;
+      ui._resetDailyLeaderboardStateForTest();
+
+      const noCountSnapshot = {
+        status: 'success',
+        period: 'weekly',
+        utcDate: '2026-12-31',
+        maxGames: 84,
+        league: { code: 'K7P9M2', name: 'Sunday 5-a-Side' },
+        me: h2hSnapshot.me,
+        entries: h2hSnapshot.entries,
+        headToHead: h2hSnapshot.headToHead,
+      };
+      await ui.initDailyLeaderboardLobby({
+        lang,
+        fetchImpl: async () => ({ ok: true, status: 200, json: async () => noCountSnapshot }),
+        apiUrl: 'https://mock.test/api',
+      });
+      await tabH2H.click();
+
+      const sub = elMap['fa-lb-subtitle'].textContent;
+      assert.strictEqual(
+        /\{[^}]+\}/.test(sub),
+        false,
+        `[${lang}] H2H subtitle with undefined memberCount must not emit raw placeholder: ${sub}`
+      );
+      assert.strictEqual(
+        (sub.match(/private league|liga privada/gi) || []).length,
+        1,
+        `[${lang}] H2H subtitle with undefined memberCount must not duplicate prefix: ${sub}`
+      );
+
+      // Also verify fallback when FootyI18n is unavailable
+      ctx.FootyI18n = undefined;
+      ui.openDailyLeaderboardModal({ lang });
+      const fallbackBody = ctx.document.getElementById('fa-lb-modal-body').innerHTML;
+      assert.strictEqual(
+        /\{[^}]+\}/.test(fallbackBody),
+        false,
+        `[${lang}] H2H modal body without FootyI18n must not emit raw placeholders: ${fallbackBody}`
+      );
     }
   });
 
