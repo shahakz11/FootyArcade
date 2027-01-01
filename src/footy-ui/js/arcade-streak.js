@@ -4,9 +4,7 @@ import { runtimeState } from './state.js';
 import { GAMES_REGISTRY, getGamePuzzleNum } from './registry.js';
 export {
   MAX_STREAK_FREEZES,
-  FREEZE_EARN_INTERVAL,
   STREAK_MILESTONES,
-  normalizeArcadeStreakState,
   getArcadeStreakState,
   saveArcadeStreakState,
   readAllDailyGameRecords,
@@ -17,7 +15,7 @@ export {
   getLastArcadeStreakUpdate,
 } from './streak-core.js';
 
-export const STREAK_RISK_DISMISSED_KEY = 'footy_v2_streak_risk_dismissed';
+const STREAK_RISK_DISMISSED_KEY = 'footy_v2_streak_risk_dismissed';
 
 const _RISK_UTC_RE = /^\d{4}-\d{2}-\d{2}$/;
 

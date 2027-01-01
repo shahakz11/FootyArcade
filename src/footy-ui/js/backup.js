@@ -16,11 +16,11 @@ const _BACKUP_LEADERBOARD_NICKNAME_KEY = 'fa_daily_lb_nickname';
 const _BACKUP_PRIVATE_LEAGUE_MAX_JOINED = 10;
 const _BACKUP_LEAGUE_CODE_RE = /^[A-Z0-9]{6}$/;
 
-export const BACKUP_SCHEMA_VERSION = 1;
-export const BACKUP_CODE_PREFIX = 'PM1.';
-export const MAX_BACKUP_JSON_BYTES = 512 * 1024;
-export const MAX_BACKUP_CODE_CHARS = 700 * 1024;
-export const MAX_BACKUP_KEYS = 100;
+const BACKUP_SCHEMA_VERSION = 1;
+const BACKUP_CODE_PREFIX = 'PM1.';
+const MAX_BACKUP_JSON_BYTES = 512 * 1024;
+const MAX_BACKUP_CODE_CHARS = 700 * 1024;
+const MAX_BACKUP_KEYS = 100;
 
 const ALLOWED_GAME_IDS = new Set(GAMES_REGISTRY.map((g) => g.id));
 const ALLOWED_STATIC_KEYS = new Set([
