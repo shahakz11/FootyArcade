@@ -3137,6 +3137,7 @@ function runTests() {
           OUTREACH_AUTO_SEND_ENABLED: 'true',
           OUTREACH_BOUNCE_RATE_MAX_PCT: '10',
           OUTREACH_BOUNCE_MIN_SAMPLE: '10',
+          OUTREACH_BOUNCE_CANARY_MAX_SENDS: '0',
         },
         sheets: { 'Outreach - English': enSheet },
         remainingQuota: 100,
@@ -3146,7 +3147,12 @@ function runTests() {
       assert.strictEqual(res.stoppedReason, 'bounce_circuit_breaker');
       assert.strictEqual(res.circuitBreaker.tripped, true);
       assert.strictEqual(res.circuitBreaker.bounceRatePct, 20);
-      assert.strictEqual(sentEmails.length, 0);
+      assert.strictEqual(res.sent, 0);
+      assert.strictEqual(
+        sentEmails.filter((e) => e.to === 'next@ok.example').length,
+        0,
+        'No cold outreach email may be sent when paused'
+      );
     }
 
     // 27c: Bilingual rotation with daily cap & per-tab share + monitor runs BEFORE send
@@ -3200,8 +3206,8 @@ function runTests() {
       assert.strictEqual(callOrder[1], 'detectAndMarkBounces');
       assert.ok(callOrder[2].startsWith('send:'));
       assert.strictEqual(sentEmails.length, 4);
-      // 4 * (pre-send SENDING + post-send SENT) = 8 lock-release flushes (read-only init skips flush)
-      assert.strictEqual(flushEvents.length, 8);
+      // 4 * (pre-send SENDING + post-send SENT) + 1 Outreach Status tab write = 9 lock-release flushes
+      assert.strictEqual(flushEvents.length, 9);
       assert.strictEqual(sleepCalls.length, 3);
       assert.ok(lockEvents.some((e) => e.action === 'tryLock' && e.acquired));
       assert.ok(lockEvents.some((e) => e.action === 'releaseLock'));
@@ -3482,7 +3488,13 @@ function runTests() {
       assert.strictEqual(res.circuitBreaker.tripped, true);
       assert.strictEqual(res.circuitBreaker.runHardBounces, 5);
       assert.strictEqual(res.circuitBreaker.reason, 'run_bounce_burst');
-      assert.strictEqual(sentEmails.length, 0, 'Burst of 5 hard bounces must halt batch send');
+      assert.strictEqual(res.sent, 0, 'Burst of 5 hard bounces must halt batch send');
+      assert.strictEqual(
+        sentEmails.filter((e) => !String(e.subject || '').includes('Bounce Circuit Breaker'))
+          .length,
+        0,
+        'Burst of 5 hard bounces must send 0 cold outreach emails'
+      );
     }
 
     // 27i: Elapsed time >= MAX_EXECUTION_MS during reply or bounce scan flushes sheet and skips sendDailyBilingualBatch with stoppedReason: 'time_limit'

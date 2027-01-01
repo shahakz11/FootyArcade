@@ -10,7 +10,8 @@ Usage:
   python3 scripts/reconcile_outreach_sheets.py
   python3 scripts/reconcile_outreach_sheets.py --dry-run
   python3 scripts/reconcile_outreach_sheets.py --breaker-status-only
-  python3 scripts/reconcile_outreach_sheets.py --reset-bounce-breaker
+  python3 scripts/reconcile_outreach_sheets.py --reset-bounce-breaker [--lang all|en|es|pt]
+  python3 scripts/reconcile_outreach_sheets.py --reset-only [--lang all|en|es|pt]
 """
 
 from __future__ import annotations
@@ -56,6 +57,43 @@ DEFAULT_RECONCILE_MAX_BACKOFF_SECONDS = 15.0
 DEFAULT_RECONCILE_MAX_TOTAL_BACKOFF_SECONDS = 45.0
 
 _BUSY_ERROR_CODES = frozenset({"locked", "busy", "lock_timeout", "lock_contention"})
+_LANG_TO_TAB = {
+    "en": "Outreach - English",
+    "es": "Outreach - Spanish",
+    "pt": "Outreach - Portuguese",
+}
+_TAB_TO_LANG = {v.lower(): k for k, v in _LANG_TO_TAB.items()}
+
+
+def normalize_target_lang(lang: str = "", tab: str = "") -> str:
+    """Normalizes optional --lang / --tab selector to 'all', 'en', 'es', or 'pt'."""
+    raw = (tab or lang or "all").strip()
+    if not raw or raw.lower() == "all":
+        return "all"
+    lower = raw.lower()
+    if lower in _LANG_TO_TAB:
+        return lower
+    if lower in _TAB_TO_LANG:
+        return _TAB_TO_LANG[lower]
+    raise ValueError(
+        f"Unsupported outreach language/tab target {raw!r}. Expected one of: all, en, es, pt."
+    )
+
+
+def _is_target_cleared(breaker: dict[str, Any] | None, target_lang: str) -> bool:
+    """Returns True when the targeted breaker scope ('all' or 'en'/'es'/'pt') is no longer tripped."""
+    if not isinstance(breaker, dict):
+        return False
+    if target_lang == "all":
+        return breaker.get("tripped") is False
+    by_lang = breaker.get("byLang")
+    if isinstance(by_lang, dict) and isinstance(by_lang.get(target_lang), dict):
+        return by_lang[target_lang].get("tripped") is False
+    tab_name = _LANG_TO_TAB.get(target_lang, "")
+    by_tab = breaker.get("byTab")
+    if tab_name and isinstance(by_tab, dict) and isinstance(by_tab.get(tab_name), dict):
+        return by_tab[tab_name].get("tripped") is False
+    return breaker.get("tripped") is False
 
 
 def is_busy_or_locked_error(exc: GasHttpError) -> bool:
@@ -210,6 +248,8 @@ def fetch_bounce_circuit_breaker_status(
 
 def clear_bounce_circuit_breaker(
     *,
+    lang: str = "",
+    tab: str = "",
     webapp_url: str = "",
     deployment_id: str = "",
     api_token: str = "",
@@ -230,6 +270,12 @@ def clear_bounce_circuit_breaker(
         "action": "clear_bounce_circuit_breaker",
         "token": token,
     }
+    normalized_tab = str(tab or "").strip()
+    normalized_lang = str(lang or "").strip().lower()
+    if normalized_tab:
+        payload["tab"] = normalized_tab
+    elif normalized_lang and normalized_lang != "all":
+        payload["lang"] = normalized_lang
 
     return post_gas_json(
         target_url,
@@ -283,9 +329,8 @@ def format_circuit_breaker_summary(
     if tripped:
         lines.append(
             f"> ⚠️ **WARNING: Bounce circuit breaker is TRIPPED (`{reason}`)** — "
-            "cold outreach sends are paused. Clean bounced leads and trigger `workflow_dispatch` "
-            "with `reconcile_outreach_sheets=true` and `reset_bounce_circuit_breaker=true` "
-            "(with `reconcile_outreach_dry_run=false`) to resume."
+            "clean bounced leads and trigger `.github/workflows/outreach_ops.yml` "
+            "with `action=reset_only` or `action=reconcile_and_reset` (`lang=all|en|es|pt`) to resume."
         )
     else:
         lines.append(f"✅ **Healthy (`{reason}`)** — cold outreach sends are allowed.")
@@ -311,16 +356,42 @@ def format_circuit_breaker_summary(
         ]
     )
 
+    by_tab = circuit_breaker.get("byTab")
+    if isinstance(by_tab, dict) and by_tab:
+        lines.extend(
+            [
+                "| Tab | State | Reason | Bounce Rate | Bounced / Dispatched | Canary Today | READY |",
+                "| --- | --- | --- | --- | --- | --- | --- |",
+            ]
+        )
+        for tab_name in ("Outreach - English", "Outreach - Spanish", "Outreach - Portuguese"):
+            tb = by_tab.get(tab_name)
+            if not isinstance(tb, dict):
+                continue
+            tb_state = str(tb.get("state") or ("PAUSED" if tb.get("tripped") else "ACTIVE"))
+            tb_reason = str(tb.get("reason") or "ok")
+            tb_rate = tb.get("bounceRatePct", 0)
+            tb_bounced = int(tb.get("bouncedCount", 0) or 0)
+            tb_dispatched = int(tb.get("totalDispatched", 0) or 0)
+            tb_canary = int(tb.get("canarySentToday", 0) or 0)
+            tb_ready = int(tb.get("readyCount", 0) or 0)
+            lines.append(
+                f"| `{tab_name}` | `{tb_state}` | `{tb_reason}` | `{tb_rate}%` | "
+                f"`{tb_bounced}/{tb_dispatched}` | `{tb_canary}` | `{tb_ready}` |"
+            )
+        lines.append("")
+
     if isinstance(reset_result, dict):
         prev_floor = reset_result.get("previousWindowFloorIso") or "none"
         new_floor = reset_result.get("windowFloorIso") or "none"
         prev_cooldown = reset_result.get("previousCooldownUntil") or "none"
+        scope = reset_result.get("scope") or "all"
         cleared = bool(reset_result.get("cleared"))
         lines.extend(
             [
                 "#### Bounce Circuit Breaker Reset",
                 "",
-                f"- **Cleared:** `{cleared}`",
+                f"- **Cleared:** `{cleared}` (scope: `{scope}`)",
                 f"- **Previous watermark (`previousWindowFloorIso`):** `{prev_floor}`",
                 f"- **New watermark (`windowFloorIso`):** `{new_floor}`",
                 f"- **Previous cooldown (`previousCooldownUntil`):** `{prev_cooldown}`",
@@ -464,6 +535,25 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     parser.add_argument(
+        "--reset-only",
+        action="store_true",
+        help=(
+            "Verify OUTREACH_SEND_LEASE is not active, call clear_bounce_circuit_breaker "
+            "(without running sheet reconciliation), and verify the targeted breaker scope is cleared."
+        ),
+    )
+    parser.add_argument(
+        "--lang",
+        default="all",
+        choices=("all", "en", "es", "pt"),
+        help="Target language scope for breaker reset ('all', 'en', 'es', or 'pt'; default: all).",
+    )
+    parser.add_argument(
+        "--tab",
+        default="",
+        help="Optional outreach tab name override for breaker reset (e.g. 'Outreach - English').",
+    )
+    parser.add_argument(
         "--breaker-status-only",
         action="store_true",
         help="Query read-only bounce_circuit_breaker_status without running sheet reconciliation.",
@@ -534,7 +624,21 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     token_for_redaction = (args.api_token or os.environ.get(API_TOKEN_ENV, "")).strip()
-    secrets = [token_for_redaction] if token_for_redaction else []
+    webapp_url_for_redaction = (args.webapp_url or os.environ.get(WEBAPP_URL_ENV, "")).strip()
+    secrets = [s for s in (token_for_redaction, webapp_url_for_redaction) if s]
+
+    try:
+        target_lang = normalize_target_lang(lang=args.lang, tab=args.tab)
+    except ValueError as exc:
+        print(f"❌ {exc}", file=sys.stderr)
+        return 1
+
+    if args.reset_only and (args.dry_run or args.breaker_status_only or args.reset_bounce_breaker):
+        print(
+            "❌ Cannot combine --reset-only with --dry-run, --breaker-status-only, or --reset-bounce-breaker.",
+            file=sys.stderr,
+        )
+        return 1
 
     if args.reset_bounce_breaker and args.dry_run:
         refusal_md = "\n".join(
@@ -567,6 +671,175 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 1
+
+    if args.reset_only:
+        print(
+            f"🔍 Verifying OUTREACH_SEND_LEASE safety before bounce breaker reset (scope={target_lang})..."
+        )
+        try:
+            pre_status_response = fetch_bounce_circuit_breaker_status(
+                webapp_url=args.webapp_url,
+                deployment_id=args.deployment_id,
+                api_token=args.api_token,
+                timeout=args.timeout,
+                max_retries=args.max_retries,
+                initial_backoff_seconds=args.initial_backoff_seconds,
+                max_backoff_seconds=args.max_backoff_seconds,
+                max_total_backoff_seconds=args.max_total_backoff_seconds,
+            )
+        except (GasHttpError, RuntimeError) as exc:
+            safe_msg = redact_secrets(str(exc), secrets)
+            print(
+                f"❌ Failed to verify OUTREACH_SEND_LEASE before reset: {safe_msg}",
+                file=sys.stderr,
+            )
+            return 1
+
+        if pre_status_response.get("sendLeaseActive") is True:
+            lease_msg = (
+                "OUTREACH_SEND_LEASE is currently held by an active send batch; "
+                "refusing to reset bounce circuit breaker."
+            )
+            deferred_md = redact_secrets(
+                format_deferred_reconciliation_summary(
+                    "locked",
+                    lease_msg,
+                    dry_run=False,
+                    attempts=1,
+                    reset_requested=True,
+                ),
+                secrets,
+            )
+            write_step_summary(deferred_md, summary_path=args.step_summary_path)
+            if args.json_out:
+                pathlib.Path(args.json_out).write_text(
+                    json.dumps(
+                        {
+                            "status": "deferred" if args.defer_on_busy else "error",
+                            "code": "locked",
+                            "sendLeaseActive": True,
+                            "breakerResetSkipped": True,
+                            "message": lease_msg,
+                        },
+                        indent=2,
+                        ensure_ascii=False,
+                    )
+                    + "\n",
+                    encoding="utf-8",
+                )
+            if args.defer_on_busy:
+                print(deferred_md)
+                print(f"⏳ {lease_msg}")
+                return 0
+            print(f"❌ {lease_msg}", file=sys.stderr)
+            return 1
+
+        print(f"🔓 Resetting Outreach bounce circuit breaker (scope={target_lang})...")
+        try:
+            reset_response = clear_bounce_circuit_breaker(
+                lang=target_lang,
+                tab=args.tab,
+                webapp_url=args.webapp_url,
+                deployment_id=args.deployment_id,
+                api_token=args.api_token,
+                timeout=args.timeout,
+                max_retries=args.max_retries,
+                initial_backoff_seconds=args.initial_backoff_seconds,
+                max_backoff_seconds=args.max_backoff_seconds,
+                max_total_backoff_seconds=args.max_total_backoff_seconds,
+            )
+        except GasHttpError as exc:
+            safe_msg = redact_secrets(str(exc), secrets)
+            if args.defer_on_busy and is_busy_or_locked_error(exc):
+                reason = str(exc.code or "locked").strip() or "locked"
+                deferred_md = redact_secrets(
+                    format_deferred_reconciliation_summary(
+                        reason,
+                        safe_msg,
+                        dry_run=False,
+                        attempts=exc.attempts,
+                        reset_requested=True,
+                    ),
+                    secrets,
+                )
+                write_step_summary(deferred_md, summary_path=args.step_summary_path)
+                print(deferred_md)
+                print(f"⏳ Bounce circuit breaker reset deferred ({reason}): {safe_msg}")
+                return 0
+            print(f"❌ Bounce circuit breaker reset failed: {safe_msg}", file=sys.stderr)
+            return 1
+        except RuntimeError as exc:
+            safe_msg = redact_secrets(str(exc), secrets)
+            print(f"❌ Bounce circuit breaker reset failed: {safe_msg}", file=sys.stderr)
+            return 1
+
+        raw_reset_result = reset_response.get("result")
+        reset_info_only = raw_reset_result if isinstance(raw_reset_result, dict) else {}
+        if not reset_info_only.get("cleared"):
+            print(
+                "❌ Bounce circuit breaker reset returned cleared=false.",
+                file=sys.stderr,
+            )
+            return 1
+
+        print("🔍 Verifying post-reset bounce circuit breaker status...")
+        try:
+            verify_response = fetch_bounce_circuit_breaker_status(
+                webapp_url=args.webapp_url,
+                deployment_id=args.deployment_id,
+                api_token=args.api_token,
+                timeout=args.timeout,
+                max_retries=args.max_retries,
+                initial_backoff_seconds=args.initial_backoff_seconds,
+                max_backoff_seconds=args.max_backoff_seconds,
+                max_total_backoff_seconds=args.max_total_backoff_seconds,
+            )
+        except (GasHttpError, RuntimeError) as exc:
+            safe_msg = redact_secrets(str(exc), secrets)
+            print(
+                f"❌ Post-reset bounce circuit breaker status verification failed: {safe_msg}",
+                file=sys.stderr,
+            )
+            return 1
+
+        post_reset_only = _extract_circuit_breaker(verify_response)
+        summary_md = redact_secrets(
+            format_circuit_breaker_summary(
+                post_reset_only,
+                reset_result=reset_info_only,
+                heading="### Bounce Circuit Breaker Reset",
+            ),
+            secrets,
+        )
+        write_step_summary(summary_md, summary_path=args.step_summary_path)
+        if not _is_target_cleared(post_reset_only, target_lang):
+            print(
+                f"❌ Bounce circuit breaker verification failed: target scope '{target_lang}' is still tripped after reset.",
+                file=sys.stderr,
+            )
+            return 1
+
+        if args.json_out:
+            pathlib.Path(args.json_out).write_text(
+                json.dumps(
+                    {
+                        "status": "ok",
+                        "action": "reset_only",
+                        "scope": target_lang,
+                        "circuitBreakerReset": reset_info_only,
+                        "postResetCircuitBreaker": post_reset_only,
+                    },
+                    indent=2,
+                    ensure_ascii=False,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+        print(summary_md)
+        print(
+            f"✅ Bounce circuit breaker reset (scope={target_lang}) and verification completed successfully."
+        )
+        return 0
 
     if args.breaker_status_only:
         print("🔍 Querying Outreach bounce circuit breaker status (read-only)...")
@@ -665,9 +938,11 @@ def main(argv: list[str] | None = None) -> int:
     post_reset_breaker: dict[str, Any] | None = None
 
     if args.reset_bounce_breaker:
-        print("🔓 Resetting Outreach bounce circuit breaker...")
+        print(f"🔓 Resetting Outreach bounce circuit breaker (scope={target_lang})...")
         try:
             reset_response = clear_bounce_circuit_breaker(
+                lang=target_lang,
+                tab=args.tab,
                 webapp_url=args.webapp_url,
                 deployment_id=args.deployment_id,
                 api_token=args.api_token,
@@ -731,10 +1006,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
 
         post_reset_breaker = _extract_circuit_breaker(verify_response)
-        if (
-            not isinstance(post_reset_breaker, dict)
-            or post_reset_breaker.get("tripped") is not False
-        ):
+        if not _is_target_cleared(post_reset_breaker, target_lang):
             summary_md = redact_secrets(
                 format_reconciliation_summary(
                     response,
