@@ -287,7 +287,8 @@ Notes:
      tests/test_pwa_offline_and_installability_e2e.py \
      tests/test_pwa_install_ux_e2e.py \
      tests/test_this_and_that_fonts_e2e.py \
-     tests/test_pass_and_play_e2e.py
+     tests/test_pass_and_play_e2e.py \
+     tests/test_live_1v1_rooms_e2e.py
    ```
 
 #### Zero-Skip CI Guardrail & Dependency Parity
