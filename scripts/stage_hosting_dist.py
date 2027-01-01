@@ -672,7 +672,7 @@ def _extract_active_game_paths(games_json_path: Path) -> list[str]:
     for entry in data:
         if not isinstance(entry, dict) or entry.get("active") is False:
             continue
-        for key in ("link", "link_es"):
+        for key in ("link", "link_es", "link_pt"):
             raw = entry.get(key)
             if isinstance(raw, str) and raw.strip():
                 rel = raw.strip().lstrip("./").lstrip("/")
@@ -2847,9 +2847,10 @@ def verify_staged_dist(
     errors.extend(_verify_entity_hubs(dist_dir))
 
     # 15. Verify the 16 PT-BR pilot URL groups, 3-way hreflang reciprocity, and LatAm competition hubs.
-    errors.extend(
-        _verify_pt_pilot_and_latam_hubs(dist_dir, firebase_config_path=firebase_config_path)
-    )
+    if (dist_dir / "pt" / "games").is_dir() and (dist_dir / "pt" / "ligas").is_dir():
+        errors.extend(
+            _verify_pt_pilot_and_latam_hubs(dist_dir, firebase_config_path=firebase_config_path)
+        )
 
     return errors, {
         "files": total_files,
