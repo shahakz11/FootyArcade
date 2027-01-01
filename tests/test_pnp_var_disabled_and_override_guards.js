@@ -1521,7 +1521,13 @@ function createFakeEl(tag = 'div') {
       'Solo clearPendingLoss() must still clear pendingLoss in localStorage'
     );
 
-    // 10c. Static contract across all 7 VAR-enabled Pass & Play engine files (8 games)
+    // 10c. Static contract across shared createEngineAdapter and all 7 VAR-enabled Pass & Play engine files (8 games)
+    const pnpSrc = fs.readFileSync(path.join(ROOT, 'src', 'footy-pass-and-play.js'), 'utf8');
+    const factorySrc = extractFunction(pnpSrc, 'createEngineAdapter');
+    assert.ok(
+      /clearVarPendingLoss\(\{\s*preserveStorage:\s*true\s*\}\)/.test(factorySrc),
+      'src/footy-pass-and-play.js createEngineAdapter must call clearVarPendingLoss({ preserveStorage: true })'
+    );
     const kitBackedEngines = [
       'src/engines/anyone_but.js',
       'src/engines/club_connect.js',
@@ -1531,10 +1537,10 @@ function createFakeEl(tag = 'div') {
     ];
     for (const rel of kitBackedEngines) {
       const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
-      const resetSrc = extractFunction(src, 'resetBoardForMatch');
       assert.ok(
-        /varLifecycle\.clearPendingLoss\(\{\s*preserveStorage:\s*true\s*\}\)/.test(resetSrc),
-        `${rel} resetBoardForMatch must call varLifecycle.clearPendingLoss({ preserveStorage: true })`
+        /createEngineAdapter\(\{[\s\S]*?varLifecycle:\s*\(\)\s*=>\s*varLifecycle/.test(src) &&
+          !/clearPendingLossOnReset:\s*false/.test(src),
+        `${rel} createEngineAdapter config must wire varLifecycle for preserveStorage pending-loss clearing`
       );
     }
 
@@ -1547,10 +1553,9 @@ function createFakeEl(tag = 'div') {
       'passport_fc.js onPendingLossClear must delegate to persistence.clearPendingLoss()'
     );
     assert.ok(
-      /varLifecycle\.clearPendingLoss\(\{\s*preserveStorage:\s*true\s*\}\)/.test(
-        extractFunction(passportSrc, 'resetBoardForMatch')
-      ),
-      'passport_fc.js resetBoardForMatch must pass { preserveStorage: true }'
+      /createEngineAdapter\(\{[\s\S]*?varLifecycle:\s*\(\)\s*=>\s*varLifecycle/.test(passportSrc) &&
+        !/clearPendingLossOnReset:\s*false/.test(passportSrc),
+      'passport_fc.js createEngineAdapter config must wire varLifecycle for preserveStorage pending-loss clearing'
     );
 
     const top10Src = fs.readFileSync(path.join(ROOT, 'games', 'footy-top10-engine.js'), 'utf8');

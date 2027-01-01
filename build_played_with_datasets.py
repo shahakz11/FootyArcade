@@ -20,6 +20,7 @@ import os
 import json
 import csv
 import random
+from collections import defaultdict
 
 try:
     import pandas as pd
