@@ -45,7 +45,7 @@ _SCRIPTS_DIR = str(pathlib.Path(__file__).resolve().parent)
 if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 
-from outreach_domain_checks import (  # noqa: E402
+from outreach_domain_checks import (
     BLOCKED_EMAIL_DOMAIN_SUFFIXES as BLOCKED_EMAIL_DOMAIN_SUFFIXES,
     DOH_RESOLVE_URL as DOH_RESOLVE_URL,
     EMAIL_REGEX as EMAIL_REGEX,

@@ -18,8 +18,8 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
-from scripts.broll_ffmpeg import _cleanup_temp_file, trim_and_encode_atomic  # noqa: E402
-from scripts.broll_manager import (  # noqa: E402
+from scripts.broll_ffmpeg import _cleanup_temp_file, trim_and_encode_atomic
+from scripts.broll_manager import (
     ASPECT_RATIO_TOLERANCE,
     MAX_ASPECT_RATIO,
     MIN_ASPECT_RATIO,
@@ -31,11 +31,11 @@ from scripts.broll_manager import (  # noqa: E402
     is_off_brand_broll_text,
     validate_broll_dimensions,
 )
-from scripts.media_ingest_utils import (  # noqa: E402
+from scripts.media_ingest_utils import (
     download_http_stream,
     fetch_json,
 )
-from scripts.render_helpers import get_ffmpeg_exe  # noqa: E402
+from scripts.render_helpers import get_ffmpeg_exe
 
 BROLL_DIR = os.path.join(BASE_DIR, "assets", "broll")
 

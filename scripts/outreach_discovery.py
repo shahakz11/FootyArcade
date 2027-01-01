@@ -36,14 +36,14 @@ _SCRIPTS_DIR = str(pathlib.Path(__file__).resolve().parent)
 if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 
-from outreach_domain_checks import (  # noqa: E402
+from outreach_domain_checks import (
     PARKING_HTML_SIGNATURES as PARKING_HTML_SIGNATURES,
     SUSPECT_MX_PATTERNS as SUSPECT_MX_PATTERNS,
     USER_AGENT as USER_AGENT,
     find_parked_html_signature,
     is_suspect_mx_host as is_suspect_mx_host,
 )
-from verify_outreach_leads import (  # noqa: E402
+from verify_outreach_leads import (
     BLOCKED_PRIMARY_PREFIXES,
     KNOWN_PARKED_OR_MISMATCHED_DOMAINS,
     PUBLIC_WEBMAIL_DOMAINS,
