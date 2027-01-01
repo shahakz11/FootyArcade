@@ -131,8 +131,23 @@ function createEl(tagName = 'DIV', id = '') {
   return el;
 }
 
+function createFakeDateClass(initialMs) {
+  const RealDate = Date;
+  class FakeDate extends RealDate {
+    constructor(...args) {
+      if (args.length === 0) super(initialMs);
+      else super(...args);
+    }
+    static now() {
+      return initialMs;
+    }
+  }
+  return FakeDate;
+}
+
 function createSandbox(opts = {}) {
   const pathname = opts.pathname || '/games/club_connect.html';
+  const SandboxDate = opts.nowIso ? createFakeDateClass(Date.parse(opts.nowIso)) : Date;
   const lsMap = {};
   const tracked = [];
   const docListeners = {};
@@ -189,7 +204,7 @@ function createSandbox(opts = {}) {
 
   const sandbox = {
     console,
-    Date,
+    Date: SandboxDate,
     Math,
     JSON,
     Set,
@@ -275,7 +290,12 @@ function run() {
     },
   ]) {
     const triggerBtn = createEl('BUTTON', 'puzzle-badge');
-    const env = createSandbox({ pathname: tc.path, activeElement: triggerBtn });
+    const env = createSandbox({
+      pathname: tc.path,
+      activeElement: triggerBtn,
+      // Pin a mid-month UTC date so todayNum - 1..3 stay in the active calendar month on days 1–3.
+      nowIso: '2026-12-15T12:00:00Z',
+    });
     const { FootyUI } = env.sandbox;
     const todayNum = FootyUI.getGamePuzzleNum('club_connect');
     const minNum = FootyUI.getMinArchivePuzzleNum(todayNum);
