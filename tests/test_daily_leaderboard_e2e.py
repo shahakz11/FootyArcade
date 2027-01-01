@@ -200,6 +200,7 @@ class _MockLeaderboardBackend:
         weekly_entries: list[dict[str, Any]] | None = None,
         me_daily: dict[str, Any] | None = None,
         me_weekly: dict[str, Any] | None = None,
+        head_to_head: list[dict[str, Any]] | None = None,
     ) -> None:
         norm = code.strip().upper()
         self.leagues[norm] = {
@@ -241,13 +242,14 @@ class _MockLeaderboardBackend:
             ),
             "me_daily": me_daily,
             "me_weekly": me_weekly,
+            "head_to_head": list(head_to_head) if head_to_head is not None else [],
         }
 
     def _build_league_snapshot(self, league: dict[str, Any], period: str) -> dict[str, Any]:
         is_weekly = period == "weekly"
         entries = league["weekly_entries"] if is_weekly else league["daily_entries"]
         me_row = league["me_weekly"] if is_weekly else league["me_daily"]
-        return {
+        snapshot: dict[str, Any] = {
             "status": "success",
             "period": "weekly" if is_weekly else "daily",
             "maxGames": 84 if is_weekly else 12,
@@ -260,6 +262,9 @@ class _MockLeaderboardBackend:
             "entries": entries,
             "me": me_row,
         }
+        if is_weekly:
+            snapshot["headToHead"] = list(league.get("head_to_head") or [])
+        return snapshot
 
     def flush_held_gets(self) -> int:
         flushed = 0
@@ -325,25 +330,7 @@ class _MockLeaderboardBackend:
                         )
                         return
 
-                    is_weekly = period == "weekly"
-                    entries = league["weekly_entries"] if is_weekly else league["daily_entries"]
-                    me_row = league["me_weekly"] if is_weekly else league["me_daily"]
-                    self._deliver_get(
-                        route,
-                        {
-                            "status": "success",
-                            "period": "weekly" if is_weekly else "daily",
-                            "maxGames": 84 if is_weekly else 12,
-                            "totalPlayers": len(entries),
-                            "league": {
-                                "code": league["code"],
-                                "name": league["name"],
-                                "memberCount": league["memberCount"],
-                            },
-                            "entries": entries,
-                            "me": me_row,
-                        },
-                    )
+                    self._deliver_get(route, self._build_league_snapshot(league, period))
                     return
 
                 if period == "weekly":
@@ -3279,6 +3266,378 @@ Object.defineProperty(navigator, 'clipboard', {
                 )
                 self.assert_no_page_errors(guard, context=f"private league errors {case['lang']}")
                 self.assert_no_page_errors(dl_guard, context=f"deeplink retry {case['lang']}")
+
+    def test_private_league_h2h_tab_expansion_keyboard_rematch_and_scope_reset_en_and_es(
+        self,
+    ) -> None:
+        """Verify #fa-lb-tab-h2h visibility, click/keyboard rival expansion, rematch navigation, and global scope reset in EN & ES."""
+        h2h_rivals = [
+            {
+                "nickname": "FalseNine",
+                "wins": 3,
+                "draws": 1,
+                "losses": 1,
+                "sharedGames": 5,
+                "netPoints": 45,
+                "games": [
+                    {
+                        "gameId": "top_transfers",
+                        "utcDate": "2026-12-31",
+                        "myPoints": 90,
+                        "rivalPoints": 70,
+                        "outcome": "win",
+                    },
+                    {
+                        "gameId": "played_with",
+                        "utcDate": "2026-12-30",
+                        "myPoints": 60,
+                        "rivalPoints": 80,
+                        "outcome": "loss",
+                    },
+                ],
+            },
+            {
+                "nickname": "Libero08",
+                "wins": 2,
+                "draws": 0,
+                "losses": 1,
+                "sharedGames": 3,
+                "netPoints": 30,
+                "games": [
+                    {
+                        "gameId": "player_chain",
+                        "utcDate": "2026-12-31",
+                        "myPoints": 100,
+                        "rivalPoints": 70,
+                        "outcome": "win",
+                    },
+                ],
+            },
+        ]
+
+        cases = [
+            {
+                "lang": "en",
+                "route": "/",
+                "h2h_tab_label": "Head-to-Head",
+                "summary_fragment": "5W - 1D - 2L",
+                "you_vs_fragment": "You 90 vs 70",
+                "rematch_label": "Rematch FalseNine",
+                "expected_rematch_path": "/games/top_transfers.html?mode=open-challenge",
+            },
+            {
+                "lang": "es",
+                "route": "/es/",
+                "h2h_tab_label": "Cara a cara",
+                "summary_fragment": "5V - 1E - 2D",
+                "you_vs_fragment": "Tú 90 vs 70",
+                "rematch_label": "Revancha vs FalseNine",
+                "expected_rematch_path": "/es/games/top_transfers.html?mode=open-challenge",
+            },
+        ]
+
+        for case in cases:
+            with self.subTest(lang=case["lang"]):
+                backend = _MockLeaderboardBackend()
+                backend.add_league(
+                    "H2H777",
+                    "Sunday 5-a-Side",
+                    member_count=6,
+                    me_weekly={
+                        "rank": 1,
+                        "nickname": "GoalPoacher",
+                        "gamesCompleted": 14,
+                        "totalPoints": 1180,
+                    },
+                    head_to_head=h2h_rivals,
+                )
+                init_script = """
+                localStorage.setItem('fa_daily_lb_nickname', 'GoalPoacher');
+                localStorage.setItem(
+                  'fa_private_leagues_v1',
+                  JSON.stringify([{ code: 'H2H777', name: 'Sunday 5-a-Side', joinedAt: Date.now() }])
+                );
+                """
+                page, guard = self._open_page_with_backend(backend, extra_init_script=init_script)
+
+                page.goto(self.url_for(case["route"]), wait_until="domcontentloaded")
+                section = page.locator("#fa-daily-leaderboard-section")
+                section.wait_for(state="visible", timeout=10000)
+                section.scroll_into_view_if_needed()
+                page.locator("#fa-lb-preview-table-wrap").wait_for(state="visible", timeout=10000)
+
+                # 1. Global scope: #fa-lb-tab-h2h stays hidden
+                h2h_tab = page.locator("#fa-lb-tab-h2h")
+                self.assertFalse(h2h_tab.is_visible())
+                self.assertTrue(
+                    h2h_tab.evaluate("el => el.hidden && el.classList.contains('hidden')")
+                )
+
+                # 2. Switch to Private League scope -> #fa-lb-tab-h2h appears
+                league_pill = page.locator('#fa-lb-scope-bar [data-lb-scope="H2H777"]')
+                league_pill.wait_for(state="visible", timeout=5000)
+                league_pill.click()
+                h2h_tab.wait_for(state="visible", timeout=5000)
+                self.assertEqual(h2h_tab.inner_text().strip(), case["h2h_tab_label"])
+
+                # 3. Click #fa-lb-tab-h2h -> loads .fa-lb-h2h-table rows
+                h2h_tab.click()
+                h2h_table = page.locator("#fa-lb-preview-table-wrap .fa-lb-h2h-table")
+                h2h_table.wait_for(state="visible", timeout=10000)
+                self.assertIn(
+                    case["summary_fragment"],
+                    page.locator("#fa-lb-preview-table-wrap .fa-lb-h2h-summary").inner_text(),
+                )
+                rival_rows = h2h_table.locator("tbody tr.fa-lb-h2h-row")
+                self.assertEqual(rival_rows.count(), 2)
+                self.assertEqual(h2h_table.locator(".fa-lb-h2h-detail-row").count(), 0)
+
+                # 4. Expand rival row via click on toggle button inside tr.fa-lb-h2h-row
+                first_toggle = h2h_table.locator(
+                    'tr.fa-lb-h2h-row button[data-lb-h2h-toggle="FalseNine"]'
+                )
+                first_toggle.click()
+                detail_row = h2h_table.locator("tr.fa-lb-h2h-detail-row")
+                detail_row.wait_for(state="visible", timeout=5000)
+                self.assertEqual(first_toggle.get_attribute("aria-expanded"), "true")
+                self.assertEqual(detail_row.locator(".fa-lb-h2h-game-item").count(), 2)
+                self.assertIn(case["you_vs_fragment"], detail_row.inner_text())
+
+                # 5. Collapse via keyboard Space, then expand second rival via keyboard Enter
+                first_toggle.focus()
+                page.keyboard.press("Space")
+                self.assertEqual(h2h_table.locator("tr.fa-lb-h2h-detail-row").count(), 0)
+                self.assertEqual(first_toggle.get_attribute("aria-expanded"), "false")
+
+                second_toggle = h2h_table.locator(
+                    'tr.fa-lb-h2h-row button[data-lb-h2h-toggle="Libero08"]'
+                )
+                second_toggle.focus()
+                page.keyboard.press("Enter")
+                detail_row.wait_for(state="visible", timeout=5000)
+                self.assertEqual(second_toggle.get_attribute("aria-expanded"), "true")
+                self.assertEqual(detail_row.locator(".fa-lb-h2h-game-item").count(), 1)
+                self.assertIn("100", detail_row.inner_text())
+
+                # 6. Switching from private H2H back to Global resets period to daily & hides #fa-lb-tab-h2h
+                page.locator('#fa-lb-scope-bar [data-lb-scope="global"]').click()
+                page.wait_for_function(
+                    """() => {
+                        const h2h = document.getElementById('fa-lb-tab-h2h');
+                        const daily = document.getElementById('fa-lb-tab-daily');
+                        return Boolean(
+                            h2h && h2h.hidden &&
+                            daily && daily.getAttribute('aria-selected') === 'true'
+                        );
+                    }""",
+                    timeout=5000,
+                )
+                self.assertFalse(h2h_tab.is_visible())
+
+                # 7. Switch back to league H2H, expand FalseNine, and verify rematch navigation URL
+                league_pill.click()
+                h2h_tab.wait_for(state="visible", timeout=5000)
+                h2h_tab.click()
+                h2h_table.wait_for(state="visible", timeout=5000)
+                h2h_table.locator('tr.fa-lb-h2h-row button[data-lb-h2h-toggle="FalseNine"]').click()
+                rematch_btn = h2h_table.locator(".fa-lb-h2h-rematch-btn")
+                rematch_btn.wait_for(state="visible", timeout=5000)
+                self.assertEqual(rematch_btn.inner_text().strip(), case["rematch_label"])
+
+                navigated_urls: list[str] = []
+
+                def _intercept_rematch(route: Route) -> None:
+                    navigated_urls.append(route.request.url)
+                    route.fulfill(
+                        status=200,
+                        content_type="text/html; charset=utf-8",
+                        body="<!doctype html><html><head><title>Rematch</title></head><body>ok</body></html>",
+                    )
+
+                page.route("**/games/*.html?mode=open-challenge", _intercept_rematch)
+                rematch_btn.click()
+                page.wait_for_url(f"**{case['expected_rematch_path']}", timeout=5000)
+                self.assertTrue(navigated_urls, "Expected rematch navigation request")
+                parsed = urlparse(navigated_urls[-1])
+                self.assertEqual(
+                    f"{parsed.path}?{parsed.query}",
+                    case["expected_rematch_path"],
+                )
+                self.assert_no_page_errors(guard, context=f"private_league_h2h_{case['lang']}")
+
+    def test_private_league_h2h_empty_states_and_modal_search_en_and_es(self) -> None:
+        """Verify lb_h2h_empty, lb_h2h_no_me, and modal #fa-lb-modal-tab-h2h search filtering in EN & ES."""
+        cases = [
+            {
+                "lang": "en",
+                "route": "/",
+                "empty_with_me": "Play the same daily puzzles as your league friends this week to build your Head-to-Head rivalry record.",
+                "empty_no_me": "Save a nickname and complete a puzzle to track Head-to-Head records against your league.",
+                "no_search_results": "No players match your search.",
+            },
+            {
+                "lang": "es",
+                "route": "/es/",
+                "empty_with_me": "Juega los mismos retos diarios que tus amigos de liga esta semana para ver tu cara a cara.",
+                "empty_no_me": "Guarda tu apodo y completa un reto para seguir tu historial cara a cara.",
+                "no_search_results": "Ningún jugador coincide con tu búsqueda.",
+            },
+        ]
+
+        for case in cases:
+            with self.subTest(lang=case["lang"]):
+                backend = _MockLeaderboardBackend()
+                backend.add_league(
+                    "EMPTY1",
+                    "Quiet XI",
+                    member_count=2,
+                    me_weekly={
+                        "rank": 1,
+                        "nickname": "GoalPoacher",
+                        "gamesCompleted": 4,
+                        "totalPoints": 340,
+                    },
+                    head_to_head=[],
+                )
+                backend.add_league(
+                    "NOME02",
+                    "Guest XI",
+                    member_count=2,
+                    me_weekly=None,
+                    head_to_head=[],
+                )
+                backend.add_league(
+                    "SRCH03",
+                    "Rivalry XI",
+                    member_count=4,
+                    me_weekly={
+                        "rank": 1,
+                        "nickname": "GoalPoacher",
+                        "gamesCompleted": 10,
+                        "totalPoints": 920,
+                    },
+                    head_to_head=[
+                        {
+                            "nickname": "FalseNine",
+                            "wins": 2,
+                            "draws": 0,
+                            "losses": 1,
+                            "sharedGames": 3,
+                            "netPoints": 35,
+                            "games": [
+                                {
+                                    "gameId": "top_transfers",
+                                    "utcDate": "2026-12-31",
+                                    "myPoints": 90,
+                                    "rivalPoints": 75,
+                                    "outcome": "win",
+                                }
+                            ],
+                        },
+                        {
+                            "nickname": "WingBackPro",
+                            "wins": 1,
+                            "draws": 1,
+                            "losses": 2,
+                            "sharedGames": 4,
+                            "netPoints": -15,
+                            "games": [
+                                {
+                                    "gameId": "played_with",
+                                    "utcDate": "2026-12-31",
+                                    "myPoints": 65,
+                                    "rivalPoints": 80,
+                                    "outcome": "loss",
+                                }
+                            ],
+                        },
+                    ],
+                )
+                init_script = """
+                localStorage.setItem(
+                  'fa_private_leagues_v1',
+                  JSON.stringify([
+                    { code: 'EMPTY1', name: 'Quiet XI', joinedAt: Date.now() },
+                    { code: 'NOME02', name: 'Guest XI', joinedAt: Date.now() },
+                    { code: 'SRCH03', name: 'Rivalry XI', joinedAt: Date.now() }
+                  ])
+                );
+                """
+                page, guard = self._open_page_with_backend(backend, extra_init_script=init_script)
+                page.goto(self.url_for(case["route"]), wait_until="domcontentloaded")
+                section = page.locator("#fa-daily-leaderboard-section")
+                section.wait_for(state="visible", timeout=10000)
+                section.scroll_into_view_if_needed()
+                page.locator("#fa-lb-preview-table-wrap").wait_for(state="visible", timeout=10000)
+
+                # 1. Empty H2H with `me` -> lb_h2h_empty copy
+                page.locator('#fa-lb-scope-bar [data-lb-scope="EMPTY1"]').click()
+                page.locator("#fa-lb-tab-h2h").wait_for(state="visible", timeout=5000)
+                page.locator("#fa-lb-tab-h2h").click()
+                page.wait_for_function(
+                    """(expected) => {
+                        const el = document.querySelector('#fa-lb-preview-status .fa-lb-status-text');
+                        return Boolean(el && el.textContent.trim() === expected);
+                    }""",
+                    arg=case["empty_with_me"],
+                    timeout=5000,
+                )
+
+                # 2. Empty H2H without `me` -> lb_h2h_no_me copy
+                page.locator('#fa-lb-scope-bar [data-lb-scope="NOME02"]').click()
+                page.wait_for_function(
+                    """(expected) => {
+                        const el = document.querySelector('#fa-lb-preview-status .fa-lb-status-text');
+                        return Boolean(el && el.textContent.trim() === expected);
+                    }""",
+                    arg=case["empty_no_me"],
+                    timeout=5000,
+                )
+
+                # 3. Modal #fa-lb-modal-tab-h2h search filtering
+                page.locator('#fa-lb-scope-bar [data-lb-scope="SRCH03"]').click()
+                page.locator("#fa-lb-preview-table-wrap .fa-lb-h2h-table").wait_for(
+                    state="visible", timeout=5000
+                )
+                page.locator('#fa-lb-personal-bar [data-lb-action="open-modal"]').click()
+                modal = page.locator("#fa-daily-leaderboard-modal")
+                modal.wait_for(state="visible", timeout=5000)
+
+                modal_h2h_tab = page.locator("#fa-lb-modal-tab-h2h")
+                modal_h2h_tab.wait_for(state="visible", timeout=5000)
+                modal_h2h_tab.click()
+                modal_rows = page.locator(
+                    "#fa-lb-modal-body .fa-lb-h2h-table tbody tr.fa-lb-h2h-row"
+                )
+                modal_rows.first.wait_for(state="visible", timeout=5000)
+                self.assertEqual(modal_rows.count(), 2)
+
+                search_input = page.locator("#fa-lb-search-input")
+                search_input.fill("wingback")
+                page.wait_for_function(
+                    """() => document.querySelectorAll('#fa-lb-modal-body .fa-lb-h2h-table tbody tr.fa-lb-h2h-row').length === 1""",
+                    timeout=5000,
+                )
+                self.assertIn("WingBackPro", modal_rows.first.inner_text())
+
+                # Non-matching query shows localized no-results message
+                search_input.fill("NoSuchRival999")
+                empty_search = page.locator(
+                    "#fa-lb-modal-body .fa-lb-modal-empty .fa-lb-status-text"
+                )
+                empty_search.wait_for(state="visible", timeout=5000)
+                self.assertEqual(empty_search.inner_text().strip(), case["no_search_results"])
+
+                # Clearing search restores all rivals
+                search_input.fill("")
+                page.wait_for_function(
+                    """() => document.querySelectorAll('#fa-lb-modal-body .fa-lb-h2h-table tbody tr.fa-lb-h2h-row').length === 2""",
+                    timeout=5000,
+                )
+
+                self.assert_no_page_errors(
+                    guard, context=f"private_league_h2h_empty_and_search_{case['lang']}"
+                )
 
 
 if __name__ == "__main__":
