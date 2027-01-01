@@ -1,4 +1,4 @@
-/* global window, document, location, navigator, URLSearchParams, setTimeout */
+/* global window, document, location, navigator, URLSearchParams, setTimeout, clearTimeout */
 /* Custom Puzzle Studio — Stateless URL-Encoded Puzzle Builder
  * Supports: club_connect, played_with, transfer_destination
  * Bound to FootyCatalog & FootyDropdown for verified players and clubs.
@@ -94,6 +94,10 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
         errTooLong:
           'El enlace supera los 1.200 caracteres. Acorta la nota o los detalles opcionales.',
         waInvitePrefix: '🧩 ¡He creado un reto personalizado en Playmaker! ¿Puedes resolverlo?',
+        boardCleared: 'Tablero limpiado.',
+        exampleLoaded: 'Ejemplo cargado.',
+        undo: 'Deshacer',
+        dismiss: 'Cerrar',
       }
     : {
         modes: {
@@ -173,6 +177,10 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
         errTooLong: 'Encoded link exceeds 1,200 characters. Shorten optional details or note.',
         waInvitePrefix:
           '🧩 I built a custom football trivia puzzle on Playmaker! Can you solve it?',
+        boardCleared: 'Board cleared.',
+        exampleLoaded: 'Example loaded.',
+        undo: 'Undo',
+        dismiss: 'Dismiss',
       };
 
   const EXAMPLES = {
@@ -1144,10 +1152,120 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
     }
   }
 
+  const UNDO_TOAST_TIMEOUT_MS = 8000;
+  let pendingUndoSnapshot = null;
+  let pendingUndoTimer = null;
+
+  function cloneBoardState(board) {
+    return JSON.parse(JSON.stringify(board));
+  }
+
+  function hasActiveDraft(mode) {
+    if (String(state.note || '').trim()) return true;
+    const b = state.boards[mode];
+    if (!b) return false;
+    if (mode === 'club_connect') {
+      if (String(b.club?.name || '').trim()) return true;
+      return (b.players || []).some(
+        (p) =>
+          String(p.name || '').trim() ||
+          String(p.fromClub || '').trim() ||
+          String(p.year || '').trim()
+      );
+    }
+    if (mode === 'played_with') {
+      if (String(b.mysteryPlayer?.name || '').trim()) return true;
+      return (b.teammates || []).some(
+        (p) => String(p.name || '').trim() || String(p.club || '').trim()
+      );
+    }
+    if (String(b.player?.name || '').trim()) return true;
+    if ((b.clubs || []).length !== 4) return true;
+    return (b.clubs || []).some((c) => String(c.name || '').trim() || String(c.year || '').trim());
+  }
+
+  function dismissUndoToast(opts) {
+    if (pendingUndoTimer !== null) {
+      clearTimeout(pendingUndoTimer);
+      pendingUndoTimer = null;
+    }
+    const prevSnapshot = pendingUndoSnapshot;
+    pendingUndoSnapshot = null;
+    const toast = document.getElementById('cps-undo-toast');
+    const focusWasInside =
+      toast && document.activeElement && toast.contains(document.activeElement);
+    if (toast) toast.remove();
+    if (opts?.restoreFocus && focusWasInside && prevSnapshot?.sourceFocusTarget) {
+      const nextFocusEl = root.querySelector(prevSnapshot.sourceFocusTarget);
+      if (nextFocusEl && typeof nextFocusEl.focus === 'function') {
+        nextFocusEl.focus();
+      }
+    }
+  }
+
+  function getOrCreateUndoToastHost() {
+    let host = document.getElementById('cps-undo-toast-host');
+    if (!host) {
+      host = document.createElement('div');
+      host.id = 'cps-undo-toast-host';
+      host.className = 'cps-undo-toast-host';
+      document.body.appendChild(host);
+    }
+    return host;
+  }
+
+  function showUndoToast(message, snapshot) {
+    dismissUndoToast();
+    pendingUndoSnapshot = snapshot;
+    const host = getOrCreateUndoToastHost();
+    const toast = document.createElement('div');
+    toast.id = 'cps-undo-toast';
+    toast.className = 'cps-undo-toast';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+    toast.innerHTML = `
+      <span class="cps-undo-toast-msg">${esc(message)}</span>
+      <div class="cps-undo-toast-actions">
+        <button type="button" id="cps-undo-btn" class="cps-undo-btn">${esc(T.undo)}</button>
+        <button type="button" id="cps-undo-dismiss-btn" class="cps-undo-dismiss-btn" aria-label="${esc(T.dismiss)}">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+    `;
+    host.appendChild(toast);
+
+    toast.querySelector('#cps-undo-btn')?.addEventListener('click', () => {
+      const snap = pendingUndoSnapshot;
+      dismissUndoToast();
+      if (!snap) return;
+      state.mode = snap.mode;
+      state.boards[snap.mode] = cloneBoardState(snap.board);
+      state.note = snap.note;
+      renderStudio(snap.sourceFocusTarget);
+    });
+
+    toast.querySelector('#cps-undo-dismiss-btn')?.addEventListener('click', () => {
+      dismissUndoToast({ restoreFocus: true });
+    });
+
+    pendingUndoTimer = setTimeout(() => {
+      dismissUndoToast();
+    }, UNDO_TOAST_TIMEOUT_MS);
+  }
+
   function loadExampleForCurrentMode(focusTarget) {
     const mode = state.mode;
     const ex = EXAMPLES[mode];
     if (!ex) return;
+    const resolvedFocusTarget = typeof focusTarget === 'string' ? focusTarget : undefined;
+    const snapshot = hasActiveDraft(mode)
+      ? {
+          mode,
+          board: cloneBoardState(state.boards[mode]),
+          note: state.note,
+          sourceFocusTarget: resolvedFocusTarget || '#cps-example-btn',
+        }
+      : null;
     if (mode === 'club_connect') {
       state.boards.club_connect = {
         club: { name: ex.club, verified: true },
@@ -1178,7 +1296,10 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
       };
     }
     state.note = ex.note || '';
-    renderStudio(typeof focusTarget === 'string' ? focusTarget : undefined);
+    renderStudio(resolvedFocusTarget);
+    if (snapshot) {
+      showUndoToast(T.exampleLoaded, snapshot);
+    }
   }
 
   function renderStudio(focusTarget) {
@@ -1194,7 +1315,7 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
             </div>
             <div class="cps-head-actions">
               <button type="button" id="cps-example-btn" class="cps-chip-btn">✨ ${esc(T.loadExample)}</button>
-              <button type="button" id="cps-reset-btn" class="cps-chip-btn">${esc(T.reset)}</button>
+              <button type="button" id="cps-reset-btn" class="cps-chip-btn cps-chip-btn-danger">${esc(T.reset)}</button>
             </div>
           </div>
           ${renderBoardFormHtml()}
@@ -1273,9 +1394,21 @@ import { encodeCustomPuzzlePayload } from './footy-ui/js/custom-puzzle-codec.js'
       loadExampleForCurrentMode('#cps-example-btn');
     });
     document.getElementById('cps-reset-btn')?.addEventListener('click', () => {
-      state.boards[state.mode] = emptyStateForMode(state.mode);
+      const mode = state.mode;
+      const snapshot = hasActiveDraft(mode)
+        ? {
+            mode,
+            board: cloneBoardState(state.boards[mode]),
+            note: state.note,
+            sourceFocusTarget: '#cps-reset-btn',
+          }
+        : null;
+      state.boards[mode] = emptyStateForMode(mode);
       state.note = '';
       renderStudio('#cps-reset-btn');
+      if (snapshot) {
+        showUndoToast(T.boardCleared, snapshot);
+      }
     });
 
     // Preview toggle

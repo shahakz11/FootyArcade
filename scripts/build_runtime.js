@@ -2369,7 +2369,6 @@ const GAMEPLAY_ONLY_KEYS = new Set([
   'badge_solved',
   'feedback_modal_title_puzzle',
   'more_daily_challenges',
-  'puzzle_pill',
 ]);
 
 const EAGER_GAMEPLAY_KEYS = new Set([
