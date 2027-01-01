@@ -603,8 +603,7 @@
     "Position": "Attack",
     "MarketValue": 120000000,
     "autocomplete_weight": 120000000,
-    "peak_market_value": null,
-    "Disambiguator": "Barcelona"
+    "peak_market_value": null
   },
   {
     "player_id": 7942,
@@ -2348,7 +2347,8 @@
     "Position": "Defender",
     "MarketValue": 80000000,
     "autocomplete_weight": 80000000,
-    "peak_market_value": 25000000
+    "peak_market_value": 25000000,
+    "Disambiguator": "Real Madrid"
   },
   {
     "player_id": 14942,
@@ -5160,8 +5160,7 @@
     "Position": "Midfield",
     "MarketValue": 80000000,
     "autocomplete_weight": 80000000,
-    "peak_market_value": null,
-    "Disambiguator": "Besiktas"
+    "peak_market_value": null
   },
   {
     "player_id": 9828,
@@ -5498,8 +5497,7 @@
     "Position": "Defender",
     "MarketValue": 80000000,
     "autocomplete_weight": 80000000,
-    "peak_market_value": null,
-    "Disambiguator": "AC Milan"
+    "peak_market_value": null
   },
   {
     "player_id": 26399,
@@ -7003,7 +7001,7 @@
     "player_id": 1075147,
     "Name": "Lennart Karl",
     "Nationality": "Germany",
-    "Position": "Midfield",
+    "Position": "Attack",
     "MarketValue": 60000000,
     "autocomplete_weight": 60000000,
     "peak_market_value": null
@@ -20914,7 +20912,8 @@
     "Position": "Attack",
     "MarketValue": 17000000,
     "autocomplete_weight": 17000000,
-    "peak_market_value": 17000000
+    "peak_market_value": 17000000,
+    "Disambiguator": "Benfica"
   },
   {
     "player_id": 244192,
@@ -21895,11 +21894,12 @@
   {
     "player_id": 1089144,
     "Name": "Gabriel Carvalho",
-    "Nationality": "Portugal",
+    "Nationality": "Brazil",
     "Position": "Attack",
     "MarketValue": 15600000,
     "autocomplete_weight": 15600000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Internacional"
   },
   {
     "player_id": 646658,
@@ -22565,7 +22565,8 @@
     "Position": "Defender",
     "MarketValue": 15000000,
     "autocomplete_weight": 15000000,
-    "peak_market_value": 15000000
+    "peak_market_value": 15000000,
+    "Disambiguator": "Napoli"
   },
   {
     "player_id": 617081,
@@ -25202,11 +25203,12 @@
   {
     "player_id": 707153,
     "Name": "Matías Fernández",
-    "Nationality": "Chile",
+    "Nationality": "Argentina",
     "Position": "Midfield",
     "MarketValue": 14000000,
     "autocomplete_weight": 14000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Ind. Rivadavia"
   },
   {
     "player_id": 43722,
@@ -25891,8 +25893,7 @@
     "Position": "Attack",
     "MarketValue": 13000000,
     "autocomplete_weight": 13000000,
-    "peak_market_value": 13000000,
-    "Disambiguator": "Arsenal"
+    "peak_market_value": 13000000
   },
   {
     "player_id": 290587,
@@ -26677,11 +26678,12 @@
   {
     "player_id": 812625,
     "Name": "Agustín Álvarez",
-    "Nationality": "Argentina",
-    "Position": "Defender",
+    "Nationality": "Uruguay",
+    "Position": "Attack",
     "MarketValue": 12000000,
     "autocomplete_weight": 12000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Sassuolo"
   },
   {
     "player_id": 661154,
@@ -27449,7 +27451,8 @@
     "Position": "Attack",
     "MarketValue": 12000000,
     "autocomplete_weight": 12000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Atl. Madrileño"
   },
   {
     "player_id": 703321,
@@ -29084,7 +29087,7 @@
     "player_id": 933018,
     "Name": "Tom Watson",
     "Nationality": "England",
-    "Position": "Goalkeeper",
+    "Position": "Attack",
     "MarketValue": 12000000,
     "autocomplete_weight": 12000000,
     "peak_market_value": null
@@ -30198,11 +30201,12 @@
   {
     "player_id": 599909,
     "Name": "Antonio López",
-    "Nationality": "Spain",
-    "Position": "Defender",
+    "Nationality": "Guatemala",
+    "Position": "Midfield",
     "MarketValue": 10500000,
     "autocomplete_weight": 10500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Amèrica"
   },
   {
     "player_id": 3195,
@@ -31328,11 +31332,12 @@
   {
     "player_id": 218138,
     "Name": "Eduardo",
-    "Nationality": "Portugal",
-    "Position": "Goalkeeper",
+    "Nationality": "Brazil",
+    "Position": "Defender",
     "MarketValue": 10000000,
     "autocomplete_weight": 10000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Kashiwa Reysol"
   },
   {
     "player_id": 439626,
@@ -31701,7 +31706,7 @@
   {
     "player_id": 1089410,
     "Name": "Guilherme Siqueira",
-    "Nationality": "Brazil",
+    "Nationality": "England",
     "Position": "Defender",
     "MarketValue": 10000000,
     "autocomplete_weight": 10000000,
@@ -33508,8 +33513,7 @@
     "Position": "Attack",
     "MarketValue": 10000000,
     "autocomplete_weight": 10000000,
-    "peak_market_value": 10000000,
-    "Disambiguator": "Braga"
+    "peak_market_value": 10000000
   },
   {
     "player_id": 620217,
@@ -34111,7 +34115,7 @@
     "player_id": 874012,
     "Name": "Tom Watson",
     "Nationality": "England",
-    "Position": "Attack",
+    "Position": "Goalkeeper",
     "MarketValue": 10000000,
     "autocomplete_weight": 10000000,
     "peak_market_value": null
@@ -35695,7 +35699,7 @@
   {
     "player_id": 72772,
     "Name": "Josué",
-    "Nationality": "Brazil",
+    "Nationality": "Portugal",
     "Position": "Midfield",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
@@ -36282,8 +36286,8 @@
   {
     "player_id": 114144,
     "Name": "Roberto",
-    "Nationality": "Spain",
-    "Position": "Goalkeeper",
+    "Nationality": "Brazil",
+    "Position": "Defender",
     "MarketValue": 9000000,
     "autocomplete_weight": 9000000,
     "peak_market_value": null
@@ -36773,7 +36777,8 @@
     "Position": "Attack",
     "MarketValue": 8500000,
     "autocomplete_weight": 8500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Godoy Cruz"
   },
   {
     "player_id": 62514,
@@ -36805,8 +36810,8 @@
   {
     "player_id": 131666,
     "Name": "André Santos",
-    "Nationality": "Brazil",
-    "Position": "Defender",
+    "Nationality": "Portugal",
+    "Position": "Midfield",
     "MarketValue": 8500000,
     "autocomplete_weight": 8500000,
     "peak_market_value": null
@@ -38113,8 +38118,8 @@
   {
     "player_id": 490496,
     "Name": "Diego Luna",
-    "Nationality": "United States",
-    "Position": "Midfield",
+    "Nationality": "Venezuela",
+    "Position": "Defender",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
     "peak_market_value": null
@@ -38402,7 +38407,7 @@
     "player_id": 22415,
     "Name": "Fábio",
     "Nationality": "Brazil",
-    "Position": "Defender",
+    "Position": "Goalkeeper",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
     "peak_market_value": null
@@ -38518,11 +38523,12 @@
   {
     "player_id": 657385,
     "Name": "Guilherme",
-    "Nationality": "Russia",
-    "Position": "Goalkeeper",
+    "Nationality": "Portugal",
+    "Position": "Defender",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Braga"
   },
   {
     "player_id": 29559,
@@ -39770,7 +39776,7 @@
   {
     "player_id": 1305470,
     "Name": "Mohamed Touré",
-    "Nationality": "Australia",
+    "Nationality": "Guinea",
     "Position": "Attack",
     "MarketValue": 8000000,
     "autocomplete_weight": 8000000,
@@ -40903,7 +40909,8 @@
     "Position": "Defender",
     "MarketValue": 7500000,
     "autocomplete_weight": 7500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Atlético-MG"
   },
   {
     "player_id": 991134,
@@ -41547,11 +41554,12 @@
   {
     "player_id": 378174,
     "Name": "Jardel",
-    "Nationality": "Brazil",
-    "Position": "Defender",
+    "Nationality": "Guinea-Bissau",
+    "Position": "Attack",
     "MarketValue": 7500000,
     "autocomplete_weight": 7500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Vizela"
   },
   {
     "player_id": 8885,
@@ -42339,7 +42347,7 @@
   {
     "player_id": 93935,
     "Name": "Sergio Escudero",
-    "Nationality": "Argentina",
+    "Nationality": "Spain",
     "Position": "Defender",
     "MarketValue": 7500000,
     "autocomplete_weight": 7500000,
@@ -45058,7 +45066,7 @@
   {
     "player_id": 661269,
     "Name": "Matías Galarza",
-    "Nationality": "Argentina",
+    "Nationality": "Paraguay",
     "Position": "Midfield",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
@@ -45256,8 +45264,8 @@
   {
     "player_id": 549597,
     "Name": "Nicolás Fernández",
-    "Nationality": "Argentina",
-    "Position": "Attack",
+    "Nationality": "Chile",
+    "Position": "Defender",
     "MarketValue": 7000000,
     "autocomplete_weight": 7000000,
     "peak_market_value": null
@@ -46638,7 +46646,8 @@
     "Position": "Defender",
     "MarketValue": 6500000,
     "autocomplete_weight": 6500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Volou Neos Podosferikos Syllogos"
   },
   {
     "player_id": 9659,
@@ -46787,11 +46796,12 @@
   {
     "player_id": 657387,
     "Name": "Fabiano",
-    "Nationality": "Cyprus",
-    "Position": "Goalkeeper",
+    "Nationality": "Brazil",
+    "Position": "Defender",
     "MarketValue": 6500000,
     "autocomplete_weight": 6500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Kasimpasa"
   },
   {
     "player_id": 22811,
@@ -47183,8 +47193,8 @@
   {
     "player_id": 1087262,
     "Name": "Miguel Rodríguez",
-    "Nationality": "Spain",
-    "Position": "Attack",
+    "Nationality": "Mexico",
+    "Position": "Midfield",
     "MarketValue": 6500000,
     "autocomplete_weight": 6500000,
     "peak_market_value": null
@@ -48317,11 +48327,12 @@
   {
     "player_id": 803608,
     "Name": "Carlos Sánchez",
-    "Nationality": "Colombia",
-    "Position": "Midfield",
+    "Nationality": "Mexico",
+    "Position": "Defender",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Pachuca"
   },
   {
     "player_id": 162812,
@@ -49344,11 +49355,12 @@
   {
     "player_id": 1135708,
     "Name": "Gustavo Cabral",
-    "Nationality": "Argentina",
-    "Position": "Defender",
+    "Nationality": "Brazil",
+    "Position": "Midfield",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "CSA"
   },
   {
     "player_id": 1368,
@@ -51181,11 +51193,12 @@
   {
     "player_id": 292365,
     "Name": "Paulo Henrique",
-    "Nationality": "Brazil",
+    "Nationality": "Portugal",
     "Position": "Defender",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Santa Clara"
   },
   {
     "player_id": 818252,
@@ -51722,8 +51735,8 @@
   {
     "player_id": 439437,
     "Name": "Santiago Rodríguez",
-    "Nationality": "Uruguay",
-    "Position": "Midfield",
+    "Nationality": "Argentina",
+    "Position": "Attack",
     "MarketValue": 6000000,
     "autocomplete_weight": 6000000,
     "peak_market_value": null
@@ -55670,11 +55683,12 @@
   {
     "player_id": 401576,
     "Name": "David Martínez",
-    "Nationality": "Venezuela",
-    "Position": "Attack",
+    "Nationality": "Paraguay",
+    "Position": "Defender",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Inter Miami"
   },
   {
     "player_id": "custom:player:david-n-gog-france-attack",
@@ -55877,8 +55891,8 @@
   {
     "player_id": 369258,
     "Name": "Dudu",
-    "Nationality": "Brazil",
-    "Position": "Midfield",
+    "Nationality": "Germany",
+    "Position": "Goalkeeper",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
     "peak_market_value": null
@@ -56075,11 +56089,12 @@
   {
     "player_id": 642589,
     "Name": "Fabri",
-    "Nationality": "Spain",
-    "Position": "Goalkeeper",
+    "Nationality": "Brazil",
+    "Position": "Attack",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "EC Vitória"
   },
   {
     "player_id": 435001,
@@ -57398,8 +57413,8 @@
   {
     "player_id": 854360,
     "Name": "Jorge Rodríguez",
-    "Nationality": "Argentina",
-    "Position": "Midfield",
+    "Nationality": "Mexico",
+    "Position": "Defender",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
     "peak_market_value": null
@@ -60378,11 +60393,12 @@
   {
     "player_id": 340179,
     "Name": "Sergio Díaz",
-    "Nationality": "Spain",
-    "Position": "Defender",
+    "Nationality": "Paraguay",
+    "Position": "Attack",
     "MarketValue": 5000000,
     "autocomplete_weight": 5000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Corinthians"
   },
   {
     "player_id": 145769,
@@ -61413,6 +61429,15 @@
   {
     "player_id": 1095551,
     "Name": "Beto",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 4800000,
+    "autocomplete_weight": 4800000,
+    "peak_market_value": null
+  },
+  {
+    "player_id": "custom:player:beto-portugal-goalkeeper",
+    "Name": "Beto",
     "Nationality": "Portugal",
     "Position": "Goalkeeper",
     "MarketValue": 4800000,
@@ -61755,11 +61780,12 @@
   {
     "player_id": 503343,
     "Name": "Alan Franco",
-    "Nationality": "Ecuador",
-    "Position": "Midfield",
+    "Nationality": "Argentina",
+    "Position": "Defender",
     "MarketValue": 4500000,
     "autocomplete_weight": 4500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "São Paulo"
   },
   {
     "player_id": 53922,
@@ -61908,8 +61934,8 @@
   {
     "player_id": 54275,
     "Name": "André Santos",
-    "Nationality": "Portugal",
-    "Position": "Midfield",
+    "Nationality": "Brazil",
+    "Position": "Defender",
     "MarketValue": 4500000,
     "autocomplete_weight": 4500000,
     "peak_market_value": null
@@ -62853,8 +62879,8 @@
   {
     "player_id": 55369,
     "Name": "Guilherme",
-    "Nationality": "Qatar",
-    "Position": "Midfield",
+    "Nationality": "Russia",
+    "Position": "Goalkeeper",
     "MarketValue": 4500000,
     "autocomplete_weight": 4500000,
     "peak_market_value": null
@@ -64446,11 +64472,12 @@
   {
     "player_id": 538253,
     "Name": "Simão",
-    "Nationality": "Mozambique",
-    "Position": "Defender",
+    "Nationality": "Brazil",
+    "Position": "Goalkeeper",
     "MarketValue": 4500000,
     "autocomplete_weight": 4500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Avs Futebol"
   },
   {
     "player_id": 102043,
@@ -64896,11 +64923,12 @@
   {
     "player_id": 465817,
     "Name": "Alan Rodríguez",
-    "Nationality": "Mexico",
+    "Nationality": "Uruguay",
     "Position": "Midfield",
     "MarketValue": 4300000,
     "autocomplete_weight": 4300000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Internacional"
   },
   {
     "player_id": 28845,
@@ -65360,7 +65388,8 @@
     "Position": "Midfield",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Desportivo Aves"
   },
   {
     "player_id": 38145,
@@ -68385,7 +68414,8 @@
     "Position": "Attack",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Braga"
   },
   {
     "player_id": 1285174,
@@ -69137,11 +69167,12 @@
   {
     "player_id": 1074917,
     "Name": "Jonathan Silva",
-    "Nationality": "Argentina",
-    "Position": "Defender",
+    "Nationality": "Brazil",
+    "Position": "Midfield",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Torino"
   },
   {
     "player_id": 69660,
@@ -69267,7 +69298,8 @@
     "Position": "Defender",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "EC Vitória"
   },
   {
     "player_id": 1089955,
@@ -69942,7 +69974,8 @@
     "Position": "Attack",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Cukaricki"
   },
   {
     "player_id": 401598,
@@ -70158,16 +70191,18 @@
     "Position": "Attack",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Flamengo"
   },
   {
     "player_id": 489153,
     "Name": "Mario González",
-    "Nationality": "Spain",
-    "Position": "Attack",
+    "Nationality": "El Salvador",
+    "Position": "Goalkeeper",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Los Andes"
   },
   {
     "player_id": 210363,
@@ -71000,11 +71035,12 @@
   {
     "player_id": 960444,
     "Name": "Oliver Sorg",
-    "Nationality": "Germany",
+    "Nationality": "Austria",
     "Position": "Defender",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Augsburg"
   },
   {
     "player_id": 5676,
@@ -71396,12 +71432,11 @@
   {
     "player_id": 258018,
     "Name": "Pêpê",
-    "Nationality": "Brazil",
+    "Nationality": "Portugal",
     "Position": "Midfield",
     "MarketValue": 4000000,
     "autocomplete_weight": 4000000,
-    "peak_market_value": null,
-    "Disambiguator": "Olympiacos"
+    "peak_market_value": null
   },
   {
     "player_id": 290552,
@@ -73909,11 +73944,12 @@
   {
     "player_id": 1391239,
     "Name": "Mohamed Fofana",
-    "Nationality": "Mali",
+    "Nationality": "Ivory Coast",
     "Position": "Defender",
     "MarketValue": 3600000,
     "autocomplete_weight": 3600000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "KV Kortrijk"
   },
   {
     "player_id": 247672,
@@ -75016,8 +75052,8 @@
   {
     "player_id": 476355,
     "Name": "Cícero",
-    "Nationality": "Guinea-Bissau",
-    "Position": "Attack",
+    "Nationality": "Brazil",
+    "Position": "Midfield",
     "MarketValue": 3500000,
     "autocomplete_weight": 3500000,
     "peak_market_value": null,
@@ -75660,7 +75696,8 @@
     "Position": "Defender",
     "MarketValue": 3500000,
     "autocomplete_weight": 3500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Karpaty Lviv"
   },
   {
     "player_id": 5576,
@@ -75872,11 +75909,12 @@
   {
     "player_id": 227967,
     "Name": "Francisco Rodríguez",
-    "Nationality": "Mexico",
-    "Position": "Defender",
+    "Nationality": "Switzerland",
+    "Position": "Midfield",
     "MarketValue": 3500000,
     "autocomplete_weight": 3500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Wolfsburg"
   },
   {
     "player_id": 627196,
@@ -75927,7 +75965,7 @@
     "player_id": 61891,
     "Name": "Fábio",
     "Nationality": "Brazil",
-    "Position": "Goalkeeper",
+    "Position": "Defender",
     "MarketValue": 3500000,
     "autocomplete_weight": 3500000,
     "peak_market_value": null
@@ -76106,8 +76144,8 @@
   {
     "player_id": 115382,
     "Name": "Guilherme",
-    "Nationality": "Brazil",
-    "Position": "Attack",
+    "Nationality": "Qatar",
+    "Position": "Midfield",
     "MarketValue": 3500000,
     "autocomplete_weight": 3500000,
     "peak_market_value": null
@@ -77699,8 +77737,8 @@
   {
     "player_id": 563734,
     "Name": "Mamadou Fofana",
-    "Nationality": "Mali",
-    "Position": "Defender",
+    "Nationality": "Mauritania",
+    "Position": "Midfield",
     "MarketValue": 3500000,
     "autocomplete_weight": 3500000,
     "peak_market_value": null
@@ -77852,8 +77890,8 @@
   {
     "player_id": 630924,
     "Name": "Mateo García",
-    "Nationality": "Argentina",
-    "Position": "Attack",
+    "Nationality": "Colombia",
+    "Position": "Midfield",
     "MarketValue": 3500000,
     "autocomplete_weight": 3500000,
     "peak_market_value": null
@@ -77996,7 +78034,7 @@
   {
     "player_id": 909737,
     "Name": "Matías Galarza",
-    "Nationality": "Paraguay",
+    "Nationality": "Argentina",
     "Position": "Midfield",
     "MarketValue": 3500000,
     "autocomplete_weight": 3500000,
@@ -78761,11 +78799,12 @@
   {
     "player_id": 568835,
     "Name": "Pablo Martínez",
-    "Nationality": "France",
-    "Position": "Defender",
+    "Nationality": "Spain",
+    "Position": "Midfield",
     "MarketValue": 3500000,
     "autocomplete_weight": 3500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Levante"
   },
   {
     "player_id": 17872,
@@ -79364,8 +79403,8 @@
   {
     "player_id": 126624,
     "Name": "Sam Gallagher",
-    "Nationality": "England",
-    "Position": "Attack",
+    "Nationality": "Australia",
+    "Position": "Defender",
     "MarketValue": 3500000,
     "autocomplete_weight": 3500000,
     "peak_market_value": null
@@ -79373,8 +79412,8 @@
   {
     "player_id": 227183,
     "Name": "Sam Gallagher",
-    "Nationality": "Australia",
-    "Position": "Defender",
+    "Nationality": "England",
+    "Position": "Attack",
     "MarketValue": 3500000,
     "autocomplete_weight": 3500000,
     "peak_market_value": null
@@ -81992,11 +82031,12 @@
   {
     "player_id": 114341,
     "Name": "Anselmo",
-    "Nationality": "Portugal",
-    "Position": "Attack",
+    "Nationality": "Brazil",
+    "Position": "Midfield",
     "MarketValue": 3000000,
     "autocomplete_weight": 3000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Al-Nassr"
   },
   {
     "player_id": 44247,
@@ -82626,7 +82666,8 @@
     "Position": "Midfield",
     "MarketValue": 3000000,
     "autocomplete_weight": 3000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Atlético-MG"
   },
   {
     "player_id": 644676,
@@ -82824,7 +82865,8 @@
     "Position": "Defender",
     "MarketValue": 3000000,
     "autocomplete_weight": 3000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Aston Villa"
   },
   {
     "player_id": 392810,
@@ -85853,7 +85895,7 @@
   {
     "player_id": 165012,
     "Name": "José Rodríguez",
-    "Nationality": "Mexico",
+    "Nationality": "Spain",
     "Position": "Midfield",
     "MarketValue": 3000000,
     "autocomplete_weight": 3000000,
@@ -85862,7 +85904,7 @@
   {
     "player_id": 549361,
     "Name": "José Rodríguez",
-    "Nationality": "Spain",
+    "Nationality": "Mexico",
     "Position": "Midfield",
     "MarketValue": 3000000,
     "autocomplete_weight": 3000000,
@@ -85961,11 +86003,12 @@
   {
     "player_id": 915016,
     "Name": "Juan Domínguez",
-    "Nationality": "Spain",
-    "Position": "Midfield",
+    "Nationality": "Mexico",
+    "Position": "Attack",
     "MarketValue": 3000000,
     "autocomplete_weight": 3000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Toluca"
   },
   {
     "player_id": 1000686,
@@ -87549,12 +87592,13 @@
     "Position": "Midfield",
     "MarketValue": 3000000,
     "autocomplete_weight": 3000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Real Avilés"
   },
   {
     "player_id": 1175410,
     "Name": "Matías Pérez",
-    "Nationality": "Argentina",
+    "Nationality": "Chile",
     "Position": "Defender",
     "MarketValue": 3000000,
     "autocomplete_weight": 3000000,
@@ -88515,7 +88559,8 @@
     "Position": "Midfield",
     "MarketValue": 3000000,
     "autocomplete_weight": 3000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Angers SCO"
   },
   {
     "player_id": 7633,
@@ -88682,8 +88727,8 @@
   {
     "player_id": 653363,
     "Name": "Pedro Díaz",
-    "Nationality": "Spain",
-    "Position": "Midfield",
+    "Nationality": "Peru",
+    "Position": "Goalkeeper",
     "MarketValue": 3000000,
     "autocomplete_weight": 3000000,
     "peak_market_value": null
@@ -88695,7 +88740,8 @@
     "Position": "Midfield",
     "MarketValue": 3000000,
     "autocomplete_weight": 3000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "São Paulo"
   },
   {
     "player_id": 95172,
@@ -89637,8 +89683,8 @@
   {
     "player_id": 329013,
     "Name": "Serginho",
-    "Nationality": "Cape Verde",
-    "Position": "Attack",
+    "Nationality": "China",
+    "Position": "Midfield",
     "MarketValue": 3000000,
     "autocomplete_weight": 3000000,
     "peak_market_value": null
@@ -89646,11 +89692,12 @@
   {
     "player_id": 456449,
     "Name": "Serginho",
-    "Nationality": "Portugal",
-    "Position": "Midfield",
+    "Nationality": "Brazil",
+    "Position": "Attack",
     "MarketValue": 3000000,
     "autocomplete_weight": 3000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Fatih Karagümrük"
   },
   {
     "player_id": 224672,
@@ -90402,7 +90449,7 @@
   {
     "player_id": 54381,
     "Name": "Tommy Smith",
-    "Nationality": "England",
+    "Nationality": "New Zealand",
     "Position": "Defender",
     "MarketValue": 3000000,
     "autocomplete_weight": 3000000,
@@ -91522,7 +91569,8 @@
     "Position": "Goalkeeper",
     "MarketValue": 2800000,
     "autocomplete_weight": 2800000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Argentinos Jrs."
   },
   {
     "player_id": 362572,
@@ -91671,7 +91719,7 @@
   {
     "player_id": 349150,
     "Name": "Fernando Arce",
-    "Nationality": "Mexico",
+    "Nationality": "United States",
     "Position": "Midfield",
     "MarketValue": 2800000,
     "autocomplete_weight": 2800000,
@@ -91729,7 +91777,8 @@
     "Position": "Goalkeeper",
     "MarketValue": 2800000,
     "autocomplete_weight": 2800000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Palmeiras"
   },
   {
     "player_id": 131109,
@@ -92598,11 +92647,12 @@
   {
     "player_id": 527968,
     "Name": "Pablo Álvarez",
-    "Nationality": "Argentina",
-    "Position": "Defender",
+    "Nationality": "Spain",
+    "Position": "Midfield",
     "MarketValue": 2750000,
     "autocomplete_weight": 2750000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "HNK Rijeka"
   },
   {
     "player_id": 3762,
@@ -93228,7 +93278,7 @@
   {
     "player_id": 836547,
     "Name": "Serginho",
-    "Nationality": "China",
+    "Nationality": "Portugal",
     "Position": "Midfield",
     "MarketValue": 2600000,
     "autocomplete_weight": 2600000,
@@ -93282,11 +93332,12 @@
   {
     "player_id": 694158,
     "Name": "Jonathan Pérez",
-    "Nationality": "France",
-    "Position": "Defender",
+    "Nationality": "Mexico",
+    "Position": "Attack",
     "MarketValue": 2520000,
     "autocomplete_weight": 2520000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "LA Galaxy"
   },
   {
     "player_id": 718034,
@@ -94209,8 +94260,8 @@
   {
     "player_id": 833271,
     "Name": "Antonio Sánchez",
-    "Nationality": "Spain",
-    "Position": "Midfield",
+    "Nationality": "Mexico",
+    "Position": "Goalkeeper",
     "MarketValue": 2500000,
     "autocomplete_weight": 2500000,
     "peak_market_value": null
@@ -95347,7 +95398,8 @@
     "Position": "Defender",
     "MarketValue": 2500000,
     "autocomplete_weight": 2500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Indep. Santa Fe"
   },
   {
     "player_id": 914681,
@@ -97997,7 +98049,8 @@
     "Position": "Defender",
     "MarketValue": 2500000,
     "autocomplete_weight": 2500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Flamengo"
   },
   {
     "player_id": 929866,
@@ -98060,7 +98113,8 @@
     "Position": "Attack",
     "MarketValue": 2500000,
     "autocomplete_weight": 2500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Real Sociedad"
   },
   {
     "player_id": 581321,
@@ -98830,8 +98884,8 @@
   {
     "player_id": 874844,
     "Name": "Lucas Villalba",
-    "Nationality": "Argentina",
-    "Position": "Defender",
+    "Nationality": "Uruguay",
+    "Position": "Attack",
     "MarketValue": 2500000,
     "autocomplete_weight": 2500000,
     "peak_market_value": null
@@ -99173,11 +99227,12 @@
   {
     "player_id": 610266,
     "Name": "Marcelo Estigarribia",
-    "Nationality": "Paraguay",
-    "Position": "Midfield",
+    "Nationality": "Argentina",
+    "Position": "Attack",
     "MarketValue": 2500000,
     "autocomplete_weight": 2500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Belgrano"
   },
   {
     "player_id": 248903,
@@ -99479,11 +99534,12 @@
   {
     "player_id": 813121,
     "Name": "Mateus",
-    "Nationality": "Angola",
-    "Position": "Attack",
+    "Nationality": "Brazil",
+    "Position": "Goalkeeper",
     "MarketValue": 2500000,
     "autocomplete_weight": 2500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Palmeiras"
   },
   {
     "player_id": 334828,
@@ -99947,7 +100003,7 @@
   {
     "player_id": 486838,
     "Name": "Miguel Silva",
-    "Nationality": "Portugal",
+    "Nationality": "Venezuela",
     "Position": "Goalkeeper",
     "MarketValue": 2500000,
     "autocomplete_weight": 2500000,
@@ -102380,7 +102436,7 @@
   {
     "player_id": 14378,
     "Name": "Tito",
-    "Nationality": "Spain",
+    "Nationality": "Portugal",
     "Position": "Defender",
     "MarketValue": 2500000,
     "autocomplete_weight": 2500000,
@@ -102389,7 +102445,7 @@
   {
     "player_id": 253963,
     "Name": "Tito",
-    "Nationality": "Portugal",
+    "Nationality": "Spain",
     "Position": "Defender",
     "MarketValue": 2500000,
     "autocomplete_weight": 2500000,
@@ -103338,7 +103394,8 @@
     "Position": "Midfield",
     "MarketValue": 2300000,
     "autocomplete_weight": 2300000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Toluca"
   },
   {
     "player_id": 25911,
@@ -104103,7 +104160,8 @@
     "Position": "Defender",
     "MarketValue": 2250000,
     "autocomplete_weight": 2250000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Palmeiras"
   },
   {
     "player_id": 175179,
@@ -104270,11 +104328,12 @@
   {
     "player_id": 403572,
     "Name": "Stephen Kelly",
-    "Nationality": "Ireland",
-    "Position": "Defender",
+    "Nationality": "Scotland",
+    "Position": "Midfield",
     "MarketValue": 2250000,
     "autocomplete_weight": 2250000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Rangers"
   },
   {
     "player_id": 10503,
@@ -104855,8 +104914,8 @@
   {
     "player_id": 1473866,
     "Name": "Ibrahima Cissé",
-    "Nationality": "Guinea",
-    "Position": "Midfield",
+    "Nationality": "Senegal",
+    "Position": "Attack",
     "MarketValue": 2200000,
     "autocomplete_weight": 2200000,
     "peak_market_value": null
@@ -105530,7 +105589,7 @@
   {
     "player_id": 14257,
     "Name": "Saúl",
-    "Nationality": "Spain",
+    "Nationality": "Portugal",
     "Position": "Midfield",
     "MarketValue": 2200000,
     "autocomplete_weight": 2200000,
@@ -105539,8 +105598,8 @@
   {
     "player_id": 56130,
     "Name": "Saúl",
-    "Nationality": "Portugal",
-    "Position": "Defender",
+    "Nationality": "Spain",
+    "Position": "Midfield",
     "MarketValue": 2200000,
     "autocomplete_weight": 2200000,
     "peak_market_value": null
@@ -106776,7 +106835,8 @@
     "Position": "Midfield",
     "MarketValue": 2000000,
     "autocomplete_weight": 2000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Portimonense"
   },
   {
     "player_id": 745248,
@@ -107654,11 +107714,12 @@
   {
     "player_id": 625345,
     "Name": "Caetano",
-    "Nationality": "Portugal",
-    "Position": "Midfield",
+    "Nationality": "Brazil",
+    "Position": "Defender",
     "MarketValue": 2000000,
     "autocomplete_weight": 2000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Corinthians"
   },
   {
     "player_id": 843499,
@@ -107667,7 +107728,8 @@
     "Position": "Defender",
     "MarketValue": 2000000,
     "autocomplete_weight": 2000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Botafogo-SP"
   },
   {
     "player_id": 308632,
@@ -108473,11 +108535,12 @@
   {
     "player_id": 627211,
     "Name": "David Rodríguez",
-    "Nationality": "Spain",
-    "Position": "Attack",
+    "Nationality": "United States",
+    "Position": "Midfield",
     "MarketValue": 2000000,
     "autocomplete_weight": 2000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "San Luis"
   },
   {
     "player_id": 228584,
@@ -108735,8 +108798,8 @@
   {
     "player_id": 917594,
     "Name": "Diego García",
-    "Nationality": "Spain",
-    "Position": "Attack",
+    "Nationality": "United States",
+    "Position": "Midfield",
     "MarketValue": 2000000,
     "autocomplete_weight": 2000000,
     "peak_market_value": null
@@ -108748,7 +108811,8 @@
     "Position": "Defender",
     "MarketValue": 2000000,
     "autocomplete_weight": 2000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Huesca"
   },
   {
     "player_id": 800732,
@@ -108771,11 +108835,12 @@
   {
     "player_id": 127828,
     "Name": "Diego Rodríguez",
-    "Nationality": "Uruguay",
-    "Position": "Midfield",
+    "Nationality": "Argentina",
+    "Position": "Goalkeeper",
     "MarketValue": 2000000,
     "autocomplete_weight": 2000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Udinese"
   },
   {
     "player_id": 101310,
@@ -109293,11 +109358,12 @@
   {
     "player_id": 364945,
     "Name": "Eric Ramírez",
-    "Nationality": "Venezuela",
+    "Nationality": "Argentina",
     "Position": "Attack",
     "MarketValue": 2000000,
     "autocomplete_weight": 2000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Huracan"
   },
   {
     "player_id": 483461,
@@ -109671,8 +109737,8 @@
   {
     "player_id": 880025,
     "Name": "Fernando Martínez",
-    "Nationality": "Spain",
-    "Position": "Goalkeeper",
+    "Nationality": "Argentina",
+    "Position": "Defender",
     "MarketValue": 2000000,
     "autocomplete_weight": 2000000,
     "peak_market_value": null
@@ -110612,11 +110678,12 @@
   {
     "player_id": 730708,
     "Name": "Hugo",
-    "Nationality": "Portugal",
+    "Nationality": "Brazil",
     "Position": "Defender",
     "MarketValue": 2000000,
     "autocomplete_weight": 2000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Corinthians"
   },
   {
     "player_id": 775403,
@@ -111684,11 +111751,12 @@
   {
     "player_id": 794337,
     "Name": "Jorge Teixeira",
-    "Nationality": "Portugal",
-    "Position": "Defender",
+    "Nationality": "Brazil",
+    "Position": "Attack",
     "MarketValue": 2000000,
     "autocomplete_weight": 2000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Feirense"
   },
   {
     "player_id": 56778,
@@ -111918,8 +111986,8 @@
   {
     "player_id": 298410,
     "Name": "João Pedro",
-    "Nationality": "Portugal",
-    "Position": "Defender",
+    "Nationality": "Guinea-Bissau",
+    "Position": "Attack",
     "MarketValue": 2000000,
     "autocomplete_weight": 2000000,
     "peak_market_value": null
@@ -111981,11 +112049,12 @@
   {
     "player_id": 632290,
     "Name": "Juan Díaz",
-    "Nationality": "Uruguay",
-    "Position": "Defender",
+    "Nationality": "Colombia",
+    "Position": "Midfield",
     "MarketValue": 2000000,
     "autocomplete_weight": 2000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Once Caldas"
   },
   {
     "player_id": 271907,
@@ -112341,11 +112410,12 @@
   {
     "player_id": 1064181,
     "Name": "Kevin Vázquez",
-    "Nationality": "Spain",
-    "Position": "Defender",
+    "Nationality": "Argentina",
+    "Position": "Midfield",
     "MarketValue": 2000000,
     "autocomplete_weight": 2000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Vélez Sarsfield"
   },
   {
     "player_id": 883349,
@@ -114556,7 +114626,7 @@
   {
     "player_id": 742770,
     "Name": "Mohamed Touré",
-    "Nationality": "Guinea",
+    "Nationality": "Australia",
     "Position": "Attack",
     "MarketValue": 2000000,
     "autocomplete_weight": 2000000,
@@ -115897,8 +115967,8 @@
   {
     "player_id": 491589,
     "Name": "Roberto Fernández",
-    "Nationality": "Spain",
-    "Position": "Goalkeeper",
+    "Nationality": "Paraguay",
+    "Position": "Defender",
     "MarketValue": 2000000,
     "autocomplete_weight": 2000000,
     "peak_market_value": null
@@ -117514,7 +117584,8 @@
     "Position": "Attack",
     "MarketValue": 2000000,
     "autocomplete_weight": 2000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Stoke City"
   },
   {
     "player_id": 458734,
@@ -118734,11 +118805,12 @@
   {
     "player_id": 304870,
     "Name": "Álex Castro",
-    "Nationality": "Spain",
-    "Position": "Midfield",
+    "Nationality": "Colombia",
+    "Position": "Attack",
     "MarketValue": 1900000,
     "autocomplete_weight": 1900000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Cruz Azul"
   },
   {
     "player_id": 39467,
@@ -120120,11 +120192,12 @@
   {
     "player_id": 696598,
     "Name": "Ibrahim Cissé",
-    "Nationality": "France",
+    "Nationality": "Ivory Coast",
     "Position": "Defender",
     "MarketValue": 1800000,
     "autocomplete_weight": 1800000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Nice"
   },
   {
     "player_id": "custom:player:igor-gorbatenko-russia-midfield",
@@ -121582,8 +121655,7 @@
     "Position": "Midfield",
     "MarketValue": 1800000,
     "autocomplete_weight": 1800000,
-    "peak_market_value": null,
-    "Disambiguator": "Flamengo"
+    "peak_market_value": null
   },
   {
     "player_id": 1179658,
@@ -121813,8 +121885,8 @@
   {
     "player_id": 465819,
     "Name": "Santiago Rodríguez",
-    "Nationality": "Argentina",
-    "Position": "Attack",
+    "Nationality": "Uruguay",
+    "Position": "Midfield",
     "MarketValue": 1800000,
     "autocomplete_weight": 1800000,
     "peak_market_value": null
@@ -122411,7 +122483,8 @@
     "Position": "Attack",
     "MarketValue": 1800000,
     "autocomplete_weight": 1800000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Móstoles"
   },
   {
     "player_id": "custom:player:omer-aysan-baris-turkey-defender",
@@ -125683,11 +125756,12 @@
   {
     "player_id": 1428464,
     "Name": "Abdoulaye Camara",
-    "Nationality": "France",
-    "Position": "Midfield",
+    "Nationality": "Guinea",
+    "Position": "Attack",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Vejle Boldklub"
   },
   {
     "player_id": 718232,
@@ -126565,7 +126639,7 @@
   {
     "player_id": 154325,
     "Name": "Andrezinho",
-    "Nationality": "Portugal",
+    "Nationality": "Brazil",
     "Position": "Midfield",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
@@ -128249,11 +128323,12 @@
   {
     "player_id": 870414,
     "Name": "Danilo",
-    "Nationality": "Belgium",
-    "Position": "Midfield",
+    "Nationality": "Brazil",
+    "Position": "Defender",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "EC Vitória"
   },
   {
     "player_id": 866082,
@@ -128447,8 +128522,8 @@
   {
     "player_id": 988222,
     "Name": "David Martínez",
-    "Nationality": "Argentina",
-    "Position": "Midfield",
+    "Nationality": "Venezuela",
+    "Position": "Attack",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
     "peak_market_value": null
@@ -128672,8 +128747,8 @@
   {
     "player_id": 871790,
     "Name": "Diego Medina",
-    "Nationality": "Mexico",
-    "Position": "Attack",
+    "Nationality": "Bolivia",
+    "Position": "Defender",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
     "peak_market_value": null
@@ -129207,7 +129282,8 @@
     "Position": "Attack",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Dynamo Kyiv"
   },
   {
     "player_id": 535037,
@@ -130310,11 +130386,12 @@
   {
     "player_id": 735574,
     "Name": "Gustavo",
-    "Nationality": "Brazil",
-    "Position": "Attack",
+    "Nationality": "United Arab Emirates",
+    "Position": "Defender",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Al-Nasr"
   },
   {
     "player_id": "custom:player:gustavo-dulanto-peru-defender",
@@ -130539,7 +130616,8 @@
     "Position": "Defender",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Górnik Zabrze"
   },
   {
     "player_id": 628301,
@@ -130967,11 +131045,12 @@
   {
     "player_id": 486236,
     "Name": "Iván López",
-    "Nationality": "Spain",
-    "Position": "Defender",
+    "Nationality": "Argentina",
+    "Position": "Goalkeeper",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Ferro"
   },
   {
     "player_id": 1101447,
@@ -131903,11 +131982,12 @@
   {
     "player_id": 876440,
     "Name": "João Pedro",
-    "Nationality": "Portugal",
-    "Position": "Midfield",
+    "Nationality": "Brazil",
+    "Position": "Defender",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Rio Ave"
   },
   {
     "player_id": 415642,
@@ -133264,8 +133344,8 @@
   {
     "player_id": 240913,
     "Name": "Lucas Villalba",
-    "Nationality": "Uruguay",
-    "Position": "Attack",
+    "Nationality": "Argentina",
+    "Position": "Defender",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
     "peak_market_value": null
@@ -133471,7 +133551,7 @@
   {
     "player_id": 44781,
     "Name": "Luís Carlos",
-    "Nationality": "Brazil",
+    "Nationality": "Portugal",
     "Position": "Attack",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
@@ -133480,7 +133560,7 @@
   {
     "player_id": 54338,
     "Name": "Luís Carlos",
-    "Nationality": "Portugal",
+    "Nationality": "Brazil",
     "Position": "Attack",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
@@ -133993,11 +134073,12 @@
   {
     "player_id": 23984,
     "Name": "Marinho",
-    "Nationality": "Portugal",
+    "Nationality": "Brazil",
     "Position": "Attack",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Atlético-MG"
   },
   {
     "player_id": 511885,
@@ -136013,16 +136094,18 @@
     "Position": "Defender",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "São Paulo"
   },
   {
     "player_id": 520492,
     "Name": "Paulinho",
-    "Nationality": "Portugal",
+    "Nationality": "Brazil",
     "Position": "Defender",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "EC Bahia"
   },
   {
     "player_id": 261502,
@@ -136054,20 +136137,22 @@
   {
     "player_id": 742063,
     "Name": "Pedrinho",
-    "Nationality": "Portugal",
-    "Position": "Defender",
+    "Nationality": "Brazil",
+    "Position": "Attack",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Konyaspor"
   },
   {
     "player_id": 843472,
     "Name": "Pedrinho",
-    "Nationality": "Portugal",
-    "Position": "Midfield",
+    "Nationality": "Brazil",
+    "Position": "Attack",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Ponte Preta"
   },
   {
     "player_id": "custom:player:pedro-botelho-brazil-defender",
@@ -136522,17 +136607,18 @@
   {
     "player_id": 337537,
     "Name": "Ricardinho",
-    "Nationality": "Brazil",
-    "Position": "Attack",
+    "Nationality": "Portugal",
+    "Position": "Defender",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Gil Vicente"
   },
   {
     "player_id": 671657,
     "Name": "Ricardinho",
-    "Nationality": "Brazil",
-    "Position": "Midfield",
+    "Nationality": "Portugal",
+    "Position": "Attack",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
     "peak_market_value": null,
@@ -136671,7 +136757,8 @@
     "Position": "Defender",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Granada"
   },
   {
     "player_id": 35541,
@@ -137418,7 +137505,8 @@
     "Position": "Attack",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Palmeiras"
   },
   {
     "player_id": "custom:player:sergio-ballesteros-spain-defender",
@@ -138422,11 +138510,12 @@
   {
     "player_id": 12401,
     "Name": "Tommy Smith",
-    "Nationality": "New Zealand",
-    "Position": "Defender",
+    "Nationality": "England",
+    "Position": "Attack",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Sunderland AFC"
   },
   {
     "player_id": 203908,
@@ -138867,16 +138956,18 @@
     "Position": "Attack",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Alacranes"
   },
   {
     "player_id": 590690,
     "Name": "Víctor García",
-    "Nationality": "Venezuela",
-    "Position": "Defender",
+    "Nationality": "Spain",
+    "Position": "Attack",
     "MarketValue": 1500000,
     "autocomplete_weight": 1500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Levante"
   },
   {
     "player_id": 38780,
@@ -140169,8 +140260,8 @@
   {
     "player_id": 623965,
     "Name": "João Paulo",
-    "Nationality": "Portugal",
-    "Position": "Attack",
+    "Nationality": "Cape Verde",
+    "Position": "Midfield",
     "MarketValue": 1400000,
     "autocomplete_weight": 1400000,
     "peak_market_value": null
@@ -141438,11 +141529,12 @@
   {
     "player_id": 670713,
     "Name": "Diogo Monteiro",
-    "Nationality": "Luxembourg",
-    "Position": "Midfield",
+    "Nationality": "Portugal",
+    "Position": "Defender",
     "MarketValue": 1300000,
     "autocomplete_weight": 1300000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Arouca"
   },
   {
     "player_id": "custom:player:dmitriy-yatchenko-russia-defender",
@@ -149034,8 +149126,8 @@
   {
     "player_id": 648483,
     "Name": "Luis Sánchez",
-    "Nationality": "Mexico",
-    "Position": "Defender",
+    "Nationality": "Colombia",
+    "Position": "Midfield",
     "MarketValue": 1200000,
     "autocomplete_weight": 1200000,
     "peak_market_value": null
@@ -150280,7 +150372,8 @@
     "Position": "Midfield",
     "MarketValue": 1200000,
     "autocomplete_weight": 1200000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Dep. La Coruña"
   },
   {
     "player_id": 284876,
@@ -150618,11 +150711,12 @@
   {
     "player_id": 13166,
     "Name": "Ricardo Silva",
-    "Nationality": "Cape Verde",
+    "Nationality": "Portugal",
     "Position": "Defender",
     "MarketValue": 1200000,
     "autocomplete_weight": 1200000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Porto"
   },
   {
     "player_id": 677935,
@@ -150789,7 +150883,7 @@
   {
     "player_id": 522791,
     "Name": "Sambou Sissoko",
-    "Nationality": "Mali",
+    "Nationality": "France",
     "Position": "Midfield",
     "MarketValue": 1200000,
     "autocomplete_weight": 1200000,
@@ -152062,7 +152156,8 @@
     "Position": "Midfield",
     "MarketValue": 1100000,
     "autocomplete_weight": 1100000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Kyoto Sanga"
   },
   {
     "player_id": 96798,
@@ -152130,11 +152225,12 @@
   {
     "player_id": 525828,
     "Name": "Ezequiel",
-    "Nationality": "Spain",
-    "Position": "Goalkeeper",
+    "Nationality": "Brazil",
+    "Position": "Attack",
     "MarketValue": 1100000,
     "autocomplete_weight": 1100000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Botafogo"
   },
   {
     "player_id": 358015,
@@ -152553,11 +152649,12 @@
   {
     "player_id": 830767,
     "Name": "Ricardo Fernandes",
-    "Nationality": "Portugal",
+    "Nationality": "Sao Tome and Principe",
     "Position": "Defender",
     "MarketValue": 1100000,
     "autocomplete_weight": 1100000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Estoril"
   },
   {
     "player_id": "custom:player:rivaldinho-brazil-attack",
@@ -155757,7 +155854,7 @@
   {
     "player_id": 183143,
     "Name": "Christian Kouakou",
-    "Nationality": "Ivory Coast",
+    "Nationality": "Sweden",
     "Position": "Attack",
     "MarketValue": 1000000,
     "autocomplete_weight": 1000000,
@@ -156567,7 +156664,7 @@
   {
     "player_id": 17303,
     "Name": "Didi",
-    "Nationality": "Portugal",
+    "Nationality": "Brazil",
     "Position": "Midfield",
     "MarketValue": 1000000,
     "autocomplete_weight": 1000000,
@@ -156648,8 +156745,8 @@
   {
     "player_id": 432225,
     "Name": "Diego Medina",
-    "Nationality": "Bolivia",
-    "Position": "Defender",
+    "Nationality": "Mexico",
+    "Position": "Attack",
     "MarketValue": 1000000,
     "autocomplete_weight": 1000000,
     "peak_market_value": null
@@ -157654,7 +157751,8 @@
     "Position": "Attack",
     "MarketValue": 1000000,
     "autocomplete_weight": 1000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Real Betis"
   },
   {
     "player_id": 238291,
@@ -160656,7 +160754,7 @@
   {
     "player_id": 711769,
     "Name": "João Teixeira",
-    "Nationality": "Portugal",
+    "Nationality": "Andorra",
     "Position": "Midfield",
     "MarketValue": 1000000,
     "autocomplete_weight": 1000000,
@@ -161961,11 +162059,12 @@
   {
     "player_id": 208772,
     "Name": "Liam Kelly",
-    "Nationality": "Ireland",
-    "Position": "Midfield",
+    "Nationality": "Scotland",
+    "Position": "Goalkeeper",
     "MarketValue": 1000000,
     "autocomplete_weight": 1000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Rangers"
   },
   {
     "player_id": 567114,
@@ -162582,8 +162681,8 @@
   {
     "player_id": 402004,
     "Name": "Mamadou Fofana",
-    "Nationality": "Mauritania",
-    "Position": "Midfield",
+    "Nationality": "Mali",
+    "Position": "Defender",
     "MarketValue": 1000000,
     "autocomplete_weight": 1000000,
     "peak_market_value": null
@@ -162775,7 +162874,8 @@
     "Position": "Attack",
     "MarketValue": 1000000,
     "autocomplete_weight": 1000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Juventus"
   },
   {
     "player_id": 724702,
@@ -162789,7 +162889,7 @@
   {
     "player_id": 55452,
     "Name": "Marcelo Silva",
-    "Nationality": "Uruguay",
+    "Nationality": "Brazil",
     "Position": "Defender",
     "MarketValue": 1000000,
     "autocomplete_weight": 1000000,
@@ -162798,7 +162898,7 @@
   {
     "player_id": 76743,
     "Name": "Marcelo Silva",
-    "Nationality": "Brazil",
+    "Nationality": "Uruguay",
     "Position": "Defender",
     "MarketValue": 1000000,
     "autocomplete_weight": 1000000,
@@ -163203,8 +163303,8 @@
   {
     "player_id": 441287,
     "Name": "Mateo García",
-    "Nationality": "Colombia",
-    "Position": "Midfield",
+    "Nationality": "Argentina",
+    "Position": "Attack",
     "MarketValue": 1000000,
     "autocomplete_weight": 1000000,
     "peak_market_value": null
@@ -166218,11 +166318,12 @@
   {
     "player_id": 743831,
     "Name": "Renato Santos",
-    "Nationality": "Portugal",
-    "Position": "Attack",
+    "Nationality": "Brazil",
+    "Position": "Defender",
     "MarketValue": 1000000,
     "autocomplete_weight": 1000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Corinthians"
   },
   {
     "player_id": "custom:player:rene-mihelic-slovenia-midfield",
@@ -166312,7 +166413,8 @@
     "Position": "Attack",
     "MarketValue": 1000000,
     "autocomplete_weight": 1000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Aster Brasil"
   },
   {
     "player_id": 24846,
@@ -166506,7 +166608,7 @@
   {
     "player_id": 119131,
     "Name": "Roberto",
-    "Nationality": "Portugal",
+    "Nationality": "Brazil",
     "Position": "Attack",
     "MarketValue": 1000000,
     "autocomplete_weight": 1000000,
@@ -166587,7 +166689,7 @@
   {
     "player_id": 1333982,
     "Name": "Rodrigo Rodrigues",
-    "Nationality": "Brazil",
+    "Nationality": "Portugal",
     "Position": "Attack",
     "MarketValue": 1000000,
     "autocomplete_weight": 1000000,
@@ -167293,7 +167395,8 @@
     "Position": "Attack",
     "MarketValue": 1000000,
     "autocomplete_weight": 1000000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Real Oviedo"
   },
   {
     "player_id": 70890,
@@ -170137,7 +170240,8 @@
     "Position": "Defender",
     "MarketValue": 925000,
     "autocomplete_weight": 925000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Sampaio-MA"
   },
   {
     "player_id": 294100,
@@ -171901,7 +172005,8 @@
     "Position": "Attack",
     "MarketValue": 900000,
     "autocomplete_weight": 900000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "EC Bahia"
   },
   {
     "player_id": 422990,
@@ -172090,7 +172195,8 @@
     "Position": "Midfield",
     "MarketValue": 900000,
     "autocomplete_weight": 900000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Almería"
   },
   {
     "player_id": 182882,
@@ -172455,8 +172561,8 @@
   {
     "player_id": 160380,
     "Name": "Ibrahima Cissé",
-    "Nationality": "Senegal",
-    "Position": "Attack",
+    "Nationality": "Guinea",
+    "Position": "Midfield",
     "MarketValue": 900000,
     "autocomplete_weight": 900000,
     "peak_market_value": null
@@ -173112,11 +173218,12 @@
   {
     "player_id": 736652,
     "Name": "João Paulo",
-    "Nationality": "Cape Verde",
-    "Position": "Midfield",
+    "Nationality": "Brazil",
+    "Position": "Defender",
     "MarketValue": 900000,
     "autocomplete_weight": 900000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Chapecoense"
   },
   {
     "player_id": 338652,
@@ -173940,11 +174047,12 @@
   {
     "player_id": 705808,
     "Name": "Max Svensson",
-    "Nationality": "Sweden",
+    "Nationality": "Spain",
     "Position": "Attack",
     "MarketValue": 900000,
     "autocomplete_weight": 900000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Espanyol"
   },
   {
     "player_id": 580715,
@@ -174971,7 +175079,8 @@
     "Position": "Defender",
     "MarketValue": 900000,
     "autocomplete_weight": 900000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Remo"
   },
   {
     "player_id": 19375,
@@ -174980,7 +175089,8 @@
     "Position": "Defender",
     "MarketValue": 900000,
     "autocomplete_weight": 900000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Famalicão"
   },
   {
     "player_id": 630989,
@@ -176839,11 +176949,12 @@
   {
     "player_id": 443541,
     "Name": "Barry Maguire",
-    "Nationality": "Netherlands",
+    "Nationality": "Scotland",
     "Position": "Midfield",
     "MarketValue": 850000,
     "autocomplete_weight": 850000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Kidderminster"
   },
   {
     "player_id": 631576,
@@ -177028,11 +177139,12 @@
   {
     "player_id": 742018,
     "Name": "Dejan Radonjic",
-    "Nationality": "Croatia",
-    "Position": "Attack",
+    "Nationality": "Austria",
+    "Position": "Defender",
     "MarketValue": 850000,
     "autocomplete_weight": 850000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Austria Vienna"
   },
   {
     "player_id": "custom:player:deni-hocko-montenegro-midfield",
@@ -177248,7 +177360,8 @@
     "Position": "Defender",
     "MarketValue": 850000,
     "autocomplete_weight": 850000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Atletico Madrid"
   },
   {
     "player_id": 389181,
@@ -181061,11 +181174,12 @@
   {
     "player_id": 280398,
     "Name": "Didi",
-    "Nationality": "Brazil",
+    "Nationality": "Portugal",
     "Position": "Defender",
     "MarketValue": 800000,
     "autocomplete_weight": 800000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Arouca"
   },
   {
     "player_id": 7288,
@@ -181115,8 +181229,8 @@
   {
     "player_id": 880626,
     "Name": "Diego Luna",
-    "Nationality": "Venezuela",
-    "Position": "Defender",
+    "Nationality": "United States",
+    "Position": "Midfield",
     "MarketValue": 800000,
     "autocomplete_weight": 800000,
     "peak_market_value": null
@@ -183595,7 +183709,8 @@
     "Position": "Attack",
     "MarketValue": 800000,
     "autocomplete_weight": 800000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "ACBB"
   },
   {
     "player_id": 111556,
@@ -183663,8 +183778,8 @@
   {
     "player_id": 333760,
     "Name": "Jorge Rodríguez",
-    "Nationality": "Mexico",
-    "Position": "Defender",
+    "Nationality": "Argentina",
+    "Position": "Midfield",
     "MarketValue": 800000,
     "autocomplete_weight": 800000,
     "peak_market_value": null
@@ -183910,13 +184025,14 @@
     "Position": "Defender",
     "MarketValue": 800000,
     "autocomplete_weight": 800000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Atlético-CE"
   },
   {
     "player_id": 235568,
     "Name": "João Pedro",
-    "Nationality": "Guinea-Bissau",
-    "Position": "Attack",
+    "Nationality": "Portugal",
+    "Position": "Midfield",
     "MarketValue": 800000,
     "autocomplete_weight": 800000,
     "peak_market_value": null
@@ -184450,7 +184566,8 @@
     "Position": "Midfield",
     "MarketValue": 800000,
     "autocomplete_weight": 800000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Celta Vigo"
   },
   {
     "player_id": "custom:player:khalid-hachadi-morocco-attack",
@@ -184774,7 +184891,8 @@
     "Position": "Goalkeeper",
     "MarketValue": 800000,
     "autocomplete_weight": 800000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Bristol City"
   },
   {
     "player_id": 132209,
@@ -184968,8 +185086,8 @@
   {
     "player_id": 670185,
     "Name": "Luis Sánchez",
-    "Nationality": "Colombia",
-    "Position": "Midfield",
+    "Nationality": "Mexico",
+    "Position": "Defender",
     "MarketValue": 800000,
     "autocomplete_weight": 800000,
     "peak_market_value": null
@@ -186678,8 +186796,8 @@
   {
     "player_id": 333921,
     "Name": "Nicolás Fernández",
-    "Nationality": "Chile",
-    "Position": "Defender",
+    "Nationality": "Argentina",
+    "Position": "Attack",
     "MarketValue": 800000,
     "autocomplete_weight": 800000,
     "peak_market_value": null
@@ -188460,11 +188578,12 @@
   {
     "player_id": 221639,
     "Name": "Stefan Milosevic",
-    "Nationality": "Montenegro",
-    "Position": "Attack",
+    "Nationality": "Serbia",
+    "Position": "Defender",
     "MarketValue": 800000,
     "autocomplete_weight": 800000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Red Star"
   },
   {
     "player_id": 620070,
@@ -193630,7 +193749,8 @@
     "Position": "Defender",
     "MarketValue": 750000,
     "autocomplete_weight": 750000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Volou Neos Podosferikos Syllogos"
   },
   {
     "player_id": 177544,
@@ -197887,7 +198007,8 @@
     "Position": "Defender",
     "MarketValue": 700000,
     "autocomplete_weight": 700000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "SJK Seinäjoki"
   },
   {
     "player_id": 477481,
@@ -201028,7 +201149,8 @@
     "Position": "Defender",
     "MarketValue": 700000,
     "autocomplete_weight": 700000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "São Luiz"
   },
   {
     "player_id": 524572,
@@ -202027,7 +202149,8 @@
     "Position": "Defender",
     "MarketValue": 700000,
     "autocomplete_weight": 700000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "UTA Arad"
   },
   {
     "player_id": 1052798,
@@ -204691,7 +204814,8 @@
     "Position": "Defender",
     "MarketValue": 650000,
     "autocomplete_weight": 650000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "AD Bahia-BA"
   },
   {
     "player_id": 606719,
@@ -206082,7 +206206,7 @@
   {
     "player_id": 649019,
     "Name": "Sambou Sissoko",
-    "Nationality": "France",
+    "Nationality": "Mali",
     "Position": "Midfield",
     "MarketValue": 650000,
     "autocomplete_weight": 650000,
@@ -206721,11 +206845,12 @@
   {
     "player_id": 949489,
     "Name": "Abdoulaye Keita",
-    "Nationality": "Mali",
-    "Position": "Midfield",
+    "Nationality": "Spain",
+    "Position": "Attack",
     "MarketValue": 600000,
     "autocomplete_weight": 600000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Getafe"
   },
   {
     "player_id": 511168,
@@ -207688,7 +207813,8 @@
     "Position": "Midfield",
     "MarketValue": 600000,
     "autocomplete_weight": 600000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Racing Ferrol"
   },
   {
     "player_id": 15306,
@@ -208867,7 +208993,8 @@
     "Position": "Midfield",
     "MarketValue": 600000,
     "autocomplete_weight": 600000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Grêmio"
   },
   {
     "player_id": 153198,
@@ -209133,11 +209260,12 @@
   {
     "player_id": 322174,
     "Name": "David Ramírez",
-    "Nationality": "Costa Rica",
-    "Position": "Attack",
+    "Nationality": "Mexico",
+    "Position": "Defender",
     "MarketValue": 600000,
     "autocomplete_weight": 600000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Chivas"
   },
   {
     "player_id": "custom:player:david-van-zanten-ireland",
@@ -209227,7 +209355,8 @@
     "Position": "Defender",
     "MarketValue": 600000,
     "autocomplete_weight": 600000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Dinamo Zagreb"
   },
   {
     "player_id": "custom:player:denis-fomin-russia-defender",
@@ -209925,11 +210054,12 @@
   {
     "player_id": 115552,
     "Name": "Fabinho",
-    "Nationality": "Portugal",
+    "Nationality": "Brazil",
     "Position": "Midfield",
     "MarketValue": 600000,
     "autocomplete_weight": 600000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Cruzeiro"
   },
   {
     "player_id": 531062,
@@ -210244,16 +210374,18 @@
     "Position": "Defender",
     "MarketValue": 600000,
     "autocomplete_weight": 600000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Napoli"
   },
   {
     "player_id": 540466,
     "Name": "Franco Ferrari",
-    "Nationality": "Italy",
-    "Position": "Attack",
+    "Nationality": "Argentina",
+    "Position": "Defender",
     "MarketValue": 600000,
     "autocomplete_weight": 600000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Aris Thessalonikis"
   },
   {
     "player_id": 570232,
@@ -211680,8 +211812,8 @@
   {
     "player_id": 1287699,
     "Name": "Jayden Reid",
-    "Nationality": "United States",
-    "Position": "Defender",
+    "Nationality": "Scotland",
+    "Position": "Goalkeeper",
     "MarketValue": 600000,
     "autocomplete_weight": 600000,
     "peak_market_value": null
@@ -212247,8 +212379,8 @@
   {
     "player_id": 1087316,
     "Name": "Juan Pérez",
-    "Nationality": "Spain",
-    "Position": "Goalkeeper",
+    "Nationality": "Colombia",
+    "Position": "Midfield",
     "MarketValue": 600000,
     "autocomplete_weight": 600000,
     "peak_market_value": null,
@@ -219403,8 +219535,8 @@
   {
     "player_id": 1244174,
     "Name": "Jesús Hernández",
-    "Nationality": "Venezuela",
-    "Position": "Attack",
+    "Nationality": "Spain",
+    "Position": "Defender",
     "MarketValue": 550000,
     "autocomplete_weight": 550000,
     "peak_market_value": null
@@ -219871,11 +220003,12 @@
   {
     "player_id": 345881,
     "Name": "Miguel Silva",
-    "Nationality": "Venezuela",
-    "Position": "Goalkeeper",
+    "Nationality": "Portugal",
+    "Position": "Defender",
     "MarketValue": 550000,
     "autocomplete_weight": 550000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Feirense"
   },
   {
     "player_id": 499341,
@@ -220069,8 +220202,8 @@
   {
     "player_id": 363057,
     "Name": "Pedro Díaz",
-    "Nationality": "Peru",
-    "Position": "Goalkeeper",
+    "Nationality": "Spain",
+    "Position": "Midfield",
     "MarketValue": 550000,
     "autocomplete_weight": 550000,
     "peak_market_value": null
@@ -220361,7 +220494,8 @@
     "Position": "Midfield",
     "MarketValue": 550000,
     "autocomplete_weight": 550000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Tottenham"
   },
   {
     "player_id": 325709,
@@ -221104,11 +221238,12 @@
   {
     "player_id": 52408,
     "Name": "Adilson",
-    "Nationality": "Portugal",
-    "Position": "Defender",
+    "Nationality": "Brazil",
+    "Position": "Midfield",
     "MarketValue": 500000,
     "autocomplete_weight": 500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Grêmio"
   },
   {
     "player_id": 678606,
@@ -222634,16 +222769,17 @@
   {
     "player_id": 113073,
     "Name": "Augusto",
-    "Nationality": "Portugal",
+    "Nationality": "Brazil",
     "Position": "Defender",
     "MarketValue": 500000,
     "autocomplete_weight": 500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Fluminense"
   },
   {
     "player_id": 168674,
     "Name": "Augusto",
-    "Nationality": "Brazil",
+    "Nationality": "Portugal",
     "Position": "Midfield",
     "MarketValue": 500000,
     "autocomplete_weight": 500000,
@@ -224191,11 +224327,12 @@
   {
     "player_id": 74071,
     "Name": "David Silva",
-    "Nationality": "Cape Verde",
+    "Nationality": "Colombia",
     "Position": "Midfield",
     "MarketValue": 500000,
     "autocomplete_weight": 500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Deportes Tolima"
   },
   {
     "player_id": 580120,
@@ -224501,7 +224638,8 @@
     "Position": "Defender",
     "MarketValue": 500000,
     "autocomplete_weight": 500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Termoli"
   },
   {
     "player_id": 462252,
@@ -228790,11 +228928,12 @@
   {
     "player_id": 346051,
     "Name": "João Lucas",
-    "Nationality": "Portugal",
+    "Nationality": "Brazil",
     "Position": "Defender",
     "MarketValue": 500000,
     "autocomplete_weight": 500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Cruzeiro"
   },
   {
     "player_id": 984439,
@@ -231337,7 +231476,7 @@
   {
     "player_id": 744416,
     "Name": "Matías Pérez",
-    "Nationality": "Chile",
+    "Nationality": "Argentina",
     "Position": "Defender",
     "MarketValue": 500000,
     "autocomplete_weight": 500000,
@@ -231413,7 +231552,8 @@
     "Position": "Attack",
     "MarketValue": 500000,
     "autocomplete_weight": 500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Kalmar FF"
   },
   {
     "player_id": 698969,
@@ -231692,7 +231832,8 @@
     "Position": "Defender",
     "MarketValue": 500000,
     "autocomplete_weight": 500000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Moreirense"
   },
   {
     "player_id": 587107,
@@ -239493,7 +239634,7 @@
   {
     "player_id": 137724,
     "Name": "Fabinho",
-    "Nationality": "Portugal",
+    "Nationality": "Brazil",
     "Position": "Defender",
     "MarketValue": 450000,
     "autocomplete_weight": 450000,
@@ -243988,7 +244129,8 @@
     "Position": "Attack",
     "MarketValue": 425000,
     "autocomplete_weight": 425000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Juventude"
   },
   {
     "player_id": 155755,
@@ -245460,8 +245602,8 @@
   {
     "player_id": 513031,
     "Name": "Antonio Sánchez",
-    "Nationality": "Mexico",
-    "Position": "Goalkeeper",
+    "Nationality": "Spain",
+    "Position": "Midfield",
     "MarketValue": 400000,
     "autocomplete_weight": 400000,
     "peak_market_value": null
@@ -246225,11 +246367,12 @@
   {
     "player_id": 668234,
     "Name": "Bruninho",
-    "Nationality": "Portugal",
-    "Position": "Attack",
+    "Nationality": "Brazil",
+    "Position": "Midfield",
     "MarketValue": 400000,
     "autocomplete_weight": 400000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Cercle Brugge"
   },
   {
     "player_id": 927847,
@@ -246441,8 +246584,8 @@
   {
     "player_id": 628473,
     "Name": "Carlos Rojas",
-    "Nationality": "Venezuela",
-    "Position": "Defender",
+    "Nationality": "Spain",
+    "Position": "Attack",
     "MarketValue": 400000,
     "autocomplete_weight": 400000,
     "peak_market_value": null
@@ -250847,7 +250990,8 @@
     "Position": "Midfield",
     "MarketValue": 400000,
     "autocomplete_weight": 400000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Sporting CP"
   },
   {
     "player_id": 585536,
@@ -255338,7 +255482,8 @@
     "Position": "Defender",
     "MarketValue": 400000,
     "autocomplete_weight": 400000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Freiburg"
   },
   {
     "player_id": 156710,
@@ -259766,7 +259911,8 @@
     "Position": "Midfield",
     "MarketValue": 375000,
     "autocomplete_weight": 375000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "VVV-Venlo"
   },
   {
     "player_id": 1016863,
@@ -260126,7 +260272,8 @@
     "Position": "Attack",
     "MarketValue": 375000,
     "autocomplete_weight": 375000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Standard Liège"
   },
   {
     "player_id": 487693,
@@ -260279,7 +260426,8 @@
     "Position": "Goalkeeper",
     "MarketValue": 375000,
     "autocomplete_weight": 375000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Recre Granada"
   },
   {
     "player_id": 724219,
@@ -263497,11 +263645,12 @@
   {
     "player_id": 174570,
     "Name": "Gabriel",
-    "Nationality": "Mexico",
-    "Position": "Defender",
+    "Nationality": "Brazil",
+    "Position": "Goalkeeper",
     "MarketValue": 350000,
     "autocomplete_weight": 350000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Flamengo"
   },
   {
     "player_id": 699249,
@@ -265040,7 +265189,8 @@
     "Position": "Midfield",
     "MarketValue": 350000,
     "autocomplete_weight": 350000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Balón de Cádiz"
   },
   {
     "player_id": 1257746,
@@ -269844,7 +269994,7 @@
   {
     "player_id": 437573,
     "Name": "James Brown",
-    "Nationality": "Malta",
+    "Nationality": "Ireland",
     "Position": "Defender",
     "MarketValue": 325000,
     "autocomplete_weight": 325000,
@@ -270420,11 +270570,12 @@
   {
     "player_id": 1144706,
     "Name": "Tomás Castro",
-    "Nationality": "Portugal",
+    "Nationality": "Argentina",
     "Position": "Midfield",
     "MarketValue": 325000,
     "autocomplete_weight": 325000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Belgrano"
   },
   {
     "player_id": 700006,
@@ -270649,7 +270800,8 @@
     "Position": "Attack",
     "MarketValue": 300000,
     "autocomplete_weight": 300000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Udinese"
   },
   {
     "player_id": 415271,
@@ -274570,8 +274722,8 @@
   {
     "player_id": 691811,
     "Name": "Dudu",
-    "Nationality": "Germany",
-    "Position": "Goalkeeper",
+    "Nationality": "Brazil",
+    "Position": "Midfield",
     "MarketValue": 300000,
     "autocomplete_weight": 300000,
     "peak_market_value": null
@@ -279641,11 +279793,12 @@
   {
     "player_id": 188338,
     "Name": "Luka Djordjevic",
-    "Nationality": "Serbia",
+    "Nationality": "Montenegro",
     "Position": "Attack",
     "MarketValue": 300000,
     "autocomplete_weight": 300000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Lokomotiv Moscow"
   },
   {
     "player_id": 725516,
@@ -283192,16 +283345,18 @@
     "Position": "Attack",
     "MarketValue": 300000,
     "autocomplete_weight": 300000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Farense"
   },
   {
     "player_id": 566875,
     "Name": "Rafinha",
-    "Nationality": "Portugal",
-    "Position": "Midfield",
+    "Nationality": "Spain",
+    "Position": "Attack",
     "MarketValue": 300000,
     "autocomplete_weight": 300000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Petrolul"
   },
   {
     "player_id": 329401,
@@ -283408,7 +283563,8 @@
     "Position": "Defender",
     "MarketValue": 300000,
     "autocomplete_weight": 300000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Famalicão"
   },
   {
     "player_id": 600836,
@@ -283480,7 +283636,8 @@
     "Position": "Defender",
     "MarketValue": 300000,
     "autocomplete_weight": 300000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Batuque"
   },
   {
     "player_id": 200316,
@@ -284614,7 +284771,8 @@
     "Position": "Goalkeeper",
     "MarketValue": 300000,
     "autocomplete_weight": 300000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Panathinaikos"
   },
   {
     "player_id": "custom:player:sincere-seth-nigeria-defender",
@@ -287238,11 +287396,12 @@
   {
     "player_id": 53587,
     "Name": "Christian Martínez",
-    "Nationality": "El Salvador",
-    "Position": "Defender",
+    "Nationality": "Mexico",
+    "Position": "Goalkeeper",
     "MarketValue": 275000,
     "autocomplete_weight": 275000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Monterrey"
   },
   {
     "player_id": 636436,
@@ -287251,7 +287410,8 @@
     "Position": "Goalkeeper",
     "MarketValue": 275000,
     "autocomplete_weight": 275000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Águilas"
   },
   {
     "player_id": 462809,
@@ -287305,7 +287465,8 @@
     "Position": "Midfield",
     "MarketValue": 275000,
     "autocomplete_weight": 275000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Brighton"
   },
   {
     "player_id": 286259,
@@ -290766,8 +290927,8 @@
   {
     "player_id": 860096,
     "Name": "Carlos Rojas",
-    "Nationality": "Spain",
-    "Position": "Attack",
+    "Nationality": "Venezuela",
+    "Position": "Defender",
     "MarketValue": 250000,
     "autocomplete_weight": 250000,
     "peak_market_value": null
@@ -291036,11 +291197,12 @@
   {
     "player_id": 509246,
     "Name": "Connor Smith",
-    "Nationality": "Ireland",
+    "Nationality": "Scotland",
     "Position": "Midfield",
     "MarketValue": 250000,
     "autocomplete_weight": 250000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "St. Johnstone"
   },
   {
     "player_id": 157206,
@@ -294816,7 +294978,7 @@
   {
     "player_id": 182710,
     "Name": "João Teixeira",
-    "Nationality": "Andorra",
+    "Nationality": "Portugal",
     "Position": "Midfield",
     "MarketValue": 250000,
     "autocomplete_weight": 250000,
@@ -294924,11 +295086,12 @@
   {
     "player_id": 606952,
     "Name": "Juninho",
-    "Nationality": "Hong Kong",
-    "Position": "Attack",
+    "Nationality": "Brazil",
+    "Position": "Defender",
     "MarketValue": 250000,
     "autocomplete_weight": 250000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Zorya Lugansk"
   },
   {
     "player_id": 170930,
@@ -296935,7 +297098,8 @@
     "Position": "Defender",
     "MarketValue": 250000,
     "autocomplete_weight": 250000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "SPAL"
   },
   {
     "player_id": 1062461,
@@ -301396,8 +301560,8 @@
   {
     "player_id": 81997,
     "Name": "Fernando Martínez",
-    "Nationality": "Argentina",
-    "Position": "Defender",
+    "Nationality": "Spain",
+    "Position": "Goalkeeper",
     "MarketValue": 225000,
     "autocomplete_weight": 225000,
     "peak_market_value": null
@@ -302876,7 +303040,8 @@
     "Position": "Attack",
     "MarketValue": 200000,
     "autocomplete_weight": 200000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "G. Bordeaux"
   },
   {
     "player_id": "custom:player:abdoulaye-sanogo-mali-midfield",
@@ -303412,11 +303577,12 @@
   {
     "player_id": 1356045,
     "Name": "Alex Harris",
-    "Nationality": "Scotland",
-    "Position": "Midfield",
+    "Nationality": "United States",
+    "Position": "Attack",
     "MarketValue": 200000,
     "autocomplete_weight": 200000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Colorado"
   },
   {
     "player_id": 706332,
@@ -309571,7 +309737,7 @@
   {
     "player_id": 467540,
     "Name": "James Brown",
-    "Nationality": "Ireland",
+    "Nationality": "Malta",
     "Position": "Defender",
     "MarketValue": 200000,
     "autocomplete_weight": 200000,
@@ -310367,7 +310533,8 @@
     "Position": "Midfield",
     "MarketValue": 200000,
     "autocomplete_weight": 200000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Tijuana"
   },
   {
     "player_id": 1296399,
@@ -313371,11 +313538,12 @@
   {
     "player_id": 1436657,
     "Name": "Moussa Diallo",
-    "Nationality": "Belgium",
+    "Nationality": "Senegal",
     "Position": "Attack",
     "MarketValue": 200000,
     "autocomplete_weight": 200000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Wally Daan"
   },
   {
     "player_id": 410237,
@@ -315045,16 +315213,17 @@
   {
     "player_id": 137225,
     "Name": "Rodrigo Andrade",
-    "Nationality": "Portugal",
+    "Nationality": "Brazil",
     "Position": "Midfield",
     "MarketValue": 200000,
     "autocomplete_weight": 200000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Flamengo"
   },
   {
     "player_id": 183036,
     "Name": "Rodrigo Andrade",
-    "Nationality": "Portugal",
+    "Nationality": "Brazil",
     "Position": "Defender",
     "MarketValue": 200000,
     "autocomplete_weight": 200000,
@@ -315067,7 +315236,8 @@
     "Position": "Midfield",
     "MarketValue": 200000,
     "autocomplete_weight": 200000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "EC Vitória"
   },
   {
     "player_id": 801463,
@@ -316885,7 +317055,8 @@
     "Position": "Midfield",
     "MarketValue": 200000,
     "autocomplete_weight": 200000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Belenenses"
   },
   {
     "player_id": 1126741,
@@ -318703,7 +318874,8 @@
     "Position": "Midfield",
     "MarketValue": 175000,
     "autocomplete_weight": 175000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Watford"
   },
   {
     "player_id": 129971,
@@ -322078,7 +322250,8 @@
     "Position": "Attack",
     "MarketValue": 150000,
     "autocomplete_weight": 150000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "York City"
   },
   {
     "player_id": 586980,
@@ -326047,7 +326220,8 @@
     "Position": "Midfield",
     "MarketValue": 150000,
     "autocomplete_weight": 150000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Celta Vigo"
   },
   {
     "player_id": 357540,
@@ -329938,7 +330112,8 @@
     "Position": "Attack",
     "MarketValue": 150000,
     "autocomplete_weight": 150000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "AJ Auxerre"
   },
   {
     "player_id": "custom:player:moussa-m-bow-senegal-defender",
@@ -347509,7 +347684,8 @@
     "Position": "Goalkeeper",
     "MarketValue": 100000,
     "autocomplete_weight": 100000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Rio Ave"
   },
   {
     "player_id": "custom:player:mateus-mendes-brazil-defender",
@@ -350376,7 +350552,7 @@
   {
     "player_id": 638262,
     "Name": "Rodrigo Rodrigues",
-    "Nationality": "Portugal",
+    "Nationality": "Brazil",
     "Position": "Attack",
     "MarketValue": 100000,
     "autocomplete_weight": 100000,
@@ -353211,8 +353387,8 @@
   {
     "player_id": 776737,
     "Name": "Joselito",
-    "Nationality": "Brazil",
-    "Position": "Attack",
+    "Nationality": "Spain",
+    "Position": "Midfield",
     "MarketValue": 80000,
     "autocomplete_weight": 80000,
     "peak_market_value": null
@@ -354696,8 +354872,8 @@
   {
     "player_id": 852727,
     "Name": "Diego García",
-    "Nationality": "United States",
-    "Position": "Midfield",
+    "Nationality": "Spain",
+    "Position": "Attack",
     "MarketValue": 75000,
     "autocomplete_weight": 75000,
     "peak_market_value": null
@@ -356127,8 +356303,8 @@
   {
     "player_id": 123487,
     "Name": "Jesús Hernández",
-    "Nationality": "Spain",
-    "Position": "Defender",
+    "Nationality": "Venezuela",
+    "Position": "Attack",
     "MarketValue": 75000,
     "autocomplete_weight": 75000,
     "peak_market_value": null
@@ -366084,7 +366260,8 @@
     "Position": "Goalkeeper",
     "MarketValue": 50000,
     "autocomplete_weight": 50000,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Girona"
   },
   {
     "player_id": "custom:player:izzet-karaboga-turkey-defender",
@@ -423995,7 +424172,7 @@
   {
     "player_id": 352559,
     "Name": "Andrezinho",
-    "Nationality": "Brazil",
+    "Nationality": "Portugal",
     "Position": "Midfield",
     "MarketValue": 0,
     "autocomplete_weight": 0,
@@ -441182,7 +441359,8 @@
     "Position": "Defender",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Juventude"
   },
   {
     "player_id": 548467,
@@ -476214,7 +476392,7 @@
   {
     "player_id": 230221,
     "Name": "Christian Kouakou",
-    "Nationality": "Sweden",
+    "Nationality": "Ivory Coast",
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
@@ -488614,8 +488792,7 @@
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null,
-    "Disambiguator": "Braga"
+    "peak_market_value": null
   },
   {
     "player_id": "custom:player:come-casanova-france-midfield",
@@ -504299,11 +504476,12 @@
   {
     "player_id": 947431,
     "Name": "David López",
-    "Nationality": "Mexico",
+    "Nationality": "Spain",
     "Position": "Defender",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Mallorca"
   },
   {
     "player_id": 424233,
@@ -505730,11 +505908,12 @@
   {
     "player_id": 58147,
     "Name": "David Sánchez",
-    "Nationality": "Mexico",
-    "Position": "Goalkeeper",
+    "Nationality": "Spain",
+    "Position": "Midfield",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Alavés"
   },
   {
     "player_id": 677226,
@@ -505743,7 +505922,8 @@
     "Position": "Midfield",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "UE Cornellà"
   },
   {
     "player_id": 29584,
@@ -513906,7 +514086,7 @@
   {
     "player_id": 379687,
     "Name": "Didi",
-    "Nationality": "Portugal",
+    "Nationality": "Brazil",
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
@@ -513919,7 +514099,8 @@
     "Position": "Defender",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Vizela"
   },
   {
     "player_id": 29950,
@@ -515130,11 +515311,12 @@
   {
     "player_id": 349836,
     "Name": "Diego González",
-    "Nationality": "Argentina",
-    "Position": "Midfield",
+    "Nationality": "Spain",
+    "Position": "Defender",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Sevilla"
   },
   {
     "player_id": 421236,
@@ -530575,8 +530757,8 @@
   {
     "player_id": 110078,
     "Name": "Eduardo",
-    "Nationality": "Croatia",
-    "Position": "Attack",
+    "Nationality": "Brazil",
+    "Position": "Midfield",
     "MarketValue": 0,
     "autocomplete_weight": 0,
     "peak_market_value": null,
@@ -549874,7 +550056,7 @@
   {
     "player_id": 52848,
     "Name": "Fabiano",
-    "Nationality": "Brazil",
+    "Nationality": "Cyprus",
     "Position": "Goalkeeper",
     "MarketValue": 0,
     "autocomplete_weight": 0,
@@ -550072,7 +550254,7 @@
   {
     "player_id": 171065,
     "Name": "Fabinho",
-    "Nationality": "Brazil",
+    "Nationality": "Portugal",
     "Position": "Defender",
     "MarketValue": 0,
     "autocomplete_weight": 0,
@@ -600435,6 +600617,15 @@
     "peak_market_value": null
   },
   {
+    "player_id": "custom:player:guilherme-siqueira-brazil-defender",
+    "Name": "Guilherme Siqueira",
+    "Nationality": "Brazil",
+    "Position": "Defender",
+    "MarketValue": 0,
+    "autocomplete_weight": 0,
+    "peak_market_value": null
+  },
+  {
     "player_id": "custom:player:guilherme-soares-brazil-midfield",
     "Name": "Guilherme Soares",
     "Nationality": "Brazil",
@@ -610698,11 +610889,12 @@
   {
     "player_id": 172142,
     "Name": "Hernâni",
-    "Nationality": "Brazil",
-    "Position": "Defender",
+    "Nationality": "Portugal",
+    "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Porto"
   },
   {
     "player_id": 35660,
@@ -641905,8 +642097,8 @@
   {
     "player_id": 1024533,
     "Name": "Jayden Reid",
-    "Nationality": "Scotland",
-    "Position": "Goalkeeper",
+    "Nationality": "United States",
+    "Position": "Defender",
     "MarketValue": 0,
     "autocomplete_weight": 0,
     "peak_market_value": null
@@ -663603,7 +663795,8 @@
     "Position": "Midfield",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Gaúcho-RS"
   },
   {
     "player_id": 52910,
@@ -663612,8 +663805,7 @@
     "Position": "Midfield",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null,
-    "Disambiguator": "São Paulo"
+    "peak_market_value": null
   },
   {
     "player_id": 409419,
@@ -670145,8 +670337,7 @@
     "Position": "Goalkeeper",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null,
-    "Disambiguator": "Huesca"
+    "peak_market_value": null
   },
   {
     "player_id": 51476,
@@ -674276,8 +674467,8 @@
   {
     "player_id": 451232,
     "Name": "Juninho",
-    "Nationality": "Brazil",
-    "Position": "Midfield",
+    "Nationality": "Hong Kong",
+    "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
     "peak_market_value": null
@@ -792619,7 +792810,7 @@
   {
     "player_id": 128822,
     "Name": "Moisés",
-    "Nationality": "Portugal",
+    "Nationality": "Brazil",
     "Position": "Midfield",
     "MarketValue": 0,
     "autocomplete_weight": 0,
@@ -828449,8 +828640,8 @@
   {
     "player_id": 55993,
     "Name": "Pablo Álvarez",
-    "Nationality": "Spain",
-    "Position": "Attack",
+    "Nationality": "Argentina",
+    "Position": "Defender",
     "MarketValue": 0,
     "autocomplete_weight": 0,
     "peak_market_value": null
@@ -837379,7 +837570,7 @@
   {
     "player_id": 197981,
     "Name": "Pedrinho",
-    "Nationality": "Brazil",
+    "Nationality": "Portugal",
     "Position": "Midfield",
     "MarketValue": 0,
     "autocomplete_weight": 0,
@@ -837883,11 +838074,12 @@
   {
     "player_id": 337799,
     "Name": "Pedro Ferreira",
-    "Nationality": "Brazil",
+    "Nationality": "Portugal",
     "Position": "Midfield",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null
+    "peak_market_value": null,
+    "Disambiguator": "Santa Clara"
   },
   {
     "player_id": 689350,
@@ -862318,8 +862510,8 @@
   {
     "player_id": 975128,
     "Name": "Rivaldo",
-    "Nationality": "Brazil",
-    "Position": "Attack",
+    "Nationality": "Cape Verde",
+    "Position": "Defender",
     "MarketValue": 0,
     "autocomplete_weight": 0,
     "peak_market_value": null,
@@ -863867,7 +864059,7 @@
   {
     "player_id": 194330,
     "Name": "Roberto",
-    "Nationality": "Brazil",
+    "Nationality": "Portugal",
     "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
@@ -864390,8 +864582,8 @@
   {
     "player_id": 598101,
     "Name": "Roberto Fernández",
-    "Nationality": "Spain",
-    "Position": "Attack",
+    "Nationality": "Bolivia",
+    "Position": "Defender",
     "MarketValue": 0,
     "autocomplete_weight": 0,
     "peak_market_value": null,
@@ -888297,7 +888489,7 @@
   {
     "player_id": 38392,
     "Name": "Sean McAllister",
-    "Nationality": "Northern Ireland",
+    "Nationality": "England",
     "Position": "Midfield",
     "MarketValue": 0,
     "autocomplete_weight": 0,
@@ -888306,7 +888498,7 @@
   {
     "player_id": 720720,
     "Name": "Sean McAllister",
-    "Nationality": "England",
+    "Nationality": "Northern Ireland",
     "Position": "Midfield",
     "MarketValue": 0,
     "autocomplete_weight": 0,
@@ -892941,12 +893133,11 @@
   {
     "player_id": 697716,
     "Name": "Serginho",
-    "Nationality": "Brazil",
-    "Position": "Defender",
+    "Nationality": "Cape Verde",
+    "Position": "Attack",
     "MarketValue": 0,
     "autocomplete_weight": 0,
-    "peak_market_value": null,
-    "Disambiguator": "Estoril"
+    "peak_market_value": null
   },
   {
     "player_id": 538261,
@@ -893311,7 +893502,7 @@
   {
     "player_id": 54836,
     "Name": "Sergio Escudero",
-    "Nationality": "Spain",
+    "Nationality": "Argentina",
     "Position": "Defender",
     "MarketValue": 0,
     "autocomplete_weight": 0,

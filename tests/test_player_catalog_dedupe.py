@@ -953,6 +953,191 @@ class TestPlayerCatalogDedupe(unittest.TestCase):
         self.assertEqual(len(ewerthon), 1)
         self.assertEqual(ewerthon[0]["position"], "Attack")
 
+    def test_reconcile_homonym_metadata_from_cache_and_allowlist(self):
+        from scripts.enrich_player_market_values import (
+            HOMONYM_CACHE_ANOMALY_ALLOWLIST,
+            apply_player_metadata_override,
+            reconcile_homonym_metadata_from_cache,
+        )
+
+        self.assertIn(4151, HOMONYM_CACHE_ANOMALY_ALLOWLIST)
+        self.assertIn(102017, HOMONYM_CACHE_ANOMALY_ALLOWLIST)
+
+        players_by_id = {
+            # Swapped homonym pair: 812625 (actually Uruguay/Attack) vs 999001 (Argentina/Defender)
+            "812625": {
+                "player_id": 812625,
+                "Name": "Agustín Álvarez",
+                "Nationality": "Argentina",
+                "Position": "Defender",
+            },
+            "999001": {
+                "player_id": 999001,
+                "Name": "Agustín Álvarez",
+                "Nationality": "Uruguay",
+                "Position": "Attack",
+            },
+            # Tied overlap pair -> must NOT be modified
+            "700001": {
+                "player_id": 700001,
+                "Name": "Tie Player",
+                "Nationality": "Spain",
+                "Position": "Defender",
+            },
+            "700002": {
+                "player_id": 700002,
+                "Name": "Tie Player",
+                "Nationality": "Portugal",
+                "Position": "Attack",
+            },
+            # Single-club overlap (< 2) -> must NOT be modified
+            "700003": {
+                "player_id": 700003,
+                "Name": "One Club",
+                "Nationality": "France",
+                "Position": "Midfield",
+            },
+            "700004": {
+                "player_id": 700004,
+                "Name": "One Club",
+                "Nationality": "Belgium",
+                "Position": "Attack",
+            },
+            # Cache anomaly allowlist: 4151 Aldair must stay Brazil/Defender
+            "4151": {
+                "player_id": 4151,
+                "Name": "Aldair",
+                "Nationality": "Brazil",
+                "Position": "Defender",
+            },
+            "194603": {
+                "player_id": 194603,
+                "Name": "Aldair",
+                "Nationality": "Guinea-Bissau",
+                "Position": "Attack",
+            },
+            # Cache anomaly allowlist: 102017 Jorginho must stay Italy/Midfield
+            "102017": {
+                "player_id": 102017,
+                "Name": "Jorginho",
+                "Nationality": "Italy",
+                "Position": "Midfield",
+            },
+            "999002": {
+                "player_id": 999002,
+                "Name": "Jorginho",
+                "Nationality": "Brazil",
+                "Position": "Attack",
+            },
+        }
+        pkl_clubs_by_id = {
+            812625: {"Peñarol", "Sassuolo", "Sampdoria", "Elche", "Argentina"},
+            999001: {"Godoy Cruz"},
+            700001: {"Sevilla", "Valencia"},
+            700003: {"Lyon"},
+            4151: {"Flamengo", "Benfica", "Roma", "Genoa"},
+            102017: {"Verona", "Napoli", "Chelsea", "Arsenal"},
+        }
+        cache_records = [
+            {
+                "Name": "Agustín Álvarez",
+                "Nationality": "Uruguay",
+                "Position": "Centre-Forward",
+                "Clubs": "Peñarol, Sassuolo, Sampdoria, Elche",
+            },
+            {
+                "Name": "Tie Player",
+                "Nationality": "Portugal",
+                "Position": "Attack",
+                "Clubs": "Sevilla, Valencia",
+            },
+            {
+                "Name": "Tie Player",
+                "Nationality": "Spain",
+                "Position": "Defender",
+                "Clubs": "Sevilla, Valencia",
+            },
+            {
+                "Name": "One Club",
+                "Nationality": "Belgium",
+                "Position": "Attack",
+                "Clubs": "Lyon, Anderlecht",
+            },
+            {
+                "Name": "Aldair",
+                "Nationality": "Guinea-Bissau",
+                "Position": "Left Winger",
+                "Clubs": "Flamengo, Benfica, Roma, Genoa",
+            },
+            {
+                "Name": "Jorginho",
+                "Nationality": "Brazil",
+                "Position": "Attacking Midfield",
+                "Clubs": "Verona, Napoli, Chelsea, Arsenal",
+            },
+        ]
+
+        reconciled = reconcile_homonym_metadata_from_cache(
+            players_by_id=players_by_id,
+            pkl_clubs_by_id=pkl_clubs_by_id,
+            catalog_cache_records=cache_records,
+            club_cleaner=lambda c: c,
+        )
+        self.assertEqual(reconciled, 1)
+        self.assertEqual(players_by_id["812625"]["Nationality"], "Uruguay")
+        self.assertEqual(players_by_id["812625"]["Position"], "Attack")
+        # Untouched: tie, < 2 clubs, and allowlisted cache anomalies
+        self.assertEqual(players_by_id["700001"]["Nationality"], "Spain")
+        self.assertEqual(players_by_id["700003"]["Nationality"], "France")
+        self.assertEqual(players_by_id["4151"]["Nationality"], "Brazil")
+        self.assertEqual(players_by_id["4151"]["Position"], "Defender")
+        self.assertEqual(players_by_id["102017"]["Nationality"], "Italy")
+
+        # Precedence check: explicit override beats automated cache match
+        ov_nat, ov_pos, applied = apply_player_metadata_override(
+            812625,
+            players_by_id["812625"]["Nationality"],
+            players_by_id["812625"]["Position"],
+            {"812625": {"Nationality": "Uruguay", "Position": "Midfield"}},
+        )
+        self.assertTrue(applied)
+        self.assertEqual((ov_nat, ov_pos), ("Uruguay", "Midfield"))
+
+    def test_all_players_homonym_reconciliation_and_non_cache_overrides(self):
+        with open(os.path.join(ROOT_DIR, "all_players.json"), encoding="utf-8") as f:
+            players = json.load(f)
+        by_id = {str(p.get("player_id")): p for p in players}
+
+        expected = {
+            # Cache-reconciled homonyms
+            "1089144": ("Brazil", "Attack"),  # Gabriel Carvalho
+            "812625": ("Uruguay", "Attack"),  # Agustín Álvarez
+            # Verified cache-anomaly allowlist preserved
+            "4151": ("Brazil", "Defender"),  # Aldair
+            "102017": ("Italy", "Midfield"),  # Jorginho
+            # Non-cache manual overrides
+            "93935": ("Spain", "Defender"),  # Sergio Escudero
+            "54836": ("Argentina", "Defender"),  # Sergio Escudero
+            "227183": ("England", "Attack"),  # Sam Gallagher
+            "126624": ("Australia", "Defender"),  # Sam Gallagher
+            "14378": ("Portugal", "Defender"),  # Tito
+            "253963": ("Spain", "Defender"),  # Tito
+            "54275": ("Brazil", "Defender"),  # André Santos
+            "131666": ("Portugal", "Midfield"),  # André Santos
+            "61891": ("Brazil", "Defender"),  # Fábio
+            "22415": ("Brazil", "Goalkeeper"),  # Fábio
+            "933018": ("England", "Attack"),  # Tom Watson
+            "874012": ("England", "Goalkeeper"),  # Tom Watson
+            "1095551": ("Brazil", "Attack"),  # Beto
+        }
+        for pid, (exp_nat, exp_pos) in expected.items():
+            self.assertIn(pid, by_id, f"Missing expected player_id={pid} in all_players.json")
+            self.assertEqual(
+                (by_id[pid]["Nationality"], by_id[pid]["Position"]),
+                (exp_nat, exp_pos),
+                f"Unexpected metadata for player_id={pid}: {by_id[pid]}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
