@@ -186,7 +186,7 @@
       "lastmod": "2027-01-01"
     },
     "contact.html": {
-      "sha256": "854d9807c7a4bfa2d5d12b4e20c53afe8f38721ffd8632029dac4d78d302ac45",
+      "sha256": "77e5523f3847a4afcb59504346754d53632207ac3c1dfcfb4873f8fb98bd114a",
       "lastmod": "2027-01-01"
     },
     "es/about.html": {
@@ -358,7 +358,7 @@
       "lastmod": "2027-01-01"
     },
     "es/contact.html": {
-      "sha256": "aab3df2834913e049e54d14e9853baeeea99bc2965c06a4a4414723c61708a70",
+      "sha256": "3088bc921944caa5371c5709107a08e332f1b4b8e452924ca966d739d51b3ebd",
       "lastmod": "2027-01-01"
     },
     "es/guias/alternativas-trivia-futbol-diaria/index.html": {
@@ -954,7 +954,7 @@
       "lastmod": "2027-01-01"
     },
     "es/report-bug.html": {
-      "sha256": "ba25e5b8e90d0f0525734a8bd16da4461938a6fbbd1db3e38edd3652588067fc",
+      "sha256": "a04e16ec7a45fcac841455a261f02d8f56ab12770130d476e06bad152c74f489",
       "lastmod": "2027-01-01"
     },
     "es/selecciones/alemania/index.html": {
@@ -1706,7 +1706,7 @@
       "lastmod": "2027-01-01"
     },
     "pt/contact.html": {
-      "sha256": "414efe893b7515ac60392ff4501de702385c989d2fac12cf741b8823e0852c6f",
+      "sha256": "be6111ef57426adb6c5d82e0e20a1449a77f56aeb3bab836954352f0c69688fa",
       "lastmod": "2027-01-01"
     },
     "pt/guias/alternativas-trivia-futebol-diaria/index.html": {
@@ -2234,7 +2234,7 @@
       "lastmod": "2027-01-01"
     },
     "pt/report-bug.html": {
-      "sha256": "11318385471a9f53cc3710220b396884f06c65b2b757f2fa9a731669ecfb3b57",
+      "sha256": "0ae78dd5619ec2c8c50facf95243dd883ae0ff18a9d251d805bce4cc8c183af9",
       "lastmod": "2027-01-01"
     },
     "pt/selecoes/brasil/index.html": {
@@ -2254,7 +2254,7 @@
       "lastmod": "2027-01-01"
     },
     "report-bug.html": {
-      "sha256": "addd54b44f450d5e146c0ce8ecf7f7a9526df49bd8c9bf38ae3d697902d23f03",
+      "sha256": "ef713d24535031d00a720cf8a3cd8da3a700158d3488fd6ad27d162a0a9c8896",
       "lastmod": "2027-01-01"
     },
     "terms.html": {
