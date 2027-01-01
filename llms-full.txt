@@ -863,7 +863,6 @@
   - **P:** ¿Qué es Vuelo de Carrera? **R:** Vuelo de Carrera es un quiz diario gratuito de geografía futbolística de Playmaker donde deduces a un futbolista oculto a partir de su mapa cronológico de vuelos y traslados.
   - **P:** ¿En qué se diferencia de Destino de Fichaje? **R:** En Destino de Fichaje conoces al jugador desde el inicio y adivinas sus clubes anteriores en orden inverso. En Vuelo de Carrera el futbolista permanece oculto y sigues su ruta cronológica en un mapa para descubrir quién es.
   - **P:** ¿Cuántas vidas tengo en Vuelo de Carrera? **R:** Empiezas con 5 vidas y el primer tramo revelado. Cada fallo resta 1 vida y anima el siguiente tramo cronológico con la distancia acumulada en el odómetro.
-  - **P:** ¿Qué pistas ofrece Vuelo de Carrera? **R:** Puedes activar en cualquier momento pistas opcionales de temporada y coste del traspaso para acotar al futbolista misterioso sin revelar su nombre.
 
 ## Português (PT-BR) & Hubs da América Latina
 

@@ -2636,10 +2636,6 @@
       {
         "question": "¿Cuántas vidas tengo en Vuelo de Carrera?",
         "answer": "Empiezas con 5 vidas y el primer tramo revelado. Cada fallo resta 1 vida y anima el siguiente tramo cronológico con la distancia acumulada en el odómetro."
-      },
-      {
-        "question": "¿Qué pistas ofrece Vuelo de Carrera?",
-        "answer": "Puedes activar en cualquier momento pistas opcionales de temporada y coste del traspaso para acotar al futbolista misterioso sin revelar su nombre."
       }
     ],
     "articleBody": "Career Flight is a daily football and soccer geography deduction game by Playmaker where fans identify a hidden star from their chronological transfer flight path. Built on verified stadium coordinates across 290 clubs in 55 countries, each puzzle opens with the mystery footballer's first club move drawn on a lightweight inline SVG map showing city pins, country flags, travel mode, and cumulative kilometers flown or driven. You have 5 lives to guess the player using autocomplete search; each miss unlocks the next chronological leg, and optional season or transfer fee hints help crack tough journeys. Fresh puzzles reset daily at 00:00 UTC with a 7-day archive.",

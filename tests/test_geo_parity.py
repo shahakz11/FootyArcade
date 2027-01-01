@@ -3007,7 +3007,7 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
                 txt = f.read()
             lower = txt.lower()
             self.assertIn(
-                "1,200", txt, f"{rel} missing 1,200 max daily points for Global Leaderboard"
+                "1,300", txt, f"{rel} missing 1,300 max daily points for Global Leaderboard"
             )
             self.assertIn("leaderboard", lower, f"{rel} missing Global Leaderboard copy")
             self.assertIn(
@@ -3021,7 +3021,7 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
                 txt = f.read()
             lower = txt.lower()
             self.assertIn(
-                "1.200", txt, f"{rel} missing 1.200 max daily points for Clasificación Global"
+                "1.300", txt, f"{rel} missing 1.300 max daily points for Clasificación Global"
             )
             self.assertIn("clasificación global", lower, f"{rel} missing Clasificación Global copy")
             self.assertIn(
@@ -3254,7 +3254,8 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
                 f"{rel} must not contain misspelled 'Reinicio Diário'",
             )
 
-            # 2. Visible <details> FAQ items (must be 4) matching JSON-LD FAQPage 1:1
+            # 2. Visible <details> FAQ items (4 for Pass & Play modes, 3 otherwise) matching JSON-LD FAQPage 1:1
+            expected_faq_count = 4 if g.get("supportsPassAndPlay") else 3
             details_matches = re.findall(
                 r'<details\b[^>]*class="[^"]*fa-faq-item[^"]*"[^>]*>[\s\S]*?<summary[^>]*>([\s\S]*?)</summary>[\s\S]*?<p>([\s\S]*?)</p>[\s\S]*?</details>',
                 content,
@@ -3263,8 +3264,8 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
             visible_faqs = [(_strip_tags(q), _strip_tags(a)) for q, a in details_matches]
             self.assertEqual(
                 len(visible_faqs),
-                4,
-                f"{rel} must render 4 visible <details> FAQ items (got {len(visible_faqs)})",
+                expected_faq_count,
+                f"{rel} must render {expected_faq_count} visible <details> FAQ items (got {len(visible_faqs)})",
             )
 
             jsonld_scripts = _extract_jsonld(content)
@@ -3290,8 +3291,8 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
             ]
             self.assertEqual(
                 len(ld_faqs),
-                4,
-                f"{rel} JSON-LD FAQPage must contain 4 entries (got {len(ld_faqs)})",
+                expected_faq_count,
+                f"{rel} JSON-LD FAQPage must contain {expected_faq_count} entries (got {len(ld_faqs)})",
             )
             self.assertEqual(
                 visible_faqs,
