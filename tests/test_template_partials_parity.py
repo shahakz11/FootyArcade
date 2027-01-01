@@ -52,7 +52,7 @@ class TestTemplatePartialsParity(unittest.TestCase):
     def setUpClass(cls):
         with open(os.path.join(ROOT_DIR, "games.json"), encoding="utf-8") as f:
             cls.games = [g for g in json.load(f) if g.get("status") != "coming_soon"]
-        assert len(cls.games) == 12, f"Expected 12 live games, got {len(cls.games)}"
+        assert len(cls.games) == 13, f"Expected 13 live games, got {len(cls.games)}"
 
     def test_canonical_partial_files_exist_and_reconcile_drifts(self):
         for name in (

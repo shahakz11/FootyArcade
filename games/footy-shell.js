@@ -1737,6 +1737,20 @@
       initialLives: 5,
       lowerIsBetter: false,
     },
+    {
+      id: 'footy_grid',
+      icon: 'grid_view',
+      color: '#a5b4fc',
+      defaultName: 'Footy Grid',
+      defaultTagline: 'Solve the 3x3 football grid in 9 guesses or duel in Pass & Play',
+      launchDate: '2026-12-23',
+      cycleDays: 360,
+      mechanic: 'grid_lineup',
+      friction: 'low',
+      supportsVar: true,
+      initialLives: 9,
+      lowerIsBetter: false,
+    },
   ];
   GAMES_REGISTRY.forEach((g) => {
     g.nameKey = `game_${g.id}`;
@@ -9917,6 +9931,7 @@
     linem_up: { maxScore: 11 },
     teammates: { maxScore: 10 },
     more_or_less: { maxScore: 10 },
+    footy_grid: { maxScore: 9 },
   };
 
   const DAILY_LEADERBOARD_GAME_MAX_SCORES = {
@@ -9932,6 +9947,7 @@
     linem_up: 11,
     teammates: 10,
     more_or_less: 10,
+    footy_grid: 9,
   };
 
   const DAILY_LEADERBOARD_CLIENT_CACHE_TTL_MS = 60000;

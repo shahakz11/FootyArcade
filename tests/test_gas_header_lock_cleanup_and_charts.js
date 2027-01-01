@@ -758,9 +758,10 @@ console.log('▶ Running GAS Header Lock, Events Cleanup, Outreach & Chart Repai
   const dryRes = env.ctx.repairAnalyticsCharts({ dryRun: true });
   assert.strictEqual(dryRes.status, 'success');
   assert.strictEqual(dryRes.dryRun, true);
-  assert.strictEqual(dryRes.chart1.missingModes.length, 7);
+  assert.strictEqual(dryRes.chart1.missingModes.length, 8);
   for (const expectedMissing of [
     'anyone_but',
+    'footy_grid',
     'linem_up',
     'more_or_less',
     'passport_fc',
@@ -783,15 +784,15 @@ console.log('▶ Running GAS Header Lock, Events Cleanup, Outreach & Chart Repai
   assert.strictEqual(chart1Sheet._stats.setValuesCalls, 0, 'Dry-run must not mutate Chart1');
   assert.strictEqual(chart2Sheet._stats.setFormulasCalls, 0, 'Dry-run must not mutate Chart2');
 
-  // 6b. Apply mode updates Chart1 to all 12 modes and restores continuous Chart2 Col I formulas
+  // 6b. Apply mode updates Chart1 to all 13 modes and restores continuous Chart2 Col I formulas
   const applyRes = env.ctx.repairAnalyticsChartsApply();
   assert.strictEqual(applyRes.status, 'success');
   assert.strictEqual(applyRes.dryRun, false);
-  assert.strictEqual(applyRes.chart1.rowsUpdated, 12);
-  assert.strictEqual(chart1Sheet._rows.length, 15); // 2 blank rows + header row 3 + 12 modes
-  const chart1Titles = chart1Sheet._rows.slice(3, 15).map((r) => r[0]);
-  const chart1Formulas = chart1Sheet._rows.slice(3, 15).map((r) => r[1]);
-  assert.strictEqual(chart1Titles.length, 12);
+  assert.strictEqual(applyRes.chart1.rowsUpdated, 13);
+  assert.strictEqual(chart1Sheet._rows.length, 16); // 2 blank rows + header row 3 + 13 modes
+  const chart1Titles = chart1Sheet._rows.slice(3, 16).map((r) => r[0]);
+  const chart1Formulas = chart1Sheet._rows.slice(3, 16).map((r) => r[1]);
+  assert.strictEqual(chart1Titles.length, 13);
   assert.ok(
     chart1Formulas.every((f) =>
       f.startsWith('=COUNTIFS(Events!$B$2:$B,"game_start",Events!$C$2:$C,"')
@@ -800,6 +801,7 @@ console.log('▶ Running GAS Header Lock, Events Cleanup, Outreach & Chart Repai
   for (const modeId of [
     'anyone_but',
     'club_connect',
+    'footy_grid',
     'linem_up',
     'more_or_less',
     'passport_fc',

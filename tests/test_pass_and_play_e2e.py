@@ -53,6 +53,7 @@ PASS_AND_PLAY_MODES: tuple[str, ...] = (
     "transfer_destination",
     "club_connect",
     "played_with",
+    "footy_grid",
 )
 
 
@@ -309,13 +310,15 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                         expect(page.locator("#fa-pnp-result-modal")).to_be_hidden(timeout=10000)
 
                         # Round 2 must advance to Champions League pack cleanly with turn on Sam
+                        # (footy_grid has no league packs and replays cleanly on Current Puzzle)
                         expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
                         expect(page.locator("#fa-pnp-turn-1")).to_have_text(
                             p2_turn_text, timeout=5000
                         )
-                        expect(page.locator("#fa-pnp-hud")).to_contain_text(
-                            "Champions League", timeout=5000
-                        )
+                        if mode != "footy_grid":
+                            expect(page.locator("#fa-pnp-hud")).to_contain_text(
+                                "Champions League", timeout=5000
+                            )
 
                         # Exit to solo and verify zero localStorage mutations across full lifecycle
                         _confirm_pnp_hud_action(page, "#fa-pnp-exit-btn")
