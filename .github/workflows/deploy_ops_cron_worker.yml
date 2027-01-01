@@ -41,10 +41,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - name: Set up Node.js and install pinned Wrangler
+        uses: ./.github/actions/setup-node-cached
         with:
-          node-version: '22'
+          working-directory: 'workers/ops-cron'
+          cache-prefix: 'ops-cron'
+          lockfile-path: 'workers/ops-cron/package-lock.json'
 
       - name: Run Ops Cron Worker unit and schedule-parity tests
         run: |
@@ -55,7 +57,7 @@ jobs:
         working-directory: workers/ops-cron
         run: |
           set -euo pipefail
-          npx --yes wrangler@4.177.0 deploy --dry-run
+          ./node_modules/.bin/wrangler deploy --dry-run
 
   deploy:
     name: Deploy Ops Cron Worker to Cloudflare
@@ -69,10 +71,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - name: Set up Node.js and install pinned Wrangler
+        uses: ./.github/actions/setup-node-cached
         with:
-          node-version: '22'
+          working-directory: 'workers/ops-cron'
+          cache-prefix: 'ops-cron'
+          lockfile-path: 'workers/ops-cron/package-lock.json'
 
       - name: Verify Cloudflare secrets
         env:
@@ -99,7 +103,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          npx --yes wrangler@4.177.0 deploy
+          ./node_modules/.bin/wrangler deploy
 
       - name: Sync Ops Cron Worker secrets
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.verify_only) }}
@@ -111,7 +115,7 @@ jobs:
           OPS_CRON_ADMIN_TOKEN: ${{ secrets.ADMIN_API_TOKEN }}
         run: |
           set -euo pipefail
-          node - <<'NODE' | npx --yes wrangler@4.177.0 secret bulk
+          node - <<'NODE' | ./node_modules/.bin/wrangler secret bulk
             const payload = {};
             if (process.env.GITHUB_DISPATCH_TOKEN && process.env.GITHUB_DISPATCH_TOKEN.trim()) {
               payload.GITHUB_DISPATCH_TOKEN = process.env.GITHUB_DISPATCH_TOKEN.trim();
@@ -120,4 +124,88 @@ jobs:
               payload.OPS_CRON_ADMIN_TOKEN = process.env.OPS_CRON_ADMIN_TOKEN.trim();
             }
             process.stdout.write(JSON.stringify(payload));
+          NODE
+
+      - name: Verify live Ops Cron Worker health endpoint
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.verify_only) }}
+        env:
+          GITHUB_DISPATCH_TOKEN: ${{ secrets.OPS_CRON_GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+            const healthUrl = 'https://ops.playmaker.best/health';
+            const expectDispatchConfigured = Boolean(
+              (process.env.GITHUB_DISPATCH_TOKEN || '').trim()
+            );
+            const maxAttempts = 5;
+            const retryDelayMs = 3000;
+
+            async function fetchJsonWithTimeout(url) {
+              const controller = new AbortController();
+              const timer = setTimeout(() => controller.abort(), 15000);
+              try {
+                const res = await fetch(url, {
+                  method: 'GET',
+                  headers: { Accept: 'application/json' },
+                  signal: controller.signal,
+                });
+                const text = await res.text();
+                let json = null;
+                try {
+                  json = JSON.parse(text);
+                } catch {
+                  json = null;
+                }
+                return { status: res.status, json, text };
+              } finally {
+                clearTimeout(timer);
+              }
+            }
+
+            async function verifyOnce() {
+              const health = await fetchJsonWithTimeout(healthUrl);
+              if (health.status !== 200 || !health.json || health.json.ok !== true) {
+                throw new Error(
+                  `GET ${healthUrl} failed (status=${health.status}, body=${health.text.slice(0, 200)})`
+                );
+              }
+              if (health.json.service !== 'playmaker-ops-cron') {
+                throw new Error(
+                  `GET ${healthUrl} returned unexpected service=${JSON.stringify(health.json.service)}`
+                );
+              }
+              if (typeof health.json.jobsCount !== 'number' || health.json.jobsCount <= 0) {
+                throw new Error(
+                  `GET ${healthUrl} returned invalid jobsCount=${JSON.stringify(health.json.jobsCount)}`
+                );
+              }
+              if (expectDispatchConfigured && health.json.dispatchConfigured !== true) {
+                throw new Error(
+                  `GET ${healthUrl} reported dispatchConfigured=${JSON.stringify(health.json.dispatchConfigured)} while OPS_CRON_GITHUB_TOKEN is configured.`
+                );
+              }
+            }
+
+            (async () => {
+              let lastErr = null;
+              for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+                try {
+                  await verifyOnce();
+                  console.log(
+                    `Live ops cron worker smoke test passed on attempt ${attempt}/${maxAttempts} (${healthUrl}).`
+                  );
+                  return;
+                } catch (err) {
+                  lastErr = err;
+                  console.warn(
+                    `Smoke test attempt ${attempt}/${maxAttempts} failed: ${err.message}`
+                  );
+                  if (attempt < maxAttempts) {
+                    await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+                  }
+                }
+              }
+              console.error(`::error::Post-deploy ops cron worker smoke test failed: ${lastErr.message}`);
+              process.exit(1);
+            })();
           NODE
