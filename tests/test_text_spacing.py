@@ -20,8 +20,12 @@ import re
 import socketserver
 import threading
 import unittest
+from urllib.parse import urlsplit
 
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+_ARCHIVE_REWRITE_RE = re.compile(
+    r"^/((?:es|pt)/)?games/([a-z0-9_-]+)_(?:d|p)\d+\.html$", re.IGNORECASE
+)
 
 SC_1_4_12_CSS = """
 * {
@@ -247,6 +251,17 @@ class TestTextSpacing(unittest.TestCase):
             self.skipTest("playwright not installed")
 
         class QuietHandler(http.server.SimpleHTTPRequestHandler):
+            def translate_path(self, path: str) -> str:
+                req_path = urlsplit(path).path
+                m_arch = _ARCHIVE_REWRITE_RE.match(req_path)
+                if m_arch:
+                    disk_path = os.path.join(self.directory, req_path.lstrip("/"))
+                    if not os.path.isfile(disk_path):
+                        prefix = m_arch.group(1) or ""
+                        gid = m_arch.group(2)
+                        return super().translate_path(f"/{prefix}games/{gid}.html")
+                return super().translate_path(path)
+
             def log_message(self, format, *args):
                 pass
 
