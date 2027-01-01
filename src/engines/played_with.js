@@ -497,6 +497,27 @@ FootyUI.bootGamePermalink(
         FootyUI.toast(msg, 'info');
       });
 
+      FootyUI?.FootyShortcuts?.registerModeShortcuts?.({
+        onHint: () => {
+          if (gameOver) return false;
+          const candidates = [
+            document.getElementById('hint-nat-btn'),
+            document.getElementById('hint-pos-btn'),
+          ].filter(
+            (btn) =>
+              btn &&
+              !btn.disabled &&
+              !btn.classList?.contains('hidden') &&
+              btn.style?.display !== 'none'
+          );
+          if (candidates.length === 0) return false;
+          const active = document.activeElement;
+          const target = candidates.includes(active) ? active : candidates[0];
+          target.click();
+          return true;
+        },
+      });
+
       // Delegate click for reveal matches hint buttons
       document.getElementById('clue-cards-section').addEventListener('click', (e) => {
         const btn = e.target.closest('.reveal-matches-btn');

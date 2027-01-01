@@ -214,6 +214,7 @@ FootyUI.bootGamePermalink(
       initUI();
       persistence.hydrate();
       renderState();
+      focusGuessPanelOnDesktopLoad();
     });
 
     let revealTimerId = null;
@@ -339,6 +340,11 @@ FootyUI.bootGamePermalink(
       const isRemoteOpponentTurn = () =>
         typeof window !== 'undefined' && window.FootyPassAndPlay?.isLocalPlayersTurn?.() === false;
 
+      const guessPanelEl = document.getElementById('fa-guess-panel');
+      if (guessPanelEl && !guessPanelEl.hasAttribute?.('tabindex')) {
+        guessPanelEl.setAttribute?.('tabindex', '-1');
+      }
+
       if (FootyUI?.FootyShortcuts?.registerModeShortcuts) {
         FootyUI.FootyShortcuts.registerModeShortcuts([
           {
@@ -414,6 +420,59 @@ FootyUI.bootGamePermalink(
             }
           });
         }
+      }
+    }
+
+    function isAnyModalOpenOnLoad() {
+      if (FootyUI?.FootyDialog?.isOpen?.()) return true;
+      const pnpModal = document.getElementById('fa-pnp-result-modal');
+      if (
+        pnpModal &&
+        !pnpModal.classList?.contains?.('hidden') &&
+        !pnpModal.hidden &&
+        pnpModal.style?.display !== 'none'
+      ) {
+        return true;
+      }
+      const dialogs = document.querySelectorAll?.(
+        '[role="dialog"][aria-modal="true"], [aria-modal="true"], [role="dialog"]'
+      );
+      if (dialogs) {
+        for (const el of dialogs) {
+          if (
+            el &&
+            el.id !== 'fa-toast-container' &&
+            el.id !== 'fa-cookie-consent-banner' &&
+            !el.classList?.contains?.('hidden') &&
+            !el.hidden &&
+            el.style?.display !== 'none'
+          ) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function focusGuessPanelOnDesktopLoad() {
+      if (gameOver) return;
+      const isDesktop =
+        typeof window !== 'undefined' &&
+        (typeof window.matchMedia !== 'function' ||
+          window.matchMedia('(min-width: 640px)').matches);
+      if (!isDesktop) return;
+      if (isAnyModalOpenOnLoad()) return;
+      const activeEl = document.activeElement;
+      if (activeEl && activeEl !== document.body) return;
+      const guessPanel = document.getElementById('fa-guess-panel');
+      if (!guessPanel || typeof guessPanel.focus !== 'function') return;
+      if (!guessPanel.hasAttribute?.('tabindex')) {
+        guessPanel.setAttribute?.('tabindex', '-1');
+      }
+      try {
+        guessPanel.focus({ preventScroll: true });
+      } catch (_) {
+        guessPanel.focus();
       }
     }
 

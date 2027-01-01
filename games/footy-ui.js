@@ -40851,14 +40851,34 @@
         rows.push({ label, keys: display });
       }
 
-      const coreRows = [
-        { label: uiT('shortcuts_action_focus_input', 'Focus guess input'), keys: ['/'] },
-        { label: uiT('shortcuts_action_hint', 'Reveal hint'), keys: ['H'] },
-        { label: uiT('shortcuts_action_stats', 'Open statistics'), keys: ['S'] },
-        { label: uiT('shortcuts_action_toggle_help', 'Toggle shortcuts guide'), keys: ['?'] },
-        { label: uiT('shortcuts_action_submit', 'Submit autocomplete pick'), keys: ['Enter'] },
-        { label: uiT('shortcuts_action_close', 'Close modal or list'), keys: ['Esc'] },
-      ];
+      const hasGuessInput = Boolean($id('guess-input'));
+      const hasHint = typeof modeHintHandler === 'function' || Boolean($id('hint-btn'));
+      const hasStats = Boolean($id('stats-btn') || $id('lobby-stats-btn'));
+
+      const coreRows = [];
+      if (hasGuessInput) {
+        coreRows.push({
+          label: uiT('shortcuts_action_focus_input', 'Focus guess input'),
+          keys: ['/'],
+        });
+      }
+      if (hasHint) {
+        coreRows.push({ label: uiT('shortcuts_action_hint', 'Reveal hint'), keys: ['H'] });
+      }
+      if (hasStats) {
+        coreRows.push({ label: uiT('shortcuts_action_stats', 'Open statistics'), keys: ['S'] });
+      }
+      coreRows.push({
+        label: uiT('shortcuts_action_toggle_help', 'Toggle shortcuts guide'),
+        keys: ['?'],
+      });
+      if (hasGuessInput) {
+        coreRows.push({
+          label: uiT('shortcuts_action_submit', 'Submit autocomplete pick'),
+          keys: ['Enter'],
+        });
+      }
+      coreRows.push({ label: uiT('shortcuts_action_close', 'Close modal or list'), keys: ['Esc'] });
       for (const row of coreRows) rows.push(row);
 
       const rowsHtml = rows

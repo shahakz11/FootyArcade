@@ -101,6 +101,7 @@ const FOOTY_SHELL_JS_MODULES = [
   'reminders.js',
   'backup.js',
   'settings.js',
+  'shortcuts.js',
   'runtime-bootstrap.js',
   'shell-compat.js',
 ];

@@ -724,6 +724,65 @@ function runMoreOrLessEnv({
 {
   const envKbd = runMoreOrLessEnv({ lang: 'en', puzzleNum: 5 });
 
+  // Desktop load adds tabindex="-1" and focuses #fa-guess-panel silently so M/L work immediately
+  assert.strictEqual(
+    envKbd.byId['fa-guess-panel'].getAttribute('tabindex'),
+    '-1',
+    '#fa-guess-panel must have tabindex="-1" for programmatic focus'
+  );
+  assert.strictEqual(
+    envKbd.document.activeElement,
+    envKbd.byId['fa-guess-panel'],
+    'Desktop load must place initial focus on #fa-guess-panel when no modal is open'
+  );
+
+  // Pressing 'm' immediately after load on #fa-guess-panel advances Round 1
+  const envInitialGuess = runMoreOrLessEnv({ lang: 'en', puzzleNum: 5 });
+  assert.strictEqual(
+    envInitialGuess.document.activeElement,
+    envInitialGuess.byId['fa-guess-panel']
+  );
+  let initialPrevented = false;
+  envInitialGuess.byId['fa-guess-panel'].dispatchEvent({
+    type: 'keydown',
+    key: 'm',
+    preventDefault() {
+      initialPrevented = true;
+    },
+  });
+  assert.strictEqual(initialPrevented, true, 'Pressing m on initial load must be handled');
+  assert.strictEqual(
+    envInitialGuess.byId['challenger-stat-value'].textContent,
+    '80',
+    'Pressing m immediately after load must submit Round 1'
+  );
+
+  // Moving focus to document.body or a header link disables M/L/Arrow keys (WCAG 2.2 SC 2.1.4)
+  const headerLink = envKbd.document.createElement('a');
+  headerLink.id = 'header-home-link';
+  headerLink.focus();
+  assert.strictEqual(envKbd.document.activeElement, headerLink);
+  let headerPrevented = false;
+  envKbd.byId['fa-guess-panel'].dispatchEvent({
+    type: 'keydown',
+    key: 'l',
+    target: headerLink,
+    preventDefault() {
+      headerPrevented = true;
+    },
+  });
+  assert.strictEqual(
+    headerPrevented,
+    false,
+    'Pressing l while focused on header link must be blocked'
+  );
+  assert.strictEqual(
+    envKbd.byId['challenger-stat-value'].textContent,
+    '?',
+    'Pressing l on header link must not submit a guess'
+  );
+  envKbd.document.activeElement = envKbd.document.body;
+
   // Shortcuts must be attached to #fa-guess-panel, and document keydown must ignore shortcut keys
   assert.strictEqual(
     (envKbd.byId['fa-guess-panel']._listeners.keydown || []).length,
