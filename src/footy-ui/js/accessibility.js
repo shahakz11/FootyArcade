@@ -69,52 +69,43 @@ export const FootyAnnouncer = (function () {
     return el;
   }
 
-  function init() {
-    if (!canAccessDom()) return { polite: null, assertive: null };
-    const polite = ensureRegion(POLITE_ID, 'status', 'polite');
-    const assertive = ensureRegion(ASSERTIVE_ID, 'alert', 'assertive');
-    return { polite, assertive };
-  }
+  const init = () =>
+    canAccessDom()
+      ? {
+          polite: ensureRegion(POLITE_ID, 'status', 'polite'),
+          assertive: ensureRegion(ASSERTIVE_ID, 'alert', 'assertive'),
+        }
+      : { polite: null, assertive: null };
 
   function stripEmojis(message) {
-    const raw = String(message == null ? '' : message).trim();
-    if (!raw) return '';
-    // Strip decorative emojis, pictographs, dingbats, variation selectors, and ZWJ while preserving EN/ES text
-    const cleaned = raw
-      // eslint-disable-next-line no-misleading-character-class
-      .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}]/gu, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-    return cleaned || raw;
+    const raw = `${message ?? ''}`.trim();
+    return (
+      raw &&
+      (raw
+        // eslint-disable-next-line no-misleading-character-class
+        .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}]/gu, '')
+        .replace(/\s+/g, ' ')
+        .trim() ||
+        raw)
+    );
   }
 
-  function joinMessages(messages) {
-    return messages
-      .map((m) => String(m || '').trim())
+  const joinMessages = (messages) =>
+    messages
+      .map((m) => `${m || ''}`.trim())
       .filter(Boolean)
-      .reduce((acc, part) => {
-        if (!acc) return part;
-        return /[.!?]$/.test(acc) ? `${acc} ${part}` : `${acc}. ${part}`;
-      }, '');
-  }
+      .reduce((a, p) => (a ? `${a}${/[.!?]$/.test(a) ? ' ' : '. '}${p}` : p), '');
 
   function announce(message, politeness = 'polite') {
     const cleanText = stripEmojis(message);
     if (!cleanText) return '';
 
-    const level = politeness === 'assertive' ? 'assertive' : 'polite';
-    const regions = init();
-    const region = level === 'assertive' ? regions.assertive : regions.polite;
+    const level = politeness === 'assertive' ? 'assertive' : 'polite',
+      region = init()[level];
     if (!region) return cleanText;
 
-    if (!pendingQueue[level].includes(cleanText)) {
-      pendingQueue[level].push(cleanText);
-    }
-
-    if (pendingTimers[level]) {
-      clearTimeout(pendingTimers[level]);
-      pendingTimers[level] = null;
-    }
+    if (!pendingQueue[level].includes(cleanText)) pendingQueue[level].push(cleanText);
+    clearTimeout(pendingTimers[level]);
 
     // Clear synchronously so repeated identical messages across actions still trigger AT speech
     region.textContent = '';
@@ -123,23 +114,14 @@ export const FootyAnnouncer = (function () {
       pendingTimers[level] = null;
       const combined = joinMessages(pendingQueue[level]);
       pendingQueue[level] = [];
-      if (combined) {
-        region.textContent = combined;
-      }
+      if (combined) region.textContent = combined;
     }, FLUSH_DELAY_MS);
 
     return cleanText;
   }
 
-  function formatDetails(details) {
-    if (Array.isArray(details)) {
-      return details
-        .map((part) => stripEmojis(part))
-        .filter(Boolean)
-        .join(', ');
-    }
-    return stripEmojis(details);
-  }
+  const formatDetails = (d) =>
+    Array.isArray(d) ? d.map(stripEmojis).filter(Boolean).join(', ') : stripEmojis(d);
 
   const _a11yReveal = (key, en, es, pt, details, opts) => {
     const d = formatDetails(details);
@@ -183,14 +165,15 @@ export const FootyAnnouncer = (function () {
 
   function clear() {
     for (const level of ['polite', 'assertive']) {
-      if (pendingTimers[level]) clearTimeout(pendingTimers[level]);
+      clearTimeout(pendingTimers[level]);
       pendingTimers[level] = null;
       pendingQueue[level] = [];
     }
-    if (!canAccessDom()) return;
-    for (const id of [POLITE_ID, ASSERTIVE_ID]) {
-      const el = $id(id);
-      if (el) el.textContent = '';
+    if (canAccessDom()) {
+      for (const id of [POLITE_ID, ASSERTIVE_ID]) {
+        const el = $id(id);
+        if (el) el.textContent = '';
+      }
     }
   }
 
@@ -268,9 +251,9 @@ export function initBypassAndLandmarks() {
   let nav = null;
   const header = q(doc, 'header');
   if (header) {
-    nav = _attr(header, 'role') === 'navigation' ? header : q(header, 'nav, [role="navigation"]');
+    nav = _attr(header, 'role') === 'navigation' ? header : q(header, 'nav,[role="navigation"]');
     if (!nav) {
-      const isNav = (el) => !!(q(el, 'a[href], button') && !q(el, 'h1, h2, h3, h4, h5, h6'));
+      const isNav = (el) => !!(q(el, 'a[href],button') && !q(el, 'h1,h2,h3,h4,h5,h6'));
       const navTarget =
         q(header, '.fa-game-header-controls') ||
         [...(header.children || [])]

@@ -307,13 +307,14 @@
   }
 
   function createHeaderIconBtn(id, cls, ariaLabel, title, iconPath, onClick) {
-    const btn = $el('button');
-    btn.id = id;
-    btn.type = 'button';
-    btn.className = `${cls} text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer`;
+    const btn = Object.assign($el('button'), {
+      id,
+      type: 'button',
+      className: `${cls} text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer`,
+      title,
+      innerHTML: faIconSvg(iconPath, 20),
+    });
     btn.setAttribute('aria-label', ariaLabel);
-    btn.title = title;
-    btn.innerHTML = faIconSvg(iconPath, 20);
     btn.addEventListener('click', () => onClick(btn));
     return btn;
   }
@@ -382,13 +383,13 @@
 
   function mountFeedbackTrigger() {
     if (typeof document > 'u' || $id('fa-feedback-btn') || $id('fa-feedback-modal')) return;
-    const trigger = $el('button');
-    trigger.type = 'button';
-    trigger.className = 'fa-feedback-trigger';
-    trigger.id = 'fa-feedback-btn';
-    trigger.innerHTML = `${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}<span>${_tKey('feedback', 'Feedback')}</span>`;
-    const dock = $el('div');
-    dock.className = 'fa-feedback-dock';
+    const trigger = Object.assign($el('button'), {
+      type: 'button',
+      className: 'fa-feedback-trigger',
+      id: 'fa-feedback-btn',
+      innerHTML: `${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}<span>${_tKey('feedback', 'Feedback')}</span>`,
+    });
+    const dock = Object.assign($el('div'), { className: 'fa-feedback-dock' });
     dock.appendChild(trigger);
     (
       document.querySelector?.('footer') ||
@@ -418,30 +419,31 @@
   }
 
   function applyDisplayPrefs(prefs, notify) {
-    const n = (_memoryDisplayPrefs = _normalizePrefs(prefs));
+    const n = (_memoryDisplayPrefs = _normalizePrefs(prefs)),
+      isDark = n.theme === 'dark';
     if (typeof document < 'u') {
       const root = document.documentElement;
       if (root) {
         root.setAttribute?.('data-theme', n.theme);
         root.setAttribute?.('data-contrast', n.contrast);
-        root.classList?.[n.theme === 'dark' ? 'add' : 'remove']('dark');
+        root.classList?.[isDark ? 'add' : 'remove']('dark');
         let meta = document.querySelector?.('meta[name="theme-color"]');
         if (!meta && document.head && document.createElement) {
           (meta = $el('meta')).name = 'theme-color';
           document.head.appendChild(meta);
         }
-        meta?.setAttribute?.('content', n.theme === 'dark' ? '#0f172a' : '#f8fafc');
+        meta?.setAttribute?.('content', isDark ? '#0f172a' : '#f8fafc');
       }
       [
-        ['dark-theme', n.theme === 'dark'],
+        ['dark-theme', isDark],
         ['high-contrast', n.contrast === 'high'],
         ['sound-effects', n.sound !== 'off'],
       ].forEach(([k, v]) => $id(`fa-toggle-${k}`)?.setAttribute?.('aria-checked', `${v}`));
     }
     if (notify) {
       try {
-        const type = 'footy:display-prefs-changed';
-        const detail = { ...n };
+        const type = 'footy:display-prefs-changed',
+          detail = { ...n };
         window?.dispatchEvent?.(
           typeof CustomEvent < 'u' ? new CustomEvent(type, { detail }) : { type, detail }
         );
@@ -1988,52 +1990,43 @@
       return el;
     }
 
-    function init() {
-      if (!canAccessDom()) return { polite: null, assertive: null };
-      const polite = ensureRegion(POLITE_ID, 'status', 'polite');
-      const assertive = ensureRegion(ASSERTIVE_ID, 'alert', 'assertive');
-      return { polite, assertive };
-    }
+    const init = () =>
+      canAccessDom()
+        ? {
+            polite: ensureRegion(POLITE_ID, 'status', 'polite'),
+            assertive: ensureRegion(ASSERTIVE_ID, 'alert', 'assertive'),
+          }
+        : { polite: null, assertive: null };
 
     function stripEmojis(message) {
-      const raw = String(message == null ? '' : message).trim();
-      if (!raw) return '';
-      // Strip decorative emojis, pictographs, dingbats, variation selectors, and ZWJ while preserving EN/ES text
-      const cleaned = raw
-        // eslint-disable-next-line no-misleading-character-class
-        .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}]/gu, '')
-        .replace(/\s+/g, ' ')
-        .trim();
-      return cleaned || raw;
+      const raw = `${message ?? ''}`.trim();
+      return (
+        raw &&
+        (raw
+          // eslint-disable-next-line no-misleading-character-class
+          .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}]/gu, '')
+          .replace(/\s+/g, ' ')
+          .trim() ||
+          raw)
+      );
     }
 
-    function joinMessages(messages) {
-      return messages
-        .map((m) => String(m || '').trim())
+    const joinMessages = (messages) =>
+      messages
+        .map((m) => `${m || ''}`.trim())
         .filter(Boolean)
-        .reduce((acc, part) => {
-          if (!acc) return part;
-          return /[.!?]$/.test(acc) ? `${acc} ${part}` : `${acc}. ${part}`;
-        }, '');
-    }
+        .reduce((a, p) => (a ? `${a}${/[.!?]$/.test(a) ? ' ' : '. '}${p}` : p), '');
 
     function announce(message, politeness = 'polite') {
       const cleanText = stripEmojis(message);
       if (!cleanText) return '';
 
-      const level = politeness === 'assertive' ? 'assertive' : 'polite';
-      const regions = init();
-      const region = level === 'assertive' ? regions.assertive : regions.polite;
+      const level = politeness === 'assertive' ? 'assertive' : 'polite',
+        region = init()[level];
       if (!region) return cleanText;
 
-      if (!pendingQueue[level].includes(cleanText)) {
-        pendingQueue[level].push(cleanText);
-      }
-
-      if (pendingTimers[level]) {
-        clearTimeout(pendingTimers[level]);
-        pendingTimers[level] = null;
-      }
+      if (!pendingQueue[level].includes(cleanText)) pendingQueue[level].push(cleanText);
+      clearTimeout(pendingTimers[level]);
 
       // Clear synchronously so repeated identical messages across actions still trigger AT speech
       region.textContent = '';
@@ -2042,23 +2035,14 @@
         pendingTimers[level] = null;
         const combined = joinMessages(pendingQueue[level]);
         pendingQueue[level] = [];
-        if (combined) {
-          region.textContent = combined;
-        }
+        if (combined) region.textContent = combined;
       }, FLUSH_DELAY_MS);
 
       return cleanText;
     }
 
-    function formatDetails(details) {
-      if (Array.isArray(details)) {
-        return details
-          .map((part) => stripEmojis(part))
-          .filter(Boolean)
-          .join(', ');
-      }
-      return stripEmojis(details);
-    }
+    const formatDetails = (d) =>
+      Array.isArray(d) ? d.map(stripEmojis).filter(Boolean).join(', ') : stripEmojis(d);
 
     const _a11yReveal = (key, en, es, pt, details, opts) => {
       const d = formatDetails(details);
@@ -2102,14 +2086,15 @@
 
     function clear() {
       for (const level of ['polite', 'assertive']) {
-        if (pendingTimers[level]) clearTimeout(pendingTimers[level]);
+        clearTimeout(pendingTimers[level]);
         pendingTimers[level] = null;
         pendingQueue[level] = [];
       }
-      if (!canAccessDom()) return;
-      for (const id of [POLITE_ID, ASSERTIVE_ID]) {
-        const el = $id(id);
-        if (el) el.textContent = '';
+      if (canAccessDom()) {
+        for (const id of [POLITE_ID, ASSERTIVE_ID]) {
+          const el = $id(id);
+          if (el) el.textContent = '';
+        }
       }
     }
 
@@ -2187,9 +2172,9 @@
     let nav = null;
     const header = q(doc, 'header');
     if (header) {
-      nav = _attr(header, 'role') === 'navigation' ? header : q(header, 'nav, [role="navigation"]');
+      nav = _attr(header, 'role') === 'navigation' ? header : q(header, 'nav,[role="navigation"]');
       if (!nav) {
-        const isNav = (el) => !!(q(el, 'a[href], button') && !q(el, 'h1, h2, h3, h4, h5, h6'));
+        const isNav = (el) => !!(q(el, 'a[href],button') && !q(el, 'h1,h2,h3,h4,h5,h6'));
         const navTarget =
           q(header, '.fa-game-header-controls') ||
           [...(header.children || [])]
@@ -5112,22 +5097,196 @@
 
   runtimeState._consentUi = consentUi;
 
+  // ── Module: src/footy-ui/js/mixpanel.js ──
+  // Lazy-loaded Mixpanel Analytics & Session Replay bridge (EU data residency)
+
+  const MP_TOKEN = '07822ab42facd43a603781563a60cd68';
+  const MP_API_HOST = 'https://api-eu.mixpanel.com';
+  const MP_CDN_URL = 'https://cdn.mxpnl.com/libs/mixpanel-2-latest.min.js';
+  const MP_QUEUE_MAX = 100;
+  const MP_STUB_METHODS = [
+    'track',
+    'identify',
+    'alias',
+    'register',
+    'register_once',
+    'unregister',
+    'opt_in_tracking',
+    'opt_out_tracking',
+    'has_opted_in_tracking',
+    'has_opted_out_tracking',
+    'clear_opt_in_out_tracking',
+    'start_session_recording',
+    'stop_session_recording',
+    'reset',
+  ];
+
+  let _mpInitialized = false;
+  let _mpScriptInjected = false;
+  let _mpOptedOut = false;
+  let _mpFailed = false;
+
+  function buildMixpanelConfig() {
+    return {
+      api_host: MP_API_HOST,
+      persistence: 'localStorage',
+      track_pageview: false,
+      record_sessions_percent: 100,
+      record_heatmap_data: true,
+      record_mask_text_selector: '[data-mp-mask], .mp-mask, #contact-form, #report-bug-form',
+      record_block_selector: '[data-mp-block], .mp-block',
+      record_collect_fonts: false,
+    };
+  }
+
+  function _mpWin() {
+    return typeof window < 'u' ? window : null;
+  }
+
+  function _mpDoc() {
+    return typeof document < 'u' ? document : null;
+  }
+
+  function _mpIsOffline() {
+    return typeof navigator < 'u' && navigator?.onLine === false;
+  }
+
+  function _mpEnsureStub(win) {
+    if (win.mixpanel) return win.mixpanel;
+    const stub = [];
+    stub._i = [];
+    stub.__SV = 1.2;
+    stub.people = [];
+    stub.toString = (short) => (short ? 'mixpanel' : 'mixpanel (stub)');
+    stub.init = (token, config, name) => {
+      stub._i.push([token, config, name]);
+    };
+    for (const method of MP_STUB_METHODS) {
+      stub[method] = (...args) => {
+        if (!_mpFailed && stub.length < MP_QUEUE_MAX) {
+          stub.push([method, ...args]);
+        }
+      };
+    }
+    win.mixpanel = stub;
+    return stub;
+  }
+
+  function _mpInjectScript(doc) {
+    if (_mpScriptInjected || _mpFailed || _mpIsOffline() || !doc?.createElement) return;
+    try {
+      const existing = doc.querySelector?.(`script[src="${MP_CDN_URL}"]`);
+      if (existing) {
+        _mpScriptInjected = true;
+        return;
+      }
+      const script = doc.createElement('script');
+      script.async = true;
+      script.src = MP_CDN_URL;
+      script.onerror = () => {
+        _mpFailed = true;
+      };
+      (doc.head || doc.body || doc.documentElement)?.appendChild?.(script);
+      _mpScriptInjected = true;
+    } catch (_) {
+      _mpFailed = true;
+    }
+  }
+
+  function _mpEnsureInitialized() {
+    const win = _mpWin();
+    if (!win || _mpFailed) return null;
+    const mp = _mpEnsureStub(win);
+    if (!_mpInitialized) {
+      _mpInitialized = true;
+      _mpOptedOut = false;
+      try {
+        mp.init?.(MP_TOKEN, buildMixpanelConfig());
+      } catch (_) {
+        _mpFailed = true;
+        return null;
+      }
+    }
+    _mpInjectScript(_mpDoc());
+    return mp;
+  }
+
+  function syncMixpanelConsentImpl(status) {
+    const win = _mpWin();
+    if (!win) return;
+    if (status === 'granted') {
+      const wasInit = _mpInitialized;
+      const mp = _mpEnsureInitialized();
+      if (!mp) return;
+      if (wasInit && _mpOptedOut) {
+        _mpOptedOut = false;
+        try {
+          if (Array.isArray(mp) && Array.isArray(mp._i) && mp._i[0]?.[1]) {
+            mp._i[0][1].opt_out_tracking_by_default = false;
+            mp._i[0][1].record_sessions_percent = 100;
+          }
+          mp.opt_in_tracking?.();
+          mp.start_session_recording?.();
+        } catch (_) {}
+      }
+      return;
+    }
+
+    // Consent revoked / denied: never initialize if not already initialized
+    if (!_mpInitialized && !win.mixpanel) return;
+    _mpOptedOut = true;
+    const mp = win.mixpanel;
+    if (!mp) return;
+    try {
+      if (Array.isArray(mp)) {
+        mp.length = 0;
+        if (Array.isArray(mp._i) && mp._i[0]?.[1]) {
+          mp._i[0][1].opt_out_tracking_by_default = true;
+          mp._i[0][1].record_sessions_percent = 0;
+        }
+      }
+      mp.stop_session_recording?.();
+      mp.opt_out_tracking?.();
+      mp.reset?.();
+    } catch (_) {}
+  }
+
+  function trackMixpanelEventImpl(eventName, props) {
+    if (!eventName || _mpOptedOut || _mpFailed) return;
+    const win = _mpWin();
+    if (!win || win.FootyConsent?.getConsent?.() !== 'granted') return;
+    const mp = _mpEnsureInitialized();
+    if (!mp || typeof mp.track !== 'function') return;
+    try {
+      const clean = {};
+      if (props && typeof props === 'object') {
+        for (const [k, v] of Object.entries(props)) {
+          if (v !== undefined && k !== 'transport_type') clean[k] = v;
+        }
+      }
+      mp.track(eventName, clean);
+    } catch (_) {}
+  }
+
+  function mixpanelBridge(a, b) {
+    return b === undefined ? syncMixpanelConsentImpl(a) : trackMixpanelEventImpl(a, b);
+  }
+  const mp = mixpanelBridge;
+
   // ── Module: src/footy-ui/js/consent.js ──
   // GDPR Cookie Consent & Google Consent Mode v2
 
   // ────────────────────────────────────────────────────────
-  // ────────────────────────────────────────────────────────
   // 10. GDPR Cookie Consent & Google Consent Mode v2
   // ────────────────────────────────────────────────────────
   function updateGtagConsent(status) {
-    if (typeof window < 'u') {
-      window.gtag?.('consent', 'update', {
-        ad_storage: status,
-        ad_user_data: status,
-        ad_personalization: status,
-        analytics_storage: status,
-      });
-    }
+    W()?.gtag?.('consent', 'update', {
+      ad_storage: status,
+      ad_user_data: status,
+      ad_personalization: status,
+      analytics_storage: status,
+    });
+    syncMixpanelConsent(status);
   }
 
   const FootyConsent = {
@@ -5135,7 +5294,7 @@
     LEGACY_KEY: 'footy_consent',
 
     getConsent() {
-      try {
+      return safeTry(() => {
         const s = localStorage,
           stored = s.getItem(this.STORAGE_KEY);
         if (stored === 'granted' || stored === 'denied') return stored;
@@ -5145,25 +5304,23 @@
           s.setItem(this.STORAGE_KEY, mapped);
           return mapped;
         }
-      } catch {}
-      return null;
+        return null;
+      }, null);
     },
 
     setConsent(status) {
-      const isGranted = status === 'granted';
-      const normalized = isGranted ? 'granted' : 'denied';
-      try {
+      const isGranted = status === 'granted',
+        normalized = isGranted ? 'granted' : 'denied';
+      safeTry(() => {
         const s = localStorage;
         s.setItem(this.STORAGE_KEY, normalized);
         s.setItem(this.LEGACY_KEY, isGranted ? 'accepted' : 'declined');
         if (!isGranted) s.removeItem('footy_visitor_id');
-      } catch {}
+      });
       hasPwaAutoPromptEligibility();
 
       if (!isGranted) {
-        try {
-          sessionStorage.removeItem('footy_session_id');
-        } catch {}
+        safeTry(() => sessionStorage.removeItem('footy_session_id'));
         clearAttributionStorage();
         clearPreConsentEvents();
         clearAnalyticsBatchQueue();
@@ -5189,74 +5346,49 @@
       this._deferredShow = null;
       this.hideBanner();
 
-      if (typeof FootyI18n !== 'undefined') {
-        toast(_tKey('toast_consent_saved', ''), 'success');
-      }
+      if (typeof FootyI18n < 'u') toast(_tKey('toast_consent_saved', ''), 'success');
     },
 
-    _lastTriggerEl: null,
-    _hideTimer: null,
-    _resizeHandler: null,
-    _deferredShow: null,
-    _dialogListenerWin: null,
-    _cssWaitCleanup: null,
-
     _isDialogOpen() {
-      return Boolean(
-        runtimeState._footyDialog?.isOpen?.() ||
-        (typeof window < 'u' && window.FootyUI?.FootyDialog?.isOpen?.())
-      );
+      return !!(runtimeState._footyDialog?.isOpen?.() || W()?.FootyUI?.FootyDialog?.isOpen?.());
     },
 
     _ensureDialogListener() {
-      if (typeof window > 'u' || !window.addEventListener) return;
-      if (this._dialogListenerWin === window) return;
-      this._dialogListenerWin = window;
-      window.addEventListener('footy:dialog-change', this._onDialogChange);
+      const win = W();
+      if (!win?.addEventListener || this._dialogListenerWin === win) return;
+      this._dialogListenerWin = win;
+      win.addEventListener('footy:dialog-change', this._onDialogChange);
     },
 
     _onDialogChange() {
-      if (FootyConsent._isDialogOpen()) {
-        const suspended = runtimeState._consentUi?.suspendBanner?.(FootyConsent);
-        if (suspended && !FootyConsent.getConsent() && !FootyConsent._deferredShow) {
-          FootyConsent._deferredShow = {};
-        }
+      const fc = FootyConsent,
+        ui = runtimeState._consentUi;
+      if (fc._isDialogOpen()) {
+        if (ui?.suspendBanner?.(fc) && !fc.getConsent() && !fc._deferredShow) fc._deferredShow = {};
         return;
       }
-
-      if (FootyConsent._deferredShow) {
-        const opts = FootyConsent._deferredShow;
-        FootyConsent._deferredShow = null;
-        if (!FootyConsent.getConsent() || opts.force) {
-          FootyConsent.showBanner(opts);
-          return;
-        }
+      if (fc._deferredShow) {
+        const opts = fc._deferredShow;
+        fc._deferredShow = null;
+        if (!fc.getConsent() || opts.force) return fc.showBanner(opts);
       }
-
-      if (FootyConsent.getConsent()) {
-        runtimeState._consentUi?.cleanupSuspendedBanner?.(FootyConsent);
-      } else {
-        runtimeState._consentUi?.resumeBanner?.(FootyConsent);
-      }
+      ui?.[fc.getConsent() ? 'cleanupSuspendedBanner' : 'resumeBanner']?.(fc);
     },
 
-    showBanner(options = {}) {
-      const opts = options || {};
+    showBanner(opts = {}) {
+      opts ||= {};
       this._ensureDialogListener();
+      const ui = runtimeState._consentUi;
       if (!opts.force && this._isDialogOpen()) {
         this._deferredShow = opts;
-        runtimeState._consentUi?.suspendBanner?.(this);
-        return;
+        return ui?.suspendBanner?.(this);
       }
       this._deferredShow = null;
-      if (runtimeState._consentUi) {
-        runtimeState._consentUi.showBanner(this, opts);
-        return;
-      }
-      return runtimeState
-        ._loadConsentUi?.()
-        .then((m) => m?.showConsentBanner?.(this, opts))
-        .catch(() => {});
+      if (ui) return ui.showBanner(this, opts);
+      return runtimeState._loadConsentUi?.().then(
+        (m) => m?.showConsentBanner?.(this, opts),
+        () => {}
+      );
     },
 
     hideBanner() {
@@ -5267,17 +5399,17 @@
     },
 
     bindSettingsTriggers() {
-      if (typeof document > 'u') return;
-      document.querySelectorAll('[data-action="open-cookie-settings"]').forEach((btn) => {
-        btn.removeEventListener('click', this._onTriggerClick);
-        btn.addEventListener('click', this._onTriggerClick);
-      });
+      D()
+        ?.querySelectorAll('[data-action="open-cookie-settings"]')
+        .forEach((btn) => {
+          btn.removeEventListener('click', this._onTriggerClick);
+          btn.addEventListener('click', this._onTriggerClick);
+        });
     },
 
     _onTriggerClick(e) {
       e?.preventDefault?.();
-      FootyConsent._lastTriggerEl =
-        e?.currentTarget || (typeof document < 'u' ? document.activeElement : null);
+      FootyConsent._lastTriggerEl = e?.currentTarget || D()?.activeElement || null;
       FootyConsent.showBanner({ focus: true, scrollIntoView: true, force: true });
     },
   };
@@ -5293,16 +5425,16 @@
     }
     FootyConsent.bindSettingsTriggers();
 
-    if (typeof window < 'u') {
-      window.addEventListener?.('online', replayOfflineTelemetryQueue);
-      const logErr = (description, fatal) => {
-        if (FootyConsent.getConsent() === 'granted')
-          window.gtag?.('event', 'exception', { description, fatal });
-      };
-      window.addEventListener('error', (e) =>
+    const win = W();
+    if (win) {
+      win.addEventListener?.('online', replayOfflineTelemetryQueue);
+      const logErr = (description, fatal) =>
+        FootyConsent.getConsent() === 'granted' &&
+        win.gtag?.('event', 'exception', { description, fatal });
+      win.addEventListener('error', (e) =>
         logErr(`${e.message} at ${e.filename}:${e.lineno}`, true)
       );
-      window.addEventListener('unhandledrejection', (e) =>
+      win.addEventListener('unhandledrejection', (e) =>
         logErr(`Unhandled Promise: ${e.reason?.message || e.reason || 'unknown'}`, false)
       );
     }
@@ -5467,7 +5599,7 @@
       if (urlSource && granted) {
         withLS((s) => {
           writeAttrs(s);
-          if ((!localAttr && (explicitUrlSource || hasUtm || !prevStoredSource)) || !liveExp(s)) {
+          if (!localAttr && (explicitUrlSource || hasUtm || !prevStoredSource || !liveExp(s))) {
             s.setItem(ATTR_EXP_KEY, `${now + 6048e5}`);
           }
         });
@@ -5809,9 +5941,11 @@
     const token = activeReplayLockToken,
       deliveries = activeReplayDeliveries;
     activeReplayDeliveries = null;
-    if (!deliveries || !token) return;
-    if (deliveries.length) Promise.all(deliveries).finally(() => releaseOfflineReplayLock(token));
-    else releaseOfflineReplayLock(token);
+    if (deliveries && token) {
+      deliveries.length
+        ? Promise.all(deliveries).finally(() => releaseOfflineReplayLock(token))
+        : releaseOfflineReplayLock(token);
+    }
   };
 
   const persistOfflineQ = (events) => {
@@ -6122,8 +6256,9 @@
         if (isPageView && (hasQueuedPageView || runtimeState.hasTrackedPageView)) return;
         if (isStart && (hasQueuedGameStart || runtimeState.hasTrackedGameStart)) return;
         if (preConsentQueue.length >= PRE_CONSENT_QUEUE_MAX) {
-          if (!isProtectedPreConsent(eventName)) return;
-          const i = preConsentQueue.findIndex((q) => !isProtectedPreConsent(q[0]));
+          const i = isProtectedPreConsent(eventName)
+            ? preConsentQueue.findIndex((q) => !isProtectedPreConsent(q[0]))
+            : -1;
           if (i < 0) return;
           preConsentQueue.splice(i, 1);
         }
@@ -6285,13 +6420,15 @@
       (isEnd && runtimeState.forceGameEndBeacon)
     );
 
-    // Bridge to Google Analytics 4 (gtag)
-    // Skip manual page_view forwarding because gtag("config", "G-8BC1041NX3")
+    // Bridge to Google Analytics 4 (gtag) & Mixpanel
+    // Skip manual GA4 page_view forwarding because gtag("config", "G-8BC1041NX3")
     // already emits an automatic GA4 page_view on every public page load.
     const gtagFn = W()?.gtag;
-    if (!isPageView && isAnalyticsFn(gtagFn)) {
+    const hasGtag = !isPageView && isAnalyticsFn(gtagFn);
+    const hasMp = runtimeState._mp || runtimeState._lmp;
+    if (hasGtag || hasMp) {
       safeTry(() => {
-        const gtagParams = {};
+        const evProps = {};
         for (const [keys, mode] of [
           [
             csv(
@@ -6304,17 +6441,29 @@
         ]) {
           for (const pk of keys) {
             const v = payload[pk];
-            if (!mode || (mode > 1 ? v : v !== undefined)) gtagParams[toSnake(pk)] = v;
+            if (!mode || (mode > 1 ? v : v !== undefined)) evProps[toSnake(pk)] = v;
           }
         }
-        if (cleanEventUrl) gtagParams.page_location = cleanEventUrl;
-        if (useBeacon) gtagParams.transport_type = 'beacon';
-        gtagFn('event', eventName, gtagParams);
+        if (cleanEventUrl) evProps.page_location = cleanEventUrl;
+        if (useBeacon) evProps.transport_type = 'beacon';
+        if (hasGtag) gtagFn('event', eventName, evProps);
+        if (hasMp) _mp(eventName, evProps);
       });
     }
 
     if (canDispatchAnalytics()) enqueueAnalyticsEvent(payload, useBeacon, isEnd || useBeacon);
   }
+
+  const _mp = (a, b) =>
+    runtimeState._mp
+      ? runtimeState._mp(a, b)
+      : runtimeState._lmp?.().then(
+          (m) => (runtimeState._mp = m.mp)(a, b),
+          () => {}
+        );
+
+  const syncMixpanelConsent = (s) =>
+    (s === 'granted' ? canDispatchAnalytics(1) : runtimeState._mp) && _mp(s);
 
   // ── Language Switcher ────────────────────────────────────
   function initLanguageSwitcher(containerId = 'lang-switcher') {
@@ -20032,6 +20181,7 @@
   // Concatenated after all synchronous modules in FOOTY_SHELL_JS_MODULES by scripts/build_runtime.js.
 
   function initFootyShellRuntime(global) {
+    runtimeState._mp = mixpanelBridge;
     bootstrapFootyRuntime(
       global,
       {
