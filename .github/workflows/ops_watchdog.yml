@@ -36,11 +36,15 @@ permissions:
 
 concurrency:
   group: ops-watchdog-${{ github.event.workflow_run.name || 'full' }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   ops_watchdog:
     name: Reconcile Ops Watchdog Issues
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion != 'cancelled' &&
+      github.event.workflow_run.conclusion != 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

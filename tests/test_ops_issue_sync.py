@@ -10,6 +10,7 @@ from typing import Any
 
 from scripts.ops_issue_sync import (
     DEFAULT_LABELS,
+    DEFAULT_OPEN_PULLS_MAX_PAGES,
     MONITORED_WORKFLOWS,
     _list_open_issues,
     audit_dirty_prs,
@@ -293,6 +294,10 @@ class TestOpsIssueSync(unittest.TestCase):
         self.assertIn("schedule:", text)
         self.assertIn("issues: write", text)
         self.assertIn("persist-credentials: false", text)
+        self.assertIn("cancel-in-progress: true", text)
+        self.assertIn("github.event_name != 'workflow_run'", text)
+        self.assertIn("github.event.workflow_run.conclusion != 'cancelled'", text)
+        self.assertIn("github.event.workflow_run.conclusion != 'skipped'", text)
         self.assertIn("python3 scripts/ops_issue_sync.py", text)
         for spec in MONITORED_WORKFLOWS:
             self.assertIn(spec["name"], text)
@@ -342,8 +347,8 @@ class TestOpsIssueSync(unittest.TestCase):
         self.assertEqual(
             requested_endpoints,
             [
-                "GET repos/owner/repo/issues?state=open&per_page=100&page=1",
-                "GET repos/owner/repo/issues?state=open&per_page=100&page=2",
+                "GET repos/owner/repo/issues?state=open&labels=source:ci-watchdog&per_page=100&page=1",
+                "GET repos/owner/repo/issues?state=open&labels=source:ci-watchdog&per_page=100&page=2",
             ],
         )
 
@@ -640,11 +645,15 @@ class TestOpsIssueSync(unittest.TestCase):
         now = datetime(2026, 12, 30, 21, 0, tzinfo=UTC)
         fresh_ts = (now - timedelta(hours=1)).isoformat()
         run_pages_fetched = 0
+        success_fallback_calls = 0
 
         def fake_api(endpoint: str, *, method: str = "GET", payload: dict[str, Any] | None = None):
-            nonlocal run_pages_fetched
+            nonlocal run_pages_fetched, success_fallback_calls
             if endpoint.startswith("repos/owner/repo/actions/workflows?"):
                 return {"workflows": [{"id": 1, "name": "Deploy Playmaker to Firebase Hosting"}]}
+            if "/workflows/1/runs?" in endpoint and "status=success" in endpoint:
+                success_fallback_calls += 1
+                return {"workflow_runs": []}
             if "/workflows/1/runs?" in endpoint:
                 run_pages_fetched += 1
                 return {
@@ -673,6 +682,7 @@ class TestOpsIssueSync(unittest.TestCase):
             api_fn=fake_api,
         )
         self.assertEqual(run_pages_fetched, 5)
+        self.assertEqual(success_fallback_calls, 1)
         by_key = {item["key"]: item for item in results}
         self.assertEqual(by_key["deploy:hosting-stale"]["status"], "alert")
         self.assertEqual(by_key["deploy:hosting-stale"]["action"], "would_create")
@@ -723,6 +733,192 @@ class TestOpsIssueSync(unittest.TestCase):
             self.assertNotEqual(
                 posted_labels[label]["description"], "Managed by Playmaker Ops Watchdog"
             )
+
+    def test_audit_monitored_workflows_handles_15_plus_cancelled_runs_before_green_deploy(self):
+        now = datetime(2026, 12, 30, 23, 59, tzinfo=UTC)
+        green_ts = (now - timedelta(minutes=78)).isoformat()
+        cancelled_runs = [
+            {
+                "id": 52866651788 - i,
+                "conclusion": "cancelled",
+                "created_at": (now - timedelta(minutes=i + 1)).isoformat(),
+                "updated_at": (now - timedelta(minutes=i + 1)).isoformat(),
+                "head_sha": f"burst{i:04d}",
+                "event": "push",
+                "html_url": f"https://example.com/run/{52866651788 - i}",
+            }
+            for i in range(16)
+        ]
+        green_run = {
+            "id": 52854225585,
+            "conclusion": "success",
+            "created_at": green_ts,
+            "updated_at": green_ts,
+            "head_sha": "green1234",
+            "event": "push",
+            "html_url": "https://example.com/run/52854225585",
+        }
+        endpoints_called: list[str] = []
+
+        def fake_api(endpoint: str, *, method: str = "GET", payload: dict[str, Any] | None = None):
+            endpoints_called.append(endpoint)
+            if endpoint.startswith("repos/owner/repo/actions/workflows?"):
+                return {"workflows": [{"id": 1, "name": "Deploy Playmaker to Firebase Hosting"}]}
+            if "/workflows/1/runs?" in endpoint:
+                return {"workflow_runs": [*cancelled_runs, green_run]}
+            return None
+
+        results = audit_monitored_workflows(
+            "owner/repo",
+            now_utc=now,
+            workflow_name="Deploy Playmaker to Firebase Hosting",
+            dry_run=True,
+            open_issues=[],
+            api_fn=fake_api,
+        )
+        by_key = {item["key"]: item for item in results}
+        self.assertEqual(by_key["workflow:deploy-hosting"]["status"], "ok")
+        self.assertEqual(by_key["deploy:hosting-stale"]["status"], "ok")
+        self.assertEqual(by_key["deploy:hosting-stale"]["action"], "noop")
+        self.assertFalse(any("status=success" in ep for ep in endpoints_called))
+
+    def test_hosting_staleness_queries_status_success_fallback_when_pages_lack_success(self):
+        now = datetime(2026, 12, 30, 23, 59, tzinfo=UTC)
+        recent_green_ts = (now - timedelta(hours=2)).isoformat()
+        stale_green_ts = (now - timedelta(hours=36)).isoformat()
+
+        def run_scenario(fallback_runs: list[dict[str, Any]]) -> tuple[dict[str, Any], list[str]]:
+            seen_endpoints: list[str] = []
+
+            def fake_api(
+                endpoint: str, *, method: str = "GET", payload: dict[str, Any] | None = None
+            ):
+                seen_endpoints.append(endpoint)
+                if endpoint.startswith("repos/owner/repo/actions/workflows?"):
+                    return {
+                        "workflows": [{"id": 1, "name": "Deploy Playmaker to Firebase Hosting"}]
+                    }
+                if (
+                    endpoint
+                    == "repos/owner/repo/actions/workflows/1/runs?branch=main&status=success&per_page=1"
+                ):
+                    return {"workflow_runs": fallback_runs}
+                if "/workflows/1/runs?" in endpoint:
+                    return {
+                        "workflow_runs": [
+                            {
+                                "id": 1000 + i,
+                                "conclusion": "cancelled",
+                                "created_at": recent_green_ts,
+                                "updated_at": recent_green_ts,
+                                "head_sha": "deadbeef",
+                                "event": "push",
+                                "html_url": f"https://example.com/run/{1000 + i}",
+                            }
+                            for i in range(30)
+                        ]
+                    }
+                return None
+
+            results = audit_monitored_workflows(
+                "owner/repo",
+                now_utc=now,
+                workflow_name="Deploy Playmaker to Firebase Hosting",
+                dry_run=True,
+                open_issues=[],
+                max_run_pages=2,
+                api_fn=fake_api,
+            )
+            by_key = {item["key"]: item for item in results}
+            return by_key["deploy:hosting-stale"], seen_endpoints
+
+        # 1. Fallback finds recent green deploy -> no false P0 outage
+        ok_result, ok_endpoints = run_scenario(
+            [
+                {
+                    "id": 52854225585,
+                    "conclusion": "success",
+                    "created_at": recent_green_ts,
+                    "updated_at": recent_green_ts,
+                    "html_url": "https://example.com/run/52854225585",
+                }
+            ]
+        )
+        self.assertEqual(ok_result["status"], "ok")
+        self.assertIn(
+            "repos/owner/repo/actions/workflows/1/runs?branch=main&status=success&per_page=1",
+            ok_endpoints,
+        )
+
+        # 2. Fallback finds stale green deploy (>30h) -> opens stale alert
+        stale_result, _ = run_scenario(
+            [
+                {
+                    "id": 52000000000,
+                    "conclusion": "success",
+                    "created_at": stale_green_ts,
+                    "updated_at": stale_green_ts,
+                    "html_url": "https://example.com/run/52000000000",
+                }
+            ]
+        )
+        self.assertEqual(stale_result["status"], "alert")
+        self.assertEqual(stale_result["action"], "would_create")
+
+        # 3. Fallback returns empty -> still opens P0 alert
+        empty_result, _ = run_scenario([])
+        self.assertEqual(empty_result["status"], "alert")
+        self.assertEqual(empty_result["action"], "would_create")
+
+    def test_audit_dirty_prs_skips_fresh_pr_detail_calls_and_falls_back_when_updated_at_missing(
+        self,
+    ):
+        self.assertEqual(DEFAULT_OPEN_PULLS_MAX_PAGES, 10)
+        now = datetime(2026, 12, 30, 21, 0, tzinfo=UTC)
+        stale_ts = (now - timedelta(hours=5)).isoformat()
+        fresh_ts = (now - timedelta(minutes=30)).isoformat()
+        detail_calls: list[int] = []
+
+        def fake_api(endpoint: str, *, method: str = "GET", payload: dict[str, Any] | None = None):
+            if endpoint.startswith("repos/owner/repo/pulls?"):
+                return [
+                    {"number": 201, "updated_at": fresh_ts},
+                    {"number": 202, "updated_at": stale_ts},
+                    {"number": 203},  # omits updated_at -> must fall back to detail endpoint
+                ]
+            if "/pulls/" in endpoint:
+                pr_num = int(endpoint.rsplit("/", 1)[-1])
+                detail_calls.append(pr_num)
+                if pr_num == 202:
+                    return {
+                        "number": 202,
+                        "title": "Stale dirty PR",
+                        "mergeable_state": "dirty",
+                        "updated_at": stale_ts,
+                        "head": {"ref": "feat/stale-202"},
+                    }
+                if pr_num == 203:
+                    return {
+                        "number": 203,
+                        "title": "Legacy payload PR",
+                        "mergeable_state": "clean",
+                        "updated_at": stale_ts,
+                        "head": {"ref": "feat/legacy-203"},
+                    }
+                raise AssertionError(f"Fresh PR #{pr_num} detail endpoint should have been skipped")
+            return None
+
+        result = audit_dirty_prs(
+            "owner/repo",
+            now_utc=now,
+            stale_hours=2.0,
+            dry_run=True,
+            open_issues=[],
+            api_fn=fake_api,
+        )
+        self.assertEqual(detail_calls, [202, 203])
+        self.assertEqual(result["status"], "alert")
+        self.assertEqual(result["action"], "would_create")
 
 
 if __name__ == "__main__":

@@ -195,7 +195,7 @@ IGNORED_CONCLUSIONS = frozenset({"cancelled", "skipped", "neutral", ""})
 DEFAULT_OPEN_ISSUES_PER_PAGE = 100
 DEFAULT_OPEN_ISSUES_MAX_PAGES = 10
 DEFAULT_OPEN_PULLS_PER_PAGE = 100
-DEFAULT_OPEN_PULLS_MAX_PAGES = 5
+DEFAULT_OPEN_PULLS_MAX_PAGES = 10
 DEFAULT_WORKFLOW_RUNS_PER_PAGE = 30
 DEFAULT_WORKFLOW_RUNS_MAX_PAGES = 5
 
@@ -263,7 +263,8 @@ def _list_open_issues(
     seen_numbers: set[int] = set()
     for page in range(1, max_pages + 1):
         items = api_fn(
-            f"repos/{repo}/issues?state=open&per_page={DEFAULT_OPEN_ISSUES_PER_PAGE}&page={page}"
+            f"repos/{repo}/issues?state=open&labels=source:ci-watchdog"
+            f"&per_page={DEFAULT_OPEN_ISSUES_PER_PAGE}&page={page}"
         )
         if not isinstance(items, list):
             raise RuntimeError(f"Unexpected issues response for {repo}: {type(items).__name__}")
@@ -532,6 +533,7 @@ def _evaluate_hosting_staleness(
     spec: dict[str, Any],
     runs: list[dict[str, Any]],
     *,
+    wf_id: Any = None,
     now_utc: datetime,
     dry_run: bool,
     open_issues: list[dict[str, Any]],
@@ -544,6 +546,22 @@ def _evaluate_hosting_staleness(
         (r for r in runs if str(r.get("conclusion") or "").lower() == "success"),
         None,
     )
+    if last_success is None and wf_id is not None:
+        success_payload = api_fn(
+            f"repos/{repo}/actions/workflows/{wf_id}/runs?branch=main&status=success&per_page=1"
+        )
+        success_runs = (
+            success_payload.get("workflow_runs", []) if isinstance(success_payload, dict) else []
+        )
+        if isinstance(success_runs, list):
+            last_success = next(
+                (
+                    r
+                    for r in success_runs
+                    if isinstance(r, dict) and str(r.get("conclusion") or "").lower() == "success"
+                ),
+                None,
+            )
     key = "deploy:hosting-stale"
     labels = [spec["severity"], spec["domain"]]
     if last_success is None:
@@ -705,6 +723,7 @@ def audit_monitored_workflows(
             repo,
             spec,
             runs,
+            wf_id=wf_id,
             now_utc=now,
             dry_run=dry_run,
             open_issues=issues,
@@ -734,6 +753,9 @@ def audit_dirty_prs(
     dirty_prs: list[dict[str, Any]] = []
     for pr in pulls:
         if not isinstance(pr, dict) or "number" not in pr:
+            continue
+        list_updated = _parse_iso_utc(pr.get("updated_at"))
+        if list_updated is not None and (now - list_updated).total_seconds() / 3600.0 < stale_hours:
             continue
         number = int(pr["number"])
         detail = api_fn(f"repos/{repo}/pulls/{number}")
