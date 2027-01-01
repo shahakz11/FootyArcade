@@ -257,6 +257,11 @@ class TestFirebaseSecurityHeaders(unittest.TestCase):
                 "public, max-age=300, stale-while-revalidate=86400",
                 f"Unexpected effective Cache-Control for {manifest_path}: {headers.get('Cache-Control')!r}",
             )
+            self.assertEqual(
+                headers.get("Content-Type"),
+                "application/manifest+json; charset=utf-8",
+                f"Unexpected effective Content-Type for {manifest_path}: {headers.get('Content-Type')!r}",
+            )
 
         for html_or_hub_path in (
             "/pt/",
@@ -271,6 +276,22 @@ class TestFirebaseSecurityHeaders(unittest.TestCase):
                 "public, max-age=0, must-revalidate",
                 f"Unexpected effective Cache-Control for {html_or_hub_path}: {headers.get('Cache-Control')!r}",
             )
+
+    def test_pwa_assets_cache_control_override(self):
+        for pwa_asset_path in ("/assets/pwa/home-en-narrow.png", "/assets/pwa/home-pt-wide.png"):
+            headers = _resolve_effective_headers(self.header_rules, pwa_asset_path)
+            self.assertEqual(
+                headers.get("Cache-Control"),
+                "public, max-age=86400, stale-while-revalidate=604800",
+                f"Unexpected effective Cache-Control for {pwa_asset_path}: {headers.get('Cache-Control')!r}",
+            )
+
+        non_pwa_headers = _resolve_effective_headers(self.header_rules, "/assets/logo.png")
+        self.assertEqual(
+            non_pwa_headers.get("Cache-Control"),
+            "public, max-age=2592000",
+            f"Unexpected effective Cache-Control for /assets/logo.png: {non_pwa_headers.get('Cache-Control')!r}",
+        )
 
     def test_day_archive_rewrites_and_noindex_headers_for_all_active_games(self):
         games = json.loads((REPO_ROOT / "games.json").read_text(encoding="utf-8"))
