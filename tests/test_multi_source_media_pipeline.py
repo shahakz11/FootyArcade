@@ -10,6 +10,7 @@ Offline unit tests for the multi-source royalty-free B-roll & audio pipeline:
 
 from __future__ import annotations
 
+import email.message
 import io
 import json
 import os
@@ -18,6 +19,7 @@ import sys
 import tempfile
 import unittest
 import urllib.error
+import urllib.parse
 import wave
 from contextlib import redirect_stdout
 from unittest import mock
@@ -304,8 +306,14 @@ class TestWikimediaCommonsAdapter(unittest.TestCase):
                     fh.write(_make_synthetic_mp4(1080, 1920))
                 return (True, "copy", "ok")
 
+            seen_urls: list[str] = []
+
+            def fake_fetch(url: str):
+                seen_urls.append(url)
+                return wiki_payload
+
             with (
-                mock.patch.object(fb, "_fetch_json", return_value=wiki_payload),
+                mock.patch.object(fb, "_fetch_json", side_effect=fake_fetch),
                 mock.patch.object(fb, "_download_http_stream", side_effect=fake_dl),
                 mock.patch.object(
                     fb,
@@ -315,11 +323,15 @@ class TestWikimediaCommonsAdapter(unittest.TestCase):
                 mock.patch.object(fb, "inspect_video_frames", return_value=(True, "ok")),
                 mock.patch.object(fb, "trim_and_encode_clip", side_effect=fake_trim),
             ):
-                # Still image must never appear in search results
+                # Still image must never appear in search results, and query must include filetype:video
                 cands = fb.search_wikimedia_candidates("UEFA Champions League football")
                 self.assertEqual(len(cands), 1)
                 self.assertEqual(cands[0]["media_type"], "video")
                 self.assertNotIn("pitch.jpg", cands[0]["download_url"])
+                parsed_qs = urllib.parse.parse_qs(urllib.parse.urlparse(seen_urls[0]).query)
+                self.assertEqual(
+                    parsed_qs["gsrsearch"], ["UEFA Champions League football filetype:video"]
+                )
 
                 report = fb.run_pipeline(
                     [],
@@ -340,6 +352,40 @@ class TestWikimediaCommonsAdapter(unittest.TestCase):
             self.assertEqual(clip_meta["media_type"], "video")
             self.assertEqual(clip_meta["license"], "CC BY 4.0")
             self.assertEqual(clip_meta["attribution"], "Jane Football")
+
+    def test_wikimedia_loop_paces_requests_and_trips_rate_limit_circuit_breaker_on_429(self):
+        seen_urls: list[str] = []
+        sleeps: list[float] = []
+
+        def fake_429(url: str):
+            seen_urls.append(url)
+            raise urllib.error.HTTPError(
+                url, 429, "Too Many Requests", email.message.Message(), None
+            )
+
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            mock.patch.object(fb, "_fetch_json", side_effect=fake_429),
+        ):
+            report = fb.run_pipeline(
+                [],
+                broll_dir=tmpdir,
+                manifest_path=os.path.join(tmpdir, "manifest.json"),
+                limit=3,
+                sources=("wikimedia",),
+                wikimedia_request_delay_sec=0.75,
+                wikimedia_max_rate_limit_failures=2,
+                sleep_fn=sleeps.append,
+            )
+
+        self.assertEqual(report.accepted, [])
+        # Stops after 2 consecutive HTTP 429 responses instead of hammering all 10 queries
+        self.assertEqual(len(seen_urls), 2)
+        self.assertEqual(sleeps, [0.75])
+        for url in seen_urls:
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+            self.assertIn("filetype:video", qs["gsrsearch"][0])
+        self.assertTrue(any("circuit breaker tripped" in err for err in report.errors))
 
 
 class TestProceduralFallbackAndMultiSourcePipeline(unittest.TestCase):
@@ -377,6 +423,11 @@ class TestProceduralFallbackAndMultiSourcePipeline(unittest.TestCase):
                     "ok",
                 )
 
+            def fake_blocked_ytdlp(_query, *, errors=None, **_kwargs):
+                if errors is not None:
+                    errors.append("Sign in to confirm you're not a bot")
+                return []
+
             with (
                 mock.patch.dict(
                     os.environ,
@@ -384,6 +435,11 @@ class TestProceduralFallbackAndMultiSourcePipeline(unittest.TestCase):
                     clear=False,
                 ),
                 mock.patch.object(fb, "search_wikimedia_candidates", return_value=[]),
+                mock.patch.object(
+                    fb,
+                    "search_ytdlp_candidates",
+                    side_effect=fake_blocked_ytdlp,
+                ) as mock_ytdlp_search,
                 mock.patch.object(fb, "generate_procedural_broll_clip", side_effect=fake_proc),
                 mock.patch.object(fb, "inspect_video_frames", return_value=(True, "ok")),
             ):
@@ -405,13 +461,76 @@ class TestProceduralFallbackAndMultiSourcePipeline(unittest.TestCase):
                 )
 
             self.assertEqual(rc, 0)
+            mock_ytdlp_search.assert_called()
             with open(summary_path, encoding="utf-8") as fh:
                 summary = json.load(fh)
             self.assertEqual(len(summary["accepted"]), 3)
             self.assertEqual(summary["source_counts"]["procedural"]["accepted"], 3)
-            self.assertEqual(summary["source_counts"]["ytdlp"]["skipped"], 1)
+            self.assertGreaterEqual(summary["source_counts"]["ytdlp"]["errors"], 1)
             self.assertEqual(summary["source_counts"]["pexels"]["skipped"], 1)
             self.assertEqual(summary["source_counts"]["pixabay"]["skipped"], 1)
+            diag_text = "\n".join(summary.get("setup_diagnostics") or [])
+            self.assertIn("PEXELS_API_KEY", diag_text)
+            self.assertIn("PIXABAY_API_KEY", diag_text)
+            self.assertIn("YTDLP_COOKIES_B64", diag_text)
+
+    def test_require_cookies_for_ytdlp_flag_skips_ytdlp_when_cookies_unset(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            broll_dir = os.path.join(tmpdir, "broll")
+            manifest_path = os.path.join(tmpdir, "manifest.json")
+            summary_path = os.path.join(tmpdir, "summary.json")
+
+            def fake_proc(out_path, *, preset_slug=None, **_kwargs):
+                with open(out_path, "wb") as fh:
+                    fh.write(_make_synthetic_mp4(720, 1280))
+                return (
+                    True,
+                    {
+                        "source": "procedural",
+                        "preset": preset_slug,
+                        "width": 720,
+                        "height": 1280,
+                        "codec_mode": "libx264",
+                        "license": "CC0-1.0",
+                        "attribution": "Playmaker Procedural Stadium Motion",
+                    },
+                    "ok",
+                )
+
+            with (
+                mock.patch.dict(
+                    os.environ,
+                    {"PEXELS_API_KEY": "", "PIXABAY_API_KEY": "", "YTDLP_COOKIES_FILE": ""},
+                    clear=False,
+                ),
+                mock.patch.object(fb, "search_wikimedia_candidates", return_value=[]),
+                mock.patch.object(fb, "search_ytdlp_candidates") as mock_ytdlp_search,
+                mock.patch.object(fb, "generate_procedural_broll_clip", side_effect=fake_proc),
+                mock.patch.object(fb, "inspect_video_frames", return_value=(True, "ok")),
+            ):
+                rc = fb.main(
+                    [
+                        "--players",
+                        "Lamine Yamal",
+                        "--limit",
+                        "2",
+                        "--sources",
+                        "pexels,pixabay,wikimedia,ytdlp,procedural",
+                        "--require-cookies-for-ytdlp",
+                        "--broll-dir",
+                        broll_dir,
+                        "--manifest",
+                        manifest_path,
+                        "--json-summary",
+                        summary_path,
+                    ]
+                )
+
+            self.assertEqual(rc, 0)
+            mock_ytdlp_search.assert_not_called()
+            with open(summary_path, encoding="utf-8") as fh:
+                summary = json.load(fh)
+            self.assertEqual(summary["source_counts"]["ytdlp"]["skipped"], 1)
 
 
 class TestAudioIngestionPipeline(unittest.TestCase):
@@ -601,6 +720,11 @@ class TestTenDailySlotsAndPoolHealthWarnings(unittest.TestCase):
         self.assertIn("--replenish", text)
         self.assertIn("get_broll_pool_health", text)
         self.assertIn("get_audio_pool_health", text)
+        self.assertIn("id: broll_fetch", text)
+        self.assertIn("continue-on-error: true", text)
+        self.assertIn("id: audio_refresh", text)
+        self.assertIn("Verify post-refresh replenishment status", text)
+        self.assertIn("Optional Secret Setup Diagnostics", text)
 
 
 if __name__ == "__main__":

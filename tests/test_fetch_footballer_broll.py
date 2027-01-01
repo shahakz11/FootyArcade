@@ -1075,6 +1075,57 @@ class TestPeakMarketValueAndOneClipPerPlayer(unittest.TestCase):
         self.assertIn("--min-peak-market-value 50000000", wf_text)
         self.assertIn('(must be 1)"', wf_text)
 
+    def test_main_multi_source_attempts_cookieless_ytdlp_and_trips_blocking_circuit_breaker(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            broll_dir = os.path.join(tmpdir, "broll")
+            manifest_path = os.path.join(tmpdir, "manifest.json")
+            summary_path = os.path.join(tmpdir, "summary.json")
+            searched_queries: list[str] = []
+
+            def fake_blocked_search(query, *, errors=None, **_kwargs):
+                searched_queries.append(query)
+                if errors is not None:
+                    errors.append("ERROR: Sign in to confirm you're not a bot")
+                return []
+
+            with (
+                mock.patch.dict(
+                    os.environ,
+                    {"PEXELS_API_KEY": "", "PIXABAY_API_KEY": "", "YTDLP_COOKIES_FILE": ""},
+                    clear=False,
+                ),
+                mock.patch.object(fb, "search_wikimedia_candidates", return_value=[]),
+                mock.patch.object(fb, "search_ytdlp_candidates", side_effect=fake_blocked_search),
+            ):
+                rc = fb.main(
+                    [
+                        "--players",
+                        "Lamine Yamal, Pedri, Bukayo Saka, Jude Bellingham",
+                        "--limit",
+                        "3",
+                        "--sources",
+                        "pexels,pixabay,wikimedia,ytdlp",
+                        "--min-peak-market-value",
+                        "0",
+                        "--broll-dir",
+                        broll_dir,
+                        "--manifest",
+                        manifest_path,
+                        "--json-summary",
+                        summary_path,
+                    ]
+                )
+
+            self.assertEqual(rc, 1)
+            # Circuit breaker trips after 3 consecutive blocked players (4th player is not queried)
+            self.assertEqual(len(searched_queries), fb.DEFAULT_MAX_CONSECUTIVE_BLOCKING_FAILURES)
+            with open(summary_path, encoding="utf-8") as fh:
+                summary = json.load(fh)
+            self.assertEqual(summary["source_counts"]["ytdlp"]["errors"], 3)
+            self.assertTrue(
+                any("circuit breaker tripped" in err for err in summary.get("errors", []))
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

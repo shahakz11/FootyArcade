@@ -35,9 +35,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.parse
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
 from typing import Any
 from urllib.parse import urlparse
@@ -74,7 +75,10 @@ from scripts.fetch_broll import (
     select_pixabay_video_stream,
 )
 from scripts.media_ingest_utils import (
+    DEFAULT_RATE_LIMIT_CIRCUIT_BREAKER_THRESHOLD,
+    DEFAULT_WIKIMEDIA_REQUEST_DELAY_SEC,
     WIKIMEDIA_COMMONS_API_URL as WIKIMEDIA_COMMONS_API_URL,
+    RateLimitCircuitBreaker,
     is_allowed_wikimedia_license as is_allowed_wikimedia_license,
     redact_common_secrets,
     search_wikimedia_commons_items,
@@ -396,6 +400,7 @@ class PipelineReport:
     planned_queries: list[dict[str, Any]] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     source_counts: dict[str, dict[str, int]] = field(default_factory=dict)
+    setup_diagnostics: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -1812,6 +1817,9 @@ def search_wikimedia_candidates(
     *,
     limit: int = 8,
     errors: list[str] | None = None,
+    circuit_breaker: RateLimitCircuitBreaker | None = None,
+    request_delay_sec: float = 0.0,
+    sleep_fn: Callable[[float], None] = time.sleep,
 ) -> list[dict[str, Any]]:
     """
     Searches Wikimedia Commons for CC0/CC-BY vertical 9:16 HD football videos only.
@@ -1821,13 +1829,17 @@ def search_wikimedia_candidates(
     if is_off_brand_q:
         return []
 
+    gsrsearch = query if "filetype:" in query.lower() else f"{query} filetype:video"
     items = search_wikimedia_commons_items(
-        query,
+        gsrsearch,
         limit=limit,
         fetch_json_fn=_fetch_json,
         error_prefix=f"wikimedia search failed for {query!r}",
         redact_fn=redact_sensitive_text,
         errors=errors,
+        request_delay_sec=request_delay_sec,
+        sleep_fn=sleep_fn,
+        circuit_breaker=circuit_breaker,
     )
 
     candidates: list[dict[str, Any]] = []
@@ -2131,6 +2143,9 @@ def run_pipeline(
     replenish: bool = False,
     min_peak_market_value: float | None = MIN_PEAK_MARKET_VALUE_EUR,
     players_catalog_path: str | None = None,
+    wikimedia_request_delay_sec: float = DEFAULT_WIKIMEDIA_REQUEST_DELAY_SEC,
+    wikimedia_max_rate_limit_failures: int = DEFAULT_RATE_LIMIT_CIRCUIT_BREAKER_THRESHOLD,
+    sleep_fn: Callable[[float], None] = time.sleep,
 ) -> PipelineReport:
     """Executes the multi-source footballer & pitch b-roll fetching, filtering, and trimming pipeline."""
     report = PipelineReport(dry_run=dry_run, requested_players=list(players))
@@ -2166,6 +2181,10 @@ def run_pipeline(
         if source_name == "pexels":
             key = (pexels_api_key or os.environ.get("PEXELS_API_KEY") or "").strip()
             if not key:
+                report.setup_diagnostics.append(
+                    "PEXELS_API_KEY is not configured; skipped Pexels stock B-roll source. "
+                    "Add GitHub secret PEXELS_API_KEY to enable."
+                )
                 _bump_source_count(report, "pexels", "skipped")
                 continue
             if dry_run:
@@ -2201,6 +2220,10 @@ def run_pipeline(
         elif source_name == "pixabay":
             key = (pixabay_api_key or os.environ.get("PIXABAY_API_KEY") or "").strip()
             if not key:
+                report.setup_diagnostics.append(
+                    "PIXABAY_API_KEY is not configured; skipped Pixabay stock B-roll source. "
+                    "Add GitHub secret PIXABAY_API_KEY to enable."
+                )
                 _bump_source_count(report, "pixabay", "skipped")
                 continue
             if dry_run:
@@ -2237,14 +2260,18 @@ def run_pipeline(
             if dry_run:
                 _bump_source_count(report, "wikimedia", "skipped")
                 continue
+            wiki_circuit_breaker = RateLimitCircuitBreaker(
+                threshold=wikimedia_max_rate_limit_failures
+            )
             wiki_query_specs: list[tuple[str, str | None]] = [
                 (q, None) for q in DEFAULT_WIKIMEDIA_FOOTBALL_QUERIES
             ]
             for p in list(eligible_players)[:6]:
                 if p and (include_existing or not has_existing_clip(p, existing_slugs)):
                     wiki_query_specs.insert(0, (f"{p} football", p))
+            wiki_requests_sent = 0
             for query, target_player in wiki_query_specs:
-                if total_saved >= limit:
+                if total_saved >= limit or wiki_circuit_breaker.tripped:
                     break
                 if (
                     target_player
@@ -2253,12 +2280,21 @@ def run_pipeline(
                 ):
                     continue
                 s_errs = []
+                delay_sec = wikimedia_request_delay_sec if wiki_requests_sent > 0 else 0.0
+                wiki_requests_sent += 1
                 cands = search_wikimedia_candidates(
-                    query, limit=max(limit - total_saved, 6), errors=s_errs
+                    query,
+                    limit=max(limit - total_saved, 6),
+                    errors=s_errs,
+                    circuit_breaker=wiki_circuit_breaker,
+                    request_delay_sec=delay_sec,
+                    sleep_fn=sleep_fn,
                 )
                 if s_errs:
                     report.errors.extend(s_errs)
                     _bump_source_count(report, "wikimedia", "errors")
+                if wiki_circuit_breaker.tripped:
+                    break
                 saved_for_query_player = 0
                 for cand in cands:
                     if total_saved >= limit:
@@ -2283,9 +2319,20 @@ def run_pipeline(
                             saved_for_query_player += 1
 
         elif source_name == "ytdlp":
-            if require_cookies_for_ytdlp and not effective_cookies and not dry_run:
-                _bump_source_count(report, "ytdlp", "skipped")
-                continue
+            if not effective_cookies:
+                if require_cookies_for_ytdlp and not dry_run:
+                    report.setup_diagnostics.append(
+                        "YTDLP_COOKIES_B64 is not configured; skipped yt-dlp because "
+                        "--require-cookies-for-ytdlp is enabled. Add GitHub secret "
+                        "YTDLP_COOKIES_B64 to enable authenticated yt-dlp downloads."
+                    )
+                    _bump_source_count(report, "ytdlp", "skipped")
+                    continue
+                report.setup_diagnostics.append(
+                    "YTDLP_COOKIES_B64 is not configured; running yt-dlp unauthenticated "
+                    f"with a {blocking_threshold}-failure blocking circuit breaker. Add "
+                    "GitHub secret YTDLP_COOKIES_B64 to improve YouTube reliability."
+                )
 
             consecutive_blocking_failures = 0
             for player in eligible_players:
@@ -2681,6 +2728,10 @@ def print_audit_summary(report: PipelineReport) -> None:
         print(f"Rejected candidates: {len(report.rejected)}")
         for item in report.rejected:
             print(f"  [REJECTED] {item['player']} ({item['source_url']}): {item['reason']}")
+    if report.setup_diagnostics:
+        print(f"Setup diagnostics: {len(report.setup_diagnostics)}")
+        for note in report.setup_diagnostics:
+            print(f"  [SETUP] {note}")
     if report.errors:
         print(f"Errors: {len(report.errors)}")
         for err in report.errors:
@@ -2793,6 +2844,14 @@ def build_arg_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--require-cookies-for-ytdlp",
+        action="store_true",
+        help=(
+            "Skip yt-dlp when no cookies file is configured (disabled by default; "
+            "unauthenticated yt-dlp relies on the consecutive blocking-failure circuit breaker)"
+        ),
+    )
+    parser.add_argument(
         "--sources",
         type=str,
         default=None,
@@ -2885,7 +2944,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         dry_run=args.dry_run,
         cookies_file=args.cookies,
         sources=active_sources,
-        require_cookies_for_ytdlp=multi_source_mode,
+        require_cookies_for_ytdlp=args.require_cookies_for_ytdlp,
         replenish=args.replenish,
         min_peak_market_value=args.min_peak_market_value,
     )

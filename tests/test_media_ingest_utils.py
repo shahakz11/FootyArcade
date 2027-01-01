@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import ast
+import datetime
+import email.message
 import io
 import json
 import os
@@ -279,6 +281,134 @@ class TestMediaIngestUtils(unittest.TestCase):
             [],
         )
 
+    def test_parse_retry_after_handles_seconds_http_date_and_bounds(self):
+        self.assertIsNone(miu.parse_retry_after(None))
+        self.assertIsNone(miu.parse_retry_after(""))
+        self.assertIsNone(miu.parse_retry_after("not-a-date"))
+        self.assertEqual(miu.parse_retry_after("4"), 4.0)
+        self.assertEqual(miu.parse_retry_after("120", max_delay=15.0), 15.0)
+        self.assertEqual(miu.parse_retry_after("-5"), 0.0)
+
+        now = datetime.datetime(2027, 1, 1, 12, 0, 0, tzinfo=datetime.UTC)
+        self.assertEqual(
+            miu.parse_retry_after("Fri, 01 Jan 2027 12:00:07 GMT", max_delay=30.0, now=now),
+            7.0,
+        )
+        self.assertEqual(
+            miu.parse_retry_after("Fri, 01 Jan 2027 12:05:00 GMT", max_delay=10.0, now=now),
+            10.0,
+        )
+
+    def test_fetch_json_retries_http_429_and_503_with_retry_after_and_backoff(self):
+        sleeps: list[float] = []
+        hdrs_429 = email.message.Message()
+        hdrs_429["Retry-After"] = "2.5"
+        hdrs_503 = email.message.Message()
+
+        err_429 = urllib.error.HTTPError(
+            "https://commons.wikimedia.org/w/api.php", 429, "Too Many Requests", hdrs_429, None
+        )
+        err_503 = urllib.error.HTTPError(
+            "https://commons.wikimedia.org/w/api.php", 503, "Service Unavailable", hdrs_503, None
+        )
+        responses: list[object] = [
+            err_429,
+            err_503,
+            _FakeResponse(json.dumps({"ok": True}).encode("utf-8")),
+        ]
+
+        def fake_urlopen(_req, timeout=None):
+            item = responses.pop(0)
+            if isinstance(item, Exception):
+                raise item
+            return item
+
+        with mock.patch.object(miu.urllib.request, "urlopen", side_effect=fake_urlopen):
+            data = miu.fetch_json(
+                "https://commons.wikimedia.org/w/api.php",
+                max_retries=3,
+                backoff_base_sec=1.0,
+                backoff_max_sec=10.0,
+                sleep_fn=sleeps.append,
+            )
+
+        self.assertEqual(data, {"ok": True})
+        # Attempt 0 used Retry-After=2.5; attempt 1 used exponential backoff 1.0 * 2^1 = 2.0
+        self.assertEqual(sleeps, [2.5, 2.0])
+
+    def test_fetch_json_raises_after_max_retries_and_does_not_retry_404(self):
+        sleeps: list[float] = []
+
+        def always_429(_req, timeout=None):
+            raise urllib.error.HTTPError(
+                "https://commons.wikimedia.org/w/api.php",
+                429,
+                "Too Many Requests",
+                email.message.Message(),
+                None,
+            )
+
+        with (
+            mock.patch.object(miu.urllib.request, "urlopen", side_effect=always_429),
+            self.assertRaises(urllib.error.HTTPError) as ctx,
+        ):
+            miu.fetch_json(
+                "https://commons.wikimedia.org/w/api.php",
+                max_retries=2,
+                backoff_base_sec=1.5,
+                backoff_max_sec=2.0,
+                sleep_fn=sleeps.append,
+            )
+        self.assertEqual(ctx.exception.code, 429)
+        self.assertEqual(sleeps, [1.5, 2.0])
+
+        sleeps_404: list[float] = []
+
+        def always_404(_req, timeout=None):
+            raise urllib.error.HTTPError(
+                "https://example.com/missing", 404, "Not Found", email.message.Message(), None
+            )
+
+        with (
+            mock.patch.object(miu.urllib.request, "urlopen", side_effect=always_404),
+            self.assertRaises(urllib.error.HTTPError) as ctx_404,
+        ):
+            miu.fetch_json(
+                "https://example.com/missing",
+                max_retries=3,
+                sleep_fn=sleeps_404.append,
+            )
+        self.assertEqual(ctx_404.exception.code, 404)
+        self.assertEqual(sleeps_404, [])
+
+    def test_search_wikimedia_commons_items_paces_requests_and_trips_circuit_breaker(self):
+        cb = miu.RateLimitCircuitBreaker(threshold=2)
+        sleeps: list[float] = []
+        calls: list[str] = []
+        errors: list[str] = []
+
+        def failing_429(url: str):
+            calls.append(url)
+            raise urllib.error.HTTPError(
+                url, 429, "Too Many Requests", email.message.Message(), None
+            )
+
+        for idx in range(4):
+            res = miu.search_wikimedia_commons_items(
+                f"football query {idx} filetype:video",
+                fetch_json_fn=failing_429,
+                errors=errors,
+                request_delay_sec=0.5 if idx > 0 else 0.0,
+                sleep_fn=sleeps.append,
+                circuit_breaker=cb,
+            )
+            self.assertEqual(res, [])
+
+        self.assertTrue(cb.tripped)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(sleeps, [0.5])
+        self.assertTrue(any("circuit breaker tripped" in err for err in errors))
+
 
 class TestCallerModuleContractsAndIsolation(unittest.TestCase):
     def test_backward_compatible_bindings_and_user_agents(self):
@@ -292,10 +422,17 @@ class TestCallerModuleContractsAndIsolation(unittest.TestCase):
             fetch_footballer_broll.WIKIMEDIA_COMMONS_API_URL, miu.WIKIMEDIA_COMMONS_API_URL
         )
         self.assertEqual(
+            miu.DEFAULT_MEDIA_USER_AGENT,
+            "PlaymakerMediaIngest/1.0 (https://footyarcade.com)",
+        )
+        self.assertEqual(
             fetch_audio.DEFAULT_HTTP_USER_AGENT,
             "PlaymakerAudioCurator/1.0 (https://footyarcade.com)",
         )
-        self.assertEqual(fetch_broll.DEFAULT_HTTP_USER_AGENT, "PlaymakerBrollCurator/1.0")
+        self.assertEqual(
+            fetch_broll.DEFAULT_HTTP_USER_AGENT,
+            "PlaymakerBrollCurator/1.0 (https://footyarcade.com)",
+        )
 
     def test_media_ingest_utils_is_stdlib_only_and_fetch_audio_has_no_broll_imports(self):
         utils_tree = ast.parse(
