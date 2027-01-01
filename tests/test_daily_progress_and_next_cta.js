@@ -1255,7 +1255,8 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
         `${lang}: Archive shortcut must include localized 90-day label and history icon`
       );
 
-      // Click archive link -> emits archive_replay_click with surface: lobby_card
+      // Standard click on archive link -> intercepts navigation (no premature archive_replay_click);
+      // modifier-key click -> emits archive_replay_click with surface: lobby_card
       const gridClickHandlers = [];
       const clickGrid = createDomElement('DIV', 'games-grid');
       clickGrid.addEventListener = (type, fn) => {
@@ -1267,11 +1268,32 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
       const fakeArchiveTarget = createDomElement('A', '');
       fakeArchiveTarget.setAttribute('data-archive-game-id', 'top_transfers');
       fakeArchiveTarget.setAttribute('data-days-ago', '3');
+      fakeArchiveTarget.setAttribute('href', 'games/top_transfers_d3.html');
       fakeArchiveTarget.closest = (sel) =>
         sel === 'a[data-archive-game-id]' ? fakeArchiveTarget : null;
-      gridClickHandlers[0]({ target: fakeArchiveTarget, preventDefault: () => {} });
+      let stdPrevented = false;
+      gridClickHandlers[0]({
+        target: fakeArchiveTarget,
+        preventDefault: () => {
+          stdPrevented = true;
+        },
+      });
+      assert.strictEqual(stdPrevented, true, `${lang}: Standard click must preventDefault`);
+      assert.strictEqual(
+        tracked.filter((e) => e.name === 'archive_replay_click').length,
+        0,
+        `${lang}: Standard Lobby archive click must NOT emit archive_replay_click before puzzle selection`
+      );
+      gridClickHandlers[0]({
+        target: fakeArchiveTarget,
+        metaKey: true,
+        preventDefault: () => {},
+      });
       const archClickEv = tracked.find((e) => e.name === 'archive_replay_click');
-      assert.ok(archClickEv, `${lang}: Clicking Lobby archive link must emit archive_replay_click`);
+      assert.ok(
+        archClickEv,
+        `${lang}: Modifier-clicking Lobby archive link must emit archive_replay_click`
+      );
       assert.strictEqual(archClickEv.params.game_id, 'top_transfers');
       assert.strictEqual(archClickEv.params.days_ago, 3);
       assert.strictEqual(archClickEv.params.locale, lang);

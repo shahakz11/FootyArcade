@@ -3113,23 +3113,25 @@
         if (archiveLink?.getAttribute) {
           const archiveGameId = archiveLink.getAttribute('data-archive-game-id');
           const activeLang = grid._faLobbyLang || lang;
-          if (archiveGameId && typeof FootyUI !== 'undefined') {
-            const daysAgo = parseInt(archiveLink.getAttribute('data-days-ago'), 10) || 1;
-            FootyUI.trackEvent?.('archive_replay_click', {
-              game_id: archiveGameId,
-              days_ago: daysAgo,
-              locale: activeLang,
-              extraDetails: 'surface: lobby_card',
-            });
-          }
-          if (
-            archiveGameId &&
-            !event?.metaKey &&
-            !event?.ctrlKey &&
-            !event?.shiftKey &&
-            !event?.altKey &&
-            event?.button !== 1
-          ) {
+          const trackLobbyArchiveReplay = () => {
+            if (archiveGameId && typeof FootyUI !== 'undefined') {
+              const daysAgo = parseInt(archiveLink.getAttribute('data-days-ago'), 10) || 1;
+              FootyUI.trackEvent?.('archive_replay_click', {
+                game_id: archiveGameId,
+                days_ago: daysAgo,
+                locale: activeLang,
+                extraDetails: 'surface: lobby_card',
+              });
+            }
+          };
+          const isDirectNav = Boolean(
+            event?.metaKey ||
+            event?.ctrlKey ||
+            event?.shiftKey ||
+            event?.altKey ||
+            event?.button === 1
+          );
+          if (archiveGameId && !isDirectNav) {
             event?.preventDefault?.();
             const openBrowser = () => {
               const fn =
@@ -3146,28 +3148,44 @@
               }
               return false;
             };
-            if (!openBrowser() && typeof document !== 'undefined' && document.head) {
-              const v = resolveAssetVersion();
-              const src = `/games/footy-permalink.min.js${v ? `?v=${encodeURIComponent(v)}` : ''}`;
-              const existing = document.querySelector?.('script[src*="footy-permalink"]');
-              const fallbackHref = archiveLink.getAttribute('href');
-              if (existing) {
-                existing.addEventListener?.('load', () => openBrowser(), { once: true });
+            const fallbackHref = archiveLink.getAttribute('href');
+            const redirectFallback = () => {
+              if (fallbackHref && global.location) {
+                trackLobbyArchiveReplay();
+                global.location.href = fallbackHref;
+              }
+            };
+            if (!openBrowser()) {
+              if (typeof document !== 'undefined' && document.head) {
+                const v = resolveAssetVersion();
+                const src = `/games/footy-permalink.min.js${v ? `?v=${encodeURIComponent(v)}` : ''}`;
+                const existing = document.querySelector?.('script[src*="footy-permalink"]');
+                if (existing) {
+                  existing.addEventListener?.(
+                    'load',
+                    () => {
+                      if (!openBrowser()) redirectFallback();
+                    },
+                    { once: true }
+                  );
+                } else {
+                  const s = document.createElement('script');
+                  s.src = src;
+                  s.async = true;
+                  s.onload = () => {
+                    if (!openBrowser()) redirectFallback();
+                  };
+                  s.onerror = () => {
+                    redirectFallback();
+                  };
+                  document.head.appendChild(s);
+                }
               } else {
-                const s = document.createElement('script');
-                s.src = src;
-                s.async = true;
-                s.onload = () => {
-                  if (!openBrowser() && fallbackHref && global.location) {
-                    global.location.href = fallbackHref;
-                  }
-                };
-                s.onerror = () => {
-                  if (fallbackHref && global.location) global.location.href = fallbackHref;
-                };
-                document.head.appendChild(s);
+                redirectFallback();
               }
             }
+          } else if (archiveGameId) {
+            trackLobbyArchiveReplay();
           }
           return;
         }
