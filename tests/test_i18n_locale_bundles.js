@@ -1282,6 +1282,85 @@ function reportBundleHeadroom(label, sizeBytes, capBytes) {
           }
         }
       }
+
+      // 16b. Guardrail: all 79 offloaded modal-only keys (var_*, a11y_var_*, shortcuts_*, rarity_*, modal_*, streak_*)
+      // must live exclusively in footy-i18n-modals.<locale>.min.js while eager VAR badge & shortcuts footer keys stay in core.
+      const eagerVarAndShortcutsKeys = [
+        'var_check_btn',
+        'var_check_for_aria',
+        'var_end_btn',
+        'var_left_badge',
+        'var_review',
+        'a11y_var_available',
+        'a11y_var_final',
+        'shortcuts_footer_prefix',
+        'shortcuts_footer_suffix',
+        'shortcuts_footer_aria',
+      ];
+      const eagerVarAndShortcutsSet = new Set(eagerVarAndShortcutsKeys);
+      const offloadedModalKeys = [
+        ...Object.keys(catalogs.en).filter(
+          (k) =>
+            (k.startsWith('var_') || k.startsWith('a11y_var_') || k.startsWith('shortcuts_')) &&
+            !eagerVarAndShortcutsSet.has(k)
+        ),
+        'modal_back_to_hub_cta',
+        'modal_share_daily_scorecard_btn',
+        'rarity_breakdown_caption',
+        'rarity_breakdown_region',
+        'rarity_breakdown_toggle',
+        'rarity_col_pick',
+        'rarity_col_popular',
+        'rarity_col_rarest',
+        'rarity_est',
+        'rarity_missed_label',
+        'rarity_rarest_pick',
+        'rarity_score',
+        'rarity_share_line',
+        'rarity_status_estimated',
+        'rarity_status_live',
+        'rarity_status_live_generic',
+        'rarity_tooltip',
+        'rarity_tooltip_live',
+        'streak_freezes_label',
+        'streak_modal_repair_cta',
+        'streak_modal_repair_prompt',
+        'streak_modal_repair_prompt_one',
+        'streak_repaired_msg',
+      ];
+      assert.strictEqual(
+        offloadedModalKeys.length,
+        79,
+        `Expected 79 offloaded modal-only keys, got ${offloadedModalKeys.length}`
+      );
+      for (const loc of localeCodes) {
+        const pathname =
+          loc === 'en' ? '/games/top_transfers.html' : `/${loc}/games/top_transfers.html`;
+        const env = loadI18n(coreBundles[loc], pathname);
+        const dict = env.i18n.TRANSLATIONS[loc];
+        for (const k of eagerVarAndShortcutsKeys) {
+          assert.strictEqual(
+            dict[k],
+            catalogs[loc][k],
+            `games/footy-i18n.${loc}.min.js must keep eager key "${k}"`
+          );
+        }
+        for (const k of offloadedModalKeys) {
+          assert.strictEqual(
+            dict[k],
+            undefined,
+            `games/footy-i18n.${loc}.min.js must exclude offloaded modal key "${k}"`
+          );
+        }
+        vm.runInContext(modalCodes[loc], env.sandbox);
+        for (const k of offloadedModalKeys) {
+          assert.strictEqual(
+            dict[k],
+            catalogs[loc][k],
+            `games/footy-i18n-modals.${loc}.min.js must hydrate offloaded modal key "${k}"`
+          );
+        }
+      }
     }
 
     // 17. Gameplay modal.js lazy modal i18n chunk hydration (online, offline cache hit, offline cache miss)
@@ -1368,6 +1447,270 @@ function reportBundleHeadroom(label, sizeBytes, capBytes) {
       ]);
       assert.deepStrictEqual(offlineMiss.injected, []);
       assert.strictEqual(offlineMiss.dict.m_eb, undefined);
+
+      // 17b. VAR startVarReview lazy modal i18n chunk hydration (online, offline cache hit, offline cache miss)
+      const runVarModalHydration = async ({ online, cacheHit }) => {
+        const injected = [];
+        const cacheChecks = [];
+        const appendedCards = [];
+        const env = loadI18n(PT_CODE, '/pt/games/top_transfers.html');
+        const sb = env.sandbox;
+        sb.document.readyState = 'loading';
+        sb.document.documentElement = { lang: 'pt-BR', style: { setProperty() {} } };
+        sb.document.querySelector = (sel) =>
+          sel === 'script[src*="footy-i18n."]'
+            ? { getAttribute: () => '../../games/footy-i18n.pt.min.js?v=194' }
+            : null;
+        sb.document.querySelectorAll = () => [];
+        sb.document.head = {
+          appendChild(el) {
+            injected.push(el.src);
+            vm.runInContext(PT_MODALS_CODE, sb);
+            el.onload?.();
+            return el;
+          },
+        };
+        const makeEl = (tag) => ({
+          tagName: String(tag || 'div').toUpperCase(),
+          style: {},
+          dataset: {},
+          innerHTML: '',
+          textContent: '',
+          children: [],
+          setAttribute() {},
+          getAttribute: () => null,
+          hasAttribute: () => false,
+          appendChild(c) {
+            this.children.push(c);
+            return c;
+          },
+          remove() {},
+          addEventListener() {},
+          querySelector: () => null,
+          querySelectorAll: () => [],
+          classList: { add() {}, remove() {}, contains: () => false },
+        });
+        sb.document.body = {
+          appendChild(el) {
+            appendedCards.push(el);
+            return el;
+          },
+          classList: { add() {}, remove() {} },
+        };
+        sb.document.getElementById = () => null;
+        sb.document.createElement = makeEl;
+        sb.HTMLScriptElement = function HTMLScriptElement() {};
+        sb.navigator = { userAgent: 'node-test', onLine: online };
+        sb.caches = {
+          async match(req) {
+            cacheChecks.push(req);
+            return cacheHit ? { status: 200 } : undefined;
+          },
+        };
+        sb.sessionStorage = sb.localStorage;
+        sb.addEventListener = () => {};
+        sb.removeEventListener = () => {};
+        sb.setTimeout = () => 1;
+        sb.clearTimeout = () => {};
+        sb.setInterval = () => 1;
+        sb.clearInterval = () => {};
+        sb.URLSearchParams = URLSearchParams;
+        sb.fetch = async () => ({
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ accepted: false, reason: 'Decisão mantida' }),
+        });
+        vm.runInContext(UI_CODE, sb);
+        await sb.window.FootyUI.startVarReview({
+          guess: 'Neymar',
+          gameId: 'top_transfers',
+          puzzleNum: 1,
+        });
+        const varBackdrop = appendedCards.find((el) =>
+          String(el.className || '').includes('fa-var-modal-backdrop')
+        );
+        const modalHtml = varBackdrop?.children?.[0]?.innerHTML || '';
+        return {
+          injected,
+          cacheChecks,
+          modalOpened: Boolean(varBackdrop),
+          modalHtml,
+          dict: sb.window.FootyI18n.TRANSLATIONS.pt,
+        };
+      };
+
+      const varOnline = await runVarModalHydration({ online: true, cacheHit: false });
+      assert.deepStrictEqual(varOnline.injected, ['../../games/footy-i18n-modals.pt.min.js?v=194']);
+      assert.strictEqual(varOnline.modalOpened, true);
+      assert.strictEqual(varOnline.dict.var_official_review, catalogs.pt.var_official_review);
+      assert.ok(
+        varOnline.modalHtml.includes(catalogs.pt.var_official_review),
+        'VAR modal must render localized var_official_review after online hydration'
+      );
+
+      const varOfflineHit = await runVarModalHydration({ online: false, cacheHit: true });
+      assert.deepStrictEqual(varOfflineHit.cacheChecks, [
+        '../../games/footy-i18n-modals.pt.min.js?v=194',
+      ]);
+      assert.deepStrictEqual(varOfflineHit.injected, [
+        '../../games/footy-i18n-modals.pt.min.js?v=194',
+      ]);
+      assert.strictEqual(varOfflineHit.modalOpened, true);
+      assert.strictEqual(varOfflineHit.dict.var_official_review, catalogs.pt.var_official_review);
+      assert.ok(
+        varOfflineHit.modalHtml.includes(catalogs.pt.var_official_review),
+        'VAR modal must render localized var_official_review after offline cache hit'
+      );
+
+      const varOfflineMiss = await runVarModalHydration({ online: false, cacheHit: false });
+      assert.deepStrictEqual(varOfflineMiss.cacheChecks, [
+        '../../games/footy-i18n-modals.pt.min.js?v=194',
+      ]);
+      assert.deepStrictEqual(varOfflineMiss.injected, []);
+      assert.strictEqual(varOfflineMiss.modalOpened, true);
+      assert.strictEqual(varOfflineMiss.dict.var_official_review, undefined);
+
+      // 17c. FootyShortcuts.openModal lazy modal i18n chunk hydration (online, offline cache hit, offline cache miss)
+      const runShortcutsModalHydration = async ({ online, cacheHit }) => {
+        const injected = [];
+        const cacheChecks = [];
+        const byId = new Map();
+        const env = loadI18n(ES_CODE, '/es/games/top_transfers.html');
+        const sb = env.sandbox;
+        sb.document.readyState = 'loading';
+        sb.document.documentElement = { lang: 'es', style: { setProperty() {} } };
+        sb.document.querySelector = (sel) =>
+          sel === 'script[src*="footy-i18n."]'
+            ? { getAttribute: () => '../../games/footy-i18n.es.min.js?v=194' }
+            : null;
+        sb.document.querySelectorAll = () => [];
+        sb.document.head = {
+          appendChild(el) {
+            injected.push(el.src);
+            vm.runInContext(ES_MODALS_CODE, sb);
+            el.onload?.();
+            return el;
+          },
+        };
+        const makeClassList = (initial = '') => {
+          const set = new Set(String(initial).split(/\s+/).filter(Boolean));
+          return {
+            add: (...c) => c.forEach((x) => x && set.add(x)),
+            remove: (...c) => c.forEach((x) => set.delete(x)),
+            contains: (x) => set.has(x),
+          };
+        };
+        const makeEl = (tag) => {
+          let _id = '';
+          let _cls = '';
+          const el = {
+            tagName: String(tag || 'div').toUpperCase(),
+            style: {},
+            dataset: {},
+            innerHTML: '',
+            textContent: '',
+            children: [],
+            get id() {
+              return _id;
+            },
+            set id(v) {
+              _id = String(v || '');
+              if (_id) byId.set(_id, el);
+            },
+            get className() {
+              return _cls;
+            },
+            set className(v) {
+              _cls = String(v || '');
+              el.classList = makeClassList(_cls);
+            },
+            classList: makeClassList(''),
+            setAttribute() {},
+            getAttribute: () => null,
+            hasAttribute: () => false,
+            appendChild(c) {
+              this.children.push(c);
+              return c;
+            },
+            remove() {},
+            addEventListener() {},
+            querySelector: () => null,
+            querySelectorAll: () => [],
+            contains: () => false,
+          };
+          return el;
+        };
+        sb.document.body = {
+          appendChild(el) {
+            if (el.id) byId.set(el.id, el);
+            return el;
+          },
+          classList: makeClassList(''),
+        };
+        sb.document.getElementById = (id) => byId.get(id) || null;
+        sb.document.createElement = makeEl;
+        sb.HTMLScriptElement = function HTMLScriptElement() {};
+        sb.navigator = { userAgent: 'node-test', onLine: online };
+        sb.caches = {
+          async match(req) {
+            cacheChecks.push(req);
+            return cacheHit ? { status: 200 } : undefined;
+          },
+        };
+        sb.sessionStorage = sb.localStorage;
+        sb.addEventListener = () => {};
+        sb.removeEventListener = () => {};
+        sb.setTimeout = setTimeout;
+        sb.clearTimeout = clearTimeout;
+        sb.URLSearchParams = URLSearchParams;
+        vm.runInContext(UI_CODE, sb);
+        const opened = sb.window.FootyUI.FootyShortcuts.openModal();
+        await new Promise((r) => setTimeout(r, 10));
+        const modal = byId.get('fa-shortcuts-modal');
+        return {
+          opened,
+          isOpen: sb.window.FootyUI.FootyShortcuts.isModalOpen(),
+          injected,
+          cacheChecks,
+          modalHtml: modal?.innerHTML || '',
+          dict: sb.window.FootyI18n.TRANSLATIONS.es,
+        };
+      };
+
+      const scOnline = await runShortcutsModalHydration({ online: true, cacheHit: false });
+      assert.strictEqual(scOnline.opened, true);
+      assert.strictEqual(scOnline.isOpen, true);
+      assert.deepStrictEqual(scOnline.injected, ['../../games/footy-i18n-modals.es.min.js?v=194']);
+      assert.strictEqual(scOnline.dict.shortcuts_title, catalogs.es.shortcuts_title);
+      assert.ok(
+        scOnline.modalHtml.includes(catalogs.es.shortcuts_title) &&
+          scOnline.modalHtml.includes(catalogs.es.shortcuts_action_close),
+        'Shortcuts modal must re-render localized ES copy after online hydration'
+      );
+
+      const scOfflineHit = await runShortcutsModalHydration({ online: false, cacheHit: true });
+      assert.strictEqual(scOfflineHit.opened, true);
+      assert.strictEqual(scOfflineHit.isOpen, true);
+      assert.deepStrictEqual(scOfflineHit.cacheChecks, [
+        '../../games/footy-i18n-modals.es.min.js?v=194',
+      ]);
+      assert.deepStrictEqual(scOfflineHit.injected, [
+        '../../games/footy-i18n-modals.es.min.js?v=194',
+      ]);
+      assert.strictEqual(scOfflineHit.dict.shortcuts_title, catalogs.es.shortcuts_title);
+      assert.ok(
+        scOfflineHit.modalHtml.includes(catalogs.es.shortcuts_title),
+        'Shortcuts modal must render localized ES copy after offline cache hit'
+      );
+
+      const scOfflineMiss = await runShortcutsModalHydration({ online: false, cacheHit: false });
+      assert.strictEqual(scOfflineMiss.opened, true);
+      assert.strictEqual(scOfflineMiss.isOpen, true);
+      assert.deepStrictEqual(scOfflineMiss.cacheChecks, [
+        '../../games/footy-i18n-modals.es.min.js?v=194',
+      ]);
+      assert.deepStrictEqual(scOfflineMiss.injected, []);
+      assert.strictEqual(scOfflineMiss.dict.shortcuts_title, undefined);
 
       // 18a. daily-progress.js resolves game.name_pt for all 12 games in games.json
       const gamesJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'games.json'), 'utf8'));

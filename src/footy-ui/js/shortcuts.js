@@ -3,6 +3,7 @@ import '../css/shortcuts.css';
 import { $id, $el, uiT, escapeStatsHtml, faIconSvg, ICON_CLOSE } from './core.js';
 import { FootyDialogProxy, focusSafely } from './accessibility.js';
 import { isElementVisible } from './dom-visibility.js';
+import { ensureShellI18n, needsModalI18n } from './shell-i18n.js';
 import { runtimeState } from './state.js';
 
 const NON_MODAL_OVERLAY_IDS = new Set(['fa-toast-container', 'fa-cookie-consent-banner']);
@@ -248,6 +249,27 @@ export const FootyShortcuts = (() => {
         modal.classList?.add?.('hidden');
       },
     });
+    if (
+      needsModalI18n() &&
+      typeof document !== 'undefined' &&
+      document.head &&
+      globalThis.HTMLScriptElement
+    ) {
+      ensureShellI18n().then(() => {
+        if (!isModalOpen()) return;
+        const active = typeof document !== 'undefined' ? document.activeElement : null;
+        const hadFocus = Boolean(
+          active &&
+          (active === modal || modal.contains?.(active) || active.id === 'fa-shortcuts-close-btn')
+        );
+        renderModalContent(modal);
+        if (hadFocus) {
+          const newCloseBtn =
+            $id('fa-shortcuts-close-btn') || modal.querySelector?.('#fa-shortcuts-close-btn');
+          focusSafely(newCloseBtn);
+        }
+      });
+    }
     return true;
   }
 
