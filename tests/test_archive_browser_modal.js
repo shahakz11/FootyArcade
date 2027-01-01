@@ -1092,9 +1092,59 @@ function run() {
   }
   console.log('  ✓ 11. Trilingual EN/ES/PT retention copy verified for pruned and unpruned modes');
 
-  // 12. Random Unplayed shuffle: unplayed-only selection, todayNum exclusion, all-played fallback, and analytics
+  // 12. Optional opts.targetDate pre-selects target UTC month (clamped to retention bounds) and marks matching cell
   {
-    // 12a. Excludes played puzzles and todayNum when past unplayed/in_progress puzzles exist
+    const env = createSandbox({
+      pathname: '/games/club_connect.html',
+      nowMs: Date.UTC(2026, 11, 28, 12, 0, 0), // 2026-12-28
+    });
+    const { FootyUI } = env.sandbox;
+
+    // Pre-select a date in an earlier month within the 90-day window (November 2026)
+    const modal = FootyUI.openArchiveBrowser('club_connect', {
+      source: 'stats_calendar',
+      targetDate: '2026-11-15',
+    });
+    assert.ok(
+      modal.element.innerHTML.includes('November 2026'),
+      'opts.targetDate in November 2026 must open calendar on November 2026'
+    );
+    const nov15Num = FootyUI.getGamePuzzleNum('club_connect', '2026-11-15');
+    assert.ok(
+      modal.element.innerHTML.includes(`data-ab-selected="true" data-ab-pnum="${nov15Num}"`),
+      'Matching cell for opts.targetDate must carry data-ab-selected="true"'
+    );
+
+    // Out-of-range targetDate older than 90 days clamps to minMonthIdx
+    const clampedModal = FootyUI.openArchiveBrowser('club_connect', {
+      source: 'stats_calendar',
+      targetDate: '2025-01-10',
+    });
+    assert.ok(
+      clampedModal.element.innerHTML.includes('September 2026'),
+      'Out-of-range old targetDate must clamp to minMonthIdx (September 2026)'
+    );
+    assert.ok(
+      !clampedModal.element.innerHTML.includes('data-ab-selected="true"'),
+      'Out-of-range targetDate must not mark any cell as selected'
+    );
+
+    // Default behavior when opts.targetDate is omitted remains current month without data-ab-selected
+    const defaultModal = FootyUI.openArchiveBrowser('club_connect', { source: 'header_badge' });
+    assert.ok(
+      defaultModal.element.innerHTML.includes('December 2026'),
+      'Omitting opts.targetDate must still open on the current UTC month'
+    );
+    assert.ok(
+      !defaultModal.element.innerHTML.includes('data-ab-selected="true"'),
+      'Omitting opts.targetDate must not set data-ab-selected="true"'
+    );
+  }
+  console.log('  ✓ 12. opts.targetDate month pre-selection and clamping verified');
+
+  // 13. Random Unplayed shuffle: unplayed-only selection, todayNum exclusion, all-played fallback, and analytics
+  {
+    // 13a. Excludes played puzzles and todayNum when past unplayed/in_progress puzzles exist
     const env = createSandbox({
       pathname: '/games/club_connect.html',
       nowMs: Date.UTC(2026, 11, 15, 12, 0, 0),
@@ -1156,7 +1206,7 @@ function run() {
     }
     assert.strictEqual(pickedNums.size, 2, 'Uniform random selection must cover all candidates');
 
-    // 12b. When all past puzzles are played but todayNum is unplayed, picks todayNum
+    // 13b. When all past puzzles are played but todayNum is unplayed, picks todayNum
     st.recordResult(todayNum - 5, true, 5, 5, true, 'win');
     st.recordResult(todayNum - 10, false, 2, 5, true, 'partial');
     env.tracked.length = 0;
@@ -1174,7 +1224,7 @@ function run() {
     assert.strictEqual(dailyEv.params.extraDetails, 'surface: archive_browser_random');
     assert.strictEqual(env.sandbox.location.href, 'club_connect.html');
 
-    // 12c. All-played fallback across EN / ES / PT: updates button label and picks a retained archive puzzle
+    // 13c. All-played fallback across EN / ES / PT: updates button label and picks a retained archive puzzle
     for (const tc of [
       { lang: 'en', path: '/games/club_connect.html', label: 'Random Replay' },
       { lang: 'es', path: '/es/games/club_connect.html', label: 'Repetir al azar' },
@@ -1213,7 +1263,7 @@ function run() {
     }
   }
   console.log(
-    '  ✓ 12. Random Unplayed shuffle, todayNum exclusion, all-played fallback (EN/ES/PT), and analytics verified'
+    '  ✓ 13. Random Unplayed shuffle, todayNum exclusion, all-played fallback (EN/ES/PT), and analytics verified'
   );
   console.log('All Archive Browser modal tests passed!');
 }
