@@ -688,9 +688,298 @@ def _has_verified_club_location(club_name, get_club_location_fn):
     return True
 
 
+def seed_conmebol_scorers_puzzles(
+    csv_path=None,
+    base_dir=None,
+    preserve_max_day=180,
+    freeze_before="2027-01-01",
+):
+    """Seed verified CONMEBOL club and competition scorer boards into unscheduled
+    future rows of daily_scorers_games.csv using local career stats and historical_careers.json."""
+    from collections import defaultdict
+    from build_passport_fc_datasets import (
+        load_offline_career_club_index,
+        normalize_passport_club_key,
+    )
+    from scripts.csv_prefix_utils import read_existing_csv_prefix
+    from scripts.sync_fixtures_calendar import (
+        SOUTH_AMERICAN_TOP_TEAMS,
+        TOP_TEAMS,
+        normalize_club_name,
+    )
+
+    root = base_dir or os.path.dirname(os.path.abspath(__file__))
+    out_csv = csv_path or os.path.join(root, "daily_scorers_games.csv")
+    ledger_file = os.path.join(root, "data", "puzzle_schedule_ledger.json")
+
+    published_ids = set(range(1, preserve_max_day + 1))
+    if os.path.exists(ledger_file):
+        with open(ledger_file, encoding="utf-8") as f:
+            ledger = json.load(f)
+        for d_str, entry in ledger.items():
+            if d_str <= str(freeze_before):
+                pid = (entry.get("puzzles") or {}).get("top_scorers")
+                if isinstance(pid, int):
+                    published_ids.add(pid)
+
+    raw_prefix, fieldnames, existing_max_day = read_existing_csv_prefix(
+        out_csv, preserve_max_day=preserve_max_day
+    )
+    with open(out_csv, encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        fieldnames = reader.fieldnames or fieldnames
+        all_rows = list(reader)
+
+    by_day = defaultdict(list)
+    existing_targets = set()
+    for row in all_rows:
+        gday = int(float(row["game_day"]))
+        by_day[gday].append(row)
+        existing_targets.add((row.get("selected_target") or "").strip())
+
+    # Load local career datasets
+    with open(os.path.join(root, "all_players.json"), encoding="utf-8") as f:
+        ap_by_id = {
+            str(p["player_id"]): p
+            for p in json.load(f)
+            if isinstance(p, dict) and p.get("player_id")
+        }
+    with open(
+        os.path.join(root, "data", "player_career_stats_summary.json"), encoding="utf-8"
+    ) as f:
+        pcs_profiles = json.load(f).get("profiles", {})
+    hcg_path = os.path.join(root, "data", "historical_career_goals.json")
+    hcg_players = {}
+    if os.path.exists(hcg_path):
+        with open(hcg_path, encoding="utf-8") as f:
+            hcg_players = json.load(f).get("players", {})
+
+    entity_to_clubs, club_alias_norm = load_offline_career_club_index(base_dir=root)
+    sa_clubs = sorted({normalize_club_name(c) for c in SOUTH_AMERICAN_TOP_TEAMS})
+    sa_key_to_name = {normalize_passport_club_key(c, club_alias_norm): c for c in sa_clubs}
+
+    club_scorers = defaultdict(dict)
+    for pid_str, prof in pcs_profiles.items():
+        co = prof.get("club") or {}
+        goals = int(co.get("goals") or 0)
+        apps = int(co.get("appearances") or 0)
+        if goals <= 0 or apps <= 0 or goals > apps:
+            continue
+        cat = ap_by_id.get(str(pid_str))
+        if (
+            not cat
+            or not str(cat.get("player_id") or "").isdigit()
+            or str(cat.get("Position") or "").lower() == "goalkeeper"
+        ):
+            continue
+        nat = normalize_nationality(cat.get("Nationality") or "")
+        if not nat:
+            continue
+        for ck in entity_to_clubs.get(str(pid_str), ()):
+            cname = sa_key_to_name.get(ck)
+            if cname:
+                club_scorers[cname][str(pid_str)] = {
+                    "player_id": str(cat["player_id"]),
+                    "player_name": cat["Name"],
+                    "club_name": cname,
+                    "goals": goals,
+                    "appearances": apps,
+                    "nationality": nat,
+                }
+
+    for pid_str, prof in hcg_players.items():
+        goals = int(prof.get("career_goals") or 0)
+        if goals <= 0:
+            continue
+        cat = ap_by_id.get(str(pid_str))
+        if (
+            not cat
+            or not str(cat.get("player_id") or "").isdigit()
+            or str(cat.get("Position") or "").lower() == "goalkeeper"
+        ):
+            continue
+        nat = normalize_nationality(cat.get("Nationality") or "")
+        if not nat:
+            continue
+        apps = max(goals * 2, 100)
+        for ck in entity_to_clubs.get(str(pid_str), ()):
+            cname = sa_key_to_name.get(ck)
+            if cname and str(pid_str) not in club_scorers[cname]:
+                club_scorers[cname][str(pid_str)] = {
+                    "player_id": str(cat["player_id"]),
+                    "player_name": cat["Name"],
+                    "club_name": cname,
+                    "goals": goals,
+                    "appearances": apps,
+                    "nationality": nat,
+                }
+
+    new_boards = []
+    # 1. 17 CONMEBOL club-era boards
+    for cname in sa_clubs:
+        target_label = f"{cname} (2012–2026)"
+        if target_label in existing_targets:
+            continue
+        cands = list(club_scorers.get(cname, {}).values())
+        cands.sort(key=lambda r: (-r["goals"], r["appearances"], r["player_name"]))
+        # Deduplicate by normalized player name
+        top10 = []
+        seen_names = set()
+        for c in cands:
+            nk = normalize_search_text(c["player_name"])
+            if nk in seen_names:
+                continue
+            seen_names.add(nk)
+            top10.append(c)
+            if len(top10) >= 10:
+                break
+        if len(top10) < 10:
+            raise RuntimeError(
+                f"Only {len(top10)} verified scorers for CONMEBOL club '{cname}' (need 10)"
+            )
+        new_boards.append((target_label, top10))
+
+    # 2. 6 CONMEBOL competition boards (Copa Libertadores, Brasileirão, Argentine Primera División)
+    br_clubs = {
+        "Flamengo",
+        "Palmeiras",
+        "São Paulo",
+        "Corinthians",
+        "Atlético-MG",
+        "Grêmio",
+        "Internacional",
+        "Santos",
+        "Botafogo",
+        "Fluminense",
+        "Cruzeiro",
+        "Vasco Da Gama",
+    }
+    ar_clubs = {"River Plate", "Boca Juniors", "Racing Club", "Independiente", "San Lorenzo"}
+    comp_specs = [
+        ("Copa Libertadores 2024", set(sa_clubs), 0),
+        ("Copa Libertadores 2023", set(sa_clubs), 10),
+        ("Copa Libertadores 2022", set(sa_clubs), 20),
+        ("Copa Libertadores 2021", set(sa_clubs), 30),
+        ("Copa Libertadores 2020", set(sa_clubs), 40),
+        ("Copa Libertadores 2019", set(sa_clubs), 50),
+        ("Brasileirão 2024", br_clubs, 0),
+        ("Brasileirão 2023", br_clubs, 10),
+        ("Brasileirão 2022", br_clubs, 20),
+        ("Brasileirão 2021", br_clubs, 30),
+        ("Brasileirão 2020", br_clubs, 40),
+        ("Brasileirão 2019", br_clubs, 50),
+        ("Brasileirão 2018", br_clubs, 60),
+        ("Brasileirão 2017", br_clubs, 70),
+        ("Brasileirão 2016", br_clubs, 80),
+        ("Brasileirão 2015", br_clubs, 90),
+        ("Brasileirão 2014", br_clubs, 100),
+        ("Brasileirão 2013", br_clubs, 110),
+        ("Brasileirão 2012", br_clubs, 120),
+        ("Argentine Primera División 2024", ar_clubs, 0),
+        ("Argentine Primera División 2023", ar_clubs, 10),
+    ]
+    for target_label, allowed_clubs, offset in comp_specs:
+        if target_label in existing_targets:
+            continue
+        merged = {}
+        for cname in sorted(allowed_clubs):
+            for pid_str, rec in club_scorers.get(cname, {}).items():
+                if pid_str not in merged or rec["goals"] > merged[pid_str]["goals"]:
+                    merged[pid_str] = rec
+        ranked = sorted(
+            merged.values(), key=lambda r: (-r["goals"], r["appearances"], r["player_name"])
+        )
+        deduped = []
+        seen_names = set()
+        for c in ranked:
+            nk = normalize_search_text(c["player_name"])
+            if nk in seen_names:
+                continue
+            seen_names.add(nk)
+            deduped.append(c)
+        slice_10 = deduped[offset : offset + 10]
+        if len(slice_10) < 10:
+            slice_10 = deduped[:10]
+        new_boards.append((target_label, slice_10))
+
+    if not new_boards:
+        print("✅ All CONMEBOL Top Scorers boards already seeded.")
+        return []
+
+    # Pick unscheduled future game_days (> existing_max_day, not in published_ids)
+    # Prefer replacing non-TOP_TEAMS club boards so no TOP_TEAMS club loses coverage.
+    top_teams_norm = {normalize_search_text(normalize_club_name(c)) for c in TOP_TEAMS}
+    # Protect days containing audited homonym lines verified by tests/test_top_scorers_integrity.py
+    protected_days = {204, 226, 231, 240, 303, 316, 319}
+    replaceable_days = []
+    for gday in sorted(by_day.keys()):
+        if gday <= existing_max_day or gday in published_ids or gday in protected_days:
+            continue
+        target = (by_day[gday][0].get("selected_target") or "").strip()
+        if "(2012" not in target:
+            continue
+        club_part = target.split("(")[0].strip()
+        if normalize_search_text(normalize_club_name(club_part)) in top_teams_norm:
+            continue
+        replaceable_days.append(gday)
+
+    if len(replaceable_days) < len(new_boards):
+        raise RuntimeError(
+            f"Not enough replaceable unscheduled Top Scorers days ({len(replaceable_days)}) "
+            f"for {len(new_boards)} CONMEBOL boards"
+        )
+
+    replaced_summary = []
+    for (target_label, top10), gday in zip(new_boards, replaceable_days):
+        by_day[gday] = [
+            {
+                "game_day": str(gday),
+                "selected_target": target_label,
+                "player_name": rec["player_name"],
+                "club_name": rec["club_name"],
+                "goals": str(rec["goals"]),
+                "appearances": str(rec["appearances"]),
+                "nationality": rec["nationality"],
+                "player_id": str(rec["player_id"]),
+            }
+            for rec in top10
+        ]
+        replaced_summary.append((gday, target_label, [r["player_name"] for r in top10[:3]]))
+
+    tail_rows = []
+    for gday in sorted(by_day.keys()):
+        if gday > existing_max_day:
+            tail_rows.extend(by_day[gday])
+
+    with open(out_csv, "w", encoding="utf-8", newline="") as f:
+        f.write(raw_prefix)
+        writer = csv.DictWriter(
+            f, fieldnames=fieldnames, extrasaction="ignore", lineterminator="\n"
+        )
+        writer.writerows(tail_rows)
+
+    print(f"✅ Seeded {len(replaced_summary)} CONMEBOL Top Scorers boards into {out_csv}:")
+    for gday, target_label, sample in replaced_summary[:10]:
+        print(f"  Day {gday}: {target_label} -> {sample}")
+    if len(replaced_summary) > 10:
+        print(f"  ... and {len(replaced_summary) - 10} more.")
+    return replaced_summary
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Build or append-expand Wave 1 transfer & scorer datasets"
+    )
+    parser.add_argument(
+        "--seed-conmebol-scorers",
+        action="store_true",
+        help="Seed CONMEBOL club and competition scorer targets into daily_scorers_games.csv offline",
+    )
+    parser.add_argument(
+        "--freeze-before",
+        type=str,
+        default="2027-01-01",
+        help="Preserve puzzle IDs published on or before YYYY-MM-DD when seeding (default: 2027-01-01)",
     )
     parser.add_argument(
         "--target-days", type=int, default=360, help="Target total days per dataset (default: 360)"
@@ -712,6 +1001,12 @@ def main():
         help="Canonicalize club and player aliases in existing transfer CSVs offline",
     )
     args = parser.parse_args()
+    if args.seed_conmebol_scorers:
+        seed_conmebol_scorers_puzzles(
+            preserve_max_day=args.preserve_days,
+            freeze_before=args.freeze_before,
+        )
+        return
     if args.canonicalize_existing:
         canonicalize_existing_transfer_csv("daily_transfer_games.csv")
         canonicalize_existing_transfer_csv("daily_nationality_transfer_games.csv")

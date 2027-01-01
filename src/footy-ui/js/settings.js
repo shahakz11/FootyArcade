@@ -52,8 +52,6 @@ export {
   downloadDailyReminderIcs,
   openGoogleCalendarReminder,
   getPushSupportState,
-  isIOSNonStandalone,
-  urlBase64ToUint8Array,
   enablePushReminders,
   updatePushReminderSchedule,
   disablePushReminders,
@@ -202,7 +200,7 @@ const _BACKUP_ERROR_FALLBACKS = {
   },
 };
 
-export function resolveBackupErrorMessage(code, locale = getLocale()) {
+function resolveBackupErrorMessage(code, locale = getLocale()) {
   const key = Object.prototype.hasOwnProperty.call(_BACKUP_ERROR_FALLBACKS, code)
     ? code
     : 'invalid_schema';
