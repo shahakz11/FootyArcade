@@ -409,24 +409,11 @@
 
 /* ── Open Challenge Modal (#fa-open-challenge-modal) ───────── */
 #fa-open-challenge-modal {
-  position: fixed;
-  inset: 0;
   z-index: 65;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   padding: 1rem 1rem calc(1rem + var(--fa-consent-height, 0px) + env(safe-area-inset-bottom, 0px));
   background: rgba(0, 0, 0, 0.72);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  animation: fa-modal-in 0.2s ease-out;
-  overflow-y: auto;
-}
-#fa-open-challenge-modal.hidden {
-  display: none !important;
 }
 .fa-oc-card {
-  width: 100%;
   max-width: 31rem;
   max-height: calc(100vh - 2rem - var(--fa-consent-height, 0px) - env(safe-area-inset-bottom, 0px));
   max-height: calc(
@@ -435,23 +422,11 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 1.125rem;
-  border: 1px solid var(--fa-border-default);
-  background: var(--fa-card-bg);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  box-shadow: var(--fa-card-shadow);
   padding: 0;
-  color: var(--fa-text-primary);
 }
 .fa-oc-header {
   flex-shrink: 0;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
   padding: 1.125rem 1.25rem 0.875rem;
-  border-bottom: 1px solid var(--fa-border-subtle);
 }
 .fa-oc-header-copy {
   min-width: 0;
@@ -464,41 +439,31 @@
   flex-shrink: 0;
 }
 .fa-oc-title {
-  margin: 0;
   font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', system-ui, sans-serif;
   font-size: 1.55rem;
-  line-height: 1.05;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  font-style: italic;
-  font-weight: 800;
-  color: var(--fa-text-strong);
 }
 .fa-oc-subtitle {
-  margin: 0.3rem 0 0;
-  font-family: var(--fa-font-mono);
   font-size: 0.6875rem;
-  font-weight: 700;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: rgb(var(--fa-accent-rgb, 4, 120, 87));
 }
-.fa-oc-close-btn,
 .fa-oc-icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-width: 44px;
   min-height: 44px;
-  padding: 0;
-  border-radius: 0.75rem;
-  border: 1px solid var(--fa-border-default);
-  background: var(--fa-surface-subtle-bg);
   color: var(--fa-text-muted);
   cursor: pointer;
   flex-shrink: 0;
 }
-.fa-oc-close-btn:hover,
+.fa-oc-close-btn,
+.fa-oc-icon-btn {
+  padding: 0;
+  margin: 0;
+  border-radius: 0.75rem;
+  border: 1px solid var(--fa-border-default);
+  background: var(--fa-surface-subtle-bg);
+}
 .fa-oc-icon-btn:hover {
   color: var(--fa-text-strong);
   background: var(--fa-surface-subtle-hover-bg);
