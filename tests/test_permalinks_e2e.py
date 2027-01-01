@@ -1304,6 +1304,213 @@ class TestPermalinksE2E(unittest.TestCase):
         )
         guard.assert_no_errors(f"oldest retained puzzle {oldest_route}")
 
+    def test_archive_browser_modal_trilingual_mobile_interactions_and_navigation(self):
+        """90-day Archive Browser modal works across EN/ES/PT at 390x844 with zero overflow, filtering, tabs, pagination, Escape focus restore, and permalink navigation."""
+        today_num = _get_embedded_puzzle_num("games/top_transfers.html")
+        self.assertGreater(today_num, 10, f"Expected top_transfers puzzleNum > 10, got {today_num}")
+        today_date = _get_puzzle_utc_date("top_transfers", today_num)
+        min_archive_num = max(1, today_num - 90)
+        retained_total = max(0, today_num - min_archive_num)
+        retained_pnum = self.retained_tt_num
+
+        locale_cases = (
+            (
+                "en",
+                "/games",
+                "Top Transfers Archive",
+                f"3 / {retained_total} PLAYED",
+                "Jump to #",
+            ),
+            (
+                "es",
+                "/es/games",
+                "Archivo de Top Fichajes",
+                f"3 / {retained_total} JUGADOS",
+                "Ir al #",
+            ),
+            (
+                "pt",
+                "/pt/games",
+                "Arquivo de Top Transferências",
+                f"3 / {retained_total} JOGADOS",
+                "Ir para #",
+            ),
+        )
+
+        for lang, prefix, expected_title, expected_counter, expected_jump_label in locale_cases:
+            route = f"{prefix}/top_transfers.html"
+            with self.subTest(lang=lang, route=route):
+                page, guard = self._new_page(viewport={"width": 390, "height": 844})
+                page.clock.install(time=f"{today_date}T12:00:00Z")
+                page.add_init_script(
+                    """
+                    localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
+                    localStorage.setItem('footy_rules_seen_top_transfers', '1');
+                    """
+                )
+
+                page.goto(f"http://127.0.0.1:{self.port}{route}", wait_until="domcontentloaded")
+                page.wait_for_selector('#puzzle-badge[aria-haspopup="dialog"]', timeout=5000)
+
+                # Seed won, partial, and loss results in the 90-day archive window
+                page.evaluate(
+                    """(todayNum) => {
+                        const s = new window.FootyUI.FootyStorage('top_transfers');
+                        s.recordResult(todayNum - 1, true, 10, 10, true, 'win');
+                        s.recordResult(todayNum - 2, false, 6, 10, true, 'partial');
+                        s.recordResult(todayNum - 3, false, 0, 10, true, 'loss');
+                    }""",
+                    today_num,
+                )
+
+                # 1. Open modal via #puzzle-badge and verify dialog ARIA + localization + zero overflow
+                page.locator("#puzzle-badge").click()
+                dialog = page.locator("#fa-archive-dialog")
+                dialog.wait_for(state="visible", timeout=5000)
+
+                self.assertEqual(dialog.get_attribute("role"), "dialog")
+                self.assertEqual(dialog.get_attribute("aria-modal"), "true")
+                self.assertEqual(
+                    (page.locator("#fa-ab-title").text_content() or "").strip(),
+                    expected_title,
+                )
+                self.assertEqual(
+                    (page.locator('[data-ab-counter="true"]').text_content() or "").strip(),
+                    expected_counter,
+                )
+                self.assertEqual(
+                    (page.locator(".fa-ab-jlabel").text_content() or "").strip(),
+                    expected_jump_label,
+                )
+
+                overflow = page.evaluate(
+                    """() => {
+                        const doc = document.documentElement;
+                        const dlg = document.getElementById('fa-archive-dialog');
+                        return {
+                            docOverflow: doc.scrollWidth - doc.clientWidth,
+                            dlgOverflow: dlg ? dlg.scrollWidth - dlg.clientWidth : -1,
+                        };
+                    }"""
+                )
+                self.assertLessEqual(
+                    overflow["docOverflow"],
+                    0,
+                    f"{route}: expected zero document horizontal overflow, got {overflow}",
+                )
+                self.assertLessEqual(
+                    overflow["dlgOverflow"],
+                    0,
+                    f"{route}: expected zero #fa-archive-dialog horizontal overflow, got {overflow}",
+                )
+
+                # 2. Switch to List view and verify filter pills (Solved, Unplayed, All)
+                list_btn = dialog.locator('button[data-ab-view="list"]')
+                cal_btn = dialog.locator('button[data-ab-view="calendar"]')
+                list_btn.click()
+                self.assertEqual(list_btn.get_attribute("aria-pressed"), "true")
+                self.assertEqual(cal_btn.get_attribute("aria-pressed"), "false")
+                self.assertTrue(dialog.locator(".fa-ab-list").is_visible())
+
+                solved_btn = dialog.locator('button[data-ab-filter="solved"]')
+                unplayed_btn = dialog.locator('button[data-ab-filter="unplayed"]')
+                all_btn = dialog.locator('button[data-ab-filter="all"]')
+
+                solved_btn.click()
+                self.assertEqual(solved_btn.get_attribute("aria-pressed"), "true")
+                solved_rows = dialog.evaluate(
+                    """(dlg) => Array.from(dlg.querySelectorAll('.fa-ab-list a[data-ab-pnum]')).map((el) => ({
+                        pnum: Number(el.getAttribute('data-ab-pnum')),
+                        status: el.getAttribute('data-ab-status'),
+                    }))"""
+                )
+                self.assertEqual(
+                    solved_rows,
+                    [{"pnum": today_num - 1, "status": "won"}],
+                    f"{route}: expected only the seeded won puzzle under Solved filter",
+                )
+
+                unplayed_btn.click()
+                self.assertEqual(unplayed_btn.get_attribute("aria-pressed"), "true")
+                unplayed_rows = dialog.evaluate(
+                    """(dlg) => Array.from(dlg.querySelectorAll('.fa-ab-list a[data-ab-pnum]')).map((el) => ({
+                        pnum: Number(el.getAttribute('data-ab-pnum')),
+                        status: el.getAttribute('data-ab-status'),
+                    }))"""
+                )
+                self.assertGreater(len(unplayed_rows), 0)
+                self.assertTrue(
+                    all(row["status"] in ("unplayed", "in_progress") for row in unplayed_rows),
+                    f"{route}: expected only unplayed rows under Unplayed filter, got {unplayed_rows[:5]}",
+                )
+                unplayed_pnums = {row["pnum"] for row in unplayed_rows}
+                for played_num in (today_num - 1, today_num - 2, today_num - 3):
+                    self.assertNotIn(played_num, unplayed_pnums)
+
+                all_btn.click()
+                self.assertEqual(all_btn.get_attribute("aria-pressed"), "true")
+                all_count = dialog.locator(".fa-ab-list a[data-ab-pnum]").count()
+                self.assertEqual(
+                    all_count,
+                    retained_total + 1,
+                    f"{route}: expected {retained_total + 1} rows under All filter, got {all_count}",
+                )
+
+                # 3. Switch back to Calendar view, paginate month, and dismiss with Escape
+                cal_btn.click()
+                self.assertEqual(cal_btn.get_attribute("aria-pressed"), "true")
+                self.assertEqual(list_btn.get_attribute("aria-pressed"), "false")
+                self.assertTrue(dialog.locator(".fa-ab-grid").is_visible())
+
+                initial_month_label = dialog.locator(".fa-ab-mlabel").inner_text().strip()
+                prev_month_btn = dialog.locator('button[data-ab-month="-1"]')
+                next_month_btn = dialog.locator('button[data-ab-month="1"]')
+                self.assertTrue(next_month_btn.is_disabled())
+                self.assertFalse(prev_month_btn.is_disabled())
+
+                prev_month_btn.click()
+                updated_month_label = dialog.locator(".fa-ab-mlabel").inner_text().strip()
+                self.assertNotEqual(
+                    updated_month_label,
+                    initial_month_label,
+                    f"{route}: expected .fa-ab-mlabel to change after clicking previous month",
+                )
+                self.assertFalse(
+                    dialog.locator('button[data-ab-month="1"]').is_disabled(),
+                    f"{route}: expected next month button to be enabled after paginating back",
+                )
+
+                page.keyboard.press("Escape")
+                page.wait_for_selector("#fa-archive-backdrop", state="detached", timeout=5000)
+                self.assertEqual(page.locator("#fa-archive-backdrop").count(), 0)
+                active_id = page.evaluate("() => document.activeElement?.id || ''")
+                self.assertEqual(
+                    active_id,
+                    "puzzle-badge",
+                    f"{route}: expected Escape dismissal to restore focus to #puzzle-badge",
+                )
+
+                # 4. Reopen modal and click an archived permalink link to navigate to _p{N}.html
+                page.locator("#puzzle-badge").click()
+                dialog.wait_for(state="visible", timeout=5000)
+                dialog.locator('button[data-ab-view="list"]').click()
+
+                target_link = dialog.locator(f'a[data-ab-pnum="{retained_pnum}"]')
+                target_link.wait_for(state="visible", timeout=5000)
+                with page.expect_navigation(wait_until="domcontentloaded", timeout=10000):
+                    target_link.click()
+
+                expected_dest = f"{prefix}/top_transfers_p{retained_pnum}.html"
+                self.assertEqual(urlsplit(page.url).path, expected_dest)
+                page.wait_for_selector("#guess-input", timeout=5000)
+                page.wait_for_function(
+                    f"() => (document.getElementById('puzzle-badge')?.textContent || '').includes('#{retained_pnum}')",
+                    timeout=5000,
+                )
+                self.assertEqual(page.locator("#fa-permalink-recovery").count(), 0)
+                self.assertTrue(page.locator("#guess-input").is_visible())
+                guard.assert_no_errors(f"archive browser modal {lang} {route}")
+
 
 if __name__ == "__main__":
     unittest.main()
