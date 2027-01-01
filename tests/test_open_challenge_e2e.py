@@ -2937,20 +2937,11 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
         )
         axe_src = axe_path.read_text(encoding="utf-8") if axe_path.is_file() else ""
 
+        games_json_path = Path(__file__).resolve().parent.parent / "games.json"
         all_game_ids = [
-            "top_transfers",
-            "transfer_destination",
-            "top_scorers",
-            "club_connect",
-            "player_chain",
-            "played_with",
-            "teammates",
-            "anyone_but",
-            "passport_fc",
-            "linem_up",
-            "this_and_that",
-            "more_or_less",
-            "career_flight",
+            g["id"]
+            for g in json.loads(games_json_path.read_text(encoding="utf-8"))
+            if isinstance(g, dict) and g.get("id")
         ]
 
         cases = [

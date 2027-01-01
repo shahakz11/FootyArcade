@@ -146,6 +146,12 @@ MATRIX_MODE_SPECS: tuple[ModeMatrixSpec, ...] = (
         interaction="more_or_less",
     ),
     ModeMatrixSpec(
+        mode_id="footy_grid",
+        board_selector="#fg-grid-board > *",
+        min_board_items=9,
+        interaction="player_autocomplete",
+    ),
+    ModeMatrixSpec(
         mode_id="career_flight",
         board_selector="#flight-legs-container > *",
         min_board_items=1,
@@ -246,6 +252,7 @@ RESTORE_BOARD_CONTAINER: dict[str, str] = {
     "anyone_but": "#tables-container",
     "linem_up": "#home-pitch-board",
     "more_or_less": "#anchor-card",
+    "footy_grid": "#fg-grid-board",
     "career_flight": "#flight-legs-container",
 }
 
@@ -346,6 +353,15 @@ def _extract_live_puzzle_solution(page: Page, mode_id: str) -> dict:
                     away_hidden: awayHidden,
                     answers: homeHidden.concat(awayHidden),
                 };
+            }
+            if (modeId === 'footy_grid') {
+                const g = typeof DAILY_FOOTYGRID_GAME !== 'undefined' ? DAILY_FOOTYGRID_GAME : null;
+                const answers = [];
+                ((g && g.cells) || []).forEach((c) => {
+                    const top = (c && Array.isArray(c.top) && c.top[0]) || (c && c.rarest) || '';
+                    if (top) answers.push(top);
+                });
+                return { kind: 'guesses', dedupe: true, answers };
             }
             if (modeId === 'career_flight') {
                 const g = typeof DAILY_CAREER_FLIGHT_GAME !== 'undefined' ? DAILY_CAREER_FLIGHT_GAME : null;
@@ -603,6 +619,13 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
                 _submit_exact_answer(page, away_hidden[0])
                 expected_restored_text = away_hidden[0]
                 restored_container_selector = "#away-pitch-board"
+            else:
+                _submit_autocomplete_guess(page, _pick_safe_query(page, spec))
+        elif spec.mode_id == "footy_grid":
+            answers = solution.get("answers") or []
+            if answers:
+                _submit_autocomplete_guess(page, answers[0])
+                expected_restored_text = answers[0]
             else:
                 _submit_autocomplete_guess(page, _pick_safe_query(page, spec))
         else:

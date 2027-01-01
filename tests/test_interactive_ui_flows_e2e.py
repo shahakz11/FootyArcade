@@ -1585,7 +1585,7 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
         )
 
     def test_daily_sweep_scorecard_share_ctas_and_archive_suppression_mobile_en_es(self):
-        """12/12 Daily Sweep elevates inline scorecard CTAs above the fold on mobile EN/ES/PT, exports a 1080x1080 PNG, and suppresses CTAs on _d1 archive routes."""
+        """13/13 Daily Sweep elevates inline scorecard CTAs above the fold on mobile EN/ES/PT, exports a 1080x1080 PNG, and suppresses CTAs on _d1 archive routes."""
         cases = (
             ("en", "/games/played_with.html", "/games/played_with_d1.html", "13/13"),
             ("es", "/es/games/played_with.html", "/es/games/played_with_d1.html", "13/13"),

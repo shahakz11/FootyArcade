@@ -279,6 +279,19 @@ async function runTests() {
       })
     );
   }
+  memStorage.setItem(
+    'footy_v2_footy_grid',
+    JSON.stringify({
+      played: 1,
+      won: 1,
+      currentStreak: 1,
+      bestStreak: 1,
+      lastPlayedDate: day,
+      history: {
+        311: { date: day, won: true, outcome: 'win', score: 9, maxScore: 9 },
+      },
+    })
+  );
   // Run initial backfill so wins_10 is already unlocked before the 12th mode play
   const preState = milestonesMod.ensureMilestonesBackfilled(day);
   assert.ok(preState.unlocked.wins_10, '11 pre-existing wins should backfill wins_10');

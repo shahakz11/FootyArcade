@@ -227,6 +227,7 @@ const LIVE_ROOM_SUPPORTED_GAMES = {
   transfer_destination: true,
   club_connect: true,
   played_with: true,
+  footy_grid: true,
 };
 const DAILY_LEADERBOARD_SHEET_NAME = 'Daily_Leaderboard_Entries';
 const DAILY_LEADERBOARD_CACHE_PREFIX = 'daily_lb_v1_';
@@ -297,6 +298,7 @@ const OPEN_CHALLENGE_GAME_RULES = {
   linem_up: { maxScore: 11, maxLives: 5 },
   teammates: { maxScore: 10, maxLives: 0 },
   more_or_less: { maxScore: 10, maxLives: 5 },
+  footy_grid: { maxScore: 9, maxLives: 9 },
   career_flight: { maxScore: 5, maxLives: 5 },
 };
 const OPEN_CHALLENGE_HEADERS = [
@@ -9024,6 +9026,7 @@ const CHART2_VISITOR_STATS_SHEET_NAME = '[Chart2] Visitor & Session Stats';
 const ACTIVE_ANALYTICS_GAME_MODES = [
   { id: 'anyone_but', title: 'Anyone But' },
   { id: 'club_connect', title: 'Club Connect' },
+  { id: 'footy_grid', title: 'Footy Grid' },
   { id: 'linem_up', title: "Lin'em Up" },
   { id: 'more_or_less', title: 'More or Less' },
   { id: 'passport_fc', title: 'Passport FC' },

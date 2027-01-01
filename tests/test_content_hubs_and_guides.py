@@ -2167,6 +2167,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
             "linem_up",
             "teammates",
             "more_or_less",
+            "footy_grid",
         ]
         for rel_path, lang, en_url, es_url in (
             (

@@ -28,6 +28,7 @@
         "linem_up",
         "teammates",
         "more_or_less",
+        "footy_grid",
         "career_flight"
       ],
       "routes": {
@@ -113,6 +114,7 @@
         "linem_up",
         "teammates",
         "more_or_less",
+        "footy_grid",
         "career_flight"
       ],
       "routes": {
@@ -197,6 +199,7 @@
         "linem_up",
         "teammates",
         "more_or_less",
+        "footy_grid",
         "career_flight"
       ],
       "routes": {
@@ -266,7 +269,7 @@
           "linem_up": "Escalação",
           "teammates": "Companheiros",
           "more_or_less": "Mais ou Menos",
-          "career_flight": "Voo de Carreira"
+          "footy_grid": "Grade Futebol"
         }
       }
     }

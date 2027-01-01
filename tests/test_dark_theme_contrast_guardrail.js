@@ -265,7 +265,7 @@ function validateGameAccents(games, darkAccentMap, tokensCss, { checkTemplates =
   const failures = [];
   let checked = 0;
 
-  assert.equal(games.length, 13, `Expected 13 daily games in games.json, got ${games.length}`);
+  assert.equal(games.length, 14, `Expected 14 daily games in games.json, got ${games.length}`);
 
   for (const game of games) {
     const rawHex = String(game.accentHex || '')

@@ -401,6 +401,10 @@ def generate_all_og_images(root_dir: Path = ROOT_DIR) -> list[Path]:
             "Mais ou Menos",
             "Compare valores de transferência, gols e marcas de carreira no desafio diário de futebol.",
         ),
+        "footy_grid": (
+            "Grade Futebol",
+            "Complete a grade 3x3 de futebol em 9 palpites com jogadores únicos ou jogue 3 em linha.",
+        ),
         "career_flight": (
             "Voo de Carreira",
             "Siga a rota de voo no mapa-múndi e adivinhe o jogador misterioso em 5 vidas.",

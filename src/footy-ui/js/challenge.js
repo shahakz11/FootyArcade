@@ -1144,6 +1144,7 @@ const OPEN_CHALLENGE_DEFAULT_MAX_SCORES = {
   linem_up: 6,
   teammates: 10,
   more_or_less: 10,
+  footy_grid: 9,
   career_flight: 5,
 };
 

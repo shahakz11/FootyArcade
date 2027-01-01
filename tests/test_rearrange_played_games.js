@@ -343,17 +343,18 @@ it('3. initGameSuggestions sorts remaining games by priority status and renders 
     });
 
     const cards = container.querySelectorAll('.fa-suggestion-card');
-    assert.strictEqual(cards.length, 12);
+    assert.strictEqual(cards.length, 13);
 
     const cardGameIds = cards.map((c) => c.getAttribute('data-game-id'));
     assert.deepStrictEqual(cardGameIds, [
-      'more_or_less', // unplayed + NEW (newest)
+      'more_or_less', // unplayed + NEW (newest on 2026-12-19)
       'teammates', // unplayed + NEW
       'linem_up', // unplayed + NEW
       'player_chain', // unplayed
       'played_with', // unplayed
       'this_and_that', // unplayed
       'anyone_but', // unplayed
+      'footy_grid', // unplayed
       'career_flight', // unplayed
       'club_connect', // in_progress
       'top_scorers', // won
@@ -374,25 +375,25 @@ it('3. initGameSuggestions sorts remaining games by priority status and renders 
       'New game badge should be present on card 1'
     );
 
-    assert.strictEqual(cards[8].getAttribute('data-status'), 'in_progress');
-    assert.strictEqual(cards[9].getAttribute('data-status'), 'won');
-    assert.strictEqual(cards[10].getAttribute('data-status'), 'partial');
-    assert.strictEqual(cards[11].getAttribute('data-status'), 'loss');
+    assert.strictEqual(cards[9].getAttribute('data-status'), 'in_progress');
+    assert.strictEqual(cards[10].getAttribute('data-status'), 'won');
+    assert.strictEqual(cards[11].getAttribute('data-status'), 'partial');
+    assert.strictEqual(cards[12].getAttribute('data-status'), 'loss');
 
     assert(
-      cards[8].innerHTML.includes('fa-suggestion-badge-inprogress'),
+      cards[9].innerHTML.includes('fa-suggestion-badge-inprogress'),
       'In-progress badge should be present'
     );
     assert(
-      cards[9].innerHTML.includes('fa-suggestion-badge-solved'),
+      cards[10].innerHTML.includes('fa-suggestion-badge-solved'),
       'Solved badge should be present'
     );
     assert(
-      cards[10].innerHTML.includes('fa-suggestion-badge-partial'),
+      cards[11].innerHTML.includes('fa-suggestion-badge-partial'),
       'Partial badge should be present'
     );
     assert(
-      cards[11].innerHTML.includes('fa-suggestion-badge-failed'),
+      cards[12].innerHTML.includes('fa-suggestion-badge-failed'),
       'Failed badge should be present'
     );
   });
@@ -549,6 +550,7 @@ it('7. initGameSuggestions sorts won, partial, and lost new games below unplayed
       setupMockGameState('teammates', status);
       setupMockGameState('more_or_less', status);
       setupMockGameState('linem_up', status);
+      setupMockGameState('footy_grid', status);
       setupMockGameState('club_connect', 'in_progress');
 
       const container = getMockElement('fa-game-suggestions');
@@ -574,6 +576,7 @@ it('7. initGameSuggestions sorts won, partial, and lost new games below unplayed
           'more_or_less', // completed + NEW (lower puzzleNum)
           'teammates', // completed + NEW
           'linem_up', // completed + NEW
+          'footy_grid', // completed + NEW
         ],
         `Unexpected suggestion order when new games are ${status}`
       );
@@ -625,6 +628,7 @@ it('7. initGameSuggestions sorts won, partial, and lost new games below unplayed
       'played_with', // unplayed
       'this_and_that', // unplayed
       'anyone_but', // unplayed
+      'footy_grid', // unplayed
       'career_flight', // unplayed
       'linem_up', // in_progress + NEW
       'club_connect', // in_progress

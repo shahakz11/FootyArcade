@@ -47,7 +47,7 @@
   font-style: normal;
   font-weight: 400 700;
   font-display: optional;
-  src: url('./fonts/barlow-condensed-700.woff2?v=223') format('woff2');
+  src: url('./fonts/barlow-condensed-700.woff2?v=224') format('woff2');
 }
 
 @font-face {
@@ -55,7 +55,7 @@
   font-style: italic;
   font-weight: 400 700;
   font-display: optional;
-  src: url('./fonts/barlow-condensed-700-italic.woff2?v=223') format('woff2');
+  src: url('./fonts/barlow-condensed-700-italic.woff2?v=224') format('woff2');
 }
 
 @font-face {
@@ -63,7 +63,7 @@
   font-style: normal;
   font-weight: 800;
   font-display: optional;
-  src: url('./fonts/barlow-condensed-800.woff2?v=223') format('woff2');
+  src: url('./fonts/barlow-condensed-800.woff2?v=224') format('woff2');
 }
 
 @font-face {
@@ -71,7 +71,7 @@
   font-style: italic;
   font-weight: 800;
   font-display: optional;
-  src: url('./fonts/barlow-condensed-800-italic.woff2?v=223') format('woff2');
+  src: url('./fonts/barlow-condensed-800-italic.woff2?v=224') format('woff2');
 }
 
 @font-face {
@@ -79,7 +79,7 @@
   font-style: normal;
   font-weight: 400;
   font-display: optional;
-  src: url('./fonts/plus-jakarta-sans-400.woff2?v=223') format('woff2');
+  src: url('./fonts/plus-jakarta-sans-400.woff2?v=224') format('woff2');
 }
 
 @font-face {
@@ -87,7 +87,7 @@
   font-style: normal;
   font-weight: 600;
   font-display: optional;
-  src: url('./fonts/plus-jakarta-sans-600.woff2?v=223') format('woff2');
+  src: url('./fonts/plus-jakarta-sans-600.woff2?v=224') format('woff2');
 }
 
 @font-face {
@@ -95,14 +95,14 @@
   font-style: normal;
   font-weight: 700;
   font-display: optional;
-  src: url('./fonts/plus-jakarta-sans-700.woff2?v=223') format('woff2');
+  src: url('./fonts/plus-jakarta-sans-700.woff2?v=224') format('woff2');
 }
 
 /* ── Self-hosted subsetted Material Symbols Outlined icon font (zero external dependency) ── */
 @font-face {
   font-family: 'Material Symbols Outlined';
   font-display: block;
-  src: url('./fonts/material-symbols-outlined.woff2?v=223') format('woff2');
+  src: url('./fonts/material-symbols-outlined.woff2?v=224') format('woff2');
 }
 
 .material-symbols-outlined {
@@ -236,6 +236,8 @@
   --fa-accent-teal-rgb: 12, 104, 97;
   --fa-accent-rose: #be123c;
   --fa-accent-rose-rgb: 190, 18, 60;
+  --fa-accent-indigo: #4338ca;
+  --fa-accent-indigo-rgb: 67, 56, 202;
   --fa-accent-blue: #1d4ed8;
   --fa-accent-blue-rgb: 29, 78, 216;
 }
@@ -343,6 +345,8 @@
   --fa-accent-teal-rgb: 6, 182, 212;
   --fa-accent-rose: #fb7185;
   --fa-accent-rose-rgb: 251, 113, 133;
+  --fa-accent-indigo: #a5b4fc;
+  --fa-accent-indigo-rgb: 165, 180, 252;
   --fa-accent-blue: #60a5fa;
   --fa-accent-blue-rgb: 96, 165, 250;
 }
@@ -405,6 +409,8 @@
   --fa-accent-teal-rgb: 17, 94, 89;
   --fa-accent-rose: #9f1239;
   --fa-accent-rose-rgb: 159, 18, 57;
+  --fa-accent-indigo: #3730a3;
+  --fa-accent-indigo-rgb: 55, 48, 163;
   --fa-accent-blue: #1e3a8a;
   --fa-accent-blue-rgb: 30, 58, 138;
 }
@@ -467,6 +473,8 @@
   --fa-accent-teal-rgb: 94, 234, 212;
   --fa-accent-rose: #fda4af;
   --fa-accent-rose-rgb: 253, 164, 175;
+  --fa-accent-indigo: #c7d2fe;
+  --fa-accent-indigo-rgb: 199, 210, 254;
   --fa-accent-blue: #93c5fd;
   --fa-accent-blue-rgb: 147, 197, 253;
 }
@@ -672,6 +680,9 @@ body.fa-consent-open :is(#fa-guess-panel, #guess-input, #submit-btn) {
 .fa-accent-rose {
   color: var(--fa-accent-rose);
 }
+.fa-accent-indigo {
+  color: var(--fa-accent-indigo);
+}
 .fa-accent-blue {
   color: var(--fa-accent-blue);
 }
@@ -729,6 +740,10 @@ body.fa-consent-open :is(#fa-guess-panel, #guess-input, #submit-btn) {
   --_fa-c: var(--fa-accent-rose);
   --_fa-rgb: var(--fa-accent-rose-rgb);
 }
+.fa-accent-badge-indigo {
+  --_fa-c: var(--fa-accent-indigo);
+  --_fa-rgb: var(--fa-accent-indigo-rgb);
+}
 .fa-accent-badge-blue {
   --_fa-c: var(--fa-accent-blue);
   --_fa-rgb: var(--fa-accent-blue-rgb);
@@ -769,6 +784,9 @@ body.fa-consent-open :is(#fa-guess-panel, #guess-input, #submit-btn) {
 }
 .fa-accent-border-rose {
   border-color: var(--fa-accent-rose);
+}
+.fa-accent-border-indigo {
+  border-color: var(--fa-accent-indigo);
 }
 .fa-accent-border-blue {
   border-color: var(--fa-accent-blue);
@@ -812,6 +830,9 @@ body.fa-consent-open :is(#fa-guess-panel, #guess-input, #submit-btn) {
 }
 .fa-accent-hover-rose {
   --_fa-h: var(--fa-accent-rose-rgb);
+}
+.fa-accent-hover-indigo {
+  --_fa-h: var(--fa-accent-indigo-rgb);
 }
 .fa-accent-hover-blue {
   --_fa-h: var(--fa-accent-blue-rgb);

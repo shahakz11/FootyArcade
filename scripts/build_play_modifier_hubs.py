@@ -204,7 +204,7 @@ PLAY_MODIFIER_CONFIGS = [
         "title_pt": "Desafio Online de Trivia de Futebol com Amigos | Playmaker",
         "desc_en": (
             "Challenge friends online on the exact same football trivia puzzle seed. "
-            "Pick any of 12 free modes, send a 1-tap link, and compare scores."
+            "Pick any of 13 free modes, send a 1-tap link, and compare scores."
         ),
         "desc_es": (
             "Reta a tus amigos online en el mismo tablero exacto de trivia de fútbol. "

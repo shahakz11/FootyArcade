@@ -655,6 +655,18 @@
         "destination": "/pt/games/more_or_less.html"
       },
       {
+        "source": "/games/footy_grid_p*.html",
+        "destination": "/games/footy_grid.html"
+      },
+      {
+        "source": "/es/games/footy_grid_p*.html",
+        "destination": "/es/games/footy_grid.html"
+      },
+      {
+        "source": "/pt/games/footy_grid_p*.html",
+        "destination": "/pt/games/footy_grid.html"
+      },
+      {
         "source": "/games/career_flight_p*.html",
         "destination": "/games/career_flight.html"
       },
@@ -879,6 +891,11 @@
         "type": 301
       },
       {
+        "source": "/games/footy_grid",
+        "destination": "/games/footy_grid.html",
+        "type": 301
+      },
+      {
         "source": "/games/career_flight",
         "destination": "/games/career_flight.html",
         "type": 301
@@ -944,6 +961,11 @@
         "type": 301
       },
       {
+        "source": "/es/games/footy_grid",
+        "destination": "/es/games/footy_grid.html",
+        "type": 301
+      },
+      {
         "source": "/es/games/career_flight",
         "destination": "/es/games/career_flight.html",
         "type": 301
@@ -1006,6 +1028,11 @@
       {
         "source": "/pt/games/more_or_less",
         "destination": "/pt/games/more_or_less.html",
+        "type": 301
+      },
+      {
+        "source": "/pt/games/footy_grid",
+        "destination": "/pt/games/footy_grid.html",
         "type": 301
       },
       {
@@ -1216,6 +1243,11 @@
       {
         "source": "/templates/more_or_less_template.html",
         "destination": "/games/more_or_less.html",
+        "type": 301
+      },
+      {
+        "source": "/templates/footy_grid_template.html",
+        "destination": "/games/footy_grid.html",
         "type": 301
       },
       {

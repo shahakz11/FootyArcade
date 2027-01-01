@@ -28,7 +28,7 @@ async function runTests() {
       );
     }
     const engineMatches = block.match(/'games\/engines\/[a-z0-9_]+\.min\.js'/g) || [];
-    assert.strictEqual(engineMatches.length, 12, 'Expected all 12 game engines tracked');
+    assert.strictEqual(engineMatches.length, 13, 'Expected all 13 game engines tracked');
     console.log('  ✓ RUNTIME_CACHE_TRACKED_BUNDLES covers i18n-modals and all 12 game engines');
   }
 

@@ -299,7 +299,7 @@ const probe = createHarness({ pathname: '/', nowIso: `${TODAY}T12:00:00.000Z` })
 const LIVE_GAME_IDS = probe.FootyUI.GAMES_REGISTRY.filter(
   (g) => g && g.status !== 'coming_soon'
 ).map((g) => g.id);
-assert.strictEqual(LIVE_GAME_IDS.length, 13, 'Expected 13 active daily games in GAMES_REGISTRY');
+assert.strictEqual(LIVE_GAME_IDS.length, 14, 'Expected 14 active daily games in GAMES_REGISTRY');
 
 let passed = 0;
 function test(name, fn) {
@@ -310,7 +310,7 @@ function test(name, fn) {
 
 console.log('Running shared storage cache & single-pass read regression tests...');
 
-test('cold FootyModal.show() parses <= 12 times, calls getSnapshot once, and warm re-open parses 0 times', () => {
+test('cold FootyModal.show() parses <= 14 times, calls getSnapshot once, and warm re-open parses 0 times', () => {
   const seedStore = createSeededStore(LIVE_GAME_IDS, TODAY, 250);
   const env = createHarness({
     pathname: '/games/top_transfers.html',
@@ -338,8 +338,8 @@ test('cold FootyModal.show() parses <= 12 times, calls getSnapshot once, and war
 
   const cold = env.getCounters();
   assert.ok(
-    cold.parseCount <= 13,
-    `Expected cold FootyModal.show() <= 13 JSON.parse calls, got ${cold.parseCount}`
+    cold.parseCount <= 14,
+    `Expected cold FootyModal.show() <= 14 JSON.parse calls, got ${cold.parseCount}`
   );
   assert.strictEqual(
     snapshotCalls,
@@ -368,7 +368,7 @@ test('cold FootyModal.show() parses <= 12 times, calls getSnapshot once, and war
   assert.strictEqual(snapshotCalls, 1, 'Expected warm restore to call getSnapshot() once');
 });
 
-test('cold computeLobbyStatsData() parses <= 12 times and warm re-open parses 0 times', () => {
+test('cold computeLobbyStatsData() parses <= 14 times and warm re-open parses 0 times', () => {
   const seedStore = createSeededStore(LIVE_GAME_IDS, TODAY, 250);
   const env = createHarness({
     pathname: '/',
@@ -379,11 +379,11 @@ test('cold computeLobbyStatsData() parses <= 12 times and warm re-open parses 0 
   env.resetCounters();
   const first = env.FootyUI.computeLobbyStatsData();
   const cold = env.getCounters();
-  assert.strictEqual(first.totalGames, 13);
+  assert.strictEqual(first.totalGames, 14);
   assert.strictEqual(first.playedTodayCount, 2);
   assert.ok(
-    cold.parseCount <= 13,
-    `Expected cold computeLobbyStatsData() <= 13 JSON.parse calls, got ${cold.parseCount}`
+    cold.parseCount <= 14,
+    `Expected cold computeLobbyStatsData() <= 14 JSON.parse calls, got ${cold.parseCount}`
   );
 
   env.resetCounters();

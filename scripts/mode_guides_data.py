@@ -3281,10 +3281,10 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
         "h1_accent": "ALTERNATIVES",
         "subtitle": (
             "An honest guide to choosing a daily football and soccer trivia arcade—and where "
-            "Playmaker's 12 free bilingual modes, 7-day archive, and Transfermarkt VAR stand out."
+            "Playmaker's 13 free bilingual modes, 7-day archive, and Transfermarkt VAR stand out."
         ),
         "crumb_label": "Football Trivia Alternatives",
-        "cta_label": "Explore All 12 Free Modes",
+        "cta_label": "Explore All 13 Free Modes",
         "cta_href": "/",
         "summary_label": "WHAT PLAYERS LOOK FOR IN A DAILY FOOTBALL TRIVIA ALTERNATIVE",
         "summary_body": (
@@ -3313,7 +3313,7 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
             "rows": [
                 (
                     "Playmaker (playmaker.best)",
-                    "12 daily modes + 2-Player Pass & Play (10 modes), Open Challenge live leaderboards (up to 200 entries), 7-day archive, .ics reminders & PNG scorecards",
+                    "13 daily modes + 2-Player Pass & Play (13 modes), Open Challenge live leaderboards (up to 200 entries), 7-day archive, .ics reminders & PNG scorecards",
                     "Full native EN & ES parity · 100% free, zero sign-up",
                     "Transfermarkt (through June 2026), UEFA/FIFA match sheets, Wikidata honours, live Check VAR on 8 open modes",
                 ),
@@ -3504,7 +3504,7 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
             "rows": [
                 (
                     "Playmaker (playmaker.best)",
-                    "12 modos diarios + Pasar y Jugar 2 jugadores (10 modos), Desafío Abierto en vivo (hasta 200 entradas), archivo 7 días, recordatorios .ics y tarjetas PNG",
+                    "13 modos diarios + Pasar y Jugar 2 jugadores (10 modos), Desafío Abierto en vivo (hasta 200 entradas), archivo 7 días, recordatorios .ics y tarjetas PNG",
                     "Paridad nativa ES y EN · 100% gratis, sin registro",
                     "Transfermarkt (hasta junio de 2026), actas UEFA/FIFA, Wikidata y Revisar VAR en vivo en 8 modos abiertos",
                 ),
@@ -3944,6 +3944,12 @@ TWO_PLAYER_GUIDE_SPEC: dict[str, dict] = {
                 "5 solo lives (3/5/7 in P&P) · June 2026",
                 "Use your 1 nationality, position, or shared-matches hint wisely to solve before Clue 4 or 5 unlocks.",
             ),
+            (
+                "Footy Grid (/games/footy_grid.html)",
+                "Alternate claiming cells on a 3×3 football trivia grid (X vs O) by naming a valid player for each row-and-column intersection.",
+                "9 solo guesses (3/5/7 lives in P&P) · June 2026",
+                "Lock in the center square early to open diagonal three-in-a-row threats while blocking your rival's lines.",
+            ),
         ],
         "sections": [
             {
@@ -4123,6 +4129,12 @@ TWO_PLAYER_GUIDE_SPEC: dict[str, dict] = {
                 "Alterna turnos deduciendo al futbolista misterioso mediante 5 compañeros progresivos (del 20.º al #1 con más partidos juntos) con opción de saltar pista.",
                 "5 vidas solo (3/5/7 en P&P) · Junio 2026",
                 "Aprovecha tu única pista de nacionalidad, posición o partidos compartidos antes de que se destape la Carta 4 o 5.",
+            ),
+            (
+                "Cuadrícula Fútbol (/es/games/footy_grid.html)",
+                "Alterna turnos conquistando casillas en una cuadrícula 3×3 (X contra O) nombrando un futbolista válido para cada fila y columna.",
+                "9 intentos solo (3/5/7 vidas en P&P) · Junio 2026",
+                "Asegura la casilla central cuanto antes para abrir amenazas diagonales de tres en raya y bloquear a tu rival.",
             ),
         ],
         "sections": [
