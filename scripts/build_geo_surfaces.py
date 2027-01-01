@@ -173,7 +173,7 @@ def build_homepage_faqs(games, lang="en", root_dir=None):
                 "question": "Como funcionam a Classificação Global e as Referências Diárias da Comunidade?",
                 "answer": (
                     f"A Classificação Global Diária e Semanal combina suas pontuações normalizadas nos {mode_count} "
-                    "jogos diários até o máximo de 1.300 pontos por dia sem criar conta. Ao concluir cada modo, "
+                    "jogos diários até o máximo de 1.400 pontos por dia sem criar conta. Ao concluir cada modo, "
                     "as Referências da Comunidade mostram a taxa global de vitória, a média do dia e seu percentil Top X%."
                 ),
             },
@@ -276,7 +276,7 @@ def build_homepage_faqs(games, lang="en", root_dir=None):
                 "question": "¿Cómo funcionan la Clasificación Global y las Referencias Diarias de la Comunidad?",
                 "answer": (
                     f"La Clasificación Global Diaria y Semanal combina tus puntuaciones normalizadas en los {mode_count} "
-                    "juegos diarios hasta un máximo de 1.300 puntos diarios sin crear cuenta. Además, al terminar cada "
+                    "juegos diarios hasta un máximo de 1.400 puntos diarios sin crear cuenta. Además, al terminar cada "
                     "reto, las Referencias Diarias de la Comunidad muestran el porcentaje de victoria global, la "
                     "puntuación media y tu percentil Top X% del día."
                 ),
@@ -366,7 +366,7 @@ def build_homepage_faqs(games, lang="en", root_dir=None):
             "question": "How do the Global Leaderboard and Daily Community Benchmarks work?",
             "answer": (
                 f"Playmaker's zero-sign-up Global Daily and Weekly Leaderboard combines normalized scores across all {mode_count} "
-                "daily modes (up to 1,300 points per day). After finishing any daily puzzle, Daily Community Benchmarks "
+                "daily modes (up to 1,400 points per day). After finishing any daily puzzle, Daily Community Benchmarks "
                 "display today's community win rate, average score, and your Top X% percentile rank."
             ),
         },
@@ -571,7 +571,7 @@ def compute_canonical_sitemap_counts(games, root_dir=None, build_date=None):
     latam_hub_en_es_urls = 4  # Brasileirao & Copa Libertadores EN + ES
     # PT-BR home (1) + live daily games + 8 League Mode hubs + 2 LatAm hubs + 7 Lusophone entity hubs
     # + /pt/ligas/, /pt/clubes/, /pt/selecoes/ (3) + 3 /pt/jogar/ hubs + 6 /pt/guias/ pages + 1 /pt/respostas/ hub + 95 flagship league-mode pages
-    pt_pilot_urls = (18 + len(live_games)) + 3 + 3 + 6 + 1 + len(CURATED_LEAGUE_MODE_ROUTES)
+    pt_pilot_urls = 18 + len(live_games) + 3 + 3 + 6 + 1 + len(CURATED_LEAGUE_MODE_ROUTES)
     core_urls = (
         home_urls
         + live_game_urls
@@ -761,13 +761,13 @@ def render_llms_txt(games, root_dir=None, build_date=None):
             "- **Access & Privacy:** 100% free, zero sign-up/paywalls; stats stay in localStorage.",
             (
                 f"- **Global Daily & Weekly Leaderboard & Daily Community Benchmarks:** All {len(live_games)} modes "
-                "(up to 1,300 points/day): win rate, average score, Top X% percentile."
+                "(up to 1,400 points/day): win rate, average score, Top X% percentile."
             ),
             "- **Private Friend Leagues:** Zero-sign-up groups, 6-character codes, `?league=CODE` invites, daily/weekly standings.",
             "- **Live Per-Slot Pick Rarity:** Real-time percentage badges (Unicorn, Deep Cut, Cult Hero, Crowd Favorite, Household Name).",
             "- **18 Milestone Badges & Trophy Shelf:** 18 browser-saved badges (Arcade Streak, Total Wins, Clean Sweep, Precision Master, Mode Explorer).",
             (
-                f"- **2-Player Pass & Play & Open Challenge:** Pass & Play (Pasar y Jugar) across all {len(pnp_modes_en)} modes "
+                f"- **2-Player Pass & Play & Open Challenge:** Pass & Play (Pasar y Jugar) across {len(pnp_modes_en)} turn-based modes "
                 "(3/5/7 lives, Off/15s/30s/45s shot clock, tie-breakers, series counter, Turn-by-Turn, cross-game switcher). Open Challenge: 200 entries."
             ),
             (
@@ -1239,13 +1239,13 @@ LLMS_FULL_GUIDES = [
         "Best Daily Football Wordle Games / Juegos Wordle de Fútbol",
         "/guides/football-wordle-games/",
         "/es/guias/juegos-wordle-futbol/",
-        "Objective comparison of 6 daily football Wordle formats (Career Path, Missing XI, Teammates, Transfer Fees, Dual-Criteria Grid, Inverse Trivia) across all 12 Playmaker modes.",
+        "Objective comparison of 6 daily football Wordle formats (Career Path, Missing XI, Teammates, Transfer Fees, Dual-Criteria Grid, Inverse Trivia) across all 14 Playmaker modes.",
     ),
     (
-        "How to Play All 12 Modes / Cómo Jugar los 12 Modos",
+        "How to Play All 14 Modes / Cómo Jugar los 14 Modos",
         "/guides/how-to-play/",
         "/es/guias/como-jugar/",
-        "Complete rules manual covering lives labels, hint mechanics, 00:00 UTC resets, 7-day archive, and VAR appeals across all 12 daily modes.",
+        "Complete rules manual covering lives labels, hint mechanics, 00:00 UTC resets, 7-day archive, and VAR appeals across all 14 daily modes.",
     ),
     (
         "Transfer Trivia Fact-Check / Verificación de Datos de Fichajes",
@@ -2332,6 +2332,21 @@ PT_PILOT_GAME_META = {
         ),
         "coverage": "Partidas oficiais juntos por clubes desde 2012 verificadas no Transfermarkt (junho de 2026).",
     },
+    "career_flight": {
+        "name": "Voo de Carreira",
+        "tagline": "Siga o mapa cronológico de voos e adivinhe o craque misterioso em 5 vidas.",
+        "format": "Mapa SVG cronológico de voos com odômetro em km e dicas de temporada e valor",
+        "article": (
+            "Voo de Carreira é o jogo diário de dedução geográfica de futebol do Playmaker onde "
+            "você descobre um jogador oculto acompanhando sua rota cronológica de transferências. "
+            "Com coordenadas verificadas de 290 clubes em 55 países, cada desafio começa com o "
+            "primeiro trajeto desenhado em um mapa SVG leve com cidades, bandeiras, modo de "
+            "viagem e quilômetros acumulados. Você tem 5 vidas para acertar o nome no buscador; "
+            "cada erro desbloqueia o próximo trecho cronológico e dicas opcionais de temporada e "
+            "valor ajudam sem dar spoilers. Reinicia às 00:00 UTC com arquivo de 7 dias."
+        ),
+        "coverage": "Coordenadas verificadas de 290 clubes em 55 países e transferências pagas do Transfermarkt (junho de 2026).",
+    },
     "linem_up": {
         "name": "Escalação",
         "tagline": "Monte os 11 titulares de uma partida histórica.",
@@ -2982,6 +2997,7 @@ ACCENT_HEX_TO_HUE = {
     "#06b6d4": "teal",
     "#f43f5e": "rose",
     "#fb7185": "rose",
+    "#0284c7": "blue",
     "#a5b4fc": "indigo",
     "#818cf8": "indigo",
     "#6366f1": "indigo",
@@ -3403,6 +3419,21 @@ MODE_STRATEGY_GUIDE_REGISTRY = (
             ),
         },
     ),
+    (
+        "career_flight",
+        {
+            "en": (
+                "/guides/how-to-play/",
+                "Career Flight Guide",
+                "Career Flight Strategy Guide",
+            ),
+            "es": (
+                "/es/guias/como-jugar/",
+                "Guía Vuelo de Carrera",
+                "Guía de Estrategia Vuelo de Carrera",
+            ),
+        },
+    ),
 )
 
 MODE_STRATEGY_GUIDES = {
@@ -3444,12 +3475,12 @@ def get_footer_guide_links(lang="en"):
     mode_links = [
         (locales[lang_key][0], locales[lang_key][1]) for _, locales in MODE_STRATEGY_GUIDE_REGISTRY
     ]
-    seen = set()
+    seen_hrefs = set()
     deduped = []
     for href, label in prefix + mode_links + suffix:
-        if href in seen:
+        if href in seen_hrefs:
             continue
-        seen.add(href)
+        seen_hrefs.add(href)
         deduped.append((href, label))
     return deduped
 

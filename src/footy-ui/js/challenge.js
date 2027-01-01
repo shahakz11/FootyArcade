@@ -1145,6 +1145,7 @@ const OPEN_CHALLENGE_DEFAULT_MAX_SCORES = {
   teammates: 10,
   more_or_less: 10,
   footy_grid: 9,
+  career_flight: 5,
 };
 
 function _resolveOpenChallengeMaxScore(gameId, opts, initialEntry, meta) {

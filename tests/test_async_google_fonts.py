@@ -117,7 +117,7 @@ class TestAsyncGoogleFonts(unittest.TestCase):
     def test_all_game_templates_use_self_hosted_fonts(self):
         """Verify all 12 game templates omit external Google Fonts and preload local WOFF2 fonts."""
         template_paths = sorted(glob.glob(os.path.join(ROOT_DIR, "templates", "*_template.html")))
-        self.assertEqual(len(template_paths), 13, "Expected 13 game templates")
+        self.assertEqual(len(template_paths), 14, "Expected 14 game templates")
 
         violations: list[str] = []
         for tpath in template_paths:

@@ -117,10 +117,22 @@
   color: #10b981 !important;
 }
 
+:root[data-theme='dark']:not([data-contrast='high'])
+  .fa-suggestion-card[data-game-id='career_flight']
+  .fa-suggestion-title {
+  color: #38bdf8 !important;
+}
+
 :root[data-theme='dark'][data-contrast='high']
   .fa-suggestion-card[data-game-id='transfer_destination']
   .fa-suggestion-title {
   color: var(--fa-positive-text, #ffcfb3) !important;
+}
+
+:root[data-theme='dark'][data-contrast='high']
+  .fa-suggestion-card[data-game-id='career_flight']
+  .fa-suggestion-title {
+  color: #7dd3fc !important;
 }
 
 :root:not([data-theme='dark']) .fa-suggestion-card:hover .fa-suggestion-title {

@@ -28,7 +28,8 @@
         "linem_up",
         "teammates",
         "more_or_less",
-        "footy_grid"
+        "footy_grid",
+        "career_flight"
       ],
       "routes": {
         "games": "/games",
@@ -113,7 +114,8 @@
         "linem_up",
         "teammates",
         "more_or_less",
-        "footy_grid"
+        "footy_grid",
+        "career_flight"
       ],
       "routes": {
         "games": "/es/games",
@@ -197,7 +199,8 @@
         "linem_up",
         "teammates",
         "more_or_less",
-        "footy_grid"
+        "footy_grid",
+        "career_flight"
       ],
       "routes": {
         "games": "/pt/games",
