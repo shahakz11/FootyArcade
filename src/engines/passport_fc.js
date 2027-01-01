@@ -524,6 +524,34 @@ FootyUI.bootGamePermalink(
       renderLadderUI();
     }
 
+    function replayReveal(move) {
+      if (gameOver || !activeGameData) return;
+      const totalSteps =
+        Number(activeGameData.total_steps) ||
+        (Array.isArray(activeGameData.steps) ? activeGameData.steps.length : 0);
+      if (totalSteps <= 0) return;
+      const hasSlotId = Array.isArray(move?.slotIds) && move.slotIds.length > 0;
+      const targetIdx = hasSlotId ? Number(move.slotIds[0]) : activeStepIndex;
+      if (!Number.isInteger(targetIdx) || targetIdx < 0 || targetIdx >= totalSteps) return;
+      if (stepRecords[targetIdx] || targetIdx < activeStepIndex) return;
+      stepRecords[targetIdx] = {
+        step: targetIdx,
+        won: false,
+        guessed: 'Skipped',
+        skipped: true,
+      };
+      if (wrongGuesses && typeof wrongGuesses.clear === 'function') {
+        wrongGuesses.clear();
+      }
+      const wrongElSkipped = document.getElementById('wrong-count');
+      if (wrongElSkipped) wrongElSkipped.textContent = '0';
+      activeStepIndex = Math.max(activeStepIndex, targetIdx + 1);
+      renderLadderUI();
+      if (activeStepIndex < totalSteps) {
+        updateActiveStepPanel({ focusInput: false });
+      }
+    }
+
     const pnpAdapter = {
       gameId: GAME_ID,
       accentColor: '#10b981',
@@ -532,6 +560,7 @@ FootyUI.bootGamePermalink(
       getPuzzleNum: () => puzzleNum,
       getMaxBackDays: () => maxBackDays,
       revealAllRemaining,
+      replayReveal,
       resetBoardForMatch,
       exitToSolo,
     };

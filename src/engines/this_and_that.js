@@ -913,6 +913,36 @@ FootyUI.bootGamePermalink(
       });
     }
 
+    function replayReveal(move) {
+      if (gameOver || !Array.isArray(validAnswerNames)) return;
+      const rawSid =
+        Array.isArray(move?.slotIds) && move.slotIds.length > 0 ? move.slotIds[0] : null;
+      let targetIdx = rawSid !== null ? Number(rawSid) : -1;
+      if (rawSid === null && move?.guessText) {
+        const normGuess = norm(move.guessText);
+        targetIdx = validAnswerNames.findIndex((n) => norm(n) === normGuess);
+      }
+      if (!Number.isInteger(targetIdx) || targetIdx < 0 || targetIdx >= validAnswerNames.length) {
+        return;
+      }
+      const name = validAnswerNames[targetIdx];
+      if (!name) return;
+      const slotKey = getAnswerSlotKey(targetIdx);
+      if (
+        manuallyRevealed.has(targetIdx) ||
+        guessedPlayers.has(slotKey) ||
+        guessedPlayers.has(norm(name))
+      ) {
+        return;
+      }
+      manuallyRevealed.add(targetIdx);
+      const hintBtn = document.getElementById(`hint-btn-${targetIdx}`);
+      const revealBtn = document.getElementById(`reveal-btn-${targetIdx}`);
+      if (hintBtn) hintBtn.classList.add('hidden');
+      if (revealBtn) revealBtn.classList.add('hidden');
+      revealPlayerCard(targetIdx, name, false);
+    }
+
     const pnpAdapter = {
       gameId: GAME_ID,
       accentColor: ACCENT_HEX,
@@ -921,6 +951,7 @@ FootyUI.bootGamePermalink(
       getPuzzleNum: () => puzzleNum,
       getMaxBackDays: () => maxBackDays,
       revealAllRemaining,
+      replayReveal,
       resetBoardForMatch,
       exitToSolo,
     };
