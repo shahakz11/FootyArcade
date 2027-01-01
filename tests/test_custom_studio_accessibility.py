@@ -289,6 +289,157 @@ class TestCustomStudioAccessibility(unittest.TestCase):
                 finally:
                     ctx.close()
 
+    def test_undo_toast_reset_example_cross_tab_and_keyboard_en_and_es(self):
+        expected_copy = {
+            "play/create/": {
+                "cleared": "Board cleared.",
+                "example": "Example loaded.",
+                "undo": "Undo",
+                "dismiss": "Dismiss",
+            },
+            "es/jugar/crear/": {
+                "cleared": "Tablero limpiado.",
+                "example": "Ejemplo cargado.",
+                "undo": "Deshacer",
+                "dismiss": "Cerrar",
+            },
+        }
+        for route in STUDIO_ROUTES:
+            copy = expected_copy[route]
+            with self.subTest(route=route):
+                ctx, page, guard = self._open_studio(route)
+                try:
+                    # 1. Empty-board Reset is a no-op for the Undo toast
+                    page.locator("#cps-reset-btn").click()
+                    page.wait_for_timeout(80)
+                    self.assertEqual(page.locator("#cps-undo-toast").count(), 0)
+                    self._assert_active_id(page, "cps-reset-btn", f"{route} empty reset")
+
+                    # 2. Load Example on empty board shows no Undo toast
+                    page.locator("#cps-example-btn").click()
+                    page.wait_for_timeout(80)
+                    self.assertEqual(page.locator("#cps-undo-toast").count(), 0)
+                    example_club = page.locator("#cps-cc-club").input_value()
+                    example_note = page.locator("#cps-note").input_value()
+                    self.assertTrue(example_club)
+                    self.assertTrue(example_note)
+
+                    # 3. Reset on populated board shows localized Undo toast on document.body
+                    page.locator("#cps-reset-btn").click()
+                    page.wait_for_timeout(80)
+                    self._assert_active_id(page, "cps-reset-btn", f"{route} populated reset")
+                    self.assertEqual(page.locator("#cps-cc-club").input_value(), "")
+                    self.assertEqual(page.locator("#cps-note").input_value(), "")
+                    self.assertEqual(
+                        page.locator("#cps-test-play-btn").get_attribute("aria-disabled"),
+                        "true",
+                    )
+
+                    toast = page.locator("#cps-undo-toast")
+                    self.assertEqual(toast.count(), 1)
+                    self.assertTrue(toast.is_visible())
+                    self.assertEqual(toast.get_attribute("role"), "status")
+                    self.assertEqual(toast.get_attribute("aria-live"), "polite")
+                    outside_root = page.evaluate(
+                        """() => {
+                            const root = document.getElementById('cps-studio-root');
+                            const t = document.getElementById('cps-undo-toast');
+                            return Boolean(t && document.body.contains(t) && !root.contains(t));
+                        }"""
+                    )
+                    self.assertTrue(outside_root)
+                    self.assertIn(copy["cleared"], toast.inner_text())
+                    self.assertEqual(
+                        page.locator("#cps-undo-btn").inner_text().strip(), copy["undo"]
+                    )
+                    self.assertEqual(
+                        page.locator("#cps-undo-dismiss-btn").get_attribute("aria-label"),
+                        copy["dismiss"],
+                    )
+
+                    # 4. Keyboard Enter on #cps-undo-btn restores board, note, and focus
+                    page.locator("#cps-undo-btn").focus()
+                    page.keyboard.press("Enter")
+                    page.wait_for_timeout(80)
+                    self.assertEqual(page.locator("#cps-undo-toast").count(), 0)
+                    self.assertEqual(page.locator("#cps-cc-club").input_value(), example_club)
+                    self.assertEqual(page.locator("#cps-note").input_value(), example_note)
+                    self.assertEqual(
+                        page.locator("#cps-test-play-btn").get_attribute("aria-disabled"),
+                        "false",
+                    )
+                    self._assert_active_id(page, "cps-reset-btn", f"{route} undo via Enter")
+
+                    # 5. Load Example over a custom draft shows example-loaded toast & restores draft
+                    page.locator("#cps-cc-club").fill("Custom Club Draft")
+                    page.locator("#cps-note").fill("Custom draft note")
+                    page.locator("#cps-example-btn").click()
+                    page.wait_for_timeout(80)
+                    self.assertEqual(page.locator("#cps-cc-club").input_value(), example_club)
+                    self.assertEqual(page.locator("#cps-undo-toast").count(), 1)
+                    self.assertIn(copy["example"], page.locator("#cps-undo-toast").inner_text())
+
+                    page.locator("#cps-undo-btn").click()
+                    page.wait_for_timeout(80)
+                    self.assertEqual(page.locator("#cps-undo-toast").count(), 0)
+                    self.assertEqual(
+                        page.locator("#cps-cc-club").input_value(), "Custom Club Draft"
+                    )
+                    self.assertEqual(page.locator("#cps-note").input_value(), "Custom draft note")
+                    self._assert_active_id(page, "cps-example-btn", f"{route} example undo")
+
+                    # 6. Cross-tab undo restores original mode and board
+                    page.locator("#cps-reset-btn").click()
+                    page.wait_for_timeout(80)
+                    self.assertEqual(page.locator("#cps-undo-toast").count(), 1)
+                    page.locator("#cps-tab-played_with").click()
+                    page.wait_for_timeout(80)
+                    self.assertEqual(
+                        page.locator("#cps-studio-tabpanel").get_attribute("aria-labelledby"),
+                        "cps-tab-played_with",
+                    )
+                    self.assertEqual(page.locator("#cps-undo-toast").count(), 1)
+
+                    page.locator("#cps-undo-btn").click()
+                    page.wait_for_timeout(80)
+                    self.assertEqual(
+                        page.locator("#cps-studio-tabpanel").get_attribute("aria-labelledby"),
+                        "cps-tab-club_connect",
+                    )
+                    self.assertEqual(
+                        page.locator("#cps-cc-club").input_value(), "Custom Club Draft"
+                    )
+                    self.assertEqual(page.locator("#cps-note").input_value(), "Custom draft note")
+
+                    # 7. Transfer Destination non-default club count triggers Undo toast & dismiss returns focus
+                    page.locator("#cps-tab-transfer_destination").click()
+                    page.wait_for_timeout(80)
+                    page.locator("#cps-add-club-btn").click()
+                    page.wait_for_timeout(80)
+                    self.assertEqual(page.locator('input[id^="cps-td-c-"]').count(), 5)
+                    page.locator("#cps-reset-btn").click()
+                    page.wait_for_timeout(80)
+                    self.assertEqual(page.locator('input[id^="cps-td-c-"]').count(), 4)
+                    self.assertEqual(page.locator("#cps-undo-toast").count(), 1)
+
+                    page.locator("#cps-undo-btn").click()
+                    page.wait_for_timeout(80)
+                    self.assertEqual(page.locator('input[id^="cps-td-c-"]').count(), 5)
+
+                    # Dismiss via keyboard returns focus to #cps-reset-btn (not BODY)
+                    page.locator("#cps-reset-btn").click()
+                    page.wait_for_timeout(80)
+                    self.assertEqual(page.locator("#cps-undo-toast").count(), 1)
+                    page.locator("#cps-undo-dismiss-btn").focus()
+                    page.keyboard.press("Enter")
+                    page.wait_for_timeout(80)
+                    self.assertEqual(page.locator("#cps-undo-toast").count(), 0)
+                    self._assert_active_id(page, "cps-reset-btn", f"{route} dismiss undo toast")
+
+                    guard.assert_no_errors(route)
+                finally:
+                    ctx.close()
+
 
 if __name__ == "__main__":
     unittest.main()
