@@ -39,7 +39,7 @@ from scripts.alias_utils import (
 )
 from scripts.csv_prefix_utils import read_existing_csv_prefix
 from scripts.i18n_es import translate_nationality_es
-from scripts.kaggle_cache import resolve_kaggle_dataset_dir
+from scripts.dataset_source_loader import resolve_player_scores_archive_dir
 from scripts.llm_verify_utils import max_answers_for_category
 from scripts.nationality_utils import normalize_nationality
 from scripts.player_catalog_cache import (
@@ -502,7 +502,7 @@ def normalize_name(s):
 
 
 def _best_dc_path():
-    return resolve_kaggle_dataset_dir("davidcariboo/player-scores", default_version="679")
+    return resolve_player_scores_archive_dir(default_version="679")
 
 
 def load_career_db():

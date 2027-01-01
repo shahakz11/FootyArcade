@@ -27,6 +27,9 @@ from scripts.coappearance_dataset_utils import (
     build_validated_game_teams,
     load_canonical_club_map,
 )
+from scripts.dataset_source_loader import (
+    resolve_player_scores_archive_dir as resolve_dataset_path,
+)
 from scripts.nationality_utils import normalize_nationality
 from scripts.player_scores_utils import (
     CLUB_ALIASES as ALIASES,  # noqa: F401
@@ -35,7 +38,6 @@ from scripts.player_scores_utils import (
     PINNED_PLAYER_SCORES_VERSION,  # noqa: F401
     clean_club_name,  # noqa: F401
     load_all_players_nationality_maps,
-    resolve_player_scores_dataset_path as resolve_dataset_path,
 )
 
 BIG5_COMPETITION_IDS = {"GB1", "ES1", "L1", "IT1", "FR1"}

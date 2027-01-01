@@ -41,7 +41,7 @@ from scripts.alias_utils import (
     normalize_text,
 )
 from scripts.csv_prefix_utils import read_existing_csv_prefix_df
-from scripts.kaggle_cache import resolve_or_download_kaggle_dataset
+from scripts.dataset_source_loader import resolve_player_scores_archive_dir
 from scripts.nationality_utils import normalize_nationality, get_flag_emoji
 from scripts.transfermarkt_club_aliases import (
     TRANSFERMARKT_COMMON_CLUB_ALIASES,
@@ -49,12 +49,8 @@ from scripts.transfermarkt_club_aliases import (
 )
 
 
-def resolve_kaggle_dir(allow_download=True):
-    return resolve_or_download_kaggle_dataset(
-        "davidcariboo/player-scores",
-        default_version="679",
-        allow_download=allow_download,
-    )
+def resolve_kaggle_dir(allow_download=False):
+    return resolve_player_scores_archive_dir(default_version="679")
 
 
 KAGGLE_DIR = resolve_kaggle_dir(allow_download=False)

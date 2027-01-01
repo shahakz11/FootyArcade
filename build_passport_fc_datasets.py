@@ -38,7 +38,10 @@ from scripts.alias_utils import (
     normalize_search_text,
 )
 from scripts.csv_prefix_utils import read_existing_csv_prefix_df
-from scripts.kaggle_cache import resolve_or_download_kaggle_dataset
+from scripts.dataset_source_loader import (
+    resolve_football_datasets_archive_dir,
+    resolve_player_scores_archive_dir,
+)
 from scripts.name_normalization import (
     dedupe_canonical_names,
 )
@@ -299,11 +302,8 @@ def load_data():
             return ekey, rec["name"], rec["nationality"]
         return None
 
-    # 3. Load Davidcariboo dataset with dynamic path resolution (falling back to offline career index)
-    dc_path = resolve_or_download_kaggle_dataset(
-        "davidcariboo/player-scores",
-        default_version="679",
-    )
+    # 3. Load frozen pre-2026-07-01 player-scores archive (falling back to offline career index)
+    dc_path = resolve_player_scores_archive_dir(default_version="679")
 
     # Key pools by entity_key -> canonical_name to keep homonyms distinct and avoid string collisions
     club_nat_entities = defaultdict(lambda: defaultdict(dict))
@@ -424,11 +424,8 @@ def load_data():
                 if cname:
                     club_nat_entities[cname][nat][neid] = pname
 
-    # 4. Load Salimt dataset for comprehensive transfer & career coverage
-    salimt_path = resolve_or_download_kaggle_dataset(
-        "xfkzujqjvx97n/football-datasets",
-        default_version="2",
-    )
+    # 4. Load frozen pre-2026-07-01 football-datasets archive for historical transfer & career coverage
+    salimt_path = resolve_football_datasets_archive_dir(default_version="2")
 
     if os.path.exists(salimt_path):
         prof_file = os.path.join(salimt_path, "player_profiles", "player_profiles.csv")

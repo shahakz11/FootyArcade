@@ -332,8 +332,10 @@ class TestKaggleCacheHelper(unittest.TestCase):
                 )
             else:
                 self.assertTrue(
-                    "kaggle_cache" in text or "player_scores_utils" in text,
-                    f"{rel_path} must import from scripts/kaggle_cache.py or scripts/player_scores_utils.py",
+                    "kaggle_cache" in text
+                    or "player_scores_utils" in text
+                    or "dataset_source_loader" in text,
+                    f"{rel_path} must import from scripts/kaggle_cache.py, scripts/player_scores_utils.py, or scripts/dataset_source_loader.py",
                 )
 
 

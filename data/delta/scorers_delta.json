@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "generated_at": "2027-01-01T18:40:20Z",
+  "as_of_date": "2027-01-01",
+  "source": "football-data.org_free_tier",
+  "attribution": "Football data provided by the Football-Data.org API",
+  "mode": "zero_key_cached",
+  "competitions": {
+    "PL": {
+      "competition": "PL",
+      "season_start": null,
+      "season_end": null,
+      "scorer_count": 0,
+      "scorers": []
+    },
+    "PD": {
+      "competition": "PD",
+      "season_start": null,
+      "season_end": null,
+      "scorer_count": 0,
+      "scorers": []
+    },
+    "SA": {
+      "competition": "SA",
+      "season_start": null,
+      "season_end": null,
+      "scorer_count": 0,
+      "scorers": []
+    },
+    "BL1": {
+      "competition": "BL1",
+      "season_start": null,
+      "season_end": null,
+      "scorer_count": 0,
+      "scorers": []
+    },
+    "FL1": {
+      "competition": "FL1",
+      "season_start": null,
+      "season_end": null,
+      "scorer_count": 0,
+      "scorers": []
+    },
+    "CL": {
+      "competition": "CL",
+      "season_start": null,
+      "season_end": null,
+      "scorer_count": 0,
+      "scorers": []
+    }
+  }
+}

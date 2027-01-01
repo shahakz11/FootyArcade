@@ -66,19 +66,27 @@ STAT_META_BY_KEY: dict[str, tuple[str, str, str, str]] = {
 
 _CACHED_PROFILES: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
 
-# Verified Transfermarkt player portrait URL pattern (rejects empty strings,
-# default.jpg silhouettes, placeholders, and broken external thumbnails).
+# Verified license-compatible player portrait URL pattern:
+# accepts Wikimedia Commons P18 (Special:FilePath / upload.wikimedia.org) and
+# local cached assets/players/ thumbnails while rejecting Transfermarkt CDN
+# hotlinks (img.a.transfermarkt.technology), placeholders, and arbitrary URLs.
 VALID_PORTRAIT_URL_RE = re.compile(
-    r"^https://img\.a\.transfermarkt\.technology/portrait/(?:header|big)/"
-    r"(?:s_)?\d+(?:[-_]\d+)*\.(?:jpe?g|png)(?:\?lm=\d+)?$",
+    r"^(?:"
+    r"https://commons\.wikimedia\.org/wiki/Special:FilePath/[^\s?]+\.(?:jpe?g|png|webp)(?:\?width=\d+)?|"
+    r"https://upload\.wikimedia\.org/wikipedia/commons/(?:thumb/)?[0-9a-f]/[0-9a-f]{2}/[^\s]+\.(?:jpe?g|png|webp)|"
+    r"/?assets/players/[a-z0-9_.-]+\.(?:jpe?g|png|webp)"
+    r")$",
     re.IGNORECASE,
 )
 
 
 def is_valid_portrait_url(url: Any) -> bool:
-    """Returns True iff ``url`` is a verified, non-placeholder player portrait URL."""
+    """Returns True iff ``url`` is a verified, license-compatible non-placeholder portrait URL."""
     cleaned = str(url or "").strip()
     if not cleaned:
+        return False
+    lowered = cleaned.lower()
+    if "transfermarkt.technology" in lowered or "default.jpg" in lowered or "default.png" in lowered:
         return False
     return bool(VALID_PORTRAIT_URL_RE.match(cleaned))
 
