@@ -11565,6 +11565,137 @@ class TestHistoricalClubsAndLinemUpMarketValueGates(unittest.TestCase):
             )
         )
 
+    def test_audit_master_entities_detects_homonym_cache_swap_and_career_country_contradiction(
+        self,
+    ):
+        """Tier 1 check 1b-4 must flag cache-confirmed homonym swaps and club_locations career-country contradictions while respecting allowlists and overrides."""
+        verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+        verifier.issues = []
+        verifier.all_players = [
+            # Synthetic cache-confirmed homonym swap (should FAIL)
+            {
+                "player_id": 812625,
+                "Name": "Agustín Álvarez",
+                "Nationality": "Argentina",
+                "Position": "Defender",
+                "MarketValue": 1000000,
+            },
+            {
+                "player_id": 812626,
+                "Name": "Agustín Álvarez",
+                "Nationality": "Uruguay",
+                "Position": "Attack",
+                "MarketValue": 500000,
+            },
+            # Synthetic career-country contradiction without cache entry (should FAIL)
+            {
+                "player_id": 93935,
+                "Name": "Sergio Escudero",
+                "Nationality": "Argentina",
+                "Position": "Defender",
+                "MarketValue": 1000000,
+            },
+            {
+                "player_id": 54836,
+                "Name": "Sergio Escudero",
+                "Nationality": "Spain",
+                "Position": "Defender",
+                "MarketValue": 0,
+            },
+            # Allowlisted cache anomaly: 4151 Aldair (should PASS)
+            {
+                "player_id": 4151,
+                "Name": "Aldair",
+                "Nationality": "Brazil",
+                "Position": "Defender",
+                "MarketValue": 80000000,
+            },
+            {
+                "player_id": 194603,
+                "Name": "Aldair",
+                "Nationality": "Guinea-Bissau",
+                "Position": "Attack",
+                "MarketValue": 0,
+            },
+            # Explicitly overridden homonym (should PASS)
+            {
+                "player_id": 777001,
+                "Name": "Override Star",
+                "Nationality": "Spain",
+                "Position": "Midfield",
+                "MarketValue": 0,
+            },
+            {
+                "player_id": 777002,
+                "Name": "Override Star",
+                "Nationality": "Portugal",
+                "Position": "Midfield",
+                "MarketValue": 0,
+            },
+        ]
+        verifier._career_clubs_by_pid = {
+            812625: {"Peñarol", "Sassuolo", "Sampdoria"},
+            812626: {"Godoy Cruz"},
+            93935: {"Sevilla", "Getafe", "Granada"},
+            54836: {"Argentinos Jrs."},
+            4151: {"Flamengo", "Benfica", "Roma", "Genoa"},
+            777001: {"Porto", "Benfica"},
+        }
+        verifier._catalog_cache_records = [
+            {
+                "Name": "Agustín Álvarez",
+                "Nationality": "Uruguay",
+                "Position": "Centre-Forward",
+                "Clubs": "Peñarol, Sassuolo, Sampdoria",
+            },
+            {
+                "Name": "Aldair",
+                "Nationality": "Guinea-Bissau",
+                "Position": "Left Winger",
+                "Clubs": "Flamengo, Benfica, Roma, Genoa",
+            },
+            {
+                "Name": "Override Star",
+                "Nationality": "Portugal",
+                "Position": "Midfield",
+                "Clubs": "Porto, Benfica",
+            },
+        ]
+        verifier._club_locations = {
+            "Sevilla": {"country": "Spain"},
+            "Getafe": {"country": "Spain"},
+            "Granada": {"country": "Spain"},
+            "Porto": {"country": "Portugal"},
+            "Benfica": {"country": "Portugal"},
+        }
+        verifier._metadata_overrides_by_id = {
+            "777001": {"Nationality": "Spain", "Position": "Midfield"}
+        }
+
+        with patch.object(verifier, "_get_legend_crosswalk", return_value={}):
+            verifier.audit_master_entities()
+
+        err_msgs = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any("player_id=812625" in m and "homonym Nationality swap" in m for m in err_msgs),
+            f"Expected cache homonym swap error for 812625, got: {err_msgs}",
+        )
+        self.assertTrue(
+            any(
+                "player_id=93935" in m and "homonym career-country contradiction" in m
+                for m in err_msgs
+            ),
+            f"Expected career-country contradiction error for 93935, got: {err_msgs}",
+        )
+        self.assertFalse(
+            any("player_id=4151" in m for m in err_msgs),
+            f"Allowlisted Aldair (4151) must not fail Tier 1 check, got: {err_msgs}",
+        )
+        self.assertFalse(
+            any("player_id=777001" in m for m in err_msgs),
+            f"Explicitly overridden player 777001 must not fail Tier 1 check, got: {err_msgs}",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -23,6 +23,14 @@
   "7890": {
     "Position": "Midfield"
   },
+  "12401": {
+    "Nationality": "England",
+    "Position": "Attack"
+  },
+  "13166": {
+    "Nationality": "Portugal",
+    "Position": "Defender"
+  },
   "13179": {
     "Position": "Midfield"
   },
@@ -34,10 +42,22 @@
     "Position": "Midfield",
     "Disambiguator": "Braga"
   },
+  "14257": {
+    "Nationality": "Portugal",
+    "Position": "Midfield"
+  },
   "14269": {
     "Position": "Defender"
   },
+  "14378": {
+    "Nationality": "Portugal",
+    "Position": "Defender"
+  },
   "15445": {
+    "Nationality": "Brazil",
+    "Position": "Midfield"
+  },
+  "17303": {
     "Nationality": "Brazil",
     "Position": "Midfield"
   },
@@ -51,6 +71,14 @@
   "20953": {
     "Position": "Midfield"
   },
+  "22415": {
+    "Nationality": "Brazil",
+    "Position": "Goalkeeper"
+  },
+  "23984": {
+    "Nationality": "Brazil",
+    "Position": "Attack"
+  },
   "24847": {
     "Position": "Midfield"
   },
@@ -61,7 +89,19 @@
   "32860": {
     "Disambiguator": "FC Copenhagen"
   },
+  "38392": {
+    "Nationality": "England",
+    "Position": "Midfield"
+  },
   "42352": {
+    "Nationality": "Brazil",
+    "Position": "Midfield"
+  },
+  "44781": {
+    "Nationality": "Portugal",
+    "Position": "Attack"
+  },
+  "52408": {
     "Nationality": "Brazil",
     "Position": "Midfield"
   },
@@ -75,18 +115,66 @@
   "52910": {
     "Position": "Midfield"
   },
+  "53587": {
+    "Nationality": "Mexico",
+    "Position": "Goalkeeper"
+  },
+  "54275": {
+    "Nationality": "Brazil",
+    "Position": "Defender"
+  },
+  "54338": {
+    "Nationality": "Brazil",
+    "Position": "Attack"
+  },
+  "54381": {
+    "Nationality": "New Zealand",
+    "Position": "Defender"
+  },
+  "54836": {
+    "Nationality": "Argentina",
+    "Position": "Defender"
+  },
+  "55452": {
+    "Nationality": "Brazil",
+    "Position": "Defender"
+  },
+  "55993": {
+    "Nationality": "Argentina",
+    "Position": "Defender"
+  },
+  "56130": {
+    "Nationality": "Spain",
+    "Position": "Midfield"
+  },
   "56777": {
     "Position": "Defender"
   },
   "57295": {
     "Position": "Midfield"
   },
+  "58147": {
+    "Nationality": "Spain",
+    "Position": "Midfield"
+  },
+  "61891": {
+    "Nationality": "Brazil",
+    "Position": "Defender"
+  },
   "73293": {
     "Nationality": "Spain",
     "Position": "Attack"
   },
+  "76743": {
+    "Nationality": "Uruguay",
+    "Position": "Defender"
+  },
   "84481": {
     "Disambiguator": "Lille"
+  },
+  "93935": {
+    "Nationality": "Spain",
+    "Position": "Defender"
   },
   "95730": {
     "Position": "Midfield"
@@ -98,8 +186,64 @@
   "98267": {
     "Position": "Midfield"
   },
+  "113073": {
+    "Nationality": "Brazil",
+    "Position": "Defender"
+  },
+  "114144": {
+    "Nationality": "Brazil",
+    "Position": "Defender"
+  },
+  "115552": {
+    "Nationality": "Brazil",
+    "Position": "Midfield"
+  },
+  "119131": {
+    "Nationality": "Brazil",
+    "Position": "Attack"
+  },
+  "126624": {
+    "Nationality": "Australia",
+    "Position": "Defender"
+  },
+  "128822": {
+    "Nationality": "Brazil",
+    "Position": "Midfield"
+  },
+  "131666": {
+    "Nationality": "Portugal",
+    "Position": "Midfield"
+  },
+  "137225": {
+    "Nationality": "Brazil",
+    "Position": "Midfield"
+  },
+  "137724": {
+    "Nationality": "Brazil",
+    "Position": "Defender"
+  },
   "139607": {
     "Position": "Midfield"
+  },
+  "154325": {
+    "Nationality": "Brazil",
+    "Position": "Midfield"
+  },
+  "168674": {
+    "Nationality": "Portugal",
+    "Position": "Midfield"
+  },
+  "171065": {
+    "Nationality": "Portugal",
+    "Position": "Defender"
+  },
+  "183036": {
+    "Nationality": "Brazil",
+    "Position": "Defender"
+  },
+  "183143": {
+    "Nationality": "Sweden",
+    "Position": "Attack"
   },
   "187828": {
     "Nationality": "Uruguay",
@@ -109,12 +253,40 @@
     "Nationality": "Brazil",
     "Position": "Defender"
   },
+  "194330": {
+    "Nationality": "Portugal",
+    "Position": "Attack"
+  },
   "214104": {
     "Nationality": "England",
     "Position": "Attack"
   },
   "220722": {
     "Position": "Midfield"
+  },
+  "227183": {
+    "Nationality": "England",
+    "Position": "Attack"
+  },
+  "227967": {
+    "Nationality": "Switzerland",
+    "Position": "Midfield"
+  },
+  "230221": {
+    "Nationality": "Ivory Coast",
+    "Position": "Attack"
+  },
+  "253963": {
+    "Nationality": "Spain",
+    "Position": "Defender"
+  },
+  "258018": {
+    "Nationality": "Portugal",
+    "Position": "Midfield"
+  },
+  "280398": {
+    "Nationality": "Portugal",
+    "Position": "Defender"
   },
   "283863": {
     "Position": "Defender"
@@ -129,14 +301,64 @@
   "345061": {
     "Position": "Midfield"
   },
+  "346051": {
+    "Nationality": "Brazil",
+    "Position": "Defender"
+  },
+  "349836": {
+    "Nationality": "Spain",
+    "Position": "Defender"
+  },
   "351738": {
     "Position": "Midfield"
+  },
+  "352559": {
+    "Nationality": "Portugal",
+    "Position": "Midfield"
+  },
+  "379687": {
+    "Nationality": "Brazil",
+    "Position": "Attack"
   },
   "471474": {
     "Position": "Attack"
   },
+  "527968": {
+    "Nationality": "Spain",
+    "Position": "Midfield"
+  },
+  "720720": {
+    "Nationality": "Northern Ireland",
+    "Position": "Midfield"
+  },
+  "874012": {
+    "Nationality": "England",
+    "Position": "Goalkeeper"
+  },
+  "933018": {
+    "Nationality": "England",
+    "Position": "Attack"
+  },
+  "1045888": {
+    "Disambiguator": "Batuque"
+  },
   "1086479": {
     "Disambiguator": "Mexico Youth"
+  },
+  "1087262": {
+    "Nationality": "Mexico",
+    "Position": "Midfield"
+  },
+  "1089410": {
+    "Nationality": "England",
+    "Position": "Defender"
+  },
+  "1095551": {
+    "Nationality": "Brazil",
+    "Position": "Attack"
+  },
+  "1366131": {
+    "Disambiguator": "Huesca"
   },
   "custom:player:aaron-thomson-scotland": {
     "Position": "Defender"
