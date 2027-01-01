@@ -22,8 +22,6 @@ import re
 import sys
 import time
 import urllib.error
-import urllib.parse
-import urllib.request
 from collections import defaultdict
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -32,10 +30,17 @@ if REPO_ROOT not in sys.path:
 
 try:
     from scripts.nationality_utils import normalize_nationality
+    from scripts.wikidata_sparql import (
+        WIKIDATA_SPARQL_ENDPOINT,
+        run_sparql_query as _run_sparql_query,
+    )
 except ImportError:
     from nationality_utils import normalize_nationality
+    from wikidata_sparql import (
+        WIKIDATA_SPARQL_ENDPOINT,
+        run_sparql_query as _run_sparql_query,
+    )
 
-WIKIDATA_SPARQL_ENDPOINT = "https://query.wikidata.org/sparql"
 USER_AGENT = "PlaymakerFootyArcade/1.0 (https://playmaker.best; data-integrity-bot)"
 DEFAULT_OUTPUT_PATH = os.path.join(REPO_ROOT, "data", "wikidata_career_backfill.json")
 
@@ -87,24 +92,19 @@ SELECT ?tmId ?item ?dob ?citizenshipLabel ?sportCountryLabel ?team ?teamLabel ?m
   SERVICE wikibase:label {{ bd:serviceParam wikibase:language "en". }}
 }}
 """
-    url = (
-        WIKIDATA_SPARQL_ENDPOINT + "?" + urllib.parse.urlencode({"query": query, "format": "json"})
+    return _run_sparql_query(
+        query,
+        user_agent=USER_AGENT,
+        method="GET",
+        retries=retries,
+        timeout=timeout,
+        backoff_base=2.0,
+        handle_429_retry_after=False,
+        retry_exceptions=(urllib.error.URLError, TimeoutError, json.JSONDecodeError),
+        sleep_on_final_attempt=True,
+        error_prefix="Wikidata SPARQL batch query",
+        endpoint=WIKIDATA_SPARQL_ENDPOINT,
     )
-    headers = {
-        "User-Agent": USER_AGENT,
-        "Accept": "application/sparql-results+json",
-    }
-    last_exc: Exception | None = None
-    for attempt in range(retries):
-        try:
-            req = urllib.request.Request(url, headers=headers)
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                payload = json.loads(resp.read().decode("utf-8"))
-                return payload.get("results", {}).get("bindings", [])
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-            last_exc = exc
-            time.sleep(2.0 * (attempt + 1))
-    raise RuntimeError(f"Wikidata SPARQL batch query failed after {retries} attempts: {last_exc}")
 
 
 def _extract_dob_date(raw_dob: str | None) -> str:

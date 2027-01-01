@@ -23,10 +23,7 @@ import datetime
 import json
 import os
 import sys
-import time
 import urllib.error
-import urllib.parse
-import urllib.request
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
@@ -40,8 +37,11 @@ from scripts.alias_utils import (
     normalize_search_text,
 )
 from scripts.nationality_utils import normalize_nationality
+from scripts.wikidata_sparql import (
+    WIKIDATA_SPARQL_ENDPOINT,
+    run_sparql_query as _run_sparql_query,
+)
 
-WIKIDATA_SPARQL_ENDPOINT = "https://query.wikidata.org/sparql"
 USER_AGENT = "FootyArcadeHonoursSync/1.0 (https://github.com/shahakz11/FootyArcade; CC0 open data)"
 OUTPUT_PATH = os.path.join(PROJECT_ROOT, "data", "honours_registry.json")
 
@@ -122,39 +122,22 @@ def normalize_wikidata_nationality(raw_nat):
 
 def run_sparql_query(query, retries=3, timeout=60):
     """Execute a SPARQL query against the free CC0 Wikidata Query Service."""
-    url = (
-        WIKIDATA_SPARQL_ENDPOINT + "?" + urllib.parse.urlencode({"query": query, "format": "json"})
+    return _run_sparql_query(
+        query,
+        user_agent=USER_AGENT,
+        method="GET",
+        retries=retries,
+        timeout=timeout,
+        backoff_base=2.0,
+        handle_429_retry_after=True,
+        retry_after_min=5.0,
+        retry_after_default=65.0,
+        retry_after_max=120.0,
+        retry_exceptions=(urllib.error.URLError, TimeoutError),
+        sleep_on_final_attempt=False,
+        error_prefix="Wikidata SPARQL query",
+        endpoint=WIKIDATA_SPARQL_ENDPOINT,
     )
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": USER_AGENT,
-            "Accept": "application/sparql-results+json",
-        },
-    )
-    last_err = None
-    for attempt in range(retries):
-        try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-                return data.get("results", {}).get("bindings", [])
-        except urllib.error.HTTPError as exc:
-            last_err = exc
-            if attempt < retries - 1:
-                if exc.code == 429:
-                    retry_after = exc.headers.get("Retry-After") if exc.headers else None
-                    try:
-                        wait_s = max(float(retry_after), 5.0) if retry_after else 65.0
-                    except ValueError:
-                        wait_s = 65.0
-                    time.sleep(min(wait_s, 120.0))
-                else:
-                    time.sleep(2.0 * (attempt + 1))
-        except (urllib.error.URLError, TimeoutError) as exc:
-            last_err = exc
-            if attempt < retries - 1:
-                time.sleep(2.0 * (attempt + 1))
-    raise RuntimeError(f"Wikidata SPARQL query failed after {retries} attempts: {last_err}")
 
 
 def fetch_mwapi_category_winners(category_title):
