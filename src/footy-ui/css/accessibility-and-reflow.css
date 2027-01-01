@@ -241,6 +241,7 @@ footer div:has(> .fa-social-link) {
   }
 
   #fa-lives-bar {
+    position: relative;
     flex-wrap: nowrap;
     align-items: center;
     justify-content: space-between;
