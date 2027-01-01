@@ -68,25 +68,10 @@ DYNAMIC_ENTITY_FREEZE_CUTOFF = datetime.date(2026, 12, 26)
 # window, cross-mode clue-player spoiler guards, and adjacent-day cross-mode club guards.
 EXTENDED_FREEZE_CUTOFF = datetime.date(2026, 12, 26)
 
-# Cross-mode player uniqueness across the 6 player-centric modes (blocks same-day and consecutive-day repeats).
-CROSS_MODE_PLAYER_GAMES = (
-    "played_with",
-    "teammates",
-    "transfer_destination",
-    "player_chain",
-    "anyone_but",
-    "more_or_less",
-)
+# Cross-mode player uniqueness minimum day gap across player-centric modes (blocks same-day and consecutive-day repeats).
 CROSS_MODE_PLAYER_MIN_DAYS = 2
 
-# Cross-mode club uniqueness across the 5 club-centric modes on non-matchdays.
-CROSS_MODE_CLUB_GAMES = (
-    "club_connect",
-    "top_transfers",
-    "passport_fc",
-    "top_scorers",
-    "linem_up",
-)
+# Cross-mode club uniqueness minimum day gap across club-centric modes on non-matchdays.
 CROSS_MODE_CLUB_MIN_DAYS = 2
 
 # Module-level cache for deterministic More or Less 11-player chain extraction.

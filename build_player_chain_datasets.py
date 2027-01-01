@@ -880,17 +880,6 @@ def _normalize_step_country_token(token):
     return stripped
 
 
-def _normalize_constraint_label(label):
-    """Canonicalize country labels inside constraint strings such as 'Played for Cote d'Ivoire'."""
-    if not isinstance(label, str):
-        return label
-    prefix = "Played for "
-    if label.startswith(prefix):
-        body = label[len(prefix) :]
-        return prefix + _normalize_step_country_token(body)
-    return _normalize_step_country_token(label)
-
-
 def _ingest_davidcariboo_appearances(
     appearances_csv_path,
     *,

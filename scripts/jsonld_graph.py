@@ -437,8 +437,6 @@ def build_contact_point(lang="en"):
     }
 
 
-ORG_CONTACT_POINT = build_contact_point("en")
-
 _CACHED_GAMES = None
 _CACHED_FRESHNESS_CONFIG = None
 
