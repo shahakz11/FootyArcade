@@ -104,6 +104,10 @@
   background: #10b981;
   color: #022c22;
 }
+:root[data-theme='dark'] .fa-rollover-banner-cta:hover {
+  border-color: #34d399;
+  background: #34d399;
+}
 :root[data-contrast='high'] .fa-rollover-banner {
   border-width: 2px;
   border-left-width: 5px;
@@ -113,8 +117,12 @@
   background: #065f46;
   color: #ffffff;
 }
+:root[data-contrast='high']:not([data-theme='dark']) .fa-rollover-banner-cta:hover {
+  border-color: #022c22;
+  background: #022c22;
+}
 @media (max-width: 639px) {
-  .fa-rollover-banner {
+  .fa-rollover-banner:not(.fa-modal-rollover-banner) {
     flex-direction: row;
     align-items: center;
     gap: 0.4rem;
@@ -125,7 +133,7 @@
     flex: 1 1 0;
     min-width: 0;
   }
-  .fa-rollover-banner-title {
+  .fa-rollover-banner-title:not(.fa-modal-rollover-title) {
     font-size: 0.875rem;
     line-height: 1.15;
   }
@@ -135,7 +143,7 @@
   .fa-rollover-banner-actions {
     gap: 0.25rem;
   }
-  .fa-rollover-banner-cta {
+  .fa-rollover-banner-cta:not(.fa-modal-rollover-refresh-btn) {
     min-width: 44px;
     max-width: 132px;
     padding: 0.35rem 0.55rem;
@@ -148,7 +156,7 @@
   }
 }
 @media (max-width: 359px) {
-  .fa-rollover-banner {
+  .fa-rollover-banner:not(.fa-modal-rollover-banner) {
     flex-wrap: wrap;
   }
   .fa-rollover-banner-copy {
@@ -158,7 +166,7 @@
     flex: 1 1 100%;
     justify-content: flex-end;
   }
-  .fa-rollover-banner-cta {
+  .fa-rollover-banner-cta:not(.fa-modal-rollover-refresh-btn) {
     flex: 1 1 auto;
     max-width: none;
   }
