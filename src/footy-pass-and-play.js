@@ -167,6 +167,7 @@ const STRINGS = {
     drawTag: 'DRAW',
     tabLocal: 'Local Pass & Play',
     tabLive: 'Live 1v1 Room',
+    modeTablistAria: '2-Player Mode',
     liveBadge: 'LIVE',
     liveTitle: 'LIVE 1V1 ROOM',
     liveSubtitle: 'Invite a friend · Separate devices · Zero sign-up',
@@ -276,6 +277,7 @@ const STRINGS = {
     drawTag: 'EMPATE',
     tabLocal: 'Local (1 Dispositivo)',
     tabLive: 'Sala 1v1 En Vivo',
+    modeTablistAria: 'Modo 2 Jugadores',
     liveBadge: 'EN VIVO',
     liveTitle: 'SALA 1V1 EN VIVO',
     liveSubtitle: 'Invita a un amigo · Dispositivos separados · Sin registro',
@@ -385,6 +387,7 @@ const STRINGS = {
     drawTag: 'EMPATE',
     tabLocal: 'Local (1 Aparelho)',
     tabLive: 'Sala 1v1 Ao Vivo',
+    modeTablistAria: 'Modo 2 Jogadores',
     liveBadge: 'AO VIVO',
     liveTitle: 'SALA 1V1 AO VIVO',
     liveSubtitle: 'Convide um amigo · Aparelhos separados · Sem cadastro',
@@ -1491,6 +1494,11 @@ function injectStyles() {
         box-shadow: var(--fa-pnp-dialog-shadow);
         padding: 1.25rem;
         color: var(--fa-pnp-text-primary);
+        display: flex;
+        flex-direction: column;
+        gap: 0.72rem;
+      }
+      .fa-pnp-setup-tabpanel {
         display: flex;
         flex-direction: column;
         gap: 0.72rem;
@@ -2874,20 +2882,33 @@ async function pollLiveRoomOnce() {
   }
 }
 
+function getLiveStatusText() {
+  if (!liveRoomState) return '';
+  if (liveRoomState.connectionState === 'reconnecting') {
+    return t('liveStatusReconnecting');
+  }
+  if (liveRoomState.submitInFlight) {
+    return t('liveStatusSyncing');
+  }
+  if (liveRoomState.status === 'waiting') {
+    return t('liveStatusWaiting');
+  }
+  if (liveRoomState.status === 'ended' || matchState?.ended) {
+    return t('liveStatusEnded');
+  }
+  return t('liveStatusActive');
+}
+
 function updateLiveHudStatusText() {
   if (typeof document === 'undefined' || !isLiveRoomActive()) return;
-  const el = document.getElementById('fa-pnp-live-hud-sync');
-  if (!el) return;
-  if (liveRoomState.connectionState === 'reconnecting') {
-    el.textContent = t('liveStatusReconnecting');
-  } else if (liveRoomState.submitInFlight) {
-    el.textContent = t('liveStatusSyncing');
-  } else if (liveRoomState.status === 'waiting') {
-    el.textContent = t('liveStatusWaiting');
-  } else if (liveRoomState.status === 'ended') {
-    el.textContent = t('liveStatusEnded');
-  } else {
-    el.textContent = t('liveStatusActive');
+  const statusText = getLiveStatusText();
+  const hudSyncEl = document.getElementById('fa-pnp-live-hud-sync');
+  if (hudSyncEl && hudSyncEl.textContent !== statusText) {
+    hudSyncEl.textContent = statusText;
+  }
+  const lobbyStatusEl = document.getElementById('fa-pnp-live-lobby-status');
+  if (lobbyStatusEl && lobbyStatusEl.textContent !== statusText) {
+    lobbyStatusEl.textContent = statusText;
   }
 }
 
@@ -4152,21 +4173,14 @@ function renderHud() {
   const endBtnClass = isEnded ? 'fa-pnp-link-btn is-view-results' : 'fa-pnp-link-btn';
   const endBtnLabel = t(isEnded ? 'viewResults' : 'endMatch');
 
-  const buildLiveHudStripHtml = () => {
-    if (!isLiveRoomActive()) return '';
+  const getLiveHudViewModel = () => {
+    if (!isLiveRoomActive()) return null;
     const formattedCode = formatRoomCode(liveRoomState.code);
     const shareUrl = buildLiveRoomUrl(liveRoomState.code, matchState.gameId);
     const gameName = getGameDisplayName(matchState.gameId);
     const waText = t('liveWhatsappShare', { game: gameName, code: formattedCode, url: shareUrl });
     const waUrl = `https://wa.me/?text=${encodeURIComponent(waText)}`;
-    const syncLabel =
-      liveRoomState.connectionState === 'reconnecting'
-        ? t('liveStatusReconnecting')
-        : liveRoomState.submitInFlight
-          ? t('liveStatusSyncing')
-          : matchState.ended
-            ? t('liveStatusEnded')
-            : t('liveStatusActive');
+    const syncLabel = getLiveStatusText();
     const myTurn = isLocalPlayersTurn();
     const activePlayer = getActivePlayer();
     const bannerText = matchState.ended
@@ -4175,19 +4189,25 @@ function renderHud() {
         ? `${t('liveYourTurn')} · ${activePlayer?.name || ''}`
         : t('liveWaitingFor', { name: activePlayer?.name || '' });
     const bannerCls = `fa-pnp-live-turn-banner${myTurn && !matchState.ended ? ` is-your-turn is-seat-${liveRoomState.seatIndex}` : ''}`;
+    return { formattedCode, waUrl, syncLabel, bannerText, bannerCls };
+  };
+
+  const buildLiveHudStripHtml = () => {
+    const vm = getLiveHudViewModel();
+    if (!vm) return '';
     return `
       <div class="fa-pnp-live-hud-strip" id="fa-pnp-live-hud-strip">
         <div class="fa-pnp-live-hud-left">
           <span class="fa-pnp-live-badge"><span class="fa-pnp-live-badge-dot" aria-hidden="true"></span>${te('liveBadge')}</span>
-          <span class="fa-pnp-live-hud-code" id="fa-pnp-live-hud-code">${escapeHtml(formattedCode)}</span>
-          <span class="fa-pnp-live-hud-sync" id="fa-pnp-live-hud-sync">${escapeHtml(syncLabel)}</span>
+          <span class="fa-pnp-live-hud-code" id="fa-pnp-live-hud-code">${escapeHtml(vm.formattedCode)}</span>
+          <span class="fa-pnp-live-hud-sync" id="fa-pnp-live-hud-sync" role="status" aria-live="polite">${escapeHtml(vm.syncLabel)}</span>
         </div>
         <div class="fa-pnp-live-hud-actions">
           <button type="button" id="fa-pnp-live-hud-copy" class="fa-pnp-live-mini-btn">${te('copyLinkBtn')}</button>
-          <a id="fa-pnp-live-hud-wa" class="fa-pnp-live-mini-btn is-wa" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer">${te('whatsappBtn')}</a>
+          <a id="fa-pnp-live-hud-wa" class="fa-pnp-live-mini-btn is-wa" href="${escapeHtml(vm.waUrl)}" target="_blank" rel="noopener noreferrer">${te('whatsappBtn')}</a>
         </div>
       </div>
-      <div class="${bannerCls}" id="fa-pnp-live-turn-banner" role="status" aria-live="polite">${escapeHtml(bannerText)}</div>
+      <div class="${vm.bannerCls}" id="fa-pnp-live-turn-banner" role="status" aria-live="polite">${escapeHtml(vm.bannerText)}</div>
     `;
   };
 
@@ -4233,8 +4253,39 @@ function renderHud() {
   if (existingPackLabel) {
     const liveSlot = q('#fa-pnp-live-hud-slot');
     if (liveSlot) {
-      liveSlot.innerHTML = buildLiveHudStripHtml();
-      bindLiveHudCopy();
+      if (!isLiveRoomActive()) {
+        if (liveSlot.innerHTML) liveSlot.innerHTML = '';
+      } else {
+        const existingStrip = q('#fa-pnp-live-hud-strip');
+        if (!existingStrip) {
+          liveSlot.innerHTML = buildLiveHudStripHtml();
+          bindLiveHudCopy();
+        } else {
+          const vm = getLiveHudViewModel();
+          const codeEl = q('#fa-pnp-live-hud-code');
+          if (codeEl && codeEl.textContent !== vm.formattedCode) {
+            codeEl.textContent = vm.formattedCode;
+          }
+          const syncEl = q('#fa-pnp-live-hud-sync');
+          if (syncEl && syncEl.textContent !== vm.syncLabel) {
+            syncEl.textContent = vm.syncLabel;
+          }
+          const waEl = q('#fa-pnp-live-hud-wa');
+          if (waEl && waEl.getAttribute?.('href') !== vm.waUrl) {
+            waEl.setAttribute('href', vm.waUrl);
+          }
+          const bannerEl = q('#fa-pnp-live-turn-banner');
+          if (bannerEl) {
+            if (bannerEl.className !== vm.bannerCls) {
+              bannerEl.className = vm.bannerCls;
+            }
+            if (bannerEl.textContent !== vm.bannerText) {
+              bannerEl.textContent = vm.bannerText;
+            }
+          }
+          bindLiveHudCopy();
+        }
+      }
     }
     existingPackLabel.textContent = packLabel;
     const seriesSlot = q('#fa-pnp-series-slot');
@@ -5001,48 +5052,50 @@ function openSetup(adapter, openOpts) {
 
   backdrop.innerHTML = `
       <div class="fa-pnp-dialog">
-        <div class="fa-pnp-mode-tabs" role="tablist" aria-label="2-Player Mode">
-          <button type="button" role="tab" id="fa-pnp-tab-local" class="fa-pnp-mode-tab${activeTab === 'local' ? ' is-active' : ''}" aria-selected="${activeTab === 'local' ? 'true' : 'false'}">${te('tabLocal')}</button>
-          <button type="button" role="tab" id="fa-pnp-tab-live" class="fa-pnp-mode-tab${activeTab === 'live' ? ' is-active' : ''}" aria-selected="${activeTab === 'live' ? 'true' : 'false'}">${te('tabLive')}</button>
+        <div class="fa-pnp-mode-tabs" role="tablist" aria-label="${te('modeTablistAria')}">
+          <button type="button" role="tab" id="fa-pnp-tab-local" class="fa-pnp-mode-tab${activeTab === 'local' ? ' is-active' : ''}" aria-selected="${activeTab === 'local' ? 'true' : 'false'}" aria-controls="fa-pnp-setup-tabpanel" tabindex="${activeTab === 'local' ? '0' : '-1'}">${te('tabLocal')}</button>
+          <button type="button" role="tab" id="fa-pnp-tab-live" class="fa-pnp-mode-tab${activeTab === 'live' ? ' is-active' : ''}" aria-selected="${activeTab === 'live' ? 'true' : 'false'}" aria-controls="fa-pnp-setup-tabpanel" tabindex="${activeTab === 'live' ? '0' : '-1'}">${te('tabLive')}</button>
         </div>
-        <div class="fa-pnp-dialog-header">
-          <h2 id="fa-pnp-setup-title" class="fa-pnp-dialog-title">${te(activeTab === 'live' ? 'liveTitle' : 'setupTitle')}</h2>
-          <p id="fa-pnp-setup-subtitle" class="fa-pnp-dialog-subtitle">${te(activeTab === 'live' ? 'liveSubtitle' : 'setupSubtitle')}</p>
-          <p class="fa-pnp-dialog-note">${te('setupNote')}</p>
-        </div>
-        <form id="fa-pnp-setup-form" class="fa-pnp-setup-form">
-          <div class="fa-pnp-field">
-            <label class="fa-pnp-label" id="fa-pnp-p1-label" for="fa-pnp-p1-input">${te(activeTab === 'live' ? 'yourNameLabel' : 'p1Label')}</label>
-            <input id="fa-pnp-p1-input" class="fa-pnp-input" type="text" maxlength="${MAX_NAME_LEN}" value="${escapeHtml(defaultP1Name)}" autocomplete="off" />
+        <div id="fa-pnp-setup-tabpanel" class="fa-pnp-setup-tabpanel" role="tabpanel" aria-labelledby="${activeTab === 'live' ? 'fa-pnp-tab-live' : 'fa-pnp-tab-local'}">
+          <div class="fa-pnp-dialog-header">
+            <h2 id="fa-pnp-setup-title" class="fa-pnp-dialog-title">${te(activeTab === 'live' ? 'liveTitle' : 'setupTitle')}</h2>
+            <p id="fa-pnp-setup-subtitle" class="fa-pnp-dialog-subtitle">${te(activeTab === 'live' ? 'liveSubtitle' : 'setupSubtitle')}</p>
+            <p class="fa-pnp-dialog-note">${te('setupNote')}</p>
           </div>
-          <div class="fa-pnp-field" id="fa-pnp-p2-field" style="${activeTab === 'live' ? 'display:none;' : ''}">
-            <label class="fa-pnp-label" for="fa-pnp-p2-input">${te('p2Label')}</label>
-            <input id="fa-pnp-p2-input" class="fa-pnp-input" type="text" maxlength="${MAX_NAME_LEN}" value="${escapeHtml(defaultP2Name)}" autocomplete="off" />
-          </div>
-          <div class="fa-pnp-field">
-            <span id="fa-pnp-lives-label" class="fa-pnp-label">${te('livesLabel')}</span>
-            <div class="fa-pnp-lives-group" id="fa-pnp-lives-group" role="group" aria-labelledby="fa-pnp-lives-label">${lifeButtonsHtml}</div>
-          </div>
-          <div class="fa-pnp-field">
-            <span id="fa-pnp-timer-label" class="fa-pnp-label">${te('shotClockLabel')}</span>
-            <div class="fa-pnp-timer-group" id="fa-pnp-timer-group" role="group" aria-labelledby="fa-pnp-timer-label">${shotClockButtonsHtml}</div>
-          </div>
-          <div class="fa-pnp-field">
-            <label class="fa-pnp-label" for="fa-pnp-pack-select">${te('packLabel')}</label>
-            <select id="fa-pnp-pack-select" class="fa-pnp-select">${packOptionsHtml}</select>
-          </div>
-          <div id="fa-pnp-live-setup-err" class="fa-pnp-live-error" style="display:none;" role="alert"></div>
-          <div class="fa-pnp-dialog-actions">
-            <button type="submit" id="fa-pnp-start-btn" class="fa-pnp-btn-primary">${te(activeTab === 'live' ? 'createRoomBtn' : 'startBtn')}</button>
-            <button type="button" id="fa-pnp-cancel-btn" class="fa-pnp-btn-secondary">${te('cancelBtn')}</button>
-          </div>
-        </form>
-        <div id="fa-pnp-live-join-panel" class="fa-pnp-live-join-section" style="${activeTab === 'live' ? '' : 'display:none;'}">
-          <label class="fa-pnp-label" for="fa-pnp-join-code-input">${te('joinCodeHeading')}</label>
-          <form id="fa-pnp-join-code-form" class="fa-pnp-live-join-row">
-            <input id="fa-pnp-join-code-input" class="fa-pnp-input" type="text" maxlength="7" value="${escapeHtml(initialRoomCode ? formatRoomCode(initialRoomCode) : '')}" placeholder="${te('joinCodePlaceholder')}" autocomplete="off" />
-            <button type="submit" id="fa-pnp-join-code-btn" class="fa-pnp-live-wa-btn" style="padding:8px 16px;">${te('joinRoomBtn')}</button>
+          <form id="fa-pnp-setup-form" class="fa-pnp-setup-form">
+            <div class="fa-pnp-field">
+              <label class="fa-pnp-label" id="fa-pnp-p1-label" for="fa-pnp-p1-input">${te(activeTab === 'live' ? 'yourNameLabel' : 'p1Label')}</label>
+              <input id="fa-pnp-p1-input" class="fa-pnp-input" type="text" maxlength="${MAX_NAME_LEN}" value="${escapeHtml(defaultP1Name)}" autocomplete="off" />
+            </div>
+            <div class="fa-pnp-field" id="fa-pnp-p2-field" style="${activeTab === 'live' ? 'display:none;' : ''}">
+              <label class="fa-pnp-label" for="fa-pnp-p2-input">${te('p2Label')}</label>
+              <input id="fa-pnp-p2-input" class="fa-pnp-input" type="text" maxlength="${MAX_NAME_LEN}" value="${escapeHtml(defaultP2Name)}" autocomplete="off" />
+            </div>
+            <div class="fa-pnp-field">
+              <span id="fa-pnp-lives-label" class="fa-pnp-label">${te('livesLabel')}</span>
+              <div class="fa-pnp-lives-group" id="fa-pnp-lives-group" role="group" aria-labelledby="fa-pnp-lives-label">${lifeButtonsHtml}</div>
+            </div>
+            <div class="fa-pnp-field">
+              <span id="fa-pnp-timer-label" class="fa-pnp-label">${te('shotClockLabel')}</span>
+              <div class="fa-pnp-timer-group" id="fa-pnp-timer-group" role="group" aria-labelledby="fa-pnp-timer-label">${shotClockButtonsHtml}</div>
+            </div>
+            <div class="fa-pnp-field">
+              <label class="fa-pnp-label" for="fa-pnp-pack-select">${te('packLabel')}</label>
+              <select id="fa-pnp-pack-select" class="fa-pnp-select">${packOptionsHtml}</select>
+            </div>
+            <div id="fa-pnp-live-setup-err" class="fa-pnp-live-error" style="display:none;" role="alert"></div>
+            <div class="fa-pnp-dialog-actions">
+              <button type="submit" id="fa-pnp-start-btn" class="fa-pnp-btn-primary">${te(activeTab === 'live' ? 'createRoomBtn' : 'startBtn')}</button>
+              <button type="button" id="fa-pnp-cancel-btn" class="fa-pnp-btn-secondary">${te('cancelBtn')}</button>
+            </div>
           </form>
+          <div id="fa-pnp-live-join-panel" class="fa-pnp-live-join-section" style="${activeTab === 'live' ? '' : 'display:none;'}">
+            <label class="fa-pnp-label" for="fa-pnp-join-code-input">${te('joinCodeHeading')}</label>
+            <form id="fa-pnp-join-code-form" class="fa-pnp-live-join-row">
+              <input id="fa-pnp-join-code-input" class="fa-pnp-input" type="text" maxlength="7" value="${escapeHtml(initialRoomCode ? formatRoomCode(initialRoomCode) : '')}" placeholder="${te('joinCodePlaceholder')}" autocomplete="off" />
+              <button type="submit" id="fa-pnp-join-code-btn" class="fa-pnp-live-wa-btn" style="padding:8px 16px;">${te('joinRoomBtn')}</button>
+            </form>
+          </div>
         </div>
       </div>
     `;
@@ -5067,14 +5120,18 @@ function openSetup(adapter, openOpts) {
   const startBtn = document.getElementById('fa-pnp-start-btn');
   const tabLocal = document.getElementById('fa-pnp-tab-local');
   const tabLive = document.getElementById('fa-pnp-tab-live');
+  const tabPanel = document.getElementById('fa-pnp-setup-tabpanel');
 
-  const switchTab = (nextTab) => {
+  const switchTab = (nextTab, opts = {}) => {
     activeTab = nextTab === 'live' ? 'live' : 'local';
     const isLive = activeTab === 'live';
     tabLocal?.classList.toggle('is-active', !isLive);
     tabLocal?.setAttribute('aria-selected', !isLive ? 'true' : 'false');
+    tabLocal?.setAttribute('tabindex', !isLive ? '0' : '-1');
     tabLive?.classList.toggle('is-active', isLive);
     tabLive?.setAttribute('aria-selected', isLive ? 'true' : 'false');
+    tabLive?.setAttribute('tabindex', isLive ? '0' : '-1');
+    tabPanel?.setAttribute('aria-labelledby', isLive ? 'fa-pnp-tab-live' : 'fa-pnp-tab-local');
     if (titleEl) titleEl.textContent = t(isLive ? 'liveTitle' : 'setupTitle');
     if (subEl) subEl.textContent = t(isLive ? 'liveSubtitle' : 'setupSubtitle');
     if (p1Label) p1Label.textContent = t(isLive ? 'yourNameLabel' : 'p1Label');
@@ -5082,10 +5139,29 @@ function openSetup(adapter, openOpts) {
     if (joinPanel) joinPanel.style.display = isLive ? '' : 'none';
     if (startBtn) startBtn.textContent = t(isLive ? 'createRoomBtn' : 'startBtn');
     if (setupErrEl) setupErrEl.style.display = 'none';
+    if (opts.focus) {
+      (isLive ? tabLive : tabLocal)?.focus?.();
+    }
+  };
+
+  const tabOrder = ['local', 'live'];
+  const onTabKeyDown = (e) => {
+    const key = e.key;
+    if (key !== 'ArrowLeft' && key !== 'ArrowRight' && key !== 'Home' && key !== 'End') return;
+    e.preventDefault();
+    const curIdx = tabOrder.indexOf(activeTab);
+    let nextIdx = curIdx >= 0 ? curIdx : 0;
+    if (key === 'ArrowRight') nextIdx = (nextIdx + 1) % tabOrder.length;
+    else if (key === 'ArrowLeft') nextIdx = (nextIdx - 1 + tabOrder.length) % tabOrder.length;
+    else if (key === 'Home') nextIdx = 0;
+    else if (key === 'End') nextIdx = tabOrder.length - 1;
+    switchTab(tabOrder[nextIdx], { focus: true });
   };
 
   tabLocal?.addEventListener('click', () => switchTab('local'));
   tabLive?.addEventListener('click', () => switchTab('live'));
+  tabLocal?.addEventListener('keydown', onTabKeyDown);
+  tabLive?.addEventListener('keydown', onTabKeyDown);
 
   const prefetchSetupPack = (slug) => {
     const cleanSlug = (slug || '').trim();
