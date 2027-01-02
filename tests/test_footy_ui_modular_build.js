@@ -864,11 +864,59 @@ async function verifyFootyUiApiParity() {
         `sw.js PRECACHE_ASSETS must include boot chunk ${bootPrefix}*.js`
       );
     }
-    for (const lazyPrefix of ['modal-', 'onboarding-', 'settings-', 'share-', 'stats-']) {
+    for (const lazyPrefix of [
+      'modal-',
+      'onboarding-',
+      'settings-',
+      'share-',
+      'shortcuts-',
+      'stats-',
+    ]) {
       assert.ok(
         !repoPrecacheEntries.some((entry) => entry.includes(`/games/chunks/${lazyPrefix}`)),
         `sw.js PRECACHE_ASSETS must exclude lazy ${lazyPrefix}*.js chunks`
       );
+    }
+
+    const repoPrecacheChunkSet = new Set(
+      repoPrecacheEntries
+        .map((entry) => {
+          const m = entry.match(/\/games\/chunks\/([^/?'"]+\.js)/);
+          return m ? m[1] : null;
+        })
+        .filter(Boolean)
+    );
+    const lobbySrc = fs.readFileSync(path.join(ROOT, 'games', 'footy-lobby.js'), 'utf8');
+    const lazyMatch = lobbySrc.match(/const\s+DAILY_PACK_LAZY_CHUNKS\s*=\s*\[([\s\S]*?)\];/);
+    assert.ok(lazyMatch, 'games/footy-lobby.js must define DAILY_PACK_LAZY_CHUNKS');
+    const lazyChunks = [...lazyMatch[1].matchAll(/'([^']+\.js)'/g)].map((m) => m[1]);
+    assert.ok(
+      lazyChunks.some((c) => c.startsWith('shortcuts-')),
+      'DAILY_PACK_LAZY_CHUNKS must include shortcuts-*.js'
+    );
+    const importExportStmtRe =
+      /(?:import(?:\s*(?:\{[^}]*\}|\*\s+as\s+[A-Za-z_$][\w$]*|[A-Za-z_$][\w$]*)\s*from)?\s*["'][^"']+["']|export\s*(?:\{[^}]*\}|\*)(?:\s*from\s*["'][^"']+["'])?)\s*;?/g;
+    const namedFromRe =
+      /(?:import\s*(?:\{[^}]*\}|\*\s+as\s+[A-Za-z_$][\w$]*|[A-Za-z_$][\w$]*)\s*from|export\s*(?:\{[^}]*\}|\*)\s*from)\s*["']\.\/([^/"']+\.js)["']/g;
+    for (const chunkName of lazyChunks) {
+      const chunkSrc = fs.readFileSync(path.join(ROOT, 'games', 'chunks', chunkName), 'utf8');
+      const ownBody = chunkSrc.replace(importExportStmtRe, '').trim();
+      if (chunkName.startsWith('shortcuts-')) {
+        assert.ok(
+          ownBody.length > 0,
+          `DAILY_PACK_LAZY_CHUNKS entry ${chunkName} must contain the shortcuts module body (not a hollow wrapper)`
+        );
+      }
+      if (!ownBody) {
+        const hoistedTargets = [...chunkSrc.matchAll(namedFromRe)]
+          .map((m) => m[1])
+          .filter((target) => repoPrecacheChunkSet.has(target));
+        assert.deepStrictEqual(
+          hoistedTargets,
+          [],
+          `DAILY_PACK_LAZY_CHUNKS entry ${chunkName} is a hollow re-export of precached chunk(s): ${hoistedTargets.join(', ')}`
+        );
+      }
     }
   }
 

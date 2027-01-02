@@ -601,8 +601,6 @@
   }
 
   // ── Module: src/footy-ui/js/header-overflow.js ──
-  const _sc = () => FootyShortcuts;
-
   const _moreLabel = () => _tKey('ho_more', 'More options');
   const _matchActionsLabel = () => _tKey('ho_match_actions', 'Match actions');
   const _matchShortLabel = () => _tKey('ho_match_short', 'Match');
@@ -1152,7 +1150,47 @@
     return true;
   }
 
-  const _mo = () => (FootyShortcuts.init(), scheduleModalPrefetch(), mountHeaderOverflowMenu());
+  const _mo = (loadSc) => {
+    if (loadSc) {
+      if (window.matchMedia?.('(min-width: 640px)')?.matches) {
+        loadSc().then(
+          (m) => m.FootyShortcuts.init(),
+          () => {}
+        );
+      } else if (!runtimeState._scKey) {
+        runtimeState._scKey = true;
+        const onKey = (e) => {
+          if (!e || e.metaKey || e.ctrlKey || e.altKey) return;
+          const t = e.target;
+          if (
+            t &&
+            (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '') ||
+              t.isContentEditable ||
+              t.getAttribute?.('contenteditable') === '' ||
+              t.getAttribute?.('contenteditable') === 'true')
+          ) {
+            return;
+          }
+          document.removeEventListener?.('keydown', onKey);
+          loadSc().then(
+            (m) => {
+              const sc = m.FootyShortcuts;
+              sc.init();
+              const k = String(e.key || '').toLowerCase();
+              if (e.key === '?') sc.openModal(t);
+              else if (e.key === '/') sc.triggerFocusGuessInput();
+              else if (k === 'h' && !e.shiftKey) sc.triggerHint();
+              else if (k === 's' && !e.shiftKey) sc.triggerStats();
+            },
+            () => {}
+          );
+        };
+        document.addEventListener?.('keydown', onKey);
+      }
+    }
+    scheduleModalPrefetch();
+    mountHeaderOverflowMenu();
+  };
 
   // ── Module: src/footy-ui/js/gas-client.js ──
   // Shared lazy-loaded Google Apps Script JSON client with bounded timeouts,
@@ -42280,6 +42318,11 @@
 
   if (typeof window !== 'undefined' && window.FootyUI) {
     window.FootyUI.FootyShortcuts = FootyShortcuts;
+  }
+  if (runtimeState._scQ) {
+    const queued = runtimeState._scQ;
+    runtimeState._scQ = null;
+    FootyShortcuts.registerModeShortcuts(queued);
   }
 
   // ── Module: src/footy-ui/js/runtime-bootstrap.js ──

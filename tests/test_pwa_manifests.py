@@ -975,6 +975,83 @@ class TestPwaManifests(unittest.TestCase):
             f"sw.js PRECACHE_ASSETS gz9 payload ({total_gz9} B) exceeds 175 KiB ({MAX_PRECACHE_GZIP_BYTES} B)",
         )
 
+    def test_daily_pack_lazy_chunks_are_not_hollow_reexports_of_precached_chunks(self) -> None:
+        """No DAILY_PACK_LAZY_CHUNKS entry may be a hollow re-export whose body was hoisted into sw.js PRECACHE_ASSETS."""
+        sw_text = (REPO_ROOT / "sw.js").read_text(encoding="utf-8")
+        precache_match = re.search(r"const\s+PRECACHE_ASSETS\s*=\s*\[(.*?)\];", sw_text, re.DOTALL)
+        self.assertIsNotNone(precache_match, "PRECACHE_ASSETS not found in sw.js")
+        precache_chunks = set(re.findall(r"'\./games/chunks/([^']+\.js)'", precache_match.group(1)))
+
+        lobby_text = (REPO_ROOT / "games" / "footy-lobby.js").read_text(encoding="utf-8")
+        lazy_match = re.search(
+            r"const\s+DAILY_PACK_LAZY_CHUNKS\s*=\s*\[(.*?)\];", lobby_text, re.DOTALL
+        )
+        self.assertIsNotNone(lazy_match, "DAILY_PACK_LAZY_CHUNKS not found in games/footy-lobby.js")
+        lazy_chunks = re.findall(r"'([^']+\.js)'", lazy_match.group(1))
+        self.assertTrue(lazy_chunks, "DAILY_PACK_LAZY_CHUNKS must not be empty")
+
+        shortcuts_chunks = [c for c in lazy_chunks if c.startswith("shortcuts-")]
+        self.assertTrue(
+            shortcuts_chunks,
+            "DAILY_PACK_LAZY_CHUNKS must include a shortcuts-*.js lazy chunk",
+        )
+
+        import_export_stmt_re = re.compile(
+            r"""(?:import(?:\s*(?:\{[^}]*\}|\*\s+as\s+[A-Za-z_$][\w$]*|[A-Za-z_$][\w$]*)\s*from)?\s*["'][^"']+["']|export\s*(?:\{[^}]*\}|\*)(?:\s*from\s*["'][^"']+["'])?)\s*;?"""
+        )
+        named_from_re = re.compile(
+            r"""(?:import\s*(?:\{[^}]*\}|\*\s+as\s+[A-Za-z_$][\w$]*|[A-Za-z_$][\w$]*)\s*from|export\s*(?:\{[^}]*\}|\*)\s*from)\s*["']\./([^/"']+\.js)["']"""
+        )
+
+        hollow_hoisted: list[str] = []
+        for chunk_name in lazy_chunks:
+            chunk_path = REPO_ROOT / "games" / "chunks" / chunk_name
+            self.assertTrue(chunk_path.is_file(), f"Missing lazy chunk on disk: {chunk_name}")
+            src = chunk_path.read_text(encoding="utf-8")
+            own_body = import_export_stmt_re.sub("", src).strip()
+            if chunk_name.startswith("shortcuts-"):
+                self.assertTrue(
+                    own_body,
+                    f"Lazy chunk {chunk_name} must contain the shortcuts module body, not a hollow re-export",
+                )
+            if own_body:
+                continue
+            reexport_targets = [
+                target for target in named_from_re.findall(src) if target in precache_chunks
+            ]
+            if reexport_targets:
+                hollow_hoisted.append(f"{chunk_name} -> {', '.join(sorted(set(reexport_targets)))}")
+
+        self.assertEqual(
+            hollow_hoisted,
+            [],
+            "DAILY_PACK_LAZY_CHUNKS contains hollow re-export(s) hoisted into sw.js PRECACHE_ASSETS: "
+            + "; ".join(hollow_hoisted),
+        )
+
+    def test_hollow_lazy_chunk_guard_catches_hoisted_precache_reexport(self) -> None:
+        """Hollow-chunk guard fails when a DAILY_PACK_LAZY_CHUNKS entry re-exports a precached chunk."""
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_root = Path(tmp)
+            chunks_dir = fake_root / "games" / "chunks"
+            chunks_dir.mkdir(parents=True)
+            (fake_root / "sw.js").write_text(
+                "const PRECACHE_ASSETS = [\n  './games/chunks/chunk-HOISTED.js',\n];\n",
+                encoding="utf-8",
+            )
+            (fake_root / "games" / "footy-lobby.js").write_text(
+                "const DAILY_PACK_LAZY_CHUNKS = [\n  'shortcuts-FAKE1234.js',\n];\n",
+                encoding="utf-8",
+            )
+            (chunks_dir / "shortcuts-FAKE1234.js").write_text(
+                'import{a}from"./chunk-HOISTED.js";export{a as FootyShortcuts};',
+                encoding="utf-8",
+            )
+            with mock.patch(f"{__name__}.REPO_ROOT", fake_root):
+                with self.assertRaises(AssertionError) as ctx:
+                    self.test_daily_pack_lazy_chunks_are_not_hollow_reexports_of_precached_chunks()
+            self.assertIn("shortcuts-FAKE1234.js", str(ctx.exception))
+
 
 if __name__ == "__main__":
     unittest.main()
