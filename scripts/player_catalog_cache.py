@@ -1988,6 +1988,21 @@ def _build_unified_career_snapshot(abs_base_dir, abs_pkl_path=None):
                         raw_name=prof.get("name"),
                     )
 
+        # 4. Post-2026-07-01 free delta club stints & active squads (additive overlay)
+        try:
+            from scripts.dataset_source_loader import get_post_cutoff_clubs_by_player
+        except ImportError:
+            from dataset_source_loader import get_post_cutoff_clubs_by_player
+        post_cutoff_clubs = get_post_cutoff_clubs_by_player(root_dir=abs_base_dir)
+        for pid_str, club_id_map in post_cutoff_clubs.items():
+            if not club_id_map:
+                continue
+            _record_cleaned_clubs(
+                pid_str,
+                club_id_map.values(),
+                raw_name=entity_names_mut.get(pid_str),
+            )
+
         entity_to_clubs_ro = MappingProxyType(
             {k: frozenset(v) for k, v in entity_to_clubs_mut.items()}
         )
@@ -2034,10 +2049,18 @@ def _load_unified_career_snapshot(abs_base_dir, abs_pkl_path=None):
     stats_path = _canonical_path(
         os.path.join(abs_base_dir, "data", "player_career_stats_summary.json")
     )
+    stints_delta_path = _canonical_path(
+        os.path.join(abs_base_dir, "data", "delta", "club_stints_delta.json")
+    )
+    squads_delta_path = _canonical_path(
+        os.path.join(abs_base_dir, "data", "delta", "squads_delta.json")
+    )
     key = (
         _optional_file_stat_key(pkl_path),
         _optional_file_stat_key(hist_path),
         _optional_file_stat_key(stats_path),
+        _optional_file_stat_key(stints_delta_path),
+        _optional_file_stat_key(squads_delta_path),
         _alias_config_key(root_dir=abs_base_dir),
     )
     cached = _CAREER_SNAPSHOT_CACHE.get(key, _MISSING)
@@ -2203,11 +2226,19 @@ def load_merged_career_db_cached(base_dir=None, pkl_path=None):
         os.path.join(abs_base_dir, "data", "player_career_stats_summary.json")
     )
     all_players_path = _canonical_path(os.path.join(abs_base_dir, "all_players.json"))
+    stints_delta_path = _canonical_path(
+        os.path.join(abs_base_dir, "data", "delta", "club_stints_delta.json")
+    )
+    squads_delta_path = _canonical_path(
+        os.path.join(abs_base_dir, "data", "delta", "squads_delta.json")
+    )
     key = (
         _file_stat_key(abs_pkl_path),
         _optional_file_stat_key(hist_path),
         _optional_file_stat_key(stats_path),
         _optional_file_stat_key(all_players_path),
+        _optional_file_stat_key(stints_delta_path),
+        _optional_file_stat_key(squads_delta_path),
         _alias_config_key(root_dir=abs_base_dir),
     )
     cached = _MERGED_CAREER_DB_CACHE.get(key, _MISSING)
@@ -2244,10 +2275,18 @@ def load_cached_career_club_index(base_dir=None):
     stats_path = _canonical_path(
         os.path.join(abs_base_dir, "data", "player_career_stats_summary.json")
     )
+    stints_delta_path = _canonical_path(
+        os.path.join(abs_base_dir, "data", "delta", "club_stints_delta.json")
+    )
+    squads_delta_path = _canonical_path(
+        os.path.join(abs_base_dir, "data", "delta", "squads_delta.json")
+    )
     key = (
         _optional_file_stat_key(pkl_path),
         _optional_file_stat_key(hist_path),
         _optional_file_stat_key(stats_path),
+        _optional_file_stat_key(stints_delta_path),
+        _optional_file_stat_key(squads_delta_path),
         _alias_config_key(root_dir=abs_base_dir),
     )
     cached = _CAREER_CLUB_INDEX_CACHE.get(key, _MISSING)

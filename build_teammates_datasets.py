@@ -27,6 +27,7 @@ from scripts.coappearance_dataset_utils import (
     build_validated_game_teams,
     load_canonical_club_map,
 )
+from scripts.dataset_source_loader import load_delta_portraits
 from scripts.nationality_utils import normalize_nationality
 from scripts.player_scores_utils import (
     CLUB_ALIASES as ALIASES,  # noqa: F401
@@ -44,16 +45,39 @@ TEAMMATE_MIN_VALUE_EUR = 10_000_000
 TEAMMATE_LOW_VALUE_THRESHOLD_EUR = 25_000_000
 NUM_TEAMMATES_PER_PUZZLE = 10
 DEFAULT_NUM_DAYS = 365
+LOCAL_FALLBACK_PORTRAIT_URL = "/assets/player-fallback.svg"
 
 
 def is_valid_image_url(url) -> bool:
-    """Return True if url is a non-empty Transfermarkt portrait URL (not default.jpg)."""
+    """Return True if url is a non-Transfermarkt Wikimedia/HTTP URL or local fallback asset."""
     if not isinstance(url, str):
         return False
     cleaned = url.strip()
     if not cleaned or "default.jpg" in cleaned.lower():
         return False
-    return cleaned.startswith("http://") or cleaned.startswith("https://")
+    if "transfermarkt.technology" in cleaned.lower():
+        return False
+    return (
+        cleaned.startswith("https://")
+        or cleaned.startswith("http://")
+        or cleaned.startswith("/assets/")
+    )
+
+
+def resolve_teammate_portrait_url(
+    player_id,
+    portraits_delta: dict[str, dict] | None = None,
+    *,
+    fallback_url: str = LOCAL_FALLBACK_PORTRAIT_URL,
+) -> str:
+    """Resolve a player portrait from Wikimedia Commons P18 delta or return local fallback."""
+    if player_id is not None and portraits_delta:
+        rec = portraits_delta.get(str(player_id).strip())
+        if isinstance(rec, dict):
+            url = str(rec.get("image_url") or "").strip()
+            if is_valid_image_url(url):
+                return url
+    return fallback_url
 
 
 def load_dataset(dc_path: str | None = None, career_club_index: dict | None = None):
@@ -75,6 +99,7 @@ def load_dataset(dc_path: str | None = None, career_club_index: dict | None = No
     ).fillna(0)
 
     all_players_nat_by_id, all_players_nat_by_name = load_all_players_nationality_maps()
+    portraits_delta = load_delta_portraits()
 
     p_info = {}
     main_value_pids = set()
@@ -90,7 +115,7 @@ def load_dataset(dc_path: str | None = None, career_club_index: dict | None = No
             if pd.notna(raw_name) and str(raw_name).strip()
             else f"{r.get('first_name', '')} {r.get('last_name', '')}".strip()
         )
-        img_url = str(r.get("image_url", "")).strip() if pd.notna(r.get("image_url")) else ""
+        img_url = resolve_teammate_portrait_url(pid, portraits_delta)
         peak_val = int(r["highest_market_value_in_eur"])
 
         if not name or not is_valid_image_url(img_url):
@@ -302,7 +327,9 @@ def canonicalize_existing_puzzles(csv_path: str | None = None):
     if not os.path.exists(csv_path):
         raise FileNotFoundError(f"{csv_path} not found")
 
-    resolver = get_canonical_player_resolver(root_dir=os.path.dirname(os.path.abspath(csv_path)))
+    root_dir = os.path.dirname(os.path.abspath(csv_path))
+    resolver = get_canonical_player_resolver(root_dir=root_dir)
+    portraits_delta = load_delta_portraits(root_dir=root_dir)
 
     with open(csv_path, "rb") as fb:
         lineterminator = "\r\n" if b"\r\n" in fb.read(4096) else "\n"
@@ -315,6 +342,7 @@ def canonicalize_existing_puzzles(csv_path: str | None = None):
     updated_top = 0
     updated_nested = 0
     updated_names = 0
+    updated_portraits = 0
     for row in rows:
         raw_name = (row.get("name") or "").strip()
         canon_name = resolver.resolve_name(player_id=row.get("player_id"), name=raw_name)
@@ -327,6 +355,11 @@ def canonicalize_existing_puzzles(csv_path: str | None = None):
         if canon_top != raw_top:
             row["nationality"] = canon_top
             updated_top += 1
+
+        resolved_main_img = resolve_teammate_portrait_url(row.get("player_id"), portraits_delta)
+        if (row.get("image_url") or "").strip() != resolved_main_img:
+            row["image_url"] = resolved_main_img
+            updated_portraits += 1
 
         tms = json.loads(row.get("teammates") or "[]")
         tm_changed = False
@@ -344,6 +377,12 @@ def canonicalize_existing_puzzles(csv_path: str | None = None):
                 tm["nationality"] = canon_tnat
                 updated_nested += 1
                 tm_changed = True
+
+            resolved_tm_img = resolve_teammate_portrait_url(tm.get("player_id"), portraits_delta)
+            if (tm.get("image_url") or "").strip() != resolved_tm_img:
+                tm["image_url"] = resolved_tm_img
+                updated_portraits += 1
+                tm_changed = True
         if tm_changed:
             row["teammates"] = json.dumps(tms, ensure_ascii=False)
 
@@ -354,7 +393,7 @@ def canonicalize_existing_puzzles(csv_path: str | None = None):
 
     print(
         f"Canonicalized {updated_names} player names, {updated_top} top-level and "
-        f"{updated_nested} nested nationalities in {csv_path}"
+        f"{updated_nested} nested nationalities, and {updated_portraits} portraits in {csv_path}"
     )
     return rows
 

@@ -29,6 +29,7 @@ from typing import Any
 
 from scripts import i18n_locale
 from scripts.alias_utils import normalize_entity_id, normalize_search_text
+from scripts.dataset_source_loader import get_post_cutoff_clubs_by_player
 from scripts.nationality_utils import normalize_nationality
 from scripts.player_catalog_cache import (
     load_canonical_all_players,
@@ -268,10 +269,16 @@ def _build_criteria_catalog(
         deduped.sort(key=lambda pk: (-player_meta[pk]["signal"], pk))
         pids_by_norm_name[norm_name] = deduped
 
-    # 1. Clubs from merged career DB (.player_career_db.pkl + historical_careers.json)
+    # 1. Clubs from merged career DB (.player_career_db.pkl + historical_careers.json + post-cutoff deltas)
     merged_db = load_merged_career_db_cached(base_dir=root_dir)
     club_to_entities = merged_db[2] if len(merged_db) > 2 else {}
     entity_to_name = merged_db[3] if len(merged_db) > 3 else {}
+    post_cutoff_by_club: dict[str, set[str]] = {}
+    for pid_str, club_id_map in get_post_cutoff_clubs_by_player(root_dir=root_dir).items():
+        if pid_str in player_meta:
+            for cname in club_id_map.values():
+                if cname:
+                    post_cutoff_by_club.setdefault(cname, set()).add(pid_str)
 
     criteria: list[dict[str, Any]] = []
 
@@ -288,6 +295,7 @@ def _build_criteria_catalog(
                     nm = normalize_search_text(entity_to_name[ent])
                     if nm in pids_by_norm_name:
                         club_pids.add(pids_by_norm_name[nm][0])
+            club_pids.update(post_cutoff_by_club.get(alias_key, ()))
         if len(club_pids) >= 20:
             criteria.append(
                 {

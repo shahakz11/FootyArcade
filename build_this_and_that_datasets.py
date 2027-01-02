@@ -39,7 +39,9 @@ from scripts.alias_utils import (
 )
 from scripts.csv_prefix_utils import read_existing_csv_prefix
 from scripts.i18n_es import translate_nationality_es
-from scripts.dataset_source_loader import resolve_player_scores_archive_dir
+from scripts.dataset_source_loader import (
+    resolve_player_scores_archive_dir,
+)
 from scripts.llm_verify_utils import max_answers_for_category
 from scripts.nationality_utils import normalize_nationality
 from scripts.player_catalog_cache import (
@@ -508,6 +510,8 @@ def _best_dc_path():
 def load_career_db():
     cache = os.path.join(ROOT_DIR, ".player_career_db.pkl")
     if os.path.exists(cache):
+        # load_merged_career_db_cached already merges post-2026-07-01 delta clubs
+        # via scripts/player_catalog_cache.py (Source 4).
         return load_merged_career_db_cached(base_dir=ROOT_DIR, pkl_path=cache)
     raise FileNotFoundError(
         ".player_career_db.pkl not found. Run build_player_chain_datasets.py first."

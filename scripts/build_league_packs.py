@@ -1289,6 +1289,27 @@ def _load_teammates_packs(
     max_per_league: int = MAX_TEAMMATES_PUZZLES_PER_LEAGUE,
 ) -> dict[str, list[dict]]:
     """Build Teammates packs filtered by league transfer_clubs or World Cup champion nations."""
+    from scripts.dataset_source_loader import load_delta_portraits
+
+    portraits_delta = load_delta_portraits(root_dir=root_dir)
+    fallback_portrait_url = "/assets/player-fallback.svg"
+
+    def _resolve_portrait(raw_pid, existing_url: str = "") -> str:
+        if raw_pid is not None:
+            rec = portraits_delta.get(str(raw_pid).strip())
+            if isinstance(rec, dict):
+                wm_url = str(rec.get("image_url") or "").strip()
+                if wm_url and "transfermarkt.technology" not in wm_url.lower():
+                    return wm_url
+        cleaned = str(existing_url or "").strip()
+        if (
+            cleaned
+            and "transfermarkt.technology" not in cleaned.lower()
+            and "default.jpg" not in cleaned.lower()
+        ):
+            return cleaned
+        return fallback_portrait_url
+
     csv_path = os.path.join(root_dir, "daily_teammates_games.csv")
     all_puzzles: list[tuple[int, dict, set[str]]] = []
     seen_players: set[str] = set()
@@ -1312,6 +1333,7 @@ def _load_teammates_packs(
         for tm in teammates:
             nat = str(tm.get("nationality", "") or "").strip()
             tm["flag"] = fetch_daily.get_flag_emoji(nat) if nat else ""
+            tm["image_url"] = _resolve_portrait(tm.get("player_id"), tm.get("image_url", ""))
             raw_clubs = tm.get("shared_clubs", [])
             if isinstance(raw_clubs, list):
                 for c in raw_clubs:
@@ -1330,7 +1352,7 @@ def _load_teammates_packs(
                 "nationality": (row.get("nationality") or "").strip(),
                 "position": (row.get("position") or "").strip(),
                 "peak_value_eur": int(float(row.get("peak_value_eur", 0) or 0)),
-                "image_url": (row.get("image_url") or "").strip(),
+                "image_url": _resolve_portrait(pid, row.get("image_url") or ""),
             },
             "teammates": teammates,
         }

@@ -190,7 +190,7 @@ MAJOR_CLUBS = {clean_club_name(c) or c for c in RAW_MAJOR_CLUBS}
 
 
 def load_career_database():
-    """Load unified career database (.player_career_db.pkl) enriched with shared three-source clubs."""
+    """Load unified career database (.player_career_db.pkl) enriched with shared three-source + post-cutoff clubs."""
     cache_path = os.path.join(ROOT_DIR, ".player_career_db.pkl")
     if os.path.exists(cache_path):
         data = load_merged_career_db_cached(base_dir=ROOT_DIR, pkl_path=cache_path)

@@ -41,7 +41,12 @@ PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-from scripts.alias_utils import load_aliases_config
+from scripts.alias_utils import (
+    is_national_team_country_name,
+    is_womens_club_name,
+    is_youth_or_reserve_club_name,
+    load_aliases_config,
+)
 from scripts.sync_entity_crosswalk import (
     ARCHIVE_CUTOFF_DATE,
     DEFAULT_OUTPUT_PATH as DEFAULT_CROSSWALK_PATH,
@@ -112,6 +117,178 @@ def _parse_iso_date_prefix(raw: Any) -> str | None:
     if len(s) >= 10 and s[4] == "-" and s[7] == "-":
         return s[:10]
     return None
+
+
+def is_excluded_club_stint_name(club_name: str) -> bool:
+    """Return True if a club label represents a national, youth, reserve, or women's team."""
+    raw = str(club_name or "").strip()
+    if not raw:
+        return True
+    lowered = raw.lower()
+    if (
+        "national football team" in lowered
+        or "national soccer team" in lowered
+        or "national team" in lowered
+        or "olympic football team" in lowered
+        or " men's national " in lowered
+        or " women's national " in lowered
+        or lowered.endswith(" national")
+    ):
+        return True
+    if is_national_team_country_name(raw):
+        return True
+    if is_youth_or_reserve_club_name(raw):
+        return True
+    if is_womens_club_name(raw):
+        return True
+    return False
+
+
+def _extract_corroborated_squad_pairs(
+    squads_by_comp: dict[str, Any] | None,
+) -> set[tuple[str, str]]:
+    """Extract (player_id_str, club_id_str) pairs corroborated by active squad records."""
+    pairs: set[tuple[str, str]] = set()
+    if not isinstance(squads_by_comp, dict):
+        return pairs
+    for comp_data in squads_by_comp.values():
+        if not isinstance(comp_data, dict):
+            continue
+        for team in comp_data.get("teams") or []:
+            if not isinstance(team, dict):
+                continue
+            cid = team.get("club_id")
+            if cid is None:
+                continue
+            cid_str = str(cid).strip()
+            if not cid_str:
+                continue
+            for member in team.get("squad") or []:
+                if not isinstance(member, dict):
+                    continue
+                if member.get("resolution_status") != "matched":
+                    continue
+                pid = member.get("player_id")
+                if pid is not None:
+                    pid_str = str(pid).strip()
+                    if pid_str:
+                        pairs.add((pid_str, cid_str))
+    return pairs
+
+
+def canonicalize_and_filter_club_stints(
+    stints: list[dict[str, Any]],
+    *,
+    all_clubs: list[dict[str, Any]],
+    crosswalk: dict[str, Any] | None = None,
+    alias_config: dict[str, Any] | None = None,
+    squads_by_comp: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Resolve stints to canonical all_clubs.json entries and filter invalid/unverified rows.
+
+    Excludes:
+      - National teams, youth/reserve teams, and women's teams.
+      - Rows whose club cannot be deterministically resolved to a canonical all_clubs.json
+        entry (including unresolved club_id: null rows).
+      - Uncorroborated zero-appearance or null-appearance rows (unless corroborated by an
+        active matched squad record in squads_by_comp).
+    """
+    club_id_to_name: dict[str, str] = {}
+    for club in all_clubs or []:
+        if not isinstance(club, dict):
+            continue
+        cid = club.get("club_id")
+        cname = str(club.get("name") or "").strip()
+        if cid is not None and cname:
+            club_id_to_name[str(cid).strip()] = cname
+
+    club_qid_to_id: dict[str, str] = {}
+    if isinstance(crosswalk, dict):
+        for cid_str, rec in (crosswalk.get("clubs") or {}).items():
+            if not isinstance(rec, dict):
+                continue
+            qid = str(rec.get("wikidata_qid") or "").strip()
+            cid_clean = str(cid_str).strip()
+            if qid and cid_clean in club_id_to_name:
+                club_qid_to_id[qid] = cid_clean
+
+    club_indices = build_club_lookup_indices(all_clubs or [], alias_config or {})
+    corroborated_pairs = _extract_corroborated_squad_pairs(squads_by_comp)
+
+    deduped: dict[tuple[str, str, str], dict[str, Any]] = {}
+    for stint in stints or []:
+        if not isinstance(stint, dict):
+            continue
+        raw_pid = stint.get("player_id")
+        if raw_pid is None or str(raw_pid).strip() == "":
+            continue
+        pid_str = str(raw_pid).strip()
+
+        raw_name = str(stint.get("club_name") or "").strip()
+        if raw_name and is_excluded_club_stint_name(raw_name):
+            continue
+
+        raw_cid = stint.get("club_id")
+        raw_qid = str(stint.get("club_wikidata_qid") or "").strip()
+
+        resolved_cid: str | None = None
+        if raw_cid is not None and str(raw_cid).strip() in club_id_to_name:
+            resolved_cid = str(raw_cid).strip()
+        elif raw_qid and raw_qid in club_qid_to_id:
+            resolved_cid = club_qid_to_id[raw_qid]
+        elif raw_cid is not None and raw_name:
+            status, resolved = resolve_club_candidate(
+                name=raw_name,
+                club_indices=club_indices,
+                transfermarkt_id=str(raw_cid).strip(),
+            )
+            if status == "matched" and isinstance(resolved, dict):
+                cand_cid = str(resolved.get("club_id") or "").strip()
+                if cand_cid in club_id_to_name:
+                    resolved_cid = cand_cid
+
+        # Exclude unresolved or club_id: null rows
+        if not resolved_cid or resolved_cid not in club_id_to_name:
+            continue
+
+        canonical_name = club_id_to_name[resolved_cid]
+        if is_excluded_club_stint_name(canonical_name):
+            continue
+
+        apps = _parse_optional_int(stint.get("appearances"))
+        is_corroborated = (pid_str, resolved_cid) in corroborated_pairs
+        if (apps is None or apps <= 0) and not is_corroborated:
+            continue
+
+        start_date = _parse_iso_date_prefix(stint.get("start_date"))
+        end_date = _parse_iso_date_prefix(stint.get("end_date"))
+        dedupe_key = (pid_str, resolved_cid, start_date or end_date or "")
+
+        cleaned_row = {
+            "player_id": int(pid_str) if pid_str.isdigit() else pid_str,
+            "player_wikidata_qid": stint.get("player_wikidata_qid"),
+            "club_id": int(resolved_cid) if resolved_cid.isdigit() else resolved_cid,
+            "club_wikidata_qid": raw_qid or None,
+            "club_name": canonical_name,
+            "start_date": start_date,
+            "end_date": end_date,
+            "appearances": apps,
+            "goals": _parse_optional_int(stint.get("goals")),
+            "source": str(stint.get("source") or "wikidata_cc0_p54"),
+        }
+        prev = deduped.get(dedupe_key)
+        if prev is None or (apps or 0) > (prev.get("appearances") or 0):
+            deduped[dedupe_key] = cleaned_row
+
+    result = list(deduped.values())
+    result.sort(
+        key=lambda s: (
+            str(s.get("player_id") or ""),
+            str(s.get("start_date") or ""),
+            str(s.get("club_id") or ""),
+        )
+    )
+    return result
 
 
 def fetch_wikidata_post_cutoff_stints(
@@ -309,6 +486,7 @@ def normalize_football_data_squads(
 ) -> dict[str, Any]:
     """Normalize a /v4/competitions/{comp}/teams payload into canonical squad records."""
     season_obj = payload.get("season") or {}
+    club_by_id = club_indices.get("by_id") or {}
     teams_out: list[dict[str, Any]] = []
     for team in payload.get("teams") or []:
         if not isinstance(team, dict):
@@ -322,6 +500,8 @@ def normalize_football_data_squads(
             status, resolved = resolve_club_candidate(name=t_name, club_indices=club_indices)
             if status == "matched" and isinstance(resolved, dict):
                 canonical_cid = str(resolved["club_id"])
+        if canonical_cid and str(canonical_cid) in club_by_id:
+            t_name = str(club_by_id[str(canonical_cid)].get("name") or t_name).strip()
 
         squad_out: list[dict[str, Any]] = []
         for member in team.get("squad") or []:
@@ -385,6 +565,7 @@ def normalize_football_data_scorers(
 ) -> dict[str, Any]:
     """Normalize a /v4/competitions/{comp}/scorers payload into canonical scorer records."""
     season_obj = payload.get("season") or {}
+    club_by_id = club_indices.get("by_id") or {}
     scorers_out: list[dict[str, Any]] = []
     for entry in payload.get("scorers") or []:
         if not isinstance(entry, dict):
@@ -417,6 +598,8 @@ def normalize_football_data_scorers(
             c_status, c_resolved = resolve_club_candidate(name=t_name, club_indices=club_indices)
             if c_status == "matched" and isinstance(c_resolved, dict):
                 cid = str(c_resolved["club_id"])
+        if cid and str(cid) in club_by_id:
+            t_name = str(club_by_id[str(cid)].get("name") or t_name).strip()
 
         scorers_out.append(
             {
@@ -499,59 +682,17 @@ def sync_all_free_deltas(
     squads_path = os.path.join(resolved_delta_dir, "squads_delta.json")
     scorers_path = os.path.join(resolved_delta_dir, "scorers_delta.json")
 
-    # 1. Wikidata CC0 stints & P18 portraits
-    if skip_wikidata:
-        stints_payload = _load_existing_json(stints_path) or {
-            "version": 1,
-            "generated_at": now_iso,
-            "as_of_date": today_iso,
-            "cutoff_date": ARCHIVE_CUTOFF_DATE,
-            "source": "wikidata_cc0_sparql",
-            "license": "CC0 1.0",
-            "count": 0,
-            "stints": [],
-        }
-        portraits_payload = _load_existing_json(portraits_path) or {
-            "version": 1,
-            "generated_at": now_iso,
-            "as_of_date": today_iso,
-            "source": "wikidata_cc0_p18_wikimedia_commons",
-            "license": "CC0 1.0 / Wikimedia Commons",
-            "count": 0,
-            "portraits": {},
-        }
-    else:
-        stints = fetch_wikidata_post_cutoff_stints(
-            player_qid_to_id,
-            club_qid_to_id,
-            cutoff_date=ARCHIVE_CUTOFF_DATE,
-            sparql_runner=sparql_runner,
-        )
-        portraits = fetch_wikidata_p18_portraits(
-            player_qid_to_id,
-            sparql_runner=sparql_runner,
-        )
-        stints_payload = {
-            "version": 1,
-            "generated_at": now_iso,
-            "as_of_date": today_iso,
-            "cutoff_date": ARCHIVE_CUTOFF_DATE,
-            "source": "wikidata_cc0_sparql",
-            "license": "CC0 1.0",
-            "count": len(stints),
-            "stints": stints,
-        }
-        portraits_payload = {
-            "version": 1,
-            "generated_at": now_iso,
-            "as_of_date": today_iso,
-            "source": "wikidata_cc0_p18_wikimedia_commons",
-            "license": "CC0 1.0 / Wikimedia Commons",
-            "count": len(portraits),
-            "portraits": portraits,
-        }
+    all_clubs_path = os.path.join(root_dir, "all_clubs.json")
+    all_clubs: list[dict[str, Any]] = []
+    if os.path.exists(all_clubs_path):
+        with open(all_clubs_path, encoding="utf-8") as f:
+            raw_clubs = json.load(f)
+        if isinstance(raw_clubs, list):
+            all_clubs = raw_clubs
+    alias_cfg = load_aliases_config(root_dir)
 
-    # 2. football-data.org Free Tier squads & top scorers
+    # 1. football-data.org Free Tier squads & top scorers (run before stint canonicalization
+    #    so active squad memberships can corroborate post-cutoff stints with 0/null apps)
     api_key = (
         football_data_api_key
         if football_data_api_key is not None
@@ -565,11 +706,8 @@ def sync_all_free_deltas(
 
     if not skip_football_data and api_key:
         fd_mode = "live_free_tier"
-        with open(os.path.join(root_dir, "all_clubs.json"), encoding="utf-8") as f:
-            all_clubs = json.load(f)
         with open(os.path.join(root_dir, "all_players.json"), encoding="utf-8") as f:
             all_players = json.load(f)
-        alias_cfg = load_aliases_config(root_dir)
         club_indices = build_club_lookup_indices(all_clubs, alias_cfg)
         player_indices = build_player_lookup_indices(all_players, alias_cfg)
 
@@ -616,6 +754,81 @@ def sync_all_free_deltas(
                     "scorers": [],
                 },
             )
+
+    # 2. Wikidata CC0 stints & P18 portraits
+    if skip_wikidata:
+        stints_payload = _load_existing_json(stints_path) or {
+            "version": 1,
+            "generated_at": now_iso,
+            "as_of_date": today_iso,
+            "cutoff_date": ARCHIVE_CUTOFF_DATE,
+            "source": "wikidata_cc0_sparql",
+            "license": "CC0 1.0",
+            "count": 0,
+            "stints": [],
+        }
+        if all_clubs:
+            cleaned_stints = canonicalize_and_filter_club_stints(
+                stints_payload.get("stints") or [],
+                all_clubs=all_clubs,
+                crosswalk=crosswalk,
+                alias_config=alias_cfg,
+                squads_by_comp=squads_by_comp,
+            )
+            stints_payload["stints"] = cleaned_stints
+            stints_payload["count"] = len(cleaned_stints)
+            stints_payload["generated_at"] = now_iso
+            stints_payload["as_of_date"] = today_iso
+        portraits_payload = _load_existing_json(portraits_path) or {
+            "version": 1,
+            "generated_at": now_iso,
+            "as_of_date": today_iso,
+            "source": "wikidata_cc0_p18_wikimedia_commons",
+            "license": "CC0 1.0 / Wikimedia Commons",
+            "count": 0,
+            "portraits": {},
+        }
+    else:
+        raw_stints = fetch_wikidata_post_cutoff_stints(
+            player_qid_to_id,
+            club_qid_to_id,
+            cutoff_date=ARCHIVE_CUTOFF_DATE,
+            sparql_runner=sparql_runner,
+        )
+        stints = (
+            canonicalize_and_filter_club_stints(
+                raw_stints,
+                all_clubs=all_clubs,
+                crosswalk=crosswalk,
+                alias_config=alias_cfg,
+                squads_by_comp=squads_by_comp,
+            )
+            if all_clubs
+            else raw_stints
+        )
+        portraits = fetch_wikidata_p18_portraits(
+            player_qid_to_id,
+            sparql_runner=sparql_runner,
+        )
+        stints_payload = {
+            "version": 1,
+            "generated_at": now_iso,
+            "as_of_date": today_iso,
+            "cutoff_date": ARCHIVE_CUTOFF_DATE,
+            "source": "wikidata_cc0_sparql",
+            "license": "CC0 1.0",
+            "count": len(stints),
+            "stints": stints,
+        }
+        portraits_payload = {
+            "version": 1,
+            "generated_at": now_iso,
+            "as_of_date": today_iso,
+            "source": "wikidata_cc0_p18_wikimedia_commons",
+            "license": "CC0 1.0 / Wikimedia Commons",
+            "count": len(portraits),
+            "portraits": portraits,
+        }
 
     squads_payload = {
         "version": 1,

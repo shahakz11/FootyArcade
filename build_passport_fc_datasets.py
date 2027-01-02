@@ -39,6 +39,7 @@ from scripts.alias_utils import (
 )
 from scripts.csv_prefix_utils import read_existing_csv_prefix_df
 from scripts.dataset_source_loader import (
+    get_post_cutoff_clubs_by_player,
     resolve_football_datasets_archive_dir,
     resolve_player_scores_archive_dir,
 )
@@ -586,6 +587,17 @@ def load_data():
             club_nat_entities[s_club][canon_nat][ekey] = canon_name
         norm = normalize_name(canon_name).lower()
         player_prominence[norm] = max(player_prominence[norm], 100_000_000.0)
+
+    # Additive post-2026-07-01 free delta club stints & active squads
+    post_cutoff_clubs = get_post_cutoff_clubs_by_player(root_dir=base_dir)
+    for pid_str, club_id_map in post_cutoff_clubs.items():
+        resolved = _resolve_entity(pid_str, None, None)
+        if not resolved:
+            continue
+        ekey, canon_name, canon_nat = resolved
+        for cname in club_id_map.values():
+            if cname in major_club_names:
+                club_nat_entities[cname][canon_nat][ekey] = canon_name
 
     # Sort each nation's players by prominence descending while preserving exact (name, entity_id) pairs
     club_nat_sorted = {}

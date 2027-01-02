@@ -26,6 +26,8 @@ from scripts.alias_utils import (
 from scripts.csv_prefix_utils import read_existing_csv_prefix_df
 from scripts.enrich_player_market_values import to_macro_pos
 from scripts.dataset_source_loader import (
+    get_post_cutoff_clubs_by_player,
+    load_delta_club_stints,
     resolve_football_datasets_archive_dir,
     resolve_player_scores_archive_dir,
 )
@@ -499,6 +501,61 @@ def get_transfer_dataset_cutoff_date(freshness_config_path=None):
     raise ValueError(f"Unsupported dataset_cutoff.default.iso_date format: {iso_date!r}")
 
 
+def merge_post_cutoff_verified_transfers(
+    df_transfers,
+    *,
+    root_dir: str | None = None,
+    player_name_by_id: dict[int, str] | None = None,
+):
+    """Additively layer verified post-cutoff transfer records that carry a positive fee.
+
+    Reads ``data/delta/club_stints_delta.json`` via ``dataset_source_loader`` and
+    strictly skips any stint lacking a verified positive numeric ``transfer_fee``
+    (never fabricating fees). Returns a DataFrame with any verified records appended.
+    """
+    resolved_root = root_dir or os.path.dirname(os.path.abspath(__file__))
+    post_cutoff_clubs = get_post_cutoff_clubs_by_player(root_dir=resolved_root)
+    verified_rows = []
+    for stint in load_delta_club_stints(root_dir=resolved_root):
+        raw_fee = stint.get("transfer_fee")
+        try:
+            fee_val = float(raw_fee) if raw_fee is not None else 0.0
+        except (TypeError, ValueError):
+            fee_val = 0.0
+        if fee_val <= 0.0:
+            continue
+        pid_raw = stint.get("player_id")
+        if pid_raw is None:
+            continue
+        pid_str = str(pid_raw).strip()
+        cid_raw = stint.get("club_id")
+        cid_str = str(cid_raw).strip() if cid_raw is not None else ""
+        canonical_to_club = (post_cutoff_clubs.get(pid_str) or {}).get(cid_str) or str(
+            stint.get("club_name") or ""
+        ).strip()
+        if not canonical_to_club:
+            continue
+        pid_int = int(pid_str) if pid_str.isdigit() else pid_raw
+        pname = (player_name_by_id or {}).get(pid_int) or str(
+            stint.get("player_name") or ""
+        ).strip()
+        if not pname:
+            continue
+        verified_rows.append(
+            {
+                "player_id": pid_int,
+                "player_name": pname,
+                "from_club_name": str(stint.get("from_club_name") or "").strip(),
+                "to_club_name": canonical_to_club,
+                "transfer_fee": fee_val,
+                "transfer_date": str(stint.get("start_date") or "").strip(),
+            }
+        )
+    if not verified_rows or pd is None:
+        return df_transfers
+    return pd.concat([df_transfers, pd.DataFrame(verified_rows)], ignore_index=True)
+
+
 def deduplicate_transfer_records(df_transfers):
     """Deduplicate exact transfer records and collapse stale duplicate obligation-to-buy rows.
 
@@ -841,6 +898,12 @@ def main():
     cutoff_str = get_transfer_dataset_cutoff_date()
     parsed_dates = pd.to_datetime(df_transfers["transfer_date"], errors="coerce")
     df_transfers = df_transfers[(parsed_dates.isna()) | (parsed_dates <= cutoff_str)].copy()
+
+    # Additively merge any post-cutoff transfers with verified positive transfer fees (never fabricating fees)
+    df_transfers = merge_post_cutoff_verified_transfers(
+        df_transfers,
+        player_name_by_id=p_name_map,
+    )
 
     # Load aliases from data/aliases_config.json if available
     alias_cfg = load_aliases_config()
