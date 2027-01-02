@@ -42,19 +42,14 @@ from scripts.name_normalization import (
 )
 from scripts.alias_utils import (
     CLUB_DISAMBIGUATION_MAP,
-    NON_CLUB_STATUS_NAMES,
-    YOUTH_OR_RESERVE_CLUB_RE,
-    build_normalized_club_alias_map,
     canonicalize_club_name,
     canonicalize_country,
     filter_and_canonicalize_players,
     get_canonical_player_resolver,
-    get_club_alias_map,
     is_womens_club_name,
     is_youth_or_reserve_club_name,
     load_aliases_config,
     normalize_entity_id,
-    normalize_search_text,
 )
 from scripts.csv_prefix_utils import read_existing_csv_prefix
 from scripts.enrich_player_market_values import to_macro_pos
@@ -81,44 +76,9 @@ from scripts.player_scores_utils import (
 )
 from scripts.transfermarkt_club_aliases import PLAYER_CHAIN_CLUB_ALIASES
 
-YOUTH_PATTERNS = YOUTH_OR_RESERVE_CLUB_RE
-
 ALIASES = PLAYER_CHAIN_CLUB_ALIASES
 
-NON_CLUBS = NON_CLUB_STATUS_NAMES
-
 DISAMBIGUATED_CLUBS = CLUB_DISAMBIGUATION_MAP
-
-_CLUB_ALIAS_CACHE: dict[str, object] = {
-    "cfg_id": None,
-    "alias_map": {},
-    "norm_alias_map": {},
-}
-
-
-def _get_config_club_alias_maps():
-    """Return (alias_map, norm_alias_map) built from data/aliases_config.json, cached by config identity."""
-    cfg = load_aliases_config()
-    cfg_id = id(cfg)
-    if _CLUB_ALIAS_CACHE["cfg_id"] != cfg_id:
-        alias_map = get_club_alias_map(cfg)
-        norm_alias_map = build_normalized_club_alias_map(alias_map)
-        _CLUB_ALIAS_CACHE["cfg_id"] = cfg_id
-        _CLUB_ALIAS_CACHE["alias_map"] = alias_map
-        _CLUB_ALIAS_CACHE["norm_alias_map"] = norm_alias_map
-    return _CLUB_ALIAS_CACHE["alias_map"], _CLUB_ALIAS_CACHE["norm_alias_map"]
-
-
-def _resolve_config_club_alias(name, alias_map, norm_alias_map):
-    """Resolve a club name through data/aliases_config.json (exact then normalized)."""
-    if not name:
-        return None
-    if name in alias_map:
-        return alias_map[name]
-    norm = normalize_search_text(name)
-    if norm and norm in norm_alias_map:
-        return norm_alias_map[norm]
-    return None
 
 
 @lru_cache(maxsize=16384)

@@ -28,7 +28,6 @@ if _SCRIPTS_DIR not in sys.path:
 
 from gas_http_client import (
     GasHttpError,
-    is_retryable_gas_payload,
     post_gas_json,
 )
 from outreach_discovery import (
@@ -84,10 +83,6 @@ INGEST_LOCK_MAX_RETRIES = 4
 INGEST_LOCK_INITIAL_BACKOFF_SECONDS = 2.0
 INGEST_LOCK_MAX_BACKOFF_SECONDS = 30.0
 INGEST_LOCK_MAX_TOTAL_BACKOFF_SECONDS = 60.0
-LOCK_CONTENTION_MESSAGE_REGEX = re.compile(
-    r"\b(?:script\s+lock|lock\s+(?:contention|timeout|unavailable|busy)|lock(?:ed)?)\b",
-    re.IGNORECASE,
-)
 MAX_REDIRECT_HOPS = 3
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024  # 2 MiB
 DEFAULT_FETCH_TIMEOUT_SECONDS = 8
@@ -306,7 +301,6 @@ CSV_FIELDNAMES = (
 EMAIL_REGEX = re.compile(
     r"(?<![a-zA-Z0-9_.+-])[a-zA-Z0-9_.+-]+@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}(?![a-zA-Z0-9-])"
 )
-IGNORED_EMAIL_ASSET_EXTENSIONS = tuple(sorted(NON_EMAIL_ASSET_EXTENSIONS))
 
 # Social media pattern matchers and non-profile route exclusions
 EXCLUDED_SOCIAL_ROUTES = frozenset(
@@ -1204,11 +1198,6 @@ def build_verified_prospect_payload(
         "source": source,
         "categoryKey": category_key,
     }
-
-
-def _is_retryable_lock_response(res_json: any) -> bool:
-    """Returns True only when a Web App JSON response indicates transient lock contention."""
-    return is_retryable_gas_payload(res_json)
 
 
 def push_verified_prospects_batch(

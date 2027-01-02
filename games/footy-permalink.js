@@ -2079,6 +2079,7 @@ html[data-contrast="high"] .fa-ab-rbtn{background:var(--fa-badge-solved-bg,#fff7
       ui?.trackEvent?.('daily_return_click', {
         game_id: modeId,
         locale: lang,
+        surface: navSurface,
         extraDetails: `surface: ${navSurface}`,
       });
     } else {
@@ -2088,6 +2089,7 @@ html[data-contrast="high"] .fa-ab-rbtn{background:var(--fa-badge-solved-bg,#fff7
         puzzle_num: puzzleNum,
         locale: lang,
         entry_source: source || 'direct',
+        surface: navSurface,
         extraDetails: `surface: ${navSurface}`,
       });
     }
@@ -2357,9 +2359,17 @@ html[data-contrast="high"] .fa-ab-rbtn{background:var(--fa-badge-solved-bg,#fff7
       const modeSel = dialog.querySelector?.('[data-ab-mode]');
       if (modeSel) {
         modeSel.addEventListener?.('change', () => {
+          const prevMode = state.modeId;
           state.modeId = modeSel.value;
           state.monthYear = null;
           state.jumpError = '';
+          if (state.modeId && state.modeId !== prevMode && typeof window !== 'undefined') {
+            window.FootyUI?.trackEvent?.('archive_browser_filter', {
+              game_id: state.modeId,
+              setting: 'mode',
+              value: state.modeId,
+            });
+          }
           renderBody();
         });
       }
@@ -2369,8 +2379,22 @@ html[data-contrast="high"] .fa-ab-rbtn{background:var(--fa-badge-solved-bg,#fff7
           ev?.preventDefault?.();
           const data = getModeData();
           const input = dialog.querySelector?.('#fa-ab-jump-input');
-          const val = parseInt(String(input?.value || '').trim(), 10);
+          const raw = String(input?.value || '').trim();
+          const val = parseInt(raw, 10);
           if (!Number.isFinite(val) || val < data.minArchiveNum || val > data.todayNum) {
+            const reason = !raw
+              ? 'empty'
+              : !Number.isFinite(val)
+                ? 'not_a_number'
+                : val < data.minArchiveNum
+                  ? 'below_min'
+                  : 'above_max';
+            if (typeof window !== 'undefined') {
+              window.FootyUI?.trackEvent?.('archive_browser_jump_error', {
+                game_id: data.modeObj.id,
+                reason,
+              });
+            }
             state.jumpError = copy.jumpError(data.minArchiveNum, data.todayNum);
             renderBody();
             dialog.querySelector?.('#fa-ab-jump-input')?.focus?.();
@@ -2495,20 +2519,53 @@ html[data-contrast="high"] .fa-ab-rbtn{background:var(--fa-badge-solved-bg,#fff7
       }
       const filterBtn = target?.closest?.('[data-ab-filter]');
       if (filterBtn) {
-        state.filter = filterBtn.getAttribute('data-ab-filter') || 'all';
+        const nextFilter = filterBtn.getAttribute('data-ab-filter') || 'all';
+        const changed = nextFilter !== state.filter;
+        state.filter = nextFilter;
+        if (changed && typeof window !== 'undefined') {
+          window.FootyUI?.trackEvent?.('archive_browser_filter', {
+            game_id: state.modeId,
+            setting: 'status',
+            value: state.filter,
+          });
+        }
         renderBody();
         return;
       }
       const viewBtn = target?.closest?.('[data-ab-view]');
       if (viewBtn) {
-        state.view = viewBtn.getAttribute('data-ab-view') || 'calendar';
+        const nextView = viewBtn.getAttribute('data-ab-view') || 'calendar';
+        const changed = nextView !== state.view;
+        state.view = nextView;
+        if (changed && typeof window !== 'undefined') {
+          window.FootyUI?.trackEvent?.('archive_browser_filter', {
+            game_id: state.modeId,
+            setting: 'view',
+            value: state.view,
+          });
+        }
         renderBody();
         return;
       }
       const monthBtn = target?.closest?.('[data-ab-month]');
       if (monthBtn && !monthBtn.disabled) {
         const delta = parseInt(monthBtn.getAttribute('data-ab-month'), 10) || 0;
-        state.monthYear = (state.monthYear ?? 0) + delta;
+        const data = getModeData();
+        const curMonthYear = state.monthYear ?? data.maxMonthIdx;
+        const nextMonthYear = Math.max(
+          data.minMonthIdx,
+          Math.min(data.maxMonthIdx, curMonthYear + delta)
+        );
+        if (nextMonthYear === curMonthYear) return;
+        state.monthYear = nextMonthYear;
+        if (typeof window !== 'undefined') {
+          const ym = `${Math.floor(nextMonthYear / 12)}-${String((nextMonthYear % 12) + 1).padStart(2, '0')}`;
+          window.FootyUI?.trackEvent?.('archive_browser_filter', {
+            game_id: state.modeId,
+            setting: 'month',
+            value: ym,
+          });
+        }
         renderBody();
         return;
       }
@@ -2674,7 +2731,7 @@ html[data-contrast="high"] .fa-ab-rbtn{background:var(--fa-badge-solved-bg,#fff7
     if (typeof window !== 'undefined') {
       window.FootyUI?.trackEvent?.('archive_browser_open', {
         game_id: state.modeId,
-        source: state.source,
+        entry_source: state.source,
         locale: lang,
       });
     }
