@@ -34,6 +34,8 @@ ALL_DAILY_GAME_IDS = (
     "teammates",
     "this_and_that",
     "transfer_destination",
+    "footy_grid",
+    "career_flight",
 )
 
 
@@ -339,6 +341,99 @@ class TestPermalinksE2E(unittest.TestCase):
                 self.assertEqual(state["backHref"], expected_back)
                 guard.assert_no_errors(f"dynamic day-archive rewrite {route}")
 
+    def test_footy_grid_and_career_flight_dynamic_archive_and_permalink_en_es_pt(self):
+        """Dynamic _d{N}.html and _p{N}.html routes for footy_grid and career_flight hydrate cleanly across EN, ES, and PT."""
+        mode_configs = (
+            ("footy_grid", "#fg-grid-board > *"),
+            ("career_flight", "#flight-legs-container > *"),
+        )
+        for game_id, board_selector in mode_configs:
+            today_num = _get_embedded_puzzle_num(f"games/{game_id}.html")
+            today_date = _get_puzzle_utc_date(game_id, today_num)
+
+            # 1. Dynamic _d{N}.html day-archive rewrites across EN, ES, and PT
+            for lang, prefix, offset in (
+                ("en", "/games", 1),
+                ("es", "/es/games", 1),
+                ("pt", "/pt/games", min(7, max(1, today_num - 1))),
+            ):
+                expected_num = today_num - offset
+                route = f"{prefix}/{game_id}_d{offset}.html"
+                expected_json_path = f"/games/puzzles/{game_id}/p{expected_num}.json"
+                with self.subTest(game=game_id, kind="day_archive", lang=lang, route=route):
+                    page, guard = self._new_page()
+                    page.clock.install(time=f"{today_date}T12:00:00Z")
+                    responses: list[tuple[str, int]] = []
+                    page.on(
+                        "response",
+                        lambda resp: responses.append((urlsplit(resp.url).path, resp.status)),
+                    )
+                    page.goto(f"http://127.0.0.1:{self.port}{route}", wait_until="domcontentloaded")
+                    page.wait_for_selector(board_selector, timeout=5000)
+                    page.wait_for_function(
+                        f"() => window.PUZZLE_NUMBER === {expected_num}",
+                        timeout=5000,
+                    )
+
+                    self.assertEqual(page.locator("#fa-permalink-recovery").count(), 0)
+                    self.assertIn((expected_json_path, 200), responses)
+
+                    state = page.evaluate(
+                        """() => ({
+                            dayOffset: window.DAY_OFFSET,
+                            isBackInTime: window.IS_BACK_IN_TIME,
+                            puzzleNum: window.PUZZLE_NUMBER,
+                            robots: document.querySelector('meta[name="robots"]')?.getAttribute('content') || '',
+                            frontHref: document.getElementById('nav-front-btn')?.getAttribute('href'),
+                            backHref: document.getElementById('nav-back-btn')?.getAttribute('href'),
+                        })"""
+                    )
+                    self.assertEqual(state["dayOffset"], offset)
+                    self.assertTrue(state["isBackInTime"])
+                    self.assertEqual(state["puzzleNum"], expected_num)
+                    self.assertEqual(state["robots"], "noindex, follow")
+                    if game_id == "footy_grid":
+                        badge_text = page.locator("#puzzle-badge").inner_text().strip()
+                        self.assertIn(f"#{expected_num}", badge_text)
+                    else:
+                        expected_front = (
+                            f"{game_id}.html" if offset == 1 else f"{game_id}_d{offset - 1}.html"
+                        )
+                        self.assertEqual(state["frontHref"], expected_front)
+                        if expected_num > 1:
+                            expected_back = (
+                                f"{game_id}_d{offset + 1}.html"
+                                if offset < 7
+                                else f"{game_id}_p{expected_num - 1}.html"
+                            )
+                            self.assertEqual(state["backHref"], expected_back)
+                    guard.assert_no_errors(f"dynamic day-archive rewrite {route}")
+
+            # 2. Archived _p{N}.html permanent routes across EN, ES, and PT
+            archive_pnum = max(1, today_num - 2)
+            expected_json_path = f"/games/puzzles/{game_id}/p{archive_pnum}.json"
+            for lang, prefix in (("en", "/games"), ("es", "/es/games"), ("pt", "/pt/games")):
+                route = f"{prefix}/{game_id}_p{archive_pnum}.html"
+                with self.subTest(game=game_id, kind="permalink", lang=lang, route=route):
+                    page, guard = self._new_page()
+                    page.clock.install(time=f"{today_date}T12:00:00Z")
+                    responses = []
+                    page.on(
+                        "response",
+                        lambda resp: responses.append((urlsplit(resp.url).path, resp.status)),
+                    )
+                    page.goto(f"http://127.0.0.1:{self.port}{route}", wait_until="domcontentloaded")
+                    page.wait_for_selector(board_selector, timeout=5000)
+                    page.wait_for_function(
+                        f"() => window.PUZZLE_NUMBER === {archive_pnum}",
+                        timeout=5000,
+                    )
+
+                    self.assertEqual(page.locator("#fa-permalink-recovery").count(), 0)
+                    self.assertIn((expected_json_path, 200), responses)
+                    self.assertTrue(page.evaluate("() => Boolean(window.IS_BACK_IN_TIME)"))
+                    guard.assert_no_errors(f"archived permalink {route}")
+
     def test_archived_permalink_en_and_es_boot_without_404(self):
         pnum = self.retained_pw_num
         expected_json_path = f"/games/puzzles/played_with/p{pnum}.json"
@@ -592,7 +687,7 @@ class TestPermalinksE2E(unittest.TestCase):
         degraded_guard.assert_no_errors("top_transfers degraded JS")
 
     def test_all_daily_pages_degraded_js_previous_day_navigation(self):
-        """All 24 EN and ES daily pages must navigate to _d1.html via static #nav-back-btn href with JS disabled."""
+        """All 28 EN and ES daily pages (14 modes) must navigate to _d1.html via static #nav-back-btn href with JS disabled."""
         page, guard = self._new_page(java_script_enabled=False)
         for prefix in ("games", "es/games"):
             for game_id in ALL_DAILY_GAME_IDS:
