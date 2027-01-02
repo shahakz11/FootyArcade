@@ -1275,7 +1275,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             context.close()
 
     def test_pass_and_play_narrow_viewport_wrap_and_spanish_view_results(self) -> None:
-        """At <=430px viewport, .fa-pnp-tile-top wraps .fa-pnp-turn-pill onto a full-width row without overflow, and ES dismissal sets 'Ver Resultados'."""
+        """At <=430px viewport, HUD stays compact (<=120px) with two-line side-by-side tiles and zero overflow, and ES dismissal sets 'Ver Resultados'."""
         context, page, guard = create_isolated_page(
             self.browser,
             viewport={"width": 390, "height": 844},
@@ -1296,27 +1296,30 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
 
             layout = page.evaluate(
                 """() => {
+                    const hudRect = document.getElementById('fa-pnp-hud')?.getBoundingClientRect();
                     const tiles = [0, 1].map((idx) => {
                         const tile = document.getElementById(`fa-pnp-tile-${idx}`);
                         const top = tile?.querySelector('.fa-pnp-tile-top');
-                        const pill = document.getElementById(`fa-pnp-turn-${idx}`);
-                        const stats = top?.querySelector('.fa-pnp-tile-stats');
+                        const bottom = tile?.querySelector('.fa-pnp-tile-bottom');
+                        const name = document.getElementById(`fa-pnp-name-${idx}`);
+                        const score = document.getElementById(`fa-pnp-score-${idx}`);
                         const tileRect = tile?.getBoundingClientRect();
                         const topRect = top?.getBoundingClientRect();
-                        const pillRect = pill?.getBoundingClientRect();
-                        const statsRect = stats?.getBoundingClientRect();
+                        const bottomRect = bottom?.getBoundingClientRect();
+                        const nameRect = name?.getBoundingClientRect();
+                        const scoreRect = score?.getBoundingClientRect();
                         return {
                             flexWrap: top ? window.getComputedStyle(top).flexWrap : '',
                             tileRight: tileRect ? tileRect.right : 0,
-                            tileTopWidth: topRect ? topRect.width : 0,
-                            pillWidth: pillRect ? pillRect.width : 0,
-                            pillBottom: pillRect ? pillRect.bottom : 0,
-                            pillRight: pillRect ? pillRect.right : 0,
-                            statsTop: statsRect ? statsRect.top : 0,
-                            statsRight: statsRect ? statsRect.right : 0,
+                            topBottom: topRect ? topRect.bottom : 0,
+                            bottomTop: bottomRect ? bottomRect.top : 0,
+                            bottomRight: bottomRect ? bottomRect.right : 0,
+                            nameRight: nameRect ? nameRect.right : 0,
+                            scoreRight: scoreRect ? scoreRect.right : 0,
                         };
                     });
                     return {
+                        hudHeight: hudRect ? hudRect.height : 0,
                         scrollWidth: document.documentElement.scrollWidth,
                         innerWidth: window.innerWidth,
                         tiles,
@@ -1328,31 +1331,36 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                 layout["innerWidth"],
                 f"Unexpected horizontal overflow at 390px viewport: {layout}",
             )
+            self.assertLessEqual(
+                layout["hudHeight"],
+                120,
+                f"HUD must stay compact (<=120px) at 390x844 viewport: {layout}",
+            )
             for idx, tile_metrics in enumerate(layout["tiles"]):
                 self.assertEqual(
                     tile_metrics["flexWrap"],
-                    "wrap",
-                    f"Tile {idx} .fa-pnp-tile-top must wrap at 390px: {tile_metrics}",
+                    "nowrap",
+                    f"Tile {idx} .fa-pnp-tile-top must stay single-line at 390px: {tile_metrics}",
                 )
                 self.assertGreaterEqual(
-                    tile_metrics["pillWidth"],
-                    tile_metrics["tileTopWidth"] - 2,
-                    f"Tile {idx} .fa-pnp-turn-pill must span full row at 390px: {tile_metrics}",
-                )
-                self.assertGreaterEqual(
-                    tile_metrics["statsTop"],
-                    tile_metrics["pillBottom"] - 1,
-                    f"Tile {idx} .fa-pnp-tile-stats must wrap below .fa-pnp-turn-pill without overlap: {tile_metrics}",
+                    tile_metrics["bottomTop"],
+                    tile_metrics["topBottom"] - 1,
+                    f"Tile {idx} .fa-pnp-tile-bottom must sit cleanly below .fa-pnp-tile-top: {tile_metrics}",
                 )
                 self.assertLessEqual(
-                    tile_metrics["pillRight"],
+                    tile_metrics["nameRight"],
                     tile_metrics["tileRight"] + 1,
-                    f"Tile {idx} turn pill overflows tile bounds: {tile_metrics}",
+                    f"Tile {idx} name overflows tile bounds: {tile_metrics}",
                 )
                 self.assertLessEqual(
-                    tile_metrics["statsRight"],
+                    tile_metrics["scoreRight"],
                     tile_metrics["tileRight"] + 1,
-                    f"Tile {idx} stats overflow tile bounds: {tile_metrics}",
+                    f"Tile {idx} score overflows tile bounds: {tile_metrics}",
+                )
+                self.assertLessEqual(
+                    tile_metrics["bottomRight"],
+                    tile_metrics["tileRight"] + 1,
+                    f"Tile {idx} bottom row overflows tile bounds: {tile_metrics}",
                 )
 
             # End match and dismiss result modal in Spanish -> #fa-pnp-end-btn becomes 'Ver Resultados'
@@ -2373,8 +2381,8 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                 }"""
             )
             self.assertGreaterEqual(metrics["stripTop"], 55)
-            self.assertLessEqual(metrics["stripBottom"], 96)
-            self.assertLessEqual(metrics["stripHeight"], 38)
+            self.assertLessEqual(metrics["stripBottom"], 104)
+            self.assertGreaterEqual(metrics["stripHeight"], 44)
             self.assertGreaterEqual(metrics["inputTop"], metrics["stripBottom"])
             self.assertGreaterEqual(metrics["acTop"], metrics["stripBottom"])
             self.assertIsNotNone(metrics["stickyOffset"])
@@ -2424,7 +2432,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                     };
                 }"""
             )
-            self.assertLessEqual(narrow["height"], 34)
+            self.assertGreaterEqual(narrow["height"], 44)
             self.assertLessEqual(narrow["scrollWidth"], 320)
 
             # Exiting to solo removes sticky strip and clears pnpStickyOffset

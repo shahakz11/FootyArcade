@@ -1131,10 +1131,11 @@
         z-index: 45;
         width: 100%;
         max-width: 100vw;
-        height: 36px;
+        min-height: 44px;
+        height: auto;
         box-sizing: border-box;
         margin: 0;
-        padding: 0 0.75rem;
+        padding: 0.35rem 0.75rem;
         border: 0;
         border-bottom: 2px solid var(--fa-pnp-p1-border-strong);
         background: var(--fa-pnp-tile-bg);
@@ -1241,8 +1242,9 @@
       }
       @media (max-width: 360px) {
         .fa-pnp-sticky-strip {
-          height: 34px;
-          padding: 0 0.5rem;
+          min-height: 44px;
+          height: auto;
+          padding: 0.3rem 0.5rem;
           gap: 0.3rem;
         }
         .fa-pnp-sticky-name {
@@ -1281,6 +1283,11 @@
         display: inline-flex;
         align-items: center;
         gap: 0.4rem;
+        min-width: 0;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
         padding: 0.35rem 0.75rem;
         border-radius: 9999px;
         background: var(--fa-pnp-pack-bg);
@@ -1290,11 +1297,18 @@
         font-weight: 700;
         color: var(--fa-pnp-pack-text);
       }
+      #fa-pnp-pack-label {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
       .fa-pnp-meta-left {
         display: inline-flex;
         align-items: center;
         gap: 0.45rem;
         flex-wrap: wrap;
+        min-width: 0;
       }
       .fa-pnp-series-pill {
         display: inline-flex;
@@ -1458,6 +1472,14 @@
         justify-content: space-between;
         gap: 0.35rem;
         min-width: 0;
+      }
+      .fa-pnp-tile-ident {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        min-width: 0;
+        flex: 1 1 auto;
+        overflow: hidden;
       }
       .fa-pnp-turn-pill {
         display: inline-flex;
@@ -2099,57 +2121,158 @@
         font-weight: 600;
         color: var(--fa-pnp-text-muted);
       }
+      @media (max-width: 639px) {
+        .fa-pnp-hud {
+          margin: 0 auto 0.6rem;
+          gap: 0.3rem;
+        }
+        .fa-pnp-meta-bar {
+          flex-wrap: nowrap;
+          gap: 0.25rem;
+        }
+        .fa-pnp-meta-left {
+          flex: 1 1 auto;
+          flex-wrap: nowrap;
+          gap: 0.3rem;
+          min-width: 0;
+          overflow: hidden;
+        }
+        .fa-pnp-pack-pill {
+          padding: 0.24rem 0.5rem;
+          font-size: 0.68rem;
+          gap: 0.3rem;
+        }
+        .fa-pnp-series-pill {
+          flex-shrink: 0;
+          white-space: nowrap;
+          padding: 0.2rem 0.45rem;
+          font-size: 0.64rem;
+        }
+        .fa-pnp-meta-actions {
+          flex-shrink: 0;
+          gap: 0.15rem;
+        }
+        .fa-pnp-link-btn {
+          min-height: 44px;
+          min-width: 44px;
+          padding: 0.25rem 0.35rem;
+          font-size: 0.7rem;
+          white-space: nowrap;
+        }
+      }
       @media (max-width: 520px) {
         .fa-pnp-board {
-          gap: 0.55rem;
-        }
-        .fa-pnp-tile {
-          padding: 0.65rem 0.7rem;
           gap: 0.45rem;
         }
-        .fa-pnp-turn-pill {
-          font-size: 0.58rem;
-          padding: 0.14rem 0.38rem;
-          letter-spacing: 0.02em;
+        .fa-pnp-tile {
+          padding: 0.42rem 0.5rem;
+          gap: 0.25rem;
+          border-radius: 0.7rem;
         }
-        .fa-pnp-tile-bottom {
-          flex-direction: column;
-          align-items: stretch;
-          gap: 0.4rem;
-        }
-        .fa-pnp-name {
-          width: 100%;
-          font-size: 0.92rem;
-          line-height: 1.2;
-        }
-        .fa-pnp-tile-bottom .fa-pnp-tile-stats {
-          width: 100%;
+        .fa-pnp-tile-top {
+          flex-wrap: nowrap;
+          align-items: center;
           justify-content: space-between;
           gap: 0.25rem;
         }
-        .fa-pnp-hearts {
-          font-size: 0.76rem;
-          gap: 0.06rem;
-        }
-      }
-      @media (max-width: 430px) {
-        .fa-pnp-tile-top {
-          flex-wrap: wrap;
-          align-items: stretch;
-          row-gap: 0.3rem;
+        .fa-pnp-tile-ident {
+          gap: 0.3rem;
         }
         .fa-pnp-turn-pill {
-          display: block;
-          flex: 1 0 100%;
-          width: 100%;
-          box-sizing: border-box;
+          width: 0.5rem;
+          height: 0.5rem;
+          padding: 0;
+          border: 0;
+          border-radius: 9999px;
+          flex-shrink: 0;
+          font-size: 0;
+          line-height: 0;
+          text-indent: -9999px;
+          overflow: hidden;
         }
-        .fa-pnp-tile-top .fa-pnp-tile-stats {
-          width: 100%;
+        .fa-pnp-tile.is-active-p1 .fa-pnp-turn-pill {
+          background: var(--fa-pnp-p1-accent);
+        }
+        .fa-pnp-tile.is-active-p2 .fa-pnp-turn-pill {
+          background: var(--fa-pnp-p2-accent);
+        }
+        .fa-pnp-tile.is-waiting .fa-pnp-turn-pill {
+          width: 0;
+          height: 0;
+          margin: 0;
+        }
+        .fa-pnp-tile.is-out .fa-pnp-turn-pill {
+          width: 0.45rem;
+          height: 0.45rem;
+          background: var(--fa-pnp-out-pill-text);
+        }
+        .fa-pnp-name {
+          font-size: 0.85rem;
+          line-height: 1.2;
+        }
+        .fa-pnp-score {
+          font-size: 0.92rem;
+          line-height: 1.2;
+        }
+        .fa-pnp-tile-bottom {
+          flex-direction: row;
+          flex-wrap: nowrap;
+          align-items: center;
           justify-content: space-between;
+          gap: 0.2rem;
         }
-        .fa-pnp-tile-top .fa-pnp-score {
-          margin-left: auto;
+        .fa-pnp-tile-bottom .fa-pnp-tile-stats {
+          min-width: 0;
+          flex-shrink: 1;
+          gap: 0.25rem;
+        }
+        .fa-pnp-hearts {
+          font-size: 0.72rem;
+          gap: 0.04rem;
+        }
+        .fa-pnp-hint-pill {
+          font-size: 0.6rem;
+          padding: 0.06rem 0.28rem;
+        }
+        .fa-pnp-tile .fa-pnp-timer-pill {
+          font-size: 0.62rem;
+          padding: 0.06rem 0.32rem;
+          line-height: 1.2;
+        }
+      }
+      @media (max-width: 360px) {
+        .fa-pnp-board {
+          gap: 0.38rem;
+        }
+        .fa-pnp-tile {
+          padding: 0.36rem 0.42rem;
+          gap: 0.22rem;
+        }
+        .fa-pnp-name {
+          font-size: 0.8rem;
+        }
+        .fa-pnp-score {
+          font-size: 0.86rem;
+        }
+        .fa-pnp-hearts {
+          font-size: 0.64rem;
+          gap: 0.02rem;
+        }
+        .fa-pnp-hint-pill {
+          font-size: 0.56rem;
+          padding: 0.04rem 0.22rem;
+        }
+        .fa-pnp-tile .fa-pnp-timer-pill {
+          font-size: 0.58rem;
+          padding: 0.04rem 0.24rem;
+        }
+        .fa-pnp-pack-pill {
+          padding: 0.2rem 0.42rem;
+          font-size: 0.64rem;
+        }
+        .fa-pnp-link-btn {
+          padding: 0.2rem 0.28rem;
+          font-size: 0.66rem;
         }
       }
       html[data-theme="dark"] .fa-pnp-timer-pill {
@@ -4032,8 +4155,7 @@
   function getStickyStripHeight(strip) {
     const measured = strip && typeof strip.offsetHeight === 'number' ? strip.offsetHeight : 0;
     if (measured > 0) return measured;
-    const vw = typeof global.innerWidth === 'number' ? global.innerWidth : 390;
-    return vw <= 360 ? 34 : 36;
+    return 44;
   }
 
   function syncStickyOffsetDataset(strip) {
@@ -4185,8 +4307,7 @@
       stickyStripResizeHandler = () => {
         const strip = document.getElementById('fa-pnp-sticky-strip');
         if (!strip) return;
-        const vw = typeof global.innerWidth === 'number' ? global.innerWidth : 390;
-        if (strip.dataset) strip.dataset.pnpStripHeight = String(vw <= 360 ? 34 : 36);
+        if (strip.dataset) strip.dataset.pnpStripHeight = String(getStickyStripHeight(strip));
         setStickyStripVisible(stickyStripVisible);
       };
       global.addEventListener('resize', stickyStripResizeHandler, { passive: true });
@@ -4293,18 +4414,18 @@
     const buildTileHtml = ({ idx, player, active }) => `
         <div class="${tileClass(idx, active, player)}" id="fa-pnp-tile-${idx}" data-pnp-active="${active ? 'true' : 'false'}">
           <div class="fa-pnp-tile-top">
-            <span class="fa-pnp-turn-pill" id="fa-pnp-turn-${idx}">${escapeHtml(getTurnPillText(player, active))}</span>
-            <div class="fa-pnp-tile-stats">
-              <span class="fa-pnp-slot" id="fa-pnp-timer-slot-${idx}">${buildTimerBadgeHtml(active)}</span>
-              <span class="fa-pnp-score" id="fa-pnp-score-${idx}">${player.score}</span>
-            </div>
+            <span class="fa-pnp-tile-ident">
+              <span class="fa-pnp-turn-pill" id="fa-pnp-turn-${idx}">${escapeHtml(getTurnPillText(player, active))}</span>
+              <span class="fa-pnp-name" id="fa-pnp-name-${idx}">${escapeHtml(player.name)}</span>
+            </span>
+            <span class="fa-pnp-score" id="fa-pnp-score-${idx}">${player.score}</span>
           </div>
           <div class="fa-pnp-tile-bottom">
-            <span class="fa-pnp-name" id="fa-pnp-name-${idx}">${escapeHtml(player.name)}</span>
             <div class="fa-pnp-tile-stats">
-              <span class="fa-pnp-slot" id="fa-pnp-hint-slot-${idx}">${buildHintPillHtml(player, idx)}</span>
               <span class="fa-pnp-slot" id="fa-pnp-hearts-slot-${idx}">${buildHeartsHtml(player.lives, player.maxLives)}</span>
+              <span class="fa-pnp-slot" id="fa-pnp-hint-slot-${idx}">${buildHintPillHtml(player, idx)}</span>
             </div>
+            <span class="fa-pnp-slot" id="fa-pnp-timer-slot-${idx}">${buildTimerBadgeHtml(active)}</span>
           </div>
         </div>`;
 

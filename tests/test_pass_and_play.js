@@ -2433,7 +2433,7 @@ async function runTests() {
       '.fa-pnp-life-opt.is-selected must use dedicated selected background and border tokens'
     );
 
-    // 8c. 44x44px touch targets on .fa-pnp-link-btn and mobile stacking media query
+    // 8c. 44x44px touch targets on .fa-pnp-link-btn, 44px sticky strip, and compact two-line mobile HUD
     assert.ok(
       /\.fa-pnp-link-btn\s*\{[^}]*min-height:\s*44px;[^}]*min-width:\s*44px;/s.test(css),
       '.fa-pnp-link-btn must enforce 44x44px minimum touch targets'
@@ -2443,16 +2443,26 @@ async function runTests() {
       '.fa-pnp-link-btn must define a clear :focus-visible state'
     );
     assert.ok(
-      /@media\s*\(max-width:\s*520px\)\s*\{[\s\S]*\.fa-pnp-tile-bottom\s*\{[^}]*flex-direction:\s*column;/s.test(
-        css
-      ),
-      'Mobile media query (<=520px) must stack .fa-pnp-tile-bottom vertically'
+      /\.fa-pnp-sticky-strip\s*\{[^}]*min-height:\s*44px;[^}]*height:\s*auto;/s.test(css),
+      '.fa-pnp-sticky-strip must enforce min-height: 44px and height: auto'
     );
     assert.ok(
-      /@media\s*\(max-width:\s*430px\)\s*\{[\s\S]*\.fa-pnp-tile-top\s*\{[^}]*flex-wrap:\s*wrap;[\s\S]*\.fa-pnp-turn-pill\s*\{[^}]*width:\s*100%;[\s\S]*\.fa-pnp-tile-top\s+\.fa-pnp-tile-stats\s*\{[^}]*justify-content:\s*space-between;/s.test(
+      /@media\s*\(max-width:\s*360px\)\s*\{[\s\S]*\.fa-pnp-sticky-strip\s*\{[^}]*min-height:\s*44px;[^}]*height:\s*auto;/s.test(
         css
       ),
-      'Narrow mobile media query (<=430px) must wrap .fa-pnp-tile-top with full-width .fa-pnp-turn-pill and space-between stats row'
+      'Narrow mobile media query (<=360px) must preserve min-height: 44px on .fa-pnp-sticky-strip'
+    );
+    assert.ok(
+      /@media\s*\(max-width:\s*639px\)\s*\{[\s\S]*\.fa-pnp-meta-bar\s*\{[^}]*flex-wrap:\s*nowrap;/s.test(
+        css
+      ),
+      'Mobile media query (<=639px) must keep .fa-pnp-meta-bar on a single row'
+    );
+    assert.ok(
+      /@media\s*\(max-width:\s*520px\)\s*\{[\s\S]*\.fa-pnp-tile-top\s*\{[^}]*flex-wrap:\s*nowrap;[\s\S]*\.fa-pnp-tile-bottom\s*\{[^}]*flex-direction:\s*row;[^}]*flex-wrap:\s*nowrap;/s.test(
+        css
+      ),
+      'Mobile media query (<=520px) must render compact two-line tiles without vertical stacking'
     );
     assert.ok(
       css.includes('grid-template-columns: repeat(2, minmax(0, 1fr))'),
@@ -8058,7 +8068,7 @@ async function runTests() {
         { isIntersecting: false, intersectionRatio: 0, boundingClientRect: { top: -80 } },
       ]);
       assert.strictEqual(strip.classList.contains('is-visible'), true);
-      assert.strictEqual(document.documentElement.dataset.pnpStickyOffset, '36');
+      assert.strictEqual(document.documentElement.dataset.pnpStickyOffset, '44');
 
       // Timer ticks down into urgent range (<= 5s) -> both badges stay synchronized
       tickSeconds(10);
@@ -8083,7 +8093,7 @@ async function runTests() {
       observerCallback([
         { isIntersecting: false, intersectionRatio: 0, boundingClientRect: { top: -40 } },
       ]);
-      assert.strictEqual(document.documentElement.dataset.pnpStickyOffset, '36');
+      assert.strictEqual(document.documentElement.dataset.pnpStickyOffset, '44');
       pnp.onMatchEnd({ reason: 'manual_end' });
       assert.strictEqual(document.getElementById('fa-pnp-sticky-strip'), null);
       assert.strictEqual(document.documentElement.dataset.pnpStickyOffset, undefined);
@@ -8144,7 +8154,7 @@ async function runTests() {
       boardTop = 20;
       (winListeners.scroll || []).forEach((fn) => fn());
       assert.strictEqual(strip.classList.contains('is-visible'), true);
-      assert.strictEqual(document.documentElement.dataset.pnpStickyOffset, '34');
+      assert.strictEqual(document.documentElement.dataset.pnpStickyOffset, '44');
 
       pnp.exitToSolo();
       assert.strictEqual(document.getElementById('fa-pnp-sticky-strip'), null);
