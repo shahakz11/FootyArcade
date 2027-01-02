@@ -3,7 +3,11 @@
 export const MP_TOKEN = '07822ab42facd43a603781563a60cd68';
 export const MP_API_HOST = 'https://api-eu.mixpanel.com';
 export const MP_CDN_URL = 'https://cdn.mxpnl.com/libs/mixpanel-2-latest.min.js';
+export const MP_RECORD_SESSIONS_PERCENT = 10;
 const MP_QUEUE_MAX = 100;
+const MP_IDLE_TIMEOUT_MS = 3000;
+const MP_INTERACTION_EVENTS = ['pointerdown', 'keydown', 'touchstart', 'scroll'];
+const MP_GAME_ROUTE_RE = /^(?:\/[a-z]{2})?\/games\/[^/]+\.html$/i;
 const MP_STUB_METHODS = [
   'track',
   'identify',
@@ -23,21 +27,12 @@ const MP_STUB_METHODS = [
 
 let _mpInitialized = false;
 let _mpScriptInjected = false;
+let _mpScriptScheduled = false;
 let _mpOptedOut = false;
 let _mpFailed = false;
-
-export function buildMixpanelConfig() {
-  return {
-    api_host: MP_API_HOST,
-    persistence: 'localStorage',
-    track_pageview: false,
-    record_sessions_percent: 100,
-    record_heatmap_data: true,
-    record_mask_text_selector: '[data-mp-mask], .mp-mask, #contact-form, #report-bug-form',
-    record_block_selector: '[data-mp-block], .mp-block',
-    record_collect_fonts: false,
-  };
-}
+let _mpIdleId = null;
+let _mpTimeoutId = null;
+let _mpFlushHandler = null;
 
 function _mpWin() {
   return typeof window < 'u' ? window : null;
@@ -49,6 +44,24 @@ function _mpDoc() {
 
 function _mpIsOffline() {
   return typeof navigator < 'u' && navigator?.onLine === false;
+}
+
+function _mpIsGameRoute(pathname) {
+  const path = typeof pathname === 'string' ? pathname : _mpWin()?.location?.pathname || '';
+  return MP_GAME_ROUTE_RE.test(path);
+}
+
+export function buildMixpanelConfig(pathname) {
+  return {
+    api_host: MP_API_HOST,
+    persistence: 'localStorage',
+    track_pageview: false,
+    record_sessions_percent: MP_RECORD_SESSIONS_PERCENT,
+    record_heatmap_data: _mpIsGameRoute(pathname),
+    record_mask_text_selector: '[data-mp-mask], .mp-mask, #contact-form, #report-bug-form',
+    record_block_selector: '[data-mp-block], .mp-block',
+    record_collect_fonts: false,
+  };
 }
 
 function _mpEnsureStub(win) {
@@ -72,8 +85,30 @@ function _mpEnsureStub(win) {
   return stub;
 }
 
+function _mpCancelScheduledInjection() {
+  const win = _mpWin();
+  if (_mpIdleId !== null) {
+    if (typeof win?.cancelIdleCallback === 'function') win.cancelIdleCallback(_mpIdleId);
+    _mpIdleId = null;
+  }
+  if (_mpTimeoutId !== null) {
+    if (typeof win?.clearTimeout === 'function') win.clearTimeout(_mpTimeoutId);
+    else if (typeof clearTimeout === 'function') clearTimeout(_mpTimeoutId);
+    _mpTimeoutId = null;
+  }
+  if (_mpFlushHandler && win?.removeEventListener) {
+    for (const ev of MP_INTERACTION_EVENTS) {
+      win.removeEventListener(ev, _mpFlushHandler, { passive: true });
+    }
+  }
+  _mpFlushHandler = null;
+  _mpScriptScheduled = false;
+}
+
 function _mpInjectScript(doc) {
-  if (_mpScriptInjected || _mpFailed || _mpIsOffline() || !doc?.createElement) return;
+  _mpCancelScheduledInjection();
+  if (_mpScriptInjected || _mpFailed || _mpOptedOut || _mpIsOffline() || !doc?.createElement)
+    return;
   try {
     const existing = doc.querySelector?.(`script[src="${MP_CDN_URL}"]`);
     if (existing) {
@@ -93,6 +128,34 @@ function _mpInjectScript(doc) {
   }
 }
 
+function _mpScheduleScriptInjection() {
+  if (_mpScriptInjected || _mpScriptScheduled || _mpFailed || _mpOptedOut || _mpIsOffline()) return;
+  const win = _mpWin();
+  const doc = _mpDoc();
+  if (!win || !doc?.createElement) return;
+  _mpScriptScheduled = true;
+  const flush = () => {
+    _mpInjectScript(_mpDoc());
+  };
+  _mpFlushHandler = flush;
+  if (win.addEventListener) {
+    for (const ev of MP_INTERACTION_EVENTS) {
+      win.addEventListener(ev, flush, { passive: true, once: true });
+    }
+  }
+  if (typeof win.requestIdleCallback === 'function') {
+    _mpIdleId = win.requestIdleCallback(flush, { timeout: MP_IDLE_TIMEOUT_MS });
+  } else if (typeof win.setTimeout === 'function') {
+    _mpTimeoutId = win.setTimeout(flush, MP_IDLE_TIMEOUT_MS);
+  } else if (typeof setTimeout === 'function') {
+    _mpTimeoutId = setTimeout(flush, MP_IDLE_TIMEOUT_MS);
+  }
+}
+
+export function flushMixpanelScript() {
+  if (_mpInitialized) _mpInjectScript(_mpDoc());
+}
+
 function _mpEnsureInitialized() {
   const win = _mpWin();
   if (!win || _mpFailed) return null;
@@ -107,7 +170,7 @@ function _mpEnsureInitialized() {
       return null;
     }
   }
-  _mpInjectScript(_mpDoc());
+  _mpScheduleScriptInjection();
   return mp;
 }
 
@@ -116,23 +179,24 @@ export function syncMixpanelConsentImpl(status) {
   if (!win) return;
   if (status === 'granted') {
     const wasInit = _mpInitialized;
+    const wasOptedOut = _mpOptedOut;
+    _mpOptedOut = false;
     const mp = _mpEnsureInitialized();
     if (!mp) return;
-    if (wasInit && _mpOptedOut) {
-      _mpOptedOut = false;
+    if (wasInit && wasOptedOut) {
       try {
         if (Array.isArray(mp) && Array.isArray(mp._i) && mp._i[0]?.[1]) {
           mp._i[0][1].opt_out_tracking_by_default = false;
-          mp._i[0][1].record_sessions_percent = 100;
+          mp._i[0][1].record_sessions_percent = MP_RECORD_SESSIONS_PERCENT;
         }
         mp.opt_in_tracking?.();
-        mp.start_session_recording?.();
       } catch (_) {}
     }
     return;
   }
 
-  // Consent revoked / denied: never initialize if not already initialized
+  // Consent revoked / denied: cancel any pending injection and never initialize if not already initialized
+  _mpCancelScheduledInjection();
   if (!_mpInitialized && !win.mixpanel) return;
   _mpOptedOut = true;
   const mp = win.mixpanel;
@@ -169,6 +233,7 @@ export function trackMixpanelEventImpl(eventName, props) {
 }
 
 export function mixpanelBridge(a, b) {
+  if (a === '_flush') return flushMixpanelScript();
   return b === undefined ? syncMixpanelConsentImpl(a) : trackMixpanelEventImpl(a, b);
 }
 export const mp = mixpanelBridge;
