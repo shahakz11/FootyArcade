@@ -360,8 +360,8 @@ def format_circuit_breaker_summary(
     if isinstance(by_tab, dict) and by_tab:
         lines.extend(
             [
-                "| Tab | State | Reason | Bounce Rate | Bounced / Dispatched | Canary Today | READY |",
-                "| --- | --- | --- | --- | --- | --- | --- |",
+                "| Tab | State | Reason | Bounce Rate | Bounced / Dispatched | Canary Today | READY | Last Sent |",
+                "| --- | --- | --- | --- | --- | --- | --- | --- |",
             ]
         )
         for tab_name in ("Outreach - English", "Outreach - Spanish", "Outreach - Portuguese"):
@@ -375,9 +375,10 @@ def format_circuit_breaker_summary(
             tb_dispatched = int(tb.get("totalDispatched", 0) or 0)
             tb_canary = int(tb.get("canarySentToday", 0) or 0)
             tb_ready = int(tb.get("readyCount", 0) or 0)
+            tb_last_sent = str(tb.get("lastSentTimestamp") or "none")
             lines.append(
                 f"| `{tab_name}` | `{tb_state}` | `{tb_reason}` | `{tb_rate}%` | "
-                f"`{tb_bounced}/{tb_dispatched}` | `{tb_canary}` | `{tb_ready}` |"
+                f"`{tb_bounced}/{tb_dispatched}` | `{tb_canary}` | `{tb_ready}` | `{tb_last_sent}` |"
             )
         lines.append("")
 
@@ -400,6 +401,66 @@ def format_circuit_breaker_summary(
             ]
         )
 
+    return "\n".join(lines)
+
+
+def format_send_readiness_diagnostics(
+    diagnostics: dict[str, Any] | None,
+    *,
+    heading: str = "#### Send Readiness Diagnostics",
+) -> str:
+    """Formats read-only send-readiness diagnostics as Markdown with warning banners."""
+    lines = [heading, ""]
+    if not isinstance(diagnostics, dict):
+        lines.append("- **Status:** Unavailable (not returned by Outreach Web App).")
+        lines.append("")
+        return "\n".join(lines)
+
+    auto_send_enabled = bool(diagnostics.get("autoSendEnabled"))
+    followup_enabled = bool(diagnostics.get("followupEnabled"))
+    pipeline_installed = bool(diagnostics.get("dailyPipelineTriggerInstalled"))
+    monitor_installed = bool(diagnostics.get("dailyMonitorTriggerInstalled"))
+    raw_quota = diagnostics.get("remainingDailyQuota")
+    quota_display = f"`{raw_quota}`" if raw_quota is not None else "`unavailable`"
+    raw_handlers = diagnostics.get("triggerHandlers")
+    handlers = [str(h) for h in raw_handlers if h] if isinstance(raw_handlers, list) else []
+    handlers_display = ", ".join(f"`{h}`" for h in handlers) if handlers else "`none`"
+
+    blockers: list[str] = []
+    if not auto_send_enabled:
+        blockers.append("`OUTREACH_AUTO_SEND_ENABLED` is `false` (auto-send kill-switch disabled)")
+    if not pipeline_installed:
+        blockers.append("`runDailyOutreachPipeline` daily trigger is missing")
+
+    if blockers:
+        lines.append(
+            f"> ⚠️ **WARNING: Automated cold outreach will NOT send** — {'; '.join(blockers)}."
+        )
+    elif not monitor_installed:
+        lines.append(
+            "> ⚠️ **Note:** `runDailyOutreachMonitor` daily trigger is missing "
+            "(reply/bounce monitoring paused), while auto-send and daily pipeline trigger are ready."
+        )
+    else:
+        lines.append(
+            "✅ **Ready** — `OUTREACH_AUTO_SEND_ENABLED` is `true` and daily pipeline/monitor "
+            "triggers are installed."
+        )
+
+    lines.extend(
+        [
+            "",
+            "| Check | Value |",
+            "| --- | --- |",
+            f"| `OUTREACH_AUTO_SEND_ENABLED` (`autoSendEnabled`) | `{auto_send_enabled}` |",
+            f"| `OUTREACH_FOLLOWUP_ENABLED` (`followupEnabled`) | `{followup_enabled}` |",
+            f"| `runDailyOutreachPipeline` trigger (`dailyPipelineTriggerInstalled`) | `{pipeline_installed}` |",
+            f"| `runDailyOutreachMonitor` trigger (`dailyMonitorTriggerInstalled`) | `{monitor_installed}` |",
+            f"| `remainingDailyQuota` | {quota_display} |",
+            f"| `triggerHandlers` | {handlers_display} |",
+            "",
+        ]
+    )
     return "\n".join(lines)
 
 
@@ -428,6 +489,9 @@ def format_reconciliation_summary(
         steps.get("fallbackQueueRefresh")
         if isinstance(steps.get("fallbackQueueRefresh"), dict)
         else {}
+    )
+    status_refresh = (
+        steps.get("statusTabRefresh") if isinstance(steps.get("statusTabRefresh"), dict) else {}
     )
 
     mode_label = "Dry-Run Preview (0 writes)" if dry_run else "Applied"
@@ -483,8 +547,22 @@ def format_reconciliation_summary(
             f"bounced=`{int(fallback.get('bouncedCount', 0))}`, "
             f"needsFallback=`{int(fallback.get('needsFallbackCount', 0))}` |"
         ),
+        (
+            "| 7. Outreach Status Refresh (`Outreach Status`) | "
+            f"written=`{bool(status_refresh.get('written'))}`, "
+            f"rowCount=`{int(status_refresh.get('rowCount', 0))}` |"
+        ),
         "",
     ]
+
+    diagnostics = response.get("diagnostics")
+    if isinstance(diagnostics, dict):
+        lines.append(
+            format_send_readiness_diagnostics(
+                diagnostics,
+                heading="#### Send Readiness Diagnostics",
+            )
+        )
 
     breaker = (
         post_reset_circuit_breaker
