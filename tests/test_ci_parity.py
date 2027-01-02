@@ -5220,9 +5220,13 @@ updates:
             prep_block,
         )
         self.assertNotIn("git add", prep_block)
-        self.assertIn("OVERRIDE_SYNC_MANIFEST_START", prep_block)
-        self.assertIn("REVIEW_SYNC_MANIFEST_START", prep_block)
+        self.assertIn("scripts/sync_override_manifests.py prepare-pr-body", prep_block)
         self.assertIn("/tmp/override_pr_body.md", prep_block)
+        sync_script_text = (REPO_ROOT / "scripts" / "sync_override_manifests.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("OVERRIDE_SYNC_MANIFEST_START", sync_script_text)
+        self.assertIn("REVIEW_SYNC_MANIFEST_START", sync_script_text)
 
         # Commit and PR step must delegate to ./.github/actions/sync-automation-pr with expected inputs
         self.assertIn("if: steps.changes.outputs.has_changes == 'true'", step_block)
@@ -5473,6 +5477,7 @@ updates:
 
         expected_if = "if: steps.changes.outputs.has_changes == 'true' && github.event.inputs.dry_run != 'true'"
         self.assertIn(expected_if, prep_block)
+        self.assertIn("scripts/format_broll_workflow_outputs.py pr-body", prep_block)
         self.assertIn("/tmp/footballer_broll_pr_body.md", prep_block)
         self.assertIn("/tmp/footballer_broll_summary.json", prep_block)
 
@@ -7993,6 +7998,101 @@ class TestB(unittest.TestCase):
                 agents_text,
                 f"AGENTS.md must document {expected!r} for ops cron worker validation",
             )
+
+    @staticmethod
+    def _find_python_heredoc_violations(
+        yaml_text: str,
+        *,
+        source_label: str,
+        max_lines: int = 25,
+    ) -> list[str]:
+        violations: list[str] = []
+        lines = yaml_text.splitlines()
+        start_pattern = re.compile(
+            r"\bpython(?:3(?:\.\d+)?)?\b[^\n]*<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1"
+        )
+        idx = 0
+        while idx < len(lines):
+            match = start_pattern.search(lines[idx])
+            if not match:
+                idx += 1
+                continue
+            delimiter = match.group(2)
+            start_line = idx + 1
+            body_lines: list[str] = []
+            idx += 1
+            closed = False
+            while idx < len(lines):
+                if lines[idx].strip() == delimiter:
+                    closed = True
+                    idx += 1
+                    break
+                body_lines.append(lines[idx])
+                idx += 1
+            if not closed:
+                violations.append(
+                    f"{source_label}:{start_line}: unterminated Python heredoc <<{delimiter}"
+                )
+                continue
+            if len(body_lines) > max_lines:
+                violations.append(
+                    f"{source_label}:{start_line}: inline Python heredoc has {len(body_lines)} "
+                    f"lines (max {max_lines}); extract into scripts/"
+                )
+            dedented = textwrap.dedent("\n".join(body_lines))
+            try:
+                ast.parse(dedented, filename=f"{source_label}:{start_line}")
+            except SyntaxError as exc:
+                violations.append(
+                    f"{source_label}:{start_line}: inline Python heredoc has invalid syntax: {exc}"
+                )
+        return violations
+
+    def test_workflow_and_action_python_heredocs_are_bounded_and_valid_ast(self):
+        yaml_files: list[Path] = []
+        for base_dir in (WORKFLOWS_DIR, REPO_ROOT / ".github" / "actions"):
+            if base_dir.is_dir():
+                yaml_files.extend(sorted(base_dir.rglob("*.yml")))
+                yaml_files.extend(sorted(base_dir.rglob("*.yaml")))
+        self.assertTrue(yaml_files, "Expected GitHub workflow/action YAML files to scan")
+
+        all_violations: list[str] = []
+        for yaml_path in yaml_files:
+            rel_label = str(yaml_path.relative_to(REPO_ROOT))
+            all_violations.extend(
+                self._find_python_heredoc_violations(
+                    yaml_path.read_text(encoding="utf-8"),
+                    source_label=rel_label,
+                    max_lines=25,
+                )
+            )
+        self.assertEqual(
+            all_violations,
+            [],
+            "Inline Python heredoc violations detected:\n" + "\n".join(all_violations),
+        )
+
+        # Verify guard catches oversized heredocs and syntax errors
+        oversized_yaml = (
+            "      - run: |\n"
+            "          python3 - <<'PY'\n"
+            + "".join(f"          x_{i} = {i}\n" for i in range(26))
+            + "          PY\n"
+        )
+        oversized_violations = self._find_python_heredoc_violations(
+            oversized_yaml, source_label="synthetic_oversized.yml", max_lines=25
+        )
+        self.assertEqual(len(oversized_violations), 1)
+        self.assertIn("26 lines (max 25)", oversized_violations[0])
+
+        invalid_ast_yaml = (
+            "      - run: |\n          python3 - <<'PY'\n          def broken(:\n          PY\n"
+        )
+        invalid_ast_violations = self._find_python_heredoc_violations(
+            invalid_ast_yaml, source_label="synthetic_syntax.yml", max_lines=25
+        )
+        self.assertEqual(len(invalid_ast_violations), 1)
+        self.assertIn("invalid syntax", invalid_ast_violations[0])
 
 
 if __name__ == "__main__":
