@@ -338,8 +338,12 @@ class TestCustomStudioAccessibility(unittest.TestCase):
                     toast = page.locator("#cps-undo-toast")
                     self.assertEqual(toast.count(), 1)
                     self.assertTrue(toast.is_visible())
-                    self.assertEqual(toast.get_attribute("role"), "status")
-                    self.assertEqual(toast.get_attribute("aria-live"), "polite")
+                    self.assertIsNone(toast.get_attribute("role"))
+                    self.assertIsNone(toast.get_attribute("aria-live"))
+                    live_polite = page.locator("#fa-live-polite")
+                    self.assertEqual(live_polite.get_attribute("role"), "status")
+                    self.assertEqual(live_polite.get_attribute("aria-live"), "polite")
+                    self.assertIn(copy["cleared"], live_polite.inner_text())
                     outside_root = page.evaluate(
                         """() => {
                             const root = document.getElementById('cps-studio-root');
@@ -435,6 +439,120 @@ class TestCustomStudioAccessibility(unittest.TestCase):
                     page.wait_for_timeout(80)
                     self.assertEqual(page.locator("#cps-undo-toast").count(), 0)
                     self._assert_active_id(page, "cps-reset-btn", f"{route} dismiss undo toast")
+
+                    guard.assert_no_errors(route)
+                finally:
+                    ctx.close()
+
+    def test_undo_toast_persists_past_8s_escape_supersede_and_programmatic_focus_restore(self):
+        expected_copy = {
+            "play/create/": {
+                "cleared": "Board cleared.",
+                "example": "Example loaded.",
+            },
+            "es/jugar/crear/": {
+                "cleared": "Tablero limpiado.",
+                "example": "Ejemplo cargado.",
+            },
+        }
+        from tests._playwright_e2e_helpers import (
+            install_external_route_blocker,
+            open_guarded_page,
+        )
+
+        for route in STUDIO_ROUTES:
+            copy = expected_copy[route]
+            with self.subTest(route=route):
+                ctx = self.browser.new_context(
+                    viewport={"width": 1280, "height": 800},
+                    service_workers="block",
+                )
+                install_external_route_blocker(ctx)
+                page, guard = open_guarded_page(ctx)
+                try:
+                    page.clock.install()
+                    page.goto(f"{self.base_url}/{route}", wait_until="domcontentloaded")
+                    page.evaluate(
+                        """() => {
+                            localStorage.clear();
+                            localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({
+                                essential: true, analytics: false, timestamp: Date.now()
+                            }));
+                        }"""
+                    )
+                    page.reload(wait_until="networkidle")
+                    page.wait_for_selector("#cps-studio-tabpanel", state="visible", timeout=10000)
+
+                    # 1. Populate board then Reset -> toast persists past 8000ms (WCAG 2.2.1)
+                    page.locator("#cps-example-btn").click()
+                    page.clock.run_for(80)
+                    page.locator("#cps-reset-btn").click()
+                    page.clock.run_for(80)
+
+                    self.assertEqual(page.locator("#cps-undo-toast").count(), 1)
+                    self.assertIn(copy["cleared"], page.locator("#fa-live-polite").inner_text())
+
+                    page.locator("#cps-undo-btn").focus()
+                    page.clock.run_for(9500)
+                    self.assertEqual(
+                        page.locator("#cps-undo-toast").count(),
+                        1,
+                        f"{route}: undo toast must remain visible past 8000ms",
+                    )
+                    self.assertTrue(page.locator("#cps-undo-toast").is_visible())
+                    self._assert_active_id(page, "cps-undo-btn", f"{route} focus kept past 8000ms")
+
+                    # 2. Escape while focused inside toast dismisses and restores focus to #cps-reset-btn
+                    page.keyboard.press("Escape")
+                    page.clock.run_for(80)
+                    self.assertEqual(page.locator("#cps-undo-toast").count(), 0)
+                    self._assert_active_id(page, "cps-reset-btn", f"{route} Escape from undo btn")
+
+                    # 3. Load Example over custom draft -> FootyAnnouncer + Escape restores #cps-example-btn
+                    page.locator("#cps-cc-club").fill("Custom Club Draft")
+                    page.locator("#cps-example-btn").click()
+                    page.clock.run_for(80)
+                    self.assertEqual(page.locator("#cps-undo-toast").count(), 1)
+                    self.assertIn(copy["example"], page.locator("#fa-live-polite").inner_text())
+
+                    page.locator("#cps-undo-dismiss-btn").focus()
+                    page.keyboard.press("Escape")
+                    page.clock.run_for(80)
+                    self.assertEqual(page.locator("#cps-undo-toast").count(), 0)
+                    self._assert_active_id(
+                        page, "cps-example-btn", f"{route} Escape from dismiss btn"
+                    )
+
+                    # 4. New board edit supersedes stale snapshot without stealing focus from input
+                    page.locator("#cps-reset-btn").click()
+                    page.clock.run_for(80)
+                    self.assertEqual(page.locator("#cps-undo-toast").count(), 1)
+                    club_input = page.locator("#cps-cc-club")
+                    club_input.click()
+                    club_input.fill("Arsenal")
+                    page.clock.run_for(80)
+                    self.assertEqual(page.locator("#cps-undo-toast").count(), 0)
+                    self._assert_active_id(
+                        page, "cps-cc-club", f"{route} board edit supersedes without stealing focus"
+                    )
+
+                    # 5. Programmatic dismissal while focus is inside toast restores focus (not BODY)
+                    page.locator("#cps-reset-btn").click()
+                    page.clock.run_for(80)
+                    self.assertEqual(page.locator("#cps-undo-toast").count(), 1)
+                    page.locator("#cps-undo-btn").focus()
+                    page.evaluate(
+                        """() => {
+                            const note = document.getElementById('cps-note');
+                            note.value = 'Superseded programmatically';
+                            note.dispatchEvent(new Event('input', { bubbles: true }));
+                        }"""
+                    )
+                    page.clock.run_for(80)
+                    self.assertEqual(page.locator("#cps-undo-toast").count(), 0)
+                    self._assert_active_id(
+                        page, "cps-reset-btn", f"{route} programmatic dismissal restores focus"
+                    )
 
                     guard.assert_no_errors(route)
                 finally:
