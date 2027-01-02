@@ -90,6 +90,15 @@
             background: rgba(255,255,255,0.06);
             z-index: 0;
         }
+
+        /* Reserve mobile 44px touch-target height pre-paint so deferred gameplay CSS never shifts #fa-guess-panel */
+        @media (max-width: 640px), (pointer: coarse) {
+            #hint-pos-btn {
+                min-width: 44px;
+                min-height: 44px;
+                justify-content: center;
+            }
+        }
     </style>
 
     <!-- GEO:JSONLD_START -->
