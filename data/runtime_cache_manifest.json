@@ -1,5 +1,5 @@
 {
-  "assetVersion": "229",
+  "assetVersion": "230",
   "chunks": [
     "challenge-OTNZTPNG.js",
     "chunk-34UAUCON.js",
@@ -53,9 +53,9 @@
   "bundles": {
     "games/footy-ui.min.js": "4f02e748d903aaab",
     "games/footy-shell.min.js": "dc6eb369bf312ec1",
-    "games/footy-ui.min.css": "49e4bca984b8075b",
+    "games/footy-ui.min.css": "e9804bb26d355712",
     "games/footy-lobby-critical.min.css": "21ea28bfd31202fe",
-    "games/footy-ui-deferred.min.css": "702b57b46c3e8579",
+    "games/footy-ui-deferred.min.css": "eb065b25d4ca4429",
     "games/footy-lobby-deferred.min.css": "06e4cc26396e8a05",
     "games/footy-gameplay-deferred.min.css": "7e0567b149608f91",
     "games/footy-i18n.en.min.js": "4fb8d8198562c3dc",
@@ -90,5 +90,5 @@
     "games/engines/top_transfers.min.js": "4686d5e21c11f5aa",
     "games/engines/transfer_destination.min.js": "5e6122571661e504"
   },
-  "runtimeFingerprint": "d986c9febfed8d12"
+  "runtimeFingerprint": "e2368cb3ae22a3de"
 }

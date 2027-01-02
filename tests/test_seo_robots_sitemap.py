@@ -1480,7 +1480,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                     footer_match, f"{rel_path} missing static footer sibling links block"
                 )
                 footer_html = footer_match.group(1)
-                self.assertIn('class="fa-footer-links mt-2"', footer_html)
+                self.assertIn('class="fa-footer-links fa-footer-nav mt-4"', footer_html)
+                self.assertIn("<nav ", footer_html)
+                self.assertIn('<ul class="fa-footer-list">', footer_html)
 
                 # Must not self-link inside sibling blocks
                 self.assertNotIn(
@@ -1717,27 +1719,25 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             self.assertIn("x-default", hreflangs, f"Missing hreflang='x-default' in {local_file}")
 
     def test_compiled_game_pages_have_static_hub_guide_and_contact_links(self):
-        """Verify all compiled EN and ES game pages have static contact, 7 league hub, and 2 guide links outside <script>."""
+        """Verify all compiled EN and ES game pages have static contact, top-level directory hub, and core guide links outside <script>."""
         en_hub_and_guide_links = [
-            ("/leagues/premier-league/", "Premier League Trivia"),
-            ("/leagues/la-liga/", "La Liga Trivia"),
-            ("/leagues/champions-league/", "Champions League Trivia"),
-            ("/leagues/serie-a/", "Serie A Trivia"),
-            ("/leagues/bundesliga/", "Bundesliga Trivia"),
-            ("/leagues/ligue-1/", "Ligue 1 Trivia"),
-            ("/leagues/world-cup/", "World Cup Trivia"),
+            ("/leagues/", "All Leagues"),
+            ("/clubs/", "All 40 Clubs"),
+            ("/nations/", "All 16 Nations"),
+            ("/awards/", "Awards & Honours"),
+            ("/trivia/", "Football Trivia Bank"),
+            ("/answers/", "Yesterday's Answers"),
             ("/guides/", "All Guides"),
             ("/guides/football-wordle-games/", "Football Wordle Guide"),
             ("/guides/how-to-play/", "How to Play"),
         ]
         es_hub_and_guide_links = [
-            ("/es/ligas/premier-league/", "Premier League"),
-            ("/es/ligas/la-liga/", "LaLiga / La Liga"),
-            ("/es/ligas/champions-league/", "Champions League"),
-            ("/es/ligas/serie-a/", "Serie A"),
-            ("/es/ligas/bundesliga/", "Bundesliga"),
-            ("/es/ligas/ligue-1/", "Ligue 1"),
-            ("/es/ligas/mundial/", "Mundial"),
+            ("/es/ligas/", "Todas las Ligas"),
+            ("/es/clubes/", "Los 40 Clubes"),
+            ("/es/selecciones/", "Las 16 Selecciones"),
+            ("/es/premios/", "Premios y Honores"),
+            ("/es/trivia/", "Preguntas de Trivia"),
+            ("/es/respuestas/", "Respuestas de Ayer"),
             ("/es/guias/", "Todas las Guías"),
             ("/es/guias/juegos-wordle-futbol/", "Juegos Wordle de Fútbol"),
             ("/es/guias/como-jugar/", "Cómo Jugar"),
@@ -1791,27 +1791,25 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                     )
 
     def test_all_eight_trust_pages_have_static_localized_game_hub_and_guide_links(self):
-        """Verify all 8 EN and ES trust pages statically link all live games, 7 league hubs, and 2 guides."""
+        """Verify all 8 EN and ES trust pages statically link all live games, top-level directory hubs, and core guides."""
         en_hub_and_guide_links = [
-            ("/leagues/premier-league/", "Premier League Trivia"),
-            ("/leagues/la-liga/", "La Liga Trivia"),
-            ("/leagues/champions-league/", "Champions League Trivia"),
-            ("/leagues/serie-a/", "Serie A Trivia"),
-            ("/leagues/bundesliga/", "Bundesliga Trivia"),
-            ("/leagues/ligue-1/", "Ligue 1 Trivia"),
-            ("/leagues/world-cup/", "World Cup Trivia"),
+            ("/leagues/", "All Leagues"),
+            ("/clubs/", "All 40 Clubs"),
+            ("/nations/", "All 16 Nations"),
+            ("/awards/", "Awards & Honours"),
+            ("/trivia/", "Football Trivia Bank"),
+            ("/answers/", "Yesterday's Answers"),
             ("/guides/", "All Guides"),
             ("/guides/football-wordle-games/", "Football Wordle Guide"),
             ("/guides/how-to-play/", "How to Play"),
         ]
         es_hub_and_guide_links = [
-            ("/es/ligas/premier-league/", "Premier League"),
-            ("/es/ligas/la-liga/", "LaLiga / La Liga"),
-            ("/es/ligas/champions-league/", "Champions League"),
-            ("/es/ligas/serie-a/", "Serie A"),
-            ("/es/ligas/bundesliga/", "Bundesliga"),
-            ("/es/ligas/ligue-1/", "Ligue 1"),
-            ("/es/ligas/mundial/", "Mundial"),
+            ("/es/ligas/", "Todas las Ligas"),
+            ("/es/clubes/", "Los 40 Clubes"),
+            ("/es/selecciones/", "Las 16 Selecciones"),
+            ("/es/premios/", "Premios y Honores"),
+            ("/es/trivia/", "Preguntas de Trivia"),
+            ("/es/respuestas/", "Respuestas de Ayer"),
             ("/es/guias/", "Todas las Guías"),
             ("/es/guias/juegos-wordle-futbol/", "Juegos Wordle de Fútbol"),
             ("/es/guias/como-jugar/", "Cómo Jugar"),
@@ -2485,7 +2483,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             with open(os.path.join(templates_dir, fname), encoding="utf-8") as f:
                 content = fetch_daily.expand_template_partials(f.read(), {"id": game_id})
             footer_m = re.search(
-                r'<div\s+class="fa-footer-links"[^>]*>(.*?)</div>',
+                r'<(?:div|nav)\s+class="fa-footer-links[^"]*"[^>]*>(.*?)</(?:div|nav)>',
                 content,
                 flags=re.I | re.S,
             )

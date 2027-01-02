@@ -3751,12 +3751,32 @@ def _render_transfers_table(rows, is_es, *, route_header, route_formatter):
 
 
 def _render_table_section(hubs_mod, heading_id, heading_text, pill_text, pill_class, table_html):
+    if "<caption" not in table_html:
+        caption_text = f"{heading_text} — {pill_text}" if pill_text else heading_text
+        caption_html = (
+            f'\n                    <caption class="caption-top text-left font-mono text-xs text-on-surface-variant pb-3">'
+            f"{_esc(caption_text)}</caption>"
+        )
+        table_html = table_html.replace(">", f">{caption_html}", 1)
+    if any(
+        tok in table_html for tok in (">Jogador<", ">Valor (€)<", ">Jogos<", ">Clubes em Destaque<")
+    ):
+        tbl_lang = "pt"
+    elif any(
+        tok in table_html
+        for tok in (">Futbolista<", ">Importe (€)<", ">Partidos<", ">Clubes Destacados<")
+    ):
+        tbl_lang = "es"
+    else:
+        tbl_lang = "en"
+    source_note = hubs_mod.render_table_source_note("transfermarkt", tbl_lang)
     return f"""        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
                 <h2 id="{heading_id}" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{_esc(heading_text)}</h2>
                 <span class="font-mono text-xs {pill_class} uppercase tracking-wider">{_esc(pill_text)}</span>
             </div>
 {hubs_mod.render_scrollable_table_wrapper(table_html, heading_id)}
+            {source_note}
         </section>"""
 
 
@@ -5875,7 +5895,9 @@ def _render_filterable_honours_table(
         if shard_url
         else ""
     )
+    honours_caption = f"{heading_text} — {pill_text}" if pill_text else heading_text
     table_html = f"""                <table class="w-full text-left border-collapse fa-honours-table">
+                    <caption class="caption-top text-left font-mono text-xs text-on-surface-variant pb-3">{_esc(honours_caption)}</caption>
                     <thead>
                         <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
                             <th scope="col" class="py-3 pr-4">#</th>
@@ -5924,7 +5946,8 @@ def _render_filterable_honours_table(
             </div>
             <div class="fa-honours-table-wrap">
 {hubs_mod.render_scrollable_table_wrapper(table_html, heading_id)}
-            </div>{load_more_block}
+            </div>
+            {hubs_mod.render_table_source_note("transfermarkt", shard_lang)}{load_more_block}
         </section>"""
 
 

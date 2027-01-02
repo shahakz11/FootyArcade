@@ -44,23 +44,23 @@
     <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(()=>{const o=window,n=o.document,r=(e,t,a)=>e?.setAttribute?.(t,a);let s="light",h,c;try{const e=a=>localStorage.getItem(a);try{const a=JSON.parse(e("footy_v2_display_prefs")||"0");a?.theme==="dark"&&(s="dark"),h=a?.contrast==="high"}catch{}const t=e("playmaker_cookie_consent");c=t?t==="granted":e("footy_consent")==="accepted"}catch{}const i=n?.documentElement;if(i&&(r(i,"data-theme",s),r(i,"data-contrast",h?"high":"default"),i.classList?.[s==="dark"?"add":"remove"]("dark")),n?.querySelector){let e=n.querySelector('meta[name="theme-color"]');!e&&n.head&&n.createElement&&(e=n.createElement("meta"),r(e,"name","theme-color"),n.head.appendChild(e)),r(e,"content",s==="dark"?"#0f172a":"#f8fafc")}const l=c?"granted":"denied",u={ad_storage:l,ad_user_data:l,ad_personalization:l,analytics_storage:"denied",...!c&&{wait_for_update:500}};c&&(u.analytics_storage=l),gtag("consent","default",u),gtag("js",new Date);let p="";try{const e=new URL(o.location.href);e.pathname=e.pathname.replace(/\/index\.html$/i,"/");e.hash="";p=""+e}catch{}if(gtag("config","G-8BC1041NX3",...p?[{page_location:p}]:[]),o.addEventListener){const e=o.__faPwaBuffer={prompt:null,installed:!1,onPrompt:t=>{t.preventDefault(),e.prompt=t},onInstalled:()=>{e.installed=!0,e.prompt=null}};o.addEventListener("beforeinstallprompt",e.onPrompt),o.addEventListener("appinstalled",e.onInstalled)}})();</script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/barlow-condensed-700-italic.woff2?v=229"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/barlow-condensed-700.woff2?v=229"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/plus-jakarta-sans-400.woff2?v=229"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/plus-jakarta-sans-700.woff2?v=229"/>
-    <link rel="stylesheet" href="../../../games/tailwind.min.css?v=229"/>
-    <link rel="stylesheet" href="../../../games/footy-ui.min.css?v=229"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/barlow-condensed-700-italic.woff2?v=230"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/barlow-condensed-700.woff2?v=230"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/plus-jakarta-sans-400.woff2?v=230"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/plus-jakarta-sans-700.woff2?v=230"/>
+    <link rel="stylesheet" href="../../../games/tailwind.min.css?v=230"/>
+    <link rel="stylesheet" href="../../../games/footy-ui.min.css?v=230"/>
     <link rel="modulepreload" href="../../../games/chunks/chunk-L5NNIYO5.js"/>
     <link rel="modulepreload" href="../../../games/chunks/chunk-LRO5U376.js"/>
     <link rel="modulepreload" href="../../../games/chunks/chunk-TNX2WZG2.js"/>
-    <link rel="stylesheet" href="../../../games/footy-custom-studio.min.css?v=229"/>
-    <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=229" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../../../games/footy-custom-studio.min.css?v=230"/>
+    <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=230" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=229"/>
+        <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=230"/>
     </noscript>
-    <link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=229" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=230" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=229"/>
+        <link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=230"/>
     </noscript>
     <style>
         :root {
@@ -324,19 +324,49 @@
 
     <footer class="mt-16 border-t border-white/10 pt-10 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4 px-4">
         <div>PLAYMAKER &copy; 2026. TODOS OS DIREITOS RESERVADOS.</div>
-        <div class="fa-footer-links">
-            <a href="/pt/">Arcade Diário</a><span aria-hidden="true">·</span>
-            <a href="/pt/jogar/desafio-online/">Desafio Online</a><span aria-hidden="true">·</span>
-            <a href="/pt/jogar/passa-e-joga/">Passa e Joga</a><span aria-hidden="true">·</span>
-            <a href="/pt/jogar/pratica/">Prática</a><span aria-hidden="true">·</span>
-            <a href="/pt/about.html">Sobre</a><span aria-hidden="true">·</span>
-            <a href="/pt/privacy.html">Política de Privacidade</a><span aria-hidden="true">·</span>
-            <a href="javascript:void(0)" data-action="open-cookie-settings">Preferências de Cookies</a>
-        </div>
+                <nav class="fa-footer-links fa-footer-nav mt-4" aria-label="Navegação do rodapé">
+            <div class="fa-footer-group" data-footer-group="modes">
+                <p class="fa-footer-group-title">Modos Diários</p>
+                <ul class="fa-footer-list">
+                </ul>
+            </div>
+            <div class="fa-footer-group" data-footer-group="hubs_and_guides">
+                <p class="fa-footer-group-title">Hubs e Guias</p>
+                <ul class="fa-footer-list">
+                    <li><a href="/pt/ligas/" class="hover:underline hover:text-accent transition-colors">Todas as Ligas</a></li>
+                    <li><a href="/pt/clubes/" class="hover:underline hover:text-accent transition-colors">Clubes</a></li>
+                    <li><a href="/pt/selecoes/" class="hover:underline hover:text-accent transition-colors">Seleções</a></li>
+                    <li><a href="/pt/premios/" class="hover:underline hover:text-accent transition-colors">Prêmios e Títulos</a></li>
+                    <li><a href="/pt/trivia/" class="hover:underline hover:text-accent transition-colors">Banco de Trivia</a></li>
+                    <li><a href="/pt/respostas/" class="hover:underline hover:text-accent transition-colors">Respostas de Ontem</a></li>
+                    <li><a href="/pt/guias/" class="hover:underline hover:text-accent transition-colors">Guias PT-BR</a></li>
+                    <li><a href="/pt/jogar/passa-e-joga/" class="hover:underline hover:text-accent transition-colors">Passa e Joga</a></li>
+                    <li><a href="/pt/jogar/desafio-online/" class="hover:underline hover:text-accent transition-colors">Desafio Online</a></li>
+                    <li><a href="/pt/jogar/criar/" class="hover:underline hover:text-accent transition-colors">Criar Desafio</a></li>
+                    <li><a href="/pt/guias/jogos-wordle-futebol/" class="hover:underline hover:text-accent transition-colors">Jogos Wordle de Futebol</a></li>
+                    <li><a href="/pt/guias/como-jogar/" class="hover:underline hover:text-accent transition-colors">Como Jogar</a></li>
+                    <li><a href="/pt/ligas/brasileirao/" class="hover:underline hover:text-accent transition-colors">Brasileirão Série A</a></li>
+                    <li><a href="/pt/ligas/copa-libertadores/" class="hover:underline hover:text-accent transition-colors">Copa Libertadores</a></li>
+                </ul>
+            </div>
+            <div class="fa-footer-group" data-footer-group="legal">
+                <p class="fa-footer-group-title">Legal e Informações</p>
+                <ul class="fa-footer-list">
+                    <li><a href="/pt/about.html" class="hover:underline hover:text-accent transition-colors">Sobre</a></li>
+                    <li><a href="/pt/contact.html" class="hover:underline hover:text-accent transition-colors">Contato</a></li>
+                    <li><a href="/pt/report-bug.html" class="hover:underline hover:text-accent transition-colors">Reportar Erro</a></li>
+                    <li><a href="/pt/marketing.html" class="hover:underline hover:text-accent transition-colors">Kit de Imprensa</a></li>
+                    <li><a href="/pt/privacy.html" class="hover:underline hover:text-accent transition-colors">Política de Privacidade</a></li>
+                    <li><a href="/pt/terms.html" class="hover:underline hover:text-accent transition-colors">Termos de Uso</a></li>
+                    <li><a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Preferências de Cookies</a></li>
+                    <li><a href="/pt/" class="hover:underline hover:text-accent transition-colors">Arcade Diário</a></li>
+                </ul>
+            </div>
+        </nav>
     </footer>
 
-    <script defer src="../../../games/footy-i18n.pt.min.js?v=229"></script>
-    <script type="module" src="../../../games/footy-ui.min.js?v=229"></script>
-    <script type="module" src="../../../games/footy-custom-studio.min.js?v=229"></script>
+    <script defer src="../../../games/footy-i18n.pt.min.js?v=230"></script>
+    <script type="module" src="../../../games/footy-ui.min.js?v=230"></script>
+    <script type="module" src="../../../games/footy-custom-studio.min.js?v=230"></script>
 </body>
 </html>

@@ -60,8 +60,8 @@ from scripts.build_geo_surfaces import (
     accent_hue_from_hex,
     format_lives_label,
     format_localized_list,
-    get_footer_guide_links,
     get_var_mode_lists,
+    render_unified_footer_nav,
 )
 from scripts.jsonld_graph import (
     SITE_URL,
@@ -2062,6 +2062,53 @@ def render_scrollable_table_wrapper(table_html, heading_id, extra_classes=""):
     )
 
 
+def render_table_source_note(source_kind="transfermarkt", lang="en"):
+    """Renders a concise localized source attribution line below a data table."""
+    is_pt = lang == "pt"
+    is_es = lang == "es"
+    if source_kind == "playmaker_catalog":
+        text = (
+            "Fonte: Catálogo oficial de modos de jogo do Playmaker (games.json, atualizado em junho de 2026)."
+            if is_pt
+            else (
+                "Fuente: Catálogo oficial de modos de juego de Playmaker (games.json, actualizado en junio de 2026)."
+                if is_es
+                else "Source: Playmaker official game mode catalog (games.json, updated June 2026)."
+            )
+        )
+    elif source_kind == "transfermarkt_var":
+        text = (
+            "Fonte: Banco de dados verificado Transfermarkt, Wikidata e registro de revisão VAR do Playmaker (junho de 2026)."
+            if is_pt
+            else (
+                "Fuente: Base de datos verificada de Transfermarkt, Wikidata y registro de revisión VAR de Playmaker (junio de 2026)."
+                if is_es
+                else "Source: Transfermarkt verified football database, Wikidata, and Playmaker VAR adjudication log (June 2026)."
+            )
+        )
+    elif source_kind == "transfermarkt_playmaker":
+        text = (
+            "Fonte: Banco de dados verificado Transfermarkt e catálogo de modos do Playmaker (atualizado em junho de 2026)."
+            if is_pt
+            else (
+                "Fuente: Base de datos verificada de Transfermarkt y catálogo de modos de Playmaker (actualizado en junio de 2026)."
+                if is_es
+                else "Source: Transfermarkt verified football database and Playmaker mode catalog (updated June 2026)."
+            )
+        )
+    else:
+        text = (
+            "Fonte: Banco de dados verificado Transfermarkt e registros oficiais de competições (atualizado em junho de 2026)."
+            if is_pt
+            else (
+                "Fuente: Base de datos verificada de Transfermarkt y registros oficiales de competiciones (actualizado en junio de 2026)."
+                if is_es
+                else "Source: Transfermarkt verified football database and official competition records (updated June 2026)."
+            )
+        )
+    return f'            <p class="font-mono text-xs text-on-surface-variant/80 border-t border-white/5 pt-3" data-table-source="true">{esc(text)}</p>'
+
+
 def format_eur(amount):
     val = float(amount)
     if val >= 1_000_000:
@@ -2640,123 +2687,15 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
     is_pt = lang == "pt"
     if is_pt:
         rights = "PLAYMAKER &copy; 2026. TODOS OS DIREITOS RESERVADOS."
-        legal = (
-            '<a href="/pt/about.html">Sobre</a>'
-            '<span aria-hidden="true">·</span>'
-            '<a href="/pt/report-bug.html">Reportar Erro</a>'
-            '<span aria-hidden="true">·</span>'
-            '<a href="/pt/contact.html">Contato</a>'
-            '<span aria-hidden="true">·</span>'
-            '<a href="/pt/privacy.html">Política de Privacidade</a>'
-            '<span aria-hidden="true">·</span>'
-            '<a href="/pt/terms.html">Termos de Uso</a>'
-            '<span aria-hidden="true">·</span>'
-            '<a href="javascript:void(0)" data-action="open-cookie-settings">Preferências de Cookies</a>'
-            '<span aria-hidden="true">·</span>'
-            '<a href="/pt/">Arcade Diário</a>'
-        )
-        hub_links = [
-            ("/pt/", "Arcade PT-BR"),
-            ("/pt/trivia/", "Banco de Trivia"),
-            ("/pt/premios/", "Prêmios e Títulos"),
-            ("/pt/respostas/", "Respostas de Ontem"),
-            ("/pt/ligas/", "Todas as Ligas"),
-            ("/pt/clubes/", "Clubes"),
-            ("/pt/selecoes/", "Seleções"),
-            ("/pt/guias/", "Guias PT-BR"),
-            ("/pt/ligas/brasileirao/", "Brasileirão Série A"),
-            ("/pt/ligas/copa-libertadores/", "Copa Libertadores"),
-            ("/pt/selecoes/brasil/", "Seleção Brasileira"),
-            ("/pt/clubes/flamengo/", "Flamengo"),
-        ]
-        guide_links = [
-            ("/pt/games/top_transfers.html", "Top Transferências"),
-            ("/pt/games/transfer_destination.html", "Destino da Transferência"),
-            ("/pt/games/top_scorers.html", "Artilheiros"),
-            ("/pt/games/club_connect.html", "Conexão de Clubes"),
-            ("/pt/games/player_chain.html", "Cadeia de Jogadores"),
-            ("/pt/games/played_with.html", "Jogou Com"),
-            ("/pt/games/passport_fc.html", "Passaporte FC"),
-            ("/pt/games/this_and_that.html", "Isso e Aquilo"),
-            ("/pt/games/anyone_but.html", "Qualquer Um Menos"),
-            ("/pt/games/linem_up.html", "Escalação"),
-            ("/pt/games/teammates.html", "Companheiros"),
-            ("/pt/games/more_or_less.html", "Mais ou Menos"),
-        ]
     elif is_es:
         rights = "PLAYMAKER &copy; 2026. TODOS LOS DERECHOS RESERVADOS."
-        legal = (
-            '<a href="/es/about.html">Acerca de</a>'
-            '<span aria-hidden="true">·</span>'
-            '<a href="/es/report-bug.html">Reportar Error</a>'
-            '<span aria-hidden="true">·</span>'
-            '<a href="/es/contact.html">Contacto</a>'
-            '<span aria-hidden="true">·</span>'
-            '<a href="/es/privacy.html">Política de Privacidad</a>'
-            '<span aria-hidden="true">·</span>'
-            '<a href="/es/terms.html">Términos y Condiciones</a>'
-            '<span aria-hidden="true">·</span>'
-            '<a href="javascript:void(0)" data-action="open-cookie-settings">Preferencias de Cookies</a>'
-            '<span aria-hidden="true">·</span>'
-            '<a href="/es/">Arcade Diario</a>'
-        )
-        hub_links = [
-            ("/es/ligas/", "Todas las Ligas"),
-            ("/es/ligas/premier-league/", "Premier League"),
-            ("/es/ligas/la-liga/", "LaLiga / La Liga"),
-            ("/es/ligas/champions-league/", "Champions League"),
-            ("/es/ligas/europa-league/", "Europa League"),
-            ("/es/ligas/serie-a/", "Serie A"),
-            ("/es/ligas/bundesliga/", "Bundesliga"),
-            ("/es/ligas/ligue-1/", "Ligue 1"),
-            ("/es/ligas/mundial/", "Mundial"),
-            ("/es/ligas/brasileirao/", "Brasileirão"),
-            ("/es/ligas/copa-libertadores/", "Copa Libertadores"),
-            ("/es/trivia/", "Preguntas de Trivia"),
-            ("/es/respuestas/", "Respuestas de Ayer"),
-            ("/es/games/more_or_less.html", "Más o Menos (Mayor o Menor)"),
-        ]
-        guide_links = get_footer_guide_links("es")
     else:
         rights = "PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED."
-        legal = (
-            '<a href="/about.html">About</a>'
-            '<span aria-hidden="true">·</span>'
-            '<a href="/report-bug.html">Report Bug</a>'
-            '<span aria-hidden="true">·</span>'
-            '<a href="/contact.html">Contact</a>'
-            '<span aria-hidden="true">·</span>'
-            '<a href="/privacy.html">Privacy Policy</a>'
-            '<span aria-hidden="true">·</span>'
-            '<a href="/terms.html">Terms &amp; Conditions</a>'
-            '<span aria-hidden="true">·</span>'
-            '<a href="javascript:void(0)" data-action="open-cookie-settings">Cookie Preferences</a>'
-            '<span aria-hidden="true">·</span>'
-            '<a href="/">Daily Arcade</a>'
-        )
-        hub_links = [
-            ("/leagues/", "All Leagues"),
-            ("/leagues/premier-league/", "Premier League Trivia"),
-            ("/leagues/la-liga/", "La Liga Trivia"),
-            ("/leagues/champions-league/", "Champions League Trivia"),
-            ("/leagues/europa-league/", "Europa League Trivia"),
-            ("/leagues/serie-a/", "Serie A Trivia"),
-            ("/leagues/bundesliga/", "Bundesliga Trivia"),
-            ("/leagues/ligue-1/", "Ligue 1 Trivia"),
-            ("/leagues/world-cup/", "World Cup Trivia"),
-            ("/leagues/brasileirao/", "Brasileirão Trivia"),
-            ("/leagues/copa-libertadores/", "Copa Libertadores Trivia"),
-            ("/trivia/", "Football Trivia Bank"),
-            ("/answers/", "Yesterday's Answers"),
-            ("/games/more_or_less.html", "More or Less (Higher or Lower)"),
-        ]
-        guide_links = get_footer_guide_links("en")
 
-    hub_html = ' <span aria-hidden="true">·</span> '.join(
-        f'<a href="{href}">{esc(label)}</a>' for href, label in hub_links
-    )
-    guide_html = ' <span aria-hidden="true">·</span> '.join(
-        f'<a href="{href}">{esc(label)}</a>' for href, label in guide_links
+    unified_nav_html = render_unified_footer_nav(
+        lang=lang,
+        page_context="hub",
+        indent="        ",
     )
 
     extra_script_tags = ""
@@ -2774,9 +2713,7 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
 
     return f"""    <footer class="mt-20 border-t border-white/5 pt-10 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4 px-4">
         <div>{rights}</div>
-        <div class="fa-footer-links">{legal}</div>
-        <div class="fa-footer-links">{hub_html}</div>
-        <div class="fa-footer-links">{guide_html}</div>
+{unified_nav_html}
     </footer>
     <script defer src="{asset_prefix}games/{i18n_bundle}?v={ASSET_VERSION}"></script>
     <script type="module" src="{asset_prefix}games/footy-shell.min.js?v={ASSET_VERSION}"></script>{extra_script_tags}
@@ -3640,7 +3577,27 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
             else ("Niveles de Dificultad" if is_es else "Difficulty Tiers")
         )
 
+        champ_transfers_caption = (
+            "Transferências recordes por seleções campeãs da Copa do Mundo (valores verificados no Transfermarkt)"
+            if is_pt
+            else (
+                "Fichajes récord por selecciones campeonas del Mundial (costes verificados en Transfermarkt)"
+                if is_es
+                else "Record transfers by World Cup champion nations (verified Transfermarkt fees)"
+            )
+        )
+        passport_caption = (
+            "Cobertura de nacionalidades e carimbos de clubes no Passaporte FC da Copa do Mundo"
+            if is_pt
+            else (
+                "Cobertura de nacionalidades y sellos de clubes en Pasaporte FC del Mundial"
+                if is_es
+                else "World Cup Passport FC nationality coverage and club stamps"
+            )
+        )
+
         champ_transfers_table_html = f"""                <table class="w-full text-left border-collapse">
+                    <caption class="caption-top text-left font-mono text-xs text-on-surface-variant pb-3">{esc(champ_transfers_caption)}</caption>
                     <thead>
                         <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
                             <th scope="col" class="py-3 pr-4">{th_nation}</th>
@@ -3656,6 +3613,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
                 </table>"""
 
         passport_table_html = f"""                <table class="w-full text-left border-collapse">
+                    <caption class="caption-top text-left font-mono text-xs text-on-surface-variant pb-3">{esc(passport_caption)}</caption>
                     <thead>
                         <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
                             <th scope="col" class="py-3 pr-4">{th_nation}</th>
@@ -3676,6 +3634,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
             </div>
 {render_scrollable_table_wrapper(champ_transfers_table_html, "world-cup-champion-transfers-heading")}
             <p class="font-mono text-xs text-on-surface-variant/80 border-t border-white/5 pt-4">{esc(intl_transfers_note)}</p>
+{render_table_source_note("transfermarkt", lang)}
         </section>
 
         <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
@@ -3685,6 +3644,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
             </div>
 {render_scrollable_table_wrapper(passport_table_html, "world-cup-passport-coverage-heading")}
             <p class="font-mono text-xs text-on-surface-variant/80 border-t border-white/5 pt-4">{esc(passport_note)}</p>
+{render_table_source_note("transfermarkt_playmaker", lang)}
         </section>"""
     else:
         scorer_rows_html = []
@@ -3816,7 +3776,27 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
         th_year = "Ano" if is_pt else ("Año" if is_es else "Year")
         th_fee = "Valor" if is_pt else ("Coste" if is_es else "Fee")
 
+        records_caption = (
+            f"Arquivo de artilheiros por temporada — {league_name} ({records['season_count']} temporadas)"
+            if is_pt
+            else (
+                f"Archivo de máximos goleadores por temporada — {league_name} ({records['season_count']} temporadas)"
+                if is_es
+                else f"{league_name} season top scorers archive ({records['season_count']} seasons)"
+            )
+        )
+        transfers_caption = (
+            f"Registro de transferências permanentes recordes — {league_name} (valores em EUR)"
+            if is_pt
+            else (
+                f"Registro de fichajes permanentes récord — {league_name} (costes en EUR)"
+                if is_es
+                else f"{league_name} record permanent transfers ledger (EUR fees)"
+            )
+        )
+
         records_table_html = f"""                <table class="w-full text-left border-collapse">
+                    <caption class="caption-top text-left font-mono text-xs text-on-surface-variant pb-3">{esc(records_caption)}</caption>
                     <thead>
                         <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
                             <th scope="col" class="py-3 pr-4">{th_season}</th>
@@ -3831,6 +3811,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
                 </table>"""
 
         transfers_table_html = f"""                <table class="w-full text-left border-collapse">
+                    <caption class="caption-top text-left font-mono text-xs text-on-surface-variant pb-3">{esc(transfers_caption)}</caption>
                     <thead>
                         <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
                             <th scope="col" class="py-3 pr-4">{th_buyer}</th>
@@ -3852,6 +3833,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
             </div>
 {render_scrollable_table_wrapper(records_table_html, "league-records-heading")}
             <p class="font-mono text-xs text-on-surface-variant/80 border-t border-white/5 pt-4">{esc(coverage_note)}</p>
+{render_table_source_note("transfermarkt", lang)}
         </section>
 
         <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
@@ -3860,6 +3842,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
                 <span class="font-mono text-xs fa-accent-cyan uppercase tracking-wider">TRANSFERMARKT LEDGER</span>
             </div>
 {render_scrollable_table_wrapper(transfers_table_html, "league-transfers-heading")}
+{render_table_source_note("transfermarkt", lang)}
         </section>{linem_section_html}"""
 
     editorial_blocks = (
@@ -4746,7 +4729,19 @@ def render_wordle_guide(games, lang, date_modified=None, transfers_by_club=None)
 {chr(10).join(mode_cards_html)}
             </div>"""
 
+    comparison_caption = (
+        "Comparativa de formatos y mecánicas de juegos Wordle de fútbol diarios"
+        if is_es
+        else "Comparison of daily football Wordle game formats and mechanics"
+    )
+    playmaker_modes_caption = (
+        f"Todos los {mode_count} modos diarios de trivia de fútbol de Playmaker: objetivos, vidas y formatos"
+        if is_es
+        else f"All {mode_count} Playmaker daily football trivia modes: objectives, lives, and formats"
+    )
+
     comparison_table_html = f"""                <table class="w-full text-left border-collapse text-sm">
+                    <caption class="caption-top text-left font-mono text-xs text-on-surface-variant pb-3">{esc(comparison_caption)}</caption>
                     <thead>
                         <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
                             <th scope="col" class="py-3 pr-4">{esc(comparison_cols[0])}</th>
@@ -4762,6 +4757,7 @@ def render_wordle_guide(games, lang, date_modified=None, transfers_by_club=None)
                 </table>"""
 
     playmaker_modes_table_html = f"""                <table class="w-full text-left border-collapse text-sm">
+                    <caption class="caption-top text-left font-mono text-xs text-on-surface-variant pb-3">{esc(playmaker_modes_caption)}</caption>
                     <thead>
                         <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
                             <th scope="col" class="py-3 pr-4">{"Modo" if is_es else "Mode"}</th>
@@ -4858,6 +4854,7 @@ def render_wordle_guide(games, lang, date_modified=None, transfers_by_club=None)
             <div class="hidden sm:block">
 {render_scrollable_table_wrapper(comparison_table_html, "wordle-format-comparison-heading")}
             </div>
+{render_table_source_note("playmaker_catalog", lang)}
         </section>
 
         <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
@@ -4869,6 +4866,7 @@ def render_wordle_guide(games, lang, date_modified=None, transfers_by_club=None)
             <div class="hidden sm:block">
 {render_scrollable_table_wrapper(playmaker_modes_table_html, "playmaker-modes-comparison-heading")}
             </div>
+{render_table_source_note("playmaker_catalog", lang)}
         </section>
 
         <article class="glass-card rounded-2xl p-6 sm:p-8 space-y-6 border border-white/10">
@@ -5900,7 +5898,13 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
         for pl, mv, fe, rl in ref_rows
     )
 
+    ref_table_caption = (
+        "Fichajes de referencia verificados en Transfermarkt y reglas de costes disputados"
+        if is_es
+        else "Transfermarkt-verified benchmark football transfers and disputed fee rules"
+    )
     ref_table_html = f"""                <table class="w-full text-left border-collapse">
+                    <caption class="caption-top text-left font-mono text-xs text-on-surface-variant pb-3">{esc(ref_table_caption)}</caption>
                     <thead>
                         <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
                             <th scope="col" class="py-3 pr-4">{esc(th_player)}</th>
@@ -5997,7 +6001,13 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
                         </tr>"""
         for cat, trap, fact in mistakes_bank_rows
     )
+    mistakes_table_caption = (
+        "Errores frecuentes en trivia de fichajes y reglas verificadas en Transfermarkt"
+        if is_es
+        else "Common football transfer trivia mistakes and Transfermarkt-verified rules"
+    )
     mistakes_table_html = f"""                <table class="w-full text-left border-collapse">
+                    <caption class="caption-top text-left font-mono text-xs text-on-surface-variant pb-3">{esc(mistakes_table_caption)}</caption>
                     <thead>
                         <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
                             <th scope="col" class="py-3 pr-4">{esc(th_trap)}</th>
@@ -6067,6 +6077,7 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
                 <span class="font-mono text-xs fa-accent-cyan uppercase tracking-wider">{esc(table_pill)}</span>
             </div>
 {render_scrollable_table_wrapper(ref_table_html, "fact-check-reference-table-heading")}
+{render_table_source_note("transfermarkt_var", lang)}
         </section>
 
         <section id="common-mistakes-bank" class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
@@ -6075,6 +6086,7 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
                 <span class="font-mono text-xs fa-accent-amber uppercase tracking-wider">{esc(mistakes_bank_pill)}</span>
             </div>
 {render_scrollable_table_wrapper(mistakes_table_html, "common-mistakes-bank-heading")}
+{render_table_source_note("transfermarkt_var", lang)}
         </section>
 
         <section class="space-y-6">
@@ -7601,7 +7613,13 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                         </tr>"""
         for cat, myth, rule, ex in summary_rows
     )
+    summary_table_caption = (
+        "Mitos de trivia de fútbol frente a reglas VAR verificadas en Transfermarkt"
+        if is_es
+        else "Football trivia myths vs. Transfermarkt-verified VAR adjudication rules"
+    )
     summary_table_html = f"""                <table class="w-full text-left border-collapse">
+                    <caption class="caption-top text-left font-mono text-xs text-on-surface-variant pb-3">{esc(summary_table_caption)}</caption>
                     <thead>
                         <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
                             <th scope="col" class="py-3 pr-4">{esc(th_cat)}</th>
@@ -7686,6 +7704,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                 <span class="font-mono text-xs fa-accent-cyan uppercase tracking-wider">{esc(table_pill)}</span>
             </div>
 {render_scrollable_table_wrapper(summary_table_html, "var-traps-reference-heading")}
+{render_table_source_note("transfermarkt_var", lang)}
         </section>
 
         <section class="space-y-6">
@@ -7820,7 +7839,9 @@ def _render_structured_guide_page(
                         </tr>"""
         for r in spec["table_rows"]
     )
+    structured_table_caption = f"{spec['crumb_label']} — {spec['table_h2']}"
     table_html = f"""                <table class="w-full text-left border-collapse">
+                    <caption class="caption-top text-left font-mono text-xs text-on-surface-variant pb-3">{esc(structured_table_caption)}</caption>
                     <thead>
                         <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
 {th_cells}
@@ -7847,7 +7868,9 @@ def _render_structured_guide_page(
                         </tr>"""
             for r in comp_spec["rows"]
         )
+        comp_table_caption = f"{spec['crumb_label']} — {comp_spec['h2']}"
         comp_table_html = f"""                <table class="w-full text-left border-collapse">
+                    <caption class="caption-top text-left font-mono text-xs text-on-surface-variant pb-3">{esc(comp_table_caption)}</caption>
                     <thead>
                         <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
 {comp_th_cells}
@@ -7864,6 +7887,7 @@ def _render_structured_guide_page(
                 <span class="font-mono text-xs uppercase tracking-wider fa-accent-{accent_hue}">{esc(comp_spec["pill"])}</span>
             </div>
 {render_scrollable_table_wrapper(comp_table_html, comp_spec["id"])}
+{render_table_source_note("playmaker_catalog", lang)}
         </section>"""
 
     tip_lbl = "CONSEJO CLAVE:" if is_es else "PRO TIP:"
@@ -8046,6 +8070,7 @@ def _render_structured_guide_page(
                 <span class="font-mono text-xs uppercase tracking-wider fa-accent-{accent_hue}">{esc(spec["table_pill"])}</span>
             </div>
 {render_scrollable_table_wrapper(table_html, spec["table_id"])}
+{render_table_source_note("playmaker_catalog" if (is_alternatives or item_list_games) else "transfermarkt_playmaker", lang)}
         </section>{competitor_table_section_html}
 
         <section class="space-y-6">
@@ -10424,8 +10449,27 @@ def render_latam_competition_hub(
     )
 
     nav_aria = "Navegação" if is_pt else ("Ruta de navegación" if is_es else "Breadcrumb")
+    tx_caption = (
+        f"Principais transferências permanentes verificadas — {name} (valores em EUR)"
+        if is_pt
+        else (
+            f"Principales fichajes permanentes verificados — {name} (costes en EUR)"
+            if is_es
+            else f"{name} top verified permanent transfers (EUR fees)"
+        )
+    )
+    players_caption = (
+        f"Jogadores em destaque — {name}: clube principal, jogos e gols"
+        if is_pt
+        else (
+            f"Jugadores destacados — {name}: club principal, partidos y goles"
+            if is_es
+            else f"{name} featured players: primary club, appearances, and goals"
+        )
+    )
     tx_table_html = (
         '                <table class="w-full text-left text-sm">\n'
+        f'                    <caption class="caption-top text-left font-mono text-xs text-on-surface-variant px-3 pt-3 pb-2">{esc(tx_caption)}</caption>\n'
         '                    <thead class="border-b border-white/10 text-xs font-mono uppercase text-on-surface-variant">\n'
         "                        <tr>\n"
         '                            <th class="py-3 px-3">#</th>\n'
@@ -10442,6 +10486,7 @@ def render_latam_competition_hub(
     )
     players_table_html = (
         '                <table class="w-full text-left text-sm">\n'
+        f'                    <caption class="caption-top text-left font-mono text-xs text-on-surface-variant px-3 pt-3 pb-2">{esc(players_caption)}</caption>\n'
         '                    <thead class="border-b border-white/10 text-xs font-mono uppercase text-on-surface-variant">\n'
         "                        <tr>\n"
         f'                            <th class="py-3 px-3">{"Jogador" if is_pt else ("Jugador" if is_es else "Player")}</th>\n'
@@ -10515,11 +10560,13 @@ def render_latam_competition_hub(
         <section class="space-y-3">
             <h2 id="conmebol-top-transfers-heading" class="font-headline text-2xl font-extrabold uppercase italic text-on-background">{esc(tx_title)}</h2>
 {render_scrollable_table_wrapper(tx_table_html, "conmebol-top-transfers-heading", extra_classes=table_card_classes)}
+{render_table_source_note("transfermarkt", lang)}
         </section>
 
         <section class="space-y-3">
             <h2 id="conmebol-featured-players-heading" class="font-headline text-2xl font-extrabold uppercase italic text-on-background">{esc(players_title)}</h2>
 {render_scrollable_table_wrapper(players_table_html, "conmebol-featured-players-heading", extra_classes=table_card_classes)}
+{render_table_source_note("transfermarkt", lang)}
         </section>
 
         <section class="space-y-3">

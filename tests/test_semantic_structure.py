@@ -451,6 +451,162 @@ class TestSemanticStructure(unittest.TestCase):
         self.assertEqual(by_id["how-to-play-title"]["text"], "CÓMO JUGAR")
         self.assertEqual(by_id["modal-title"]["text"], "¡COMPLETADO!")
 
+    def test_unified_semantic_footer_structure_and_internal_link_budget(self):
+        """Verify unified 3-group semantic <nav> footer (<ul>/<li>, 35-45 links, <=25 children/list) and <100 internal links across key pages."""
+        sample_pages = (
+            ("index.html", "en", True),
+            ("es/index.html", "es", True),
+            ("pt/index.html", "pt", True),
+            ("games/footy_grid.html", "en", True),
+            ("games/top_scorers.html", "en", True),
+            ("es/games/footy_grid.html", "es", True),
+            ("pt/games/footy_grid.html", "pt", True),
+            ("about.html", "en", True),
+            ("es/about.html", "es", True),
+            ("leagues/premier-league/index.html", "en", True),
+            ("es/ligas/premier-league/index.html", "es", True),
+            ("pt/ligas/brasileirao/index.html", "pt", True),
+        )
+        dir_hubs_by_lang = {
+            "en": (
+                "/leagues/",
+                "/clubs/",
+                "/nations/",
+                "/awards/",
+                "/trivia/",
+                "/answers/",
+                "/guides/",
+            ),
+            "es": (
+                "/es/ligas/",
+                "/es/clubes/",
+                "/es/selecciones/",
+                "/es/premios/",
+                "/es/trivia/",
+                "/es/respuestas/",
+                "/es/guias/",
+            ),
+            "pt": (
+                "/pt/ligas/",
+                "/pt/clubes/",
+                "/pt/selecoes/",
+                "/pt/premios/",
+                "/pt/trivia/",
+                "/pt/respostas/",
+                "/pt/guias/",
+            ),
+        }
+        for rel_path, lang, enforce_lt_100 in sample_pages:
+            with self.subTest(page=rel_path):
+                with open(os.path.join(ROOT_DIR, rel_path), encoding="utf-8") as fh:
+                    html = fh.read()
+                static_html = re.sub(
+                    r"<script\b[^>]*>[\s\S]*?</script>", "", html, flags=re.IGNORECASE
+                )
+                footer_m = re.search(
+                    r"<footer\b[\s\S]*?</footer>", static_html, flags=re.IGNORECASE
+                )
+                self.assertIsNotNone(footer_m, f"{rel_path} missing <footer>")
+                footer_html = footer_m.group(0)
+
+                # Must use semantic <nav class="fa-footer-links fa-footer-nav ..."> and no flat <div> or dot spans
+                self.assertIn('<nav class="fa-footer-links fa-footer-nav', footer_html)
+                self.assertNotIn('<div class="fa-footer-links', footer_html)
+                self.assertNotIn(">·</span>", footer_html)
+
+                # Exactly 3 <ul> lists, each with <= 25 <li> items
+                uls = re.findall(
+                    r'<ul\s+class="fa-footer-list"[^>]*>([\s\S]*?)</ul>',
+                    footer_html,
+                    flags=re.IGNORECASE,
+                )
+                self.assertEqual(len(uls), 3, f"{rel_path} footer must have 3 semantic <ul> lists")
+                total_footer_links = 0
+                for ul in uls:
+                    lis = re.findall(r"<li\b", ul, flags=re.IGNORECASE)
+                    self.assertLessEqual(
+                        len(lis),
+                        25,
+                        f"{rel_path} footer <ul> exceeds 25 direct children: {len(lis)}",
+                    )
+                    total_footer_links += len(lis)
+                self.assertGreaterEqual(total_footer_links, 35, f"{rel_path} footer has <35 links")
+                self.assertLessEqual(total_footer_links, 45, f"{rel_path} footer has >45 links")
+
+                # All 7 top-level directory hubs present
+                for hub in dir_hubs_by_lang[lang]:
+                    self.assertIn(
+                        f'href="{hub}"',
+                        footer_html,
+                        f"{rel_path} footer missing directory hub {hub}",
+                    )
+
+                if enforce_lt_100:
+                    hrefs = re.findall(
+                        r'<a\b[^>]*\bhref="([^"]+)"', static_html, flags=re.IGNORECASE
+                    )
+                    internal = [
+                        h
+                        for h in hrefs
+                        if not h.startswith(
+                            ("http://", "https://", "mailto:", "tel:", "javascript:", "#")
+                        )
+                        or h.startswith("https://playmaker.best")
+                    ]
+                    self.assertLess(
+                        len(internal),
+                        100,
+                        f"{rel_path} has {len(internal)} internal links (expected < 100)",
+                    )
+
+    def test_content_hub_tables_have_unique_captions_and_source_attribution(self):
+        """Verify data tables across EN/ES/PT content hubs and guides include unique descriptive <caption> and adjacent source attribution."""
+        sample_hubs = (
+            "leagues/premier-league/index.html",
+            "es/ligas/premier-league/index.html",
+            "pt/ligas/brasileirao/index.html",
+            "guides/football-wordle-games/index.html",
+            "es/guias/juegos-wordle-futbol/index.html",
+            "guides/transfer-trivia-fact-check/index.html",
+            "es/guias/verificacion-datos-fichajes/index.html",
+            "guides/football-trivia-mistakes/index.html",
+            "es/guias/errores-trivia-futbol/index.html",
+            "clubs/real-madrid/index.html",
+            "es/clubes/real-madrid/index.html",
+            "nations/brazil/index.html",
+            "es/selecciones/brasil/index.html",
+        )
+        for rel_path in sample_hubs:
+            with self.subTest(page=rel_path):
+                with open(os.path.join(ROOT_DIR, rel_path), encoding="utf-8") as fh:
+                    html = fh.read()
+                tables = re.findall(r"<table\b[\s\S]*?</table>", html, flags=re.IGNORECASE)
+                self.assertGreater(len(tables), 0, f"{rel_path} expected at least one <table>")
+                captions = []
+                for idx, tbl in enumerate(tables):
+                    cap_m = re.search(
+                        r"<caption\b[^>]*>([\s\S]*?)</caption>", tbl, flags=re.IGNORECASE
+                    )
+                    self.assertIsNotNone(cap_m, f"{rel_path} table #{idx + 1} missing <caption>")
+                    cap_text = " ".join(re.sub(r"<[^>]+>", " ", cap_m.group(1)).split())
+                    self.assertGreater(
+                        len(cap_text),
+                        10,
+                        f"{rel_path} table #{idx + 1} caption too short: {cap_text!r}",
+                    )
+                    captions.append(cap_text)
+                self.assertEqual(
+                    len(captions),
+                    len(set(captions)),
+                    f"{rel_path} has duplicate table captions: {captions}",
+                )
+                source_notes = re.findall(r'data-table-source="true"', html, flags=re.IGNORECASE)
+                self.assertGreaterEqual(
+                    len(source_notes),
+                    len(tables),
+                    f"{rel_path} expected >= {len(tables)} data-table-source notes, found {len(source_notes)}",
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

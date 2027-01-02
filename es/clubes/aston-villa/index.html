@@ -42,17 +42,17 @@
     <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(()=>{const o=window,n=o.document,r=(e,t,a)=>e?.setAttribute?.(t,a);let s="light",h,c;try{const e=a=>localStorage.getItem(a);try{const a=JSON.parse(e("footy_v2_display_prefs")||"0");a?.theme==="dark"&&(s="dark"),h=a?.contrast==="high"}catch{}const t=e("playmaker_cookie_consent");c=t?t==="granted":e("footy_consent")==="accepted"}catch{}const i=n?.documentElement;if(i&&(r(i,"data-theme",s),r(i,"data-contrast",h?"high":"default"),i.classList?.[s==="dark"?"add":"remove"]("dark")),n?.querySelector){let e=n.querySelector('meta[name="theme-color"]');!e&&n.head&&n.createElement&&(e=n.createElement("meta"),r(e,"name","theme-color"),n.head.appendChild(e)),r(e,"content",s==="dark"?"#0f172a":"#f8fafc")}const l=c?"granted":"denied",u={ad_storage:l,ad_user_data:l,ad_personalization:l,analytics_storage:"denied",...!c&&{wait_for_update:500}};c&&(u.analytics_storage=l),gtag("consent","default",u),gtag("js",new Date);let p="";try{const e=new URL(o.location.href);e.pathname=e.pathname.replace(/\/index\.html$/i,"/");const t=/^(?:(?:premier|champions|europa)-league|la-liga|serie-a|bundesliga|ligue-1|world-cup|mundial|copa-do-mundo|copa-libertadores|brasileirao)$/i,a=(m,w)=>{if(!m.includes("="))return m;const d=new URLSearchParams(m);if(w&&d.has("c"))return"";for(const[f,g]of[...d])(/^(?:c|(?:fb|g|tt|tw)clid|msclkid)$/i.test(f)||f==="league"&&!t.test(g.trim()))&&d.delete(f,g);return""+d};e.search&&(e.search=a(e.search.slice(1))),e.hash&&(e.hash=a(e.hash.slice(1),1)),p=""+e}catch{}if(gtag("config","G-8BC1041NX3",...p?[{page_location:p}]:[]),o.addEventListener){const e=o.__faPwaBuffer={prompt:null,installed:!1,onPrompt:t=>{t.preventDefault(),e.prompt=t},onInstalled:()=>{e.installed=!0,e.prompt=null}};o.addEventListener("beforeinstallprompt",e.onPrompt),o.addEventListener("appinstalled",e.onInstalled)}})();</script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/barlow-condensed-700-italic.woff2?v=229"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/barlow-condensed-700.woff2?v=229"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/plus-jakarta-sans-400.woff2?v=229"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/plus-jakarta-sans-700.woff2?v=229"/>
-    <link rel="stylesheet" href="../../../games/tailwind.min.css?v=229"/>
-    <link rel="stylesheet" href="../../../games/footy-ui.min.css?v=229"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/barlow-condensed-700-italic.woff2?v=230"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/barlow-condensed-700.woff2?v=230"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/plus-jakarta-sans-400.woff2?v=230"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/plus-jakarta-sans-700.woff2?v=230"/>
+    <link rel="stylesheet" href="../../../games/tailwind.min.css?v=230"/>
+    <link rel="stylesheet" href="../../../games/footy-ui.min.css?v=230"/>
     <link rel="modulepreload" href="../../../games/chunks/chunk-LRO5U376.js"/>
     <link rel="modulepreload" href="../../../games/chunks/chunk-TNX2WZG2.js"/>
-    <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=229" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=230" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=229"/>
+        <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=230"/>
     </noscript>
     <style>
         :root {
@@ -126,7 +126,7 @@
           "url": "https://playmaker.best/es/clubes/aston-villa/",
           "inLanguage": "es",
           "datePublished": "2026-06-01",
-          "dateModified": "2027-01-01",
+          "dateModified": "2027-01-02",
           "isPartOf": {
             "@id": "https://playmaker.best/es/#website"
           },
@@ -179,7 +179,7 @@
             "url": "https://www.transfermarkt.com/"
           },
           "temporalCoverage": "1990/2026-06",
-          "dateModified": "2027-01-01",
+          "dateModified": "2027-01-02",
           "keywords": [
             "trivia de fútbol",
             "Transfermarkt",
@@ -587,6 +587,7 @@
             </div>
             <div class="overflow-x-auto fa-scroll-region" tabindex="0" role="region" aria-labelledby="club-transfers-heading">
                 <table class="w-full text-left border-collapse">
+                    <caption class="caption-top text-left font-mono text-xs text-on-surface-variant pb-3">TOP 10 FICHAJES RÉCORD DEL ASTON VILLA (TRANSFERMARKT) — TRASPASOS PERMANENTES · EUROS (€)</caption>
                     <thead>
                         <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
                             <th scope="col" class="py-3 pr-4">#</th>
@@ -670,6 +671,7 @@
                     </tbody>
                 </table>
             </div>
+                        <p class="font-mono text-xs text-on-surface-variant/80 border-t border-white/5 pt-3" data-table-source="true">Fuente: Base de datos verificada de Transfermarkt y registros oficiales de competiciones (actualizado en junio de 2026).</p>
         </section>
 
         <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
@@ -679,6 +681,7 @@
             </div>
             <div class="overflow-x-auto fa-scroll-region" tabindex="0" role="region" aria-labelledby="club-passport-heading">
                 <table class="w-full text-left border-collapse">
+                    <caption class="caption-top text-left font-mono text-xs text-on-surface-variant pb-3">SELLOS VERIFICADOS DE PASAPORTE FC — ASTON VILLA — 4 NIVELES · DESDE 1990</caption>
                     <thead>
                         <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
                             <th scope="col" class="py-3 pr-4">Nivel</th>
@@ -739,6 +742,7 @@
                     </tbody>
                 </table>
             </div>
+                        <p class="font-mono text-xs text-on-surface-variant/80 border-t border-white/5 pt-3" data-table-source="true">Source: Transfermarkt verified football database and official competition records (updated June 2026).</p>
         </section>
 
         <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
@@ -748,6 +752,7 @@
             </div>
             <div class="overflow-x-auto fa-scroll-region" tabindex="0" role="region" aria-labelledby="club-linem-heading">
                 <table class="w-full text-left border-collapse">
+                    <caption class="caption-top text-left font-mono text-xs text-on-surface-variant pb-3">PARTIDOS CLÁSICOS DEL ASTON VILLA EN ONCE INICIAL — 7 CLÁSICOS</caption>
                     <thead>
                         <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
                             <th scope="col" class="py-3 pr-4">Partido</th>
@@ -796,6 +801,7 @@
                     </tbody>
                 </table>
             </div>
+                        <p class="font-mono text-xs text-on-surface-variant/80 border-t border-white/5 pt-3" data-table-source="true">Source: Transfermarkt verified football database and official competition records (updated June 2026).</p>
         </section>
 
         <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
@@ -805,6 +811,7 @@
             </div>
             <div class="overflow-x-auto fa-scroll-region" tabindex="0" role="region" aria-labelledby="club-legends-heading">
                 <table class="w-full text-left border-collapse">
+                    <caption class="caption-top text-left font-mono text-xs text-on-surface-variant pb-3">LEYENDAS VERIFICADAS DEL ASTON VILLA (TRANSFERMARKT + WIKIDATA) — 9 LEYENDAS · 4 UCL</caption>
                     <thead>
                         <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
                             <th scope="col" class="py-3 pr-4">Futbolista</th>
@@ -865,6 +872,7 @@
                     </tbody>
                 </table>
             </div>
+                        <p class="font-mono text-xs text-on-surface-variant/80 border-t border-white/5 pt-3" data-table-source="true">Fuente: Base de datos verificada de Transfermarkt y registros oficiales de competiciones (actualizado en junio de 2026).</p>
         </section>
 
         <section class="space-y-6">
@@ -919,12 +927,62 @@
     </main>
     <footer class="mt-20 border-t border-white/5 pt-10 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4 px-4">
         <div>PLAYMAKER &copy; 2026. TODOS LOS DERECHOS RESERVADOS.</div>
-        <div class="fa-footer-links"><a href="/es/about.html">Acerca de</a><span aria-hidden="true">·</span><a href="/es/report-bug.html">Reportar Error</a><span aria-hidden="true">·</span><a href="/es/contact.html">Contacto</a><span aria-hidden="true">·</span><a href="/es/privacy.html">Política de Privacidad</a><span aria-hidden="true">·</span><a href="/es/terms.html">Términos y Condiciones</a><span aria-hidden="true">·</span><a href="javascript:void(0)" data-action="open-cookie-settings">Preferencias de Cookies</a><span aria-hidden="true">·</span><a href="/es/">Arcade Diario</a></div>
-        <div class="fa-footer-links"><a href="/es/ligas/">Todas las Ligas</a> <span aria-hidden="true">·</span> <a href="/es/ligas/premier-league/">Premier League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/la-liga/">LaLiga / La Liga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/champions-league/">Champions League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/europa-league/">Europa League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/serie-a/">Serie A</a> <span aria-hidden="true">·</span> <a href="/es/ligas/bundesliga/">Bundesliga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/ligue-1/">Ligue 1</a> <span aria-hidden="true">·</span> <a href="/es/ligas/mundial/">Mundial</a> <span aria-hidden="true">·</span> <a href="/es/ligas/brasileirao/">Brasileirão</a> <span aria-hidden="true">·</span> <a href="/es/ligas/copa-libertadores/">Copa Libertadores</a> <span aria-hidden="true">·</span> <a href="/es/trivia/">Preguntas de Trivia</a> <span aria-hidden="true">·</span> <a href="/es/respuestas/">Respuestas de Ayer</a> <span aria-hidden="true">·</span> <a href="/es/games/more_or_less.html">Más o Menos (Mayor o Menor)</a></div>
-        <div class="fa-footer-links"><a href="/es/guias/">Todas las Guías</a> <span aria-hidden="true">·</span> <a href="/es/guias/juegos-wordle-futbol/">Juegos Wordle de Fútbol</a> <span aria-hidden="true">·</span> <a href="/es/guias/como-jugar/">Cómo Jugar</a> <span aria-hidden="true">·</span> <a href="/es/guias/verificacion-datos-fichajes/">Verificación de Fichajes</a> <span aria-hidden="true">·</span> <a href="/es/guias/errores-trivia-futbol/">Errores y Trampas VAR</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-mas-o-menos/">Estrategia Más o Menos</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-destino-de-fichaje/">Estrategia Destino de Fichaje</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-once-inicial/">Estrategia Once Inicial</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-top-fichajes/">Estrategia Top Fichajes</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-conexion-de-clubes/">Estrategia Conexión de Clubes</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-cadena-de-jugadores/">Estrategia Cadena de Jugadores</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-companeros/">Estrategia Compañeros</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-maximos-goleadores/">Estrategia Máximos Goleadores</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-esto-y-aquello/">Estrategia Esto y Aquello</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-jugo-con/">Estrategia Jugó Con</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-pasaporte-fc/">Estrategia Pasaporte FC</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-cualquiera-menos/">Estrategia Cualquiera Menos</a> <span aria-hidden="true">·</span> <a href="/es/guias/alternativas-trivia-futbol-diaria/">Alternativas de Trivia Diaria</a> <span aria-hidden="true">·</span> <a href="/es/guias/trivia-futbol-2-jugadores/">Trivia para 2 Jugadores</a></div>
+        <nav class="fa-footer-links fa-footer-nav mt-4" aria-label="Navegación del pie de página">
+            <div class="fa-footer-group" data-footer-group="modes">
+                <p class="fa-footer-group-title">Modos Diarios</p>
+                <ul class="fa-footer-list">
+                    <li><a href="/es/games/top_transfers.html" class="hover:underline hover:text-accent transition-colors">Top Fichajes</a></li>
+                    <li><a href="/es/games/transfer_destination.html" class="hover:underline hover:text-accent transition-colors">Destino de Fichaje</a></li>
+                    <li><a href="/es/games/top_scorers.html" class="hover:underline hover:text-accent transition-colors">Máximos Goleadores</a></li>
+                    <li><a href="/es/games/club_connect.html" class="hover:underline hover:text-accent transition-colors">Conexión de Clubes</a></li>
+                    <li><a href="/es/games/player_chain.html" class="hover:underline hover:text-accent transition-colors">Cadena de Jugadores</a></li>
+                    <li><a href="/es/games/played_with.html" class="hover:underline hover:text-accent transition-colors">Jugó Con</a></li>
+                    <li><a href="/es/games/passport_fc.html" class="hover:underline hover:text-accent transition-colors">Pasaporte FC</a></li>
+                    <li><a href="/es/games/this_and_that.html" class="hover:underline hover:text-accent transition-colors">Esto y Aquello</a></li>
+                    <li><a href="/es/games/anyone_but.html" class="hover:underline hover:text-accent transition-colors">Cualquiera Menos</a></li>
+                    <li><a href="/es/games/linem_up.html" class="hover:underline hover:text-accent transition-colors">Once Inicial</a></li>
+                    <li><a href="/es/games/teammates.html" class="hover:underline hover:text-accent transition-colors">Compañeros</a></li>
+                    <li><a href="/es/games/more_or_less.html" class="hover:underline hover:text-accent transition-colors">Más o Menos</a></li>
+                    <li><a href="/es/games/footy_grid.html" class="hover:underline hover:text-accent transition-colors">Cuadrícula Fútbol</a></li>
+                    <li><a href="/es/games/career_flight.html" class="hover:underline hover:text-accent transition-colors">Vuelo de Carrera</a></li>
+                </ul>
+            </div>
+            <div class="fa-footer-group" data-footer-group="hubs_and_guides">
+                <p class="fa-footer-group-title">Hubs y Guías</p>
+                <ul class="fa-footer-list">
+                    <li><a href="/es/ligas/" class="hover:underline hover:text-accent transition-colors">Todas las Ligas</a></li>
+                    <li><a href="/es/clubes/" class="hover:underline hover:text-accent transition-colors">Los 40 Clubes</a></li>
+                    <li><a href="/es/selecciones/" class="hover:underline hover:text-accent transition-colors">Las 16 Selecciones</a></li>
+                    <li><a href="/es/premios/" class="hover:underline hover:text-accent transition-colors">Premios y Honores</a></li>
+                    <li><a href="/es/trivia/" class="hover:underline hover:text-accent transition-colors">Preguntas de Trivia</a></li>
+                    <li><a href="/es/respuestas/" class="hover:underline hover:text-accent transition-colors">Respuestas de Ayer</a></li>
+                    <li><a href="/es/guias/" class="hover:underline hover:text-accent transition-colors">Todas las Guías</a></li>
+                    <li><a href="/es/jugar/pasa-y-juega/" class="hover:underline hover:text-accent transition-colors">Pasa y Juega (2P)</a></li>
+                    <li><a href="/es/jugar/reto-online/" class="hover:underline hover:text-accent transition-colors">Reto Online</a></li>
+                    <li><a href="/es/jugar/practica/" class="hover:underline hover:text-accent transition-colors">Práctica (Packs)</a></li>
+                    <li><a href="/es/guias/juegos-wordle-futbol/" class="hover:underline hover:text-accent transition-colors">Juegos Wordle de Fútbol</a></li>
+                    <li><a href="/es/guias/como-jugar/" class="hover:underline hover:text-accent transition-colors">Cómo Jugar</a></li>
+                    <li><a href="/es/guias/verificacion-datos-fichajes/" class="hover:underline hover:text-accent transition-colors">Verificación de Fichajes</a></li>
+                    <li><a href="/es/guias/errores-trivia-futbol/" class="hover:underline hover:text-accent transition-colors">Errores y Trampas VAR</a></li>
+                </ul>
+            </div>
+            <div class="fa-footer-group" data-footer-group="legal">
+                <p class="fa-footer-group-title">Legal e Información</p>
+                <ul class="fa-footer-list">
+                    <li><a href="/es/about.html" class="hover:underline hover:text-accent transition-colors">Acerca de</a></li>
+                    <li><a href="/es/contact.html" class="hover:underline hover:text-accent transition-colors">Contacto</a></li>
+                    <li><a href="/es/report-bug.html" class="hover:underline hover:text-accent transition-colors">Reportar Error</a></li>
+                    <li><a href="/es/marketing.html" class="hover:underline hover:text-accent transition-colors">Kit de Prensa</a></li>
+                    <li><a href="/es/privacy.html" class="hover:underline hover:text-accent transition-colors">Política de Privacidad</a></li>
+                    <li><a href="/es/terms.html" class="hover:underline hover:text-accent transition-colors">Términos y Condiciones</a></li>
+                    <li><a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Preferencias de Cookies</a></li>
+                    <li><a href="/es/" class="hover:underline hover:text-accent transition-colors">Arcade Diario</a></li>
+                </ul>
+            </div>
+        </nav>
     </footer>
-    <script defer src="../../../games/footy-i18n-shell.es.min.js?v=229"></script>
-    <script type="module" src="../../../games/footy-shell.min.js?v=229"></script>
-    <script defer src="../../../games/entity-micro-trivia.js?v=229"></script>
+    <script defer src="../../../games/footy-i18n-shell.es.min.js?v=230"></script>
+    <script type="module" src="../../../games/footy-shell.min.js?v=230"></script>
+    <script defer src="../../../games/entity-micro-trivia.js?v=230"></script>
 </body>
 </html>

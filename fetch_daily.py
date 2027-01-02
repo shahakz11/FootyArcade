@@ -122,7 +122,7 @@ ES_OUTPUT_DIR = os.path.join("es", "games")
 PT_OUTPUT_DIR = os.path.join("pt", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "229"
+ASSET_VERSION = "230"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1
@@ -1137,8 +1137,8 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None, matchday_con
     header_html = build_content_hubs.render_header("pt", "../", "/", "/es/", pt_path="/pt/")
     footer_html = build_content_hubs.render_footer("pt", "../")
     footer_html = re.sub(
-        r'(<div class="fa-footer-links"><a href="/pt/about\.html">[\s\S]*?</div>)\s*<div class="fa-footer-links">[\s\S]*?</footer>',
-        r"\1\n        <!-- GEO:HOME_FOOTER_LINKS_START -->\n<!-- GEO:HOME_FOOTER_LINKS_END -->\n    </footer>",
+        r'<nav\s+class="fa-footer-links\b[\s\S]*?</nav>\s*</footer>',
+        "<!-- GEO:HOME_FOOTER_LINKS_START -->\n<!-- GEO:HOME_FOOTER_LINKS_END -->\n    </footer>",
         footer_html,
         count=1,
     )

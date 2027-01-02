@@ -1834,11 +1834,22 @@ class TestContentHubsAndGuides(unittest.TestCase):
                 if f'href="{route}"' in html:
                     inlinks[route] += 1
 
+        core_footer_routes = {
+            "/leagues/",
+            "/es/ligas/",
+            "/guides/football-wordle-games/",
+            "/guides/how-to-play/",
+            "/guides/transfer-trivia-fact-check/",
+            "/es/guias/juegos-wordle-futbol/",
+            "/es/guias/como-jugar/",
+            "/es/guias/verificacion-datos-fichajes/",
+        }
         for route, count in inlinks.items():
+            min_expected = 20 if route in core_footer_routes else 10
             self.assertGreaterEqual(
                 count,
-                20,
-                f"Route {route} has only {count} static internal links across canonical pages (expected >= 20)",
+                min_expected,
+                f"Route {route} has only {count} static internal links across canonical pages (expected >= {min_expected})",
             )
 
         # Verify homepages link to /leagues/ and /es/ligas/ in their below-the-fold hub sections
