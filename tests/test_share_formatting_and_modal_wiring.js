@@ -3409,9 +3409,143 @@ async function runLazyShareRebindAndBlockedPopupTests() {
   );
 }
 
+// Dedicated Footy Grid text-share branch (EN/ES/PT) + Career Flight spoiler guard
+function runFootyGridAndCareerFlightShareTests() {
+  const cases = [
+    {
+      lang: 'en',
+      sub: '🧩 3×3 Football Grid',
+      win: '🏆 ALL 9 CELLS SOLVED!',
+      partial: '🎖️ 6/9 CELLS SOLVED',
+      loss: '❌ 3/9 CELLS',
+      rarity: '💎 Rarity Score: 84 (Elite)',
+    },
+    {
+      lang: 'es',
+      sub: '🧩 Cuadrícula 3×3 de Fútbol',
+      win: '🏆 ¡LAS 9 CASILLAS RESUELTAS!',
+      partial: '🎖️ 6/9 CASILLAS RESUELTAS',
+      loss: '❌ 3/9 CASILLAS',
+      rarity: '💎 Rareza: 84 (Elite)',
+    },
+    {
+      lang: 'pt',
+      sub: '🧩 Grade 3×3 de Futebol',
+      win: '🏆 TODAS AS 9 CASAS RESOLVIDAS!',
+      partial: '🎖️ 6/9 CASAS RESOLVIDAS',
+      loss: '❌ 3/9 CASAS',
+      rarity: '💎 Raridade: 84 (Elite)',
+    },
+  ];
+
+  for (const c of cases) {
+    const prefix = c.lang === 'en' ? '' : `${c.lang}/`;
+    const { mockWin } = createMockWindow({
+      lang: c.lang,
+      url: `https://playmaker.best/${prefix}games/footy_grid.html`,
+    });
+    const { FootyUI } = loadFootyEnv(mockWin);
+
+    const winText = FootyUI.buildShareText(
+      {
+        gameId: 'footy_grid',
+        puzzleNum: 19,
+        won: true,
+        outcome: 'win',
+        score: 9,
+        maxScore: 9,
+        lives: 3,
+        targetName: 'Footy Grid',
+        customEmojiGrid: '🟩🟩🟩\n🟩🟩🟩\n🟩🟩🟩',
+        rarityScore: 84,
+        rarityTier: 'Elite',
+      },
+      'share'
+    );
+    assert.ok(winText.includes(c.sub), `[${c.lang}] Footy Grid win missing subtitle:\n${winText}`);
+    assert.ok(winText.includes(c.win), `[${c.lang}] Footy Grid win missing status:\n${winText}`);
+    assert.ok(winText.includes(c.rarity), `[${c.lang}] Footy Grid win missing rarity:\n${winText}`);
+
+    const partialText = FootyUI.buildShareText(
+      {
+        gameId: 'footy_grid',
+        puzzleNum: 19,
+        won: false,
+        isPartial: true,
+        outcome: 'partial',
+        score: 6,
+        maxScore: 9,
+        lives: 1,
+        targetName: '',
+        customEmojiGrid: '🟩🟩⬛\n🟩🟩⬛\n🟩🟩⬛',
+        rarityScore: 84,
+        rarityTier: 'Elite',
+      },
+      'share'
+    );
+    assert.ok(
+      partialText.includes(c.sub),
+      `[${c.lang}] Footy Grid partial missing subtitle:\n${partialText}`
+    );
+    assert.ok(
+      partialText.includes(c.partial),
+      `[${c.lang}] Footy Grid partial missing status:\n${partialText}`
+    );
+
+    const lossText = FootyUI.buildShareText(
+      {
+        gameId: 'footy_grid',
+        puzzleNum: 19,
+        won: false,
+        isPartial: false,
+        outcome: 'loss',
+        score: 3,
+        maxScore: 9,
+        lives: 0,
+        targetName: 'Footy Grid',
+        customEmojiGrid: '🟩⬛⬛\n🟩⬛⬛\n🟩⬛⬛',
+      },
+      'share'
+    );
+    assert.ok(
+      lossText.includes(c.loss),
+      `[${c.lang}] Footy Grid loss missing status:\n${lossText}`
+    );
+
+    // Career Flight text share must never leak mystery player name
+    const cfText = FootyUI.buildShareText(
+      {
+        gameId: 'career_flight',
+        puzzleNum: 42,
+        won: true,
+        outcome: 'win',
+        score: 4,
+        maxScore: 5,
+        lives: 4,
+        targetName: 'SECRET_CAREER_FLIGHT_PLAYER',
+        totalDistanceKm: 18450,
+        customEmojiGrid: '✈️ 🚗 ✈️\n🟥🟩',
+      },
+      'share'
+    );
+    assert.ok(
+      !cfText.includes('SECRET_CAREER_FLIGHT_PLAYER'),
+      `[${c.lang}] Career Flight text share must not leak targetName:\n${cfText}`
+    );
+    assert.ok(
+      cfText.includes('🛫') && cfText.includes('km'),
+      `[${c.lang}] Career Flight text share must show distance:\n${cfText}`
+    );
+  }
+  console.log(
+    '  ✓ Verified dedicated Footy Grid share text (EN/ES/PT) and Career Flight spoiler guard'
+  );
+}
+
 runAsyncModalTests()
   .then(() => runH2HShareCopyTests())
   .then(() => runLazyShareRebindAndBlockedPopupTests())
+  .then(() => runFootyGridAndCareerFlightShareTests())
   .then(() => {
     console.log('\n🎉 ALL SHARE FORMATTING & MODAL WIRING TESTS PASSED!\n');
   })
