@@ -22476,6 +22476,13 @@
     ) {
       out.lastSyncedPlayedUtcDate = raw.lastSyncedPlayedUtcDate;
     }
+    if (
+      typeof raw?.dismissedUntil === 'string' &&
+      raw.dismissedUntil &&
+      !Number.isNaN(Date.parse(raw.dismissedUntil))
+    ) {
+      out.dismissedUntil = raw.dismissedUntil;
+    }
     return out;
   }
 
@@ -22716,7 +22723,7 @@
   }
 
   function _finishReminderAction(opts, lang, time, method, evName, msg) {
-    setReminderPrefs({ time, addedAt: new Date().toISOString() });
+    setReminderPrefs({ time, addedAt: new Date().toISOString(), dismissedUntil: null });
     FootyAnnouncer.announce(msg, 'polite');
     const entrySource = _resolveEntrySource(opts);
     trackEvent(
@@ -23448,6 +23455,7 @@
         timeZone,
         pushEnabled: true,
         pushEndpoint: serialized.endpoint,
+        dismissedUntil: null,
       });
       return { ok: true, time, timeZone, locale, prefs };
     })();
@@ -25035,7 +25043,10 @@
         `</div><button type="button" id="fa-toggle-push-reminders" class="fa-switch" role="switch" aria-checked="${isPushActive ? 'true' : 'false'}"${initialPushDisabled ? ' disabled="" aria-disabled="true"' : ''} aria-labelledby="fa-setting-push-label" aria-describedby="fa-setting-push-desc"><span class="fa-switch-thumb" aria-hidden="true"></span></button></div>` +
         `<div id="fa-push-status-bar" class="${initialPushBarClass}" role="status" aria-live="polite">${initialPushStatus.tone === 'hidden' ? '' : renderPushStatusInner(initialPushStatus)}</div>`
       : '';
-    const icsLabel = _sKey('rem_ics', pick('Download .ics', 'Descargar .ics', 'Baixar .ics'));
+    const icsLabel = _sKey(
+      'rem_ics',
+      pick('Calendar file', 'Archivo de calendario', 'Arquivo de agenda')
+    );
     const calendarControlsHtml = isPushConfigured
       ? `<div class="fa-reminder-calendar-row">` +
         `<span class="fa-reminder-calendar-label">${esc(calendarOrLabel)}</span>` +
@@ -40658,7 +40669,14 @@
               bindReminderActiveBtn();
 
               let reminderCardEl = $id('fa-modal-reminder-card');
-              if (hasActiveReminder) {
+              const pushSupport = getPushSupportState({ allowRemoteVapidKey: true });
+              const dismissedUntilMs = reminderPrefs?.dismissedUntil
+                ? Date.parse(reminderPrefs.dismissedUntil)
+                : NaN;
+              const isReminderDismissed =
+                Number.isFinite(dismissedUntilMs) && dismissedUntilMs > Date.now();
+              const isPushDenied = pushSupport.permission === 'denied';
+              if (hasActiveReminder || isReminderDismissed || isPushDenied) {
                 reminderCardEl?.remove?.();
               } else {
                 if (!reminderCardEl) {
@@ -40667,6 +40685,21 @@
                 }
                 reminderCardEl.className = 'fa-modal-reminder-card';
                 actionZone.appendChild?.(reminderCardEl);
+
+                const hadFocusInCard = () => {
+                  const ae = typeof document !== 'undefined' ? document.activeElement : null;
+                  return Boolean(
+                    ae && reminderCardEl && (ae === reminderCardEl || reminderCardEl.contains?.(ae))
+                  );
+                };
+
+                const isFocusLostOrInCard = () => {
+                  const ae = typeof document !== 'undefined' ? document.activeElement : null;
+                  if (!ae || ae === document.body || ae === document.documentElement) return true;
+                  return Boolean(
+                    reminderCardEl && (ae === reminderCardEl || reminderCardEl.contains?.(ae))
+                  );
+                };
 
                 const trackInlineReminderClick = () => {
                   trackEvent('reminder_cta_click', {
@@ -40677,7 +40710,8 @@
                   });
                 };
 
-                const switchToActiveBadge = (prefs) => {
+                const switchToActiveBadge = (prefs, switchOpts = {}) => {
+                  const shouldRestoreFocus = Boolean(switchOpts.restoreFocus) || hadFocusInCard();
                   reminderCardEl?.remove?.();
                   const activeBtn = $el('button');
                   activeBtn.type = 'button';
@@ -40704,22 +40738,30 @@
                   ]) {
                     $id(staleId)?.remove?.();
                   }
+                  if (shouldRestoreFocus && FootyDialog.isOpen(modal)) {
+                    moveFocusSafely(activeBtn, ['#modal-close-btn', '#result-modal']);
+                  }
                 };
 
                 const targetTime = reminderPrefs.time;
                 const displayTime = formatReminderDisplayTime(targetTime, lang);
                 const gcalUrl = buildGoogleCalendarUrl({ time: targetTime, lang });
                 const cardTitle = uiT('rem_cta', reminderLabel);
-                const icsLabel = _mPick(lang, '.ics', '.ics', '.ics');
-                const gcalLabel = _mPick(lang, 'Google', 'Google', 'Google');
+                const icsLabel = _mPick(
+                  lang,
+                  'Apple / Outlook',
+                  'Apple / Outlook',
+                  'Apple / Outlook'
+                );
+                const gcalLabel = _mPick(
+                  lang,
+                  'Google Calendar',
+                  'Google Calendar',
+                  'Google Agenda'
+                );
                 const icsAriaLabel = uiT(
                   'rem_ics',
-                  _mPick(
-                    lang,
-                    'Download .ics calendar reminder',
-                    'Descargar recordatorio .ics',
-                    'Baixar lembrete .ics'
-                  )
+                  _mPick(lang, 'Calendar file', 'Archivo de calendario', 'Arquivo de agenda')
                 );
                 const gcalAriaLabel = _mPick(
                   lang,
@@ -40727,11 +40769,50 @@
                   'Añadir recordatorio diario a Google Calendar',
                   'Adicionar lembrete diário ao Google Agenda'
                 );
+                const dismissAriaLabel = _mPick(
+                  lang,
+                  'Dismiss reminder',
+                  'Descartar recordatorio',
+                  'Dispensar lembrete'
+                );
+                const dismissBtnHtml = `<button type="button" id="fa-modal-reminder-dismiss-btn" class="fa-modal-reminder-dismiss" aria-label="${escapeStatsHtml(dismissAriaLabel)}">${faIconSvg(ICON_CLOSE, 16, 'shrink-0')}</button>`;
                 const calendarFallbackHtml =
                   `<div class="fa-modal-reminder-cal-row">` +
                   `<button type="button" id="fa-modal-reminder-ics-btn" class="fa-modal-reminder-cal-btn" aria-label="${escapeStatsHtml(icsAriaLabel)}">${faIconSvg(_MODAL_ICON_CALENDAR, 14, 'shrink-0')}<span>${escapeStatsHtml(icsLabel)}</span></button>` +
                   `<a id="fa-modal-reminder-gcal-btn" href="${escapeStatsHtml(gcalUrl)}" target="_blank" rel="noopener noreferrer" class="fa-modal-reminder-cal-btn" aria-label="${escapeStatsHtml(gcalAriaLabel)}">${faIconSvg(_MODAL_ICON_EXTERNAL_LINK, 14, 'shrink-0')}<span>${escapeStatsHtml(gcalLabel)}</span></a>` +
                   `</div>`;
+
+                const bindDismissBtn = () => {
+                  qId(reminderCardEl, 'fa-modal-reminder-dismiss-btn')?.addEventListener?.(
+                    'click',
+                    () => {
+                      const shouldRestoreFocus = hadFocusInCard();
+                      const dismissedUntil = new Date(
+                        Date.now() + 14 * 24 * 60 * 60 * 1000
+                      ).toISOString();
+                      setReminderPrefs({ dismissedUntil });
+                      reminderCardEl?.remove?.();
+                      if (shouldRestoreFocus && FootyDialog.isOpen(modal)) {
+                        moveFocusSafely('#modal-close-btn', ['#result-modal']);
+                      }
+                      FootyAnnouncer.announce(
+                        _mPick(
+                          lang,
+                          'Daily reminder dismissed.',
+                          'Recordatorio diario descartado.',
+                          'Lembrete diário dispensado.'
+                        ),
+                        'polite'
+                      );
+                      trackEvent('reminder_card_dismiss', {
+                        from_game: activeGameId || 'unknown',
+                        daily_completed: snapshot.completed,
+                        locale: snapshot.locale,
+                        entry_source: 'result_modal_reminder_cta',
+                      });
+                    }
+                  );
+                };
 
                 const bindCalendarFallbacks = () => {
                   qId(reminderCardEl, 'fa-modal-reminder-ics-btn')?.addEventListener?.(
@@ -40762,7 +40843,8 @@
                 };
 
                 let inlinePushBusy = false;
-                const renderInlineReminderCard = (mode, statusMsg = '') => {
+                const renderInlineReminderCard = (mode, statusMsg = '', renderOpts = {}) => {
+                  const shouldRestoreFocus = Boolean(renderOpts.restoreFocus) || hadFocusInCard();
                   reminderCardEl.setAttribute?.('data-reminder-mode', mode);
                   if (mode === 'push' || mode === 'error') {
                     const isError = mode === 'error';
@@ -40786,7 +40868,10 @@
                       `<span class="fa-modal-reminder-card-title">${faIconSvg(ICON_BELL, 14, 'shrink-0')}<span>${escapeStatsHtml(cardTitle)}</span></span>` +
                       `<span class="fa-modal-reminder-card-desc${isError ? ' is-error' : ''}" role="${isError ? 'status' : 'note'}" aria-live="${isError ? 'polite' : 'off'}">${escapeStatsHtml(subCopy)}</span>` +
                       `</div>` +
+                      `<div class="fa-modal-reminder-card-actions">` +
                       `<button type="button" id="fa-modal-reminder-btn" class="fa-modal-reminder-primary-btn">${faIconSvg(ICON_BELL, 14, 'shrink-0')}<span>${escapeStatsHtml(ctaText)}</span></button>` +
+                      dismissBtnHtml +
+                      `</div>` +
                       `</div>` +
                       (isError ? calendarFallbackHtml : '');
 
@@ -40794,10 +40879,16 @@
                     primaryBtn?.addEventListener?.('click', () => {
                       if (inlinePushBusy) return;
                       inlinePushBusy = true;
+                      const triggeredByFocus =
+                        hadFocusInCard() ||
+                        (typeof document !== 'undefined' && document.activeElement === primaryBtn);
                       trackInlineReminderClick();
                       primaryBtn.disabled = true;
                       primaryBtn.setAttribute?.('aria-busy', 'true');
                       primaryBtn.innerHTML = `${faIconSvg(ICON_BELL, 14, 'shrink-0')}<span>${escapeStatsHtml(_mPick(lang, 'Saving...', 'Guardando...', 'Salvando...'))}</span>`;
+
+                      const canRestoreAsyncFocus = () =>
+                        triggeredByFocus && FootyDialog.isOpen(modal) && isFocusLostOrInCard();
 
                       Promise.resolve(
                         enablePushReminders({
@@ -40808,9 +40899,10 @@
                       )
                         .then((res) => {
                           inlinePushBusy = false;
+                          const restoreFocus = canRestoreAsyncFocus();
                           if (res?.ok) {
                             const updatedPrefs = res.prefs || getReminderPrefs();
-                            switchToActiveBadge(updatedPrefs);
+                            switchToActiveBadge(updatedPrefs, { restoreFocus });
                             FootyAnnouncer.announce(
                               _mPick(
                                 lang,
@@ -40823,7 +40915,7 @@
                             return;
                           }
                           if (res?.reason === 'ios_not_standalone') {
-                            renderInlineReminderCard('ios');
+                            renderInlineReminderCard('ios', '', { restoreFocus });
                             window.FootyUI?.showIOSInstallSheet?.({
                               entrySource: 'result_modal_reminder_cta',
                               fromManual: true,
@@ -40831,7 +40923,7 @@
                             return;
                           }
                           if (res?.reason === 'permission_denied') {
-                            renderInlineReminderCard('denied');
+                            renderInlineReminderCard('denied', '', { restoreFocus });
                             FootyAnnouncer.announce(
                               _mPick(
                                 lang,
@@ -40844,11 +40936,11 @@
                             return;
                           }
                           if (res?.reason === 'unsupported' || res?.reason === 'unconfigured') {
-                            renderInlineReminderCard('calendar');
+                            renderInlineReminderCard('calendar', '', { restoreFocus });
                             return;
                           }
                           if (res?.reason === 'permission_dismissed') {
-                            renderInlineReminderCard('push');
+                            renderInlineReminderCard('push', '', { restoreFocus });
                             return;
                           }
                           const errCopy =
@@ -40865,22 +40957,33 @@
                                   'No se pudo activar. Reintenta o añade al calendario.',
                                   'Não foi possível ativar. Tente novamente ou use a agenda.'
                                 );
-                          renderInlineReminderCard('error', errCopy);
+                          renderInlineReminderCard('error', errCopy, { restoreFocus });
                           FootyAnnouncer.announce(errCopy, 'polite');
                         })
                         .catch(() => {
                           inlinePushBusy = false;
+                          const restoreFocus = canRestoreAsyncFocus();
                           const errCopy = _mPick(
                             lang,
                             "Couldn't enable push. Retry or add to calendar.",
                             'No se pudo activar. Reintenta o añade al calendario.',
                             'Não foi possível ativar. Tente novamente ou use a agenda.'
                           );
-                          renderInlineReminderCard('error', errCopy);
+                          renderInlineReminderCard('error', errCopy, { restoreFocus });
                           FootyAnnouncer.announce(errCopy, 'polite');
                         });
                     });
+                    bindDismissBtn();
                     if (isError) bindCalendarFallbacks();
+                    if (shouldRestoreFocus && FootyDialog.isOpen(modal)) {
+                      moveFocusSafely(qId(reminderCardEl, 'fa-modal-reminder-btn'), [
+                        '#fa-modal-reminder-ics-btn',
+                        '#fa-modal-reminder-gcal-btn',
+                        '#fa-modal-reminder-dismiss-btn',
+                        '#modal-close-btn',
+                        '#result-modal',
+                      ]);
+                    }
                     return;
                   }
 
@@ -40903,7 +41006,10 @@
                       `<span class="fa-modal-reminder-card-title">${faIconSvg(ICON_BELL, 14, 'shrink-0')}<span>${escapeStatsHtml(cardTitle)}</span></span>` +
                       `<span class="fa-modal-reminder-card-desc">${escapeStatsHtml(iosDesc)}</span>` +
                       `</div>` +
+                      `<div class="fa-modal-reminder-card-actions">` +
                       `<button type="button" id="fa-modal-reminder-btn" class="fa-modal-reminder-primary-btn">${faIconSvg(ICON_BELL, 14, 'shrink-0')}<span>${escapeStatsHtml(iosBtnLabel)}</span></button>` +
+                      dismissBtnHtml +
+                      `</div>` +
                       `</div>` +
                       calendarFallbackHtml;
                     qId(reminderCardEl, 'fa-modal-reminder-btn')?.addEventListener?.(
@@ -40916,7 +41022,17 @@
                         });
                       }
                     );
+                    bindDismissBtn();
                     bindCalendarFallbacks();
+                    if (shouldRestoreFocus && FootyDialog.isOpen(modal)) {
+                      moveFocusSafely(qId(reminderCardEl, 'fa-modal-reminder-btn'), [
+                        '#fa-modal-reminder-ics-btn',
+                        '#fa-modal-reminder-gcal-btn',
+                        '#fa-modal-reminder-dismiss-btn',
+                        '#modal-close-btn',
+                        '#result-modal',
+                      ]);
+                    }
                     return;
                   }
 
@@ -40940,18 +41056,25 @@
                     `<span class="fa-modal-reminder-card-title">${faIconSvg(ICON_BELL, 14, 'shrink-0')}<span>${escapeStatsHtml(fallbackTitle)}</span></span>` +
                     `<span class="fa-modal-reminder-card-desc${mode === 'denied' ? ' is-warn' : ''}">${escapeStatsHtml(fallbackDesc)}</span>` +
                     `</div>` +
-                    calendarFallbackHtml +
-                    `</div>`;
+                    dismissBtnHtml +
+                    `</div>` +
+                    calendarFallbackHtml;
+                  bindDismissBtn();
                   bindCalendarFallbacks();
+                  if (shouldRestoreFocus && FootyDialog.isOpen(modal)) {
+                    moveFocusSafely(qId(reminderCardEl, 'fa-modal-reminder-ics-btn'), [
+                      '#fa-modal-reminder-gcal-btn',
+                      '#fa-modal-reminder-dismiss-btn',
+                      '#modal-close-btn',
+                      '#result-modal',
+                    ]);
+                  }
                 };
 
-                const pushSupport = getPushSupportState({ allowRemoteVapidKey: true });
                 if (pushSupport.reason === 'ios_not_standalone') {
                   renderInlineReminderCard('ios');
                 } else if (pushSupport.supported && pushSupport.permission !== 'denied') {
                   renderInlineReminderCard('push');
-                } else if (pushSupport.permission === 'denied') {
-                  renderInlineReminderCard('denied');
                 } else {
                   renderInlineReminderCard('calendar');
                 }

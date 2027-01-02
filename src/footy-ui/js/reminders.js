@@ -52,6 +52,13 @@ function _normalizeReminderPrefs(raw) {
   ) {
     out.lastSyncedPlayedUtcDate = raw.lastSyncedPlayedUtcDate;
   }
+  if (
+    typeof raw?.dismissedUntil === 'string' &&
+    raw.dismissedUntil &&
+    !Number.isNaN(Date.parse(raw.dismissedUntil))
+  ) {
+    out.dismissedUntil = raw.dismissedUntil;
+  }
   return out;
 }
 
@@ -291,7 +298,7 @@ function _resolveEntrySource(opts) {
 }
 
 function _finishReminderAction(opts, lang, time, method, evName, msg) {
-  setReminderPrefs({ time, addedAt: new Date().toISOString() });
+  setReminderPrefs({ time, addedAt: new Date().toISOString(), dismissedUntil: null });
   FootyAnnouncer.announce(msg, 'polite');
   const entrySource = _resolveEntrySource(opts);
   trackEvent(
@@ -1017,6 +1024,7 @@ export function updatePushReminderSchedule(opts = {}) {
       timeZone,
       pushEnabled: true,
       pushEndpoint: serialized.endpoint,
+      dismissedUntil: null,
     });
     return { ok: true, time, timeZone, locale, prefs };
   })();

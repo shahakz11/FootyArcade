@@ -8609,6 +8609,134 @@ async function runTests() {
     );
   });
 
+  await test('Reminder card transitions preserve focus inside #result-modal via moveFocusSafely and suppress denied permission on open', async () => {
+    // 1. Pre-existing Notification.permission === 'denied' suppresses #fa-modal-reminder-card on modal open
+    const hPreDenied = createClientHarness('/games/top_transfers.html', {
+      permission: 'denied',
+    });
+    const preModalEl = hPreDenied.document.createElement('div');
+    preModalEl.id = 'result-modal';
+    const preCard = hPreDenied.document.createElement('div');
+    preCard.className = 'fa-modal-card';
+    preModalEl.appendChild(preCard);
+    hPreDenied.document.body.appendChild(preModalEl);
+    new hPreDenied.FootyUI.FootyModal({ modalId: 'result-modal' }).show({
+      won: true,
+      score: 8,
+      maxScore: 10,
+      gameId: 'top_transfers',
+      track: false,
+    });
+    assert.strictEqual(
+      hPreDenied.document.getElementById('fa-modal-reminder-card'),
+      null,
+      'Must suppress #fa-modal-reminder-card on modal open when Notification.permission is already denied'
+    );
+
+    // 2. Push -> active badge restores focus to #fa-modal-reminder-active (never document.body)
+    const hPushOk = createClientHarness('/games/top_transfers.html', {
+      permission: 'default',
+      requestPermissionResult: 'granted',
+      fetchImpl: async (url) => {
+        if (String(url).includes('/api/push/config')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ vapidPublicKey: VALID_TEST_VAPID_PUBLIC_KEY }),
+          };
+        }
+        return { ok: true, status: 200, json: async () => ({ ok: true }) };
+      },
+    });
+    const okModalEl = hPushOk.document.createElement('div');
+    okModalEl.id = 'result-modal';
+    const okCard = hPushOk.document.createElement('div');
+    okCard.className = 'fa-modal-card';
+    okModalEl.appendChild(okCard);
+    hPushOk.document.body.appendChild(okModalEl);
+    new hPushOk.FootyUI.FootyModal({ modalId: 'result-modal' }).show({
+      won: true,
+      score: 8,
+      maxScore: 10,
+      gameId: 'top_transfers',
+      track: false,
+    });
+    const okBtn = hPushOk.document.getElementById('fa-modal-reminder-btn');
+    okBtn.focus();
+    okBtn.click();
+    // Simulate browser dropping focus to body when primaryBtn becomes disabled
+    hPushOk.document.activeElement = hPushOk.document.body;
+    await new Promise((r) => setTimeout(r, 25));
+    assert.strictEqual(
+      hPushOk.document.activeElement?.id,
+      'fa-modal-reminder-active',
+      'Push activation must move focus to #fa-modal-reminder-active instead of document.body'
+    );
+
+    // 3. Push -> denied transitions focus to #fa-modal-reminder-ics-btn
+    const hDenyNow = createClientHarness('/games/top_transfers.html', {
+      permission: 'default',
+      requestPermissionResult: 'denied',
+    });
+    const denyModalEl = hDenyNow.document.createElement('div');
+    denyModalEl.id = 'result-modal';
+    const denyCard = hDenyNow.document.createElement('div');
+    denyCard.className = 'fa-modal-card';
+    denyModalEl.appendChild(denyCard);
+    hDenyNow.document.body.appendChild(denyModalEl);
+    new hDenyNow.FootyUI.FootyModal({ modalId: 'result-modal' }).show({
+      won: true,
+      score: 8,
+      maxScore: 10,
+      gameId: 'top_transfers',
+      track: false,
+    });
+    const denyBtn = hDenyNow.document.getElementById('fa-modal-reminder-btn');
+    denyBtn.focus();
+    denyBtn.click();
+    hDenyNow.document.activeElement = hDenyNow.document.body;
+    await new Promise((r) => setTimeout(r, 25));
+    assert.strictEqual(
+      hDenyNow.document.activeElement?.id,
+      'fa-modal-reminder-ics-btn',
+      'Transitioning push -> denied must move focus to #fa-modal-reminder-ics-btn'
+    );
+    assert.ok(
+      hDenyNow.document.getElementById('fa-modal-reminder-dismiss-btn'),
+      'Denied transition card must still include #fa-modal-reminder-dismiss-btn'
+    );
+
+    // 4. Push -> error restores focus to retry #fa-modal-reminder-btn
+    const hErr = createClientHarness('/games/top_transfers.html', {
+      permission: 'default',
+      requestPermissionResult: 'granted',
+      fetchStatus: 500,
+    });
+    const errModalEl = hErr.document.createElement('div');
+    errModalEl.id = 'result-modal';
+    const errCard = hErr.document.createElement('div');
+    errCard.className = 'fa-modal-card';
+    errModalEl.appendChild(errCard);
+    hErr.document.body.appendChild(errModalEl);
+    new hErr.FootyUI.FootyModal({ modalId: 'result-modal' }).show({
+      won: true,
+      score: 8,
+      maxScore: 10,
+      gameId: 'top_transfers',
+      track: false,
+    });
+    const errBtn = hErr.document.getElementById('fa-modal-reminder-btn');
+    errBtn.focus();
+    errBtn.click();
+    hErr.document.activeElement = hErr.document.body;
+    await new Promise((r) => setTimeout(r, 25));
+    assert.strictEqual(
+      hErr.document.activeElement?.id,
+      'fa-modal-reminder-btn',
+      'Transitioning push -> error must restore focus to retry #fa-modal-reminder-btn'
+    );
+  });
+
   console.log(`\nAll ${passed} Web Push daily reminder tests passed!`);
 }
 

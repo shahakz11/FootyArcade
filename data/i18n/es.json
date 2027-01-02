@@ -1751,7 +1751,7 @@
     "rem_cta": "Recordatorio Diario",
     "rem_desc": "Elige la hora antes del reinicio 00:00 UTC",
     "rem_desc_local": "Elige cuándo recibir aviso antes del reinicio {resetTime}",
-    "rem_ics": "Descargar .ics",
+    "rem_ics": "Archivo de calendario",
     "rem_lbl": "Hora del Recordatorio Diario",
     "rem_push_active_short": "Push · {time}",
     "rem_push_err_api": "Error del servidor. Reintenta.",

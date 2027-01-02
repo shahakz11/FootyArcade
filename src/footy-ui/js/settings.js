@@ -516,7 +516,10 @@ export function openSettingsModal(triggerEl, opts = {}) {
       `</div><button type="button" id="fa-toggle-push-reminders" class="fa-switch" role="switch" aria-checked="${isPushActive ? 'true' : 'false'}"${initialPushDisabled ? ' disabled="" aria-disabled="true"' : ''} aria-labelledby="fa-setting-push-label" aria-describedby="fa-setting-push-desc"><span class="fa-switch-thumb" aria-hidden="true"></span></button></div>` +
       `<div id="fa-push-status-bar" class="${initialPushBarClass}" role="status" aria-live="polite">${initialPushStatus.tone === 'hidden' ? '' : renderPushStatusInner(initialPushStatus)}</div>`
     : '';
-  const icsLabel = _sKey('rem_ics', pick('Download .ics', 'Descargar .ics', 'Baixar .ics'));
+  const icsLabel = _sKey(
+    'rem_ics',
+    pick('Calendar file', 'Archivo de calendario', 'Arquivo de agenda')
+  );
   const calendarControlsHtml = isPushConfigured
     ? `<div class="fa-reminder-calendar-row">` +
       `<span class="fa-reminder-calendar-label">${esc(calendarOrLabel)}</span>` +
