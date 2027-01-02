@@ -38,13 +38,13 @@ class TestCareerFlightWebGame(unittest.TestCase):
         self.assertTrue(payload["player_name"])
         self.assertTrue(payload["verified_geo"])
         self.assertEqual(payload["geo_fallback_clubs"], [])
-        self.assertGreaterEqual(len(payload["legs"]), 2)
+        self.assertGreaterEqual(len(payload["legs"]), 3)
         self.assertGreater(payload["total_distance_km"], 0)
 
         # Verify chronological ordering and geo coordinates
         for idx, leg in enumerate(payload["legs"], start=1):
             self.assertIn(leg["travel_method"], ("flight", "car"))
-            self.assertGreaterEqual(leg["distance_km"], 0)
+            self.assertGreater(leg["distance_km"], 0)
             for side in ("from_loc", "to_loc"):
                 loc = leg[side]
                 self.assertFalse(
@@ -332,6 +332,221 @@ class TestCareerFlightWebGame(unittest.TestCase):
                     html,
                     f"{path} must not hardcode English #flight-map-title",
                 )
+
+    def test_all_360_days_contiguous_min_3_legs_positive_distance_verified_geo_and_zero_td_overlap(
+        self,
+    ):
+        import fetch_daily
+        from scripts.alias_utils import normalize_search_text
+
+        seen_players = set()
+        for d in range(1, 361):
+            cf, _ = fetch_daily.load_career_flight(d)
+            self.assertIsNotNone(cf, f"Missing Career Flight puzzle for day {d}")
+            self.assertEqual(cf["game_day"], d)
+            self.assertTrue(cf["verified_geo"], f"Day {d} failed verified_geo")
+            self.assertEqual(cf["geo_fallback_clubs"], [], f"Day {d} has fallback clubs")
+
+            legs = cf["legs"]
+            self.assertGreaterEqual(
+                len(legs), 3, f"Day {d} ({cf['player_name']}) has fewer than 3 legs"
+            )
+            for idx, leg in enumerate(legs):
+                self.assertGreater(
+                    leg["distance_km"],
+                    0,
+                    f"Day {d} leg {idx} ({leg['from_club']} -> {leg['to_club']}) has 0 km distance",
+                )
+                if idx > 0:
+                    self.assertEqual(
+                        legs[idx - 1]["to_club"],
+                        leg["from_club"],
+                        f"Day {d} ({cf['player_name']}) disjoint transition at leg {idx}: "
+                        f"{legs[idx - 1]['to_club']} != {leg['from_club']}",
+                    )
+
+            td, _ = fetch_daily.load_transfer_destination(d)
+            if td:
+                cf_pid = str(cf.get("player_id") or "").strip()
+                td_pid = str(td.get("player_id") or "").strip()
+                if cf_pid and td_pid:
+                    self.assertNotEqual(
+                        cf_pid,
+                        td_pid,
+                        f"Day {d} player_id collision between Career Flight and Transfer Destination",
+                    )
+                self.assertNotEqual(
+                    normalize_search_text(cf["player_name"]),
+                    normalize_search_text(td["player_name"]),
+                    f"Day {d} player_name collision between Career Flight and Transfer Destination",
+                )
+
+            seen_players.add(normalize_search_text(cf["player_name"]))
+
+        self.assertEqual(len(seen_players), 360, "Expected 360 unique Career Flight players")
+
+    def test_audit_career_flight_passes_360_days_and_fails_on_synthetic_violations(self):
+        from unittest.mock import patch
+        from scripts.verify_daily_puzzles import PuzzleVerifier
+
+        verifier = PuzzleVerifier()
+        for d in range(1, 361):
+            verifier.issues.clear()
+            verifier.audit_career_flight(d)
+            errs = [iss for iss in verifier.issues if iss.get("severity") == "ERROR"]
+            self.assertEqual(errs, [], f"audit_career_flight({d}) reported errors: {errs}")
+
+        base_loc = {
+            "city": "Madrid",
+            "country": "Spain",
+            "code": "ESP",
+            "flag": "🇪🇸",
+            "lat": 40.4168,
+            "lon": -3.7038,
+        }
+        other_loc = {
+            "city": "London",
+            "country": "England",
+            "code": "ENG",
+            "flag": "🏴",
+            "lat": 51.5074,
+            "lon": -0.1278,
+        }
+
+        def _make_leg(fc, tc, dist=1260.0, tdate="2020-07-01"):
+            return {
+                "from_club": fc,
+                "to_club": tc,
+                "season": "20/21",
+                "fee": 10000000.0,
+                "transfer_date": tdate,
+                "from_loc": base_loc,
+                "to_loc": other_loc,
+                "distance_km": dist,
+                "travel_method": "flight",
+                "is_domestic": False,
+            }
+
+        td_fixture = ({"player_id": "9999", "player_name": "Transfer Dest Star"}, {})
+
+        # 1. Disjoint legs must fail
+        disjoint_cf = (
+            {
+                "game_day": 1,
+                "player_id": "1001",
+                "player_name": "Disjoint Player",
+                "verified_geo": True,
+                "geo_fallback_clubs": [],
+                "total_distance_km": 3780.0,
+                "legs": [
+                    _make_leg("Porto", "Real Madrid", 500.0, "2018-07-01"),
+                    _make_leg("Chelsea", "Bayern Munich", 900.0, "2020-07-01"),
+                    _make_leg("Bayern Munich", "Juventus", 600.0, "2022-07-01"),
+                ],
+            },
+            {},
+        )
+        with (
+            patch("scripts.verify_daily_puzzles.load_career_flight", return_value=disjoint_cf),
+            patch(
+                "scripts.verify_daily_puzzles.load_transfer_destination", return_value=td_fixture
+            ),
+        ):
+            verifier.issues.clear()
+            verifier.audit_career_flight(1)
+            msgs = [iss["message"] for iss in verifier.issues if iss.get("severity") == "ERROR"]
+            self.assertTrue(any("Disjoint leg transition" in m for m in msgs), msgs)
+
+        # 2. Two-leg puzzle must fail
+        two_leg_cf = (
+            {
+                "game_day": 1,
+                "player_id": "1002",
+                "player_name": "Short Route Player",
+                "verified_geo": True,
+                "geo_fallback_clubs": [],
+                "total_distance_km": 1400.0,
+                "legs": [
+                    _make_leg("Porto", "Real Madrid", 500.0, "2018-07-01"),
+                    _make_leg("Real Madrid", "Chelsea", 900.0, "2020-07-01"),
+                ],
+            },
+            {},
+        )
+        with (
+            patch("scripts.verify_daily_puzzles.load_career_flight", return_value=two_leg_cf),
+            patch(
+                "scripts.verify_daily_puzzles.load_transfer_destination", return_value=td_fixture
+            ),
+        ):
+            verifier.issues.clear()
+            verifier.audit_career_flight(1)
+            msgs = [iss["message"] for iss in verifier.issues if iss.get("severity") == "ERROR"]
+            self.assertTrue(any("at least 3 legs" in m for m in msgs), msgs)
+
+        # 3. 0.0 km derby leg must fail
+        zero_km_cf = (
+            {
+                "game_day": 1,
+                "player_id": "1003",
+                "player_name": "Derby Zero Player",
+                "verified_geo": True,
+                "geo_fallback_clubs": [],
+                "total_distance_km": 1400.0,
+                "legs": [
+                    _make_leg("Genoa", "Sampdoria", 0.0, "2018-07-01"),
+                    _make_leg("Sampdoria", "Roma", 400.0, "2020-07-01"),
+                    _make_leg("Roma", "Chelsea", 1000.0, "2022-07-01"),
+                ],
+            },
+            {},
+        )
+        with (
+            patch("scripts.verify_daily_puzzles.load_career_flight", return_value=zero_km_cf),
+            patch(
+                "scripts.verify_daily_puzzles.load_transfer_destination", return_value=td_fixture
+            ),
+        ):
+            verifier.issues.clear()
+            verifier.audit_career_flight(1)
+            msgs = [iss["message"] for iss in verifier.issues if iss.get("severity") == "ERROR"]
+            self.assertTrue(any("non-positive distance_km" in m for m in msgs), msgs)
+
+        # 4. Same-day Transfer Destination collision must fail
+        collision_cf = (
+            {
+                "game_day": 1,
+                "player_id": "9999",
+                "player_name": "Transfer Dest Star",
+                "verified_geo": True,
+                "geo_fallback_clubs": [],
+                "total_distance_km": 2000.0,
+                "legs": [
+                    _make_leg("Porto", "Real Madrid", 500.0, "2018-07-01"),
+                    _make_leg("Real Madrid", "Chelsea", 900.0, "2020-07-01"),
+                    _make_leg("Chelsea", "Juventus", 600.0, "2022-07-01"),
+                ],
+            },
+            {},
+        )
+        with (
+            patch("scripts.verify_daily_puzzles.load_career_flight", return_value=collision_cf),
+            patch(
+                "scripts.verify_daily_puzzles.load_transfer_destination", return_value=td_fixture
+            ),
+        ):
+            verifier.issues.clear()
+            verifier.audit_career_flight(1)
+            msgs = [iss["message"] for iss in verifier.issues if iss.get("severity") == "ERROR"]
+            self.assertTrue(any("Same-day player collision" in m for m in msgs), msgs)
+
+    def test_short_renderer_and_svg_map_defensive_pin_safeguard(self):
+        short_src = (ROOT / "render_career_flight_short.py").read_text(encoding="utf-8")
+        self.assertIn("daily_career_flight_games.csv", short_src)
+        self.assertNotIn('os.path.join(BASE_DIR, "daily_destination_games.csv")', short_src)
+
+        js_src = (ROOT / "src" / "engines" / "career_flight.js").read_text(encoding="utf-8")
+        self.assertIn("idx === 0 || leg.from_club !== visibleLegs[idx - 1].to_club", js_src)
 
 
 if __name__ == "__main__":

@@ -11251,6 +11251,8 @@ class PuzzleVerifier:
         )
 
     def audit_career_flight(self, puzzle_num):
+        from scripts.alias_utils import canonicalize_club_name
+
         data, _ = load_career_flight(puzzle_num)
         if not data:
             self.log_issue(
@@ -11262,11 +11264,20 @@ class PuzzleVerifier:
             return None, "", {}
 
         player_name = str(data.get("player_name") or "").strip()
+        player_id = data.get("player_id")
+        player_id_str = "" if player_id is None else str(player_id).strip()
         legs = data.get("legs") or []
         if not player_name:
             self.log_issue("career_flight", puzzle_num, "ERROR", "Missing player_name")
         if not legs:
             self.log_issue("career_flight", puzzle_num, "ERROR", "Empty legs list")
+        elif len(legs) < 3:
+            self.log_issue(
+                "career_flight",
+                puzzle_num,
+                "ERROR",
+                f"Career Flight puzzle requires at least 3 legs, found {len(legs)}",
+            )
         if not data.get("verified_geo") or data.get("geo_fallback_clubs"):
             self.log_issue(
                 "career_flight",
@@ -11275,6 +11286,7 @@ class PuzzleVerifier:
                 f"Unmapped Central Europe fallback clubs: {data.get('geo_fallback_clubs')}",
             )
         prev_date = ""
+        prev_to_club = ""
         for idx, leg in enumerate(legs):
             tdate = str(leg.get("transfer_date") or "")
             if prev_date and tdate and tdate < prev_date:
@@ -11285,12 +11297,48 @@ class PuzzleVerifier:
                     f"Leg {idx} out of chronological order ({tdate} < {prev_date})",
                 )
             prev_date = tdate or prev_date
-            if float(leg.get("distance_km", -1)) < 0:
+            dist_km = float(leg.get("distance_km", -1))
+            if dist_km <= 0:
                 self.log_issue(
                     "career_flight",
                     puzzle_num,
                     "ERROR",
-                    f"Leg {idx} has negative distance_km",
+                    f"Leg {idx} has non-positive distance_km ({dist_km})",
+                )
+            from_club = str(leg.get("from_club") or "").strip()
+            to_club = str(leg.get("to_club") or "").strip()
+            if idx > 0 and prev_to_club and from_club:
+                prev_canon = canonicalize_club_name(
+                    prev_to_club, filter_youth=False, filter_non_clubs=False
+                )
+                curr_canon = canonicalize_club_name(
+                    from_club, filter_youth=False, filter_non_clubs=False
+                )
+                if (prev_canon or prev_to_club) != (curr_canon or from_club):
+                    self.log_issue(
+                        "career_flight",
+                        puzzle_num,
+                        "ERROR",
+                        f"Disjoint leg transition at leg {idx}: previous to_club '{prev_to_club}' != from_club '{from_club}'",
+                    )
+            prev_to_club = to_club
+
+        # Cross-mode guard: Career Flight must not duplicate Transfer Destination on the same day
+        td_data, _ = load_transfer_destination(puzzle_num)
+        if td_data:
+            td_name = str(td_data.get("player_name") or "").strip()
+            td_id = td_data.get("player_id")
+            td_id_str = "" if td_id is None else str(td_id).strip()
+            id_match = bool(player_id_str and td_id_str and player_id_str == td_id_str)
+            name_match = bool(
+                player_name and td_name and normalize_str(player_name) == normalize_str(td_name)
+            )
+            if id_match or name_match:
+                self.log_issue(
+                    "career_flight",
+                    puzzle_num,
+                    "ERROR",
+                    f"Same-day player collision with transfer_destination: '{player_name}' (id={player_id_str}) matches '{td_name}' (id={td_id_str})",
                 )
 
         summary_str = (

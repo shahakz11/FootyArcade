@@ -869,6 +869,620 @@ def _has_verified_club_location(club_name, get_club_location_fn):
     return True
 
 
+CAREER_FLIGHT_CSV_COLUMNS = [
+    "player_id",
+    "transfer_date",
+    "transfer_season",
+    "from_club_id",
+    "to_club_id",
+    "from_club_name",
+    "to_club_name",
+    "transfer_fee",
+    "market_value_in_eur",
+    "player_name",
+    "transfer_type",
+    "date_of_birth",
+    "country_of_citizenship",
+    "position",
+    "age_at_transfer",
+    "game_day",
+    "transfer_date_str",
+]
+
+
+def _extract_longest_contiguous_flight_legs(
+    edges,
+    *,
+    get_club_location_fn,
+    haversine_fn,
+    is_fallback_fn,
+    min_legs=3,
+):
+    """Extract the longest contiguous chronological run of legs where:
+    - every club has verified non-fallback coordinates
+    - every leg has rounded distance_km > 0.0
+    - every consecutive leg satisfies leg[i].to_club == leg[i+1].from_club.
+    """
+    best_run = []
+    cur_run = []
+    for edge in edges:
+        fc = str(edge.get("from_club_name") or "").strip()
+        tc = str(edge.get("to_club_name") or "").strip()
+        if not fc or not tc or fc == tc:
+            if len(cur_run) > len(best_run):
+                best_run = cur_run
+            cur_run = []
+            continue
+        loc_from = get_club_location_fn(fc)
+        loc_to = get_club_location_fn(tc)
+        if is_fallback_fn(loc_from) or is_fallback_fn(loc_to):
+            if len(cur_run) > len(best_run):
+                best_run = cur_run
+            cur_run = []
+            continue
+        dist_km = round(
+            float(haversine_fn(loc_from["lat"], loc_from["lon"], loc_to["lat"], loc_to["lon"])),
+            1,
+        )
+        if dist_km <= 0.0:
+            if len(cur_run) > len(best_run):
+                best_run = cur_run
+            cur_run = []
+            continue
+
+        if cur_run and cur_run[-1]["to_club_name"] == fc:
+            cur_run.append(edge)
+        else:
+            if len(cur_run) > len(best_run):
+                best_run = cur_run
+            cur_run = [edge]
+
+    if len(cur_run) > len(best_run):
+        best_run = cur_run
+    return best_run if len(best_run) >= min_legs else []
+
+
+def build_career_flight_dataset(
+    output_path="daily_career_flight_games.csv",
+    *,
+    destination_csv_path="daily_destination_games.csv",
+    transfers_csv_path=None,
+    historical_careers_path="historical_careers.json",
+    all_clubs_path="all_clubs.json",
+    all_players_path="all_players.json",
+    career_db_path=".player_career_db.pkl",
+    target_days=360,
+    min_legs=3,
+):
+    """Build a dedicated $0 daily_career_flight_games.csv with contiguous 3+ leg routes
+    and zero same-day player overlap with daily_destination_games.csv.
+
+    Uses only free local artifacts and existing open datasets:
+      - Kaggle davidcariboo/player-scores transfers.csv (when locally cached; includes free transfers & loans)
+      - Verified local transfer CSVs/JSONs (daily_destination_games.csv, daily_transfer_games.csv,
+        daily_nationality_transfer_games.csv, data/big5_supplemental_club_transfers.json)
+      - historical_careers.json enriched with all_players.json and .player_career_db.pkl
+    """
+    from collections import defaultdict
+    import pickle
+    from scripts.geo_manager import (
+        get_club_location as _get_club_location,
+        haversine_distance_km as _haversine_distance_km,
+        is_central_europe_fallback as _is_fallback,
+    )
+
+    aliases_cfg = load_aliases_config()
+    alias_map = get_club_alias_map(aliases_cfg)
+    norm_alias_map = build_normalized_club_alias_map(alias_map)
+
+    # Load canonical club catalog for club name + club_id parity
+    club_norm_to_canon = {}
+    club_canon_to_id = {}
+    if os.path.exists(all_clubs_path):
+        with open(all_clubs_path, encoding="utf-8") as f_clubs:
+            for item in json.load(f_clubs):
+                if not isinstance(item, dict):
+                    continue
+                cname = str(item.get("name") or "").strip()
+                cid = item.get("club_id")
+                if not cname:
+                    continue
+                club_canon_to_id[cname] = cid
+                club_norm_to_canon[normalize_search_text(cname)] = cname
+                for alias in item.get("aliases") or []:
+                    anorm = normalize_search_text(str(alias))
+                    if anorm and anorm not in club_norm_to_canon:
+                        club_norm_to_canon[anorm] = cname
+
+    def _canon_club(raw_name):
+        cleaned = canonicalize_club_name(
+            raw_name,
+            alias_map=alias_map,
+            normalized_alias_map=norm_alias_map,
+            filter_youth=True,
+            filter_non_clubs=True,
+            use_config_aliases=True,
+        )
+        if not cleaned:
+            return ""
+        return club_norm_to_canon.get(normalize_search_text(cleaned), cleaned)
+
+    # Load player metadata catalog (all_players.json + optional .player_career_db.pkl)
+    players_by_id = {}
+    players_by_norm_name = {}
+    if os.path.exists(all_players_path):
+        with open(all_players_path, encoding="utf-8") as f_players:
+            for rec in json.load(f_players):
+                if not isinstance(rec, dict):
+                    continue
+                pid = normalize_entity_id(rec.get("player_id"))
+                pname = str(rec.get("Name") or rec.get("name") or "").strip()
+                if not pname:
+                    continue
+                meta = {
+                    "player_id": pid,
+                    "player_name": pname,
+                    "country_of_citizenship": normalize_nationality(
+                        str(rec.get("Nationality") or rec.get("nationality") or "").strip()
+                    )
+                    if str(rec.get("Nationality") or rec.get("nationality") or "").strip()
+                    else "",
+                    "position": to_macro_pos(str(rec.get("Position") or rec.get("position") or "")),
+                    "market_value_in_eur": float(
+                        rec.get("peak_market_value")
+                        or rec.get("MarketValue")
+                        or rec.get("autocomplete_weight")
+                        or 0.0
+                    ),
+                }
+                if pid is not None:
+                    players_by_id[str(pid)] = meta
+                pnorm = normalize_search_text(pname)
+                if pnorm and (
+                    pnorm not in players_by_norm_name
+                    or meta["market_value_in_eur"]
+                    > players_by_norm_name[pnorm]["market_value_in_eur"]
+                ):
+                    players_by_norm_name[pnorm] = meta
+
+    # Optional enrichment from .player_career_db.pkl (0-cost local artifact)
+    if os.path.exists(career_db_path):
+        try:
+            with open(career_db_path, "rb") as f_pkl:
+                career_db = pickle.load(f_pkl)
+            if (
+                isinstance(career_db, tuple)
+                and len(career_db) >= 2
+                and isinstance(career_db[1], dict)
+            ):
+                for pname, info in career_db[1].items():
+                    if not isinstance(info, dict):
+                        continue
+                    pnorm = normalize_search_text(str(pname))
+                    if pnorm and pnorm not in players_by_norm_name:
+                        nat_raw = str(info.get("nationality") or "").strip()
+                        players_by_norm_name[pnorm] = {
+                            "player_id": normalize_entity_id(info.get("player_id")),
+                            "player_name": str(info.get("name") or pname).strip(),
+                            "country_of_citizenship": normalize_nationality(nat_raw)
+                            if nat_raw
+                            else "",
+                            "position": to_macro_pos(str(info.get("position") or "")),
+                            "market_value_in_eur": 0.0,
+                        }
+        except Exception:
+            pass
+
+    # Load daily_destination_games.csv schedule for strict same-day cross-mode guard
+    dest_by_day = {}
+    if os.path.exists(destination_csv_path):
+        with open(destination_csv_path, encoding="utf-8", newline="") as f_dest:
+            for row in csv.DictReader(f_dest):
+                try:
+                    gday = int(str(row.get("game_day") or "").strip())
+                except ValueError:
+                    continue
+                if gday not in dest_by_day:
+                    pid_norm = normalize_entity_id(row.get("player_id"))
+                    pname_norm = normalize_search_text(str(row.get("player_name") or ""))
+                    dest_by_day[gday] = (
+                        "" if pid_norm is None else str(pid_norm),
+                        pname_norm,
+                    )
+
+    # Resolve Kaggle transfers.csv if not explicitly provided
+    if transfers_csv_path is None:
+        archive_dir = resolve_player_scores_archive_dir(default_version="679")
+        if archive_dir:
+            candidate_path = os.path.join(archive_dir, "transfers.csv")
+            if os.path.exists(candidate_path):
+                transfers_csv_path = candidate_path
+
+    # Collect dated chronological transfer edges (including free transfers and loans)
+    edges_by_pid = defaultdict(list)
+    edge_meta_by_pid = {}
+
+    def _safe_float(val):
+        try:
+            if val in (None, "", "nan", "NaN"):
+                return 0.0
+            f = float(val)
+            return 0.0 if f != f else f
+        except (TypeError, ValueError):
+            return 0.0
+
+    def _season_from_date(date_str):
+        s = str(date_str or "")[:10]
+        if len(s) >= 7 and s[:4].isdigit() and s[5:7].isdigit():
+            yr = int(s[:4])
+            mo = int(s[5:7])
+            start_yr = yr if mo >= 7 else yr - 1
+            return f"{str(start_yr)[-2:]}/{str(start_yr + 1)[-2:]}"
+        return ""
+
+    def _record_edge(
+        raw_pid,
+        raw_name,
+        raw_from,
+        raw_to,
+        raw_date,
+        raw_season="",
+        raw_fee=0.0,
+        raw_mv=0.0,
+        raw_type="Transfer",
+        raw_dob="",
+        raw_nat="",
+        raw_pos="",
+        raw_age="",
+    ):
+        pid = normalize_entity_id(raw_pid)
+        pname = str(raw_name or "").strip()
+        if pid is None and pname:
+            pm = players_by_norm_name.get(normalize_search_text(pname))
+            if pm:
+                pid = pm.get("player_id")
+        if pid is None:
+            return
+        pid_key = str(pid)
+        pm = players_by_id.get(pid_key) or players_by_norm_name.get(normalize_search_text(pname))
+        if not pname and pm:
+            pname = pm["player_name"]
+        if not pname:
+            return
+
+        fc = _canon_club(raw_from)
+        tc = _canon_club(raw_to)
+        tdate = str(raw_date or "").strip()
+        tdate_short = tdate[:10]
+        if not fc or not tc or fc == tc or not tdate_short:
+            return
+
+        nat_val = str(raw_nat or "").strip()
+        if nat_val:
+            nat_val = normalize_nationality(nat_val)
+        elif pm:
+            nat_val = pm.get("country_of_citizenship", "")
+
+        pos_val = to_macro_pos(str(raw_pos or "").strip()) if str(raw_pos or "").strip() else ""
+        if not pos_val and pm:
+            pos_val = pm.get("position", "Midfield")
+
+        mv_val = max(_safe_float(raw_mv), pm.get("market_value_in_eur", 0.0) if pm else 0.0)
+        season_val = str(raw_season or "").strip() or _season_from_date(tdate_short)
+        fee_val = _safe_float(raw_fee)
+        ttype = str(raw_type or "").strip() or ("Free transfer" if fee_val == 0.0 else "Transfer")
+
+        prev_meta = edge_meta_by_pid.get(pid_key)
+        if prev_meta is None:
+            edge_meta_by_pid[pid_key] = {
+                "player_id": pid,
+                "player_name": pname,
+                "date_of_birth": str(raw_dob or "").strip(),
+                "country_of_citizenship": nat_val,
+                "position": pos_val or "Midfield",
+                "market_value_in_eur": mv_val,
+            }
+        else:
+            if not prev_meta["date_of_birth"] and raw_dob:
+                prev_meta["date_of_birth"] = str(raw_dob).strip()
+            if not prev_meta["country_of_citizenship"] and nat_val:
+                prev_meta["country_of_citizenship"] = nat_val
+            if mv_val > prev_meta["market_value_in_eur"]:
+                prev_meta["market_value_in_eur"] = mv_val
+
+        edges_by_pid[pid_key].append(
+            {
+                "transfer_date": tdate if len(tdate) > 10 else f"{tdate_short} 00:00:00",
+                "transfer_date_short": tdate_short,
+                "transfer_season": season_val,
+                "from_club_id": club_canon_to_id.get(fc, ""),
+                "to_club_id": club_canon_to_id.get(tc, ""),
+                "from_club_name": fc,
+                "to_club_name": tc,
+                "transfer_fee": fee_val,
+                "market_value_in_eur": _safe_float(raw_mv) or mv_val,
+                "transfer_type": ttype,
+                "age_at_transfer": str(raw_age or "").strip(),
+            }
+        )
+
+    # Source A: Kaggle davidcariboo/player-scores transfers.csv (includes free transfers & loans)
+    if transfers_csv_path and os.path.exists(transfers_csv_path):
+        with open(transfers_csv_path, encoding="utf-8", newline="") as f_tr:
+            for r in csv.DictReader(f_tr):
+                _record_edge(
+                    r.get("player_id"),
+                    r.get("player_name"),
+                    r.get("from_club_name"),
+                    r.get("to_club_name"),
+                    r.get("transfer_date"),
+                    raw_season=r.get("transfer_season", ""),
+                    raw_fee=r.get("transfer_fee", 0.0),
+                    raw_mv=r.get("market_value_in_eur", 0.0),
+                    raw_type=r.get("transfer_type", ""),
+                )
+
+    # Source B: Existing free local transfer CSVs and big5 supplemental transfers
+    for local_csv in (
+        destination_csv_path,
+        "daily_transfer_games.csv",
+        "daily_nationality_transfer_games.csv",
+    ):
+        if local_csv and os.path.exists(local_csv):
+            with open(local_csv, encoding="utf-8", newline="") as f_loc:
+                for r in csv.DictReader(f_loc):
+                    _record_edge(
+                        r.get("player_id"),
+                        r.get("player_name"),
+                        r.get("from_club_name"),
+                        r.get("to_club_name"),
+                        r.get("transfer_date"),
+                        raw_season=r.get("transfer_season", ""),
+                        raw_fee=r.get("transfer_fee", 0.0),
+                        raw_mv=r.get("market_value_in_eur", 0.0),
+                        raw_type=r.get("transfer_type", "Transfer"),
+                        raw_dob=r.get("date_of_birth", ""),
+                        raw_nat=r.get("country_of_citizenship") or r.get("nationality_name") or "",
+                        raw_pos=r.get("position", ""),
+                        raw_age=r.get("age_at_transfer", ""),
+                    )
+
+    big5_path = os.path.join("data", "big5_supplemental_club_transfers.json")
+    if os.path.exists(big5_path):
+        with open(big5_path, encoding="utf-8") as f_b5:
+            b5_data = json.load(f_b5)
+        for club_entry in b5_data.get("clubs") or []:
+            for t in club_entry.get("transfers") or []:
+                _record_edge(
+                    t.get("player_id"),
+                    t.get("player_name"),
+                    t.get("from_club_name"),
+                    t.get("to_club_name"),
+                    t.get("transfer_date"),
+                    raw_fee=t.get("transfer_fee", 0.0),
+                    raw_type="Transfer",
+                )
+
+    candidates = []
+    seen_pids = set()
+    seen_names = set()
+
+    # Build candidates from dated chronological transfer chains first
+    for pid_key, raw_edges in sorted(edges_by_pid.items()):
+        # Deduplicate identical (date, from_club, to_club) keeping highest fee / non-empty season
+        dedup = {}
+        for e in raw_edges:
+            k = (e["transfer_date_short"], e["from_club_name"], e["to_club_name"])
+            if k not in dedup or e["transfer_fee"] > dedup[k]["transfer_fee"]:
+                dedup[k] = e
+        sorted_edges = sorted(
+            dedup.values(),
+            key=lambda x: (x["transfer_date_short"], x["transfer_season"], x["from_club_name"]),
+        )
+        run = _extract_longest_contiguous_flight_legs(
+            sorted_edges,
+            get_club_location_fn=_get_club_location,
+            haversine_fn=_haversine_distance_km,
+            is_fallback_fn=_is_fallback,
+            min_legs=min_legs,
+        )
+        if not run:
+            continue
+        meta = edge_meta_by_pid[pid_key]
+        pnorm = normalize_search_text(meta["player_name"])
+        if pid_key in seen_pids or pnorm in seen_names:
+            continue
+        seen_pids.add(pid_key)
+        seen_names.add(pnorm)
+        candidates.append(
+            {
+                "source_priority": 0,  # Dated verified transfer rows first
+                "market_value": meta["market_value_in_eur"],
+                "leg_count": len(run),
+                "player_id": meta["player_id"],
+                "player_name": meta["player_name"],
+                "player_name_norm": pnorm,
+                "date_of_birth": meta["date_of_birth"],
+                "country_of_citizenship": meta["country_of_citizenship"],
+                "position": meta["position"],
+                "legs": run,
+            }
+        )
+
+    # Source C: historical_careers.json (581 verified chronological club sequences)
+    if os.path.exists(historical_careers_path):
+        with open(historical_careers_path, encoding="utf-8") as f_hist:
+            hist_data = json.load(f_hist)
+        for pname, rec in sorted(hist_data.items()):
+            if not isinstance(rec, dict):
+                continue
+            pid = normalize_entity_id(rec.get("player_id"))
+            pnorm = normalize_search_text(pname)
+            pm = (
+                players_by_id.get(str(pid)) if pid is not None else None
+            ) or players_by_norm_name.get(pnorm)
+            if pid is None and pm:
+                pid = pm.get("player_id")
+            if pid is None:
+                continue
+            pid_key = str(pid)
+            if pid_key in seen_pids or pnorm in seen_names:
+                continue
+
+            # Canonicalize clubs while preserving chronological sequence (collapse consecutive dupes)
+            canon_clubs = []
+            for raw_club in rec.get("clubs") or []:
+                cc = _canon_club(raw_club)
+                if not cc:
+                    canon_clubs.append("")
+                    continue
+                if not canon_clubs or canon_clubs[-1] != cc:
+                    canon_clubs.append(cc)
+
+            # Build consecutive legs across chronological club stints
+            hist_edges = []
+            for c_from, c_to in zip(canon_clubs, canon_clubs[1:]):
+                hist_edges.append(
+                    {
+                        "transfer_date": "",
+                        "transfer_date_short": "",
+                        "transfer_season": "",
+                        "from_club_id": club_canon_to_id.get(c_from, ""),
+                        "to_club_id": club_canon_to_id.get(c_to, ""),
+                        "from_club_name": c_from,
+                        "to_club_name": c_to,
+                        "transfer_fee": 0.0,
+                        "market_value_in_eur": pm.get("market_value_in_eur", 0.0) if pm else 0.0,
+                        "transfer_type": "Transfer",
+                        "age_at_transfer": "",
+                    }
+                )
+            run = _extract_longest_contiguous_flight_legs(
+                hist_edges,
+                get_club_location_fn=_get_club_location,
+                haversine_fn=_haversine_distance_km,
+                is_fallback_fn=_is_fallback,
+                min_legs=min_legs,
+            )
+            if not run:
+                continue
+
+            raw_nat = str(rec.get("nationality") or "").strip()
+            nat_val = (
+                normalize_nationality(raw_nat)
+                if raw_nat
+                else (pm.get("country_of_citizenship", "") if pm else "")
+            )
+            raw_pos = str(rec.get("position") or "").strip()
+            pos_val = (
+                to_macro_pos(raw_pos)
+                if raw_pos
+                else (pm.get("position", "Midfield") if pm else "Midfield")
+            )
+            seen_pids.add(pid_key)
+            seen_names.add(pnorm)
+            candidates.append(
+                {
+                    "source_priority": 1,
+                    "market_value": pm.get("market_value_in_eur", 0.0) if pm else 0.0,
+                    "leg_count": len(run),
+                    "player_id": pid,
+                    "player_name": str(pname).strip(),
+                    "player_name_norm": pnorm,
+                    "date_of_birth": "",
+                    "country_of_citizenship": nat_val,
+                    "position": pos_val or "Midfield",
+                    "legs": run,
+                }
+            )
+
+    # Deterministic ranking: dated chains first, then highest profile / richest routes
+    candidates.sort(
+        key=lambda c: (
+            c["source_priority"],
+            -float(c["market_value"] or 0.0),
+            -int(c["leg_count"]),
+            c["player_name_norm"],
+        )
+    )
+
+    if len(candidates) < target_days:
+        raise RuntimeError(
+            f"Only {len(candidates)} contiguous {min_legs}+ leg geo-verified Career Flight "
+            f"candidates found; expected at least {target_days}."
+        )
+
+    # Cross-mode schedule guard: assign game_day 1..target_days with ZERO same-day overlap
+    # against daily_destination_games.csv (by player_id or normalized player_name)
+    remaining = list(candidates)
+    scheduled = []
+    dest_max_day = max(dest_by_day.keys()) if dest_by_day else 0
+
+    for game_day in range(1, target_days + 1):
+        forbidden_ids = set()
+        forbidden_names = set()
+        for check_day in (
+            game_day,
+            ((game_day - 1) % dest_max_day) + 1 if dest_max_day else game_day,
+        ):
+            dest_pair = dest_by_day.get(check_day)
+            if dest_pair:
+                if dest_pair[0]:
+                    forbidden_ids.add(dest_pair[0])
+                if dest_pair[1]:
+                    forbidden_names.add(dest_pair[1])
+
+        chosen_idx = None
+        for idx, cand in enumerate(remaining):
+            if (
+                str(cand["player_id"]) not in forbidden_ids
+                and cand["player_name_norm"] not in forbidden_names
+            ):
+                chosen_idx = idx
+                break
+        if chosen_idx is None:
+            raise RuntimeError(
+                f"Unable to schedule non-overlapping Career Flight candidate for game_day={game_day}"
+            )
+        scheduled.append((game_day, remaining.pop(chosen_idx)))
+
+    out_rows = []
+    for game_day, cand in scheduled:
+        for leg in cand["legs"]:
+            out_rows.append(
+                {
+                    "player_id": cand["player_id"],
+                    "transfer_date": leg["transfer_date"],
+                    "transfer_season": leg["transfer_season"],
+                    "from_club_id": leg["from_club_id"],
+                    "to_club_id": leg["to_club_id"],
+                    "from_club_name": leg["from_club_name"],
+                    "to_club_name": leg["to_club_name"],
+                    "transfer_fee": leg["transfer_fee"],
+                    "market_value_in_eur": leg["market_value_in_eur"],
+                    "player_name": cand["player_name"],
+                    "transfer_type": leg["transfer_type"],
+                    "date_of_birth": cand["date_of_birth"],
+                    "country_of_citizenship": cand["country_of_citizenship"],
+                    "position": cand["position"],
+                    "age_at_transfer": leg["age_at_transfer"],
+                    "game_day": game_day,
+                    "transfer_date_str": leg["transfer_date"],
+                }
+            )
+
+    with open(output_path, "w", encoding="utf-8", newline="") as f_out:
+        writer = csv.DictWriter(f_out, fieldnames=CAREER_FLIGHT_CSV_COLUMNS, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(out_rows)
+
+    print(
+        f"Successfully generated Career Flight dataset ({len(scheduled)} days, "
+        f"{len(out_rows)} legs) in '{output_path}'"
+    )
+    return len(scheduled), len(out_rows)
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Build or append-expand Wave 1 transfer & scorer datasets"
@@ -892,11 +1506,25 @@ def main():
         action="store_true",
         help="Canonicalize club and player aliases in existing transfer CSVs offline",
     )
+    parser.add_argument(
+        "--career-flight-only",
+        action="store_true",
+        help="Build only daily_career_flight_games.csv using free local/cached datasets",
+    )
     args = parser.parse_args()
+    if args.career_flight_only:
+        build_career_flight_dataset(
+            output_path="daily_career_flight_games.csv",
+            destination_csv_path="daily_destination_games.csv",
+            target_days=args.target_days,
+        )
+        return
     if args.canonicalize_existing:
         canonicalize_existing_transfer_csv("daily_transfer_games.csv")
         canonicalize_existing_transfer_csv("daily_nationality_transfer_games.csv")
         canonicalize_existing_transfer_csv("daily_destination_games.csv")
+        if os.path.exists("daily_career_flight_games.csv"):
+            canonicalize_existing_transfer_csv("daily_career_flight_games.csv")
         return
     num_days = args.target_days
     preserve_days = args.preserve_days
@@ -1708,6 +2336,14 @@ def main():
     canonicalize_existing_transfer_csv("daily_destination_games.csv")
     print(
         f"Successfully generated destination game data ({dest_existing_max + len(dest_games_list)} days, preserved 1..{dest_existing_max}) in 'daily_destination_games.csv'"
+    )
+
+    # --- 5b. Generating Dedicated Career Flight Games (Contiguous 3+ Leg Routes) ---
+    build_career_flight_dataset(
+        output_path="daily_career_flight_games.csv",
+        destination_csv_path="daily_destination_games.csv",
+        transfers_csv_path=transfers_file,
+        target_days=num_days,
     )
 
     # --- 6. Generating Top Scorers Games (Leagues & International/European Cups) ---
