@@ -214,6 +214,7 @@ class TestDatasetSourceLoaderAndPortraits(unittest.TestCase):
     def test_build_scripts_have_zero_kagglehub_dataset_download_calls(self) -> None:
         builder_files = [
             "scripts/dataset_source_loader.py",
+            "scripts/kaggle_cache.py",
             "scripts/player_scores_utils.py",
             "scripts/player_stats_aggregator.py",
             "build_transfer_datasets.py",

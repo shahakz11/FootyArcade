@@ -1159,7 +1159,22 @@ class TestReconcileOutreachSheetsRunner(unittest.TestCase):
         }
 
     @classmethod
-    def _sample_response(cls, *, dry_run: bool = False, tripped: bool = True) -> dict:
+    def _sample_response(
+        cls,
+        *,
+        dry_run: bool = False,
+        tripped: bool = True,
+        diagnostics: dict | None = None,
+    ) -> dict:
+        if diagnostics is None:
+            diagnostics = {
+                "autoSendEnabled": True,
+                "followupEnabled": False,
+                "remainingDailyQuota": 95,
+                "triggerHandlers": ["runDailyOutreachPipeline", "runDailyOutreachMonitor"],
+                "dailyPipelineTriggerInstalled": True,
+                "dailyMonitorTriggerInstalled": True,
+            }
         return {
             "status": "ok",
             "action": "reconcile_live_outreach_sheets",
@@ -1171,6 +1186,7 @@ class TestReconcileOutreachSheetsRunner(unittest.TestCase):
                 "portugueseSetup",
                 "dirtyProspectCleanup",
                 "fallbackQueueRefresh",
+                "statusTabRefresh",
             ],
             "steps": {
                 "spanishRepair": {
@@ -1226,8 +1242,14 @@ class TestReconcileOutreachSheetsRunner(unittest.TestCase):
                         "Outreach - Portuguese": 3,
                     },
                 },
+                "statusTabRefresh": {
+                    "sheetName": "Outreach Status",
+                    "written": not dry_run,
+                    "rowCount": 20,
+                },
             },
             "circuitBreaker": cls._sample_circuit_breaker(tripped=tripped),
+            "diagnostics": diagnostics,
         }
 
     def test_reconcile_runner_dry_run_preview_and_step_summary(self):
@@ -1519,6 +1541,87 @@ class TestReconcileOutreachSheetsRunner(unittest.TestCase):
         self.assertNotIn("WARNING: Bounce circuit breaker is TRIPPED", healthy_md)
         self.assertIn("`tripped` | `False` (`ok`)", healthy_md)
         self.assertIn("| `cooldownUntil` | `none` |", healthy_md)
+        self.assertIn("7. Outreach Status Refresh (`Outreach Status`)", healthy_md)
+        self.assertIn("written=`True`, rowCount=`20`", healthy_md)
+        self.assertIn("Send Readiness Diagnostics", healthy_md)
+        self.assertIn("✅ **Ready**", healthy_md)
+
+    def test_format_reconciliation_summary_send_readiness_warnings_and_last_sent(self):
+        # Both autoSendEnabled=False and missing daily pipeline trigger
+        disabled_resp = self._sample_response(
+            dry_run=True,
+            tripped=False,
+            diagnostics={
+                "autoSendEnabled": False,
+                "followupEnabled": False,
+                "remainingDailyQuota": None,
+                "triggerHandlers": [],
+                "dailyPipelineTriggerInstalled": False,
+                "dailyMonitorTriggerInstalled": False,
+            },
+        )
+        disabled_resp["circuitBreaker"]["byTab"] = {
+            "Outreach - English": {
+                "state": "ACTIVE",
+                "reason": "ok",
+                "bounceRatePct": 0,
+                "bouncedCount": 0,
+                "totalDispatched": 10,
+                "canarySentToday": 0,
+                "readyCount": 36,
+                "lastSentTimestamp": "2026-12-27T11:46:00.000Z",
+            }
+        }
+        disabled_md = reconcile_outreach_sheets.format_reconciliation_summary(disabled_resp)
+        self.assertIn("7. Outreach Status Refresh (`Outreach Status`)", disabled_md)
+        self.assertIn("written=`False`, rowCount=`20`", disabled_md)
+        self.assertIn("#### Send Readiness Diagnostics", disabled_md)
+        self.assertIn("WARNING: Automated cold outreach will NOT send", disabled_md)
+        self.assertIn("`OUTREACH_AUTO_SEND_ENABLED` is `false`", disabled_md)
+        self.assertIn("`runDailyOutreachPipeline` daily trigger is missing", disabled_md)
+        self.assertIn("| `remainingDailyQuota` | `unavailable` |", disabled_md)
+        self.assertIn("| `triggerHandlers` | `none` |", disabled_md)
+        self.assertIn("| Last Sent |", disabled_md)
+        self.assertIn("`2026-12-27T11:46:00.000Z`", disabled_md)
+
+        # Missing pipeline trigger only (autoSendEnabled=True)
+        missing_trigger_md = reconcile_outreach_sheets.format_reconciliation_summary(
+            self._sample_response(
+                dry_run=False,
+                tripped=False,
+                diagnostics={
+                    "autoSendEnabled": True,
+                    "followupEnabled": True,
+                    "remainingDailyQuota": 80,
+                    "triggerHandlers": ["runDailyOutreachMonitor"],
+                    "dailyPipelineTriggerInstalled": False,
+                    "dailyMonitorTriggerInstalled": True,
+                },
+            )
+        )
+        self.assertIn("WARNING: Automated cold outreach will NOT send", missing_trigger_md)
+        self.assertIn("`runDailyOutreachPipeline` daily trigger is missing", missing_trigger_md)
+        self.assertNotIn("`OUTREACH_AUTO_SEND_ENABLED` is `false`", missing_trigger_md)
+        self.assertIn("| `remainingDailyQuota` | `80` |", missing_trigger_md)
+        self.assertIn("`runDailyOutreachMonitor`", missing_trigger_md)
+
+        # Auto-send enabled + pipeline trigger installed, but monitor trigger missing
+        missing_monitor_md = reconcile_outreach_sheets.format_reconciliation_summary(
+            self._sample_response(
+                dry_run=False,
+                tripped=False,
+                diagnostics={
+                    "autoSendEnabled": True,
+                    "followupEnabled": False,
+                    "remainingDailyQuota": 100,
+                    "triggerHandlers": ["runDailyOutreachPipeline"],
+                    "dailyPipelineTriggerInstalled": True,
+                    "dailyMonitorTriggerInstalled": False,
+                },
+            )
+        )
+        self.assertNotIn("WARNING: Automated cold outreach will NOT send", missing_monitor_md)
+        self.assertIn("`runDailyOutreachMonitor` daily trigger is missing", missing_monitor_md)
 
     def test_dry_run_rejects_reset_bounce_breaker_with_zero_network_calls(self):
         with tempfile.TemporaryDirectory() as tmpdir:

@@ -1110,6 +1110,135 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
         self.assertIn("HTTP 503: https://waf503.example/contact", joined_warnings)
         self.assertIn("HTTP 406: https://waf406.example/contacto", joined_warnings)
 
+    def test_is_waf_challenge_and_live_checks_classify_aws_waf_405_vs_plain_405(self):
+        self.assertTrue(verifier.is_waf_challenge(405, "", {"X-Amzn-Waf-Action": "captcha"}))
+        self.assertTrue(verifier.is_waf_challenge(405, "", {"x-amzn-waf-action": "challenge"}))
+        self.assertTrue(verifier.is_waf_challenge(403, "", {"X-Amzn-Waf-Action": "captcha"}))
+        self.assertFalse(verifier.is_waf_challenge(405, ""))
+        self.assertFalse(verifier.is_waf_challenge(405, "", {"X-Amzn-Waf-Action": "   "}))
+        self.assertFalse(verifier.is_waf_challenge(405, "Cloudflare", {"CF-Ray": "8a1b2c-LHR"}))
+        self.assertFalse(verifier.is_waf_challenge(404, "", {"X-Amzn-Waf-Action": "captcha"}))
+
+        en = [
+            _make_valid_row(
+                "AWS WAF Challenge Co",
+                "press@awswaf405.example",
+                fallback_url="https://awswaf405.example/contact",
+            ),
+        ]
+        es = [
+            _make_valid_row(
+                "Xataka ES",
+                "hola@xataka405.example",
+                fallback_url="https://xataka405.example/contacto",
+                is_spanish=True,
+            ),
+        ]
+        report = verifier.validate_offline_rows(en, es, min_en=1, min_es=1)
+        self.assertTrue(report.ok)
+
+        def fake_urlopen_waf(req, timeout=10):
+            url = req.full_url
+            if url == "https://awswaf405.example/contact":
+                raise urllib.error.HTTPError(
+                    url,
+                    405,
+                    "Method Not Allowed",
+                    {"X-Amzn-Waf-Action": "challenge"},
+                    io.BytesIO(b""),
+                )
+            if url == "https://xataka405.example/contacto":
+                raise urllib.error.HTTPError(
+                    url,
+                    405,
+                    "Method Not Allowed",
+                    {"X-Amzn-Waf-Action": "captcha"},
+                    io.BytesIO(b""),
+                )
+            return FakeResponse("<html>OK</html>", status=200, url=url)
+
+        fake_opener = mock.MagicMock()
+        fake_opener.open.side_effect = fake_urlopen_waf
+        with (
+            mock.patch.object(
+                verifier, "resolve_mx_records", return_value=("ok", ["aspmx.l.google.com"])
+            ),
+            mock.patch.object(verifier, "_resolves_to_public_ips", return_value=True),
+            mock.patch("urllib.request.build_opener", return_value=fake_opener),
+            mock.patch("time.sleep"),
+        ):
+            verifier.run_live_checks(en, es, report, max_workers=2)
+
+        self.assertTrue(report.ok, f"AWS WAF 405 should warn, not fail: {report.errors}")
+        joined_warnings = "\n".join(report.warnings)
+        self.assertIn(
+            "[LIVE FALLBACK WAF] Fallback URL returned WAF/bot-protection HTTP 405: "
+            "https://awswaf405.example/contact",
+            joined_warnings,
+        )
+        self.assertIn(
+            "[LIVE FALLBACK WAF] Fallback URL returned WAF/bot-protection HTTP 405: "
+            "https://xataka405.example/contacto",
+            joined_warnings,
+        )
+
+        # Plain HTTP 405 and HTTP 405 with only CF-Ray must still fail report.ok.
+        en_fail = [
+            _make_valid_row(
+                "Plain 405 Co",
+                "press@plain405.example",
+                fallback_url="https://plain405.example/contact",
+            ),
+        ]
+        es_fail = [
+            _make_valid_row(
+                "CF 405 ES",
+                "hola@cf405.example",
+                fallback_url="https://cf405.example/contacto",
+                is_spanish=True,
+            ),
+        ]
+        fail_report = verifier.validate_offline_rows(en_fail, es_fail, min_en=1, min_es=1)
+        self.assertTrue(fail_report.ok)
+
+        def fake_urlopen_plain_405(req, timeout=10):
+            url = req.full_url
+            if url == "https://plain405.example/contact":
+                raise urllib.error.HTTPError(
+                    url, 405, "Method Not Allowed", {}, io.BytesIO(b"Method Not Allowed")
+                )
+            if url == "https://cf405.example/contacto":
+                raise urllib.error.HTTPError(
+                    url,
+                    405,
+                    "Method Not Allowed",
+                    {"CF-Ray": "8a1b2c-LHR"},
+                    io.BytesIO(b"Method Not Allowed"),
+                )
+            return FakeResponse("<html>OK</html>", status=200, url=url)
+
+        fake_opener_fail = mock.MagicMock()
+        fake_opener_fail.open.side_effect = fake_urlopen_plain_405
+        with (
+            mock.patch.object(
+                verifier, "resolve_mx_records", return_value=("ok", ["aspmx.l.google.com"])
+            ),
+            mock.patch.object(verifier, "_resolves_to_public_ips", return_value=True),
+            mock.patch("urllib.request.build_opener", return_value=fake_opener_fail),
+            mock.patch("time.sleep"),
+        ):
+            verifier.run_live_checks(en_fail, es_fail, fail_report, max_workers=2)
+
+        self.assertFalse(fail_report.ok)
+        joined_errors = "\n".join(fail_report.errors)
+        self.assertIn(
+            "Fallback URL returned HTTP 405: https://plain405.example/contact", joined_errors
+        )
+        self.assertIn(
+            "Fallback URL returned HTTP 405: https://cf405.example/contacto", joined_errors
+        )
+        self.assertNotIn("[LIVE FALLBACK WAF]", "\n".join(fail_report.warnings))
+
     def test_extract_emails_decodes_obfuscated_forms_and_blocks_email_com(self):
         self.assertEqual(
             verifier.extract_emails_from_html("<p>press&#64;realclub.com</p>"),
