@@ -1,4 +1,5 @@
 // Shared desktop keyboard shortcuts controller and bilingual help modal (#fa-shortcuts-modal)
+import '../css/modal-shell.css';
 import '../css/shortcuts.css';
 import { $id, $el, uiT, escapeStatsHtml, faIconSvg, ICON_CLOSE } from './core.js';
 import { FootyDialogProxy, focusSafely } from './accessibility.js';
@@ -194,17 +195,16 @@ export const FootyShortcuts = (() => {
       )
       .join('');
 
-    modal.innerHTML = `<section class="fa-shortcuts-card" aria-labelledby="fa-shortcuts-title">
-      <div class="fa-shortcuts-header">
+    modal.innerHTML = `<section class="fa-dialog-card fa-shortcuts-card" aria-labelledby="fa-shortcuts-title">
+      <div class="fa-dialog-header">
         <div>
-          <h2 id="fa-shortcuts-title" class="fa-shortcuts-title">${escapeStatsHtml(title)}</h2>
-          <p class="fa-shortcuts-subtitle">${escapeStatsHtml(subtitle)}</p>
+          <h2 id="fa-shortcuts-title" class="fa-dialog-title">${escapeStatsHtml(title)}</h2>
+          <p class="fa-dialog-subtitle fa-shortcuts-subtitle">${escapeStatsHtml(subtitle)}</p>
         </div>
-        <button type="button" id="fa-shortcuts-close-btn" class="fa-shortcuts-close-btn" aria-label="${escapeStatsHtml(closeAria)}">
+        <button type="button" id="fa-shortcuts-close-btn" class="fa-dialog-close-btn" aria-label="${escapeStatsHtml(closeAria)}">
           ${faIconSvg(ICON_CLOSE, 20)}
         </button>
       </div>
-      <div class="fa-shortcuts-divider" aria-hidden="true"></div>
       <div class="fa-shortcuts-list">${rowsHtml}</div>
       <div class="fa-shortcuts-footer-note">
         <p>${escapeStatsHtml(footerNote)}</p>
@@ -222,7 +222,7 @@ export const FootyShortcuts = (() => {
     if (!modal) {
       modal = $el('div');
       modal.id = SHORTCUTS_MODAL_ID;
-      modal.className = 'hidden';
+      modal.className = 'fa-dialog-backdrop hidden';
       modal.addEventListener?.('click', (e) => {
         if (e.target === modal) closeModal();
       });

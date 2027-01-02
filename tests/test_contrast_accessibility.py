@@ -5711,6 +5711,165 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
             finally:
                 ctx.close()
 
+    def test_streak_repair_cta_high_contrast_e2e(self):
+        """Verify #stats-cal-repair-cta meets >= 4.5:1 WCAG AA contrast across all 4 themes in resting & hover states."""
+        theme_overrides_path = os.path.join(
+            PROJECT_ROOT, "src", "footy-ui", "css", "theme-overrides.css"
+        )
+        with open(theme_overrides_path, encoding="utf-8") as fh:
+            theme_css = fh.read()
+        repair_rule = re.search(
+            r":root\[data-contrast=['\"]high['\"]\]\s*\.fa-cal-detail-cta\.is-repair[^{]*\{([^}]+)\}",
+            theme_css,
+        )
+        self.assertIsNotNone(
+            repair_rule,
+            "theme-overrides.css must declare :root[data-contrast='high'] .fa-cal-detail-cta.is-repair",
+        )
+        self.assertIn(
+            "var(--fa-accent-btn-text)",
+            repair_rule.group(1),
+            "High Contrast .fa-cal-detail-cta.is-repair must use var(--fa-accent-btn-text)",
+        )
+        self.assertNotIn(
+            "#000000",
+            repair_rule.group(1),
+            "High Contrast .fa-cal-detail-cta.is-repair must not hardcode #000000",
+        )
+        self.assertRegex(
+            theme_css,
+            r":root\[data-contrast=['\"]high['\"]\]\s*\.fa-cal-detail-cta\.is-repair:hover",
+            "theme-overrides.css must guard :hover on High Contrast .fa-cal-detail-cta.is-repair",
+        )
+
+        browser, port = self._require_browser()
+        axe_path = self._require_axe_path()
+        with open(axe_path, encoding="utf-8") as fh:
+            axe_src = fh.read()
+
+        ref_date = "2026-12-28"
+        yesterday = "2026-12-27"
+        two_days_ago = "2026-12-26"
+        three_days_ago = "2026-12-25"
+
+        modes = [
+            ("light", "default"),
+            ("dark", "default"),
+            ("light", "high"),
+            ("dark", "high"),
+        ]
+
+        for theme, contrast in modes:
+            ctx = self._new_context(
+                browser,
+                viewport={"width": 1280, "height": 800},
+                service_workers="block",
+                reduced_motion="reduce",
+            )
+            try:
+                ctx.add_init_script(
+                    f"""
+                    localStorage.setItem('playmaker_cookie_consent', 'granted');
+                    localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({{
+                        essential: true, analytics: false, timestamp: Date.now()
+                    }}));
+                    localStorage.setItem('footy_v2_display_prefs', JSON.stringify({{
+                        theme: '{theme}', contrast: '{contrast}'
+                    }}));
+                    localStorage.setItem('footy_v2_arcade_streak', JSON.stringify({{
+                        current: 0,
+                        best: 5,
+                        lastPlayedDate: '{two_days_ago}',
+                        freezes: 0,
+                        maxFreezes: 2,
+                        lastEarnedAtStreak: 0,
+                        frozenDates: [],
+                        repairedDates: [],
+                        playedDates: ['{three_days_ago}', '{two_days_ago}'],
+                        previousStreak: 5,
+                    }}));
+                    localStorage.setItem('footy_v2_top_transfers', JSON.stringify({{
+                        played: 2,
+                        won: 2,
+                        streak: 0,
+                        bestStreak: 2,
+                        lastPlayedDate: '{two_days_ago}',
+                        lastPuzzleNum: 153,
+                        history: {{
+                            152: {{ date: '{three_days_ago}', won: true, outcome: 'win', score: 5, maxScore: 5 }},
+                            153: {{ date: '{two_days_ago}', won: true, outcome: 'win', score: 5, maxScore: 5 }},
+                        }},
+                    }}));
+                    """
+                )
+                page, guard = self._open_guarded_page(ctx)
+                page.goto(f"http://127.0.0.1:{port}/index.html", wait_until="networkidle")
+                page.evaluate(
+                    f"() => window.FootyUI?.openStatsModal?.('lobby', null, {{ view: 'calendar', referenceDate: '{ref_date}' }})"
+                )
+                day_btn = page.locator(f'button.fa-cal-cell[data-cal-date="{yesterday}"]')
+                day_btn.wait_for(state="visible", timeout=8000)
+                day_btn.click()
+                cta = page.locator("#stats-cal-repair-cta")
+                cta.wait_for(state="visible", timeout=5000)
+                page.wait_for_timeout(120)
+
+                rest = page.evaluate(
+                    """() => {
+                        const el = document.getElementById('stats-cal-repair-cta');
+                        const cs = getComputedStyle(el);
+                        return { color: cs.color, bg: cs.backgroundColor };
+                    }"""
+                )
+                rest_ratio = contrast_ratio(
+                    _parse_css_rgba(rest["color"])[:3],
+                    _parse_css_rgba(rest["bg"])[:3],
+                )
+                self.assertGreaterEqual(
+                    rest_ratio,
+                    4.5,
+                    f"[{theme}+{contrast}] #stats-cal-repair-cta resting contrast {rest_ratio:.2f}:1 < 4.5:1 "
+                    f"(color={rest['color']}, bg={rest['bg']})",
+                )
+
+                cta.hover()
+                page.wait_for_timeout(120)
+                hov = page.evaluate(
+                    """() => {
+                        const el = document.getElementById('stats-cal-repair-cta');
+                        const cs = getComputedStyle(el);
+                        return { color: cs.color, bg: cs.backgroundColor };
+                    }"""
+                )
+                hov_ratio = contrast_ratio(
+                    _parse_css_rgba(hov["color"])[:3],
+                    _parse_css_rgba(hov["bg"])[:3],
+                )
+                self.assertGreaterEqual(
+                    hov_ratio,
+                    4.5,
+                    f"[{theme}+{contrast}] #stats-cal-repair-cta hover contrast {hov_ratio:.2f}:1 < 4.5:1 "
+                    f"(color={hov['color']}, bg={hov['bg']})",
+                )
+
+                page.add_script_tag(content=axe_src)
+                violations = page.evaluate(
+                    """async () => {
+                        const res = await axe.run('#stats-cal-repair-cta', {
+                            runOnly: { type: 'rule', values: ['color-contrast'] }
+                        });
+                        return res.violations;
+                    }"""
+                )
+                self.assertEqual(
+                    violations,
+                    [],
+                    f"[{theme}+{contrast}] axe color-contrast violations on #stats-cal-repair-cta: {violations}",
+                )
+                guard.assert_no_errors(f"/index.html #stats-cal-repair-cta ({theme}+{contrast})")
+            finally:
+                ctx.close()
+
 
 if __name__ == "__main__":
     unittest.main()

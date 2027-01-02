@@ -113,6 +113,60 @@ assert.ok(
   '@media (forced-colors: active) in src/footy-custom-studio.css must include .cps-input:focus-visible'
 );
 
+// 5. Guardrail: no :focus or :focus-visible rule in src/footy-ui/css/ may reference undefined var(--fa-accent)
+const UNDEFINED_ACCENT_VAR_RE = /var\(\s*--fa-accent\s*(?:,|\))/;
+const undefinedAccentViolations = [];
+const footyCssFiles = fs
+  .readdirSync(CSS_DIR)
+  .filter((name) => name.endsWith('.css'))
+  .sort()
+  .map((name) => path.join(CSS_DIR, name));
+footyCssFiles.push(BUILT_CSS, BUILT_DEFERRED_CSS);
+
+for (const filePath of footyCssFiles) {
+  const cleaned = stripCssCommentsPreservingLines(fs.readFileSync(filePath, 'utf8'));
+  const focusRuleRe = /([^{}]*:focus(?:-visible)?[^{}]*)\{([^}]*)\}/g;
+  let match;
+  while ((match = focusRuleRe.exec(cleaned)) !== null) {
+    if (UNDEFINED_ACCENT_VAR_RE.test(match[2])) {
+      const line = cleaned.slice(0, match.index).split('\n').length;
+      undefinedAccentViolations.push({
+        file: path.relative(ROOT, filePath),
+        line,
+        selector: match[1].trim().replace(/\s+/g, ' '),
+      });
+    }
+  }
+}
+
+assert.deepStrictEqual(
+  undefinedAccentViolations,
+  [],
+  `Found undefined var(--fa-accent) in focus rule (use rgb(var(--fa-accent-rgb, ...)) instead):\n${undefinedAccentViolations
+    .map((v) => `  - ${v.file}:${v.line}: ${v.selector}`)
+    .join('\n')}`
+);
+
+// 6. Verify .fa-var-report-link:focus-visible, Forced Colors coverage, and .fa-dialog-close-btn:focus-visible
+const varCss = stripCssCommentsPreservingLines(
+  fs.readFileSync(path.join(CSS_DIR, 'var.css'), 'utf8')
+);
+assert.ok(
+  /\.fa-var-report-link:focus-visible\s*\{[^}]*rgb\(\s*var\(--fa-accent-rgb/.test(varCss),
+  'src/footy-ui/css/var.css must style .fa-var-report-link:focus-visible with rgb(var(--fa-accent-rgb, ...))'
+);
+assert.ok(
+  forcedColorsMatch[1].includes('a.fa-var-report-link:focus-visible'),
+  '@media (forced-colors: active) in src/footy-ui/css/accessibility-and-reflow.css must include a.fa-var-report-link:focus-visible'
+);
+const modalShellCss = stripCssCommentsPreservingLines(
+  fs.readFileSync(path.join(CSS_DIR, 'modal-shell.css'), 'utf8')
+);
+assert.ok(
+  modalShellCss.includes('.fa-dialog-close-btn:focus-visible'),
+  'src/footy-ui/css/modal-shell.css must declare .fa-dialog-close-btn:focus-visible'
+);
+
 console.log(
-  `✓ CSS focus outline guardrails passed (${cssFiles.length} stylesheets checked, 0 outline suppressions).`
+  `✓ CSS focus outline guardrails passed (${cssFiles.length} stylesheets checked, 0 outline suppressions, 0 undefined --fa-accent tokens).`
 );
