@@ -67,12 +67,12 @@
     "games/footy-i18n-modals.en.min.js": "0b6583df9a2cb3af",
     "games/footy-i18n-modals.es.min.js": "21683de82d988274",
     "games/footy-i18n-modals.pt.min.js": "23d0d3480ef90887",
-    "games/footy-lobby.min.js": "d5a61b782871f837",
+    "games/footy-lobby.min.js": "0e2d0f818213f735",
     "games/footy-permalink.min.js": "1830e9a78ffcb875",
     "games/footy-league-mode.min.js": "666917a3e99e6546",
     "games/footy-league-hub.min.js": "09890419b63612cf",
     "games/footy-engine-kit.min.js": "feb73eeaeba68cf3",
-    "games/footy-top10-engine.min.js": "d352e823b9547a28",
+    "games/footy-top10-engine.min.js": "4c326e4594174748",
     "games/footy-scorecard-image.min.js": "3abadde5feda9967",
     "games/footy-pass-and-play.min.js": "4c5484f39caf4649",
     "games/footy-sfx.min.js": "6f1529d3e05bde89",
@@ -86,9 +86,9 @@
     "games/engines/player_chain.min.js": "8257aaa31e09b284",
     "games/engines/teammates.min.js": "948bea49fbd31c34",
     "games/engines/this_and_that.min.js": "d11dceb8ea7f7d31",
-    "games/engines/top_scorers.min.js": "16e3c486f183a552",
+    "games/engines/top_scorers.min.js": "64d814d77286b5ef",
     "games/engines/top_transfers.min.js": "4686d5e21c11f5aa",
     "games/engines/transfer_destination.min.js": "5e6122571661e504"
   },
-  "runtimeFingerprint": "d764adf585ca7919"
+  "runtimeFingerprint": "899bfaabc986b03c"
 }

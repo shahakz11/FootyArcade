@@ -2003,5 +2003,14 @@
     "tpl_fg_how_2": "<strong>9 Guesses, Unique Players:</strong> You have 9 total guesses in solo mode and cannot reuse the same footballer twice.",
     "tpl_fg_how_3": "<strong>Rarity Score (0–900):</strong> Every solved cell adds its deterministic rarity % (5%–95%); elite pulls under 15% glow amber. Missed cells add 100.",
     "tpl_fg_how_4": "<strong>Pass &amp; Play Tiki-Taka-Toe:</strong> Tap Pass &amp; Play to battle X vs O on one device — get 3-in-a-row or claim the most cells without affecting solo streaks."
-  }
+  },
+  "top_scorers_club_era_scope": "Top-flight leagues & UEFA main tournaments only (2012/13–2025/26) · Excludes 2nd tier & domestic cups",
+  "top10_tied_badge": "TIED",
+  "top10_tied_match_title": "TIED #10 MATCH!",
+  "top10_tied_match_msg": "{name} tied the #10 cutoff ({goals} goals) and fills the slot!",
+  "top10_tied_bonus_title": "VALID TIE!",
+  "top10_tied_bonus_msg": "{name} also tied the #10 cutoff ({goals} goals) — no life lost!",
+  "top10_tl_tied_match": "Tied #{rank} ({goals} goals)",
+  "top10_tl_tied_bonus": "Valid tie at cutoff ({goals} goals)",
+  "tpl_5_database_scope_includes_official_league_": "<p><strong class=\"text-on-background font-title\">5. Database Scope:</strong> Covers official single-season totals or post-2012 club-era totals (2012/13–2025/26, domestic top-flight leagues &amp; UEFA main tournaments only; excludes second-tier leagues and domestic cups). Players tied at the 10th-place goal cutoff are accepted.</p>"
 }

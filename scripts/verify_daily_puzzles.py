@@ -5178,6 +5178,174 @@ class PuzzleVerifier:
                     f"(top scorer {max_goals} goals, total {total_goals} goals across {total_apps} appearances)",
                 )
 
+        # Tier 1 check: club-era boards must disclose domestic top-flight & UEFA-only competition scope
+        competition_scope = str(game_data.get("competition_scope") or "").strip()
+        if is_club_era:
+            scope_lower = competition_scope.lower()
+            if not competition_scope or (
+                "top-flight" not in scope_lower and "uefa" not in scope_lower
+            ):
+                self.log_issue(
+                    "top_scorers",
+                    puzzle_num,
+                    "ERROR",
+                    f"Club-era board '{name}' is missing top-flight/UEFA competition_scope label",
+                )
+
+        # Tier 1 check: club-era minimum 10th-place cutoff threshold (> 10 goals for newly scheduled boards)
+        cutoff_goals = (
+            int(scorers[-1].get("goals") or 0)
+            if len(scorers) >= 10 and scorers[-1].get("goals") not in (None, "")
+            else 0
+        )
+        if is_club_era and len(scorers) >= 10:
+            if cutoff_goals <= 0:
+                self.log_issue(
+                    "top_scorers",
+                    puzzle_num,
+                    "ERROR",
+                    f"Club-era board '{name}' has invalid 10th-place cutoff ({cutoff_goals} goals)",
+                )
+            elif cutoff_goals <= 10:
+                self.log_issue(
+                    "top_scorers",
+                    puzzle_num,
+                    "ERROR" if puzzle_num > 360 else "WARNING",
+                    f"Club-era board '{name}' has 10th-place cutoff <= 10 goals ({cutoff_goals}g)",
+                )
+
+        # Tier 1 check: tied-at-10th scorer completeness and validity
+        tied_valid = game_data.get("tied_valid_scorers")
+        if tied_valid is not None and not isinstance(tied_valid, list):
+            self.log_issue(
+                "top_scorers",
+                puzzle_num,
+                "ERROR",
+                f"Invalid tied_valid_scorers field on board '{name}' (expected list)",
+            )
+            tied_valid = []
+        tied_list = tied_valid if isinstance(tied_valid, list) else []
+        present_tied_pids = set()
+        present_tied_names = set()
+        for t_sc in tied_list:
+            if not isinstance(t_sc, dict):
+                self.log_issue(
+                    "top_scorers",
+                    puzzle_num,
+                    "ERROR",
+                    f"Malformed tied_valid_scorers entry on board '{name}'",
+                )
+                continue
+            t_pid = t_sc.get("player_id")
+            t_name = str(t_sc.get("player_name") or "").strip()
+            t_goals = int(t_sc.get("goals") or 0) if t_sc.get("goals") not in (None, "") else 0
+            if not t_name:
+                self.log_issue(
+                    "top_scorers",
+                    puzzle_num,
+                    "ERROR",
+                    f"Empty player_name in tied_valid_scorers on board '{name}'",
+                )
+            else:
+                present_tied_names.add(normalize_search_text(t_name))
+            if t_pid is None or str(t_pid).strip() == "":
+                self.log_issue(
+                    "top_scorers",
+                    puzzle_num,
+                    "ERROR",
+                    f"Missing player_id for tied scorer '{t_name}' on board '{name}'",
+                    "player",
+                    t_name,
+                )
+            else:
+                t_pid_key = str(t_pid).strip()
+                if t_pid_key in seen_player_ids:
+                    self.log_issue(
+                        "top_scorers",
+                        puzzle_num,
+                        "ERROR",
+                        f"Tied scorer '{t_name}' (player_id={t_pid_key}) duplicates primary top-10 row on '{name}'",
+                        "player",
+                        t_name,
+                    )
+                present_tied_pids.add(t_pid_key)
+                self.verify_player_id_in_catalog(t_pid, t_name, "top_scorers", puzzle_num)
+            if cutoff_goals > 0 and t_goals != cutoff_goals:
+                self.log_issue(
+                    "top_scorers",
+                    puzzle_num,
+                    "ERROR",
+                    f"Tied scorer '{t_name}' on '{name}' has {t_goals} goals != 10th-place cutoff ({cutoff_goals})",
+                    "player",
+                    t_name,
+                )
+
+        # Verify no known/expected tied-at-10th scorer is omitted from tied_valid_scorers
+        expected_ties_by_target = {
+            "Premier League 2017/18": [
+                (171424, "Riyad Mahrez", 12),
+                (91845, "Heung-min Son", 12),
+            ],
+            "UEFA Champions League 2018/19": [
+                (148455, "Mohamed Salah", 5),
+            ],
+        }
+        expected_for_board = list(expected_ties_by_target.get(name, ()))
+        ties_artifact_path = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "data",
+            "top_scorers_ties.json",
+        )
+        if os.path.exists(ties_artifact_path):
+            try:
+                if not hasattr(self, "_cached_top_scorers_ties_days"):
+                    with open(ties_artifact_path, encoding="utf-8") as f_ties:
+                        ties_doc = json.load(f_ties)
+                    self._cached_top_scorers_ties_days = (
+                        ties_doc.get("days", {}) if isinstance(ties_doc, dict) else {}
+                    )
+                day_entry = self._cached_top_scorers_ties_days.get(str(puzzle_num), {})
+                if (
+                    isinstance(day_entry, dict)
+                    and day_entry.get("selected_target") == name
+                    and isinstance(day_entry.get("tied_valid_scorers"), list)
+                ):
+                    for exp in day_entry["tied_valid_scorers"]:
+                        if isinstance(exp, dict) and exp.get("player_name"):
+                            expected_for_board.append(
+                                (
+                                    exp.get("player_id"),
+                                    str(exp.get("player_name")).strip(),
+                                    int(exp.get("goals") or 0),
+                                )
+                            )
+            except Exception:
+                pass
+
+        checked_expected = set()
+        for exp_pid, exp_name, exp_goals in expected_for_board:
+            exp_pid_key = str(exp_pid).strip() if exp_pid is not None else ""
+            exp_norm = normalize_search_text(exp_name)
+            dedup_tok = exp_pid_key or exp_norm
+            if dedup_tok in checked_expected:
+                continue
+            checked_expected.add(dedup_tok)
+            if cutoff_goals > 0 and exp_goals != cutoff_goals:
+                continue
+            if (exp_pid_key and exp_pid_key in seen_player_ids) or exp_norm in seen_player_names:
+                continue
+            if (exp_pid_key and exp_pid_key in present_tied_pids) or exp_norm in present_tied_names:
+                continue
+            self.log_issue(
+                "top_scorers",
+                puzzle_num,
+                "ERROR",
+                f"Omitted tied-at-10th scorer '{exp_name}' (player_id={exp_pid_key or 'unknown'}, "
+                f"{cutoff_goals} goals) on board '{name}'",
+                "player",
+                exp_name,
+            )
+
         question = f"Are these the top scorers for {name}?"
         summary_str = f"Competition / Target: {name}\n" + "\n".join(summary_lines)
         return question, summary_str, {"type": "standard"}

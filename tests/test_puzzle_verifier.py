@@ -11930,5 +11930,135 @@ class TestHistoricalClubsAndLinemUpMarketValueGates(unittest.TestCase):
             )
 
 
+class TestTopScorersTiesAndScopeAudit(_SharedReadOnlyCatalogMixin, unittest.TestCase):
+    def test_load_top_scorers_populates_ties_and_club_era_scope_for_all_360_days(self):
+        import fetch_daily
+
+        pl_day_data = None
+        ucl_day_data = None
+        club_era_count = 0
+        for day in range(1, 361):
+            data, _ = fetch_daily.load_top_scorers(day)
+            self.assertIn("tied_valid_scorers", data)
+            self.assertIsInstance(data["tied_valid_scorers"], list)
+            self.assertIn("scope_type", data)
+            self.assertIn("competition_scope", data)
+            if data["scope_type"] == "club_era":
+                club_era_count += 1
+                self.assertTrue(
+                    data["competition_scope"].strip(),
+                    f"Day {day} ({data['name']}) club-era board must have non-empty competition_scope",
+                )
+            if data["name"] == "Premier League 2017/18":
+                pl_day_data = data
+            if data["name"] == "UEFA Champions League 2018/19":
+                ucl_day_data = data
+
+        self.assertGreater(club_era_count, 50)
+        self.assertIsNotNone(pl_day_data, "Premier League 2017/18 must exist in 360-day schedule")
+        pl_tied_names = {s["player_name"] for s in pl_day_data["tied_valid_scorers"]}
+        self.assertIn("Riyad Mahrez", pl_tied_names)
+        self.assertIn("Heung-min Son", pl_tied_names)
+        self.assertIsNotNone(
+            ucl_day_data, "UEFA Champions League 2018/19 must exist in 360-day schedule"
+        )
+        ucl_tied_names = {s["player_name"] for s in ucl_day_data["tied_valid_scorers"]}
+        self.assertIn("Mohamed Salah", ucl_tied_names)
+
+    def test_audit_top_scorers_flags_omitted_ties_missing_scope_and_low_cutoff(self):
+        verifier = self._get_readonly_verifier()
+
+        # 1. Omitted known tied-at-10th scorer must raise ERROR
+        omitted_tie_board = {
+            "name": "Premier League 2017/18",
+            "scope_type": "season",
+            "competition_scope": "",
+            "tied_valid_scorers": [],
+            "scorers": [
+                {
+                    "player_id": 148455,
+                    "player_name": "Mohamed Salah",
+                    "club_name": "Liverpool",
+                    "goals": 32,
+                    "appearances": 36,
+                    "nationality": "Egypt",
+                }
+            ]
+            + [
+                {
+                    "player_id": 50202 + i,
+                    "player_name": f"PL Scorer {i}",
+                    "club_name": "Chelsea",
+                    "goals": 20 - i if i < 8 else 12,
+                    "appearances": 34,
+                    "nationality": "Belgium",
+                }
+                for i in range(9)
+            ],
+        }
+        with patch(
+            "scripts.verify_daily_puzzles.load_top_scorers", return_value=(omitted_tie_board, {})
+        ):
+            verifier.audit_top_scorers(49)
+        errs = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any("Riyad Mahrez" in m and "Omitted tied-at-10th scorer" in m for m in errs),
+            f"Expected omitted tied-at-10th scorer error, got: {errs}",
+        )
+
+        # 2. Club-era board missing competition_scope and low cutoff (<=10) on future day (>360) must ERROR
+        verifier.issues = []
+        low_club_era = {
+            "name": "Brief FC (2012–2026)",
+            "scope_type": "club_era",
+            "competition_scope": "",
+            "tied_valid_scorers": [],
+            "scorers": [
+                {
+                    "player_id": 99100 + i,
+                    "player_name": f"Brief Player {i}",
+                    "club_name": "Brief FC",
+                    "goals": 15 - i,
+                    "appearances": 35,
+                    "nationality": "France",
+                }
+                for i in range(10)
+            ],
+        }
+        with patch(
+            "scripts.verify_daily_puzzles.load_top_scorers", return_value=(low_club_era, {})
+        ):
+            verifier.audit_top_scorers(361)
+        errs2 = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any("missing top-flight/UEFA competition_scope label" in m for m in errs2),
+            f"Expected missing competition_scope error, got: {errs2}",
+        )
+        self.assertTrue(
+            any("cutoff <= 10 goals (6g)" in m for m in errs2),
+            f"Expected low club-era cutoff error on future day 361, got: {errs2}",
+        )
+
+        # 3. Same low cutoff on legacy day (<=360) with scope present should only WARNING, not ERROR
+        verifier.issues = []
+        low_club_era["competition_scope"] = "Top-flight leagues & UEFA main tournaments only"
+        with patch(
+            "scripts.verify_daily_puzzles.load_top_scorers", return_value=(low_club_era, {})
+        ):
+            verifier.audit_top_scorers(160)
+        cutoff_errs = [
+            i["message"]
+            for i in verifier.issues
+            if i["severity"] == "ERROR" and "cutoff <= 10 goals" in i["message"]
+        ]
+        cutoff_warns = [
+            i["message"]
+            for i in verifier.issues
+            if i["severity"] == "WARNING" and "cutoff <= 10 goals" in i["message"]
+        ]
+        self.assertEqual(cutoff_errs, [])
+        self.assertTrue(cutoff_warns, "Expected WARNING for legacy low-cutoff club-era board")
+
+
 if __name__ == "__main__":
     unittest.main()

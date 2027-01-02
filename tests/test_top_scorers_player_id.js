@@ -644,6 +644,383 @@ const catalogPlayers = [
     );
   }
 
+  // Test 6: Tied-at-10th scorer fills unsolved cutoff slot, swaps displaced #10 back into
+  // tied_valid_scorers, and accepts bonus ties with 0 life loss once cutoff slots are filled
+  {
+    const pl2017Board = {
+      name: 'Premier League 2017/18',
+      scope_type: 'season',
+      competition_scope: '',
+      scorers: [
+        {
+          player_id: 148455,
+          player_name: 'Mohamed Salah',
+          club_name: 'Liverpool',
+          goals: 32,
+          appearances: 36,
+          nationality: 'Egypt',
+        },
+        {
+          player_id: 132098,
+          player_name: 'Harry Kane',
+          club_name: 'Tottenham',
+          goals: 30,
+          appearances: 37,
+          nationality: 'England',
+        },
+        {
+          player_id: 26399,
+          player_name: 'Sergio Agüero',
+          club_name: 'Man City',
+          goals: 21,
+          appearances: 25,
+          nationality: 'Argentina',
+        },
+        {
+          player_id: 197838,
+          player_name: 'Jamie Vardy',
+          club_name: 'Leicester',
+          goals: 20,
+          appearances: 37,
+          nationality: 'England',
+        },
+        {
+          player_id: 134425,
+          player_name: 'Raheem Sterling',
+          club_name: 'Man City',
+          goals: 18,
+          appearances: 33,
+          nationality: 'England',
+        },
+        {
+          player_id: 96341,
+          player_name: 'Romelu Lukaku',
+          club_name: 'Man Utd',
+          goals: 16,
+          appearances: 34,
+          nationality: 'Belgium',
+        },
+        {
+          player_id: 131789,
+          player_name: 'Roberto Firmino',
+          club_name: 'Liverpool',
+          goals: 15,
+          appearances: 37,
+          nationality: 'Brazil',
+        },
+        {
+          player_id: 93720,
+          player_name: 'Alexandre Lacazette',
+          club_name: 'Arsenal',
+          goals: 14,
+          appearances: 32,
+          nationality: 'France',
+        },
+        {
+          player_id: 363205,
+          player_name: 'Gabriel Jesus',
+          club_name: 'Man City',
+          goals: 13,
+          appearances: 29,
+          nationality: 'Brazil',
+        },
+        {
+          player_id: 50202,
+          player_name: 'Eden Hazard',
+          club_name: 'Chelsea',
+          goals: 12,
+          appearances: 34,
+          nationality: 'Belgium',
+        },
+      ],
+      tied_valid_scorers: [
+        {
+          player_id: 171424,
+          player_name: 'Riyad Mahrez',
+          club_name: 'Leicester',
+          goals: 12,
+          appearances: 36,
+          nationality: 'Algeria',
+        },
+        {
+          player_id: 91845,
+          player_name: 'Heung-min Son',
+          club_name: 'Tottenham',
+          goals: 12,
+          appearances: 37,
+          nationality: 'South Korea',
+        },
+      ],
+    };
+    const plCatalog = [
+      { player_id: 50202, Name: 'Eden Hazard', Nationality: 'Belgium', Position: 'Attack' },
+      { player_id: 171424, Name: 'Riyad Mahrez', Nationality: 'Algeria', Position: 'Attack' },
+      { player_id: 91845, Name: 'Heung-min Son', Nationality: 'South Korea', Position: 'Attack' },
+    ];
+    const env = createHarness(pl2017Board, plCatalog);
+
+    // Scope subtitle must stay hidden on seasonal boards
+    const scopeEl = env.getEl('target-scope');
+    if (scopeEl) {
+      assert.strictEqual(
+        scopeEl.classList.contains('hidden'),
+        true,
+        'Seasonal board must keep #target-scope hidden'
+      );
+    }
+
+    // 1. Guess Riyad Mahrez (tied at 12 goals) -> fills #10 slot without losing a life
+    await env.hooks.selectAndSubmit({
+      player_id: 171424,
+      Name: 'Riyad Mahrez',
+      Nationality: 'Algeria',
+      Position: 'Attack',
+    });
+    let st = env.hooks.getState();
+    assert.strictEqual(st.score, 1, 'Tied #10 scorer must fill unsolved cutoff slot');
+    assert.strictEqual(st.lives, 6, 'Tied #10 scorer must not lose a life');
+    assert.deepStrictEqual(st.guessedPlayers, ['171424']);
+    const row9 = env.getEl('row-9');
+    assert.ok(row9, 'Board must render 10th row (#row-9)');
+    assert.strictEqual(
+      env.getEl('row-10').children.length,
+      0,
+      'Board must remain strictly 10 rows'
+    );
+
+    // 2. Displaced #10 (Eden Hazard) is now in tied_valid_scorers and accepted as bonus tie (0 life loss)
+    await env.hooks.selectAndSubmit({
+      player_id: 50202,
+      Name: 'Eden Hazard',
+      Nationality: 'Belgium',
+      Position: 'Attack',
+    });
+    st = env.hooks.getState();
+    assert.strictEqual(st.score, 1, 'Bonus tie must not inflate score past solved slots');
+    assert.strictEqual(st.lives, 6, 'Displaced #10 guessed after slot fill must not lose a life');
+    assert.ok(
+      st.bonusTiedPlayers.includes('50202'),
+      'Eden Hazard should be tracked in bonusTiedPlayers'
+    );
+
+    // 3. Second tied scorer (Heung-min Son) also accepted as bonus tie with 0 life loss
+    await env.hooks.selectAndSubmit({
+      player_id: 91845,
+      Name: 'Heung-min Son',
+      Nationality: 'South Korea',
+      Position: 'Attack',
+    });
+    st = env.hooks.getState();
+    assert.strictEqual(st.lives, 6, 'Heung-min Son bonus tie must not lose a life');
+    assert.ok(st.bonusTiedPlayers.includes('91845'));
+
+    // 4. Re-guessing Heung-min Son is blocked as duplicate without losing a life
+    await env.hooks.selectAndSubmit({
+      player_id: 91845,
+      Name: 'Heung-min Son',
+      Nationality: 'South Korea',
+      Position: 'Attack',
+    });
+    assert.strictEqual(env.hooks.getState().lives, 6, 'Duplicate bonus tie must not lose a life');
+    console.log(
+      '  ✓ Test 6 passed: Tied-at-10th scorer swaps into cutoff slot, preserves displaced #10, and accepts bonus ties'
+    );
+  }
+
+  // Test 7: Remaining live-override tied-at-10th scorers (Mohamed Salah UCL 18/19,
+  // Robert Lewandowski & Harry Kane) succeed without life loss
+  {
+    const uclBoard = {
+      name: 'UEFA Champions League 2018/19',
+      scope_type: 'season',
+      scorers: [
+        {
+          player_id: 28003,
+          player_name: 'Lionel Messi',
+          club_name: 'Barcelona',
+          goals: 12,
+          appearances: 10,
+          nationality: 'Argentina',
+        },
+        {
+          player_id: 1,
+          player_name: 'Cutoff Player',
+          club_name: 'Ajax',
+          goals: 5,
+          appearances: 10,
+          nationality: 'Netherlands',
+        },
+      ],
+      tied_valid_scorers: [
+        {
+          player_id: 148455,
+          player_name: 'Mohamed Salah',
+          club_name: 'Liverpool',
+          goals: 5,
+          appearances: 12,
+          nationality: 'Egypt',
+        },
+        {
+          player_id: 38253,
+          player_name: 'Robert Lewandowski',
+          club_name: 'Bayern Munich',
+          goals: 5,
+          appearances: 8,
+          nationality: 'Poland',
+        },
+        {
+          player_id: 132098,
+          player_name: 'Harry Kane',
+          club_name: 'Tottenham',
+          goals: 5,
+          appearances: 9,
+          nationality: 'England',
+        },
+      ],
+    };
+    const uclCatalog = [
+      { player_id: 148455, Name: 'Mohamed Salah', Nationality: 'Egypt', Position: 'Attack' },
+      { player_id: 38253, Name: 'Robert Lewandowski', Nationality: 'Poland', Position: 'Attack' },
+      { player_id: 132098, Name: 'Harry Kane', Nationality: 'England', Position: 'Attack' },
+    ];
+    const env = createHarness(uclBoard, uclCatalog);
+    for (const p of uclCatalog) {
+      await env.hooks.selectAndSubmit(p);
+    }
+    const st = env.hooks.getState();
+    assert.strictEqual(
+      st.score,
+      1,
+      'First tied scorer fills cutoff slot; others accepted as bonus ties'
+    );
+    assert.strictEqual(st.lives, 6, 'All live-override tied scorers must succeed with 0 life loss');
+    assert.deepStrictEqual(st.guessedPlayers, ['148455']);
+    assert.deepStrictEqual(st.bonusTiedPlayers.sort(), ['132098', '38253']);
+    console.log(
+      '  ✓ Test 7 passed: Mohamed Salah, Robert Lewandowski, and Harry Kane tied-at-cutoff guesses succeed with 0 life loss'
+    );
+  }
+
+  // Test 8: Saved progress with tied scorer in guessedPlayers & bonusTiedPlayers restores cleanly
+  {
+    const restoreBoard = {
+      name: 'Premier League 2017/18',
+      scope_type: 'season',
+      scorers: [
+        {
+          player_id: 148455,
+          player_name: 'Mohamed Salah',
+          club_name: 'Liverpool',
+          goals: 32,
+          appearances: 36,
+          nationality: 'Egypt',
+        },
+        {
+          player_id: 50202,
+          player_name: 'Eden Hazard',
+          club_name: 'Chelsea',
+          goals: 12,
+          appearances: 34,
+          nationality: 'Belgium',
+        },
+      ],
+      tied_valid_scorers: [
+        {
+          player_id: 171424,
+          player_name: 'Riyad Mahrez',
+          club_name: 'Leicester',
+          goals: 12,
+          appearances: 36,
+          nationality: 'Algeria',
+        },
+        {
+          player_id: 91845,
+          player_name: 'Heung-min Son',
+          club_name: 'Tottenham',
+          goals: 12,
+          appearances: 37,
+          nationality: 'South Korea',
+        },
+      ],
+    };
+    const restoreCatalog = [
+      { player_id: 171424, Name: 'Riyad Mahrez', Nationality: 'Algeria', Position: 'Attack' },
+      { player_id: 91845, Name: 'Heung-min Son', Nationality: 'South Korea', Position: 'Attack' },
+    ];
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const savedState = {
+      puzzleNum: 236,
+      date: todayStr,
+      state: {
+        score: 1,
+        lives: 6,
+        guessedPlayers: ['171424'],
+        bonusTiedPlayers: ['91845'],
+        manuallyRevealed: [],
+        revealedHints: [],
+        wrongGuesses: [],
+      },
+    };
+    const env = createHarness(restoreBoard, restoreCatalog, {
+      footy_v2_top_scorers_inprogress: JSON.stringify(savedState),
+    });
+    const st = env.hooks.getState();
+    assert.deepStrictEqual(st.guessedPlayers, ['171424']);
+    assert.deepStrictEqual(st.bonusTiedPlayers, ['91845']);
+    // Guessing the displaced original #10 (Eden Hazard) after restore is accepted as a bonus tie (0 life loss)
+    await env.hooks.selectAndSubmit({
+      player_id: 50202,
+      Name: 'Eden Hazard',
+      Nationality: 'Belgium',
+      Position: 'Attack',
+    });
+    assert.strictEqual(
+      env.hooks.getState().lives,
+      6,
+      'Displaced #10 after reload must be accepted as bonus tie'
+    );
+    assert.ok(env.hooks.getState().bonusTiedPlayers.includes('50202'));
+    console.log(
+      '  ✓ Test 8 passed: Saved progress restores tied-at-cutoff swapped slot and bonusTiedPlayers'
+    );
+  }
+
+  // Test 9: Club-era board displays top-flight & UEFA scope subtitle in #target-scope
+  {
+    const clubEraBoard = {
+      name: 'Thonon Évian Grand Genève (2012–2026)',
+      scope_type: 'club_era',
+      competition_scope:
+        'Top-flight leagues & UEFA main tournaments only (2012/13–2025/26) · Excludes 2nd tier & domestic cups',
+      scorers: [
+        {
+          player_id: 1001,
+          player_name: 'Player One',
+          club_name: 'Thonon Évian',
+          goals: 20,
+          appearances: 60,
+          nationality: 'France',
+        },
+      ],
+      tied_valid_scorers: [],
+    };
+    const env = createHarness(clubEraBoard, []);
+    const scopeEl = env.getEl('target-scope');
+    assert.ok(scopeEl, '#target-scope element must exist in harness');
+    assert.strictEqual(
+      scopeEl.classList.contains('hidden'),
+      false,
+      'Club-era board must display #target-scope'
+    );
+    assert.ok(
+      scopeEl.textContent.includes('Top-flight') && scopeEl.textContent.includes('UEFA'),
+      `Expected top-flight & UEFA scope copy, got: ${scopeEl.textContent}`
+    );
+    console.log(
+      '  ✓ Test 9 passed: Club-era board renders visible top-flight & UEFA scope subtitle in #target-scope'
+    );
+  }
+
   console.log('\n✅ ALL TOP SCORERS PLAYER_ID TESTS PASSED!');
 })().catch((err) => {
   console.error('❌ TEST FAILED:', err);

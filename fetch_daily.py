@@ -3162,6 +3162,66 @@ def load_transfer_destination(puzzle_num):
     return game_data, extra
 
 
+_CACHED_TOP_SCORERS_TIES = None
+_CACHED_TOP_SCORERS_TIES_KEY = None
+
+CLUB_ERA_COMPETITION_SCOPE = (
+    "Domestic top-flight leagues & UEFA main tournaments only (2012/13–2025/26). "
+    "Excludes second-tier leagues and domestic cups."
+)
+SEASONAL_LEAGUE_COMPETITION_SCOPE = "Single-season domestic top-flight league goals only (excludes domestic cups & European competitions)."
+SEASONAL_UEFA_COMPETITION_SCOPE = (
+    "Single-season UEFA main tournament goals only (excludes qualifying rounds & domestic leagues)."
+)
+SEASONAL_TOURNAMENT_COMPETITION_SCOPE = "Single-season tournament goals only."
+
+
+def resolve_top_scorers_scope(target_name):
+    """Return (scope_type, competition_scope) metadata for a Top Scorers board target."""
+    label = str(target_name or "").strip()
+    if re.search(r"\(\s*\d{4}\s*[-–—]\s*\d{4}\s*\)$", label):
+        return "club_era", CLUB_ERA_COMPETITION_SCOPE
+    lower = label.lower()
+    if (
+        "champions league" in lower
+        or "europa league" in lower
+        or "conference league" in lower
+        or "uefa" in lower
+    ):
+        return "seasonal_uefa", SEASONAL_UEFA_COMPETITION_SCOPE
+    if (
+        "world cup" in lower
+        or "euro " in lower
+        or "copa américa" in lower
+        or "copa america" in lower
+    ):
+        return "seasonal_tournament", SEASONAL_TOURNAMENT_COMPETITION_SCOPE
+    return "seasonal_league", SEASONAL_LEAGUE_COMPETITION_SCOPE
+
+
+def _load_top_scorers_ties_index(ties_path=None):
+    """Load and cache data/top_scorers_ties.json keyed by mtime/size."""
+    global _CACHED_TOP_SCORERS_TIES, _CACHED_TOP_SCORERS_TIES_KEY
+    resolved_path = ties_path or os.path.join(ROOT_DIR, "data", "top_scorers_ties.json")
+    if not os.path.exists(resolved_path):
+        return {}
+    try:
+        st = os.stat(resolved_path)
+        cache_key = (resolved_path, st.st_mtime_ns, st.st_size)
+        if _CACHED_TOP_SCORERS_TIES is not None and _CACHED_TOP_SCORERS_TIES_KEY == cache_key:
+            return _CACHED_TOP_SCORERS_TIES
+        with open(resolved_path, encoding="utf-8") as f:
+            payload = json.load(f)
+        days_map = payload.get("days") if isinstance(payload, dict) else {}
+        if not isinstance(days_map, dict):
+            days_map = {}
+        _CACHED_TOP_SCORERS_TIES = days_map
+        _CACHED_TOP_SCORERS_TIES_KEY = cache_key
+        return days_map
+    except Exception:
+        return {}
+
+
 def load_top_scorers(puzzle_num):
     """Returns (game_data_dict, extra_data_dict) for the top_scorers game."""
     game_data = {"name": "", "scorers": []}
@@ -3197,6 +3257,63 @@ def load_top_scorers(puzzle_num):
     if not game_data["name"]:
         print(f"  WARNING: No top_scorers data for puzzle #{puzzle_num}")
         return None, None
+
+    scope_type, competition_scope = resolve_top_scorers_scope(game_data["name"])
+    game_data["scope_type"] = scope_type
+    game_data["competition_scope"] = competition_scope
+
+    cutoff_goals = int(game_data["scorers"][-1]["goals"]) if len(game_data["scorers"]) >= 10 else 0
+    primary_pids = {
+        str(sc["player_id"]).strip()
+        for sc in game_data["scorers"]
+        if sc.get("player_id") is not None and str(sc["player_id"]).strip() != ""
+    }
+    ties_index = _load_top_scorers_ties_index()
+    day_ties_entry = ties_index.get(str(puzzle_num), {})
+    raw_tied = (
+        day_ties_entry.get("tied_valid_scorers", [])
+        if isinstance(day_ties_entry, dict)
+        and (
+            not day_ties_entry.get("selected_target")
+            or day_ties_entry.get("selected_target") == game_data["name"]
+        )
+        else []
+    )
+    tied_valid_scorers = []
+    seen_tied_pids = set()
+    for t in raw_tied if isinstance(raw_tied, list) else ():
+        if not isinstance(t, dict):
+            continue
+        t_goals = int(float(t.get("goals") or 0))
+        if cutoff_goals > 0 and t_goals != cutoff_goals:
+            continue
+        raw_tpid = t.get("player_id")
+        if raw_tpid is not None and str(raw_tpid).strip() != "":
+            try:
+                t_pid = int(float(str(raw_tpid).strip()))
+            except (ValueError, TypeError):
+                t_pid = str(raw_tpid).strip()
+        else:
+            t_pid = None
+        t_pid_key = str(t_pid).strip() if t_pid is not None else ""
+        if t_pid_key and (t_pid_key in primary_pids or t_pid_key in seen_tied_pids):
+            continue
+        if t_pid_key:
+            seen_tied_pids.add(t_pid_key)
+        t_name = str(t.get("player_name") or "").strip()
+        if not t_name:
+            continue
+        tied_valid_scorers.append(
+            {
+                "player_id": t_pid,
+                "player_name": t_name,
+                "club_name": str(t.get("club_name") or "").strip(),
+                "goals": t_goals,
+                "appearances": int(float(t.get("appearances") or 0)),
+                "nationality": str(t.get("nationality") or "").strip(),
+            }
+        )
+    game_data["tied_valid_scorers"] = tied_valid_scorers
 
     extra = {}
     return game_data, extra
@@ -5345,6 +5462,29 @@ def compile_game(
                 all_games=resolved_games,
                 day_offset=effective_day_offset,
             )
+            if (
+                game_id == "top_scorers"
+                and isinstance(game_data, dict)
+                and game_data.get("scope_type") == "club_era"
+                and 'id="target-scope"' in loc_html
+            ):
+                import html as _html_mod
+
+                _scope_by_loc = {
+                    "en": "Top-flight leagues & UEFA main tournaments only (2012/13–2025/26) · Excludes 2nd tier & domestic cups",
+                    "es": "Solo ligas de 1.ª división y torneos principales UEFA (2012/13–2025/26) · Excluye 2.ª división y copas nacionales",
+                    "pt": "Apenas ligas de 1.ª divisão e torneios principais da UEFA (2012/13–2025/26) · Exclui 2.ª divisão e taças nacionais",
+                }
+                _scope_text = _html_mod.escape(_scope_by_loc.get(loc_code, _scope_by_loc["en"]))
+                loc_html = loc_html.replace(
+                    '<p id="target-scope" class="hidden ',
+                    '<p id="target-scope" class="',
+                    1,
+                ).replace(
+                    'leading-snug"></p>',
+                    f'leading-snug">{_scope_text}</p>',
+                    1,
+                )
             loc_html = inject_asset_version(loc_html, ASSET_VERSION)
             loc_html = inject_static_chunk_modulepreloads(loc_html, ROOT_DIR)
             loc_html = inject_static_day_nav_hrefs(
