@@ -92,10 +92,11 @@
     "used": [
       "clip_hd_ball_skills.mp4",
       "clip_hd_passing_drill.mp4",
-      "clip_hd_goalkeeper.mp4"
+      "clip_hd_goalkeeper.mp4",
+      "clip_hd_pitch_aerial.mp4"
     ],
-    "last_selected": "clip_hd_goalkeeper.mp4",
-    "last_selected_at": "2027-01-01T17:02:07.733465+00:00",
+    "last_selected": "clip_hd_pitch_aerial.mp4",
+    "last_selected_at": "2027-01-02T14:02:28.590601+00:00",
     "procedural_cycle_number": 1,
     "procedural_used": [
       "clip_procedural_tunnel_glow_rise.mp4",
@@ -358,12 +359,16 @@
     ]
   },
   "clip_hd_pitch_aerial.mp4": {
-    "use_count": 1,
-    "last_used": "2026-12-31T14:02:39.246855+00:00",
+    "use_count": 2,
+    "last_used": "2027-01-02T14:02:28.590601+00:00",
     "last_game": "played_with",
     "history": [
       {
         "date": "2026-12-31T14:02:39.246855+00:00",
+        "game": "played_with"
+      },
+      {
+        "date": "2027-01-02T14:02:28.590601+00:00",
         "game": "played_with"
       }
     ]
