@@ -852,7 +852,11 @@ class TestLeaguePackReviewSyncAndPatching(unittest.TestCase):
     def test_sync_approved_overrides_workflow_formats_review_puzzle_id(self):
         wf_path = REPO_ROOT / ".github" / "workflows" / "sync_approved_overrides.yml"
         wf_text = wf_path.read_text(encoding="utf-8")
-        self.assertIn('entry.get("puzzleId") or entry.get("puzzleNum")', wf_text)
+        script_text = (REPO_ROOT / "scripts" / "sync_override_manifests.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("scripts/sync_override_manifests.py prepare-pr-body", wf_text)
+        self.assertIn('entry.get("puzzleId") or entry.get("puzzleNum")', script_text)
 
 
 if __name__ == "__main__":

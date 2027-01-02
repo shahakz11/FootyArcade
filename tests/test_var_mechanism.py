@@ -591,8 +591,15 @@ class TestVarMechanism(_SharedReadOnlyCatalogMixin, unittest.TestCase):
         self.assertIn("--mark-applied-from-manifest", content)
         self.assertIn("--require-non-empty-manifest", content)
         self.assertIn("data/approved_override_ledger.json", content)
-        self.assertIn("extract_applied_manifest_from_merge", content)
+        self.assertIn("scripts/sync_override_manifests.py prepare-pr-body", content)
+        self.assertIn("scripts/sync_override_manifests.py extract-merge-manifests", content)
+        self.assertNotIn("<<'PY'", content)
         self.assertIn("fetch-depth: 2", content)
+
+        sync_script_path = os.path.join(REPO_ROOT, "scripts", "sync_override_manifests.py")
+        with open(sync_script_path, encoding="utf-8") as f:
+            sync_script_content = f.read()
+        self.assertIn("extract_applied_manifest_from_merge", sync_script_content)
 
         action_path = os.path.join(
             REPO_ROOT, ".github", "actions", "sync-automation-pr", "action.yml"
@@ -606,6 +613,195 @@ class TestVarMechanism(_SharedReadOnlyCatalogMixin, unittest.TestCase):
         # Ensure deploy.yml and verify_ci.py stay read-only (--no-fix)
         with open(os.path.join(REPO_ROOT, "scripts", "verify_ci.py"), encoding="utf-8") as f:
             self.assertIn('"--no-fix"', f.read())
+
+    def test_sync_override_manifests_prepare_and_extract(self):
+        import io
+        import pathlib
+        from unittest import mock
+
+        from scripts import sync_override_manifests as som
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            missing_ov = tmp / "missing_ov.json"
+            missing_rev = tmp / "missing_rev.json"
+            empty_ov = tmp / "empty_ov.json"
+            empty_ov.write_text("  ", encoding="utf-8")
+            invalid_ov = tmp / "invalid_ov.json"
+            invalid_ov.write_text("{bad json", encoding="utf-8")
+            pr_body_path = tmp / "pr_body.md"
+
+            # Missing/empty manifests render fallback update section + empty JSON markers
+            rc_empty = som.main(
+                [
+                    "prepare-pr-body",
+                    "--override-manifest",
+                    str(missing_ov),
+                    "--review-manifest",
+                    str(empty_ov),
+                    "--output",
+                    str(pr_body_path),
+                ]
+            )
+            self.assertEqual(rc_empty, 0)
+            empty_body = pr_body_path.read_text(encoding="utf-8")
+            self.assertIn("### Applied Updates", empty_body)
+            self.assertIn("OVERRIDE_SYNC_MANIFEST_START", empty_body)
+            self.assertIn("REVIEW_SYNC_MANIFEST_START", empty_body)
+
+            # Invalid JSON manifest fails closed with exit code 1
+            stderr_buf = io.StringIO()
+            with mock.patch("sys.stderr", stderr_buf):
+                rc_invalid = som.main(
+                    [
+                        "prepare-pr-body",
+                        "--override-manifest",
+                        str(invalid_ov),
+                        "--review-manifest",
+                        str(missing_rev),
+                        "--output",
+                        str(pr_body_path),
+                    ]
+                )
+            self.assertEqual(rc_invalid, 1)
+            self.assertIn("Invalid JSON", stderr_buf.getvalue())
+
+            # Populated override + review manifests render both sections and round-trip via extract
+            overrides = [
+                {
+                    "gameId": "this_and_that",
+                    "puzzleId": "42",
+                    "rowIndex": 7,
+                    "player_name": "Pedri",
+                }
+            ]
+            reviews = [
+                {
+                    "gameId": "top_scorers",
+                    "puzzleId": "league:premier-league:arsenal-2025-26",
+                    "field": "answers",
+                    "rowIndex": 9,
+                    "correct": "Thierry Henry",
+                },
+                {
+                    "gameId": "anyone_but",
+                    "puzzleNum": 11,
+                    "field": "answers",
+                    "rowIndex": 10,
+                    "correct": "Xavi",
+                },
+            ]
+            valid_ov = tmp / "valid_ov.json"
+            valid_rev = tmp / "valid_rev.json"
+            valid_ov.write_text(json.dumps(overrides), encoding="utf-8")
+            valid_rev.write_text(json.dumps(reviews), encoding="utf-8")
+
+            rc_ok = som.main(
+                [
+                    "prepare-pr-body",
+                    "--override-manifest",
+                    str(valid_ov),
+                    "--review-manifest",
+                    str(valid_rev),
+                    "--output",
+                    str(pr_body_path),
+                ]
+            )
+            self.assertEqual(rc_ok, 0)
+            pr_body = pr_body_path.read_text(encoding="utf-8")
+            self.assertIn("### Applied Overrides", pr_body)
+            self.assertIn("**Pedri**", pr_body)
+            self.assertIn("### Applied Reviews", pr_body)
+            self.assertIn("`#league:premier-league:arsenal-2025-26`", pr_body)
+            self.assertIn("`#11`", pr_body)
+
+            # extract-merge-manifests writes both output files from PR body + ledger
+            extracted_ov = tmp / "extracted_ov.json"
+            extracted_rev = tmp / "extracted_rev.json"
+            ledger_path = tmp / "ledger.json"
+            ledger_path.write_text("[]", encoding="utf-8")
+            fake_git = mock.Mock(returncode=1, stdout="")
+            with (
+                mock.patch.object(som.subprocess, "run", return_value=fake_git),
+                mock.patch.dict(os.environ, {"PR_BODY": pr_body}, clear=False),
+            ):
+                rc_ext = som.main(
+                    [
+                        "extract-merge-manifests",
+                        "--override-output",
+                        str(extracted_ov),
+                        "--review-output",
+                        str(extracted_rev),
+                        "--ledger-path",
+                        str(ledger_path),
+                    ]
+                )
+            self.assertEqual(rc_ext, 0)
+            self.assertEqual(json.loads(extracted_ov.read_text(encoding="utf-8")), overrides)
+            self.assertEqual(
+                json.loads(extracted_rev.read_text(encoding="utf-8")),
+                [
+                    {
+                        "rowIndex": 9,
+                        "gameId": "top_scorers",
+                        "puzzleId": "league:premier-league:arsenal-2025-26",
+                        "puzzleNum": None,
+                        "field": "answers",
+                        "correct": "Thierry Henry",
+                    },
+                    {
+                        "rowIndex": 10,
+                        "gameId": "anyone_but",
+                        "puzzleId": "11",
+                        "puzzleNum": 11,
+                        "field": "answers",
+                        "correct": "Xavi",
+                    },
+                ],
+            )
+
+            # Empty PR body + empty ledger fails closed with exit code 1
+            stderr_empty = io.StringIO()
+            with (
+                mock.patch.object(som.subprocess, "run", return_value=fake_git),
+                mock.patch.dict(os.environ, {"PR_BODY": ""}, clear=False),
+                mock.patch("sys.stderr", stderr_empty),
+            ):
+                rc_none = som.main(
+                    [
+                        "extract-merge-manifests",
+                        "--override-output",
+                        str(extracted_ov),
+                        "--review-output",
+                        str(extracted_rev),
+                        "--ledger-path",
+                        str(ledger_path),
+                    ]
+                )
+            self.assertEqual(rc_none, 1)
+            self.assertIn("No applied override or review manifest entries", stderr_empty.getvalue())
+
+            # Corrupt JSON inside PR body fails closed with exit code 1
+            corrupt_body = "<!-- OVERRIDE_SYNC_MANIFEST_START\n{bad\nOVERRIDE_SYNC_MANIFEST_END -->"
+            stderr_bad = io.StringIO()
+            with (
+                mock.patch.object(som.subprocess, "run", return_value=fake_git),
+                mock.patch.dict(os.environ, {"PR_BODY": corrupt_body}, clear=False),
+                mock.patch("sys.stderr", stderr_bad),
+            ):
+                rc_bad = som.main(
+                    [
+                        "extract-merge-manifests",
+                        "--override-output",
+                        str(extracted_ov),
+                        "--review-output",
+                        str(extracted_rev),
+                        "--ledger-path",
+                        str(ledger_path),
+                    ]
+                )
+            self.assertEqual(rc_bad, 1)
+            self.assertIn("Invalid JSON", stderr_bad.getvalue())
 
     def test_player_chain_var_ignores_target_player_and_parses_step_clubs(self):
         """Regression test (VAR Reviews row 445): player_chain VAR criteria ignore Target Player and parse Step 1 clubs."""

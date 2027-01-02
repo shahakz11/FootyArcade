@@ -1169,31 +1169,18 @@ class TestOutreachAttributionReporting(unittest.TestCase):
 
 class TestDailyOutreachAttributionRollupWorkflowContract(unittest.TestCase):
     ROLLUP_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "daily_outreach_attribution_rollup.yml"
+    ROLLUP_SCRIPT = REPO_ROOT / "scripts" / "run_outreach_attribution_rollup.py"
     DISCOVERY_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "weekly_outreach_discovery.yml"
 
     @classmethod
     def setUpClass(cls):
         cls.rollup_text = cls.ROLLUP_WORKFLOW.read_text(encoding="utf-8")
+        cls.rollup_script_text = cls.ROLLUP_SCRIPT.read_text(encoding="utf-8")
         cls.discovery_text = cls.DISCOVERY_WORKFLOW.read_text(encoding="utf-8")
 
-    def _extract_inline_python(self) -> str:
-        match = re.search(
-            r"python3 - <<'PY'\n(.*?)\n\s+PY\b",
-            self.rollup_text,
-            flags=re.DOTALL,
-        )
-        self.assertIsNotNone(match, "Could not locate inline Python script in rollup workflow")
-        assert match is not None
-        lines = match.group(1).splitlines()
-        indents = [len(line) - len(line.lstrip(" ")) for line in lines if line.strip()]
-        min_indent = min(indents) if indents else 0
-        return "\n".join(line[min_indent:] if len(line) >= min_indent else "" for line in lines)
-
     def _run_workflow_script(self, env_overrides: dict[str, str]) -> subprocess.CompletedProcess:
-        script = self._extract_inline_python()
         env = {
             "PATH": os.environ.get("PATH", ""),
-            "PYTHONPATH": str(REPO_ROOT),
             "GITHUB_EVENT_NAME": "schedule",
             "INPUT_DRY_RUN": "",
             "ADMIN_API_TOKEN": "",
@@ -1203,7 +1190,7 @@ class TestDailyOutreachAttributionRollupWorkflowContract(unittest.TestCase):
             **env_overrides,
         }
         return subprocess.run(
-            [sys.executable, "-c", script],
+            [sys.executable, str(self.ROLLUP_SCRIPT)],
             cwd=str(REPO_ROOT),
             env=env,
             capture_output=True,
@@ -1211,10 +1198,12 @@ class TestDailyOutreachAttributionRollupWorkflowContract(unittest.TestCase):
         )
 
     def test_secret_naming_and_script_properties_documentation(self):
+        self.assertIn("python3 scripts/run_outreach_attribution_rollup.py", self.rollup_text)
+        self.assertNotIn("<<'PY'", self.rollup_text)
         self.assertIn("OUTREACH_WEBAPP_URL: ${{ secrets.OUTREACH_WEBAPP_URL }}", self.rollup_text)
         self.assertNotIn("secrets.OUTREACH_WEBHOOK_URL", self.rollup_text)
-        self.assertIn("Apps Script Script Properties", self.rollup_text)
-        self.assertIn("OUTREACH_WEBHOOK_URL", self.rollup_text)
+        self.assertIn("Apps Script Script Properties", self.rollup_script_text)
+        self.assertIn("OUTREACH_WEBHOOK_URL", self.rollup_script_text)
 
     def test_cron_schedule_staggered_from_weekly_outreach_discovery(self):
         rollup_crons = re.findall(r"cron:\s*['\"]([^'\"]+)['\"]", self.rollup_text)
@@ -1346,7 +1335,7 @@ class TestDailyOutreachAttributionRollupWorkflowContract(unittest.TestCase):
             server.server_close()
 
     def test_retry_defaults_mirror_outreach_prospector_bounds(self):
-        script = self._extract_inline_python()
+        script = self.rollup_script_text
         self.assertIn("timeout-minutes: 20", self.rollup_text)
         self.assertIn('os.environ.get("ROLLUP_MAX_RETRIES", "4")', script)
         self.assertIn('os.environ.get("ROLLUP_INITIAL_BACKOFF_SECONDS", "2.0")', script)

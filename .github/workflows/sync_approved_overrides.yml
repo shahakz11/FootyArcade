@@ -136,63 +136,10 @@ jobs:
           # Keep the PR focused solely on updated daily CSVs, league packs, shared pools, and override ledger files
           git checkout -- 'games/' ':!games/league-packs/' ':!games/pools/' es/games/ sitemap.xml 2>/dev/null || true
 
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-
-          override_manifest_path = Path("/tmp/applied_overrides.json")
-          review_manifest_path = Path("/tmp/applied_reviews.json")
-          override_entries = (
-              json.loads(override_manifest_path.read_text(encoding="utf-8"))
-              if override_manifest_path.exists()
-              else []
-          )
-          review_entries = (
-              json.loads(review_manifest_path.read_text(encoding="utf-8"))
-              if review_manifest_path.exists()
-              else []
-          )
-          lines = [
-              "Automated sync of human-approved `Puzzle Overrides` and `Puzzle Review` rows into `daily_*_games.csv`.",
-              "",
-          ]
-          if override_entries:
-              lines.append("### Applied Overrides")
-              for entry in override_entries:
-                  lines.append(
-                      f"- `{entry.get('gameId')}` puzzle `#{entry.get('puzzleId')}` (Sheet row `{entry.get('rowIndex')}`): **{entry.get('player_name')}**"
-                  )
-              lines.append("")
-          if review_entries:
-              lines.append("### Applied Reviews")
-              for entry in review_entries:
-                  review_puzzle_id = entry.get("puzzleId") or entry.get("puzzleNum")
-                  lines.append(
-                      f"- `{entry.get('gameId')}` puzzle `#{review_puzzle_id}` `{entry.get('field')}` (Sheet row `{entry.get('rowIndex')}`): **{entry.get('correct')}**"
-                  )
-              lines.append("")
-          if not override_entries and not review_entries:
-              lines.extend(["### Applied Updates", "- Updated daily puzzle CSV files.", ""])
-          lines.extend(
-              [
-                  "### Verification",
-                  "- `python3 scripts/verify_daily_puzzles.py --sync-overrides-only --defer-mark-applied`",
-                  "- `python3 scripts/verify_daily_puzzles.py --sync-reviews-only --defer-mark-applied`",
-                  "- `python3 scripts/verify_ci.py` (read-only `--no-fix` validation passed)",
-                  "",
-                  "> `Applied Date` in Google Sheets will be stamped automatically after this PR merges to `main`.",
-                  "",
-                  "<!-- OVERRIDE_SYNC_MANIFEST_START",
-                  json.dumps(override_entries, indent=2, ensure_ascii=False),
-                  "OVERRIDE_SYNC_MANIFEST_END -->",
-                  "",
-                  "<!-- REVIEW_SYNC_MANIFEST_START",
-                  json.dumps(review_entries, indent=2, ensure_ascii=False),
-                  "REVIEW_SYNC_MANIFEST_END -->",
-              ]
-          )
-          Path("/tmp/override_pr_body.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-          PY
+          python3 scripts/sync_override_manifests.py prepare-pr-body \
+            --override-manifest /tmp/applied_overrides.json \
+            --review-manifest /tmp/applied_reviews.json \
+            --output /tmp/override_pr_body.md
 
       - name: Commit and open or update Pull Request
         if: steps.changes.outputs.has_changes == 'true'
@@ -233,70 +180,9 @@ jobs:
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
-          python3 - <<'PY'
-          import json
-          import os
-          import subprocess
-          import sys
-          from pathlib import Path
-
-          from scripts.verify_daily_puzzles import (
-              DEFAULT_APPROVED_OVERRIDE_LEDGER_PATH,
-              extract_applied_manifest_from_merge,
-              extract_applied_reviews_manifest_from_pr_body,
-          )
-
-          base_ledger_json = None
-          try:
-              res = subprocess.run(
-                  ["git", "show", "HEAD~1:data/approved_override_ledger.json"],
-                  capture_output=True,
-                  text=True,
-                  check=False,
-              )
-              if res.returncode == 0 and res.stdout.strip():
-                  base_ledger_json = res.stdout
-          except Exception as err:
-              print(f"Warning: could not read base ledger from HEAD~1: {err}", file=sys.stderr)
-
-          pr_body = os.environ.get("PR_BODY", "")
-          override_entries = []
-          try:
-              override_entries = extract_applied_manifest_from_merge(
-                  ledger_path=DEFAULT_APPROVED_OVERRIDE_LEDGER_PATH,
-                  base_ledger_json=base_ledger_json,
-                  pr_body=pr_body,
-              )
-          except ValueError as err:
-              if "Invalid JSON" in str(err):
-                  print(f"❌ {err}", file=sys.stderr)
-                  sys.exit(1)
-
-          try:
-              review_entries = extract_applied_reviews_manifest_from_pr_body(pr_body=pr_body)
-          except ValueError as err:
-              print(f"❌ {err}", file=sys.stderr)
-              sys.exit(1)
-
-          if not override_entries and not review_entries:
-              print(
-                  "❌ No applied override or review manifest entries found in committed ledger delta or PR body.",
-                  file=sys.stderr,
-              )
-              sys.exit(1)
-
-          Path("/tmp/applied_overrides.json").write_text(
-              json.dumps(override_entries, indent=2, ensure_ascii=False) + "\n",
-              encoding="utf-8",
-          )
-          Path("/tmp/applied_reviews.json").write_text(
-              json.dumps(review_entries, indent=2, ensure_ascii=False) + "\n",
-              encoding="utf-8",
-          )
-          print(
-              f"Extracted {len(override_entries)} override and {len(review_entries)} review manifest entry(ies)."
-          )
-          PY
+          python3 scripts/sync_override_manifests.py extract-merge-manifests \
+            --override-output /tmp/applied_overrides.json \
+            --review-output /tmp/applied_reviews.json
 
       - name: Stamp Applied Date in Google Sheets
         env:

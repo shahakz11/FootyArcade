@@ -1295,9 +1295,14 @@ class TestOutreachProspector(unittest.TestCase):
         wf = (REPO_ROOT / ".github" / "workflows" / "weekly_outreach_discovery.yml").read_text(
             encoding="utf-8"
         )
+        summary_script = (
+            REPO_ROOT / "scripts" / "format_outreach_discovery_summaries.py"
+        ).read_text(encoding="utf-8")
         self.assertIn("actions/upload-artifact@", wf)
         self.assertIn("/tmp/outreach_discovery_summary.json", wf)
-        self.assertIn("GITHUB_STEP_SUMMARY", wf)
+        self.assertIn("scripts/format_outreach_discovery_summaries.py discovery", wf)
+        self.assertIn("scripts/format_outreach_discovery_summaries.py live-verify", wf)
+        self.assertIn("GITHUB_STEP_SUMMARY", summary_script)
         self.assertGreaterEqual(wf.count("if: always()"), 2)
         self.assertIn("cron: '0 4 * * 0'", wf)
         self.assertNotIn("cron: '0 7 * * 0'", wf)
@@ -1906,37 +1911,61 @@ class TestOutreachProspector(unittest.TestCase):
         wf = (REPO_ROOT / ".github" / "workflows" / "weekly_outreach_discovery.yml").read_text(
             encoding="utf-8"
         )
+        summary_script_path = REPO_ROOT / "scripts" / "format_outreach_discovery_summaries.py"
+        summary_script_text = summary_script_path.read_text(encoding="utf-8")
         self.assertIn("tests/test_outreach_domain_checks.py", wf)
         self.assertIn("--time-budget-seconds 660", wf)
-        self.assertGreaterEqual(wf.count("json.JSONDecodeError"), 2)
+        self.assertIn("scripts/format_outreach_discovery_summaries.py discovery", wf)
+        self.assertIn("scripts/format_outreach_discovery_summaries.py live-verify", wf)
+        self.assertNotIn("<<'PY'", wf)
+        self.assertIn("json.JSONDecodeError", summary_script_text)
 
-        # Execute both embedded step-summary Python blocks against empty & invalid JSON files
+        # Execute both summary subcommands against missing, empty, invalid, non-object, and valid JSON
         import subprocess
-        import textwrap
-
-        py_blocks = re.findall(r"python3 - <<'PY'\n(.*?)\n\s+PY\b", wf, re.DOTALL)
-        self.assertEqual(len(py_blocks), 2)
 
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp = pathlib.Path(tmpdir)
-            for idx, (block, target_json) in enumerate(
-                zip(
-                    py_blocks,
-                    (
-                        "/tmp/outreach_discovery_summary.json",
-                        "/tmp/outreach_leads_live_report.json",
-                    ),
-                    strict=True,
+            for subcommand, flag in (("discovery", "--summary"), ("live-verify", "--report")):
+                missing_json = tmp / f"{subcommand}_missing.json"
+                missing_summary = tmp / f"{subcommand}_missing.md"
+                env_without_summary = {
+                    k: v for k, v in os.environ.items() if k != "GITHUB_STEP_SUMMARY"
+                }
+                unset_proc = subprocess.run(
+                    [sys.executable, str(summary_script_path), subcommand, flag, str(missing_json)],
+                    env=env_without_summary,
+                    capture_output=True,
+                    text=True,
+                    check=False,
                 )
-            ):
-                script = textwrap.dedent(block)
-                for label, content in (("empty", ""), ("invalid", "{bad json")):
-                    fake_json = tmp / f"report_{idx}_{label}.json"
+                self.assertEqual(unset_proc.returncode, 0, unset_proc.stderr)
+
+                missing_proc = subprocess.run(
+                    [sys.executable, str(summary_script_path), subcommand, flag, str(missing_json)],
+                    env={**os.environ, "GITHUB_STEP_SUMMARY": str(missing_summary)},
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(missing_proc.returncode, 0, missing_proc.stderr)
+                self.assertIn("No ", missing_summary.read_text(encoding="utf-8"))
+
+                for label, content in (
+                    ("empty", ""),
+                    ("invalid", "{bad json"),
+                    ("array", "[]"),
+                ):
+                    fake_json = tmp / f"report_{subcommand}_{label}.json"
                     fake_json.write_text(content, encoding="utf-8")
-                    step_summary = tmp / f"summary_{idx}_{label}.md"
-                    patched_script = script.replace(target_json, str(fake_json))
+                    step_summary = tmp / f"summary_{subcommand}_{label}.md"
                     proc = subprocess.run(
-                        [sys.executable, "-c", patched_script],
+                        [
+                            sys.executable,
+                            str(summary_script_path),
+                            subcommand,
+                            flag,
+                            str(fake_json),
+                        ],
                         env={**os.environ, "GITHUB_STEP_SUMMARY": str(step_summary)},
                         capture_output=True,
                         text=True,
@@ -1945,7 +1974,7 @@ class TestOutreachProspector(unittest.TestCase):
                     self.assertEqual(
                         proc.returncode,
                         0,
-                        f"Summary block {idx} failed on {label} JSON: {proc.stderr}",
+                        f"Summary subcommand {subcommand} failed on {label} JSON: {proc.stderr}",
                     )
                     summary_text = step_summary.read_text(encoding="utf-8")
                     self.assertTrue(summary_text.strip())
@@ -2865,8 +2894,12 @@ class TestOutreachCsvCompliance(unittest.TestCase):
         wf = (REPO_ROOT / ".github" / "workflows" / "weekly_outreach_discovery.yml").read_text(
             encoding="utf-8"
         )
+        summary_script = (
+            REPO_ROOT / "scripts" / "format_outreach_discovery_summaries.py"
+        ).read_text(encoding="utf-8")
         self.assertIn("all|both|en|es|pt", wf)
-        self.assertIn("pt_count", wf)
+        self.assertIn("scripts/format_outreach_discovery_summaries.py live-verify", wf)
+        self.assertIn("pt_count", summary_script)
 
 
 class TestProspectHygieneProspector(unittest.TestCase):

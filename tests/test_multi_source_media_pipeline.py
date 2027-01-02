@@ -712,19 +712,227 @@ class TestTenDailySlotsAndPoolHealthWarnings(unittest.TestCase):
         workflow_path = os.path.join(BASE_DIR, ".github", "workflows", "fetch_footballer_broll.yml")
         with open(workflow_path, encoding="utf-8") as fh:
             text = fh.read()
+        script_path = os.path.join(BASE_DIR, "scripts", "format_broll_workflow_outputs.py")
+        with open(script_path, encoding="utf-8") as fh:
+            script_text = fh.read()
 
         self.assertIn("--sources 'pexels,pixabay,wikimedia,ytdlp'", text)
         self.assertNotIn("--sources 'pexels,pixabay,wikimedia,ytdlp,procedural'", text)
         self.assertIn("--sources 'pixabay,wikimedia'", text)
         self.assertNotIn("--sources 'pixabay,wikimedia,procedural'", text)
         self.assertIn("--replenish", text)
-        self.assertIn("get_broll_pool_health", text)
-        self.assertIn("get_audio_pool_health", text)
+        self.assertIn("scripts/format_broll_workflow_outputs.py step-summary", text)
+        self.assertIn("scripts/format_broll_workflow_outputs.py pr-body", text)
+        self.assertNotIn("<<'PY'", text)
+        self.assertIn("get_broll_pool_health", script_text)
+        self.assertIn("get_audio_pool_health", script_text)
         self.assertIn("id: broll_fetch", text)
         self.assertIn("continue-on-error: true", text)
         self.assertIn("id: audio_refresh", text)
         self.assertIn("Verify post-refresh replenishment status", text)
-        self.assertIn("Optional Secret Setup Diagnostics", text)
+        self.assertIn("Optional Secret Setup Diagnostics", script_text)
+
+    def test_format_broll_workflow_outputs_step_summary_and_pr_body(self):
+        import pathlib
+
+        from scripts import format_broll_workflow_outputs as fmt
+
+        fake_broll_health = {
+            "real_preferred_hd_count": 18,
+            "procedural_preferred_hd_count": 2,
+            "total_valid": 20,
+            "min_hd_clips": 20,
+            "healthy": False,
+            "by_source": {"pexels": 10, "wikimedia": 8},
+        }
+        fake_audio_health = {
+            "real_count": 12,
+            "procedural_count": 0,
+            "total_valid": 12,
+            "min_tracks": 12,
+            "healthy": True,
+            "by_source": {"wikimedia": 12},
+        }
+
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            mock.patch.object(fmt, "get_broll_pool_health", return_value=fake_broll_health),
+            mock.patch.object(fmt, "get_audio_pool_health", return_value=fake_audio_health),
+        ):
+            tmp = pathlib.Path(tmpdir)
+            missing_broll = tmp / "missing_broll.json"
+            missing_audio = tmp / "missing_audio.json"
+            empty_broll = tmp / "empty_broll.json"
+            empty_broll.write_text("", encoding="utf-8")
+            invalid_broll = tmp / "invalid_broll.json"
+            invalid_broll.write_text("{not valid json", encoding="utf-8")
+
+            # Unset GITHUB_STEP_SUMMARY exits 0 cleanly without writing
+            with mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""}, clear=False):
+                rc = fmt.main(
+                    [
+                        "step-summary",
+                        "--broll-summary",
+                        str(missing_broll),
+                        "--audio-summary",
+                        str(missing_audio),
+                    ]
+                )
+                self.assertEqual(rc, 0)
+
+            # Missing, empty, and invalid JSON inputs all exit 0 and emit diagnostics
+            for label, broll_path, expected_fragment in (
+                ("missing", missing_broll, "No summary JSON generated"),
+                ("empty", empty_broll, "is empty"),
+                ("invalid", invalid_broll, "is invalid JSON"),
+            ):
+                step_out = tmp / f"step_{label}.md"
+                with mock.patch.dict(
+                    os.environ,
+                    {
+                        "GITHUB_STEP_SUMMARY": str(step_out),
+                        "PEXELS_CONFIGURED": "false",
+                        "PIXABAY_CONFIGURED": "false",
+                        "YTDLP_COOKIES_CONFIGURED": "false",
+                        "INPUT_DRY_RUN": "false",
+                        "BROLL_FETCH_OUTCOME": "failure",
+                        "AUDIO_REFRESH_OUTCOME": "success",
+                    },
+                    clear=False,
+                ):
+                    rc = fmt.main(
+                        [
+                            "step-summary",
+                            "--broll-summary",
+                            str(broll_path),
+                            "--audio-summary",
+                            str(missing_audio),
+                        ]
+                    )
+                self.assertEqual(rc, 0)
+                rendered = step_out.read_text(encoding="utf-8")
+                self.assertIn(expected_fragment, rendered)
+                self.assertIn("Optional Secret Setup Diagnostics", rendered)
+                self.assertIn("`PEXELS_API_KEY`", rendered)
+                self.assertIn("`PIXABAY_API_KEY`", rendered)
+                self.assertIn("`YTDLP_COOKIES_B64`", rendered)
+
+            # Valid broll + audio summaries render tables, accepted items, and PR body
+            valid_broll = tmp / "valid_broll.json"
+            valid_broll.write_text(
+                json.dumps(
+                    {
+                        "dry_run": False,
+                        "requested_players": ["Pedri"],
+                        "skipped_existing": [],
+                        "skipped_market_value": [],
+                        "accepted": [
+                            {
+                                "output_path": "assets/broll/pedri.mp4",
+                                "source": "pexels",
+                                "player": "Pedri",
+                                "width": 1080,
+                                "height": 1920,
+                                "codec_mode": "h264",
+                            }
+                        ],
+                        "rejected": [{"player": "Pedri", "reason": "watermark"}],
+                        "errors": ["transient timeout"],
+                        "source_counts": {
+                            "pexels": {
+                                "attempted": 2,
+                                "accepted": 1,
+                                "rejected": 1,
+                                "skipped": 0,
+                                "errors": 0,
+                            }
+                        },
+                        "setup_diagnostics": ["Custom setup hint"],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            valid_audio = tmp / "valid_audio.json"
+            valid_audio.write_text(
+                json.dumps(
+                    {
+                        "accepted": [
+                            {
+                                "output_path": "assets/audio/anthem.wav",
+                                "title": "Stadium Anthem",
+                                "source": "wikimedia",
+                            }
+                        ],
+                        "rejected": [],
+                        "source_counts": {"wikimedia": 1},
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            valid_step = tmp / "step_valid.md"
+            with mock.patch.dict(
+                os.environ,
+                {
+                    "GITHUB_STEP_SUMMARY": str(valid_step),
+                    "PEXELS_CONFIGURED": "true",
+                    "PIXABAY_CONFIGURED": "true",
+                    "YTDLP_COOKIES_CONFIGURED": "true",
+                    "INPUT_DRY_RUN": "false",
+                },
+                clear=False,
+            ):
+                rc = fmt.main(
+                    [
+                        "step-summary",
+                        "--broll-summary",
+                        str(valid_broll),
+                        "--audio-summary",
+                        str(valid_audio),
+                    ]
+                )
+            self.assertEqual(rc, 0)
+            valid_step_text = valid_step.read_text(encoding="utf-8")
+            self.assertIn("assets/broll/pedri.mp4", valid_step_text)
+            self.assertIn("### Audio Refresh Summary", valid_step_text)
+            self.assertIn("Custom setup hint", valid_step_text)
+            self.assertNotIn("Missing optional secret:", valid_step_text)
+
+            pr_out = tmp / "pr_body.md"
+            rc_pr = fmt.main(
+                [
+                    "pr-body",
+                    "--broll-summary",
+                    str(valid_broll),
+                    "--audio-summary",
+                    str(valid_audio),
+                    "--output",
+                    str(pr_out),
+                ]
+            )
+            self.assertEqual(rc_pr, 0)
+            pr_text = pr_out.read_text(encoding="utf-8")
+            self.assertIn("### Newly Added Clips", pr_text)
+            self.assertIn("assets/broll/pedri.mp4", pr_text)
+            self.assertIn("Rejected candidates during filtering: **1**", pr_text)
+            self.assertIn("### Newly Added Background Audio Tracks", pr_text)
+            self.assertIn("Stadium Anthem", pr_text)
+
+            # PR body also tolerates invalid JSON cleanly
+            pr_invalid_out = tmp / "pr_body_invalid.md"
+            rc_pr_invalid = fmt.main(
+                [
+                    "pr-body",
+                    "--broll-summary",
+                    str(invalid_broll),
+                    "--audio-summary",
+                    str(missing_audio),
+                    "--output",
+                    str(pr_invalid_out),
+                ]
+            )
+            self.assertEqual(rc_pr_invalid, 0)
+            self.assertIn("### Quality & Filtering Guarantees", pr_invalid_out.read_text("utf-8"))
 
 
 if __name__ == "__main__":

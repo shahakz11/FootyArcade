@@ -5305,10 +5305,16 @@ class TestCanonicalPlayerParityGates(_SharedReadOnlyCatalogMixin, unittest.TestC
             os.path.join(PROJECT_ROOT, ".github", "workflows", "sync_approved_overrides.yml"),
             encoding="utf-8",
         ).read()
+        sync_manifest_script = open(
+            os.path.join(PROJECT_ROOT, "scripts", "sync_override_manifests.py"),
+            encoding="utf-8",
+        ).read()
         self.assertIn("--sync-overrides-only", sync_wf)
         self.assertIn("--sync-reviews-only", sync_wf)
         self.assertIn("--mark-reviews-applied-from-manifest", sync_wf)
-        self.assertIn("REVIEW_SYNC_MANIFEST_START", sync_wf)
+        self.assertIn("scripts/sync_override_manifests.py prepare-pr-body", sync_wf)
+        self.assertIn("scripts/sync_override_manifests.py extract-merge-manifests", sync_wf)
+        self.assertIn("REVIEW_SYNC_MANIFEST_START", sync_manifest_script)
 
         deploy_wf = open(
             os.path.join(PROJECT_ROOT, ".github", "workflows", "deploy.yml"),
