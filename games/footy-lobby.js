@@ -628,7 +628,7 @@
     'onboarding-4STNHZNF.js',
     'pwa-JPN5E7LO.js',
     'settings-7SHDIMLY.js',
-    'share-XNLVMLRA.js',
+    'share-RNM2B6UU.js',
     'shell-i18n-32KEFNF2.js',
     'shortcuts-NSNR72Q6.js',
     'stats-D7O62DNN.js',

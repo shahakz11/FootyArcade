@@ -34333,6 +34333,8 @@
   }
 
   const _PLAYMAKER_ORIGIN = 'https://playmaker.best';
+  const _PNP = 'pass-and-play';
+  const _CANCELLED = 'native_share_cancelled';
   const _posInt = (v) => {
     const n = Number(v);
     return Number.isInteger(n) && n > 0 ? n : 0;
@@ -34353,6 +34355,7 @@
           outcome === 'partial'
         ) ?? '');
   const _rarityTier = (o) => o.rarityTier || (o.rarityTierKey ? _tKey(o.rarityTierKey, '') : '');
+  const _joinLines = (lines) => lines.filter(Boolean).join('\n');
   const _w = () => (typeof window < 'u' ? window : null);
   const _low = (v) =>
     String(v || '')
@@ -34430,7 +34433,7 @@
         g = getGid(p),
         pn = getPnum(p),
         psp = u.searchParams,
-        pnp = _low(psp.get('mode')) === 'pass-and-play',
+        pnp = _low(psp.get('mode')) === _PNP,
         act = _activeLeague(g, p),
         slug = _low(psp.get('league')) || _low(act?.slug),
         cpEncoded = !enc ? _readActiveCpHash(u) : '',
@@ -34461,7 +34464,7 @@
         ','
       ))
         sp.delete(k);
-      if (pnp) sp.set('mode', 'pass-and-play');
+      if (pnp) sp.set('mode', _PNP);
       if (source) {
         sp.set('utm_source', source);
         sp.set('utm_medium', 'social_share');
@@ -34472,11 +34475,11 @@
       else if (/(?:^|[#&])(?:c|oc)(?:=|&|$)/.test(out.hash)) out.hash = '';
       return out.toString();
     } catch (_) {
-      const clean = String(base || `${_PLAYMAKER_ORIGIN}/`).split(/[?#]/)[0],
+      const clean = String(base).split(/[?#]/)[0],
         g = getGid(clean),
         pn = getPnum(clean);
       let out = g && pn > 0 ? gameBase(clean, g, `_p${pn}`) : clean;
-      if (/[?&]mode=pass-and-play(?:&|$)/i.test(String(base || ''))) out += '?mode=pass-and-play';
+      if (/[?&]mode=pass-and-play(?:&|$)/i.test(String(base))) out += `?mode=${_PNP}`;
       if (source) out = appendSocialUtm(out, { utmSource: source, utmCampaign: g });
       return enc ? `${out}#c=${encodeURIComponent(enc)}` : out;
     }
@@ -34546,15 +34549,16 @@
     raw = raw || _defaultBaseUrl();
     try {
       const parsed = new URL(raw, _PLAYMAKER_ORIGIN);
-      parsed.searchParams.set('mode', 'pass-and-play');
-      if (opts.passAndPlay.packSlug && !parsed.searchParams.get('league')) {
-        parsed.searchParams.set('league', _low(opts.passAndPlay.packSlug));
+      const sp = parsed.searchParams;
+      sp.set('mode', _PNP);
+      if (opts.passAndPlay.packSlug && !sp.get('league')) {
+        sp.set('league', _low(opts.passAndPlay.packSlug));
       }
       return parsed.toString();
     } catch (_) {
-      return raw.includes('mode=pass-and-play')
+      return raw.includes(`mode=${_PNP}`)
         ? raw
-        : `${raw}${raw.includes('?') ? '&' : '?'}mode=pass-and-play`;
+        : `${raw}${raw.includes('?') ? '&' : '?'}mode=${_PNP}`;
     }
   }
 
@@ -34665,7 +34669,7 @@
         sP2 = n(s?.p2Wins),
         sDraws = n(s?.draws),
         tb = pnp.tiebreaker;
-      return [
+      return _joinLines([
         `⚽ Playmaker ${c[1]}: ${fallbackGameName}${_posInt(puzzleNum) ? ` #${puzzleNum}` : ''}`,
         pnp.puzzleLabel && `🎯 ${pnp.puzzleLabel}`,
         sc > 0 && `⏱️ ${c[2]}: ${sc}s`,
@@ -34679,9 +34683,7 @@
           `📊 ${c[8]}: ${p1Name} ${sP1}–${sP2} ${p2Name}${sDraws > 0 ? ` (${sDraws}${c[9]})` : ''}`,
         c[10],
         `🔗 ${url}`,
-      ]
-        .filter(Boolean)
-        .join('\n');
+      ]);
     }
 
     let resolvedSharePath = _w()?.location?.pathname || '';
@@ -34710,9 +34712,9 @@
 
     const gCopy = pickLocale(
       {
-        en: "Record Transfers|transfers found|Mystery Player Career Path|Transfers|CAREER PATH COMPLETED!|clubs guessed backwards|Mystery Club Connection|Gave up|Connection Missed|Out of lives|Teammate Chain|Steps|INSTANT WIN! · 🎯 1-step direct teammate connection!|PERFECT CHAIN!|steps solved|Golden Boot|top scorers guessed|Club Passport|PASSPORT COMPLETED!|LADDER SURVIVED!|stamps collected|Mystery Player|Missed|Footballer Intersection|players found|Inverse Football Trivia|TABLES SURVIVED!|solved|Historic Lineup|starters solved|teammates named|comparisons right|CHAIN CONQUERED!|correct|BOARD CLEARED!|Today's Star|Custom Puzzle|Created by|Can you solve this|left|Rarity Score",
-        es: 'Fichajes Récord|fichajes encontrados|Trayectoria del Jugador|Fichajes|¡TRAYECTORIA COMPLETADA!|clubes adivinados|Conexión de Club Misterioso|Rendición|Conexión Fallida|Sin vidas|Cadena de Compañeros|Pasos|¡VICTORIA DIRECTA! · 🎯 ¡Conexión en 1 solo paso!|¡CADENA PERFECTA!|pasos resueltos|Bota de Oro|goleadores adivinados|Pasaporte de Club|¡PASAPORTE COMPLETADO!|¡PASAPORTE SUPERADO!|sellos obtenidos|Jugador Misterioso|Fallado|Intersección de Futbolistas|jugadores encontrados|Trivia Inversa|¡TABLAS SUPERADAS!|resueltas|Alineación Histórica|titulares acertados|compañeros adivinados|comparaciones correctas|¡CADENA COMPLETADA!|correctos|¡TABLERO COMPLETADO!|Estrella del Día|Reto Personalizado|Creado por|¿Puedes resolver este|vidas|Rareza',
-        pt: 'Transferências Recorde|transferências encontradas|Carreira do Jogador Misterioso|Transferências|CARREIRA COMPLETA!|clubes acertados|Conexão de Clube Misterioso|Desistiu|Conexão Perdida|Sem vidas|Corrente de Companheiros|Passos|VITÓRIA DIRETA! · 🎯 Conexão em 1 único passo!|CORRENTE PERFEITA!|passos resolvidos|Chuteira de Ouro|artilheiros acertados|Passaporte do Clube|PASSAPORTE COMPLETO!|PASSAPORTE SUPERADO!|carimbos conquistados|Jogador Misterioso|Perdido|Interseção de Jogadores|jogadores encontrados|Trivia Inversa de Futebol|TABELAS SUPERADAS!|resolvidas|Escalação Histórica|titulares acertados|companheiros acertados|comparações certas|CORRENTE COMPLETA!|certos|TABULEIRO COMPLETO!|Craque do Dia|Desafio Personalizado|Criado por|Consegue resolver este|vidas|Raridade',
+        en: "Record Transfers|transfers found|Mystery Player Career Path|Transfers|CAREER PATH COMPLETED!|clubs guessed backwards|Mystery Club Connection|Gave up|Connection Missed|Out of lives|Teammate Chain|Steps|INSTANT WIN! · 🎯 1-step direct teammate connection!|PERFECT CHAIN!|steps solved|Golden Boot|top scorers guessed|Club Passport|PASSPORT COMPLETED!|LADDER SURVIVED!|stamps collected|Mystery Player|Missed|Footballer Intersection|players found|Inverse Football Trivia|TABLES SURVIVED!|solved|Historic Lineup|starters solved|teammates named|comparisons right|CHAIN CONQUERED!|correct|BOARD CLEARED!|Today's Star|Custom Puzzle|Created by|Can you solve this|left|Rarity Score|3×3 Football Grid|CELLS|SOLVED|FLIGHT MISSED",
+        es: 'Fichajes Récord|fichajes encontrados|Trayectoria del Jugador|Fichajes|¡TRAYECTORIA COMPLETADA!|clubes adivinados|Conexión de Club Misterioso|Rendición|Conexión Fallida|Sin vidas|Cadena de Compañeros|Pasos|¡VICTORIA DIRECTA! · 🎯 ¡Conexión en 1 solo paso!|¡CADENA PERFECTA!|pasos resueltos|Bota de Oro|goleadores adivinados|Pasaporte de Club|¡PASAPORTE COMPLETADO!|¡PASAPORTE SUPERADO!|sellos obtenidos|Jugador Misterioso|Fallado|Intersección de Futbolistas|jugadores encontrados|Trivia Inversa|¡TABLAS SUPERADAS!|resueltas|Alineación Histórica|titulares acertados|compañeros adivinados|comparaciones correctas|¡CADENA COMPLETADA!|correctos|¡TABLERO COMPLETADO!|Estrella del Día|Reto Personalizado|Creado por|¿Puedes resolver este|vidas|Rareza|Cuadrícula 3×3 de Fútbol|CASILLAS|RESUELTAS|VUELO PERDIDO',
+        pt: 'Transferências Recorde|transferências encontradas|Carreira do Jogador Misterioso|Transferências|CARREIRA COMPLETA!|clubes acertados|Conexão de Clube Misterioso|Desistiu|Conexão Perdida|Sem vidas|Corrente de Companheiros|Passos|VITÓRIA DIRETA! · 🎯 Conexão em 1 único passo!|CORRENTE PERFEITA!|passos resolvidos|Chuteira de Ouro|artilheiros acertados|Passaporte do Clube|PASSAPORTE COMPLETO!|PASSAPORTE SUPERADO!|carimbos conquistados|Jogador Misterioso|Perdido|Interseção de Jogadores|jogadores encontrados|Trivia Inversa de Futebol|TABELAS SUPERADAS!|resolvidas|Escalação Histórica|titulares acertados|companheiros acertados|comparações certas|CORRENTE COMPLETA!|certos|TABULEIRO COMPLETO!|Craque do Dia|Desafio Personalizado|Criado por|Consegue resolver este|vidas|Raridade|Grade 3×3 de Futebol|CASAS|RESOLVIDAS|VOO PERDIDO',
       },
       lang
     ).split('|');
@@ -34736,6 +34738,9 @@
 
     const allFound = (en, es, pt = es, ic = '🏆') =>
       `${ic} ${t(`ALL ${maxScore} ${en} FOUND`, `¡TODOS LOS ${maxScore} ${es} ENCONTRADOS`, `TODOS OS ${maxScore} ${pt} ENCONTRADOS`)}!`;
+    const rawTarget = (opts.targetName || '').trim();
+    const defSub = (re, fb) => (!rawTarget || re.test(rawTarget) ? fb : rawTarget);
+    const chainSurv = () => surv('CHAIN', 'CADENA', 'CORRENTE');
 
     switch (gameId) {
       case 'top_transfers': {
@@ -34765,7 +34770,7 @@
         subLine = `🔗 ${gCopy[10]} (${maxScore} ${gCopy[11]})`;
         statusLine = opts.didInstantWin
           ? `⭐️ ${gCopy[12]}`
-          : sbu(`✅ ${gCopy[13]}`, surv('CHAIN', 'CADENA', 'CORRENTE'), gCopy[14]);
+          : sbu(`✅ ${gCopy[13]}`, chainSurv(), gCopy[14]);
         break;
       case 'top_scorers': {
         const target =
@@ -34800,19 +34805,14 @@
         );
         break;
       }
-      case 'this_and_that': {
-        const rawTarget = (opts.targetName || '').trim();
-        subLine =
-          !rawTarget || /^(this\s*&\s*that|esto\s+y\s+aquello|isso\s+e\s+aquilo)$/i.test(rawTarget)
-            ? `🔀 ${gCopy[23]}`
-            : `🔀 ${rawTarget}`;
+      case 'this_and_that':
+        subLine = `🔀 ${defSub(/^(this\s*&\s*that|esto\s+y\s+aquello|isso\s+e\s+aquilo)$/i, gCopy[23])}`;
         statusLine = sbu(
           allFound('PLAYERS', 'JUGADORES', 'JOGADORES'),
           surv('INTERSECTION', 'INTERSECCIÓN', 'INTERSEÇÃO'),
           gCopy[24]
         );
         break;
-      }
       case 'anyone_but': {
         const excluded =
           opts.targetName ||
@@ -34856,7 +34856,7 @@
       case 'more_or_less': {
         statusLine = statusFor(
           `🏆 ${gCopy[32]} ${ratio}`,
-          `🎖️ ${surv('CHAIN', 'CADENA', 'CORRENTE')} · ${ratio} ${gCopy[31]}`,
+          `🎖️ ${chainSurv()} · ${ratio} ${gCopy[31]}`,
           `📊 ${ratio} ${gCopy[31]}`
         );
         break;
@@ -34872,31 +34872,21 @@
         statusLine =
           (won
             ? `🏆 ${t(`LANDED IN ${used}/5!`, `¡ATERRIZÓ EN ${used}/5!`, `POUSOU EM ${used}/5!`)}`
-            : `✈️ ${t('FLIGHT MISSED', 'VUELO PERDIDO', 'VOO PERDIDO')}`) + livesTag;
+            : `✈️ ${gCopy[44]}`) + livesTag;
         break;
       }
       case 'footy_grid': {
-        const rawTarget = (opts.targetName || '').trim();
-        subLine =
-          !rawTarget ||
-          /^(footy\s+grid|cuadr[ií]cula\s+f[uú]tbol|grade\s+do\s+futebol)$/i.test(rawTarget)
-            ? `🧩 ${t('3×3 Football Grid', 'Cuadrícula 3×3 de Fútbol', 'Grade 3×3 de Futebol')}`
-            : `🧩 ${rawTarget}`;
+        subLine = `🧩 ${defSub(/^(footy\s+grid|cuadr[ií]cula\s+f[uú]tbol|grade\s+do\s+futebol)$/i, gCopy[41])}`;
+        const cs = `${gCopy[42]} ${gCopy[43]}`;
         statusLine = statusFor(
-          `🏆 ${t(`ALL ${maxScore} CELLS SOLVED!`, `¡LAS ${maxScore} CASILLAS RESUELTAS!`, `TODAS AS ${maxScore} CASAS RESOLVIDAS!`)}`,
-          `🎖️ ${t(`${ratio} CELLS SOLVED`, `${ratio} CASILLAS RESUELTAS`, `${ratio} CASAS RESOLVIDAS`)}`,
-          `❌ ${t(`${ratio} CELLS`, `${ratio} CASILLAS`, `${ratio} CASAS`)}`
+          `🏆 ${t(`ALL ${maxScore}`, `¡LAS ${maxScore}`, `TODAS AS ${maxScore}`)} ${cs}!`,
+          `🎖️ ${ratio} ${cs}`,
+          `❌ ${ratio} ${gCopy[42]}`
         );
         break;
       }
-      default: {
-        statusLine = statusFor(
-          `✅ ${ratio} ${gCopy[33]}`,
-          `🎖️ ${ratio} ${gCopy[33]}`,
-          `❌ ${ratio} ${gCopy[33]}`
-        );
-        break;
-      }
+      default:
+        statusLine = `${won ? '✅' : isPartial ? '🎖️' : '❌'} ${ratio} ${gCopy[33]}${livesTag}`;
     }
 
     if (cpMeta) subLine = cpMeta.creatorName ? `👤 ${gCopy[37]} ${cpMeta.creatorName}` : '';
@@ -34921,9 +34911,15 @@
         : `💎 ${gCopy[40]}: ${roundedRarity}`;
     }
 
-    return [titleLine, subLine, emojiGrid, statusLine, rarityLine, challengeLine, `🔗 ${url}`]
-      .filter(Boolean)
-      .join('\n');
+    return _joinLines([
+      titleLine,
+      subLine,
+      emojiGrid,
+      statusLine,
+      rarityLine,
+      challengeLine,
+      `🔗 ${url}`,
+    ]);
   }
 
   function _buildShareUrlForOpts(opts, shareSource, gameId, puzzleNum) {
@@ -34946,13 +34942,14 @@
 
   function _finishClipboardShare(ok, text, shareSource, shareUrl, resolvedGameId, opts) {
     if (ok) {
-      const b = $id('modal-copy-btn');
+      const id = 'modal-copy-btn';
+      const b = $id(id);
       if (b) {
         const lang = getLocale();
         triggerCopyButtonConfirmation(b, {
           label: _tKey('copied_btn', lang === 'en' ? 'COPIED ✓' : 'COPIADO ✓'),
           lang,
-          resolveBtn: () => $id('modal-copy-btn'),
+          resolveBtn: () => $id(id),
         });
       }
       _w()?.FootyUI?.playSfx?.('shareCopy');
@@ -34983,13 +34980,12 @@
     const src0 = opts.source || opts.shareSource;
     const fallbackSource = src0 || 'share';
     const webShareSource = src0 || 'web_share';
+    const buildUrl = (s) => _buildShareUrlForOpts(opts, s, resolvedGameId, resolvedPuzzleNum);
     const shareText = buildShareText(opts, webShareSource);
-    const shareUrl = _buildShareUrlForOpts(opts, webShareSource, resolvedGameId, resolvedPuzzleNum);
+    const shareUrl = buildUrl(webShareSource);
     const sameSrc = webShareSource === fallbackSource;
     const clipText = sameSrc ? shareText : buildShareText(opts, fallbackSource);
-    const clipUrl = sameSrc
-      ? shareUrl
-      : _buildShareUrlForOpts(opts, fallbackSource, resolvedGameId, resolvedPuzzleNum);
+    const clipUrl = sameSrc ? shareUrl : buildUrl(fallbackSource);
 
     const finishClip = (ok) =>
       _finishClipboardShare(ok, clipText, fallbackSource, clipUrl, resolvedGameId, opts);
@@ -35006,7 +35002,7 @@
           toast(_tKey('share_success_toast', 'Result shared!'), 'success');
           _trackShareEvent('web_share', webShareSource, res.url, resolvedGameId, opts);
         } else if (res.method === 'cancelled') {
-          _trackShareEvent('native_share_cancelled', webShareSource, res.url, resolvedGameId, opts);
+          _trackShareEvent(_CANCELLED, webShareSource, res.url, resolvedGameId, opts);
         } else {
           finishClip(res.copied);
         }
@@ -35076,7 +35072,7 @@
 
   let _scorecardModPromise = null;
   function _loadScorecardImage() {
-    if (typeof globalThis < 'u' && globalThis.FootyScorecardImage) {
+    if (globalThis.FootyScorecardImage) {
       return Promise.resolve(globalThis.FootyScorecardImage);
     }
     return (_scorecardModPromise ??= import('./scorecard-image.js').catch((err) => {
@@ -35110,7 +35106,7 @@
 
   function _finalizeImageExport(result, lang, trackFn) {
     if (result.method === 'web_share_image' || result.method === 'cancelled') {
-      trackFn(result.method === 'cancelled' ? 'native_share_cancelled' : result.method);
+      trackFn(result.method === 'cancelled' ? _CANCELLED : result.method);
     } else if (result.downloaded === false) {
       _toastImgErr(lang);
       trackFn('image_download_failed', { outcome_reason: 'download_unavailable' });
@@ -35216,12 +35212,7 @@
           lang,
           utmSource: 'image',
         }) ||
-        _buildShareUrlForOpts(
-          { gameId: resolvedGameId, puzzleNum: resolvedPuzzleNum },
-          'image',
-          resolvedGameId,
-          resolvedPuzzleNum
-        );
+        buildShareUrl('', 'image', resolvedGameId, resolvedPuzzleNum);
     const trackOc = (method, extra = {}) => {
       const chId = challenge.id || '';
       trackEvent('open_challenge_shared', {
@@ -35259,18 +35250,20 @@
     if (typeof document > 'u' || !document.createElement) return;
     const promptText = _tKey('manual_copy_prompt', 'Copy your result manually:');
     const p = 'fa-manual-copy-',
+      tid = `${p}textarea`,
+      lid = `${p}label`,
       modal = $id('result-modal'),
       card = modal?.querySelector?.('.fa-modal-card') || modal || document.body;
     let box = $id(`${p}box`),
-      ta = $id(`${p}textarea`),
-      lbl = $id(`${p}label`);
+      ta = $id(tid),
+      lbl = $id(lid);
     if (!box) {
       const mk = (tag, id, x) => Object.assign($el(tag), { id, className: id }, x),
         sa = (el, k, v) => el.setAttribute?.(k, v);
       box = mk('div', `${p}box`);
-      lbl = mk('label', `${p}label`);
-      sa(lbl, 'for', `${p}textarea`);
-      ta = mk('textarea', `${p}textarea`, { readOnly: true });
+      lbl = mk('label', lid);
+      sa(lbl, 'for', tid);
+      ta = mk('textarea', tid, { readOnly: true });
       sa(ta, 'readonly', 'readonly');
       sa(ta, 'rows', '4');
       sa(ta, 'aria-label', promptText);
