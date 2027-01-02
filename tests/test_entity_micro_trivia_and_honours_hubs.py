@@ -153,7 +153,7 @@ class TestEntityMicroTriviaAndHonoursHubs(unittest.TestCase):
         wc_entries = self.datasets.get("world_cup_winner_honour", {}).get("entries", [])
         self.assertGreaterEqual(len(ucl_entries), build_entity_hubs.UCL_WINNERS_MIN_LEGENDS)
         self.assertGreaterEqual(len(wc_entries), build_entity_hubs.WORLD_CUP_WINNERS_MIN_LEGENDS)
-        self.assertEqual(len(ucl_entries), 525)
+        self.assertEqual(len(ucl_entries), 526)
         self.assertEqual(len(wc_entries), 249)
 
     def test_six_new_honours_routes_indexed_across_sitemap_llms_and_og(self) -> None:

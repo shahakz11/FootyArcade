@@ -12,7 +12,7 @@
       "coverage": "1990–2026 UEFA Champions League winners (plus cataloged European Cup legends)",
       "coverage_es": "Campeones de la UEFA Champions League 1990–2026 (más leyendas catalogadas)",
       "source_query": "Category:UEFA Champions League–winning players",
-      "total_resolved": 525,
+      "total_resolved": 526,
       "players": [
         "Abedi Pele",
         "Achraf Hakimi",
@@ -409,6 +409,7 @@
         "Quentin Ndjantou",
         "Rabah Madjer",
         "Rafa Márquez",
+        "Rafinha",
         "Rafinha",
         "Raimond van der Gouw",
         "Ramires",
@@ -4103,6 +4104,15 @@
           "wikidata_label": "Rafinha",
           "nationality": "Brazil",
           "birth_year": 1993,
+          "match_method": "p2446_transfermarkt_id"
+        },
+        {
+          "canonical_name": "Rafinha",
+          "player_id": 33947,
+          "wikidata_qid": "Q174926",
+          "wikidata_label": "Rafinha",
+          "nationality": "Brazil",
+          "birth_year": 1985,
           "match_method": "p2446_transfermarkt_id"
         },
         {

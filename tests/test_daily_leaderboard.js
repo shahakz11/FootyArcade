@@ -135,8 +135,30 @@ function createGasSandbox(opts = {}) {
     return `${map.year}-${map.month}-${map.day}`;
   };
 
+  const cacheGetKeys = [];
+  const cacheGetAllCalls = [];
   const cache = {
-    get: (k) => (cacheStore.has(k) ? cacheStore.get(k) : null),
+    get: (k) => {
+      rpcCounts.cacheGet += 1;
+      cacheGetKeys.push(k);
+      return cacheStore.has(k) ? cacheStore.get(k) : null;
+    },
+    ...(!opts.disableCacheGetAll
+      ? {
+          getAll: (ks) => {
+            rpcCounts.cacheGetAll += 1;
+            const keyList = Array.from(ks || []);
+            cacheGetAllCalls.push(keyList);
+            const out = {};
+            keyList.forEach((k) => {
+              if (cacheStore.has(k)) {
+                out[k] = cacheStore.get(k);
+              }
+            });
+            return out;
+          },
+        }
+      : {}),
     put: (k, v, ttl) => {
       cacheStore.set(k, String(v));
       cacheTtls.set(k, ttl);
@@ -168,6 +190,8 @@ function createGasSandbox(opts = {}) {
     v4BatchGet: 0,
     v4Append: 0,
     v4BatchUpdate: 0,
+    cacheGet: 0,
+    cacheGetAll: 0,
     cachePutAll: 0,
   };
   const v4Calls = [];
@@ -435,6 +459,8 @@ function createGasSandbox(opts = {}) {
     sheets,
     cacheStore,
     cacheTtls,
+    cacheGetKeys,
+    cacheGetAllCalls,
     removedCacheKeys,
     sheetReadCounts,
     sheetWriteCounts,
@@ -5803,6 +5829,397 @@ async function run() {
         Buffer.byteLength(v, 'utf8') <= 95 * 1024,
         `Private league cache key ${k} exceeded 95 KB`
       );
+    }
+  });
+
+  await test('GAS All-Time Batching: global period=all_time warm cache miss uses 1 Values.batchGet, 0 Values.get, 0 metadata cache.get, and matches SpreadsheetApp parity', () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const seedSheets = (ctx) => {
+      const doc = ctx.SpreadsheetApp.getActiveSpreadsheet();
+      ctx.getActiveSpreadsheetAndPersistId_();
+      const allTimeSheet = ctx.ensureAllTimeLeaderboardSheet_(doc);
+      allTimeSheet.getRange(2, 1, 3, 7).setValues([
+        ['p_alpha123', 'AlphaOld', 1200, 14, 5, '2026-11-10', '2026-11-10T12:00:00.000Z'],
+        ['p_beta1234', 'BetaHero', 1500, 16, 6, '2026-11-10', '2026-11-10T12:00:00.000Z'],
+        ['p_gamma123', 'GammaStar', 900, 10, 4, '2026-11-10', '2026-11-10T12:00:00.000Z'],
+      ]);
+      const dailySheet = ctx.ensureDailyLeaderboardSheet_(doc);
+      dailySheet.getRange(2, 1, 2, 8).setValues([
+        [today, 'p_alpha123', 'AlphaLive', 'top_transfers', 10, 10, 100, `${today}T10:00:00.000Z`],
+        [today, 'p_alpha123', 'AlphaLive', 'passport_fc', 6, 6, 100, `${today}T10:05:00.000Z`],
+      ]);
+    };
+
+    const sbV4 = createGasSandbox({ enableSheetsV4: true });
+    seedSheets(sbV4.ctx);
+    sbV4.rpcCounts.v4BatchGet = 0;
+    sbV4.rpcCounts.v4Get = 0;
+    sbV4.rpcCounts.getActiveSpreadsheet = 0;
+    sbV4.rpcCounts.cacheGet = 0;
+    sbV4.rpcCounts.cacheGetAll = 0;
+    sbV4.cacheGetKeys.length = 0;
+    sbV4.cacheGetAllCalls.length = 0;
+    sbV4.v4Calls.length = 0;
+
+    const v4Res = sbV4.get({
+      action: 'get_daily_leaderboard',
+      period: 'all_time',
+      participantId: 'p_alpha123',
+    });
+
+    assert.strictEqual(v4Res.status, 'success');
+    assert.strictEqual(v4Res.period, 'all_time');
+    assert.strictEqual(sbV4.rpcCounts.v4BatchGet, 1, 'Expected 1 Values.batchGet on global miss');
+    assert.strictEqual(sbV4.rpcCounts.v4Get, 0, 'Expected 0 Values.get on global all_time miss');
+    assert.strictEqual(
+      sbV4.rpcCounts.getActiveSpreadsheet,
+      0,
+      'Warm v4 batchGet should not open SpreadsheetApp'
+    );
+    const metaCacheGetKeys = sbV4.cacheGetKeys.filter((k) => /^sheet_(init|headers)_/.test(k));
+    assert.strictEqual(
+      metaCacheGetKeys.length,
+      0,
+      `Expected 0 metadata CacheService.get calls, got: ${metaCacheGetKeys.join(', ')}`
+    );
+    const metaGetAllCalls = sbV4.cacheGetAllCalls.filter((ks) =>
+      ks.some((k) => /^sheet_(init|headers)_/.test(k))
+    );
+    assert.strictEqual(
+      metaGetAllCalls.length,
+      1,
+      'Expected exactly 1 metadata CacheService.getAll call on global all_time miss'
+    );
+    assert.strictEqual(sbV4.v4Calls.length, 1);
+    assert.strictEqual(sbV4.v4Calls[0].method, 'batchGet');
+    assert.strictEqual(sbV4.v4Calls[0].ranges.length, 2);
+    assert.ok(sbV4.v4Calls[0].ranges[0].includes('Daily_Leaderboard_Entries'));
+    assert.ok(sbV4.v4Calls[0].ranges[1].includes('AllTime_Leaderboard_Totals'));
+
+    // Compare against SpreadsheetApp baseline (Sheets v4 disabled)
+    const sbFallback = createGasSandbox({ enableSheetsV4: false });
+    seedSheets(sbFallback.ctx);
+    const fbRes = sbFallback.get({
+      action: 'get_daily_leaderboard',
+      period: 'all_time',
+      participantId: 'p_alpha123',
+    });
+    assert.deepStrictEqual(v4Res.entries, fbRes.entries);
+    assert.deepStrictEqual(v4Res.me, fbRes.me);
+    assert.strictEqual(v4Res.totalPlayers, fbRes.totalPlayers);
+  });
+
+  await test('GAS All-Time Batching: private-league period=all_time warm cache miss uses 1 Values.batchGet (4 ranges), 0 Values.get, 0 metadata cache.get, and matches SpreadsheetApp parity', () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const setupLeague = (sb) => {
+      const doc = sb.ctx.SpreadsheetApp.getActiveSpreadsheet();
+      sb.ctx.getActiveSpreadsheetAndPersistId_();
+      const createRes = sb.post({
+        type: 'create_private_league',
+        participantId: 'p_owner123',
+        nickname: 'Captain',
+        leagueName: 'Batched Cup',
+        origin: 'https://playmaker.best',
+      });
+      assert.strictEqual(createRes.status, 'success');
+      const code = createRes.league.code;
+      const joinRes = sb.post({
+        type: 'join_private_league',
+        participantId: 'p_mate1234',
+        nickname: 'ViceCaptain',
+        leagueCode: code,
+        origin: 'https://playmaker.best',
+      });
+      assert.strictEqual(joinRes.status, 'success');
+      const allTimeSheet = sb.ctx.ensureAllTimeLeaderboardSheet_(doc);
+      allTimeSheet.getRange(2, 1, 3, 7).setValues([
+        ['p_owner123', 'Captain', 1800, 20, 4, '2026-11-10', '2026-11-10T12:00:00.000Z'],
+        ['p_mate1234', 'ViceCaptain', 2100, 22, 5, '2026-11-10', '2026-11-10T12:00:00.000Z'],
+        ['p_outsider', 'Outsider', 9999, 99, 30, '2026-11-10', '2026-11-10T12:00:00.000Z'],
+      ]);
+      const dailySheet = sb.ctx.ensureDailyLeaderboardSheet_(doc);
+      dailySheet.getRange(2, 1, 2, 8).setValues([
+        [today, 'p_owner123', 'Captain', 'top_transfers', 10, 10, 100, `${today}T10:00:00.000Z`],
+        [today, 'p_owner123', 'Captain', 'passport_fc', 6, 6, 100, `${today}T10:05:00.000Z`],
+      ]);
+      sb.ctx.invalidatePrivateLeagueCache_(code);
+      return code;
+    };
+
+    const sbV4 = createGasSandbox({ enableSheetsV4: true });
+    const codeV4 = setupLeague(sbV4);
+    sbV4.rpcCounts.v4BatchGet = 0;
+    sbV4.rpcCounts.v4Get = 0;
+    sbV4.rpcCounts.getActiveSpreadsheet = 0;
+    sbV4.cacheGetKeys.length = 0;
+    sbV4.cacheGetAllCalls.length = 0;
+    sbV4.v4Calls.length = 0;
+
+    const v4Res = sbV4.get({
+      action: 'get_daily_leaderboard',
+      period: 'all_time',
+      leagueCode: codeV4,
+      participantId: 'p_owner123',
+    });
+
+    assert.strictEqual(v4Res.status, 'success');
+    assert.strictEqual(v4Res.period, 'all_time');
+    assert.strictEqual(
+      sbV4.rpcCounts.v4BatchGet,
+      1,
+      'Expected 1 Values.batchGet for private league'
+    );
+    assert.strictEqual(
+      sbV4.rpcCounts.v4Get,
+      0,
+      'Expected 0 Values.get for private league all_time'
+    );
+    assert.strictEqual(
+      sbV4.rpcCounts.getActiveSpreadsheet,
+      0,
+      'Warm private league batchGet should not open SpreadsheetApp'
+    );
+    const metaCacheGetKeys = sbV4.cacheGetKeys.filter((k) => /^sheet_(init|headers)_/.test(k));
+    assert.strictEqual(
+      metaCacheGetKeys.length,
+      0,
+      `Expected 0 metadata CacheService.get calls, got: ${metaCacheGetKeys.join(', ')}`
+    );
+    const metaGetAllCalls = sbV4.cacheGetAllCalls.filter((ks) =>
+      ks.some((k) => /^sheet_(init|headers)_/.test(k))
+    );
+    assert.strictEqual(
+      metaGetAllCalls.length,
+      1,
+      'Expected exactly 1 metadata CacheService.getAll call for private league all_time'
+    );
+    assert.strictEqual(sbV4.v4Calls.length, 1);
+    assert.strictEqual(sbV4.v4Calls[0].method, 'batchGet');
+    assert.strictEqual(sbV4.v4Calls[0].ranges.length, 4);
+    assert.ok(sbV4.v4Calls[0].ranges[3].includes('AllTime_Leaderboard_Totals'));
+
+    // Also verify preloaded league+members without lbRows uses 1 batched 2-range call
+    const doc = sbV4.ctx.SpreadsheetApp.getActiveSpreadsheet();
+    const leagueRows = doc.getSheetByName('Private_Leagues')._rows.slice(1);
+    const memberRows = doc.getSheetByName('Private_League_Members')._rows.slice(1);
+    sbV4.rpcCounts.v4BatchGet = 0;
+    sbV4.rpcCounts.v4Get = 0;
+    sbV4.rpcCounts.getActiveSpreadsheet = 0;
+    sbV4.v4Calls.length = 0;
+    const preloadedSnap = sbV4.ctx.buildPrivateLeagueLeaderboardSnapshot_(
+      codeV4,
+      'all_time',
+      today,
+      null,
+      { leagueRows, memberRows }
+    );
+    assert.ok(preloadedSnap);
+    assert.strictEqual(sbV4.rpcCounts.v4BatchGet, 1);
+    assert.strictEqual(sbV4.rpcCounts.v4Get, 0);
+    assert.strictEqual(sbV4.rpcCounts.getActiveSpreadsheet, 0);
+    assert.strictEqual(sbV4.v4Calls[0].ranges.length, 2);
+
+    // Compare against SpreadsheetApp baseline
+    const sbFallback = createGasSandbox({ enableSheetsV4: false });
+    const codeFb = setupLeague(sbFallback);
+    const fbRes = sbFallback.get({
+      action: 'get_daily_leaderboard',
+      period: 'all_time',
+      leagueCode: codeFb,
+      participantId: 'p_owner123',
+    });
+    assert.deepStrictEqual(v4Res.entries, fbRes.entries);
+    assert.deepStrictEqual(v4Res.me, fbRes.me);
+    assert.strictEqual(v4Res.totalPlayers, fbRes.totalPlayers);
+  });
+
+  await test('GAS All-Time Batching: batchGet failure invalidates sheet metadata caches and falls back cleanly to SpreadsheetApp', () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const sb = createGasSandbox({ enableSheetsV4: true });
+    const doc = sb.ctx.SpreadsheetApp.getActiveSpreadsheet();
+    sb.ctx.getActiveSpreadsheetAndPersistId_();
+
+    const allTimeSheet = sb.ctx.ensureAllTimeLeaderboardSheet_(doc);
+    allTimeSheet
+      .getRange(2, 1, 1, 7)
+      .setValues([['p_alpha123', 'Alpha', 700, 7, 3, '2026-11-10', '2026-11-10T12:00:00.000Z']]);
+    const dailySheet = sb.ctx.ensureDailyLeaderboardSheet_(doc);
+    dailySheet
+      .getRange(2, 1, 1, 8)
+      .setValues([
+        [today, 'p_alpha123', 'Alpha', 'top_transfers', 10, 10, 100, `${today}T10:00:00.000Z`],
+      ]);
+
+    sb.v4Faults.batchGet = new Error('Injected batchGet 503');
+    sb.removedCacheKeys.length = 0;
+    sb.rpcCounts.v4BatchGet = 0;
+    sb.rpcCounts.v4Get = 0;
+    sb.rpcCounts.getActiveSpreadsheet = 0;
+
+    const res = sb.get({
+      action: 'get_daily_leaderboard',
+      period: 'all_time',
+      participantId: 'p_alpha123',
+    });
+
+    assert.strictEqual(res.status, 'success');
+    assert.strictEqual(res.entries[0].totalPoints, 800);
+    assert.strictEqual(sb.rpcCounts.v4BatchGet, 1);
+    assert.strictEqual(
+      sb.rpcCounts.v4Get,
+      0,
+      'After batchGet failure clears metadata keys, fallback must go directly to SpreadsheetApp'
+    );
+    assert.ok(sb.rpcCounts.getActiveSpreadsheet >= 1);
+    assert.ok(sb.removedCacheKeys.includes('sheet_init_v1_daily_leaderboard'));
+    assert.ok(sb.removedCacheKeys.includes('sheet_headers_v1_daily_leaderboard'));
+    assert.ok(sb.removedCacheKeys.includes('sheet_init_v1_alltime_leaderboard'));
+    assert.ok(sb.removedCacheKeys.includes('sheet_headers_v1_alltime_leaderboard'));
+  });
+
+  await test('GAS All-Time Batching: cold AllTime_Leaderboard_Totals metadata preserves warm v4 path for base sheets and falls back only for AllTime', () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const sb = createGasSandbox({ enableSheetsV4: true });
+    const doc = sb.ctx.SpreadsheetApp.getActiveSpreadsheet();
+    sb.ctx.getActiveSpreadsheetAndPersistId_();
+
+    const createRes = sb.post({
+      type: 'create_private_league',
+      participantId: 'p_owner123',
+      nickname: 'Captain',
+      leagueName: 'Cold AllTime League',
+      origin: 'https://playmaker.best',
+    });
+    const code = createRes.league.code;
+
+    const allTimeSheet = sb.ctx.ensureAllTimeLeaderboardSheet_(doc);
+    allTimeSheet
+      .getRange(2, 1, 1, 7)
+      .setValues([['p_owner123', 'Captain', 500, 5, 2, '2026-11-10', '2026-11-10T12:00:00.000Z']]);
+    const dailySheet = sb.ctx.ensureDailyLeaderboardSheet_(doc);
+    dailySheet
+      .getRange(2, 1, 1, 8)
+      .setValues([
+        [today, 'p_owner123', 'Captain', 'top_transfers', 10, 10, 100, `${today}T10:00:00.000Z`],
+      ]);
+
+    // Evict ONLY AllTime_Leaderboard_Totals metadata
+    sb.cacheStore.delete('sheet_init_v1_alltime_leaderboard');
+    sb.cacheStore.delete('sheet_headers_v1_alltime_leaderboard');
+    sb.ctx.invalidatePrivateLeagueCache_(code);
+
+    // 1. Global all_time: Daily_Leaderboard_Entries still uses Values.get, AllTime uses SpreadsheetApp
+    sb.rpcCounts.v4BatchGet = 0;
+    sb.rpcCounts.v4Get = 0;
+    sb.v4Calls.length = 0;
+    const globalRes = sb.get({
+      action: 'get_daily_leaderboard',
+      period: 'all_time',
+      participantId: 'p_owner123',
+    });
+    assert.strictEqual(globalRes.status, 'success');
+    assert.strictEqual(globalRes.entries[0].totalPoints, 600);
+    assert.strictEqual(sb.rpcCounts.v4BatchGet, 0);
+    assert.strictEqual(sb.rpcCounts.v4Get, 1);
+    assert.ok(sb.v4Calls[0].range.includes('Daily_Leaderboard_Entries'));
+
+    // 2. Private-league all_time with cold AllTime metadata: 3-sheet batchGet stays active
+    sb.cacheStore.delete('sheet_init_v1_alltime_leaderboard');
+    sb.cacheStore.delete('sheet_headers_v1_alltime_leaderboard');
+    sb.ctx.invalidatePrivateLeagueCache_(code);
+    sb.rpcCounts.v4BatchGet = 0;
+    sb.rpcCounts.v4Get = 0;
+    sb.v4Calls.length = 0;
+    const leagueRes = sb.get({
+      action: 'get_daily_leaderboard',
+      period: 'all_time',
+      leagueCode: code,
+      participantId: 'p_owner123',
+    });
+    assert.strictEqual(leagueRes.status, 'success');
+    assert.strictEqual(leagueRes.entries[0].totalPoints, 600);
+    assert.strictEqual(sb.rpcCounts.v4BatchGet, 1);
+    assert.strictEqual(sb.rpcCounts.v4Get, 0);
+    assert.strictEqual(sb.v4Calls[0].ranges.length, 3);
+    assert.ok(!sb.v4Calls[0].ranges.some((r) => r.includes('AllTime_Leaderboard_Totals')));
+  });
+
+  await test('GAS All-Time Batching: missing CacheService.getAll falls back to cache.get and non-all_time periods skip AllTime_Leaderboard_Totals', () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const sb = createGasSandbox({ enableSheetsV4: true, disableCacheGetAll: true });
+    const doc = sb.ctx.SpreadsheetApp.getActiveSpreadsheet();
+    sb.ctx.getActiveSpreadsheetAndPersistId_();
+
+    const createRes = sb.post({
+      type: 'create_private_league',
+      participantId: 'p_owner123',
+      nickname: 'Captain',
+      leagueName: 'No GetAll League',
+      origin: 'https://playmaker.best',
+    });
+    const code = createRes.league.code;
+
+    const allTimeSheet = sb.ctx.ensureAllTimeLeaderboardSheet_(doc);
+    allTimeSheet
+      .getRange(2, 1, 1, 7)
+      .setValues([['p_owner123', 'Captain', 400, 4, 2, '2026-11-10', '2026-11-10T12:00:00.000Z']]);
+    const dailySheet = sb.ctx.ensureDailyLeaderboardSheet_(doc);
+    dailySheet
+      .getRange(2, 1, 1, 8)
+      .setValues([
+        [today, 'p_owner123', 'Captain', 'top_transfers', 10, 10, 100, `${today}T10:00:00.000Z`],
+      ]);
+
+    // Global all_time without CacheService.getAll still batches Sheets v4 via batchGet
+    sb.rpcCounts.v4BatchGet = 0;
+    sb.rpcCounts.v4Get = 0;
+    sb.rpcCounts.cacheGet = 0;
+    const allTimeRes = sb.get({
+      action: 'get_daily_leaderboard',
+      period: 'all_time',
+      participantId: 'p_owner123',
+    });
+    assert.strictEqual(allTimeRes.status, 'success');
+    assert.strictEqual(allTimeRes.entries[0].totalPoints, 500);
+    assert.strictEqual(sb.rpcCounts.v4BatchGet, 1);
+    assert.strictEqual(sb.rpcCounts.v4Get, 0);
+    assert.ok(sb.rpcCounts.cacheGet > 0, 'Expected cache.get fallback when getAll is absent');
+
+    // Non-all_time global (daily & weekly) must skip AllTime_Leaderboard_Totals
+    for (const period of ['daily', 'weekly']) {
+      sb.rpcCounts.v4BatchGet = 0;
+      sb.rpcCounts.v4Get = 0;
+      sb.v4Calls.length = 0;
+      const res = sb.get({
+        action: 'get_daily_leaderboard',
+        period,
+        participantId: 'p_owner123',
+      });
+      assert.strictEqual(res.status, 'success');
+      assert.strictEqual(res.entries[0].totalPoints, 100);
+      assert.strictEqual(sb.rpcCounts.v4BatchGet, 0);
+      assert.strictEqual(sb.rpcCounts.v4Get, 1);
+      assert.ok(!sb.v4Calls[0].range.includes('AllTime_Leaderboard_Totals'));
+    }
+
+    // Non-all_time private league (daily & weekly) must batch only 3 ranges (no AllTime)
+    for (const period of ['daily', 'weekly']) {
+      sb.ctx.invalidatePrivateLeagueCache_(code);
+      sb.rpcCounts.v4BatchGet = 0;
+      sb.rpcCounts.v4Get = 0;
+      sb.v4Calls.length = 0;
+      const res = sb.get({
+        action: 'get_daily_leaderboard',
+        period,
+        leagueCode: code,
+        participantId: 'p_owner123',
+      });
+      assert.strictEqual(res.status, 'success');
+      assert.strictEqual(res.entries[0].totalPoints, 100);
+      assert.strictEqual(sb.rpcCounts.v4BatchGet, 1);
+      assert.strictEqual(sb.rpcCounts.v4Get, 0);
+      assert.strictEqual(sb.v4Calls[0].ranges.length, 3);
+      assert.ok(!sb.v4Calls[0].ranges.some((r) => r.includes('AllTime_Leaderboard_Totals')));
     }
   });
 

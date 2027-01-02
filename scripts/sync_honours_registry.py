@@ -440,7 +440,7 @@ def sync_honours_registry(
         else:
             raise ValueError(f"Unknown query_type: {hdef['query_type']}")
 
-        resolved_by_name = {}
+        resolved_by_pid = {}
         not_in_catalog = 0
         ambiguous = []
 
@@ -448,15 +448,17 @@ def sync_honours_registry(
             status, match, method = resolver.resolve(rec)
             if status == "resolved":
                 canon_name = match["Name"]
-                # Keep deterministic entry per canonical name (prefer p2446_transfermarkt_id)
-                existing = resolved_by_name.get(canon_name)
+                pid = match.get("player_id")
+                dedup_key = str(pid).strip() if pid is not None and str(pid).strip() else canon_name
+                # Keep deterministic entry per player_id (prefer p2446_transfermarkt_id)
+                existing = resolved_by_pid.get(dedup_key)
                 if existing is None or (
                     existing["match_method"] != "p2446_transfermarkt_id"
                     and method == "p2446_transfermarkt_id"
                 ):
-                    resolved_by_name[canon_name] = {
+                    resolved_by_pid[dedup_key] = {
                         "canonical_name": canon_name,
-                        "player_id": match.get("player_id"),
+                        "player_id": pid,
                         "wikidata_qid": rec["qid"],
                         "wikidata_label": rec["label"] or canon_name,
                         "nationality": match.get("_norm_nat", ""),
@@ -478,8 +480,11 @@ def sync_honours_registry(
             else:
                 not_in_catalog += 1
 
-        sorted_names = sorted(resolved_by_name.keys())
-        sorted_entries = [resolved_by_name[n] for n in sorted_names]
+        sorted_entries = sorted(
+            resolved_by_pid.values(),
+            key=lambda e: (e["canonical_name"], str(e.get("player_id") or "")),
+        )
+        sorted_names = [e["canonical_name"] for e in sorted_entries]
         print(
             f"  ✓ {hid}: {len(wd_records)} Wikidata records -> "
             f"{len(sorted_names)} resolved, {not_in_catalog} not in catalog, {len(ambiguous)} ambiguous"

@@ -4167,6 +4167,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
       'portugueseSetup',
       'dirtyProspectCleanup',
       'fallbackQueueRefresh',
+      'statusTabRefresh',
     ]);
     assert.strictEqual(res.steps.spanishRepair.headerMigrated, true);
     assert.strictEqual(res.steps.spanishRepair.shiftedRows, 3);
@@ -4182,6 +4183,12 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     assert.strictEqual(res.steps.fallbackQueueRefresh.written, false);
     assert.strictEqual(res.steps.fallbackQueueRefresh.bouncedCount, 1);
     assert.strictEqual(res.steps.fallbackQueueRefresh.needsFallbackCount, 2);
+    assert.strictEqual(res.steps.statusTabRefresh.written, false);
+    assert.strictEqual(res.steps.statusTabRefresh.sheetName, 'Outreach Status');
+    assert.ok(
+      res.steps.statusTabRefresh.rowCount > 0,
+      'Dry-run statusTabRefresh must report previewed row count'
+    );
     assert.ok(
       res.circuitBreaker && typeof res.circuitBreaker === 'object',
       'Dry-run reconcile_live_outreach_sheets must include read-only circuitBreaker snapshot'
@@ -4192,12 +4199,23 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     assert.strictEqual(typeof res.circuitBreaker.totalDispatched, 'number');
     assert.ok('windowFloorIso' in res.circuitBreaker);
     assert.ok('cooldownUntil' in res.circuitBreaker);
+    assert.ok(
+      res.diagnostics && typeof res.diagnostics === 'object',
+      'Dry-run reconcile_live_outreach_sheets must include send-readiness diagnostics'
+    );
+    assert.strictEqual(res.diagnostics.autoSendEnabled, false);
+    assert.strictEqual(res.diagnostics.followupEnabled, false);
+    assert.strictEqual(res.diagnostics.remainingDailyQuota, 100);
+    assert.deepStrictEqual(res.diagnostics.triggerHandlers, []);
+    assert.strictEqual(res.diagnostics.dailyPipelineTriggerInstalled, false);
+    assert.strictEqual(res.diagnostics.dailyMonitorTriggerInstalled, false);
 
-    // Zero writes on existing sheets and neither PT nor Fallback Queue created
+    // Zero writes on existing sheets and neither PT, Fallback Queue, nor Outreach Status created
     assert.strictEqual(env.sheets['Outreach - Spanish']._writeLog.length, 0);
     assert.strictEqual(env.sheets['Outreach - English']._writeLog.length, 0);
     assert.strictEqual(env.sheets['Outreach - Portuguese'], undefined);
     assert.strictEqual(env.sheets['Fallback Queue'], undefined);
+    assert.strictEqual(env.sheets['Outreach Status'], undefined);
     assert.strictEqual(env.lockEvents.length, 0);
   }
 
@@ -4293,8 +4311,9 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
       'portugueseSetup',
       'dirtyProspectCleanup',
       'fallbackQueueRefresh',
+      'statusTabRefresh',
     ]);
-    // Outer OUTREACH_SEND_LEASE acquire (1) + single outer ScriptLock across all 6 steps (1) + owner-verified lease release (1)
+    // Outer OUTREACH_SEND_LEASE acquire (1) + single outer ScriptLock across all 7 steps (1) + owner-verified lease release (1)
     const acquires = env.lockEvents.filter((e) => e.action === 'tryLock');
     const releases = env.lockEvents.filter((e) => e.action === 'releaseLock');
     assert.strictEqual(
@@ -4336,6 +4355,23 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     assert.ok(first.steps.portugueseSetup.added > 0);
     assert.strictEqual(first.steps.fallbackQueueRefresh.written, true);
     assert.ok(first.steps.fallbackQueueRefresh.total >= 6);
+    assert.strictEqual(first.steps.statusTabRefresh.written, true);
+    assert.strictEqual(first.steps.statusTabRefresh.sheetName, 'Outreach Status');
+    assert.ok(first.steps.statusTabRefresh.rowCount > 0);
+    assert.ok(
+      first.diagnostics && typeof first.diagnostics === 'object',
+      'Live reconcile_live_outreach_sheets must include send-readiness diagnostics'
+    );
+    assert.strictEqual(first.diagnostics.autoSendEnabled, false);
+    assert.strictEqual(first.diagnostics.followupEnabled, false);
+    assert.strictEqual(first.diagnostics.dailyPipelineTriggerInstalled, false);
+    assert.strictEqual(first.diagnostics.dailyMonitorTriggerInstalled, false);
+    assert.ok(env.sheets['Outreach Status'], 'Outreach Status tab must be created on live apply');
+    const statusFlat = env.sheets['Outreach Status']._rows.map((r) => r.join(' | ')).join('\n');
+    assert.ok(statusFlat.includes('Auto-Send Enabled | false'));
+    assert.ok(statusFlat.includes('Follow-Up Enabled | false'));
+    assert.ok(statusFlat.includes('Daily Pipeline Trigger Installed | false'));
+    assert.ok(statusFlat.includes('Daily Monitor Trigger Installed | false'));
 
     // EN/ES NEEDS_FALLBACK downgrades and companyCol repairs persisted to live sheets
     const sidemenRow = env.sheets['Outreach - English']._rows.find(
@@ -4424,6 +4460,8 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     assert.strictEqual(second.steps.portugueseSetup.tabCreated, false);
     assert.strictEqual(second.steps.portugueseSetup.added, 0);
     assert.strictEqual(second.steps.portugueseSetup.updated, 0);
+    assert.strictEqual(second.steps.statusTabRefresh.written, true);
+    assert.strictEqual(second.steps.statusTabRefresh.sheetName, 'Outreach Status');
     assert.strictEqual(env.sheets['Outreach - Portuguese']._rows.length, ptRowCountAfterFirst);
   }
 
@@ -4655,8 +4693,73 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     assert.strictEqual(remainingSending[1][3], 'media@uefa.com');
   }
 
+  // 7. Send-readiness diagnostics reflect enabled flags & installed triggers in Outreach Status,
+  //    and degrade safely when ScriptApp / MailApp are unavailable or throw
+  {
+    const envReady = makeReconcileSandbox({
+      scriptProps: {
+        OUTREACH_AUTO_SEND_ENABLED: 'true',
+        OUTREACH_FOLLOWUP_ENABLED: 'true',
+      },
+      remainingQuota: 77,
+      initialTriggers: [
+        { handler: 'runDailyOutreachPipeline' },
+        { handler: 'runDailyOutreachMonitor' },
+      ],
+    });
+    const readyRes = callDoPost(envReady, {
+      action: 'reconcile_live_outreach_sheets',
+      token: 'reconcile-secret-token',
+      dryRun: false,
+    });
+    assert.strictEqual(readyRes.status, 'ok');
+    assert.strictEqual(readyRes.steps.statusTabRefresh.written, true);
+    assert.strictEqual(readyRes.diagnostics.autoSendEnabled, true);
+    assert.strictEqual(readyRes.diagnostics.followupEnabled, true);
+    assert.strictEqual(readyRes.diagnostics.remainingDailyQuota, 77);
+    assert.deepStrictEqual(readyRes.diagnostics.triggerHandlers, [
+      'runDailyOutreachPipeline',
+      'runDailyOutreachMonitor',
+    ]);
+    assert.strictEqual(readyRes.diagnostics.dailyPipelineTriggerInstalled, true);
+    assert.strictEqual(readyRes.diagnostics.dailyMonitorTriggerInstalled, true);
+
+    const readyStatusFlat = envReady.sheets['Outreach Status']._rows
+      .map((r) => r.join(' | '))
+      .join('\n');
+    assert.ok(readyStatusFlat.includes('Auto-Send Enabled | true'));
+    assert.ok(readyStatusFlat.includes('Follow-Up Enabled | true'));
+    assert.ok(readyStatusFlat.includes('Daily Pipeline Trigger Installed | true'));
+    assert.ok(readyStatusFlat.includes('Daily Monitor Trigger Installed | true'));
+
+    // Degraded headless environment: ScriptApp & MailApp throw / unavailable
+    const envDegraded = makeReconcileSandbox();
+    envDegraded.sandbox.ScriptApp = {
+      getProjectTriggers: () => {
+        throw new Error('ScriptApp unavailable in headless context');
+      },
+    };
+    envDegraded.sandbox.MailApp = {
+      getRemainingDailyQuota: () => {
+        throw new Error('MailApp unavailable in headless context');
+      },
+    };
+    const degradedRes = callDoPost(envDegraded, {
+      action: 'reconcile_live_outreach_sheets',
+      token: 'reconcile-secret-token',
+      dryRun: true,
+    });
+    assert.strictEqual(degradedRes.status, 'ok');
+    assert.strictEqual(degradedRes.steps.statusTabRefresh.written, false);
+    assert.strictEqual(degradedRes.diagnostics.remainingDailyQuota, null);
+    assert.deepStrictEqual(degradedRes.diagnostics.triggerHandlers, []);
+    assert.strictEqual(degradedRes.diagnostics.dailyPipelineTriggerInstalled, false);
+    assert.strictEqual(degradedRes.diagnostics.dailyMonitorTriggerInstalled, false);
+    assert.strictEqual(envDegraded.sheets['Outreach Status'], undefined);
+  }
+
   console.log(
-    '  ✓ Post-deploy reconcile_live_outreach_sheets (dryRun, single-lock ordering, idempotency, lock/lease contention, SENDING protection) and refresh_fallback_queue verified'
+    '  ✓ Post-deploy reconcile_live_outreach_sheets (dryRun, single-lock ordering, idempotency, lock/lease contention, SENDING protection, statusTabRefresh & diagnostics) and refresh_fallback_queue verified'
   );
 }
 

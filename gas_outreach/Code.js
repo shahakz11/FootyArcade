@@ -13736,9 +13736,13 @@ function openFallbackCopySummary() {
  * Builds the tabular rows written to the dedicated 'Outreach Status' sheet tab.
  * Preserves the 10-column 'Fallback Queue' tab untouched and never writes secrets or URLs.
  */
-function buildOutreachStatusSheetRows_(circuitBreaker, batchResult) {
+function buildOutreachStatusSheetRows_(circuitBreaker, batchResult, diagnostics) {
   const updatedAtIso = new Date(Date.now()).toISOString();
   const cb = circuitBreaker && typeof circuitBreaker === 'object' ? circuitBreaker : null;
+  const diag =
+    diagnostics && typeof diagnostics === 'object'
+      ? diagnostics
+      : collectOutreachSendDiagnostics_();
   const overallState = cb ? cb.overallState || (cb.tripped ? 'PAUSED' : 'ACTIVE') : 'UNKNOWN';
   const overallReason = cb ? cb.reason || 'ok' : 'unavailable';
   const overallRatio = cb
@@ -13772,6 +13776,10 @@ function buildOutreachStatusSheetRows_(circuitBreaker, batchResult) {
     ['Global Burst Cooldown Until', globalCooldown],
     ['Canary Max Sends / Tab / Day', canaryCap],
     ['Last Owner Alert Sent At', alertSentAt],
+    ['Auto-Send Enabled', diag.autoSendEnabled ? 'true' : 'false'],
+    ['Follow-Up Enabled', diag.followupEnabled ? 'true' : 'false'],
+    ['Daily Pipeline Trigger Installed', diag.dailyPipelineTriggerInstalled ? 'true' : 'false'],
+    ['Daily Monitor Trigger Installed', diag.dailyMonitorTriggerInstalled ? 'true' : 'false'],
     ['Reset Instructions', resetInstructions],
     ['', ''],
   ];
@@ -13865,7 +13873,11 @@ function refreshOutreachStatusTab_(ss, circuitBreaker, options) {
   const lockWaitMs =
     typeof opts.lockWaitMs === 'number' ? opts.lockWaitMs : ATTRIBUTION_SYNC_LOCK_WAIT_MS;
   const contextLabel = opts.contextLabel || 'refresh outreach status tab';
-  const rows = buildOutreachStatusSheetRows_(circuitBreaker, opts.batchResult || null);
+  const rows = buildOutreachStatusSheetRows_(
+    circuitBreaker,
+    opts.batchResult || null,
+    opts.diagnostics || null
+  );
 
   const writeStatus = () => {
     let statusSheet = targetSs.getSheetByName(OUTREACH_STATUS_TAB);
@@ -14838,6 +14850,7 @@ function summarizeFallbackQueueResult_(collected, written) {
  *   4. setupSheetTab(OUTREACH_TAB_PT, PORTUGUESE_LEADS, { suppressAlert: true, dryRun, skipFlush: true })
  *   5. cleanupDirtyProspectRows({ dryRun, skipLock: true })
  *   6. refreshFallbackQueueTab_(ss, { skipLock: true }) (or collectFallbackLeads(ss) on dryRun)
+ *   7. refreshOutreachStatusTab_(ss, circuitBreaker, { skipLock: true, diagnostics }) (or buildOutreachStatusSheetRows_ on dryRun)
  *
  * @param {Object=} options { dryRun: boolean (default false) }
  */
@@ -14926,12 +14939,40 @@ function reconcileLiveOutreachSheets(options) {
     };
 
     const circuitBreaker = evaluateBounceCircuitBreaker(ss, 0, null, { readOnly: true });
+    const diagnostics = collectOutreachSendDiagnostics_();
+
+    stepOrder.push('statusTabRefresh');
+    let statusRefreshRaw;
+    if (dryRun) {
+      const previewRows = buildOutreachStatusSheetRows_(circuitBreaker, null, diagnostics);
+      statusRefreshRaw = {
+        written: false,
+        sheetName: OUTREACH_STATUS_TAB,
+        rowCount: previewRows.length,
+      };
+    } else {
+      statusRefreshRaw = refreshOutreachStatusTab_(ss, circuitBreaker, {
+        skipLock: true,
+        diagnostics: diagnostics,
+        contextLabel: 'reconcile live outreach sheets status refresh',
+      });
+    }
+    const statusTabRefresh = {
+      written: Boolean(statusRefreshRaw && statusRefreshRaw.written),
+      sheetName: (statusRefreshRaw && statusRefreshRaw.sheetName) || OUTREACH_STATUS_TAB,
+      rowCount: Number((statusRefreshRaw && statusRefreshRaw.rowCount) || 0),
+    };
+    if (!statusTabRefresh.written && statusRefreshRaw && statusRefreshRaw.reason) {
+      statusTabRefresh.reason = statusRefreshRaw.reason;
+    }
+    steps.statusTabRefresh = statusTabRefresh;
 
     return {
       dryRun: dryRun,
       stepOrder: stepOrder,
       steps: steps,
       circuitBreaker: circuitBreaker,
+      diagnostics: diagnostics,
     };
   };
 
@@ -15111,6 +15152,7 @@ function doPost(e) {
           stepOrder: res.stepOrder,
           steps: res.steps,
           circuitBreaker: res.circuitBreaker,
+          diagnostics: res.diagnostics,
           result: res.steps,
         })
       ).setMimeType(ContentService.MimeType.JSON);
@@ -15290,19 +15332,61 @@ function getPreSendBlockReason_(recipientEmail, company, website) {
 }
 
 /**
+ * Collects read-only send-readiness diagnostics (auto-send/follow-up flags, MailApp daily quota,
+ * and installed Apps Script project triggers). Degrades safely when MailApp, ScriptApp, or
+ * PropertiesService are unavailable in headless or unit-test environments.
+ */
+function collectOutreachSendDiagnostics_() {
+  const autoSendEnabled = getConfiguredBoolProperty(AUTO_SEND_ENABLED_PROPERTY, false);
+  const followupEnabled = getConfiguredBoolProperty(FOLLOWUP_ENABLED_PROPERTY, false);
+
+  let remainingDailyQuota = null;
+  try {
+    if (
+      typeof MailApp !== 'undefined' &&
+      MailApp &&
+      typeof MailApp.getRemainingDailyQuota === 'function'
+    ) {
+      remainingDailyQuota = MailApp.getRemainingDailyQuota();
+    }
+  } catch (err) {
+    remainingDailyQuota = null;
+  }
+
+  const triggerHandlers = [];
+  try {
+    if (
+      typeof ScriptApp !== 'undefined' &&
+      ScriptApp &&
+      typeof ScriptApp.getProjectTriggers === 'function'
+    ) {
+      const triggers = ScriptApp.getProjectTriggers() || [];
+      for (let i = 0; i < triggers.length; i++) {
+        if (triggers[i] && typeof triggers[i].getHandlerFunction === 'function') {
+          triggerHandlers.push(String(triggers[i].getHandlerFunction() || ''));
+        }
+      }
+    }
+  } catch (err) {}
+
+  return {
+    autoSendEnabled: autoSendEnabled,
+    followupEnabled: followupEnabled,
+    remainingDailyQuota: remainingDailyQuota,
+    triggerHandlers: triggerHandlers,
+    dailyPipelineTriggerInstalled: triggerHandlers.indexOf(DAILY_PIPELINE_HANDLER) !== -1,
+    dailyMonitorTriggerInstalled: triggerHandlers.indexOf(DAILY_MONITOR_HANDLER) !== -1,
+  };
+}
+
+/**
  * Returns an operational health snapshot for the Outreach Apps Script:
  * bounce circuit breaker state, MailApp remaining quota, per-tab status counts, and triggers.
  */
 function getOutreachHealthSnapshot_() {
   const ss = getTargetSpreadsheet();
-  const props = PropertiesService.getScriptProperties();
   const circuitBreaker = evaluateBounceCircuitBreaker(ss, 0, null, { readOnly: true });
-  const remainingDailyQuota =
-    typeof MailApp !== 'undefined' &&
-    MailApp &&
-    typeof MailApp.getRemainingDailyQuota === 'function'
-      ? MailApp.getRemainingDailyQuota()
-      : null;
+  const diagnostics = collectOutreachSendDiagnostics_();
 
   const tabCounts = {};
   for (let i = 0; i < ALL_OUTREACH_TABS.length; i++) {
@@ -15339,37 +15423,21 @@ function getOutreachHealthSnapshot_() {
     tabCounts[tabName] = counts;
   }
 
-  const triggerHandlers = [];
-  if (
-    typeof ScriptApp !== 'undefined' &&
-    ScriptApp &&
-    typeof ScriptApp.getProjectTriggers === 'function'
-  ) {
-    const triggers = ScriptApp.getProjectTriggers();
-    for (let i = 0; i < triggers.length; i++) {
-      if (triggers[i] && typeof triggers[i].getHandlerFunction === 'function') {
-        triggerHandlers.push(triggers[i].getHandlerFunction());
-      }
-    }
-  }
-
   return {
     status: 'ok',
     ok: true,
     action: 'get_outreach_health',
     timestamp: new Date().toISOString(),
-    remainingDailyQuota: remainingDailyQuota,
-    autoSendEnabled:
-      String((props && props.getProperty(AUTO_SEND_ENABLED_PROPERTY)) || '').toLowerCase() ===
-      'true',
-    followupEnabled:
-      String((props && props.getProperty(FOLLOWUP_ENABLED_PROPERTY)) || '').toLowerCase() ===
-      'true',
+    remainingDailyQuota: diagnostics.remainingDailyQuota,
+    autoSendEnabled: diagnostics.autoSendEnabled,
+    followupEnabled: diagnostics.followupEnabled,
     circuitBreaker: circuitBreaker,
     tabCounts: tabCounts,
     triggers: {
-      count: triggerHandlers.length,
-      handlers: triggerHandlers,
+      count: diagnostics.triggerHandlers.length,
+      handlers: diagnostics.triggerHandlers,
+      dailyPipelineTriggerInstalled: diagnostics.dailyPipelineTriggerInstalled,
+      dailyMonitorTriggerInstalled: diagnostics.dailyMonitorTriggerInstalled,
     },
   };
 }

@@ -4,7 +4,6 @@ Provides consistent dataset directory and file resolution across all FootyArcade
 data builders and enrichment scripts:
   - Honors the ``KAGGLEHUB_CACHE`` environment variable before ``~/.cache/kagglehub``.
   - Sorts numeric cached version directories by integer value (so ``"679"`` > ``"9"``).
-  - Lazily imports ``kagglehub`` only when downloads are requested.
 """
 
 from __future__ import annotations
@@ -106,52 +105,6 @@ def resolve_kaggle_dataset_dir(
     if default_version is not None:
         return os.path.join(base_dir, str(default_version))
     return None
-
-
-def resolve_or_download_kaggle_dataset(
-    dataset_slug: str,
-    *,
-    dataset_path: str | None = None,
-    pinned_version: str | None = None,
-    preferred_versions: Sequence[str] | None = None,
-    default_version: str | None = None,
-    allow_download: bool = True,
-    home: str | None = None,
-) -> str | None:
-    """Resolve a KaggleHub dataset path, optionally downloading via ``kagglehub``.
-
-    Returns ``dataset_path`` immediately if provided. Otherwise, when
-    ``allow_download`` is ``True``, attempts a lazy ``kagglehub.dataset_download``
-    call and falls back to :func:`resolve_kaggle_dataset_dir` if ``kagglehub``
-    is unavailable or raises an error.
-    """
-    if dataset_path:
-        return dataset_path
-
-    if allow_download:
-        try:
-            import kagglehub
-        except ImportError:
-            kagglehub = None
-
-        if kagglehub is not None:
-            handle = (
-                f"{dataset_slug}/versions/{pinned_version}"
-                if pinned_version is not None
-                else dataset_slug
-            )
-            try:
-                return kagglehub.dataset_download(handle)
-            except Exception:
-                pass
-
-    return resolve_kaggle_dataset_dir(
-        dataset_slug,
-        preferred_versions=preferred_versions,
-        default_version=default_version,
-        pinned_version=pinned_version,
-        home=home,
-    )
 
 
 def resolve_kaggle_dataset_file(

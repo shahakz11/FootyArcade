@@ -7,10 +7,7 @@
 blinker==1.9.0
     # via flask
 certifi==2026.11.20
-    # via
-    #   kagglehub
-    #   kagglesdk
-    #   requests
+    # via requests
 cffi==2.1.1
     # via
     #   cryptography
@@ -55,10 +52,6 @@ itsdangerous==2.2.0
     # via flask
 jinja2==3.1.6
     # via flask
-kagglehub==1.0.4
-    # via -r requirements.in
-kagglesdk==0.1.40
-    # via kagglehub
 markupsafe==3.0.4
     # via
     #   flask
@@ -76,8 +69,6 @@ opencv-python-headless==5.1.0.95
     # via -r requirements.in
 opentelemetry-api==1.46.2
     # via google-api-core
-packaging==26.4
-    # via kagglehub
 pandas==3.1.2
     # via -r requirements.in
 pillow==13.0.0
@@ -90,7 +81,6 @@ protobuf==7.37.0
     # via
     #   google-api-core
     #   googleapis-common-protos
-    #   kagglesdk
     #   proto-plus
 pyasn1==0.6.5
     # via pyasn1-modules
@@ -104,20 +94,14 @@ pyparsing==3.3.4
     # via httplib2
 python-dateutil==4.0.0
     # via pandas
-pyyaml==6.0.5
-    # via kagglehub
 requests==2.34.2
     # via
     #   google-api-core
-    #   kagglehub
-    #   kagglesdk
     #   requests-oauthlib
 requests-oauthlib==2.0.0
     # via google-auth-oauthlib
 scipy==1.18.1
     # via -r requirements.in
-tqdm==4.70.2
-    # via kagglehub
 typing-extensions==4.16.0
     # via opentelemetry-api
 tzdata==2026.6
