@@ -734,6 +734,8 @@ CLUB_CANONICAL_ALIASES = {
     "estoril praia": "estoril",
     "gd estoril praia": "estoril",
     "grupo desportivo estoril praia": "estoril",
+    "estudiantes lp": "estudiantes lp",
+    "estudiantes de la plata": "estudiantes lp",
     "eto gyor": "eto gyor",
     "eto": "eto gyor",
     "fc copenhagen": "fc copenhagen",

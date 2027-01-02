@@ -1229,14 +1229,14 @@
   },
   {
     "date": "2026-09-10",
-    "clash_name": "Estudiantes de La Plata vs Corinthians",
+    "clash_name": "Estudiantes LP vs Corinthians",
     "competition": "Copa Libertadores",
-    "home_club": "Estudiantes de La Plata",
+    "home_club": "Estudiantes LP",
     "away_club": "Corinthians",
     "hashtags": [
       "#Libertadores",
       "#CopaLibertadores",
-      "#EstudiantesdeLaPlata",
+      "#EstudiantesLP",
       "#Corinthians"
     ],
     "hook": "🏆 COPA LIBERTADORES NIGHT!",
@@ -1570,15 +1570,15 @@
   },
   {
     "date": "2026-09-17",
-    "clash_name": "Corinthians vs Estudiantes de La Plata",
+    "clash_name": "Corinthians vs Estudiantes LP",
     "competition": "Copa Libertadores",
     "home_club": "Corinthians",
-    "away_club": "Estudiantes de La Plata",
+    "away_club": "Estudiantes LP",
     "hashtags": [
       "#Libertadores",
       "#CopaLibertadores",
       "#Corinthians",
-      "#EstudiantesdeLaPlata"
+      "#EstudiantesLP"
     ],
     "hook": "🏆 COPA LIBERTADORES NIGHT!",
     "hook_es": "🏆 ¡NOCHE DE COPA LIBERTADORES!",
@@ -2430,14 +2430,14 @@
   },
   {
     "date": "2026-10-16",
-    "clash_name": "Estudiantes de La Plata vs Flamengo",
+    "clash_name": "Estudiantes LP vs Flamengo",
     "competition": "Copa Libertadores",
-    "home_club": "Estudiantes de La Plata",
+    "home_club": "Estudiantes LP",
     "away_club": "Flamengo",
     "hashtags": [
       "#Libertadores",
       "#CopaLibertadores",
-      "#EstudiantesdeLaPlata",
+      "#EstudiantesLP",
       "#Flamengo"
     ],
     "hook": "🏆 COPA LIBERTADORES NIGHT!",
@@ -3028,15 +3028,15 @@
   },
   {
     "date": "2026-10-23",
-    "clash_name": "Flamengo vs Estudiantes de La Plata",
+    "clash_name": "Flamengo vs Estudiantes LP",
     "competition": "Copa Libertadores",
     "home_club": "Flamengo",
-    "away_club": "Estudiantes de La Plata",
+    "away_club": "Estudiantes LP",
     "hashtags": [
       "#Libertadores",
       "#CopaLibertadores",
       "#Flamengo",
-      "#EstudiantesdeLaPlata"
+      "#EstudiantesLP"
     ],
     "hook": "🏆 COPA LIBERTADORES NIGHT!",
     "hook_es": "🏆 ¡NOCHE DE COPA LIBERTADORES!",
@@ -4752,15 +4752,15 @@
   },
   {
     "date": "2026-11-28",
-    "clash_name": "Palmeiras vs Estudiantes de La Plata",
+    "clash_name": "Palmeiras vs Estudiantes LP",
     "competition": "Copa Libertadores",
     "home_club": "Palmeiras",
-    "away_club": "Estudiantes de La Plata",
+    "away_club": "Estudiantes LP",
     "hashtags": [
       "#Libertadores",
       "#CopaLibertadores",
       "#Palmeiras",
-      "#EstudiantesdeLaPlata"
+      "#EstudiantesLP"
     ],
     "hook": "🏆 COPA LIBERTADORES NIGHT!",
     "hook_es": "🏆 ¡NOCHE DE COPA LIBERTADORES!",
@@ -11057,6 +11057,51 @@
   },
   {
     "date": "2027-08-14",
+    "clash_name": "La Liga 2027/28 Opening Weekend",
+    "competition": "La Liga",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#LaLiga",
+      "#LaLiga202728"
+    ],
+    "hook": "⚔️ LA LIGA 2027/28 KICKOFF SPECIAL!",
+    "hook_es": "⚔️ ¡ESTRENO DE LA LIGA 2027/28!",
+    "hook_pt": "⚔️ ESTREIA DE LA LIGA 2027/28!"
+  },
+  {
+    "date": "2027-08-14",
+    "clash_name": "Ligue 1 2027/28 Opening Weekend",
+    "competition": "Ligue 1",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#Ligue1",
+      "#Ligue1202728"
+    ],
+    "hook": "⚔️ LIGUE 1 2027/28 KICKOFF SPECIAL!",
+    "hook_es": "⚔️ ¡ESTRENO DE LA LIGUE 1 2027/28!",
+    "hook_pt": "⚔️ ESTREIA DA LIGUE 1 2027/28!"
+  },
+  {
+    "date": "2027-08-14",
+    "clash_name": "Premier League 2027/28 Opening Weekend",
+    "competition": "Premier League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#PremierLeague",
+      "#PL202728"
+    ],
+    "hook": "⚔️ PREMIER LEAGUE 2027/28 KICKOFF SPECIAL!",
+    "hook_es": "⚔️ ¡ESTRENO DE LA PREMIER LEAGUE 2027/28!",
+    "hook_pt": "⚔️ ESTREIA DA PREMIER LEAGUE 2027/28!"
+  },
+  {
+    "date": "2027-08-14",
     "clash_name": "Clássico Mineiro",
     "competition": "Brasileirão",
     "home_club": "Cruzeiro",
@@ -11132,6 +11177,36 @@
     "hook": "🏆 COPA LIBERTADORES ROUND OF 16!",
     "hook_es": "🏆 ¡OCTAVOS DE FINAL DE COPA LIBERTADORES!",
     "hook_pt": "🏆 NOITE DE COPA LIBERTADORES!"
+  },
+  {
+    "date": "2027-08-22",
+    "clash_name": "Bundesliga 2027/28 Opening Weekend",
+    "competition": "Bundesliga",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#Bundesliga",
+      "#Bundesliga202728"
+    ],
+    "hook": "⚔️ BUNDESLIGA 2027/28 KICKOFF SPECIAL!",
+    "hook_es": "⚔️ ¡ESTRENO DE LA BUNDESLIGA 2027/28!",
+    "hook_pt": "⚔️ ESTREIA DA BUNDESLIGA 2027/28!"
+  },
+  {
+    "date": "2027-08-22",
+    "clash_name": "Serie A 2027/28 Opening Weekend",
+    "competition": "Serie A",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#SerieA",
+      "#SerieA202728"
+    ],
+    "hook": "⚔️ SERIE A 2027/28 KICKOFF SPECIAL!",
+    "hook_es": "⚔️ ¡ESTRENO DE LA SERIE A 2027/28!",
+    "hook_pt": "⚔️ ESTREIA DA SERIE A 2027/28!"
   },
   {
     "date": "2027-08-25",
@@ -11255,6 +11330,22 @@
     "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
   },
   {
+    "date": "2027-09-09",
+    "clash_name": "UEFA Champions League 2027/28 League Phase MD1",
+    "competition": "Champions League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UCL",
+      "#ChampionsLeague",
+      "#UCLMD1"
+    ],
+    "hook": "⭐ CHAMPIONS LEAGUE LEAGUE PHASE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE FASE DE LIGA DE CHAMPIONS!",
+    "hook_pt": "⭐ NOITE DE FASE DE LIGA DA CHAMPIONS!"
+  },
+  {
     "date": "2027-09-11",
     "clash_name": "Cruzeiro vs Flamengo",
     "competition": "Brasileirão",
@@ -11329,6 +11420,22 @@
     "hook": "🏆 COPA LIBERTADORES QUARTER-FINALS!",
     "hook_es": "🏆 ¡CUARTOS DE FINAL DE COPA LIBERTADORES!",
     "hook_pt": "🏆 NOITE DE COPA LIBERTADORES!"
+  },
+  {
+    "date": "2027-09-16",
+    "clash_name": "UEFA Europa League 2027/28 League Phase MD1",
+    "competition": "Europa League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#UELMD1"
+    ],
+    "hook": "⭐ EUROPA LEAGUE LEAGUE PHASE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE FASE DE LIGA DE EUROPA LEAGUE!",
+    "hook_pt": "⭐ NOITE DE FASE DE LIGA DA EUROPA LEAGUE!"
   },
   {
     "date": "2027-09-18",
@@ -11439,6 +11546,22 @@
     "hook_pt": "🌍 CLÁSSICO INTERNACIONAL!"
   },
   {
+    "date": "2027-09-24",
+    "clash_name": "Autumn 2027 FIFA International Break (Sep Window)",
+    "competition": "UEFA Nations League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#InternationalBreak",
+      "#EURO2028",
+      "#NationsLeague"
+    ],
+    "hook": "🌍 AUTUMN FIFA INTERNATIONAL WINDOW!",
+    "hook_es": "🌍 ¡VENTANA INTERNACIONAL FIFA DE OTOÑO!",
+    "hook_pt": "🌍 DATA FIFA INTERNACIONAL DE OUTONO!"
+  },
+  {
     "date": "2027-09-27",
     "clash_name": "Portugal vs Brazil",
     "competition": "International",
@@ -11455,6 +11578,22 @@
     "hook_pt": "🌍 JOGAÇO INTERNACIONAL!"
   },
   {
+    "date": "2027-09-28",
+    "clash_name": "Autumn 2027 FIFA International Break (Sep/Oct Window)",
+    "competition": "UEFA Nations League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#InternationalBreak",
+      "#EURO2028",
+      "#NationsLeague"
+    ],
+    "hook": "🌍 AUTUMN FIFA INTERNATIONAL WINDOW!",
+    "hook_es": "🌍 ¡VENTANA INTERNACIONAL FIFA DE OTOÑO!",
+    "hook_pt": "🌍 DATA FIFA INTERNACIONAL DE OUTONO!"
+  },
+  {
     "date": "2027-10-04",
     "clash_name": "England vs Argentina",
     "competition": "International",
@@ -11469,6 +11608,22 @@
     "hook": "🌍 INTERNATIONAL RIVALRY SPECIAL!",
     "hook_es": "🌍 ¡CLÁSICO INTERNACIONAL!",
     "hook_pt": "🌍 CLÁSSICO INTERNACIONAL!"
+  },
+  {
+    "date": "2027-10-05",
+    "clash_name": "Autumn 2027 FIFA International Break (Oct Window)",
+    "competition": "UEFA Nations League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#InternationalBreak",
+      "#EURO2028",
+      "#NationsLeague"
+    ],
+    "hook": "🌍 AUTUMN FIFA INTERNATIONAL WINDOW!",
+    "hook_es": "🌍 ¡VENTANA INTERNACIONAL FIFA DE OTOÑO!",
+    "hook_pt": "🌍 DATA FIFA INTERNACIONAL DE OUTONO!"
   },
   {
     "date": "2027-10-06",
@@ -11532,6 +11687,54 @@
     "hook_pt": "⚔️ ESPECIAL DO CLÁSICO DE AVELLANEDA!"
   },
   {
+    "date": "2027-10-12",
+    "clash_name": "UEFA Champions League 2027/28 League Phase MD2",
+    "competition": "Champions League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UCL",
+      "#ChampionsLeague",
+      "#UCLMD2"
+    ],
+    "hook": "⭐ CHAMPIONS LEAGUE LEAGUE PHASE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE FASE DE LIGA DE CHAMPIONS!",
+    "hook_pt": "⭐ NOITE DE FASE DE LIGA DA CHAMPIONS!"
+  },
+  {
+    "date": "2027-10-14",
+    "clash_name": "UEFA Conference League 2027/28 League Phase MD1",
+    "competition": "Conference League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UECL",
+      "#ConferenceLeague",
+      "#UECLMD1"
+    ],
+    "hook": "⭐ CONFERENCE LEAGUE LEAGUE PHASE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE FASE DE LIGA DE CONFERENCE LEAGUE!",
+    "hook_pt": "⭐ NOITE DE FASE DE LIGA DA CONFERENCE LEAGUE!"
+  },
+  {
+    "date": "2027-10-14",
+    "clash_name": "UEFA Europa League 2027/28 League Phase MD2",
+    "competition": "Europa League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#UELMD2"
+    ],
+    "hook": "⭐ EUROPA LEAGUE LEAGUE PHASE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE FASE DE LIGA DE EUROPA LEAGUE!",
+    "hook_pt": "⭐ NOITE DE FASE DE LIGA DA EUROPA LEAGUE!"
+  },
+  {
     "date": "2027-10-16",
     "clash_name": "Atlético-MG vs Palmeiras",
     "competition": "Brasileirão",
@@ -11578,6 +11781,22 @@
   },
   {
     "date": "2027-10-20",
+    "clash_name": "UEFA Champions League 2027/28 League Phase MD3",
+    "competition": "Champions League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UCL",
+      "#ChampionsLeague",
+      "#UCLMD3"
+    ],
+    "hook": "⭐ CHAMPIONS LEAGUE LEAGUE PHASE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE FASE DE LIGA DE CHAMPIONS!",
+    "hook_pt": "⭐ NOITE DE FASE DE LIGA DA CHAMPIONS!"
+  },
+  {
+    "date": "2027-10-20",
     "clash_name": "Copa Libertadores 2027 Semi-Finals",
     "competition": "Copa Libertadores",
     "home_club": "",
@@ -11590,6 +11809,38 @@
     "hook": "🏆 COPA LIBERTADORES SEMI-FINALS!",
     "hook_es": "🏆 ¡SEMIFINALES DE COPA LIBERTADORES!",
     "hook_pt": "🏆 NOITE DE COPA LIBERTADORES!"
+  },
+  {
+    "date": "2027-10-21",
+    "clash_name": "UEFA Conference League 2027/28 League Phase MD2",
+    "competition": "Conference League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UECL",
+      "#ConferenceLeague",
+      "#UECLMD2"
+    ],
+    "hook": "⭐ CONFERENCE LEAGUE LEAGUE PHASE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE FASE DE LIGA DE CONFERENCE LEAGUE!",
+    "hook_pt": "⭐ NOITE DE FASE DE LIGA DA CONFERENCE LEAGUE!"
+  },
+  {
+    "date": "2027-10-21",
+    "clash_name": "UEFA Europa League 2027/28 League Phase MD3",
+    "competition": "Europa League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#UELMD3"
+    ],
+    "hook": "⭐ EUROPA LEAGUE LEAGUE PHASE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE FASE DE LIGA DE EUROPA LEAGUE!",
+    "hook_pt": "⭐ NOITE DE FASE DE LIGA DA EUROPA LEAGUE!"
   },
   {
     "date": "2027-10-23",
@@ -11653,6 +11904,22 @@
     "hook_pt": "🏆 NOITE DE COPA LIBERTADORES!"
   },
   {
+    "date": "2027-11-02",
+    "clash_name": "UEFA Champions League 2027/28 League Phase MD4",
+    "competition": "Champions League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UCL",
+      "#ChampionsLeague",
+      "#UCLMD4"
+    ],
+    "hook": "⭐ CHAMPIONS LEAGUE LEAGUE PHASE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE FASE DE LIGA DE CHAMPIONS!",
+    "hook_pt": "⭐ NOITE DE FASE DE LIGA DA CHAMPIONS!"
+  },
+  {
     "date": "2027-11-03",
     "clash_name": "Cruzeiro vs Corinthians",
     "competition": "Brasileirão",
@@ -11696,6 +11963,70 @@
     "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
     "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-11-04",
+    "clash_name": "UEFA Conference League 2027/28 League Phase MD3",
+    "competition": "Conference League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UECL",
+      "#ConferenceLeague",
+      "#UECLMD3"
+    ],
+    "hook": "⭐ CONFERENCE LEAGUE LEAGUE PHASE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE FASE DE LIGA DE CONFERENCE LEAGUE!",
+    "hook_pt": "⭐ NOITE DE FASE DE LIGA DA CONFERENCE LEAGUE!"
+  },
+  {
+    "date": "2027-11-04",
+    "clash_name": "UEFA Europa League 2027/28 League Phase MD4",
+    "competition": "Europa League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#UELMD4"
+    ],
+    "hook": "⭐ EUROPA LEAGUE LEAGUE PHASE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE FASE DE LIGA DE EUROPA LEAGUE!",
+    "hook_pt": "⭐ NOITE DE FASE DE LIGA DA EUROPA LEAGUE!"
+  },
+  {
+    "date": "2027-11-11",
+    "clash_name": "Autumn 2027 FIFA International Break (Nov Window)",
+    "competition": "UEFA Nations League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#InternationalBreak",
+      "#EURO2028",
+      "#NationsLeague"
+    ],
+    "hook": "🌍 AUTUMN FIFA INTERNATIONAL WINDOW!",
+    "hook_es": "🌍 ¡VENTANA INTERNACIONAL FIFA DE OTOÑO!",
+    "hook_pt": "🌍 DATA FIFA INTERNACIONAL DE OUTONO!"
+  },
+  {
+    "date": "2027-11-14",
+    "clash_name": "Autumn 2027 FIFA International Break (Nov Decider)",
+    "competition": "UEFA Nations League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#InternationalBreak",
+      "#EURO2028",
+      "#NationsLeague"
+    ],
+    "hook": "🌍 AUTUMN FIFA INTERNATIONAL WINDOW!",
+    "hook_es": "🌍 ¡VENTANA INTERNACIONAL FIFA DE OTOÑO!",
+    "hook_pt": "🌍 DATA FIFA INTERNACIONAL DE OUTONO!"
   },
   {
     "date": "2027-11-15",
@@ -11775,6 +12106,54 @@
     "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
   },
   {
+    "date": "2027-11-23",
+    "clash_name": "UEFA Champions League 2027/28 League Phase MD5",
+    "competition": "Champions League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UCL",
+      "#ChampionsLeague",
+      "#UCLMD5"
+    ],
+    "hook": "⭐ CHAMPIONS LEAGUE LEAGUE PHASE DECIDER!",
+    "hook_es": "⭐ ¡JORNADA DECISIVA DE CHAMPIONS LEAGUE!",
+    "hook_pt": "⭐ RODADA DECISIVA DA CHAMPIONS LEAGUE!"
+  },
+  {
+    "date": "2027-11-25",
+    "clash_name": "UEFA Conference League 2027/28 League Phase MD4",
+    "competition": "Conference League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UECL",
+      "#ConferenceLeague",
+      "#UECLMD4"
+    ],
+    "hook": "⭐ CONFERENCE LEAGUE LEAGUE PHASE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE FASE DE LIGA DE CONFERENCE LEAGUE!",
+    "hook_pt": "⭐ NOITE DE FASE DE LIGA DA CONFERENCE LEAGUE!"
+  },
+  {
+    "date": "2027-11-25",
+    "clash_name": "UEFA Europa League 2027/28 League Phase MD5",
+    "competition": "Europa League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#UELMD5"
+    ],
+    "hook": "⭐ EUROPA LEAGUE LEAGUE PHASE DECIDER!",
+    "hook_es": "⭐ ¡JORNADA DECISIVA DE EUROPA LEAGUE!",
+    "hook_pt": "⭐ RODADA DECISIVA DA EUROPA LEAGUE!"
+  },
+  {
     "date": "2027-11-27",
     "clash_name": "São Paulo vs Flamengo",
     "competition": "Brasileirão",
@@ -11848,5 +12227,282 @@
     "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
     "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-12-07",
+    "clash_name": "UEFA Champions League 2027/28 League Phase MD6",
+    "competition": "Champions League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UCL",
+      "#ChampionsLeague",
+      "#UCLMD6"
+    ],
+    "hook": "⭐ CHAMPIONS LEAGUE LEAGUE PHASE DECIDER!",
+    "hook_es": "⭐ ¡JORNADA DECISIVA DE CHAMPIONS LEAGUE!",
+    "hook_pt": "⭐ RODADA DECISIVA DA CHAMPIONS LEAGUE!"
+  },
+  {
+    "date": "2027-12-09",
+    "clash_name": "UEFA Conference League 2027/28 League Phase MD5",
+    "competition": "Conference League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UECL",
+      "#ConferenceLeague",
+      "#UECLMD5"
+    ],
+    "hook": "⭐ CONFERENCE LEAGUE LEAGUE PHASE NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE FASE DE LIGA DE CONFERENCE LEAGUE!",
+    "hook_pt": "⭐ NOITE DE FASE DE LIGA DA CONFERENCE LEAGUE!"
+  },
+  {
+    "date": "2027-12-09",
+    "clash_name": "UEFA Europa League 2027/28 League Phase MD6",
+    "competition": "Europa League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#UELMD6"
+    ],
+    "hook": "⭐ EUROPA LEAGUE LEAGUE PHASE DECIDER!",
+    "hook_es": "⭐ ¡JORNADA DECISIVA DE EUROPA LEAGUE!",
+    "hook_pt": "⭐ RODADA DECISIVA DA EUROPA LEAGUE!"
+  },
+  {
+    "date": "2027-12-16",
+    "clash_name": "UEFA Conference League 2027/28 League Phase MD6",
+    "competition": "Conference League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UECL",
+      "#ConferenceLeague",
+      "#UECLMD6"
+    ],
+    "hook": "⭐ CONFERENCE LEAGUE LEAGUE PHASE FINALE!",
+    "hook_es": "⭐ ¡CIERRE DE FASE DE LIGA DE CONFERENCE LEAGUE!",
+    "hook_pt": "⭐ RODADA FINAL DA FASE DE LIGA DA CONFERENCE!"
+  },
+  {
+    "date": "2027-12-18",
+    "clash_name": "Bundesliga 2027/28 Winter Finale",
+    "competition": "Bundesliga",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#Bundesliga",
+      "#WinterFinale"
+    ],
+    "hook": "⚔️ BUNDESLIGA WINTER FINALE SPECIAL!",
+    "hook_es": "⚔️ ¡CIERRE INVERNAL DE LA BUNDESLIGA!",
+    "hook_pt": "⚔️ ÚLTIMA RODADA DO ANO NA BUNDESLIGA!"
+  },
+  {
+    "date": "2027-12-18",
+    "clash_name": "Ligue 1 2027/28 Winter Finale",
+    "competition": "Ligue 1",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#Ligue1",
+      "#WinterFinale"
+    ],
+    "hook": "⚔️ LIGUE 1 WINTER FINALE SPECIAL!",
+    "hook_es": "⚔️ ¡CIERRE INVERNAL DE LA LIGUE 1!",
+    "hook_pt": "⚔️ ÚLTIMA RODADA DO ANO NA LIGUE 1!"
+  },
+  {
+    "date": "2027-12-18",
+    "clash_name": "La Liga 2027/28 Festive Matchday",
+    "competition": "La Liga",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#LaLiga",
+      "#FestiveFootball"
+    ],
+    "hook": "⚔️ LA LIGA FESTIVE MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡JORNADA FESTIVA DE LA LIGA!",
+    "hook_pt": "⚔️ RODADA FESTIVA DE LA LIGA!"
+  },
+  {
+    "date": "2027-12-26",
+    "clash_name": "Premier League Boxing Day 2027",
+    "competition": "Premier League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#PremierLeague",
+      "#BoxingDay"
+    ],
+    "hook": "⚔️ PREMIER LEAGUE BOXING DAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE BOXING DAY EN LA PREMIER!",
+    "hook_pt": "⚔️ ESPECIAL DE BOXING DAY NA PREMIER LEAGUE!"
+  },
+  {
+    "date": "2027-12-30",
+    "clash_name": "Premier League 2027/28 Festive Finale",
+    "competition": "Premier League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#PremierLeague",
+      "#FestiveFootball"
+    ],
+    "hook": "⚔️ PREMIER LEAGUE FESTIVE FINALE!",
+    "hook_es": "⚔️ ¡CIERRE FESTIVO DE LA PREMIER LEAGUE!",
+    "hook_pt": "⚔️ RODADA FESTIVA DE FIM DE ANO NA PREMIER!"
+  },
+  {
+    "date": "2027-12-30",
+    "clash_name": "Serie A 2027/28 Festive Matchday",
+    "competition": "Serie A",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#SerieA",
+      "#FestiveFootball"
+    ],
+    "hook": "⚔️ SERIE A FESTIVE MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡JORNADA FESTIVA DE LA SERIE A!",
+    "hook_pt": "⚔️ RODADA FESTIVA DA SERIE A!"
+  },
+  {
+    "date": "2028-01-03",
+    "clash_name": "La Liga 2027/28 New Year's Return",
+    "competition": "La Liga",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#LaLiga",
+      "#NewYearsFootball"
+    ],
+    "hook": "⚔️ LA LIGA NEW YEAR RETURN!",
+    "hook_es": "⚔️ ¡REGRESO DE AÑO NUEVO EN LA LIGA!",
+    "hook_pt": "⚔️ RETORNO DE ANO NOVO EM LA LIGA!"
+  },
+  {
+    "date": "2028-01-03",
+    "clash_name": "Premier League 2027/28 New Year's Matchday",
+    "competition": "Premier League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#PremierLeague",
+      "#NewYearsFootball"
+    ],
+    "hook": "⚔️ PREMIER LEAGUE NEW YEAR SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE AÑO NUEVO EN LA PREMIER!",
+    "hook_pt": "⚔️ ESPECIAL DE ANO NOVO NA PREMIER LEAGUE!"
+  },
+  {
+    "date": "2028-01-03",
+    "clash_name": "Serie A 2027/28 New Year's Matchday",
+    "competition": "Serie A",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#SerieA",
+      "#NewYearsFootball"
+    ],
+    "hook": "⚔️ SERIE A NEW YEAR SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE AÑO NUEVO EN LA SERIE A!",
+    "hook_pt": "⚔️ ESPECIAL DE ANO NOVO NA SERIE A!"
+  },
+  {
+    "date": "2028-01-08",
+    "clash_name": "Bundesliga 2027/28 Winter Return",
+    "competition": "Bundesliga",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#Bundesliga",
+      "#WinterReturn"
+    ],
+    "hook": "⚔️ BUNDESLIGA WINTER RETURN!",
+    "hook_es": "⚔️ ¡REGRESO INVERNAL DE LA BUNDESLIGA!",
+    "hook_pt": "⚔️ RETORNO DE INVERNO DA BUNDESLIGA!"
+  },
+  {
+    "date": "2028-01-08",
+    "clash_name": "Ligue 1 2027/28 Winter Return",
+    "competition": "Ligue 1",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#Ligue1",
+      "#WinterReturn"
+    ],
+    "hook": "⚔️ LIGUE 1 WINTER RETURN!",
+    "hook_es": "⚔️ ¡REGRESO INVERNAL DE LA LIGUE 1!",
+    "hook_pt": "⚔️ RETORNO DE INVERNO DA LIGUE 1!"
+  },
+  {
+    "date": "2028-01-18",
+    "clash_name": "UEFA Champions League 2027/28 League Phase MD7",
+    "competition": "Champions League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UCL",
+      "#ChampionsLeague",
+      "#UCLMD7"
+    ],
+    "hook": "⭐ CHAMPIONS LEAGUE LEAGUE PHASE DECIDER!",
+    "hook_es": "⭐ ¡JORNADA DECISIVA DE CHAMPIONS LEAGUE!",
+    "hook_pt": "⭐ RODADA DECISIVA DA CHAMPIONS LEAGUE!"
+  },
+  {
+    "date": "2028-01-20",
+    "clash_name": "UEFA Europa League 2027/28 League Phase MD7",
+    "competition": "Europa League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UEL",
+      "#EuropaLeague",
+      "#UELMD7"
+    ],
+    "hook": "⭐ EUROPA LEAGUE LEAGUE PHASE DECIDER!",
+    "hook_es": "⭐ ¡JORNADA DECISIVA DE EUROPA LEAGUE!",
+    "hook_pt": "⭐ RODADA DECISIVA DA EUROPA LEAGUE!"
+  },
+  {
+    "date": "2028-02-17",
+    "clash_name": "UEFA Conference League 2027/28 Knockout Play-offs",
+    "competition": "Conference League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#UECL",
+      "#ConferenceLeague",
+      "#UECLKnockouts"
+    ],
+    "hook": "⭐ CONFERENCE LEAGUE KNOCKOUT NIGHT!",
+    "hook_es": "⭐ ¡NOCHE DE ELIMINATORIAS DE CONFERENCE LEAGUE!",
+    "hook_pt": "⭐ NOITE DE MATA-MATA DA CONFERENCE LEAGUE!"
   }
 ]

@@ -2533,6 +2533,9 @@
   {
     "club_id": 288,
     "name": "Estudiantes LP",
+    "aliases": [
+      "Estudiantes de La Plata"
+    ],
     "market_value": 17078500
   },
   {
@@ -60780,11 +60783,6 @@
   {
     "club_id": "custom:club:estudiantes-o",
     "name": "Estudiantes (O)",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:estudiantes-de-la-plata",
-    "name": "Estudiantes de La Plata",
     "market_value": 0
   },
   {
