@@ -4044,10 +4044,16 @@ class TestVisualRubricAndDensity(unittest.TestCase):
         self.assertEqual(
             self.audit_report["non_core_route_count"], len(NON_CORE_REPRESENTATIVE_ROUTES)
         )
+        # Budget sized for the expanded 86-route + returning-user/daily-sweep lobby
+        # matrix when running concurrently under CI=true PY_TEST_JOBS=2.
+        runtime_budget_seconds = 150.0
         self.assertLessEqual(
             self.audit_report["elapsed_seconds"],
-            120.0,
-            f"Visual rubric audit took {self.audit_report['elapsed_seconds']}s (budget <= 120s)",
+            runtime_budget_seconds,
+            (
+                f"Visual rubric audit took {self.audit_report['elapsed_seconds']}s "
+                f"(budget <= {runtime_budget_seconds:g}s)"
+            ),
         )
 
     def test_zero_horizontal_overflow_mobile_viewports(self) -> None:
