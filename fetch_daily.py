@@ -1235,7 +1235,7 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None, matchday_con
 <body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
 {header_html}
     <main class="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-[72px] sm:pt-[76px] pb-12 space-y-3 sm:space-y-4">
-        <section class="text-center space-y-1">
+        <section id="fa-lobby-hero" class="text-center space-y-1">
             <h1 class="font-headline text-[1.4rem] sm:text-4xl tracking-tight uppercase italic text-on-background leading-none">
                 JOGOS DIÁRIOS DE <span class="text-primary-container neon-text-glow">FUTEBOL</span>
             </h1>

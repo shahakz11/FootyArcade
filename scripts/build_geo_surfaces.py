@@ -3657,7 +3657,7 @@ UNIFIED_FOOTER_SPEC = {
             ("/es/guias/", "Todas las Guías"),
             ("/es/jugar/pasa-y-juega/", "Pasa y Juega (2P)"),
             ("/es/jugar/reto-online/", "Reto Online"),
-            ("/es/jugar/practica/", "Práctica (Packs)"),
+            ("/es/jugar/practica/", "Práctica (95 Packs)"),
             ("/es/guias/juegos-wordle-futbol/", "Juegos Wordle de Fútbol"),
             ("/es/guias/como-jugar/", "Cómo Jugar"),
             ("/es/guias/verificacion-datos-fichajes/", "Verificación de Fichajes"),
@@ -4093,16 +4093,14 @@ def render_unified_footer_nav(
         f'<nav class="fa-footer-links fa-footer-nav mt-4" aria-label="{_escape_text(spec["nav_aria_label"])}">'
     ]
     for group_key, group_title, items in groups:
-        lines.append(f'    <div class="fa-footer-group" data-footer-group="{group_key}">')
-        lines.append(f'        <p class="fa-footer-group-title">{_escape_text(group_title)}</p>')
-        lines.append('        <ul class="fa-footer-list">')
-        for href, label, action in items:
-            action_attr = f' data-action="{action}"' if action else ""
-            lines.append(
-                f'            <li><a href="{href}"{action_attr} class="hover:underline hover:text-accent transition-colors">{_escape_text(label)}</a></li>'
-            )
-        lines.append("        </ul>")
-        lines.append("    </div>")
+        items_html = "".join(
+            f'<li><a href="{href}"{' data-action="' + action + '"' if action else ""} class="hover:underline hover:text-accent">{_escape_text(label)}</a></li>'
+            for href, label, action in items
+        )
+        lines.append(f'  <div class="fa-footer-group" data-footer-group="{group_key}">')
+        lines.append(f'    <p class="fa-footer-group-title">{_escape_text(group_title)}</p>')
+        lines.append(f'    <ul class="fa-footer-list">{items_html}</ul>')
+        lines.append("  </div>")
     lines.append("</nav>")
     return _indent_block("\n".join(lines), indent)
 

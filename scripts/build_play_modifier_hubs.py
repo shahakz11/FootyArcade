@@ -1283,6 +1283,17 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
                     else f"{league_count} Competitions & {total_packs} Packs",
                     "#10b981",
                 ),
+                *(
+                    [
+                        (
+                            "/es/ligas/europa-league/" if is_es else "/leagues/europa-league/",
+                            "UEFA Europa League (2P)" if is_es else "UEFA Europa League (2P)",
+                            "#f97316",
+                        )
+                    ]
+                    if cfg["slug"] == "pass-and-play"
+                    else []
+                ),
                 (
                     "/es/clubes/" if is_es else "/clubs/",
                     "Directorio de 16 Clubes" if is_es else "16 Global Club Hubs",
