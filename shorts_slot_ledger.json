@@ -1076,6 +1076,34 @@
     "updated_at": "2027-01-02T07:07:43Z",
     "utc_date": "2027-01-02"
   },
+  "2027-01-02|linem_up|en": {
+    "event_name": "workflow_dispatch",
+    "lang": "en",
+    "mode": "linem_up",
+    "platforms": {
+      "instagram": {
+        "completed_at": "2027-01-02T11:16:22Z",
+        "run_id": "53288046727",
+        "status": "completed"
+      },
+      "tiktok": {
+        "reason": "audit_required",
+        "run_id": "53288046727",
+        "status": "failed",
+        "updated_at": "2027-01-02T11:16:22Z"
+      },
+      "youtube": {
+        "completed_at": "2027-01-02T11:16:22Z",
+        "run_id": "53288046727",
+        "status": "completed"
+      }
+    },
+    "run_id": "53288046727",
+    "status": "partial",
+    "trigger_source": "cloudflare_ops_cron",
+    "updated_at": "2027-01-02T11:16:22Z",
+    "utc_date": "2027-01-02"
+  },
   "2027-01-02|this_and_that|en": {
     "event_name": "workflow_dispatch",
     "lang": "en",
