@@ -5655,7 +5655,7 @@ function loadOutreachTabMetadataSnapshot_(sheet, tabName) {
     };
   }
 
-  const coreColCount = Math.min(4, lastCol);
+  const coreColCount = Math.min(6, lastCol);
   const coreValues = sheet.getRange(1, 1, lastRow, coreColCount).getValues() || [];
   const subjectValues = lastCol >= 7 ? sheet.getRange(1, 7, lastRow, 1).getValues() || [] : null;
   const tailColEnd = lastCol >= 9 ? Math.min(lastCol, 13) : 0;
@@ -5770,6 +5770,7 @@ function loadOutreachTabMetadataSnapshot_(sheet, tabName) {
       company: coreRow[1] !== undefined ? coreRow[1] : '',
       category: coreRow[2] !== undefined ? coreRow[2] : '',
       recipientEmail: coreRow[3] !== undefined ? coreRow[3] : '',
+      fallbackUrl: coreRow[5] !== undefined ? coreRow[5] : '',
       subject:
         subjectValues && subjectValues[r] && subjectValues[r][0] !== undefined
           ? subjectValues[r][0]
@@ -8328,6 +8329,7 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
         const liveStatus = String(sheet.getRange(rowItem.rowIndex, 1).getValue() || '')
           .trim()
           .toUpperCase();
+        const fallbackUrl = rowItem.fallbackUrl || rowItem.website || rowItem.url || '';
         if (liveStatus !== 'READY') {
           applyOutreachSnapshotRowMutation_(snapshot, snapshotTabName, rowItem.rowIndex, {
             status: liveStatus,
@@ -8335,7 +8337,7 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
           if (SUPPRESSED_SEND_STATUSES.indexOf(liveStatus) !== -1) {
             addSuppressionKeys_(
               context.suppressedRecipients,
-              { email: normalizedRecipient, company: rowItem.company },
+              { email: normalizedRecipient, fallbackUrl, company: rowItem.company },
               { status: liveStatus, tab: context.suppressionTabLabel }
             );
           }
@@ -8347,6 +8349,7 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
 
         const suppressionMatch = findSuppressionMatch_(context.suppressedRecipients, {
           email: normalizedRecipient,
+          fallbackUrl,
           company: rowItem.company,
         });
         if (suppressionMatch) {
@@ -8379,7 +8382,7 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
         const preSendBlockReason = getPreSendBlockReason_(
           normalizedRecipient,
           rowItem.company,
-          rowItem.website || rowItem.url || ''
+          fallbackUrl
         );
         if (preSendBlockReason) {
           const sanitizedBlockNote = sanitizeCellValue(
@@ -8481,9 +8484,10 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
     );
     emailSent = true;
     remainingQuota = Math.max(0, remainingQuota - 1);
+    const fallbackUrl = rowItem.fallbackUrl || rowItem.website || rowItem.url || '';
     addSuppressionKeys_(
       context.suppressedRecipients,
-      { email: normalizedRecipient, company: rowItem.company },
+      { email: normalizedRecipient, fallbackUrl, company: rowItem.company },
       { status: 'SENT', tab: context.suppressionTabLabel }
     );
 
@@ -8566,7 +8570,7 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
     if (preserveSuppression) {
       addSuppressionKeys_(
         context.suppressedRecipients,
-        { email: normalizedRecipient, company: rowItem.company },
+        { email: normalizedRecipient, fallbackUrl, company: rowItem.company },
         { status: finalWrittenStatus, tab: context.suppressionTabLabel }
       );
     }
@@ -8853,12 +8857,15 @@ function batchSendActiveTabOutreach(targetTabName, options) {
             break;
           }
 
+          const fallbackUrl = String(row[5] || '').trim();
           const dispatchResult = dispatchInitialOutreachRow_(
             sheet,
             {
               rowIndex: i + 1,
               company: row[1],
               recipient,
+              fallbackUrl,
+              website: fallbackUrl,
               subject: String(row[6] || '').trim(),
               body: String(row[7] || '').trim(),
             },
@@ -11591,10 +11598,13 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride, pipelineSnapshot
                     .toUpperCase();
                   const recipient = String(row.recipientEmail || '').trim();
                   if (status === 'READY' && recipient && recipient.includes('@')) {
+                    const fallbackUrl = String(row.fallbackUrl || '').trim();
                     rows.push({
                       rowIndex: row.rowIndex,
                       company: row.company,
                       recipient,
+                      fallbackUrl,
+                      website: fallbackUrl,
                       subject: '',
                       body: '',
                       hydrated: false,
@@ -12586,6 +12596,24 @@ function sendDueFollowUps(options) {
         let hasPendingFlush = false;
         let lastLeaseRefreshMs = Date.now();
 
+        const persistBlockedFollowUpRowUnlocked_ = (sheet, rowIndex, followUpCols, row, reason) => {
+          const blockNote =
+            '[' + new Date().toISOString() + '] Follow-up blocked pre-send (' + reason + ')';
+          const liveNotes = String(sheet.getRange(rowIndex, 10).getValue() || '').trim();
+          const baseNotes = liveNotes || String((row && row.notes) || '').trim();
+          const sanitizedMergedNotes = sanitizeCellValue(
+            baseNotes ? baseNotes + ' | ' + blockNote : blockNote
+          );
+          writeRowCellsBatched_(sheet, rowIndex, [
+            { col: 10, value: sanitizedMergedNotes },
+            { col: followUpCols.nextActionDateCol, value: '' },
+          ]);
+          return {
+            nextActionDate: '',
+            notes: sanitizedMergedNotes,
+          };
+        };
+
         for (let t = 0; t < tabWork.length; t++) {
           if (stoppedReason !== 'completed') break;
 
@@ -12628,6 +12656,22 @@ function sendDueFollowUps(options) {
                 blockedRecipients.has(candidate.recipient) ||
                 followedUpThisRun.has(candidate.recipient)
               ) {
+                continue;
+              }
+
+              const candidateCompany = String(
+                (candidate.row && candidate.row.company) || ''
+              ).trim();
+              const candidateFallbackUrl = String(
+                (candidate.row && candidate.row.fallbackUrl) || ''
+              ).trim();
+              const prePrefetchBlockReason = getPreSendBlockReason_(
+                candidate.recipient,
+                candidateCompany,
+                candidateFallbackUrl
+              );
+              if (prePrefetchBlockReason) {
+                candidate.preSendBlockReason = prePrefetchBlockReason;
                 continue;
               }
 
@@ -12734,6 +12778,94 @@ function sendDueFollowUps(options) {
               if (Date.now() - startedAt >= MAX_EXECUTION_MS) {
                 stoppedReason = 'time_limit';
                 break;
+              }
+
+              if (candidate.preSendBlockReason) {
+                const row = candidate.row;
+                const rowIndex = candidate.rowIndex;
+                let blockOutcome;
+                try {
+                  blockOutcome = withOutreachWriteLock_(
+                    OUTREACH_SEND_LOCK_WAIT_MS,
+                    'follow-up pre-send block',
+                    () => {
+                      if (leaseHandle && typeof leaseHandle.refreshUnlocked === 'function') {
+                        if (!leaseHandle.refreshUnlocked()) {
+                          Logger.log(
+                            'Aborted 7-day follow-up [' +
+                              tabName +
+                              '] row ' +
+                              rowIndex +
+                              ' (' +
+                              recipient +
+                              '): lost OUTREACH_SEND_LEASE during pre-send block writeback'
+                          );
+                          return { locked: true };
+                        }
+                        lastLeaseRefreshMs = Date.now();
+                      }
+                      const liveStatus = String(sheet.getRange(rowIndex, 1).getValue() || '')
+                        .trim()
+                        .toUpperCase();
+                      if (liveStatus !== 'SENT') {
+                        applyOutreachSnapshotRowMutation_(effectiveSnapshot, tabName, rowIndex, {
+                          status: liveStatus,
+                        });
+                        if (FOLLOWUP_BLOCKED_STATUSES.indexOf(liveStatus) !== -1) {
+                          blockedRecipients.add(recipient);
+                        }
+                        return { patch: null };
+                      }
+                      const patch = persistBlockedFollowUpRowUnlocked_(
+                        sheet,
+                        rowIndex,
+                        followUpCols,
+                        row,
+                        candidate.preSendBlockReason
+                      );
+                      return { patch };
+                    }
+                  );
+                } catch (blockErr) {
+                  if (blockErr && blockErr.code === 'locked') {
+                    stoppedReason = 'locked';
+                    break;
+                  }
+                  invalidateOutreachTabSnapshot_(effectiveSnapshot, tabName);
+                  Logger.log(
+                    'Warning: failed to persist blocked follow-up row [' +
+                      tabName +
+                      '] row ' +
+                      rowIndex +
+                      ': ' +
+                      blockErr
+                  );
+                }
+                if (blockOutcome && blockOutcome.locked) {
+                  stoppedReason = 'locked';
+                  break;
+                }
+                if (blockOutcome && blockOutcome.patch) {
+                  applyOutreachSnapshotRowMutation_(
+                    effectiveSnapshot,
+                    tabName,
+                    rowIndex,
+                    blockOutcome.patch
+                  );
+                }
+                blockedRecipients.add(recipient);
+                Logger.log(
+                  'Blocked 7-day follow-up pre-send [' +
+                    tabName +
+                    '] row ' +
+                    rowIndex +
+                    ' (' +
+                    recipient +
+                    '): ' +
+                    candidate.preSendBlockReason
+                );
+                skippedCount++;
+                continue;
               }
 
               if (totalSent >= maxSends) {
@@ -12918,6 +13050,42 @@ function sendDueFollowUps(options) {
                           '): live Follow-Up Stage is ' +
                           (liveStageRaw || '(blank)') +
                           ' (expected 1)'
+                      );
+                      return { proceed: false };
+                    }
+
+                    const liveFallbackUrl = String(
+                      sheet.getRange(rowIndex, 6).getValue() || ''
+                    ).trim();
+                    const lockedPreSendBlockReason = getPreSendBlockReason_(
+                      recipient,
+                      company,
+                      liveFallbackUrl || String(row.fallbackUrl || '').trim()
+                    );
+                    if (lockedPreSendBlockReason) {
+                      const blockPatch = persistBlockedFollowUpRowUnlocked_(
+                        sheet,
+                        rowIndex,
+                        followUpCols,
+                        row,
+                        lockedPreSendBlockReason
+                      );
+                      applyOutreachSnapshotRowMutation_(
+                        effectiveSnapshot,
+                        tabName,
+                        rowIndex,
+                        blockPatch
+                      );
+                      blockedRecipients.add(recipient);
+                      Logger.log(
+                        'Blocked 7-day follow-up pre-send [' +
+                          tabName +
+                          '] row ' +
+                          rowIndex +
+                          ' (' +
+                          recipient +
+                          '): ' +
+                          lockedPreSendBlockReason
                       );
                       return { proceed: false };
                     }
