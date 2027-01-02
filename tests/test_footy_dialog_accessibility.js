@@ -214,8 +214,13 @@ function createHarness(lang = 'en') {
     },
     getElementById: (id) => mockById.get(id) || null,
     createElement: (tag) => createMockElement('', tag),
-    querySelector: () => null,
-    querySelectorAll: () => [],
+    querySelector: (sel) => {
+      if (typeof sel === 'string' && sel.startsWith('#') && !/[\s,.:[]/.test(sel.slice(1))) {
+        return mockById.get(sel.slice(1)) || null;
+      }
+      return body.querySelector(sel);
+    },
+    querySelectorAll: (sel) => body.querySelectorAll(sel),
     addEventListener: (evt, handler) => {
       if (!docListeners[evt]) docListeners[evt] = [];
       docListeners[evt].push(handler);
@@ -492,6 +497,53 @@ function createHarness(lang = 'en') {
     'Default close(el) still restores focus to entry.triggerEl'
   );
   console.log('✓ Test 1c passed: FootyDialog.close restoreFocus suppression and default restore');
+}
+
+// ── Test 1d: FootyDialog.close falls back to visible #reopen-modal-btn or caller fallback when trigger becomes hidden ──
+{
+  const h = createHarness('en');
+  const dlg = h.createMockElement('test-hidden-trigger-dialog', 'div');
+  const insideBtn = h.createMockElement('hidden-trig-inside-btn', 'button');
+  dlg.appendChild(insideBtn);
+  h.body.appendChild(dlg);
+
+  const giveUpBtn = h.createMockElement('give-up-btn', 'button');
+  const reopenBtn = h.createMockElement('reopen-modal-btn', 'button');
+  const customFallbackBtn = h.createMockElement('custom-fallback-btn', 'button');
+  h.main.appendChild(giveUpBtn);
+  h.main.appendChild(reopenBtn);
+  h.main.appendChild(customFallbackBtn);
+
+  // Case 1: Original trigger hidden before close -> falls back to visible #reopen-modal-btn
+  giveUpBtn.focus();
+  h.FootyUI.FootyDialog.open(dlg, { triggerEl: giveUpBtn, initialFocus: insideBtn });
+  assert.strictEqual(h.doc.activeElement, insideBtn);
+  giveUpBtn.classList.add('hidden');
+
+  h.FootyUI.FootyDialog.close(dlg);
+  assert.strictEqual(
+    h.doc.activeElement,
+    reopenBtn,
+    'When trigger is hidden before close, focus must fall back to visible #reopen-modal-btn'
+  );
+
+  // Case 2: Caller-provided fallbackFocus takes precedence when trigger is hidden
+  giveUpBtn.classList.remove('hidden');
+  giveUpBtn.focus();
+  h.FootyUI.FootyDialog.open(dlg, {
+    triggerEl: giveUpBtn,
+    fallbackFocus: customFallbackBtn,
+    initialFocus: insideBtn,
+  });
+  giveUpBtn.classList.add('hidden');
+
+  h.FootyUI.FootyDialog.close(dlg);
+  assert.strictEqual(
+    h.doc.activeElement,
+    customFallbackBtn,
+    'Caller-provided fallbackFocus must receive focus when original trigger is hidden'
+  );
+  console.log('✓ Test 1d passed: FootyDialog.close hidden-trigger fallback focus restoration');
 }
 
 // ── Test 2: Feedback modal EN & ES labels, close aria-label, focus restore ──

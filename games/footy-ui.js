@@ -4652,7 +4652,13 @@
       let entry;
       if (existingIdx !== -1) {
         entry = stack.splice(existingIdx, 1)[0];
-        for (const k of ['triggerEl', 'dismissible', 'onRequestClose', 'onClose']) {
+        for (const k of [
+          'triggerEl',
+          'fallbackFocus',
+          'dismissible',
+          'onRequestClose',
+          'onClose',
+        ]) {
           if (opts[k] !== undefined) entry[k] = opts[k];
         }
       } else {
@@ -4660,6 +4666,7 @@
         entry = {
           el,
           triggerEl: opts.triggerEl || activeEl || null,
+          fallbackFocus: opts.fallbackFocus ?? null,
           dismissible: opts.dismissible !== false,
           onRequestClose: typeof opts.onRequestClose === 'function' ? opts.onRequestClose : null,
           onClose: typeof opts.onClose === 'function' ? opts.onClose : null,
@@ -4710,15 +4717,27 @@
       notifyDialogChange();
 
       const trigger = entry.triggerEl;
-      if (
-        opts?.restoreFocus !== false &&
-        trigger &&
-        trigger !== (typeof document !== 'undefined' && document.body) &&
-        trigger.isConnected !== false &&
-        !trigger.disabled &&
-        trigger.focus
-      ) {
-        focusSafely(trigger);
+      const docBody = typeof document !== 'undefined' ? document.body : null;
+      if (opts?.restoreFocus !== false) {
+        const hasNonBodyTrigger = Boolean(trigger && trigger !== docBody);
+        const canRestoreTrigger = Boolean(
+          hasNonBodyTrigger &&
+          trigger.isConnected !== false &&
+          !trigger.disabled &&
+          trigger.focus &&
+          isElementVisible(trigger, docBody)
+        );
+        const fallbackTarget = opts?.fallbackFocus ?? entry.fallbackFocus ?? null;
+        if (canRestoreTrigger) {
+          focusSafely(trigger);
+        } else if (hasNonBodyTrigger || fallbackTarget) {
+          moveFocusSafely(fallbackTarget, [
+            '#reopen-modal-btn',
+            '#guess-input',
+            '#pnp-trigger-btn',
+            '#how-to-play-btn',
+          ]);
+        }
       }
 
       entry.onClose?.();
@@ -41337,6 +41356,7 @@
         FootyDialog.open(modal, {
           labelledBy: cfg.titleId || 'modal-title',
           behind: isRestore,
+          fallbackFocus: '#reopen-modal-btn',
           onRequestClose: () => this.hide(),
         });
       }
