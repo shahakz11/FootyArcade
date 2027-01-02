@@ -2093,6 +2093,9 @@ async function runTests() {
       'PUSH_API_ORIGIN',
       '/api/push/health',
       '/api/push/config',
+      'DEPLOYED_COMMIT',
+      'deployedCommit',
+      'check_drift',
     ]) {
       assert.ok(workflowYaml.includes(token), `Workflow must include ${token}`);
     }
@@ -2118,7 +2121,7 @@ async function runTests() {
         dryRunPreMigrateIdx < remoteMigrateIdx,
       'Workflow must run wrangler deploy --dry-run before applying remote D1 migrations'
     );
-    const deployCmdIdx = workflowYaml.indexOf('./node_modules/.bin/wrangler deploy 2>&1');
+    const deployCmdIdx = workflowYaml.indexOf('./node_modules/.bin/wrangler deploy --var');
     const secretBulkIdx = workflowYaml.indexOf('./node_modules/.bin/wrangler secret bulk');
     assert.ok(
       deployCmdIdx !== -1 && secretBulkIdx !== -1 && deployCmdIdx < secretBulkIdx,
@@ -2276,6 +2279,34 @@ async function runTests() {
       VAPID_PRIVATE_KEY: 'TestPriv',
       PUSH_DB: db,
     };
+
+    // GET /api/push/health exposes deployedCommit (defaulting to 'unknown' when unset)
+    const healthDefaultRes = await worker.handleFetch(
+      new Request('https://push.playmaker.best/api/push/health', {
+        method: 'GET',
+        headers: { Origin: 'https://playmaker.best' },
+      }),
+      env
+    );
+    assert.strictEqual(healthDefaultRes.status, 200);
+    const healthDefaultJson = await healthDefaultRes.json();
+    assert.strictEqual(healthDefaultJson.ok, true);
+    assert.strictEqual(healthDefaultJson.service, 'playmaker-push-reminders');
+    assert.strictEqual(healthDefaultJson.deployedCommit, 'unknown');
+
+    const stampedPushSha = '1122334455667788990011223344556677889900';
+    const healthStampedRes = await worker.handleFetch(
+      new Request('https://push.playmaker.best/api/push/health', {
+        method: 'GET',
+        headers: { Origin: 'https://playmaker.best' },
+      }),
+      { ...env, DEPLOYED_COMMIT: ` ${stampedPushSha} ` }
+    );
+    assert.strictEqual(healthStampedRes.status, 200);
+    const healthStampedJson = await healthStampedRes.json();
+    assert.strictEqual(healthStampedJson.ok, true);
+    assert.strictEqual(healthStampedJson.service, 'playmaker-push-reminders');
+    assert.strictEqual(healthStampedJson.deployedCommit, stampedPushSha);
 
     // GET /api/push/config returns production VAPID public key
     const cfgRes = await worker.handleFetch(

@@ -3370,7 +3370,7 @@
       color: '#0284c7',
       defaultName: 'Career Flight',
       defaultTagline: 'Deduce a mystery star from their chronological flight map',
-      launchDate: '2026-07-27',
+      launchDate: '2026-12-23',
       cycleDays: 360,
       mechanic: 'player_search',
       friction: 'standard',
@@ -6794,6 +6794,16 @@
   }
 
   function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzleNum) {
+    const safeMaxDays = Number.isFinite(+maxDays)
+      ? Math.min(14, Math.max(0, Math.floor(+maxDays)))
+      : 7;
+    const safeStorage =
+      storage &&
+      typeof storage === 'object' &&
+      typeof (storage.getPuzzleResult || storage.getTodayStatus || storage.getInProgress) ===
+        'function'
+        ? storage
+        : null;
     const lang = getLocale();
     const win = W();
     const pathname = win?.location?.pathname || '';
@@ -6810,18 +6820,19 @@
     const activeDay = m?.[1] ? +m[2] : win?.DAY_OFFSET > 0 ? win.DAY_OFFSET : 0;
     const readStatus = (n, arch, today) =>
       safeTry(() => {
-        const s = today && storage?.getTodayStatus?.()?.status;
+        const s = today && safeStorage?.getTodayStatus?.()?.status;
         if (s) return s;
         if (n > 0) {
           const r =
-            storage?.getPuzzleResult?.(n, arch) || (arch && storage?.getPuzzleResult?.(n, false));
+            safeStorage?.getPuzzleResult?.(n, arch) ||
+            (arch && safeStorage?.getPuzzleResult?.(n, false));
           if (r)
             return r.won || r.outcome === 'win'
               ? 'won'
               : r.outcome === 'partial'
                 ? 'partial'
                 : 'loss';
-          if (storage?.getInProgress?.(n, arch)) return 'in_progress';
+          if (safeStorage?.getInProgress?.(n, arch)) return 'in_progress';
         }
         return 'unplayed';
       }, 'unplayed');
@@ -6845,10 +6856,10 @@
         ]
       : [];
 
-    const deep = isArchive && curNum > 0 && curNum <= todayNum - maxDays;
+    const deep = isArchive && curNum > 0 && curNum <= todayNum - safeMaxDays;
     for (
       let d = deep ? Math.max(1, todayNum - curNum - 2) : 1;
-      deep ? links.length <= maxDays : d <= maxDays;
+      deep ? links.length <= safeMaxDays : d <= safeMaxDays;
       d++
     ) {
       const pNum = todayNum - d;
@@ -13868,7 +13879,11 @@
       'chain',
       {
         h: 'CHRONOLOGICAL FLIGHT MAP|MAPA CRONOLÓGICO DE VUELOS|MAPA CRONOLÓGICO DE VOOS',
-        n: [['Leg 1 ✈️', 'h'], ['Leg 2 ?', 'a'], ['???']],
+        n: [
+          ['Leg 1 ✈️|Tramo 1 ✈️|Trecho 1 ✈️', 'h'],
+          ['Leg 2 ?|Tramo 2 ?|Trecho 2 ?', 'a'],
+          ['???'],
+        ],
         ar: '→',
       },
       [

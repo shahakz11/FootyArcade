@@ -71,19 +71,13 @@ function createHarness({
   getPr,
   listFiles,
   updateBranch,
-  listWorkflowRunsForRepo,
   listCheckRuns,
   checkRunsBySha = {},
-  queuedRuns = [],
-  inProgressRuns = [],
-  eventName = 'push',
-  runId = 999999,
-  payload = {},
+  eventName = 'workflow_dispatch',
   env = {},
 }) {
   const logs = { info: [], warning: [], failed: [] };
   const updatedPrs = [];
-  const listedRunStatuses = [];
   const checkedRefs = [];
 
   const core = {
@@ -94,9 +88,7 @@ function createHarness({
 
   const context = {
     eventName,
-    runId,
     repo: { owner: 'shahakz11', repo: 'FootyArcade' },
-    payload,
   };
 
   const pulls = {
@@ -117,22 +109,6 @@ function createHarness({
     },
   };
 
-  const actions = {
-    listWorkflowRunsForRepo: async (params) => {
-      listedRunStatuses.push(params.status);
-      if (listWorkflowRunsForRepo) {
-        return listWorkflowRunsForRepo(params);
-      }
-      if (params.status === 'queued') {
-        return { data: { workflow_runs: queuedRuns } };
-      }
-      if (params.status === 'in_progress') {
-        return { data: { workflow_runs: inProgressRuns } };
-      }
-      return { data: { workflow_runs: [] } };
-    },
-  };
-
   const checks = {
     listForRef: async (params) => {
       checkedRefs.push(params.ref);
@@ -144,7 +120,7 @@ function createHarness({
   };
 
   const github = {
-    rest: { pulls, actions, checks },
+    rest: { pulls, checks },
     paginate: async (endpoint, params) => {
       if (endpoint === pulls.list) {
         return openPrs;
@@ -166,7 +142,7 @@ function createHarness({
   return {
     run: async () => {
       const savedEnv = {};
-      for (const key of ['MAX_UPDATES_PER_RUN', 'MAX_ACTIVE_WORKFLOW_RUNS', ...Object.keys(env)]) {
+      for (const key of ['MAX_UPDATES_PER_RUN', ...Object.keys(env)]) {
         savedEnv[key] = process.env[key];
         if (Object.prototype.hasOwnProperty.call(env, key)) {
           process.env[key] = String(env[key]);
@@ -188,7 +164,6 @@ function createHarness({
     },
     logs,
     updatedPrs,
-    listedRunStatuses,
     checkedRefs,
   };
 }
@@ -379,7 +354,7 @@ async function runTests() {
     );
   }
 
-  // 9. Batch cap defaults to 2 on push events and prioritizes auto_merge before auto-update (oldest first)
+  // 9. Batch cap defaults to 2 on workflow_dispatch and prioritizes auto_merge before auto-update (oldest first)
   {
     const labelOld = makePr(901, {
       auto_merge: null,
@@ -434,143 +409,9 @@ async function runTests() {
 
     assert.deepEqual(harness.logs.failed, []);
     assert.deepEqual(harness.updatedPrs, [1002]);
-    assert.deepEqual(
-      harness.listedRunStatuses,
-      [],
-      'workflow_dispatch should not be blocked by push queue guard'
-    );
   }
 
-  // 11. Active workflow runs meeting pool budget skips bulk updates on push events
-  {
-    const pr1 = makePr(1101);
-    const pr2 = makePr(1102);
-    const harness = createHarness({
-      eventName: 'push',
-      runId: 500,
-      openPrs: [pr1, pr2],
-      queuedRuns: [{ id: 101 }, { id: 102 }],
-      inProgressRuns: [{ id: 103 }, { id: 104 }, { id: 500 }],
-    });
-
-    await harness.run();
-
-    assert.deepEqual(harness.logs.failed, []);
-    assert.deepEqual(harness.updatedPrs, [], 'Should skip bulk updates when active runs >= 4');
-    assert.deepEqual(harness.listedRunStatuses.sort(), ['in_progress', 'queued']);
-    assert.ok(
-      harness.logs.info.some((line) => line.includes('Skipping bulk PR auto-updates')),
-      `Expected skip log when queue is busy: ${harness.logs.info.join(' | ')}`
-    );
-  }
-
-  // 12. Single-PR pull_request trigger updates immediately even when queue is busy
-  {
-    const pr1 = makePr(1201, {
-      auto_merge: null,
-      labels: [{ name: 'auto-update' }],
-    });
-    const harness = createHarness({
-      eventName: 'pull_request',
-      payload: { pull_request: pr1 },
-      openPrs: [pr1],
-      queuedRuns: [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }],
-      inProgressRuns: [{ id: 6 }, { id: 7 }],
-    });
-
-    await harness.run();
-
-    assert.deepEqual(harness.logs.failed, []);
-    assert.deepEqual(harness.updatedPrs, [1201]);
-    assert.deepEqual(
-      harness.listedRunStatuses,
-      [],
-      'Single-PR pull_request trigger must bypass active-run queue check'
-    );
-  }
-
-  // 13. workflow_run trigger enforces MAX_ACTIVE_WORKFLOW_RUNS budget guard and recovers when under budget
-  {
-    const pr1 = makePr(1301);
-    const pr2 = makePr(1302);
-    const busyHarness = createHarness({
-      eventName: 'workflow_run',
-      runId: 600,
-      openPrs: [pr1, pr2],
-      queuedRuns: [{ id: 201 }, { id: 202 }],
-      inProgressRuns: [{ id: 203 }, { id: 204 }, { id: 600 }],
-    });
-
-    await busyHarness.run();
-
-    assert.deepEqual(busyHarness.logs.failed, []);
-    assert.deepEqual(
-      busyHarness.updatedPrs,
-      [],
-      'workflow_run must skip bulk updates when active runs meet or exceed budget'
-    );
-    assert.deepEqual(busyHarness.listedRunStatuses.sort(), ['in_progress', 'queued']);
-
-    const readyHarness = createHarness({
-      eventName: 'workflow_run',
-      runId: 601,
-      openPrs: [pr1, pr2],
-      queuedRuns: [{ id: 201 }],
-      inProgressRuns: [{ id: 202 }, { id: 601 }],
-    });
-
-    await readyHarness.run();
-
-    assert.deepEqual(readyHarness.logs.failed, []);
-    assert.deepEqual(
-      readyHarness.updatedPrs,
-      [1301, 1302],
-      'workflow_run must update behind PRs once active runs drop below budget'
-    );
-    assert.deepEqual(readyHarness.listedRunStatuses.sort(), ['in_progress', 'queued']);
-  }
-
-  // 14. schedule trigger enforces MAX_ACTIVE_WORKFLOW_RUNS budget guard and recovers when under budget
-  {
-    const pr1 = makePr(1401);
-    const pr2 = makePr(1402);
-    const busyHarness = createHarness({
-      eventName: 'schedule',
-      runId: 700,
-      openPrs: [pr1, pr2],
-      queuedRuns: [{ id: 301 }, { id: 302 }],
-      inProgressRuns: [{ id: 303 }, { id: 304 }],
-    });
-
-    await busyHarness.run();
-
-    assert.deepEqual(busyHarness.logs.failed, []);
-    assert.deepEqual(
-      busyHarness.updatedPrs,
-      [],
-      'schedule must skip bulk updates when active runs meet or exceed budget'
-    );
-    assert.deepEqual(busyHarness.listedRunStatuses.sort(), ['in_progress', 'queued']);
-
-    const readyHarness = createHarness({
-      eventName: 'schedule',
-      runId: 701,
-      openPrs: [pr1, pr2],
-      queuedRuns: [],
-      inProgressRuns: [{ id: 301 }, { id: 701 }],
-    });
-
-    await readyHarness.run();
-
-    assert.deepEqual(readyHarness.logs.failed, []);
-    assert.deepEqual(
-      readyHarness.updatedPrs,
-      [1401, 1402],
-      'schedule must update behind PRs when active runs are below budget'
-    );
-  }
-
-  // 15. Passing-check prioritization puts passing auto_merge PRs ahead of older failing/pending PRs
+  // 11. Passing-check prioritization puts passing auto_merge PRs ahead of older failing/pending PRs
   {
     const failingOlder = makePr(1501, {
       updated_at: '2026-01-01T00:00:00Z',
@@ -591,7 +432,7 @@ async function runTests() {
     });
 
     const harness = createHarness({
-      eventName: 'workflow_run',
+      eventName: 'workflow_dispatch',
       openPrs: [failingOlder, pendingOlder, passingNewer, passingRerun, labelOnly],
       checkRunsBySha: {
         'sha-1501': [
@@ -644,13 +485,13 @@ async function runTests() {
     );
   }
 
-  // 16. HTTP 403 on checks.listForRef emits a warning and falls back to auto_merge + oldest-updated order
+  // 12. HTTP 403 on checks.listForRef emits a warning and falls back to auto_merge + oldest-updated order
   {
     const olderPr = makePr(1601, { updated_at: '2026-01-01T00:00:00Z' });
     const newerPr = makePr(1602, { updated_at: '2026-01-02T00:00:00Z' });
     const thirdPr = makePr(1603, { updated_at: '2026-01-03T00:00:00Z' });
     const harness = createHarness({
-      eventName: 'push',
+      eventName: 'workflow_dispatch',
       openPrs: [thirdPr, newerPr, olderPr],
       listCheckRuns: async () => {
         throw makeError(403, 'Resource not accessible by personal access token');
@@ -674,12 +515,12 @@ async function runTests() {
     );
   }
 
-  // 17. HTTP 401 on checks.listForRef fails fast without updating PRs
+  // 13. HTTP 401 on checks.listForRef fails fast without updating PRs
   {
     const pr1 = makePr(1701, { updated_at: '2026-01-01T00:00:00Z' });
     const pr2 = makePr(1702, { updated_at: '2026-01-02T00:00:00Z' });
     const harness = createHarness({
-      eventName: 'workflow_run',
+      eventName: 'workflow_dispatch',
       openPrs: [pr1, pr2],
       listCheckRuns: async () => {
         throw makeError(401, 'Bad credentials');
@@ -697,7 +538,7 @@ async function runTests() {
     assert.deepEqual(harness.updatedPrs, []);
   }
 
-  // 18. Batch-cap draining across sequential push and recovery runs clears all behind PRs
+  // 14. Batch-cap draining across sequential workflow_dispatch runs clears all behind PRs
   {
     const prs = [
       makePr(1801, { updated_at: '2026-01-01T00:00:00Z' }),
@@ -707,7 +548,7 @@ async function runTests() {
     ];
 
     const firstRun = createHarness({
-      eventName: 'push',
+      eventName: 'workflow_dispatch',
       openPrs: prs,
       updateBranch: async ({ pull_number }) => {
         const target = prs.find((pr) => pr.number === pull_number);
@@ -725,7 +566,7 @@ async function runTests() {
     );
 
     const recoveryRun = createHarness({
-      eventName: 'workflow_run',
+      eventName: 'workflow_dispatch',
       openPrs: prs,
       updateBranch: async ({ pull_number }) => {
         const target = prs.find((pr) => pr.number === pull_number);
@@ -747,7 +588,7 @@ async function runTests() {
     );
   }
 
-  // 19. Workflow YAML declares only manual workflow_dispatch (no automated triggers) under non-strict ruleset
+  // 15. Workflow YAML declares only manual workflow_dispatch (no automated triggers) under non-strict ruleset
   {
     const workflowYaml = fs.readFileSync(WORKFLOW_PATH, 'utf8');
     const onMatch = workflowYaml.match(/\non:\r?\n([\s\S]*?)\npermissions:/);
@@ -788,7 +629,7 @@ async function runTests() {
     );
   }
 
-  console.log('All auto-update-prs workflow tests passed (19/19).');
+  console.log('All auto-update-prs workflow tests passed (15/15).');
 }
 
 runTests().catch((err) => {

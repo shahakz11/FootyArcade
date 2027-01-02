@@ -89,7 +89,29 @@ class TestLiveProdCanary(unittest.TestCase):
                     "ok": True,
                     "status": 200,
                     "headers": {},
-                    "body": json.dumps({"ok": True}),
+                    "body": json.dumps(
+                        {
+                            "ok": True,
+                            "service": "playmaker-push-reminders",
+                            "deployedCommit": "a" * 40,
+                        }
+                    ),
+                    "latency_ms": 20,
+                    "error": "",
+                }
+            if "ops.playmaker.best/health" in url:
+                return {
+                    "ok": True,
+                    "status": 200,
+                    "headers": {},
+                    "body": json.dumps(
+                        {
+                            "ok": True,
+                            "service": "playmaker-ops-cron",
+                            "deployedCommit": "b" * 40,
+                            "jobsCount": 7,
+                        }
+                    ),
                     "latency_ms": 20,
                     "error": "",
                 }
@@ -114,11 +136,15 @@ class TestLiveProdCanary(unittest.TestCase):
         return fetcher
 
     def test_all_checks_pass_on_healthy_prod(self):
-        report = live_prod_canary.run_canary(fetcher=self._make_fetcher())
+        report = live_prod_canary.run_canary(
+            expected_push_commit="a" * 40,
+            expected_ops_commit="b" * 40,
+            fetcher=self._make_fetcher(),
+        )
         self.assertTrue(report["ok"])
         self.assertEqual(report["hard_failures"], 0)
         self.assertEqual(report["warnings"], [])
-        self.assertEqual(report["checks_total"], 11)
+        self.assertEqual(report["checks_total"], 12)
 
     def test_detects_sw_version_skew(self):
         report = live_prod_canary.run_canary(
@@ -191,6 +217,54 @@ class TestLiveProdCanary(unittest.TestCase):
         gas_check = next(c for c in report["checks"] if c["name"] == "gas_health")
         self.assertFalse(gas_check["passed"])
         self.assertIn("varKeyOutageCached=True", gas_check["detail"])
+
+    def test_fails_when_ops_worker_has_stale_or_unknown_commit(self):
+        stale_report = live_prod_canary.run_canary(
+            expected_ops_commit="c" * 40,
+            fetcher=self._make_fetcher(),
+        )
+        self.assertFalse(stale_report["ok"])
+        self.assertEqual(stale_report["hard_failures"], 1)
+        ops_check = next(c for c in stale_report["checks"] if c["name"] == "ops_health")
+        self.assertFalse(ops_check["passed"])
+        self.assertIn("deployedCommit drift", ops_check["detail"])
+
+        unknown_report = live_prod_canary.run_canary(
+            fetcher=self._make_fetcher(
+                {
+                    "ops.playmaker.best/health": {
+                        "ok": True,
+                        "status": 200,
+                        "headers": {},
+                        "body": json.dumps(
+                            {
+                                "ok": True,
+                                "service": "playmaker-ops-cron",
+                                "deployedCommit": "unknown",
+                            }
+                        ),
+                        "latency_ms": 15,
+                        "error": "",
+                    }
+                }
+            )
+        )
+        self.assertFalse(unknown_report["ok"])
+        unknown_ops = next(c for c in unknown_report["checks"] if c["name"] == "ops_health")
+        self.assertFalse(unknown_ops["passed"])
+        self.assertIn("unknown", unknown_ops["detail"])
+
+    def test_fails_when_push_worker_has_stale_commit_in_strict_mode(self):
+        report = live_prod_canary.run_canary(
+            strict_push=True,
+            expected_push_commit="d" * 40,
+            fetcher=self._make_fetcher(),
+        )
+        self.assertFalse(report["ok"])
+        self.assertEqual(report["hard_failures"], 1)
+        push_check = next(c for c in report["checks"] if c["name"] == "push_health")
+        self.assertFalse(push_check["passed"])
+        self.assertIn("deployedCommit drift", push_check["detail"])
 
 
 if __name__ == "__main__":

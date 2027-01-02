@@ -794,6 +794,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     'UTM Medium',
     'UTM Source',
     'UTC Date',
+    'First Seen',
   ];
 
   const payload = {
@@ -812,7 +813,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
   const v4Env = loadAnalyticsSandbox({
     enableSheetsV4: true,
     initialCache: {
-      sheet_headers_v1_outreach_referrals: JSON.stringify(reorderedHeaders),
+      sheet_headers_v2_outreach_referrals: JSON.stringify(reorderedHeaders),
     },
   });
   const v4Resp = JSON.parse(
@@ -832,6 +833,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
   assert.strictEqual(v4Row[7], 'outreach_email', 'UTM Medium in col 7');
   assert.strictEqual(v4Row[8], 'panenka', 'UTM Source in col 8');
   assert.strictEqual(v4Row[9], v4Row[0].slice(0, 10), 'Server-derived UTC Date in col 9');
+  assert.strictEqual(v4Row[10], v4Row[0], 'First Seen in col 10');
 
   // 4b: SpreadsheetApp ensureOutreachReferralsHeaders_ fallback path with reordered + extended headers
   const refSheet = createMockSheet('Outreach_Referrals', [reorderedHeaders]);
@@ -840,7 +842,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     enableSheetsV4: true,
     failV4Append: true,
     initialCache: {
-      sheet_headers_v1_outreach_referrals: JSON.stringify(reorderedHeaders),
+      sheet_headers_v2_outreach_referrals: JSON.stringify(reorderedHeaders),
     },
   });
   const fbResp = JSON.parse(
@@ -860,6 +862,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
   assert.strictEqual(fbRow[7], 'outreach_email', 'Fallback UTM Medium in col 7');
   assert.strictEqual(fbRow[8], 'panenka', 'Fallback UTM Source in col 8');
   assert.strictEqual(fbRow[9], fbRow[0].slice(0, 10), 'Fallback server-derived UTC Date in col 9');
+  assert.strictEqual(fbRow[10], fbRow[0], 'Fallback First Seen in col 10');
 
   console.log(
     '  ✓ handleOutreachReferral maps values by live Outreach_Referrals header order on both Sheets v4 and fallback paths'
