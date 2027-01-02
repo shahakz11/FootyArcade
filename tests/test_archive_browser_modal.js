@@ -368,7 +368,8 @@ function run() {
     const openEv = env.tracked.find((e) => e.name === 'archive_browser_open');
     assert.ok(openEv, `${tc.lang}: must emit archive_browser_open`);
     assert.strictEqual(openEv.params.game_id, 'club_connect');
-    assert.strictEqual(openEv.params.source, 'header_badge');
+    assert.strictEqual(openEv.params.entry_source, 'header_badge');
+    assert.strictEqual(openEv.params.source, undefined);
     assert.strictEqual(openEv.params.locale, tc.lang);
 
     // Escape closes modal and restores focus to triggerEl
@@ -419,6 +420,7 @@ function run() {
       replayEv &&
         replayEv.params.puzzle_num === minNum &&
         replayEv.params.entry_source === 'direct' &&
+        replayEv.params.surface === 'archive_browser' &&
         replayEv.params.extraDetails === 'surface: archive_browser',
       'Must emit archive_replay_click with puzzle_num, entry_source, and archive_browser surface'
     );
@@ -438,9 +440,12 @@ function run() {
     badge.dispatch('click');
     assert.ok(
       env.tracked.some(
-        (e) => e.name === 'archive_browser_open' && e.params.source === 'header_badge'
+        (e) =>
+          e.name === 'archive_browser_open' &&
+          e.params.entry_source === 'header_badge' &&
+          e.params.source === undefined
       ),
-      'Clicking #puzzle-badge must open Archive Browser with source=header_badge'
+      'Clicking #puzzle-badge must open Archive Browser with entry_source=header_badge'
     );
   }
   console.log('  ✓ 3. #puzzle-badge click wiring in initDayNavigation verified');
@@ -934,8 +939,12 @@ function run() {
       'Must emit archive_browser_open once'
     );
     assert.strictEqual(
-      env.tracked.find((e) => e.name === 'archive_browser_open').params.source,
+      env.tracked.find((e) => e.name === 'archive_browser_open').params.entry_source,
       'lobby_card'
+    );
+    assert.strictEqual(
+      env.tracked.find((e) => e.name === 'archive_browser_open').params.source,
+      undefined
     );
     assert.strictEqual(
       env.tracked.filter((e) => e.name === 'archive_replay_click').length,
@@ -958,6 +967,7 @@ function run() {
       1,
       'Selecting past puzzle must emit archive_replay_click once'
     );
+    assert.strictEqual(replays[0].params.surface, 'archive_browser');
     assert.strictEqual(replays[0].params.extraDetails, 'surface: archive_browser');
     assert.strictEqual(replays[0].params.entry_source, 'lobby_card');
     assert.strictEqual(replays[0].params.puzzle_num, todayNum - 2);
@@ -969,11 +979,13 @@ function run() {
     todayLink.setAttribute('data-ab-pnum', String(todayNum));
     todayLink.closest = (sel) => (sel === 'a[data-ab-pnum]' ? todayLink : null);
     modal2.element.dispatch('click', { target: todayLink });
+    const dailyReturnClicks = env.tracked.filter((e) => e.name === 'daily_return_click');
     assert.strictEqual(
-      env.tracked.filter((e) => e.name === 'daily_return_click').length,
+      dailyReturnClicks.length,
       1,
       'Selecting today in modal must emit daily_return_click'
     );
+    assert.strictEqual(dailyReturnClicks[0].params.surface, 'archive_browser');
     assert.strictEqual(
       env.tracked.filter((e) => e.name === 'archive_replay_click').length,
       0,
@@ -1495,6 +1507,349 @@ function run() {
   }
   console.log(
     '  ✓ 16. WCAG 2.2 SC 2.5.3 playable calendar cell aria-label prefix verified across EN/ES/PT'
+  );
+
+  // 17. Modal interaction telemetry: archive_browser_filter (mode, status, view, month) & archive_browser_jump_error
+  {
+    const env = createSandbox({
+      pathname: '/games/club_connect.html',
+      nowMs: Date.UTC(2026, 11, 15, 12, 0, 0),
+    });
+    const { FootyUI } = env.sandbox;
+    const todayNum = FootyUI.getGamePuzzleNum('club_connect');
+    const minNum = FootyUI.getMinArchivePuzzleNum(todayNum);
+
+    const origCreate = env.doc.createElement;
+    let modeSel;
+    let jumpForm;
+    let jumpInput;
+    let bodyEl;
+    env.doc.createElement = (tag) => {
+      const el = origCreate(tag);
+      if (tag === 'div') {
+        const origSetAttr = el.setAttribute;
+        el.setAttribute = (k, v) => {
+          origSetAttr(k, v);
+          if (k === 'role' && v === 'dialog' && !modeSel) {
+            modeSel = createEl('SELECT');
+            modeSel.value = 'club_connect';
+            jumpForm = createEl('FORM');
+            jumpInput = createEl('INPUT', 'fa-ab-jump-input');
+            bodyEl = createEl('DIV');
+            el.querySelector = (sel) => {
+              if (sel === '[data-ab-mode]') return modeSel;
+              if (sel === '[data-ab-jump-form]') return jumpForm;
+              if (sel === '#fa-ab-jump-input') return jumpInput;
+              if (sel === '.fa-ab-body') return bodyEl;
+              return null;
+            };
+          }
+        };
+      }
+      return el;
+    };
+
+    // Omitting opts.source defaults entry_source to 'direct'
+    const modal = FootyUI.openArchiveBrowser('club_connect');
+    const openEv = env.tracked.find((e) => e.name === 'archive_browser_open');
+    assert.ok(openEv, 'Opening modal without opts.source must emit archive_browser_open');
+    assert.strictEqual(openEv.params.entry_source, 'direct');
+    assert.strictEqual(openEv.params.source, undefined);
+
+    const filterEvents = () =>
+      JSON.parse(JSON.stringify(env.tracked.filter((e) => e.name === 'archive_browser_filter')));
+    const jumpErrorEvents = () =>
+      JSON.parse(
+        JSON.stringify(env.tracked.filter((e) => e.name === 'archive_browser_jump_error'))
+      );
+
+    // Status filter change emits archive_browser_filter (and repeated click on active filter does not)
+    env.tracked.length = 0;
+    const unplayedBtn = createEl('BUTTON');
+    unplayedBtn.setAttribute('data-ab-filter', 'unplayed');
+    unplayedBtn.closest = (s) => (s === '[data-ab-filter]' ? unplayedBtn : null);
+    modal.element.dispatch('click', { target: unplayedBtn });
+    modal.element.dispatch('click', { target: unplayedBtn });
+    assert.deepStrictEqual(
+      filterEvents(),
+      [
+        {
+          name: 'archive_browser_filter',
+          params: { game_id: 'club_connect', setting: 'status', value: 'unplayed' },
+        },
+      ],
+      'Status filter change must emit archive_browser_filter once per actual change'
+    );
+
+    // View toggle emits archive_browser_filter (and repeated click on active view does not)
+    env.tracked.length = 0;
+    const listBtn = createEl('BUTTON');
+    listBtn.setAttribute('data-ab-view', 'list');
+    listBtn.closest = (s) => (s === '[data-ab-view]' ? listBtn : null);
+    modal.element.dispatch('click', { target: listBtn });
+    modal.element.dispatch('click', { target: listBtn });
+    assert.deepStrictEqual(
+      filterEvents(),
+      [
+        {
+          name: 'archive_browser_filter',
+          params: { game_id: 'club_connect', setting: 'view', value: 'list' },
+        },
+      ],
+      'View toggle must emit archive_browser_filter once per actual change'
+    );
+
+    // Month change emits archive_browser_filter only when month actually changes (no boundary duplicates)
+    env.tracked.length = 0;
+    const nextMonthBtn = createEl('BUTTON');
+    nextMonthBtn.setAttribute('data-ab-month', '1');
+    nextMonthBtn.closest = (s) => (s === '[data-ab-month]' ? nextMonthBtn : null);
+    // Already at max month (2026-12): clicking +1 must not emit
+    modal.element.dispatch('click', { target: nextMonthBtn });
+    assert.strictEqual(
+      filterEvents().length,
+      0,
+      'Clicking next month at max boundary must not emit archive_browser_filter'
+    );
+    const prevMonthBtn = createEl('BUTTON');
+    prevMonthBtn.setAttribute('data-ab-month', '-1');
+    prevMonthBtn.closest = (s) => (s === '[data-ab-month]' ? prevMonthBtn : null);
+    modal.element.dispatch('click', { target: prevMonthBtn });
+    assert.deepStrictEqual(
+      filterEvents(),
+      [
+        {
+          name: 'archive_browser_filter',
+          params: { game_id: 'club_connect', setting: 'month', value: '2026-11' },
+        },
+      ],
+      'Clicking prev month must emit archive_browser_filter with YYYY-MM value'
+    );
+
+    // Rapid clicks past min boundary stop emitting once clamped
+    env.tracked.length = 0;
+    for (let i = 0; i < 8; i++) {
+      modal.element.dispatch('click', { target: prevMonthBtn });
+    }
+    const monthEvents = filterEvents();
+    assert.strictEqual(
+      monthEvents.length,
+      2,
+      'Rapid prev-month clicks from 2026-11 must emit only for 2026-10 and 2026-09, not past min boundary'
+    );
+    assert.deepStrictEqual(
+      monthEvents.map((e) => e.params.value),
+      ['2026-10', '2026-09']
+    );
+
+    // Mode change emits archive_browser_filter (and same-mode change does not)
+    env.tracked.length = 0;
+    modeSel.value = 'club_connect';
+    modeSel.dispatch('change');
+    assert.strictEqual(
+      env.tracked.length,
+      0,
+      'Unchanged mode must not emit archive_browser_filter'
+    );
+    modeSel.value = 'teammates';
+    modeSel.dispatch('change');
+    assert.deepStrictEqual(
+      filterEvents(),
+      [
+        {
+          name: 'archive_browser_filter',
+          params: { game_id: 'teammates', setting: 'mode', value: 'teammates' },
+        },
+      ],
+      'Mode switch must emit archive_browser_filter with setting=mode'
+    );
+
+    // Invalid jump-by-number submissions emit archive_browser_jump_error with reason
+    modeSel.value = 'club_connect';
+    modeSel.dispatch('change');
+    for (const [badVal, expectedReason] of [
+      ['', 'empty'],
+      ['abc', 'not_a_number'],
+      [String(minNum - 1), 'below_min'],
+      [String(todayNum + 1), 'above_max'],
+    ]) {
+      env.tracked.length = 0;
+      jumpInput.value = badVal;
+      jumpForm.dispatch('submit');
+      assert.deepStrictEqual(
+        jumpErrorEvents(),
+        [
+          {
+            name: 'archive_browser_jump_error',
+            params: { game_id: 'club_connect', reason: expectedReason },
+          },
+        ],
+        `Jump input ${JSON.stringify(badVal)} must emit archive_browser_jump_error reason=${expectedReason}`
+      );
+    }
+    modal.close();
+  }
+  console.log('  ✓ 17. archive_browser_filter and archive_browser_jump_error telemetry verified');
+
+  // 18. Real analytics.js payload serialization: entry_source & surface survive while payload.source preserves UTM
+  {
+    const webhookEvents = [];
+    const gtagCalls = [];
+    const pushPayload = (raw) => {
+      const parsed = JSON.parse(String(raw || '{}'));
+      if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+        parsed.events.forEach((ev) => webhookEvents.push(ev));
+      } else {
+        webhookEvents.push(parsed);
+      }
+    };
+    const lsMap = { playmaker_cookie_consent: 'granted' };
+    const head = createEl('HEAD', 'head');
+    const body = createEl('BODY', 'body');
+    const doc = {
+      readyState: 'loading',
+      visibilityState: 'visible',
+      activeElement: null,
+      referrer: '',
+      documentElement: { lang: 'en', style: { setProperty() {} } },
+      head,
+      body,
+      scripts: [],
+      currentScript: null,
+      getElementById: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: (tag) => createEl(tag),
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    const sandbox = {
+      console,
+      Date: createFakeDateClass(Date.UTC(2026, 11, 15, 12, 0, 0)),
+      Math,
+      JSON,
+      Set,
+      Map,
+      Promise,
+      URL,
+      URLSearchParams,
+      encodeURIComponent,
+      decodeURIComponent,
+      setTimeout: (fn, ms) => {
+        if (ms === 5000 && typeof fn === 'function') fn();
+        return 0;
+      },
+      clearTimeout() {},
+      document: doc,
+      localStorage: {
+        getItem: (k) => (Object.prototype.hasOwnProperty.call(lsMap, k) ? lsMap[k] : null),
+        setItem: (k, v) => {
+          lsMap[k] = String(v);
+        },
+        removeItem: (k) => {
+          delete lsMap[k];
+        },
+        clear: () => Object.keys(lsMap).forEach((k) => delete lsMap[k]),
+      },
+      sessionStorage: {
+        getItem: () => null,
+        setItem() {},
+        removeItem() {},
+        clear() {},
+      },
+      navigator: {
+        userAgent: 'Mozilla/5.0',
+        onLine: true,
+        sendBeacon(_url, payload) {
+          pushPayload(payload);
+          return true;
+        },
+      },
+      fetch(_url, init) {
+        if (init?.body) pushPayload(init.body);
+        return Promise.resolve({ ok: true });
+      },
+      gtag(...args) {
+        gtagCalls.push(args);
+      },
+      location: {
+        origin: 'https://playmaker.best',
+        hostname: 'playmaker.best',
+        pathname: '/games/club_connect.html',
+        search: '?utm_source=instagram',
+        hash: '',
+        href: 'https://playmaker.best/games/club_connect.html?utm_source=instagram',
+      },
+      matchMedia: () => ({ matches: false, addEventListener() {} }),
+      addEventListener() {},
+      removeEventListener() {},
+      GAME_ID: 'club_connect',
+    };
+    sandbox.window = sandbox;
+    sandbox.self = sandbox;
+    sandbox.globalThis = sandbox;
+    vm.createContext(sandbox);
+    vm.runInContext(I18N_CODE, sandbox);
+    vm.runInContext(UI_CODE, sandbox);
+    vm.runInContext(PERMALINK_CODE, sandbox);
+
+    const { FootyUI } = sandbox;
+    const todayNum = FootyUI.getGamePuzzleNum('club_connect');
+    const modal = FootyUI.openArchiveBrowser('club_connect', { source: 'header_badge' });
+    const filterBtn = createEl('BUTTON');
+    filterBtn.setAttribute('data-ab-filter', 'solved');
+    filterBtn.closest = (s) => (s === '[data-ab-filter]' ? filterBtn : null);
+    modal.element.dispatch('click', { target: filterBtn });
+
+    const pastLink = createEl('A');
+    pastLink.setAttribute('data-ab-pnum', String(todayNum - 1));
+    pastLink.closest = (s) => (s === 'a[data-ab-pnum]' ? pastLink : null);
+    modal.element.dispatch('click', { target: pastLink });
+
+    const modal2 = FootyUI.openArchiveBrowser('club_connect', { source: 'end_modal' });
+    const todayLink = createEl('A');
+    todayLink.setAttribute('data-ab-pnum', String(todayNum));
+    todayLink.closest = (s) => (s === 'a[data-ab-pnum]' ? todayLink : null);
+    modal2.element.dispatch('click', { target: todayLink });
+
+    FootyUI.flushAnalytics?.();
+
+    const openWh = webhookEvents.find(
+      (e) => e.eventName === 'archive_browser_open' && e.entry_source === 'header_badge'
+    );
+    assert.ok(
+      openWh,
+      'Real analytics.js webhook must preserve entry_source on archive_browser_open'
+    );
+    assert.strictEqual(
+      openWh.source,
+      'instagram',
+      'Real analytics.js webhook must preserve UTM urlSource in payload.source'
+    );
+    const openGtag = gtagCalls.find(
+      (c) =>
+        c[0] === 'event' && c[1] === 'archive_browser_open' && c[2]?.entry_source === 'header_badge'
+    );
+    assert.ok(openGtag, 'Real analytics.js gtag must forward entry_source on archive_browser_open');
+
+    const filterWh = webhookEvents.find((e) => e.eventName === 'archive_browser_filter');
+    assert.ok(filterWh, 'Real analytics.js webhook must serialize archive_browser_filter');
+    assert.strictEqual(filterWh.setting, 'status');
+    assert.strictEqual(filterWh.value, 'solved');
+
+    const replayWh = webhookEvents.find((e) => e.eventName === 'archive_replay_click');
+    assert.ok(replayWh, 'Real analytics.js webhook must serialize archive_replay_click');
+    assert.strictEqual(replayWh.surface, 'archive_browser');
+    assert.strictEqual(replayWh.entry_source, 'header_badge');
+    assert.strictEqual(replayWh.source, 'instagram');
+
+    const dailyWh = webhookEvents.find((e) => e.eventName === 'daily_return_click');
+    assert.ok(dailyWh, 'Real analytics.js webhook must serialize daily_return_click');
+    assert.strictEqual(dailyWh.surface, 'archive_browser');
+    assert.strictEqual(dailyWh.source, 'instagram');
+  }
+  console.log(
+    '  ✓ 18. Real analytics.js payload serialization verified (entry_source, surface, setting/value, UTM source)'
   );
   console.log('All Archive Browser modal tests passed!');
 }

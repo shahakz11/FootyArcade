@@ -4473,6 +4473,228 @@ console.log('CROSS_LOCALE_PT_BR_ANALYTICS_PARITY_OK');
         )
         self.assertIn("CROSS_LOCALE_PT_BR_ANALYTICS_PARITY_OK", proc.stdout)
 
+    def test_archive_browser_analytics_serialization_and_contract(self):
+        """Verify Archive Browser events pass real analytics.js serialization without UTM source overwrite."""
+        permalink_path = os.path.join(REPO_ROOT, "games", "footy-permalink.js")
+        with open(permalink_path, encoding="utf-8") as f:
+            permalink_src = f.read()
+
+        # Static contract checks on games/footy-permalink.js
+        open_match = re.search(
+            r"trackEvent\?\.\(\s*['\"]archive_browser_open['\"]\s*,\s*\{([^}]+)\}",
+            permalink_src,
+        )
+        self.assertIsNotNone(open_match, "archive_browser_open trackEvent call not found")
+        self.assertIn("entry_source:", open_match.group(1))
+        self.assertNotRegex(open_match.group(1), r"(?<!entry_)source\s*:")
+        self.assertIn("'archive_browser_filter'", permalink_src)
+        self.assertIn("'archive_browser_jump_error'", permalink_src)
+
+        node_script = r"""
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const root = process.env.REPO_ROOT;
+const i18nCode = fs.readFileSync(path.join(root, 'games', 'footy-i18n.js'), 'utf8');
+const uiCode = fs.readFileSync(path.join(root, 'games', 'footy-ui.js'), 'utf8');
+const permalinkCode = fs.readFileSync(path.join(root, 'games', 'footy-permalink.js'), 'utf8');
+
+function createEl(tagName = 'DIV', id = '') {
+  const attrs = {};
+  const listeners = {};
+  const el = {
+    tagName: String(tagName).toUpperCase(),
+    id,
+    value: '',
+    disabled: false,
+    hidden: false,
+    style: {},
+    textContent: '',
+    innerHTML: '',
+    children: [],
+    classList: { add() {}, remove() {}, contains: () => false },
+    setAttribute(k, v) { attrs[k] = String(v); if (k === 'id') el.id = String(v); },
+    getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
+    appendChild(c) { el.children.push(c); return c; },
+    remove() {},
+    addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
+    removeEventListener() {},
+    dispatch(type, ev = {}) {
+      const event = { target: el, preventDefault() {}, stopPropagation() {}, ...ev };
+      (listeners[type] || []).forEach((fn) => fn(event));
+    },
+    focus() {},
+    contains: () => false,
+    closest: () => null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  };
+  return el;
+}
+
+const webhookEvents = [];
+const gtagCalls = [];
+const pushPayload = (raw) => {
+  const parsed = JSON.parse(String(raw || '{}'));
+  if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+    parsed.events.forEach((ev) => webhookEvents.push(ev));
+  } else {
+    webhookEvents.push(parsed);
+  }
+};
+
+const lsMap = { playmaker_cookie_consent: 'granted' };
+let jumpForm = null;
+let jumpInput = null;
+const doc = {
+  readyState: 'loading',
+  visibilityState: 'visible',
+  activeElement: null,
+  referrer: '',
+  documentElement: { lang: 'en', style: { setProperty() {} } },
+  head: createEl('HEAD', 'head'),
+  body: createEl('BODY', 'body'),
+  scripts: [],
+  currentScript: null,
+  getElementById: () => null,
+  querySelector: () => null,
+  querySelectorAll: () => [],
+  createElement(tag) {
+    const el = createEl(tag);
+    if (tag === 'div') {
+      const origSet = el.setAttribute;
+      el.setAttribute = (k, v) => {
+        origSet(k, v);
+        if (k === 'role' && v === 'dialog' && !jumpForm) {
+          jumpForm = createEl('FORM');
+          jumpInput = createEl('INPUT', 'fa-ab-jump-input');
+          el.querySelector = (sel) => {
+            if (sel === '[data-ab-jump-form]') return jumpForm;
+            if (sel === '#fa-ab-jump-input') return jumpInput;
+            return null;
+          };
+        }
+      };
+    }
+    return el;
+  },
+  addEventListener() {},
+  removeEventListener() {},
+};
+
+const sandbox = {
+  console,
+  Date,
+  Math,
+  JSON,
+  Set,
+  Map,
+  Promise,
+  URL,
+  URLSearchParams,
+  encodeURIComponent,
+  decodeURIComponent,
+  setTimeout: (fn, ms) => { if (ms === 5000 && typeof fn === 'function') fn(); return 0; },
+  clearTimeout() {},
+  document: doc,
+  localStorage: {
+    getItem: (k) => (Object.prototype.hasOwnProperty.call(lsMap, k) ? lsMap[k] : null),
+    setItem: (k, v) => { lsMap[k] = String(v); },
+    removeItem: (k) => { delete lsMap[k]; },
+  },
+  sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+  navigator: {
+    userAgent: 'Mozilla/5.0',
+    onLine: true,
+    sendBeacon(_url, payload) { pushPayload(payload); return true; },
+  },
+  fetch(_url, init) { if (init?.body) pushPayload(init.body); return Promise.resolve({ ok: true }); },
+  gtag(...args) { gtagCalls.push(args); },
+  location: {
+    origin: 'https://playmaker.best',
+    hostname: 'playmaker.best',
+    pathname: '/games/club_connect.html',
+    search: '?utm_source=twitter',
+    hash: '',
+    href: 'https://playmaker.best/games/club_connect.html?utm_source=twitter',
+  },
+  matchMedia: () => ({ matches: false, addEventListener() {} }),
+  addEventListener() {},
+  removeEventListener() {},
+  GAME_ID: 'club_connect',
+};
+sandbox.window = sandbox;
+sandbox.self = sandbox;
+sandbox.globalThis = sandbox;
+vm.createContext(sandbox);
+vm.runInContext(i18nCode, sandbox);
+vm.runInContext(uiCode, sandbox);
+vm.runInContext(permalinkCode, sandbox);
+
+const { FootyUI } = sandbox;
+const todayNum = FootyUI.getGamePuzzleNum('club_connect');
+const modal = FootyUI.openArchiveBrowser('club_connect', { source: 'header_badge' });
+
+const filterBtn = createEl('BUTTON');
+filterBtn.setAttribute('data-ab-filter', 'unplayed');
+filterBtn.closest = (s) => (s === '[data-ab-filter]' ? filterBtn : null);
+modal.element.dispatch('click', { target: filterBtn });
+
+jumpInput.value = 'abc';
+jumpForm.dispatch('submit');
+
+const pastLink = createEl('A');
+pastLink.setAttribute('data-ab-pnum', String(todayNum - 1));
+pastLink.closest = (s) => (s === 'a[data-ab-pnum]' ? pastLink : null);
+modal.element.dispatch('click', { target: pastLink });
+
+const modal2 = FootyUI.openArchiveBrowser('club_connect', { source: 'lobby_card' });
+const todayLink = createEl('A');
+todayLink.setAttribute('data-ab-pnum', String(todayNum));
+todayLink.closest = (s) => (s === 'a[data-ab-pnum]' ? todayLink : null);
+modal2.element.dispatch('click', { target: todayLink });
+
+FootyUI.flushAnalytics?.();
+
+const openEv = webhookEvents.find((e) => e.eventName === 'archive_browser_open' && e.entry_source === 'header_badge');
+assert.ok(openEv, 'archive_browser_open must preserve entry_source through real analytics.js');
+assert.strictEqual(openEv.source, 'twitter', 'payload.source must preserve UTM utm_source');
+assert.ok(
+  gtagCalls.some((c) => c[0] === 'event' && c[1] === 'archive_browser_open' && c[2]?.entry_source === 'header_badge'),
+  'GA4 gtag must receive entry_source on archive_browser_open'
+);
+
+const filterEv = webhookEvents.find((e) => e.eventName === 'archive_browser_filter');
+assert.ok(filterEv && filterEv.setting === 'status' && filterEv.value === 'unplayed');
+
+const jumpErrEv = webhookEvents.find((e) => e.eventName === 'archive_browser_jump_error');
+assert.ok(jumpErrEv && jumpErrEv.reason === 'not_a_number');
+
+const replayEv = webhookEvents.find((e) => e.eventName === 'archive_replay_click');
+assert.ok(replayEv && replayEv.surface === 'archive_browser' && replayEv.source === 'twitter');
+
+const dailyEv = webhookEvents.find((e) => e.eventName === 'daily_return_click');
+assert.ok(dailyEv && dailyEv.surface === 'archive_browser' && dailyEv.source === 'twitter');
+
+console.log('ARCHIVE_BROWSER_ANALYTICS_SERIALIZATION_OK');
+"""
+        proc = subprocess.run(
+            ["node", "-e", node_script],
+            cwd=REPO_ROOT,
+            env=dict(os.environ, REPO_ROOT=REPO_ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(
+            proc.returncode,
+            0,
+            f"Archive browser analytics serialization test failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
+        )
+        self.assertIn("ARCHIVE_BROWSER_ANALYTICS_SERIALIZATION_OK", proc.stdout)
+
 
 INTERNAL_ANALYTICS_CONTROL_FLAGS = frozenset({"useBeacon", "keepalive"})
 GA4_ONLY_CLIENT_EVENT_KEYS = frozenset()
