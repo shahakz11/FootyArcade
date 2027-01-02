@@ -2978,6 +2978,207 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                     finally:
                         context.close()
 
+    def test_pass_and_play_footy_grid_tiki_taka_toe_win_and_full_board_en_es_pt(self) -> None:
+        """Footy Grid Pass & Play verifies cell ownership, turn handover, 3-in-a-row win, and full-board completion across EN/ES/PT."""
+
+        def _extract_distinct_fg_answers(page: Page) -> list[str]:
+            return page.evaluate(
+                """() => {
+                    const g = typeof DAILY_FOOTYGRID_GAME !== 'undefined' ? DAILY_FOOTYGRID_GAME : null;
+                    const used = new Set();
+                    return ((g && g.cells) || []).map((c) => {
+                        const raw = []
+                            .concat(Array.isArray(c && c.top) ? c.top : [])
+                            .concat(c && c.rarest ? [c.rarest] : [])
+                            .map((s) => String(s || '').trim())
+                            .filter(Boolean);
+                        const multi = raw.find((n) => n.includes(' ') && !used.has(n.toLowerCase()));
+                        const anyUnused = raw.find((n) => !used.has(n.toLowerCase()));
+                        const chosen = multi || anyUnused || raw[0] || '';
+                        if (chosen) used.add(chosen.toLowerCase());
+                        return chosen;
+                    });
+                }"""
+            )
+
+        def _claim_fg_cell(page: Page, cell_idx: int, player_name: str) -> None:
+            page.locator(f"#fg-cell-{cell_idx}").click()
+            guess_input = page.locator("#guess-input")
+            expect(guess_input).to_be_visible(timeout=5000)
+            guess_input.fill("")
+            guess_input.fill(player_name)
+
+            options = page.locator('#autocomplete-list [role="option"]:not([aria-disabled="true"])')
+            expect(options.first).to_be_visible(timeout=5000)
+            target_norm = player_name.strip().lower()
+            clicked = False
+            for idx in range(options.count()):
+                opt = options.nth(idx)
+                first_span = opt.locator("span").first
+                label = (
+                    first_span.inner_text() if first_span.count() > 0 else opt.inner_text()
+                ).strip()
+                if label.lower() == target_norm:
+                    opt.click()
+                    clicked = True
+                    break
+            if not clicked:
+                options.first.click()
+
+            submit_btn = page.locator("#submit-btn")
+            if (
+                submit_btn.is_visible()
+                and submit_btn.is_enabled()
+                and guess_input.input_value().strip() != ""
+                and not page.locator("#fa-pnp-result-modal").is_visible()
+            ):
+                submit_btn.click()
+
+            page.wait_for_function(
+                """(idx) => {
+                    const modal = document.getElementById('fa-pnp-result-modal');
+                    if (modal && !modal.classList.contains('hidden') && modal.offsetParent !== null) {
+                        return true;
+                    }
+                    const cell = document.getElementById(`fg-cell-${idx}`);
+                    return Boolean(cell && cell.classList.contains('fg-cell-solved'));
+                }""",
+                arg=cell_idx,
+                timeout=5000,
+            )
+
+        locale_cases = (
+            (
+                "en",
+                "games/footy_grid.html?mode=pass-and-play",
+                "ALEX WINS!",
+                "3-in-a-Row (Tiki-Taka-Toe)!",
+            ),
+            (
+                "es",
+                "es/games/footy_grid.html?mode=pass-and-play",
+                "¡GANA ALEX!",
+                "¡3 en Raya (Tiki-Taka-Toe)!",
+            ),
+            (
+                "pt",
+                "pt/games/footy_grid.html?mode=pass-and-play",
+                "ALEX VENCEU!",
+                "3 em Linha (Tiki-Taka-Toe)!",
+            ),
+        )
+
+        for locale, rel_url, expected_winner_title, expected_line_badge in locale_cases:
+            # 1. Cell ownership, turn handover, and 3-in-a-row win ([0, 1, 2])
+            with self.subTest(locale=locale, scenario="three_in_a_row_win"):
+                context, page, guard = create_isolated_page(
+                    self.browser,
+                    viewport={"width": 1280, "height": 800},
+                    reduced_motion="reduce",
+                )
+                try:
+                    context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
+                    page.goto(self.url_for(rel_url), wait_until="domcontentloaded")
+                    _assert_setup_visible_and_onboarding_suppressed(page)
+
+                    ls_before = page.evaluate(
+                        "() => Object.entries(localStorage).sort(([a], [b]) => a.localeCompare(b))"
+                    )
+                    page.locator("#fa-pnp-p1-input").fill("Alex")
+                    page.locator("#fa-pnp-p2-input").fill("Sam")
+                    page.locator("#fa-pnp-start-btn").click()
+                    expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+
+                    answers = _extract_distinct_fg_answers(page)
+                    self.assertEqual(len(answers), 9)
+
+                    # Turn 1: Alex (X) claims cell 0 -> hands turn to Sam (O)
+                    _claim_fg_cell(page, 0, answers[0])
+                    expect(page.locator("#fg-cell-0")).to_have_class(
+                        re.compile(r"\bfg-cell-p1\b"), timeout=5000
+                    )
+                    expect(page.locator("#fg-cell-0 .fg-pnp-mark-x")).to_have_text(
+                        "X", timeout=5000
+                    )
+                    expect(page.locator("#fa-pnp-turn-1")).to_contain_text("SAM", timeout=5000)
+
+                    # Turn 2: Sam (O) claims cell 3 -> hands turn to Alex (X)
+                    _claim_fg_cell(page, 3, answers[3])
+                    expect(page.locator("#fg-cell-3")).to_have_class(
+                        re.compile(r"\bfg-cell-p2\b"), timeout=5000
+                    )
+                    expect(page.locator("#fg-cell-3 .fg-pnp-mark-o")).to_have_text(
+                        "O", timeout=5000
+                    )
+                    expect(page.locator("#fa-pnp-turn-0")).to_contain_text("ALEX", timeout=5000)
+
+                    # Turn 3: Alex (X) claims cell 1; Turn 4: Sam (O) claims cell 4
+                    _claim_fg_cell(page, 1, answers[1])
+                    _claim_fg_cell(page, 4, answers[4])
+
+                    # Turn 5: Alex (X) claims cell 2 -> completes top row [0, 1, 2]
+                    _claim_fg_cell(page, 2, answers[2])
+
+                    expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
+                    expect(page.locator("#fa-pnp-result-title")).to_have_text(
+                        expected_winner_title, timeout=5000
+                    )
+                    self.assertEqual(page.locator("#fg-grid-board .fg-cell-winline").count(), 3)
+                    for win_idx in (0, 1, 2):
+                        expect(page.locator(f"#fg-cell-{win_idx}")).to_have_class(
+                            re.compile(r"\bfg-cell-winline\b"), timeout=5000
+                        )
+                    self.assertEqual(page.locator("#fg-grid-board .fg-cell-p1").count(), 3)
+                    self.assertEqual(page.locator("#fg-grid-board .fg-cell-p2").count(), 2)
+
+                    ls_after = page.evaluate(
+                        "() => Object.entries(localStorage).sort(([a], [b]) => a.localeCompare(b))"
+                    )
+                    self.assertEqual(ls_after, ls_before)
+                    guard.assert_no_errors(context=f"footy_grid Tiki-Taka-Toe win [{locale}]")
+                finally:
+                    context.close()
+
+            # 2. Full-board 9-cell completion with zero 3-in-a-row winning lines
+            with self.subTest(locale=locale, scenario="full_board_no_line"):
+                context, page, guard = create_isolated_page(
+                    self.browser,
+                    viewport={"width": 1280, "height": 800},
+                    reduced_motion="reduce",
+                )
+                try:
+                    context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
+                    page.goto(self.url_for(rel_url), wait_until="domcontentloaded")
+                    _assert_setup_visible_and_onboarding_suppressed(page)
+
+                    page.locator("#fa-pnp-p1-input").fill("Alex")
+                    page.locator("#fa-pnp-p2-input").fill("Sam")
+                    page.locator("#fa-pnp-start-btn").click()
+                    expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+
+                    answers = _extract_distinct_fg_answers(page)
+                    self.assertEqual(len(answers), 9)
+
+                    # Move order yields X={0,2,3,7,8}, O={1,4,5,6} -> zero 3-in-a-row lines
+                    draw_order = (0, 1, 2, 4, 3, 5, 7, 6, 8)
+                    for move_num, cell_idx in enumerate(draw_order):
+                        _claim_fg_cell(page, cell_idx, answers[cell_idx])
+                        if move_num < len(draw_order) - 1:
+                            expect(page.locator("#fa-pnp-result-modal")).to_be_hidden(timeout=3000)
+
+                    expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
+                    self.assertEqual(page.locator("#fg-grid-board .fg-cell-winline").count(), 0)
+                    self.assertEqual(page.locator("#fg-grid-board .fg-cell-p1").count(), 5)
+                    self.assertEqual(page.locator("#fg-grid-board .fg-cell-p2").count(), 4)
+                    badge = page.locator("#fa-pnp-tiebreaker-badge")
+                    if badge.count() > 0 and badge.is_visible():
+                        self.assertNotEqual(badge.inner_text().strip(), expected_line_badge)
+                    guard.assert_no_errors(
+                        context=f"footy_grid Tiki-Taka-Toe full-board [{locale}]"
+                    )
+                finally:
+                    context.close()
+
 
 if __name__ == "__main__":
     unittest.main()

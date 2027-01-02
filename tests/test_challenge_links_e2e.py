@@ -24,7 +24,7 @@ localStorage.setItem(
   'fa_cookie_consent_v1',
   JSON.stringify({ essential: true, analytics: false, timestamp: Date.now() })
 );
-for (const gid of ['played_with', 'top_transfers', 'more_or_less', 'club_connect', 'teammates']) {
+for (const gid of ['played_with', 'top_transfers', 'more_or_less', 'club_connect', 'teammates', 'footy_grid', 'career_flight']) {
   localStorage.setItem(`footy_v2_${gid}_htp_seen`, '1');
 }
 """
@@ -238,6 +238,185 @@ class TestChallengeLinksE2E(PlaywrightE2ETestCase):
                     self.assertTrue(placement["insideMain"])
 
                 guard.assert_no_errors(f"{route} ({param_style})")
+
+    def test_footy_grid_and_career_flight_challenge_hydration_and_h2h_en_es_pt(self):
+        """Verify #c= and ?c= hydration, anchor placement, localized ARIA, dismissal, and H2H verdicts for footy_grid and career_flight across EN/ES/PT."""
+        locale_copy = {
+            "en": {
+                "banner_aria": "Friend challenge",
+                "dismiss_aria": "Dismiss challenge",
+                "challenged": "challenged you",
+                "beat": "Beat",
+                "back_btn": "Challenge Back",
+                "win": "YOU BEAT {name}!",
+                "tie": "IT'S A TIE!",
+                "loss": "{name} WINS!",
+            },
+            "es": {
+                "banner_aria": "Reto de un amigo",
+                "dismiss_aria": "Ocultar reto",
+                "challenged": "te retó",
+                "beat": "Supera",
+                "back_btn": "Retar de Vuelta",
+                "win": "¡SUPERASTE A {name}!",
+                "tie": "¡EMPATE!",
+                "loss": "¡GANA {name}!",
+            },
+            "pt": {
+                "banner_aria": "Desafio de amigo",
+                "dismiss_aria": "Dispensar desafio",
+                "challenged": "desafiou você",
+                "beat": "Supere",
+                "back_btn": "Desafiar de Volta",
+                "win": "VOCÊ VENCEU {name}!",
+                "tie": "EMPATE!",
+                "loss": "{name} VENCEU!",
+            },
+        }
+        cases = (
+            (
+                "/games/footy_grid.html",
+                "hash",
+                "en",
+                {"v": 1, "s": 7, "m": 9, "l": 2, "o": "p", "n": "Alex"},
+                (
+                    ("win", 9, 9, 3, True, "win"),
+                    ("tie", 7, 9, 2, False, "partial"),
+                    ("loss", 5, 9, 0, False, "loss"),
+                ),
+            ),
+            (
+                "/es/games/footy_grid.html",
+                "query",
+                "es",
+                {"v": 1, "s": 6, "m": 9, "l": 2, "o": "p", "n": "Marta"},
+                (
+                    ("win", 9, 9, 4, True, "win"),
+                    ("tie", 6, 9, 2, False, "partial"),
+                    ("loss", 4, 9, 0, False, "loss"),
+                ),
+            ),
+            (
+                "/pt/games/footy_grid.html",
+                "hash",
+                "pt",
+                {"v": 1, "s": 7, "m": 9, "l": 1, "o": "p", "n": "Lucas"},
+                (
+                    ("win", 9, 9, 3, True, "win"),
+                    ("tie", 7, 9, 1, False, "partial"),
+                    ("loss", 4, 9, 0, False, "loss"),
+                ),
+            ),
+            (
+                "/games/career_flight.html",
+                "query",
+                "en",
+                {"v": 1, "s": 3, "m": 5, "l": 3, "o": "w", "n": "Sam"},
+                (
+                    ("win", 5, 5, 5, True, "win"),
+                    ("tie", 3, 5, 3, True, "win"),
+                    ("loss", 0, 5, 0, False, "loss"),
+                ),
+            ),
+            (
+                "/es/games/career_flight.html",
+                "hash",
+                "es",
+                {"v": 1, "s": 3, "m": 5, "l": 3, "o": "w", "n": "Sofía"},
+                (
+                    ("win", 5, 5, 5, True, "win"),
+                    ("tie", 3, 5, 3, True, "win"),
+                    ("loss", 0, 5, 0, False, "loss"),
+                ),
+            ),
+            (
+                "/pt/games/career_flight.html",
+                "query",
+                "pt",
+                {"v": 1, "s": 3, "m": 5, "l": 3, "o": "w", "n": "Rafael"},
+                (
+                    ("win", 5, 5, 5, True, "win"),
+                    ("tie", 3, 5, 3, True, "win"),
+                    ("loss", 0, 5, 0, False, "loss"),
+                ),
+            ),
+        )
+
+        for route, param_style, lang, challenger, verdicts in cases:
+            copy = locale_copy[lang]
+            encoded = _encode_raw_challenge_payload(challenger)
+            sep = "#c=" if param_style == "hash" else "?c="
+            url = f"{self.base_url}{route}{sep}{encoded}"
+
+            # 1. Banner hydration, #fa-lives-bar anchor placement, localized ARIA, and dismissal
+            with self.subTest(route=route, param_style=param_style, check="banner_and_dismiss"):
+                page, guard = self._new_guarded_page()
+                page.goto(url, wait_until="domcontentloaded")
+
+                banner = page.locator("#fa-challenge-banner")
+                banner.wait_for(state="visible", timeout=5000)
+                self.assertEqual(banner.get_attribute("role"), "region")
+                self.assertEqual(banner.get_attribute("aria-label"), copy["banner_aria"])
+
+                dismiss_btn = page.locator("#fa-challenge-dismiss-btn")
+                self.assertTrue(dismiss_btn.is_visible())
+                self.assertEqual(dismiss_btn.get_attribute("aria-label"), copy["dismiss_aria"])
+
+                banner_text = banner.inner_text()
+                self.assertIn(challenger["n"], banner_text)
+                self.assertIn(copy["challenged"], banner_text)
+                self.assertIn(copy["beat"], banner_text)
+
+                placement = page.evaluate(
+                    """() => {
+                        const bannerEl = document.getElementById('fa-challenge-banner');
+                        const livesBar = document.getElementById('fa-lives-bar');
+                        return {
+                            hasLivesBar: Boolean(livesBar),
+                            beforeLivesBar: Boolean(
+                                livesBar && bannerEl && bannerEl.nextElementSibling === livesBar
+                            ),
+                        };
+                    }"""
+                )
+                self.assertTrue(placement["hasLivesBar"])
+                self.assertTrue(placement["beforeLivesBar"])
+
+                dismiss_btn.click()
+                page.wait_for_function(
+                    "() => !document.getElementById('fa-challenge-banner')", timeout=3000
+                )
+                guard.assert_no_errors(f"challenge banner {route} ({param_style})")
+
+            # 2. H2H modal verdicts (win, tie, loss)
+            for expected_verdict, score, max_score, lives, won, outcome in verdicts:
+                with self.subTest(route=route, verdict=expected_verdict):
+                    page, guard = self._new_guarded_page()
+                    page.goto(url, wait_until="domcontentloaded")
+                    page.locator("#fa-challenge-banner").wait_for(state="visible", timeout=5000)
+
+                    self._show_result_modal(
+                        page,
+                        score=score,
+                        max_score=max_score,
+                        lives=lives,
+                        won=won,
+                        outcome=outcome,
+                    )
+
+                    h2h = page.locator("#fa-modal-h2h")
+                    self.assertTrue(h2h.is_visible())
+                    self.assertEqual(h2h.get_attribute("data-verdict"), expected_verdict)
+                    self.assertEqual(h2h.get_attribute("role"), "region")
+
+                    expected_title = copy[expected_verdict].format(name=challenger["n"].upper())
+                    verdict_text = h2h.locator(".fa-h2h-verdict").inner_text().strip().upper()
+                    self.assertEqual(verdict_text, expected_title)
+
+                    back_btn = page.locator("#fa-challenge-back-btn")
+                    self.assertTrue(back_btn.is_visible())
+                    self.assertEqual((back_btn.text_content() or "").strip(), copy["back_btn"])
+                    guard.assert_no_errors(f"challenge H2H {route} ({expected_verdict})")
 
     def test_xss_sanitization_in_banner_and_h2h_modal(self):
         """Verify <script> and HTML tags in challenger name are stripped in banner and H2H modal."""
