@@ -3042,7 +3042,8 @@ const SPANISH_LEADS = [
     email: 'info@kodromagazine.com',
     fallbackChannel: 'Web Editorial',
     fallbackUrl: 'https://www.kodromagazine.com/aviso-legal/',
-    subject: 'Arcade gratuito de historia y trivia diaria de fútbol para lectores de Kodro Magazine',
+    subject:
+      'Arcade gratuito de historia y trivia diaria de fútbol para lectores de Kodro Magazine',
     body: 'Hola equipo de Kodro Magazine,\n\nKodro Magazine reúne a lectores que disfrutan de la historia, la cultura y las grandes trayectorias del fútbol internacional. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt actualizados a junio de 2026 que se renueva cada día a las 00:00 UTC sin registro.\n\nPueden enlazar hoy mismo Conexión de Clubes en sus artículos, newsletter o redes sin carga técnica — con 40 Hubs de Club, 16 Hubs de Selección, 10 Hubs de Liga, 3 Hubs de Premios, Rareza de Elección en Vivo, Ligas Privadas de Amigos (?league=CODE), Clasificación Global Diaria y Semanal y Archivo de 7 Días:\nhttps://playmaker.best/es/games/club_connect.html?utm_source=kodro_magazine&utm_medium=email&utm_campaign=partner_outreach_es&utm_content=game_club_connect\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=kodro_magazine&utm_medium=email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les interesaría incluir un enlace diario a Playmaker en su próxima newsletter o selección editorial?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
   },
   {
