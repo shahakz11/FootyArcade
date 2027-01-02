@@ -1060,9 +1060,9 @@
       },
       "tiktok": {
         "reason": "audit_required",
-        "run_id": "53263483757",
+        "run_id": "53263516728",
         "status": "failed",
-        "updated_at": "2027-01-02T07:04:29Z"
+        "updated_at": "2027-01-02T07:07:43Z"
       },
       "youtube": {
         "completed_at": "2027-01-02T07:04:29Z",
@@ -1070,10 +1070,10 @@
         "status": "completed"
       }
     },
-    "run_id": "53263483757",
+    "run_id": "53263516728",
     "status": "partial",
-    "trigger_source": "cloudflare_ops_cron",
-    "updated_at": "2027-01-02T07:04:29Z",
+    "trigger_source": "manual",
+    "updated_at": "2027-01-02T07:07:43Z",
     "utc_date": "2027-01-02"
   }
 }
