@@ -16,8 +16,7 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import sync_playwright
 
-import fetch_daily
-from tests._playwright_e2e_helpers import create_isolated_page
+from tests._playwright_e2e_helpers import create_isolated_page, load_puzzle_archive_payload
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FIREBASE_JSON_PATH = REPO_ROOT / "firebase.json"
@@ -71,25 +70,19 @@ def _make_rewrite_handler(rewrites: list[tuple[str, str]], missing_paths: set[st
 
                 game_id = match.group(1)
                 puzzle_num = int(match.group(2))
-                loader = fetch_daily.GAME_LOADERS.get(game_id)
-                if loader and 1 <= puzzle_num <= 500:
-                    game_data, _ = loader(puzzle_num)
-                    if game_data is not None:
-                        payload = json.dumps(
-                            {
-                                "puzzleNum": puzzle_num,
-                                "puzzleId": puzzle_num,
-                                "data": game_data,
-                            },
-                            ensure_ascii=False,
-                            separators=(",", ":"),
-                        ).encode("utf-8")
-                        self.send_response(200)
-                        self.send_header("Content-Type", "application/json; charset=utf-8")
-                        self.send_header("Content-Length", str(len(payload)))
-                        self.end_headers()
-                        self.wfile.write(payload)
-                        return
+                payload_obj = load_puzzle_archive_payload(game_id, puzzle_num, root_dir=REPO_ROOT)
+                if payload_obj is not None:
+                    payload = json.dumps(
+                        payload_obj,
+                        ensure_ascii=False,
+                        separators=(",", ":"),
+                    ).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json; charset=utf-8")
+                    self.send_header("Content-Length", str(len(payload)))
+                    self.end_headers()
+                    self.wfile.write(payload)
+                    return
 
                 self.send_error(404, "Puzzle archive not found")
                 return
@@ -293,6 +286,7 @@ class TestPermalinksE2E(unittest.TestCase):
 
     def test_dynamic_day_archive_rewrites_hydrate_en_es_pt_and_set_noindex(self):
         today_num = _get_embedded_puzzle_num("games/played_with.html")
+        today_date = _get_puzzle_utc_date("played_with", today_num)
         for lang, prefix, offset in (
             ("en", "/games", 1),
             ("es", "/es/games", 1),
@@ -303,6 +297,7 @@ class TestPermalinksE2E(unittest.TestCase):
             expected_json_path = f"/games/puzzles/played_with/p{expected_num}.json"
             with self.subTest(lang=lang, route=route):
                 page, guard = self._new_page()
+                page.clock.install(time=f"{today_date}T12:00:00Z")
                 responses: list[tuple[str, int]] = []
                 page.on(
                     "response",
@@ -421,6 +416,7 @@ class TestPermalinksE2E(unittest.TestCase):
 
     def test_same_day_permalink_en_and_es_boot_synchronously_without_archive_fetch(self):
         today_num = _get_embedded_puzzle_num("games/played_with.html")
+        today_date = _get_puzzle_utc_date("played_with", today_num)
         for lang, route in [
             ("en", f"/games/played_with_p{today_num}.html"),
             ("es", f"/es/games/played_with_p{today_num}.html"),
@@ -430,6 +426,7 @@ class TestPermalinksE2E(unittest.TestCase):
                 page, guard = self._new_page(
                     allowed_console_errors=["net::ERR_FAILED"],
                 )
+                page.clock.install(time=f"{today_date}T12:00:00Z")
                 archive_requests: list[str] = []
 
                 def _abort_archive_fetch(req_route):
@@ -524,6 +521,7 @@ class TestPermalinksE2E(unittest.TestCase):
 
     def test_top_transfers_previous_day_navigation_normal_and_degraded_js(self):
         today_num = _get_embedded_puzzle_num("games/top_transfers.html")
+        today_date = _get_puzzle_utc_date("top_transfers", today_num)
         dismiss_modals_script = """
             localStorage.setItem('playmaker_cookie_consent', 'granted');
             localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({analytics: true, ts: Date.now()}));
@@ -532,6 +530,7 @@ class TestPermalinksE2E(unittest.TestCase):
 
         # 1. Normal fresh load: clicking Prev navigates today -> d1, Next navigates d1 -> today
         page, guard = self._new_page()
+        page.clock.install(time=f"{today_date}T12:00:00Z")
         page.add_init_script(dismiss_modals_script)
         page.goto(
             f"http://127.0.0.1:{self.port}/games/top_transfers.html", wait_until="networkidle"
@@ -638,8 +637,10 @@ class TestPermalinksE2E(unittest.TestCase):
         for prefix, game_id in matrix:
             route = f"/{prefix}/{game_id}.html"
             today_num = _get_embedded_puzzle_num(f"{prefix}/{game_id}.html")
+            today_date = _get_puzzle_utc_date(game_id, today_num)
             with self.subTest(route=route):
                 page, guard = self._new_page()
+                page.clock.install(time=f"{today_date}T12:00:00Z")
                 page.add_init_script(
                     f"""
                     localStorage.setItem('footy_v2_{game_id}_htp_seen', '1');
@@ -706,9 +707,11 @@ class TestPermalinksE2E(unittest.TestCase):
                 f"{game_id}_d{oldest_offset - 1}.html" if oldest_offset > 1 else f"{game_id}.html"
             )
             today_num = _get_embedded_puzzle_num(f"{prefix}/{game_id}.html")
+            today_date = _get_puzzle_utc_date(game_id, today_num)
             pnum = today_num - oldest_offset
             with self.subTest(route=route):
                 page, guard = self._new_page()
+                page.clock.install(time=f"{today_date}T12:00:00Z")
                 page.add_init_script(
                     f"""
                     localStorage.setItem('footy_v2_{game_id}_htp_seen', '1');
@@ -1141,11 +1144,8 @@ class TestPermalinksE2E(unittest.TestCase):
         yesterday_date = _get_puzzle_utc_date("played_with", yesterday_num)
         two_days_ago = (date.fromisoformat(today_date) - timedelta(days=2)).isoformat()
 
-        disk_puzzle = REPO_ROOT / f"games/puzzles/played_with/p{yesterday_num}.json"
-        if disk_puzzle.is_file():
-            game_data = json.loads(disk_puzzle.read_text(encoding="utf-8")).get("data")
-        else:
-            game_data, _ = fetch_daily.GAME_LOADERS["played_with"](yesterday_num)
+        payload_obj = load_puzzle_archive_payload("played_with", yesterday_num, root_dir=REPO_ROOT)
+        game_data = payload_obj.get("data") if payload_obj else None
         self.assertIsNotNone(game_data, f"Expected puzzle data for played_with #{yesterday_num}")
         mystery_player = game_data["mystery_player"]
 

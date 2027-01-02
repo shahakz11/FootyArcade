@@ -7667,6 +7667,82 @@ class TestB(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("leagues/europa-league/more-or-less/index.html", stderr.getvalue())
 
+    def test_check_league_manifest_drift_detects_uncommitted_league_hashes(self):
+        from scripts.check_league_drift import check_league_manifest_drift
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_root = Path(tmpdir)
+            manifest_path = tmp_root / "data" / "lastmod_manifest.json"
+            manifest_path.parent.mkdir(parents=True, exist_ok=True)
+            base_manifest = {
+                "version": 1,
+                "routes": {
+                    "leagues/premier-league/linem-up/index.html": {
+                        "sha256": "aaa",
+                        "lastmod": "2027-01-01",
+                    },
+                    "pt/ligas/premier-league/escalacao/index.html": {
+                        "sha256": "ppp",
+                        "lastmod": "2027-01-01",
+                    },
+                },
+            }
+            # Non-league route drift alone must not fail check_league_manifest_drift
+            disk_clean = {
+                "version": 1,
+                "routes": {
+                    "leagues/premier-league/linem-up/index.html": {
+                        "sha256": "aaa",
+                        "lastmod": "2027-01-01",
+                    },
+                    "pt/ligas/premier-league/escalacao/index.html": {
+                        "sha256": "qqq",
+                        "lastmod": "2027-01-02",
+                    },
+                },
+            }
+            manifest_path.write_text(json.dumps(disk_clean), encoding="utf-8")
+            stdout = io.StringIO()
+            with (
+                mock.patch(
+                    "scripts.check_league_drift.subprocess.run",
+                    return_value=subprocess.CompletedProcess(
+                        ["git"], 0, stdout=json.dumps(base_manifest)
+                    ),
+                ),
+                redirect_stdout(stdout),
+            ):
+                self.assertEqual(check_league_manifest_drift(tmp_root), 0)
+
+            # League route hash drift must fail with actionable stderr message
+            disk_drifted = {
+                "version": 1,
+                "routes": {
+                    "leagues/premier-league/linem-up/index.html": {
+                        "sha256": "bbb",
+                        "lastmod": "2027-01-01",
+                    },
+                    "pt/ligas/premier-league/escalacao/index.html": {
+                        "sha256": "ppp",
+                        "lastmod": "2027-01-01",
+                    },
+                },
+            }
+            manifest_path.write_text(json.dumps(disk_drifted), encoding="utf-8")
+            stderr = io.StringIO()
+            with (
+                mock.patch(
+                    "scripts.check_league_drift.subprocess.run",
+                    return_value=subprocess.CompletedProcess(
+                        ["git"], 0, stdout=json.dumps(base_manifest)
+                    ),
+                ),
+                redirect_stderr(stderr),
+            ):
+                rc = check_league_manifest_drift(tmp_root)
+            self.assertEqual(rc, 1)
+            self.assertIn("leagues/premier-league/linem-up/index.html", stderr.getvalue())
+
     def test_deploy_push_worker_workflow_invariants(self):
         self.assertTrue(
             DEPLOY_PUSH_WORKER_WORKFLOW_PATH.is_file(),

@@ -106,15 +106,39 @@ _ARCHIVE_REWRITE_RE = re.compile(
 _PUZZLE_JSON_REQ_RE = re.compile(r"^/games/puzzles/([a-z0-9_-]+)/p(\d+)\.json$")
 
 
+_GAMES_CONFIG_CACHE: dict[Path, dict[str, dict[str, Any]]] = {}
+_SCHEDULE_LEDGER_CACHE: dict[str, Any] | None = None
+
+
+def _get_game_config(game_id: str, root_dir: Path) -> dict[str, Any]:
+    import json as _json
+
+    resolved_root = root_dir.resolve()
+    cfg_map = _GAMES_CONFIG_CACHE.get(resolved_root)
+    if cfg_map is None:
+        games_json = resolved_root / "games.json"
+        if not games_json.is_file():
+            games_json = REPO_ROOT / "games.json"
+        entries = _json.loads(games_json.read_text(encoding="utf-8"))
+        cfg_map = {
+            entry["id"]: entry for entry in entries if isinstance(entry, dict) and entry.get("id")
+        }
+        _GAMES_CONFIG_CACHE[resolved_root] = cfg_map
+    return cfg_map.get(game_id, {})
+
+
 def load_puzzle_archive_payload(
     game_id: str,
     puzzle_num: int,
     root_dir: Path | str = REPO_ROOT,
 ) -> dict[str, Any] | None:
     """Load a puzzle archive JSON payload from disk, or synthesize it via fetch_daily.GAME_LOADERS."""
+    global _SCHEDULE_LEDGER_CACHE
     import json as _json
+    from datetime import date, timedelta
 
-    disk_path = Path(root_dir) / "games" / "puzzles" / game_id / f"p{puzzle_num}.json"
+    root_path = Path(root_dir)
+    disk_path = root_path / "games" / "puzzles" / game_id / f"p{puzzle_num}.json"
     if disk_path.is_file():
         return _json.loads(disk_path.read_text(encoding="utf-8"))
 
@@ -122,9 +146,32 @@ def load_puzzle_archive_payload(
 
     loader = _fd.GAME_LOADERS.get(game_id)
     if loader and 1 <= puzzle_num <= 500:
-        game_data, _ = loader(puzzle_num)
+        resolved_content_id = puzzle_num
+        game_cfg = _get_game_config(game_id, root_path)
+        launch_date_str = game_cfg.get("launchDate", "")
+        if launch_date_str:
+            launch_dt = date.fromisoformat(launch_date_str)
+            cycle_days = game_cfg.get("cycleDays", _fd.TOTAL_DAYS)
+            if _SCHEDULE_LEDGER_CACHE is None:
+                _SCHEDULE_LEDGER_CACHE = _fd.load_schedule_ledger()
+            puzzle_date = launch_dt + timedelta(days=puzzle_num - 1)
+            _, content_id = _fd.resolve_puzzle_ids(
+                puzzle_date,
+                launch_date_str,
+                game_id,
+                cycle_days,
+                _SCHEDULE_LEDGER_CACHE,
+                cutover_date=_fd.LEDGER_CUTOVER_DATE,
+                default_cycle_days=_fd.TOTAL_DAYS,
+            )
+            if content_id is not None:
+                resolved_content_id = content_id
+
+        game_data, _ = loader(resolved_content_id)
         if game_data is not None:
-            return {"puzzleNum": puzzle_num, "puzzleId": puzzle_num, "data": game_data}
+            if game_id == "player_chain" and isinstance(game_data, dict):
+                game_data = _fd.compact_player_chain_game_data(game_data)
+            return {"puzzleNum": puzzle_num, "puzzleId": resolved_content_id, "data": game_data}
     return None
 
 
