@@ -515,6 +515,9 @@ details[open] > summary .fa-chev {
   margin-top: 0.75rem;
   padding-top: 0.75rem;
   border-top: 1px solid var(--fa-border-subtle);
+  list-style: none;
+  padding-left: 0;
+  margin-bottom: 0;
 }
 
 .fa-mdates a {
