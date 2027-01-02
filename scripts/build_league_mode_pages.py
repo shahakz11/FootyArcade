@@ -343,20 +343,25 @@ PROMOTED_ROUTE_MAP = {
     (entry["league_slug"], entry["game_id"]): entry for entry in PROMOTED_LEAGUE_MODE_PAIRS
 }
 
-ALL_GAME_IDS = (
-    "top_transfers",
-    "transfer_destination",
-    "top_scorers",
-    "club_connect",
-    "player_chain",
-    "played_with",
-    "passport_fc",
-    "this_and_that",
-    "anyone_but",
-    "linem_up",
-    "teammates",
-    "more_or_less",
-)
+
+def _load_all_game_ids(root_dir=_REPO_ROOT):
+    """Load all live game IDs from games.json in declaration order."""
+    games_path = os.path.join(root_dir, "games.json")
+    with open(games_path, encoding="utf-8") as f:
+        games_data = json.load(f)
+    seen = set()
+    game_ids = []
+    for item in games_data:
+        if not isinstance(item, dict):
+            continue
+        gid = item.get("id")
+        if isinstance(gid, str) and gid and gid not in seen:
+            seen.add(gid)
+            game_ids.append(gid)
+    return tuple(game_ids)
+
+
+ALL_GAME_IDS = _load_all_game_ids()
 
 LEAGUE_META = {
     "premier-league": {
@@ -7159,7 +7164,7 @@ def _render_howto_faq(entry, mode, pack_total, lives_label, faqs, howto, is_es, 
 <!-- GEO:HOWTO_FAQ_END -->"""
 
 
-def _rewrite_relative_paths(html_text, is_es, lang=None):
+def _rewrite_relative_paths(html_text, is_es, lang=None, game_ids=None):
     """Rewrite base template relative paths for nested League x Mode directories."""
     code = lang or ("es" if is_es else "en")
     if code in ("es", "pt"):
@@ -7201,13 +7206,24 @@ def _rewrite_relative_paths(html_text, is_es, lang=None):
         flags=re.IGNORECASE,
     )
 
-    # Rewrite sibling game links (e.g. href="top_transfers.html") and any remaining relative
-    # archive links (e.g. href="top_transfers_d1.html") to root-relative paths
-    for gid in ALL_GAME_IDS:
-        html_text = html_text.replace(f'href="{gid}.html"', f'href="{game_prefix}{gid}.html"')
+    # Rewrite sibling game links (e.g. href="top_transfers.html" or href='footy_grid.html')
+    # and any remaining relative archive links (e.g. href="top_transfers_d1.html") to
+    # locale-absolute paths.
+    resolved_ids = ALL_GAME_IDS if game_ids is None else game_ids
+    for item in resolved_ids:
+        gid = item.get("id") if isinstance(item, dict) else item
+        if not isinstance(gid, str) or not gid:
+            continue
+        html_text = re.sub(
+            rf'href=(["\']){re.escape(gid)}\.html\1',
+            lambda m, _gid=gid: f"href={m.group(1)}{game_prefix}{_gid}.html{m.group(1)}",
+            html_text,
+        )
         html_text = re.sub(
             rf'href=(["\']){re.escape(gid)}_d([1-7])\.html\1',
-            rf"href=\1{game_prefix}{gid}_d\2.html\1",
+            lambda m, _gid=gid: (
+                f"href={m.group(1)}{game_prefix}{_gid}_d{m.group(2)}.html{m.group(1)}"
+            ),
             html_text,
         )
 
@@ -7529,7 +7545,15 @@ def render_league_mode_page(
         howto = _build_howto(entry, mode, pack_total, lives_label, code, seo_metadata)
 
     # 1. Rewrite relative asset & sibling links, strip self-link in .fa-suggestions-leagues, replace route prefetcher, strip daily data and day-nav anchors
-    html_text = _rewrite_relative_paths(html_text, is_es=is_es, lang=code)
+    loaded_game_ids = tuple(
+        g["id"] for g in games if isinstance(g, dict) and isinstance(g.get("id"), str) and g["id"]
+    )
+    html_text = _rewrite_relative_paths(
+        html_text,
+        is_es=is_es,
+        lang=code,
+        game_ids=loaded_game_ids or None,
+    )
     html_text = _strip_self_league_suggestion_link(html_text, current_path=canonical_path)
     league_display = html_lib.escape(
         lmeta["name_pt"] if is_pt else (lmeta["name_es"] if is_es else lmeta["name_en"])

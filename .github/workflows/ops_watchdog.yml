@@ -18,6 +18,8 @@ on:
       - Live Production Canary
       - Data Freshness SLA Audit
       - Deploy Ops Cron Worker (Cloudflare)
+      - Weekly Free Football Data Delta Sync
+      - Sync & Audit Branch Protection Ruleset
     types: [completed]
     branches:
       - main

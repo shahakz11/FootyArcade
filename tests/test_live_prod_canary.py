@@ -164,6 +164,34 @@ class TestLiveProdCanary(unittest.TestCase):
         self.assertFalse(strict["ok"])
         self.assertEqual(strict["hard_failures"], 1)
 
+    def test_fails_when_gas_var_key_outage_is_cached(self):
+        report = live_prod_canary.run_canary(
+            fetcher=self._make_fetcher(
+                {
+                    "action=health": {
+                        "ok": True,
+                        "status": 200,
+                        "headers": {},
+                        "body": json.dumps(
+                            {
+                                "status": "ok",
+                                "ok": True,
+                                "cacheHealthy": True,
+                                "varKeyOutageCached": True,
+                            }
+                        ),
+                        "latency_ms": 50,
+                        "error": "",
+                    }
+                }
+            )
+        )
+        self.assertFalse(report["ok"])
+        self.assertEqual(report["hard_failures"], 1)
+        gas_check = next(c for c in report["checks"] if c["name"] == "gas_health")
+        self.assertFalse(gas_check["passed"])
+        self.assertIn("varKeyOutageCached=True", gas_check["detail"])
+
 
 if __name__ == "__main__":
     unittest.main()

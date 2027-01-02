@@ -755,11 +755,293 @@ async function runTests() {
         const warnPayload = JSON.parse(warnCalls[0]);
         assert.strictEqual(warnPayload.action, 'fail_open');
       }
+
+      // 9e. Lookup query sends per_page=5, branch=main (when ref is set), and exclude_pull_requests=true
+      {
+        const lookupUrls = [];
+        const resWithBranch = await dispatchGitHubWorkflow(
+          job,
+          env,
+          async (url, opts) => {
+            if (opts.method === 'GET') {
+              lookupUrls.push(url);
+              return new Response(JSON.stringify({ workflow_runs: [] }), { status: 200 });
+            }
+            return new Response(null, { status: 204 });
+          },
+          { nowMs }
+        );
+        assert.strictEqual(resWithBranch.ok, true);
+        assert.strictEqual(lookupUrls.length, 1);
+        const parsedWithBranch = new URL(lookupUrls[0]);
+        assert.strictEqual(parsedWithBranch.searchParams.get('per_page'), '5');
+        assert.strictEqual(parsedWithBranch.searchParams.get('branch'), 'main');
+        assert.strictEqual(parsedWithBranch.searchParams.get('exclude_pull_requests'), 'true');
+
+        const lookupUrlsNoBranch = [];
+        const jobWithoutRef = {
+          id: 'custom_no_ref_job',
+          workflow: 'auto_reply_comments.yml',
+          body: {},
+        };
+        const resNoBranch = await dispatchGitHubWorkflow(
+          jobWithoutRef,
+          env,
+          async (url, opts) => {
+            if (opts.method === 'GET') {
+              lookupUrlsNoBranch.push(url);
+              return new Response(JSON.stringify({ workflow_runs: [] }), { status: 200 });
+            }
+            return new Response(null, { status: 204 });
+          },
+          { nowMs }
+        );
+        assert.strictEqual(resNoBranch.ok, true);
+        assert.strictEqual(lookupUrlsNoBranch.length, 1);
+        const parsedNoBranch = new URL(lookupUrlsNoBranch[0]);
+        assert.strictEqual(parsedNoBranch.searchParams.get('per_page'), '5');
+        assert.strictEqual(parsedNoBranch.searchParams.get('exclude_pull_requests'), 'true');
+        assert.strictEqual(parsedNoBranch.searchParams.has('branch'), false);
+      }
+
+      // 9f. Realistic ~65 KiB 5-run GitHub Actions response parses cleanly and skips duplicate dispatch
+      {
+        const pad = 'x'.repeat(12500);
+        const makeRealisticRun = (overrides) => ({
+          id: 100000,
+          name: 'Social Media Auto-Reply Bot',
+          node_id: 'WFR_kwLOExampleNodeId',
+          head_branch: 'main',
+          head_sha: '0123456789abcdef0123456789abcdef01234567',
+          path: '.github/workflows/auto_reply_comments.yml',
+          display_title: 'Social Media Auto-Reply Bot',
+          run_number: 420,
+          event: 'workflow_dispatch',
+          status: 'completed',
+          conclusion: 'success',
+          workflow_id: 12345678,
+          created_at: new Date(nowMs - 4 * 3600 * 1000).toISOString(),
+          updated_at: new Date(nowMs - 4 * 3600 * 1000).toISOString(),
+          run_started_at: new Date(nowMs - 4 * 3600 * 1000).toISOString(),
+          actor: { login: 'shahakz11', type: 'User' },
+          head_commit: { id: '0123456789abcdef', message: pad },
+          repository: { full_name: 'shahakz11/FootyArcade', description: 'Playmaker' },
+          ...overrides,
+        });
+
+        const realisticBody = JSON.stringify({
+          total_count: 5,
+          workflow_runs: [
+            makeRealisticRun({ id: 100001 }),
+            makeRealisticRun({ id: 100002 }),
+            makeRealisticRun({ id: 100003 }),
+            makeRealisticRun({ id: 100004 }),
+            makeRealisticRun({
+              id: 100005,
+              status: 'completed',
+              conclusion: 'success',
+              run_started_at: new Date(nowMs - 90_000).toISOString(),
+            }),
+          ],
+        });
+        assert(
+          realisticBody.length >= 65000 && realisticBody.length < 262144,
+          `Expected realistic 5-run payload >= 65 KiB, got ${realisticBody.length}`
+        );
+
+        logCalls = [];
+        warnCalls = [];
+        let postCalledLarge = false;
+        const largeRes = await dispatchGitHubWorkflow(
+          job,
+          env,
+          async (url, opts) => {
+            if (opts.method === 'GET') {
+              return new Response(realisticBody, { status: 200 });
+            }
+            postCalledLarge = true;
+            return new Response(null, { status: 204 });
+          },
+          { nowMs, dedupeWindowSeconds: 1800 }
+        );
+        assert.strictEqual(postCalledLarge, false, '65 KiB payload must still dedupe without POST');
+        assert.strictEqual(largeRes.ok, true);
+        assert.strictEqual(largeRes.skipped, true);
+        assert.strictEqual(largeRes.reason, 'recent_run_within_dedupe_window');
+        assert.strictEqual(largeRes.existingRunId, 100005);
+        assert.strictEqual(warnCalls.length, 0, '65 KiB payload must not emit lookup warnings');
+      }
+
+      // 9g. Oversized response (> 262144 chars) logs response_truncated warning with bytesRead and fails open
+      {
+        warnCalls = [];
+        let postCalledTruncated = false;
+        const oversizedBody = JSON.stringify({
+          total_count: 5,
+          workflow_runs: [
+            {
+              id: 200001,
+              status: 'in_progress',
+              event: 'workflow_dispatch',
+              head_branch: 'main',
+              blob: 'z'.repeat(270000),
+            },
+          ],
+        });
+        assert(oversizedBody.length > 262144);
+
+        const truncRes = await dispatchGitHubWorkflow(
+          job,
+          env,
+          async (url, opts) => {
+            if (opts.method === 'GET') {
+              return new Response(oversizedBody, { status: 200 });
+            }
+            postCalledTruncated = true;
+            return new Response(null, { status: 204 });
+          },
+          { nowMs }
+        );
+        assert.strictEqual(postCalledTruncated, true, 'Truncated response must fail open');
+        assert.strictEqual(truncRes.ok, true);
+        assert.strictEqual(truncRes.status, 204);
+        assert.strictEqual(warnCalls.length, 1);
+        const truncWarn = JSON.parse(warnCalls[0]);
+        assert.strictEqual(truncWarn.event, 'ops_cron_dedupe_lookup_warning');
+        assert.strictEqual(truncWarn.error, 'response_truncated');
+        assert.strictEqual(truncWarn.action, 'fail_open');
+        assert.strictEqual(truncWarn.maxChars, 262144);
+        assert(
+          Number.isFinite(truncWarn.bytesRead) && truncWarn.bytesRead >= 262144,
+          `Expected bytesRead >= 262144, got ${truncWarn.bytesRead}`
+        );
+      }
+
+      // 9h. midnight_firebase_deploy requires same UTC day for completed runs, while keeping active runs blocking
+      {
+        const midnightJob = CRON_DISPATCH_JOBS.find((j) => j.id === 'midnight_firebase_deploy');
+        assert.strictEqual(midnightJob.requireSameUtcDay, true);
+
+        const rolloverNowMs = Date.UTC(2027, 0, 1, 0, 0, 5);
+        const priorDayPushMs = Date.UTC(2026, 11, 31, 23, 35, 0);
+        let postCalledRollover = false;
+        const rolloverRes = await dispatchGitHubWorkflow(
+          midnightJob,
+          env,
+          async (url, opts) => {
+            if (opts.method === 'GET') {
+              return new Response(
+                JSON.stringify({
+                  workflow_runs: [
+                    {
+                      id: 300001,
+                      status: 'completed',
+                      conclusion: 'success',
+                      event: 'push',
+                      head_branch: 'main',
+                      run_started_at: new Date(priorDayPushMs).toISOString(),
+                    },
+                  ],
+                }),
+                { status: 200 }
+              );
+            }
+            postCalledRollover = true;
+            return new Response(null, { status: 204 });
+          },
+          { nowMs: rolloverNowMs, dedupeWindowSeconds: 1800 }
+        );
+        assert.strictEqual(
+          postCalledRollover,
+          true,
+          '23:35 UTC push on prior UTC day must NOT suppress 00:00:05 UTC midnight_firebase_deploy'
+        );
+        assert.strictEqual(rolloverRes.ok, true);
+        assert.strictEqual(rolloverRes.status, 204);
+
+        // Same UTC day completed run at 00:00:02 UTC suppresses duplicate at 00:00:15 UTC
+        const sameDayDupNowMs = Date.UTC(2027, 0, 1, 0, 0, 15);
+        const sameDayRunMs = Date.UTC(2027, 0, 1, 0, 0, 2);
+        let postCalledSameDayDup = false;
+        const sameDayDupRes = await dispatchGitHubWorkflow(
+          midnightJob,
+          env,
+          async (url, opts) => {
+            if (opts.method === 'GET') {
+              return new Response(
+                JSON.stringify({
+                  workflow_runs: [
+                    {
+                      id: 300002,
+                      status: 'completed',
+                      conclusion: 'success',
+                      event: 'workflow_dispatch',
+                      head_branch: 'main',
+                      run_started_at: new Date(sameDayRunMs).toISOString(),
+                    },
+                  ],
+                }),
+                { status: 200 }
+              );
+            }
+            postCalledSameDayDup = true;
+            return new Response(null, { status: 204 });
+          },
+          { nowMs: sameDayDupNowMs, dedupeWindowSeconds: 1800 }
+        );
+        assert.strictEqual(
+          postCalledSameDayDup,
+          false,
+          '00:00:02 UTC run on same UTC day must suppress 00:00:15 UTC duplicate'
+        );
+        assert.strictEqual(sameDayDupRes.ok, true);
+        assert.strictEqual(sameDayDupRes.skipped, true);
+        assert.strictEqual(sameDayDupRes.reason, 'recent_run_within_dedupe_window');
+        assert.strictEqual(sameDayDupRes.existingRunId, 300002);
+
+        // Active in_progress run on main started just before midnight still blocks duplicate dispatch
+        let postCalledActiveAcrossMidnight = false;
+        const activeAcrossMidnightRes = await dispatchGitHubWorkflow(
+          midnightJob,
+          env,
+          async (url, opts) => {
+            if (opts.method === 'GET') {
+              return new Response(
+                JSON.stringify({
+                  workflow_runs: [
+                    {
+                      id: 300003,
+                      status: 'in_progress',
+                      event: 'push',
+                      head_branch: 'main',
+                      run_started_at: new Date(Date.UTC(2026, 11, 31, 23, 59, 30)).toISOString(),
+                    },
+                  ],
+                }),
+                { status: 200 }
+              );
+            }
+            postCalledActiveAcrossMidnight = true;
+            return new Response(null, { status: 204 });
+          },
+          { nowMs: rolloverNowMs, dedupeWindowSeconds: 1800 }
+        );
+        assert.strictEqual(
+          postCalledActiveAcrossMidnight,
+          false,
+          'Active in_progress run on main must still suppress duplicate dispatch'
+        );
+        assert.strictEqual(activeAcrossMidnightRes.ok, true);
+        assert.strictEqual(activeAcrossMidnightRes.skipped, true);
+        assert.strictEqual(activeAcrossMidnightRes.reason, 'in_flight_in_progress');
+      }
     } finally {
       console.log = origLog;
       console.warn = origWarn;
     }
-    console.log('  ✓ Pre-dispatch deduplication (in-flight, recent, fail-open) verified');
+    console.log(
+      '  ✓ Pre-dispatch deduplication (in-flight, recent, 65 KiB, truncation, UTC rollover, fail-open) verified'
+    );
   }
 
   // 10. Bounded retries on 429/5xx/timeout/network and immediate failure on permanent 4xx
