@@ -2780,7 +2780,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
             "Sem arquivo" if is_pt else ("Sin archivo" if is_es else "Archive unavailable")
         )
         d1_action_html = (
-            f'<a href="{d1_href}" class="fa-actr">'
+            f'<a href="{d1_href}" class="fa-actr" aria-label="{esc(play_yest_lbl)}, {esc(mname)}">'
             f'<i class="material-symbols-outlined" aria-hidden="true">history</i>'
             f"{esc(play_yest_lbl)}</a>"
             if d1_href
@@ -2909,12 +2909,15 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
                 else f"{len(dates_in_mo)} {'day' if len(dates_in_mo) == 1 else 'days'}"
             )
         )
-        day_links = "".join(f'<a href="{esc(ds)}/">{esc(ds[8:])}</a>' for ds in dates_in_mo)
+        day_links = "".join(
+            f'<li><a href="{esc(ds)}/" aria-label="{esc(ds[8:])} {esc(mo_name)} {esc(yr_str)}">{esc(ds[8:])}</a></li>'
+            for ds in dates_in_mo
+        )
         monthly_groups_html.append(
             f'<details class="fa-mgrp" data-archive-month="{esc(ym)}">'
             f'<summary class="fa-qsum">{esc(mo_name)} {esc(yr_str)} ({esc(days_lbl)})'
             f'<i class="material-symbols-outlined fa-chev" aria-hidden="true">expand_more</i></summary>'
-            f'<div class="fa-mdates">{day_links}</div></details>'
+            f'<ul role="list" class="fa-mdates">{day_links}</ul></details>'
         )
     monthly_archive_html = ""
     if monthly_groups_html:
@@ -3295,7 +3298,7 @@ def render_dated_answers_archive_page(
             else (f"Jugar {mname} de Hoy" if is_es else f"Play Today's {mname}")
         )
         arch_action_html = (
-            f'<a href="{arch_href}" class="fa-actr">'
+            f'<a href="{arch_href}" class="fa-actr" aria-label="{esc(play_arch_lbl)}, {esc(mname)}">'
             f'<span class="material-symbols-outlined text-[15px]" aria-hidden="true">history</span>'
             f"<span>{esc(play_arch_lbl)}</span></a>"
             if arch_href
