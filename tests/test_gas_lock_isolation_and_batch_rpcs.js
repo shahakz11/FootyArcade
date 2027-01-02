@@ -873,6 +873,7 @@ function runTests() {
           'Path',
           'Landings',
           'Last Updated',
+          'First Seen',
         ],
       ],
       {
@@ -1002,6 +1003,7 @@ function runTests() {
       'Path',
       'Landings',
       'Last Updated',
+      'First Seen',
     ];
     let v4GetCount = 0;
     let v4AppendCount = 0;
@@ -1016,6 +1018,7 @@ function runTests() {
         'en',
         '/',
         1,
+        '2026-12-20T00:00:00.000Z',
         '2026-12-20T00:00:00.000Z',
       ]);
     }

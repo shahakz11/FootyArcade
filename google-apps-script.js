@@ -80,7 +80,7 @@ const SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS = 'sheet_headers_v1_var_reviews';
 const SHEET_SPREADSHEET_ID_CACHE_KEY = 'sheet_spreadsheet_id_v1';
 const SHEET_SPREADSHEET_ID_PROP_KEY = 'SHEET_SPREADSHEET_ID';
 const SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES = 'sheet_headers_v2_puzzle_overrides';
-const SHEET_HEADERS_CACHE_KEY_OUTREACH_REFERRALS = 'sheet_headers_v1_outreach_referrals';
+const SHEET_HEADERS_CACHE_KEY_OUTREACH_REFERRALS = 'sheet_headers_v2_outreach_referrals';
 const SHEET_HEADERS_CACHE_KEY_PUZZLE_AUDITS = 'sheet_headers_v1_puzzle_audits';
 const SHEET_HEADERS_CACHE_KEY_PUZZLE_REVIEW = 'sheet_headers_v1_puzzle_review';
 const SHEET_HEADERS_CACHE_KEY_OPEN_CHALLENGES = 'sheet_headers_v1_open_challenges';
@@ -11591,6 +11591,7 @@ const OUTREACH_REFERRALS_SHEET_HEADER_CONFIG_ = {
     { name: 'Path', exact: ['path'] },
     { name: 'Landings', exact: ['landings'] },
     { name: 'Last Updated', exact: ['last updated', 'last_updated'] },
+    { name: 'First Seen', exact: ['first seen', 'first_seen'] },
   ],
 };
 
@@ -13204,23 +13205,25 @@ function normalizeOutreachReferralDateCell_(val, sheetTz) {
 /**
  * Losslessly compacts duplicate daily rows in Outreach_Referrals while the caller holds
  * acquireSheetWriteLock_. Groups by (utcDate, utmSource, utmMedium, utmCampaign, utmContent,
- * locale, path), sums numeric landings, retains the earliest First Seen timestamp (min)
- * alongside the maximum Last Updated ISO timestamp, and formats UTC Date as plain text (@).
- * Skips rewriting when no row reduction occurs.
+ * locale, path), reconciles drifted UTC Date values against valid ISO First Seen prefixes,
+ * sums numeric landings, retains the earliest First Seen timestamp (min) alongside the
+ * maximum Last Updated ISO timestamp, migrates missing First Seen headers, and formats
+ * UTC Date as plain text (@). Skips rewriting when no rows are removed, repaired, or migrated.
  */
 function compactOutreachReferralsSheet_(doc, sheetTz, options) {
   const referralsSheet = doc ? doc.getSheetByName(OUTREACH_REFERRALS_SHEET_NAME) : null;
   if (!referralsSheet) {
-    return { compacted: false, rowsBefore: 0, rowsAfter: 0, rowsRemoved: 0 };
+    return { compacted: false, rowsBefore: 0, rowsAfter: 0, rowsRemoved: 0, datesRepaired: 0 };
   }
   const initialLastRow = referralsSheet.getLastRow();
-  if (initialLastRow <= 2) {
-    const existingRows = Math.max(0, initialLastRow - 1);
+  if (initialLastRow <= 1) {
+    ensureOutreachReferralsHeaders_(referralsSheet, { lockHeld: true });
     return {
       compacted: false,
-      rowsBefore: existingRows,
-      rowsAfter: existingRows,
+      rowsBefore: 0,
+      rowsAfter: 0,
       rowsRemoved: 0,
+      datesRepaired: 0,
     };
   }
 
@@ -13288,7 +13291,8 @@ function compactOutreachReferralsSheet_(doc, sheetTz, options) {
 
       const groupedByKey = {};
       const orderedEntries = [];
-      const rowsBefore = refData.length - 1;
+      const rowsBefore = Math.max(0, refData.length - 1);
+      let datesRepaired = 0;
 
       for (let i = 1; i < refData.length; i++) {
         const row = refData[i] || [];
@@ -13298,7 +13302,11 @@ function compactOutreachReferralsSheet_(doc, sheetTz, options) {
           continue;
         }
 
-        const utcDate = normalizeOutreachReferralDateCell_(row[dateIdx], tz);
+        const rawDateCell = row[dateIdx];
+        const rawDateIsNonString =
+          (rawDateCell instanceof Date && !isNaN(rawDateCell.getTime())) ||
+          (typeof rawDateCell === 'number' && Number.isFinite(rawDateCell) && rawDateCell > 0);
+        let utcDate = normalizeOutreachReferralDateCell_(rawDateCell, tz);
         const utmMedium = String(row[mediumIdx] || '')
           .trim()
           .toLowerCase();
@@ -13319,6 +13327,19 @@ function compactOutreachReferralsSheet_(doc, sheetTz, options) {
               ? rawFirstSeen
               : lastUpdated
             : rawFirstSeen || lastUpdated;
+
+        const firstSeenDatePrefix =
+          firstSeen && firstSeen.length >= 10 && ISO_UTC_DATE_RE.test(firstSeen.slice(0, 10))
+            ? firstSeen.slice(0, 10)
+            : '';
+        let dateChanged = false;
+        if (firstSeenDatePrefix && utcDate !== firstSeenDatePrefix) {
+          utcDate = firstSeenDatePrefix;
+          dateChanged = true;
+        }
+        if (dateChanged || rawDateIsNonString) {
+          datesRepaired += 1;
+        }
 
         const key = [
           utcDate,
@@ -13360,12 +13381,13 @@ function compactOutreachReferralsSheet_(doc, sheetTz, options) {
 
       const rowsAfter = orderedEntries.length;
       const rowsRemoved = rowsBefore - rowsAfter;
-      if (rowsRemoved <= 0) {
+      if (rowsRemoved <= 0 && datesRepaired <= 0 && !needsFirstSeenHeader) {
         return {
           compacted: false,
           rowsBefore: rowsBefore,
           rowsAfter: rowsBefore,
           rowsRemoved: 0,
+          datesRepaired: 0,
         };
       }
 
@@ -13395,14 +13417,19 @@ function compactOutreachReferralsSheet_(doc, sheetTz, options) {
         } else {
           referralsSheet.getRange(2, 1, compactedRows.length, numCols).setValues(compactedRows);
         }
+      } else if (needsFirstSeenHeader) {
+        ensureOutreachReferralsHeaders_(referralsSheet, { lockHeld: true });
       }
-      referralsSheet.deleteRows(2 + compactedRows.length, rowsRemoved);
+      if (rowsRemoved > 0) {
+        referralsSheet.deleteRows(2 + compactedRows.length, rowsRemoved);
+      }
 
       return {
         compacted: true,
         rowsBefore: rowsBefore,
         rowsAfter: rowsAfter,
         rowsRemoved: rowsRemoved,
+        datesRepaired: datesRepaired,
       };
     },
     {
@@ -13638,7 +13665,13 @@ function runOutreachAttributionRollup() {
       },
     };
   }
-  let compactionResult = { compacted: false, rowsBefore: 0, rowsAfter: 0, rowsRemoved: 0 };
+  let compactionResult = {
+    compacted: false,
+    rowsBefore: 0,
+    rowsAfter: 0,
+    rowsRemoved: 0,
+    datesRepaired: 0,
+  };
   let watermarkConflict = false;
   try {
     const currentWatermark = readEventsWatermark_(OUTREACH_ROLLUP_EVENTS_WATERMARK_PROP_KEY);

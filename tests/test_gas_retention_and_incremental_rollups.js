@@ -1936,7 +1936,7 @@ console.log('▶ Running GAS Retention Compaction, Time Guards & Incremental Rol
     {
       name: 'Outreach_Referrals',
       headerConfig: {
-        cacheKey: 'sheet_headers_v1_outreach_referrals',
+        cacheKey: 'sheet_headers_v2_outreach_referrals',
         minCachedLength: 3,
       },
       headers: [
@@ -1949,6 +1949,7 @@ console.log('▶ Running GAS Retention Compaction, Time Guards & Incremental Rol
         'Path',
         'Landings',
         'Last Updated',
+        'First Seen',
       ],
       sampleRow: () => [
         '2026-12-20',
@@ -1959,6 +1960,7 @@ console.log('▶ Running GAS Retention Compaction, Time Guards & Incremental Rol
         'en',
         '/',
         1,
+        '2026-12-20T10:00:00.000Z',
         '2026-12-20T10:00:00.000Z',
       ],
     },
@@ -2640,7 +2642,7 @@ console.log('▶ Running GAS Retention Compaction, Time Guards & Incremental Rol
     enableSheetsV4: true,
   });
 
-  env.cacheStore.sheet_headers_v1_outreach_referrals = JSON.stringify(refHeaders);
+  env.cacheStore.sheet_headers_v2_outreach_referrals = JSON.stringify(refHeaders);
   let v4AppendCalls = 0;
   env.sandbox.Sheets.Spreadsheets.Values.append = () => {
     v4AppendCalls += 1;
@@ -2713,7 +2715,7 @@ console.log('▶ Running GAS Retention Compaction, Time Guards & Incremental Rol
     concurrentBypassDuringCompact = env.sandbox.tryAppendRowsViaSheetsV4_(
       'Outreach_Referrals',
       {
-        cacheKey: 'sheet_headers_v1_outreach_referrals',
+        cacheKey: 'sheet_headers_v2_outreach_referrals',
         minCachedLength: 3,
       },
       () => [

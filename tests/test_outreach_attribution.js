@@ -1887,6 +1887,7 @@ function loadOutreachGas(initialSheets = {}, scriptProps = {}, { lockAvailable =
     'Path',
     'Landings',
     'Last Updated',
+    'First Seen',
   ];
   const v4GetCalls = [];
   const v4AppendCalls = [];
@@ -1955,7 +1956,7 @@ function loadOutreachGas(initialSheets = {}, scriptProps = {}, { lockAvailable =
   assert.strictEqual(lockEvents.length, 0, 'Sheets v4 cold path must acquire 0 locks');
   assert.strictEqual(getSpreadsheetOpenCalls(), 0, 'Sheets v4 cold path must not open workbook');
   assert.ok(
-    cacheStore.has('sheet_headers_v1_outreach_referrals'),
+    cacheStore.has('sheet_headers_v2_outreach_referrals'),
     'Cold Sheets v4 path must warm SHEET_HEADERS_CACHE_KEY_OUTREACH_REFERRALS'
   );
 
@@ -1992,7 +1993,7 @@ function loadOutreachGas(initialSheets = {}, scriptProps = {}, { lockAvailable =
   );
 
   // Fallback with cold cache reads row 1 once, then second fallback call uses cached headers (0 getValues)
-  cacheStore.delete('sheet_headers_v1_outreach_referrals');
+  cacheStore.delete('sheet_headers_v2_outreach_referrals');
   const getValuesBeforeColdFallback = sheets.Outreach_Referrals._getValuesCalls.length;
   const fallbackRes2 = sendPing({ utm_content: 'cold_fallback_1' });
   assert.strictEqual(fallbackRes2.status, 'success');
@@ -5889,6 +5890,446 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
 
   console.log(
     '  ✓ 300s post-send window, BOUNCED lead filtering, First Seen compaction, UTC date drift fix, returning page_view join, and v3/v4->v5 rescan verified'
+  );
+}
+
+// ── 30. Outreach_Referrals 9->10 First Seen Migration & Historical UTC Date Drift Reconciliation ──
+{
+  const refHeaders9 = [
+    'UTC Date',
+    'UTM Source',
+    'UTM Medium',
+    'UTM Campaign',
+    'UTM Content',
+    'Locale',
+    'Path',
+    'Landings',
+    'Last Updated',
+  ];
+  const refHeaders10 = [...refHeaders9, 'First Seen'];
+
+  // 30a. handleOutreachReferral migrates a legacy 9-column sheet under Sheets v4 and ignores stale v1 cache
+  {
+    const v4GetCalls = [];
+    const v4AppendCalls = [];
+    const { ctx, sheets, cacheStore } = loadAnalyticsGas(
+      { Outreach_Referrals: [refHeaders9.slice()] },
+      { SHEET_SPREADSHEET_ID: 'sheet-v4-migrate-9-to-10' },
+      {
+        useCacheStore: true,
+        sheetsApi: {
+          Spreadsheets: {
+            Values: {
+              get: (spreadsheetId, range) => {
+                v4GetCalls.push({ spreadsheetId, range });
+                return { values: [sheets.Outreach_Referrals._rows[0].slice()] };
+              },
+              append: (body, spreadsheetId, range, opts) => {
+                v4AppendCalls.push({ body, spreadsheetId, range, opts });
+                for (const row of body.values) {
+                  sheets.Outreach_Referrals._rows.push([...row]);
+                }
+                return { updates: { updatedRows: body.values.length } };
+              },
+            },
+          },
+        },
+      }
+    );
+
+    // Seed stale v1 9-column cache entry to prove v2 key bypasses it immediately
+    cacheStore.set('sheet_headers_v1_outreach_referrals', JSON.stringify(refHeaders9));
+
+    const sendPing = (utmContent) =>
+      JSON.parse(
+        ctx
+          .doPost({
+            postData: {
+              contents: JSON.stringify({
+                type: 'outreach_referral',
+                utm_source: 'panenka',
+                utm_medium: 'outreach_email',
+                utm_campaign: 'partner_outreach_es',
+                utm_content: utmContent,
+                locale: 'es',
+                path: '/es/',
+                host: 'playmaker.best',
+              }),
+            },
+          })
+          .getContent()
+      );
+
+    // First ping: v4 Values.get sees 9 columns -> rejects -> falls back to SpreadsheetApp -> appends First Seen -> caches v2
+    const firstRes = sendPing('migrate_first');
+    assert.strictEqual(firstRes.status, 'success');
+    assert.strictEqual(v4GetCalls.length, 1);
+    assert.strictEqual(v4AppendCalls.length, 0, 'Legacy 9-col header must fall back to migrate');
+    assert.strictEqual(sheets.Outreach_Referrals._rows[0].length, 10);
+    assert.strictEqual(sheets.Outreach_Referrals._rows[0][9], 'First Seen');
+    assert.strictEqual(sheets.Outreach_Referrals._rows[1].length, 10);
+    assert.strictEqual(
+      sheets.Outreach_Referrals._rows[1][9],
+      sheets.Outreach_Referrals._rows[1][8],
+      'Migrated first write must persist First Seen equal to Last Updated'
+    );
+    assert.ok(
+      cacheStore.has('sheet_headers_v2_outreach_referrals'),
+      'Migration must warm sheet_headers_v2_outreach_referrals'
+    );
+    assert.strictEqual(
+      JSON.parse(cacheStore.get('sheet_headers_v2_outreach_referrals')).length,
+      10
+    );
+
+    // Second ping: warm v2 10-column cache -> lock-free Sheets v4 append with First Seen
+    const secondRes = sendPing('migrate_second');
+    assert.strictEqual(secondRes.status, 'success');
+    assert.strictEqual(v4GetCalls.length, 1, 'Warm v2 cache must avoid extra Values.get');
+    assert.strictEqual(v4AppendCalls.length, 1, 'Second ping must use lock-free Sheets v4 append');
+    assert.strictEqual(v4AppendCalls[0].body.values[0].length, 10);
+    assert.strictEqual(
+      v4AppendCalls[0].body.values[0][9],
+      v4AppendCalls[0].body.values[0][8],
+      'Lock-free v4 append must include First Seen'
+    );
+  }
+
+  // 30b. compactOutreachReferralsSheet_ migrates 9-column sheets with 0, 1, and 2 unique rows without calling deleteRows
+  {
+    // 0 data rows (header only)
+    const {
+      ctx: ctx0,
+      sheets: sheets0,
+      cacheStore: cache0,
+    } = loadAnalyticsGas(
+      { Outreach_Referrals: [refHeaders9.slice()] },
+      {},
+      { useCacheStore: true }
+    );
+    let deleteCalls0 = 0;
+    sheets0.Outreach_Referrals.deleteRows = () => {
+      deleteCalls0 += 1;
+    };
+    const res0 = ctx0.compactOutreachReferralsSheet_(
+      ctx0.SpreadsheetApp.getActiveSpreadsheet(),
+      'UTC'
+    );
+    assert.strictEqual(res0.compacted, false);
+    assert.strictEqual(res0.rowsBefore, 0);
+    assert.strictEqual(res0.rowsAfter, 0);
+    assert.strictEqual(res0.rowsRemoved, 0);
+    assert.strictEqual(res0.datesRepaired, 0);
+    assert.strictEqual(deleteCalls0, 0);
+    assert.strictEqual(sheets0.Outreach_Referrals._rows[0][9], 'First Seen');
+    assert.ok(cache0.has('sheet_headers_v2_outreach_referrals'));
+
+    // 1 unique data row on 9-column sheet
+    const {
+      ctx: ctx1,
+      sheets: sheets1,
+      cacheStore: cache1,
+    } = loadAnalyticsGas(
+      {
+        Outreach_Referrals: [
+          refHeaders9.slice(),
+          [
+            '2026-12-27',
+            'tifo_football',
+            'outreach_email',
+            'partner_outreach_en',
+            'game_link',
+            'en',
+            '/',
+            1,
+            '2026-12-27T11:43:33.000Z',
+          ],
+        ],
+      },
+      {},
+      { useCacheStore: true }
+    );
+    let deleteCalls1 = 0;
+    sheets1.Outreach_Referrals.deleteRows = () => {
+      deleteCalls1 += 1;
+    };
+    const res1 = ctx1.compactOutreachReferralsSheet_(
+      ctx1.SpreadsheetApp.getActiveSpreadsheet(),
+      'UTC'
+    );
+    assert.strictEqual(res1.compacted, true);
+    assert.strictEqual(res1.rowsBefore, 1);
+    assert.strictEqual(res1.rowsAfter, 1);
+    assert.strictEqual(res1.rowsRemoved, 0);
+    assert.strictEqual(res1.datesRepaired, 0);
+    assert.strictEqual(deleteCalls1, 0, 'Zero-deletion 1-row migration must not call deleteRows');
+    assert.strictEqual(sheets1.Outreach_Referrals._rows[0][9], 'First Seen');
+    assert.strictEqual(sheets1.Outreach_Referrals._rows[1][9], '2026-12-27T11:43:33.000Z');
+    assert.ok(cache1.has('sheet_headers_v2_outreach_referrals'));
+
+    // 2 unique data rows on 9-column sheet
+    const {
+      ctx: ctx2,
+      sheets: sheets2,
+      cacheStore: cache2,
+    } = loadAnalyticsGas(
+      {
+        Outreach_Referrals: [
+          refHeaders9.slice(),
+          [
+            '2026-12-27',
+            'tifo_football',
+            'outreach_email',
+            'partner_outreach_en',
+            'game_link',
+            'en',
+            '/',
+            1,
+            '2026-12-27T11:43:33.000Z',
+          ],
+          [
+            '2026-12-28',
+            'panenka',
+            'outreach_email',
+            'partner_outreach_es',
+            'hero_cta',
+            'es',
+            '/es/',
+            2,
+            '2026-12-28T09:15:00.000Z',
+          ],
+        ],
+      },
+      {},
+      { useCacheStore: true }
+    );
+    let deleteCalls2 = 0;
+    sheets2.Outreach_Referrals.deleteRows = () => {
+      deleteCalls2 += 1;
+    };
+    const res2 = ctx2.compactOutreachReferralsSheet_(
+      ctx2.SpreadsheetApp.getActiveSpreadsheet(),
+      'UTC'
+    );
+    assert.strictEqual(res2.compacted, true);
+    assert.strictEqual(res2.rowsBefore, 2);
+    assert.strictEqual(res2.rowsAfter, 2);
+    assert.strictEqual(res2.rowsRemoved, 0);
+    assert.strictEqual(deleteCalls2, 0, 'Zero-deletion 2-row migration must not call deleteRows');
+    assert.strictEqual(sheets2.Outreach_Referrals._rows[0][9], 'First Seen');
+    assert.strictEqual(sheets2.Outreach_Referrals._rows[1][9], '2026-12-27T11:43:33.000Z');
+    assert.strictEqual(sheets2.Outreach_Referrals._rows[2][9], '2026-12-28T09:15:00.000Z');
+    assert.ok(cache2.has('sheet_headers_v2_outreach_referrals'));
+  }
+
+  // 30c. Unique drifted UTC Date rows, single-row repair, non-string Date/serial cells, plain-text '@' formatting without deleteRows, and idempotent second run
+  {
+    const numberFormats = [];
+    let deleteCalls = 0;
+    let setValuesCalls = 0;
+    const serialDate = Date.UTC(2026, 11, 29, 0, 0, 0) / 86400000 + 25569; // 2026-12-29 serial
+    const { ctx, sheets } = loadAnalyticsGas({
+      Outreach_Referrals: [
+        refHeaders10.slice(),
+        // Drifted 3 days behind First Seen
+        [
+          '2026-12-24',
+          'tifo_football',
+          'outreach_email',
+          'partner_outreach_en',
+          'game_link',
+          'en',
+          '/',
+          1,
+          '2026-12-27T11:43:33.000Z',
+          '2026-12-27T11:43:33.000Z',
+        ],
+        // Non-string Date cell matching First Seen date -> must still count as repaired & rewrite as plain text
+        [
+          new Date('2026-12-28T00:00:00.000Z'),
+          'xataka',
+          'outreach_email',
+          'partner_outreach_es',
+          'hero_cta',
+          'es',
+          '/es/',
+          2,
+          '2026-12-28T11:44:00.000Z',
+          '2026-12-28T11:44:00.000Z',
+        ],
+        // Serial number date cell -> must count as repaired & reconcile to First Seen date
+        [
+          serialDate,
+          'youtube',
+          'organic_video',
+          'shorts_dec',
+          'bio_link',
+          'en',
+          '/',
+          3,
+          '2026-12-30T18:30:37.000Z',
+          '2026-12-30T18:30:37.000Z',
+        ],
+        // Fallback row with no valid ISO firstSeen/lastUpdated -> preserves normalized UTC Date
+        [
+          '2026-12-26',
+          'legacy_partner',
+          'outreach_email',
+          'partner_outreach_en',
+          'link',
+          'en',
+          '/',
+          1,
+          '',
+          '',
+        ],
+      ],
+    });
+    const refSheet = sheets.Outreach_Referrals;
+    const origGetRange = refSheet.getRange.bind(refSheet);
+    refSheet.getRange = (r, c, nr, nc) => {
+      const rng = origGetRange(r, c, nr, nc);
+      const origSetValues = rng.setValues.bind(rng);
+      rng.setValues = (vals) => {
+        setValuesCalls += 1;
+        return origSetValues(vals);
+      };
+      rng.setNumberFormat = (fmt) => {
+        numberFormats.push({ r, c, nr, nc, fmt });
+        return rng;
+      };
+      return rng;
+    };
+    refSheet.deleteRows = () => {
+      deleteCalls += 1;
+    };
+
+    const firstRun = ctx.compactOutreachReferralsSheet_(
+      ctx.SpreadsheetApp.getActiveSpreadsheet(),
+      'UTC'
+    );
+    assert.strictEqual(firstRun.compacted, true);
+    assert.strictEqual(firstRun.rowsBefore, 4);
+    assert.strictEqual(firstRun.rowsAfter, 4);
+    assert.strictEqual(firstRun.rowsRemoved, 0);
+    assert.strictEqual(firstRun.datesRepaired, 3);
+    assert.strictEqual(deleteCalls, 0, 'Unique date repair must never call deleteRows');
+    assert.strictEqual(setValuesCalls, 1);
+    assert.ok(
+      numberFormats.some((f) => f.r === 2 && f.c === 1 && f.nr === 4 && f.fmt === '@'),
+      'Unique date repair must apply plain-text (@) formatting to UTC Date column'
+    );
+    assert.strictEqual(refSheet._rows[1][0], '2026-12-27');
+    assert.strictEqual(refSheet._rows[2][0], '2026-12-28');
+    assert.strictEqual(refSheet._rows[3][0], '2026-12-30');
+    assert.strictEqual(refSheet._rows[4][0], '2026-12-26');
+
+    // Idempotent second run: zero writes, compacted: false, datesRepaired: 0
+    setValuesCalls = 0;
+    numberFormats.length = 0;
+    const secondRun = ctx.compactOutreachReferralsSheet_(
+      ctx.SpreadsheetApp.getActiveSpreadsheet(),
+      'UTC'
+    );
+    assert.strictEqual(secondRun.compacted, false);
+    assert.strictEqual(secondRun.rowsBefore, 4);
+    assert.strictEqual(secondRun.rowsAfter, 4);
+    assert.strictEqual(secondRun.rowsRemoved, 0);
+    assert.strictEqual(secondRun.datesRepaired, 0);
+    assert.strictEqual(setValuesCalls, 0, 'Idempotent second run must perform 0 setValues writes');
+    assert.strictEqual(deleteCalls, 0);
+
+    // Single-row drifted-date repair (initialLastRow === 2)
+    const { ctx: singleCtx, sheets: singleSheets } = loadAnalyticsGas({
+      Outreach_Referrals: [
+        refHeaders10.slice(),
+        [
+          '2026-12-25',
+          'puzzmo',
+          'outreach_email',
+          'partner_outreach_en',
+          'hero_cta',
+          'en',
+          '/',
+          1,
+          '2026-12-27T11:44:00.000Z',
+          '2026-12-27T11:44:00.000Z',
+        ],
+      ],
+    });
+    let singleDeleteCalls = 0;
+    singleSheets.Outreach_Referrals.deleteRows = () => {
+      singleDeleteCalls += 1;
+    };
+    const singleRes = singleCtx.compactOutreachReferralsSheet_(
+      singleCtx.SpreadsheetApp.getActiveSpreadsheet(),
+      'UTC'
+    );
+    assert.strictEqual(singleRes.compacted, true);
+    assert.strictEqual(singleRes.rowsBefore, 1);
+    assert.strictEqual(singleRes.rowsAfter, 1);
+    assert.strictEqual(singleRes.rowsRemoved, 0);
+    assert.strictEqual(singleRes.datesRepaired, 1);
+    assert.strictEqual(singleDeleteCalls, 0);
+    assert.strictEqual(singleSheets.Outreach_Referrals._rows[1][0], '2026-12-27');
+  }
+
+  // 30d. Drifted rows merge when reconciled dates match, calling deleteRows once
+  {
+    let deleteCalls = 0;
+    const { ctx, sheets } = loadAnalyticsGas({
+      Outreach_Referrals: [
+        refHeaders10.slice(),
+        [
+          '2026-12-24',
+          'tifo_football',
+          'outreach_email',
+          'partner_outreach_en',
+          'game_link',
+          'en',
+          '/',
+          2,
+          '2026-12-27T11:43:33.000Z',
+          '2026-12-27T11:43:33.000Z',
+        ],
+        [
+          '2026-12-27',
+          'tifo_football',
+          'outreach_email',
+          'partner_outreach_en',
+          'game_link',
+          'en',
+          '/',
+          3,
+          '2026-12-27T15:00:00.000Z',
+          '2026-12-27T14:00:00.000Z',
+        ],
+      ],
+    });
+    const origDeleteRows = sheets.Outreach_Referrals.deleteRows.bind(sheets.Outreach_Referrals);
+    sheets.Outreach_Referrals.deleteRows = (pos, count) => {
+      deleteCalls += 1;
+      return origDeleteRows(pos, count);
+    };
+    const mergeRes = ctx.compactOutreachReferralsSheet_(
+      ctx.SpreadsheetApp.getActiveSpreadsheet(),
+      'UTC'
+    );
+    assert.strictEqual(mergeRes.compacted, true);
+    assert.strictEqual(mergeRes.rowsBefore, 2);
+    assert.strictEqual(mergeRes.rowsAfter, 1);
+    assert.strictEqual(mergeRes.rowsRemoved, 1);
+    assert.strictEqual(mergeRes.datesRepaired, 1);
+    assert.strictEqual(deleteCalls, 1);
+    assert.strictEqual(sheets.Outreach_Referrals._rows.length, 2);
+    assert.strictEqual(sheets.Outreach_Referrals._rows[1][0], '2026-12-27');
+    assert.strictEqual(sheets.Outreach_Referrals._rows[1][7], 5);
+    assert.strictEqual(sheets.Outreach_Referrals._rows[1][8], '2026-12-27T15:00:00.000Z');
+    assert.strictEqual(sheets.Outreach_Referrals._rows[1][9], '2026-12-27T11:43:33.000Z');
+  }
+
+  console.log(
+    '  ✓ Outreach_Referrals 9->10 First Seen migration, unique/single-row UTC Date drift repair, merged reconciliation, and idempotency verified'
   );
 }
 
