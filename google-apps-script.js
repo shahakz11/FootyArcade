@@ -301,6 +301,8 @@ const OPEN_CHALLENGE_GAME_RULES = {
   footy_grid: { maxScore: 9, maxLives: 9 },
   career_flight: { maxScore: 5, maxLives: 5 },
 };
+const DAILY_LEADERBOARD_MAX_GAMES = Object.keys(OPEN_CHALLENGE_GAME_RULES).length;
+const DAILY_LEADERBOARD_MAX_POINTS = DAILY_LEADERBOARD_MAX_GAMES * 100;
 const OPEN_CHALLENGE_HEADERS = [
   'Challenge ID',
   'Created At',
@@ -19268,7 +19270,7 @@ function validateDailyLeaderboardEntries_(payload, todayUtc, options) {
 
   const normalizedEntries = [];
   if (Array.isArray(payload.entries)) {
-    if (payload.entries.length > 12) {
+    if (payload.entries.length > DAILY_LEADERBOARD_MAX_GAMES) {
       return {
         valid: false,
         code: 'invalid_entries',
@@ -19865,8 +19867,16 @@ function buildRankedLeaderboardSnapshot_(participantsMap, period, todayUtc, leag
   const snapshot = {
     period: period,
     utcDate: todayUtc,
-    maxPoints: isAllTime ? null : period === 'weekly' ? 1200 * DAILY_LEADERBOARD_WEEKLY_DAYS : 1200,
-    maxGames: isAllTime ? null : period === 'weekly' ? 12 * DAILY_LEADERBOARD_WEEKLY_DAYS : 12,
+    maxPoints: isAllTime
+      ? null
+      : period === 'weekly'
+        ? DAILY_LEADERBOARD_MAX_POINTS * DAILY_LEADERBOARD_WEEKLY_DAYS
+        : DAILY_LEADERBOARD_MAX_POINTS,
+    maxGames: isAllTime
+      ? null
+      : period === 'weekly'
+        ? DAILY_LEADERBOARD_MAX_GAMES * DAILY_LEADERBOARD_WEEKLY_DAYS
+        : DAILY_LEADERBOARD_MAX_GAMES,
     totalPlayers: ranked.length,
     updatedAt: new Date().toISOString(),
   };

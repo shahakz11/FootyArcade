@@ -2946,6 +2946,125 @@ async function runTests() {
       );
     }
 
+    // 6b. Derived daily (14) and weekly (98) fallback caps, explicit maxGames override, all-time uncapped, and EN/ES/PT empty-state copy
+    const sweep14Entries = [
+      { rank: 1, nickname: 'FullSweep14', gamesCompleted: 14, totalPoints: 1400, isMe: true },
+      { rank: 2, nickname: 'ElMaestro', gamesCompleted: 13, totalPoints: 1265, isMe: false },
+    ];
+    const dailyFallbackCanvas = scorecardMod.renderGlobalLeaderboardScorecardCanvas(
+      {
+        period: 'daily',
+        lang: 'en',
+        totalPlayers: 148,
+        entries: sweep14Entries,
+        me: sweep14Entries[0],
+        theme: 'dark',
+      },
+      factory
+    );
+    assert.ok(
+      dailyFallbackCanvas._texts.some((t) => t.includes('14/14')),
+      'Daily scorecard fallback must derive 14 maxGames from GAMES_REGISTRY'
+    );
+    assert.ok(
+      !dailyFallbackCanvas._texts.some((t) => t.includes('/12')),
+      'Daily scorecard fallback must not render stale /12 denominator'
+    );
+
+    const weeklyFallbackCanvas = scorecardMod.renderGlobalLeaderboardScorecardCanvas(
+      {
+        period: 'weekly',
+        lang: 'en',
+        totalPlayers: 88,
+        entries: [
+          { rank: 1, nickname: 'WeeklyKing', gamesCompleted: 80, totalPoints: 7600, isMe: true },
+        ],
+        me: { rank: 1, nickname: 'WeeklyKing', gamesCompleted: 80, totalPoints: 7600 },
+        theme: 'dark',
+      },
+      factory
+    );
+    assert.ok(
+      weeklyFallbackCanvas._texts.some((t) => t.includes('80/98')),
+      'Weekly scorecard fallback must derive 98 maxGames from GAMES_REGISTRY'
+    );
+    assert.ok(
+      !weeklyFallbackCanvas._texts.some((t) => t.includes('/84')),
+      'Weekly scorecard fallback must not render stale /84 denominator'
+    );
+
+    const explicitMaxCanvas = scorecardMod.renderGlobalLeaderboardScorecardCanvas(
+      {
+        period: 'daily',
+        lang: 'en',
+        totalPlayers: 10,
+        maxGames: 10,
+        entries: [
+          { rank: 1, nickname: 'CustomCap', gamesCompleted: 7, totalPoints: 650, isMe: true },
+        ],
+        me: { rank: 1, nickname: 'CustomCap', gamesCompleted: 7, totalPoints: 650 },
+        theme: 'dark',
+      },
+      factory
+    );
+    assert.ok(
+      explicitMaxCanvas._texts.some((t) => t.includes('7/10')),
+      'Explicit positive opts.maxGames must still be honored'
+    );
+
+    const allTimeFallbackCanvas = scorecardMod.renderGlobalLeaderboardScorecardCanvas(
+      {
+        period: 'all_time',
+        lang: 'en',
+        totalPlayers: 40,
+        entries: [
+          { rank: 1, nickname: 'Legend', gamesCompleted: 210, totalPoints: 18900, isMe: true },
+        ],
+        me: { rank: 1, nickname: 'Legend', gamesCompleted: 210, totalPoints: 18900 },
+        theme: 'dark',
+      },
+      factory
+    );
+    assert.ok(
+      !allTimeFallbackCanvas._texts.some((t) => t.includes('/14') || t.includes('/98')),
+      'All-Time scorecard must not render /14 or /98 denominators'
+    );
+
+    for (const emptyLang of ['en', 'es', 'pt']) {
+      const globalEmptyCanvas = scorecardMod.renderGlobalLeaderboardScorecardCanvas(
+        { period: 'daily', lang: emptyLang, totalPlayers: 0, entries: [], theme: 'dark' },
+        factory
+      );
+      assert.ok(
+        globalEmptyCanvas._texts.some((t) => t.includes('14')),
+        `[${emptyLang}] Global empty-state scorecard copy must reference 14 daily games`
+      );
+      assert.ok(
+        !globalEmptyCanvas._texts.some((t) => /\b12\b/.test(t)),
+        `[${emptyLang}] Global empty-state scorecard copy must not reference stale 12`
+      );
+
+      const privateEmptyCanvas = scorecardMod.renderGlobalLeaderboardScorecardCanvas(
+        {
+          period: 'daily',
+          lang: emptyLang,
+          totalPlayers: 0,
+          entries: [],
+          league: { name: 'Sunday 5-a-Side', memberCount: 0 },
+          theme: 'dark',
+        },
+        factory
+      );
+      assert.ok(
+        privateEmptyCanvas._texts.some((t) => t.includes('14')),
+        `[${emptyLang}] Private league empty-state scorecard copy must reference 14 daily games`
+      );
+      assert.ok(
+        !privateEmptyCanvas._texts.some((t) => /\b12\b/.test(t)),
+        `[${emptyLang}] Private league empty-state scorecard copy must not reference stale 12`
+      );
+    }
+
     // 7. Unified 90px rank pill width for 4-character ranks (#100+) across Open Challenge & Global Leaderboard
     const createPosFactory = () => {
       return (w, h) => {

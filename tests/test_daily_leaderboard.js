@@ -746,9 +746,9 @@ async function run() {
   console.log('Running Daily & Weekly Leaderboard tests...');
 
   // ── Backend Tests ──────────────────────────────────────────────────────
-  await test('GAS: normalizes scores across all 12 games up to 1,200 daily max', () => {
+  await test('GAS: normalizes scores across all 14 games up to 1,400 daily max', () => {
     const { post, get } = createGasSandbox();
-    const all12 = [
+    const all14 = [
       { gameId: 'top_transfers', score: 10 },
       { gameId: 'transfer_destination', score: 10 },
       { gameId: 'top_scorers', score: 10 },
@@ -761,16 +761,18 @@ async function run() {
       { gameId: 'linem_up', score: 11 },
       { gameId: 'teammates', score: 10 },
       { gameId: 'more_or_less', score: 10 },
+      { gameId: 'footy_grid', score: 9 },
+      { gameId: 'career_flight', score: 5 },
     ];
     const sub = post({
       type: 'submit_daily_leaderboard_score',
       url: 'https://playmaker.best/',
       participantId: 'p_perfect1234',
       nickname: 'TikiTaka99',
-      entries: all12,
+      entries: all14,
     });
     assert.strictEqual(sub.status, 'success');
-    assert.strictEqual(sub.upserted, 12);
+    assert.strictEqual(sub.upserted, 14);
 
     const board = get({
       action: 'get_daily_leaderboard',
@@ -778,19 +780,19 @@ async function run() {
       participantId: 'p_perfect1234',
     });
     assert.strictEqual(board.status, 'success');
-    assert.strictEqual(board.maxPoints, 1200);
-    assert.strictEqual(board.maxGames, 12);
+    assert.strictEqual(board.maxPoints, 1400);
+    assert.strictEqual(board.maxGames, 14);
     assert.strictEqual(board.entries.length, 1);
-    assert.strictEqual(board.entries[0].totalPoints, 1200);
-    assert.strictEqual(board.entries[0].gamesCompleted, 12);
+    assert.strictEqual(board.entries[0].totalPoints, 1400);
+    assert.strictEqual(board.entries[0].gamesCompleted, 14);
     assert.strictEqual(board.entries[0].rank, 1);
     assert.strictEqual(board.entries[0].isMe, true);
     assert.strictEqual(board.entries[0].participantId, undefined);
     assert.deepStrictEqual(board.me, {
       rank: 1,
       nickname: 'TikiTaka99',
-      totalPoints: 1200,
-      gamesCompleted: 12,
+      totalPoints: 1400,
+      gamesCompleted: 14,
     });
   });
 
@@ -5207,7 +5209,7 @@ async function run() {
       url: baseUrl,
       participantId: 'p_valid1234',
       nickname: 'ValidNick',
-      entries: Array.from({ length: 13 }, () => ({ gameId: 'top_transfers', score: 5 })),
+      entries: Array.from({ length: 15 }, () => ({ gameId: 'top_transfers', score: 5 })),
     });
     assert.strictEqual(submitTooManyEntries.status, 'error');
     assert.strictEqual(submitTooManyEntries.code, 'invalid_entries');
@@ -10750,6 +10752,280 @@ async function run() {
         false,
         `[${lang}] H2H modal body without FootyI18n must not emit raw placeholders: ${fallbackBody}`
       );
+    }
+  });
+
+  await test('GAS: accepts 13-game and 14-game daily batches, rejects >14 entries, and derives daily/weekly/all-time snapshot caps', () => {
+    const { post, get, ctx } = createGasSandbox();
+    const expectedMaxGames = Object.keys(ctx.OPEN_CHALLENGE_GAME_RULES).length;
+    assert.strictEqual(expectedMaxGames, 14);
+    assert.strictEqual(ctx.DAILY_LEADERBOARD_MAX_GAMES, expectedMaxGames);
+    assert.strictEqual(ctx.DAILY_LEADERBOARD_MAX_POINTS, expectedMaxGames * 100);
+
+    const all14 = [
+      { gameId: 'top_transfers', score: 10 },
+      { gameId: 'transfer_destination', score: 10 },
+      { gameId: 'top_scorers', score: 10 },
+      { gameId: 'club_connect', score: 1, maxScore: 5, won: true },
+      { gameId: 'player_chain', score: 8 },
+      { gameId: 'played_with', score: 5 },
+      { gameId: 'passport_fc', score: 6 },
+      { gameId: 'this_and_that', score: 12 },
+      { gameId: 'anyone_but', score: 60 },
+      { gameId: 'linem_up', score: 11 },
+      { gameId: 'teammates', score: 10 },
+      { gameId: 'more_or_less', score: 10 },
+      { gameId: 'footy_grid', score: 9 },
+      { gameId: 'career_flight', score: 5 },
+    ];
+
+    // 13-game batch succeeds
+    const sub13 = post({
+      type: 'submit_daily_leaderboard_score',
+      url: 'https://playmaker.best/',
+      participantId: 'p_batch13_user',
+      nickname: 'ThirteenWin',
+      entries: all14.slice(0, 13),
+    });
+    assert.strictEqual(sub13.status, 'success');
+    assert.strictEqual(sub13.upserted, 13);
+
+    // 14-game batch succeeds
+    const sub14 = post({
+      type: 'submit_daily_leaderboard_score',
+      url: 'https://playmaker.best/',
+      participantId: 'p_batch14_user',
+      nickname: 'FullSweep14',
+      entries: all14,
+    });
+    assert.strictEqual(sub14.status, 'success');
+    assert.strictEqual(sub14.upserted, 14);
+
+    // 15-game batch (> Object.keys(OPEN_CHALLENGE_GAME_RULES).length) rejected with invalid_entries
+    const sub15 = post({
+      type: 'submit_daily_leaderboard_score',
+      url: 'https://playmaker.best/',
+      participantId: 'p_batch15_user',
+      nickname: 'TooMany15',
+      entries: [...all14, { gameId: 'top_transfers', score: 10 }],
+    });
+    assert.strictEqual(sub15.status, 'error');
+    assert.strictEqual(sub15.code, 'invalid_entries');
+    assert.ok(/too many entries/i.test(sub15.message));
+
+    const daily = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      participantId: 'p_batch14_user',
+    });
+    assert.strictEqual(daily.maxGames, 14);
+    assert.strictEqual(daily.maxPoints, 1400);
+    assert.strictEqual(daily.me.gamesCompleted, 14);
+    assert.strictEqual(daily.me.totalPoints, 1400);
+
+    const weekly = get({
+      action: 'get_daily_leaderboard',
+      period: 'weekly',
+      participantId: 'p_batch14_user',
+    });
+    assert.strictEqual(weekly.maxGames, 98);
+    assert.strictEqual(weekly.maxPoints, 9800);
+
+    const allTime = get({
+      action: 'get_daily_leaderboard',
+      period: 'all_time',
+      participantId: 'p_batch14_user',
+    });
+    assert.strictEqual(allTime.maxGames, null);
+    assert.strictEqual(allTime.maxPoints, null);
+  });
+
+  await test('GAS Private Leagues: create and join accept 13-game and 14-game daily batches and reject >14 entries', () => {
+    const { post, get } = createGasSandbox();
+    const all14 = [
+      { gameId: 'top_transfers', score: 10 },
+      { gameId: 'transfer_destination', score: 10 },
+      { gameId: 'top_scorers', score: 10 },
+      { gameId: 'club_connect', score: 1, maxScore: 5, won: true },
+      { gameId: 'player_chain', score: 8 },
+      { gameId: 'played_with', score: 5 },
+      { gameId: 'passport_fc', score: 6 },
+      { gameId: 'this_and_that', score: 12 },
+      { gameId: 'anyone_but', score: 60 },
+      { gameId: 'linem_up', score: 11 },
+      { gameId: 'teammates', score: 10 },
+      { gameId: 'more_or_less', score: 10 },
+      { gameId: 'footy_grid', score: 9 },
+      { gameId: 'career_flight', score: 5 },
+    ];
+
+    const created = post({
+      type: 'create_private_league',
+      url: 'https://playmaker.best/',
+      participantId: 'p_pl_creator14',
+      nickname: 'Creator14',
+      leagueName: 'Full Sweep League',
+      entries: all14,
+    });
+    assert.strictEqual(created.status, 'success', JSON.stringify(created));
+    assert.ok(created.league && created.league.code);
+    assert.strictEqual(created.snapshot.maxGames, 14);
+    assert.strictEqual(created.snapshot.maxPoints, 1400);
+    assert.strictEqual(created.snapshot.me.gamesCompleted, 14);
+    assert.strictEqual(created.snapshot.me.totalPoints, 1400);
+
+    const joined = post({
+      type: 'join_private_league',
+      url: 'https://playmaker.best/',
+      participantId: 'p_pl_joiner13',
+      nickname: 'Joiner13',
+      leagueCode: created.league.code,
+      entries: all14.slice(0, 13),
+    });
+    assert.strictEqual(joined.status, 'success', JSON.stringify(joined));
+    assert.strictEqual(joined.snapshot.maxGames, 14);
+    assert.strictEqual(joined.snapshot.maxPoints, 1400);
+    assert.strictEqual(joined.snapshot.me.gamesCompleted, 13);
+    assert.strictEqual(joined.snapshot.me.totalPoints, 1300);
+
+    const weeklyLeague = get({
+      action: 'get_daily_leaderboard',
+      period: 'weekly',
+      leagueCode: created.league.code,
+      participantId: 'p_pl_creator14',
+    });
+    assert.strictEqual(weeklyLeague.maxGames, 98);
+    assert.strictEqual(weeklyLeague.maxPoints, 9800);
+
+    const tooManyCreate = post({
+      type: 'create_private_league',
+      url: 'https://playmaker.best/',
+      participantId: 'p_pl_toomany15',
+      nickname: 'TooMany15',
+      leagueName: 'Invalid Batch League',
+      entries: [...all14, { gameId: 'top_transfers', score: 10 }],
+    });
+    assert.strictEqual(tooManyCreate.status, 'error');
+    assert.strictEqual(tooManyCreate.code, 'invalid_entries');
+  });
+
+  await test('Client: derived 14/98 fallbacks, EN/ES/PT share & invite copy, and registry key parity across GAS and client', () => {
+    // 1. Key parity across GAMES_REGISTRY, DAILY_LEADERBOARD_GAME_RULES, and OPEN_CHALLENGE_GAME_RULES
+    const { ctx: gasCtx } = createGasSandbox();
+    const gasRuleKeys = Object.keys(gasCtx.OPEN_CHALLENGE_GAME_RULES).sort();
+
+    const { ctx: clientCtx } = createMiniDom('en');
+    const registryKeys = clientCtx.FootyUI.GAMES_REGISTRY.map((g) => g.id).sort();
+    assert.deepStrictEqual(
+      registryKeys,
+      gasRuleKeys,
+      'GAMES_REGISTRY and OPEN_CHALLENGE_GAME_RULES must have identical game keys'
+    );
+
+    const lbSrc = fs.readFileSync(
+      path.join(__dirname, '..', 'src', 'footy-ui', 'js', 'leaderboard.js'),
+      'utf8'
+    );
+    const rulesBlock = lbSrc.match(/const DAILY_LEADERBOARD_GAME_RULES = \{([\s\S]*?)\};/);
+    assert.ok(rulesBlock, 'DAILY_LEADERBOARD_GAME_RULES must exist in leaderboard.js');
+    const clientRuleKeys = [...rulesBlock[1].matchAll(/^\s*([a-z0-9_]+)\s*:/gm)]
+      .map((m) => m[1])
+      .sort();
+    assert.deepStrictEqual(
+      clientRuleKeys,
+      gasRuleKeys,
+      'DAILY_LEADERBOARD_GAME_RULES and OPEN_CHALLENGE_GAME_RULES must have identical game keys'
+    );
+
+    // 2. EN/ES/PT Global & Private League share + invite copy and scorecard payload fallbacks (no maxGames in snapshot)
+    for (const lang of ['en', 'es', 'pt']) {
+      const { ctx } = createMiniDom(lang);
+      const ui = ctx.FootyUI;
+
+      const globalInvite = ui.buildGlobalLeaderboardInviteText({ lang });
+      assert.ok(
+        globalInvite.includes('14'),
+        `[${lang}] Global invite text should mention 14 daily games: ${globalInvite}`
+      );
+      assert.ok(
+        !/\b12\b/.test(globalInvite),
+        `[${lang}] Global invite text must not contain stale 12: ${globalInvite}`
+      );
+
+      const privateInvite = ui.buildPrivateLeagueInviteText(
+        { code: 'K7P9M2', name: 'Sunday 5-a-Side' },
+        { lang }
+      );
+      assert.ok(
+        privateInvite.includes('14'),
+        `[${lang}] Private league invite text should mention 14 daily games: ${privateInvite}`
+      );
+      assert.ok(
+        !/\b12\b/.test(privateInvite),
+        `[${lang}] Private league invite text must not contain stale 12: ${privateInvite}`
+      );
+
+      const dailyShare = ui.buildGlobalLeaderboardShareText(
+        {
+          period: 'daily',
+          me: { rank: 1, nickname: 'FullSweep14', gamesCompleted: 14, totalPoints: 1400 },
+        },
+        { lang }
+      );
+      assert.ok(
+        dailyShare.includes('14/14'),
+        `[${lang}] Daily global share fallback should show 14/14: ${dailyShare}`
+      );
+
+      const weeklyShare = ui.buildGlobalLeaderboardShareText(
+        {
+          period: 'weekly',
+          me: { rank: 2, nickname: 'FullSweep14', gamesCompleted: 80, totalPoints: 7600 },
+        },
+        { lang }
+      );
+      assert.ok(
+        weeklyShare.includes('80/98'),
+        `[${lang}] Weekly global share fallback should show 80/98: ${weeklyShare}`
+      );
+
+      const allTimeShare = ui.buildGlobalLeaderboardShareText(
+        {
+          period: 'all_time',
+          me: { rank: 3, nickname: 'FullSweep14', gamesCompleted: 210, totalPoints: 18900 },
+        },
+        { lang }
+      );
+      assert.ok(
+        !allTimeShare.includes('/14') && !allTimeShare.includes('/98'),
+        `[${lang}] All-Time global share must remain uncapped: ${allTimeShare}`
+      );
+
+      const privateDailyShare = ui.buildPrivateLeagueShareText(
+        {
+          period: 'daily',
+          me: { rank: 1, nickname: 'FullSweep14', gamesCompleted: 14, totalPoints: 1400 },
+        },
+        { code: 'K7P9M2', name: 'Sunday 5-a-Side' },
+        { lang }
+      );
+      assert.ok(
+        privateDailyShare.includes('14/14'),
+        `[${lang}] Private daily share fallback should show 14/14: ${privateDailyShare}`
+      );
+
+      const dailyPayload = ui.buildGlobalLeaderboardScorecardPayload({ period: 'daily' }, { lang });
+      assert.strictEqual(dailyPayload.maxGames, 14);
+      const weeklyPayload = ui.buildGlobalLeaderboardScorecardPayload(
+        { period: 'weekly' },
+        { lang }
+      );
+      assert.strictEqual(weeklyPayload.maxGames, 98);
+      const allTimePayload = ui.buildGlobalLeaderboardScorecardPayload(
+        { period: 'all_time' },
+        { lang }
+      );
+      assert.strictEqual(allTimePayload.maxGames, null);
     }
   });
 
