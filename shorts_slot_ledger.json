@@ -1049,7 +1049,7 @@
     "utc_date": "2027-01-01"
   },
   "2027-01-02|career_flight|en": {
-    "event_name": "workflow_dispatch",
+    "event_name": "schedule",
     "lang": "en",
     "mode": "career_flight",
     "platforms": {
@@ -1060,9 +1060,9 @@
       },
       "tiktok": {
         "reason": "audit_required",
-        "run_id": "53263516728",
+        "run_id": "53309197691",
         "status": "failed",
-        "updated_at": "2027-01-02T07:07:43Z"
+        "updated_at": "2027-01-02T14:18:19Z"
       },
       "youtube": {
         "completed_at": "2027-01-02T07:04:29Z",
@@ -1070,10 +1070,10 @@
         "status": "completed"
       }
     },
-    "run_id": "53263516728",
+    "run_id": "53309197691",
     "status": "partial",
-    "trigger_source": "manual",
-    "updated_at": "2027-01-02T07:07:43Z",
+    "trigger_source": "schedule",
+    "updated_at": "2027-01-02T14:18:19Z",
     "utc_date": "2027-01-02"
   },
   "2027-01-02|linem_up|en": {
