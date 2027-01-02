@@ -11,7 +11,7 @@
     "games/footy-lobby-critical.min.css": "21ea28bfd31202fe6a9eda23a8a2ea6d65f69652818eb90f94628c23dab58285",
     "games/footy-lobby-deferred.min.css": "06e4cc26396e8a053562155af5392af28d05d6131b916f84991009d494a2b725",
     "games/footy-ui.min.css": "5146cf122d6e6b8475cd2bf828ca91fbd870a42d82fa01b20abbf05a48d43872",
-    "games/footy-lobby.min.js": "bf3a9b983c374b2a0284667a8de2f8416a492ed7444f0b3b1f29754b70869491"
+    "games/footy-lobby.min.js": "0f2b217949f6e746a10eeeb759b42d0e111043100173c190d1a620e083f614f2"
   },
   "routes": {
     "index.html": "c4750bb6a1259dd41f0f3343997ac3e48b5a00360e9f1d153f3e81b2fede4156",
@@ -23,37 +23,37 @@
       "route": "index.html",
       "width": 390,
       "height": 844,
-      "sha256": "5725bed1c5ce595afef917b859353787f1eeab6ad1b2d0db7433e30dbb7820db"
+      "sha256": "c5395afabd8d4c800e8dc09c26b49fa3668592087812f01a69cdc63794ba5a75"
     },
     "home-en-wide.png": {
       "route": "index.html",
       "width": 1280,
       "height": 800,
-      "sha256": "71384b816c97e3c503f5fe230c5e1f30f0679eae47a3a589107c84a460ae004a"
+      "sha256": "4542988f03e4487401bc78e3cc88be847b95952683949d97593ba59872d690fd"
     },
     "home-es-narrow.png": {
       "route": "es/index.html",
       "width": 390,
       "height": 844,
-      "sha256": "13f502cd5f4612dc6bf1b5e966932b92555bfd67bec74cc38420070a20b3bd43"
+      "sha256": "45c5ac666a9b414260eca16c3789f6df04ba5c51af546257672b57929637fb78"
     },
     "home-es-wide.png": {
       "route": "es/index.html",
       "width": 1280,
       "height": 800,
-      "sha256": "f92a9c946fe3ab22381d258e94ed320389c41e3c1f9073af80151660a724a538"
+      "sha256": "39b24693392fe683885876caeb71d91a99ddeb1bf98ea57a1ccc8c0c38d48ee0"
     },
     "home-pt-narrow.png": {
       "route": "pt/index.html",
       "width": 390,
       "height": 844,
-      "sha256": "b6a7e4e013d520d13724b2bf09d4bed4323856d98662a9387d5c2749e2aca372"
+      "sha256": "bebb15821d9f80d11a737099c8dbf88524245afd1e5f7184ebc8e93ff7d07ba7"
     },
     "home-pt-wide.png": {
       "route": "pt/index.html",
       "width": 1280,
       "height": 800,
-      "sha256": "ff86e66e2f365f303d13a14339103d5f4ed4c1d88ea583f648183ed113520163"
+      "sha256": "9cfbb2d7c0efeb0aad6bd58af047044b092ec534b85da5dbf2c8a4f6afa5de1c"
     }
   }
 }
