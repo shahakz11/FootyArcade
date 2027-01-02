@@ -595,6 +595,144 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
         finally:
             httpd.shutdown()
 
+    def test_var_report_error_link_focus_indicator_e2e(self):
+        """Verify #var-report-error-link renders a >= 2px visible outline across all 4 themes when focused via Tab."""
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("playwright is not installed in this environment")
+
+        import json
+
+        class QuietHandler(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, directory=PROJECT_ROOT, **kwargs)
+
+            def log_message(self, format, *args):
+                pass
+
+        httpd = socketserver.TCPServer(("127.0.0.1", 0), QuietHandler)
+        port = httpd.server_address[1]
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+
+        try:
+            with sync_playwright() as p:
+                from tests._playwright_e2e_helpers import (
+                    install_external_route_blocker,
+                    open_guarded_page,
+                )
+
+                browser = p.chromium.launch(headless=True)
+                try:
+                    for theme, contrast in (
+                        ("light", "default"),
+                        ("dark", "default"),
+                        ("light", "high"),
+                        ("dark", "high"),
+                    ):
+                        label = (
+                            f"/games/top_transfers.html #var-report-error-link ({theme}/{contrast})"
+                        )
+                        context = browser.new_context(
+                            viewport={"width": 1280, "height": 800},
+                            service_workers="block",
+                            reduced_motion="reduce",
+                        )
+                        try:
+                            install_external_route_blocker(context)
+                            context.route(
+                                "**/macros/s/**",
+                                lambda r: r.fulfill(
+                                    status=200,
+                                    content_type="application/json",
+                                    body=json.dumps(
+                                        {
+                                            "status": "ok",
+                                            "accepted": False,
+                                            "reason": "Transfer fee did not rank inside the top 10.",
+                                        }
+                                    ),
+                                ),
+                            )
+                            context.add_init_script(
+                                f"""
+                                localStorage.setItem('playmaker_cookie_consent', 'granted');
+                                localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({{
+                                    essential: true, analytics: false, timestamp: Date.now()
+                                }}));
+                                localStorage.setItem('footy_v2_display_prefs', JSON.stringify({{
+                                    theme: '{theme}', contrast: '{contrast}'
+                                }}));
+                                localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
+                                """
+                            )
+                            page, guard = open_guarded_page(context)
+                            page.goto(
+                                f"http://127.0.0.1:{port}/games/top_transfers.html",
+                                wait_until="networkidle",
+                            )
+                            page.evaluate(
+                                """() => {
+                                    const htp = document.getElementById('how-to-play-modal');
+                                    if (htp) htp.classList.add('hidden');
+                                    window.FootyUI?.startVarReview?.({
+                                        gameId: 'top_transfers',
+                                        puzzleNum: 142,
+                                        puzzleId: 'tt-142',
+                                        guess: 'Luka Modric',
+                                        theme: 'Real Madrid',
+                                        context: 'Top 10 record transfers',
+                                    });
+                                }"""
+                            )
+                            page.wait_for_selector("#var-report-error-link", timeout=10000)
+                            page.locator("#var-dismiss-btn").focus()
+                            reached = False
+                            for _ in range(5):
+                                page.keyboard.press("Tab")
+                                if page.evaluate(
+                                    "() => document.activeElement?.id === 'var-report-error-link'"
+                                ):
+                                    reached = True
+                                    break
+                            self.assertTrue(
+                                reached, f"{label}: Tab did not reach #var-report-error-link"
+                            )
+                            styles = page.evaluate(
+                                """() => {
+                                    const el = document.getElementById('var-report-error-link');
+                                    const cs = getComputedStyle(el);
+                                    return {
+                                        matchesFocusVisible: el.matches(':focus-visible'),
+                                        outlineStyle: cs.outlineStyle,
+                                        outlineWidthPx: parseFloat(cs.outlineWidth) || 0,
+                                    };
+                                }"""
+                            )
+                            self.assertTrue(
+                                styles["matchesFocusVisible"],
+                                f"{label}: #var-report-error-link did not match :focus-visible",
+                            )
+                            self.assertNotEqual(
+                                styles["outlineStyle"],
+                                "none",
+                                f"{label}: outlineStyle must not be 'none'",
+                            )
+                            self.assertGreaterEqual(
+                                styles["outlineWidthPx"],
+                                2.0,
+                                f"{label}: outlineWidth {styles['outlineWidthPx']}px < 2px",
+                            )
+                            guard.assert_no_errors(label)
+                        finally:
+                            context.close()
+                finally:
+                    browser.close()
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

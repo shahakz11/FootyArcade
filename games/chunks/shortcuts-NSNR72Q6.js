@@ -1,0 +1,1 @@
+import{a}from"./chunk-K2CNC35N.js";import"./chunk-FWWD7NFM.js";import"./chunk-W6CXWXHT.js";import"./chunk-YSBPHTJZ.js";import"./chunk-7FHDMKOI.js";import"./chunk-TNX2WZG2.js";export{a as FootyShortcuts};
