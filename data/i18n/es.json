@@ -2478,5 +2478,14 @@
     "tpl_fg_how_2": "<strong>9 Intentos, Jugadores Únicos:</strong> Tienes 9 intentos en modo solitario y no puedes repetir futbolista.",
     "tpl_fg_how_3": "<strong>Rareza (0–900):</strong> Cada acierto suma su % de rareza (5%–95%); joyas bajo 15% brillan en ámbar. Las casillas falladas suman 100.",
     "tpl_fg_how_4": "<strong>Pasar y Jugar 3 en Raya:</strong> Pulsa Pasar y Jugar para un duelo X contra O en el mismo dispositivo sin alterar tu racha."
-  }
+  },
+  "top_scorers_club_era_scope": "Solo ligas de primera división y torneos principales UEFA (2012/13–2025/26) · Excluye 2.ª división y copas",
+  "top10_tied_badge": "EMPATE",
+  "top10_tied_match_title": "¡EMPATE EN EL #10!",
+  "top10_tied_match_msg": "¡{name} igualó el corte del #10 ({goals} goles) y ocupa el puesto!",
+  "top10_tied_bonus_title": "¡EMPATE VÁLIDO!",
+  "top10_tied_bonus_msg": "¡{name} también igualó el corte del #10 ({goals} goles) — sin perder vida!",
+  "top10_tl_tied_match": "Empate #{rank} ({goals} goles)",
+  "top10_tl_tied_bonus": "Empate válido en el corte ({goals} goles)",
+  "tpl_5_database_scope_includes_official_league_": "<p><strong class=\"text-on-background font-title\">5. Base de Datos:</strong> Incluye goles oficiales de liga o rankings de clubes desde 2012 (2012/13–2025/26, solo primera división y torneos principales UEFA; excluye segunda división y copas nacionales). Se aceptan jugadores empatados en el 10.º puesto.</p>"
 }

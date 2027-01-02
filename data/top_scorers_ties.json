@@ -1,0 +1,1831 @@
+{
+  "version": 1,
+  "days": {
+    "1": {
+      "selected_target": "Serie A 2017/18",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "2": {
+      "selected_target": "Ligue 1 2021/22",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "3": {
+      "selected_target": "West Ham United (2012–2026)",
+      "cutoff_goals": 18,
+      "tied_valid_scorers": []
+    },
+    "4": {
+      "selected_target": "Brentford (2012–2026)",
+      "cutoff_goals": 7,
+      "tied_valid_scorers": []
+    },
+    "5": {
+      "selected_target": "UEFA Europa League 2019/20",
+      "cutoff_goals": 4,
+      "tied_valid_scorers": []
+    },
+    "6": {
+      "selected_target": "Borussia Dortmund (2012–2026)",
+      "cutoff_goals": 35,
+      "tied_valid_scorers": []
+    },
+    "7": {
+      "selected_target": "Premier League 2023/24",
+      "cutoff_goals": 16,
+      "tied_valid_scorers": []
+    },
+    "8": {
+      "selected_target": "Premier League 2018/19",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "9": {
+      "selected_target": "Serie A 2023/24",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "10": {
+      "selected_target": "Saint-Étienne (2012–2026)",
+      "cutoff_goals": 16,
+      "tied_valid_scorers": []
+    },
+    "11": {
+      "selected_target": "Bundesliga 2012/13",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "12": {
+      "selected_target": "Bundesliga 2021/22",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "13": {
+      "selected_target": "UEFA Europa League 2024/25",
+      "cutoff_goals": 5,
+      "tied_valid_scorers": []
+    },
+    "14": {
+      "selected_target": "Roma (2012–2026)",
+      "cutoff_goals": 27,
+      "tied_valid_scorers": []
+    },
+    "15": {
+      "selected_target": "UEFA Europa League 2012/13",
+      "cutoff_goals": 4,
+      "tied_valid_scorers": []
+    },
+    "16": {
+      "selected_target": "Bundesliga 2020/21",
+      "cutoff_goals": 11,
+      "tied_valid_scorers": []
+    },
+    "17": {
+      "selected_target": "UEFA Champions League 2023/24",
+      "cutoff_goals": 5,
+      "tied_valid_scorers": []
+    },
+    "18": {
+      "selected_target": "UEFA Champions League 2021/22",
+      "cutoff_goals": 6,
+      "tied_valid_scorers": []
+    },
+    "19": {
+      "selected_target": "UEFA Champions League 2013/14",
+      "cutoff_goals": 5,
+      "tied_valid_scorers": []
+    },
+    "20": {
+      "selected_target": "UEFA Champions League 2019/20",
+      "cutoff_goals": 5,
+      "tied_valid_scorers": []
+    },
+    "21": {
+      "selected_target": "Chievo Verona (2012–2026)",
+      "cutoff_goals": 6,
+      "tied_valid_scorers": []
+    },
+    "22": {
+      "selected_target": "Lille (2012–2026)",
+      "cutoff_goals": 16,
+      "tied_valid_scorers": []
+    },
+    "23": {
+      "selected_target": "La Liga 2013/14",
+      "cutoff_goals": 15,
+      "tied_valid_scorers": []
+    },
+    "24": {
+      "selected_target": "UEFA Europa League 2021/22",
+      "cutoff_goals": 4,
+      "tied_valid_scorers": []
+    },
+    "25": {
+      "selected_target": "UEFA Europa League 2014/15",
+      "cutoff_goals": 4,
+      "tied_valid_scorers": []
+    },
+    "26": {
+      "selected_target": "Bologna (2012–2026)",
+      "cutoff_goals": 15,
+      "tied_valid_scorers": []
+    },
+    "27": {
+      "selected_target": "Bundesliga 2017/18",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "28": {
+      "selected_target": "Serie A 2016/17",
+      "cutoff_goals": 16,
+      "tied_valid_scorers": []
+    },
+    "29": {
+      "selected_target": "Udinese (2012–2026)",
+      "cutoff_goals": 16,
+      "tied_valid_scorers": []
+    },
+    "30": {
+      "selected_target": "Levante (2012–2026)",
+      "cutoff_goals": 10,
+      "tied_valid_scorers": []
+    },
+    "31": {
+      "selected_target": "UEFA Europa League 2020/21",
+      "cutoff_goals": 6,
+      "tied_valid_scorers": []
+    },
+    "32": {
+      "selected_target": "Eintracht Frankfurt (2012–2026)",
+      "cutoff_goals": 23,
+      "tied_valid_scorers": []
+    },
+    "33": {
+      "selected_target": "Serie A 2014/15",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "34": {
+      "selected_target": "Crystal Palace (2012–2026)",
+      "cutoff_goals": 17,
+      "tied_valid_scorers": []
+    },
+    "35": {
+      "selected_target": "UC Sampdoria (2012–2026)",
+      "cutoff_goals": 11,
+      "tied_valid_scorers": []
+    },
+    "36": {
+      "selected_target": "UEFA Champions League 2012/13",
+      "cutoff_goals": 5,
+      "tied_valid_scorers": []
+    },
+    "37": {
+      "selected_target": "Real Sociedad (2012–2026)",
+      "cutoff_goals": 25,
+      "tied_valid_scorers": []
+    },
+    "38": {
+      "selected_target": "UEFA Champions League 2024/25",
+      "cutoff_goals": 7,
+      "tied_valid_scorers": []
+    },
+    "39": {
+      "selected_target": "Premier League 2020/21",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "40": {
+      "selected_target": "Napoli (2012–2026)",
+      "cutoff_goals": 36,
+      "tied_valid_scorers": []
+    },
+    "41": {
+      "selected_target": "La Liga 2017/18",
+      "cutoff_goals": 16,
+      "tied_valid_scorers": []
+    },
+    "42": {
+      "selected_target": "Serie A 2025/26",
+      "cutoff_goals": 10,
+      "tied_valid_scorers": []
+    },
+    "43": {
+      "selected_target": "Osasuna (2012–2026)",
+      "cutoff_goals": 8,
+      "tied_valid_scorers": []
+    },
+    "44": {
+      "selected_target": "Premier League 2024/25",
+      "cutoff_goals": 14,
+      "tied_valid_scorers": []
+    },
+    "45": {
+      "selected_target": "Leicester City (2012–2026)",
+      "cutoff_goals": 15,
+      "tied_valid_scorers": []
+    },
+    "46": {
+      "selected_target": "Premier League 2025/26",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "47": {
+      "selected_target": "Ligue 1 2023/24",
+      "cutoff_goals": 10,
+      "tied_valid_scorers": []
+    },
+    "48": {
+      "selected_target": "UEFA Europa League 2017/18",
+      "cutoff_goals": 5,
+      "tied_valid_scorers": []
+    },
+    "49": {
+      "selected_target": "Premier League 2017/18",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": [
+        {
+          "player_id": 171424,
+          "player_name": "Riyad Mahrez",
+          "club_name": "Leicester City",
+          "goals": 12,
+          "appearances": 36,
+          "nationality": "Algeria"
+        },
+        {
+          "player_id": 91845,
+          "player_name": "Heung-min Son",
+          "club_name": "Tottenham",
+          "goals": 12,
+          "appearances": 37,
+          "nationality": "South Korea"
+        }
+      ]
+    },
+    "50": {
+      "selected_target": "Real Betis (2012–2026)",
+      "cutoff_goals": 23,
+      "tied_valid_scorers": []
+    },
+    "51": {
+      "selected_target": "Lorient (2012–2026)",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "52": {
+      "selected_target": "Toulouse (2012–2026)",
+      "cutoff_goals": 11,
+      "tied_valid_scorers": []
+    },
+    "53": {
+      "selected_target": "Eibar (2012–2026)",
+      "cutoff_goals": 10,
+      "tied_valid_scorers": []
+    },
+    "54": {
+      "selected_target": "Sevilla (2012–2026)",
+      "cutoff_goals": 25,
+      "tied_valid_scorers": []
+    },
+    "55": {
+      "selected_target": "Wolfsburg (2012–2026)",
+      "cutoff_goals": 19,
+      "tied_valid_scorers": []
+    },
+    "56": {
+      "selected_target": "Arsenal (2012–2026)",
+      "cutoff_goals": 41,
+      "tied_valid_scorers": []
+    },
+    "57": {
+      "selected_target": "Nice (2012–2026)",
+      "cutoff_goals": 20,
+      "tied_valid_scorers": []
+    },
+    "58": {
+      "selected_target": "UEFA Europa League 2022/23",
+      "cutoff_goals": 4,
+      "tied_valid_scorers": []
+    },
+    "59": {
+      "selected_target": "La Liga 2024/25",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "60": {
+      "selected_target": "UEFA Champions League 2020/21",
+      "cutoff_goals": 5,
+      "tied_valid_scorers": []
+    },
+    "61": {
+      "selected_target": "Premier League 2014/15",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "62": {
+      "selected_target": "Serie A 2018/19",
+      "cutoff_goals": 15,
+      "tied_valid_scorers": []
+    },
+    "63": {
+      "selected_target": "Atletico Madrid (2012–2026)",
+      "cutoff_goals": 33,
+      "tied_valid_scorers": []
+    },
+    "64": {
+      "selected_target": "Borussia Mönchengladbach (2012–2026)",
+      "cutoff_goals": 22,
+      "tied_valid_scorers": []
+    },
+    "65": {
+      "selected_target": "Celta Vigo (2012–2026)",
+      "cutoff_goals": 15,
+      "tied_valid_scorers": []
+    },
+    "66": {
+      "selected_target": "UEFA Europa League 2023/24",
+      "cutoff_goals": 5,
+      "tied_valid_scorers": []
+    },
+    "67": {
+      "selected_target": "Liverpool (2012–2026)",
+      "cutoff_goals": 35,
+      "tied_valid_scorers": []
+    },
+    "68": {
+      "selected_target": "Bayern Munich (2012–2026)",
+      "cutoff_goals": 46,
+      "tied_valid_scorers": []
+    },
+    "69": {
+      "selected_target": "UEFA Europa League 2016/17",
+      "cutoff_goals": 5,
+      "tied_valid_scorers": []
+    },
+    "70": {
+      "selected_target": "Bundesliga 2022/23",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "71": {
+      "selected_target": "Cagliari (2012–2026)",
+      "cutoff_goals": 10,
+      "tied_valid_scorers": []
+    },
+    "72": {
+      "selected_target": "Serie A 2013/14",
+      "cutoff_goals": 15,
+      "tied_valid_scorers": []
+    },
+    "73": {
+      "selected_target": "Bayer Leverkusen (2012–2026)",
+      "cutoff_goals": 34,
+      "tied_valid_scorers": []
+    },
+    "74": {
+      "selected_target": "Newcastle United (2012–2026)",
+      "cutoff_goals": 23,
+      "tied_valid_scorers": []
+    },
+    "75": {
+      "selected_target": "Hertha Berlin (2012–2026)",
+      "cutoff_goals": 11,
+      "tied_valid_scorers": []
+    },
+    "76": {
+      "selected_target": "Inter (2012–2026)",
+      "cutoff_goals": 26,
+      "tied_valid_scorers": []
+    },
+    "77": {
+      "selected_target": "Bournemouth (2012–2026)",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "78": {
+      "selected_target": "Stoke City (2012–2026)",
+      "cutoff_goals": 6,
+      "tied_valid_scorers": []
+    },
+    "79": {
+      "selected_target": "Torino (2012–2026)",
+      "cutoff_goals": 17,
+      "tied_valid_scorers": []
+    },
+    "80": {
+      "selected_target": "UEFA Champions League 2016/17",
+      "cutoff_goals": 5,
+      "tied_valid_scorers": []
+    },
+    "81": {
+      "selected_target": "Bundesliga 2023/24",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "82": {
+      "selected_target": "Bundesliga 2016/17",
+      "cutoff_goals": 11,
+      "tied_valid_scorers": []
+    },
+    "83": {
+      "selected_target": "La Liga 2012/13",
+      "cutoff_goals": 14,
+      "tied_valid_scorers": []
+    },
+    "84": {
+      "selected_target": "Marseille (2012–2026)",
+      "cutoff_goals": 22,
+      "tied_valid_scorers": []
+    },
+    "85": {
+      "selected_target": "La Liga 2022/23",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "86": {
+      "selected_target": "Serie A 2022/23",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "87": {
+      "selected_target": "UEFA Champions League 2017/18",
+      "cutoff_goals": 6,
+      "tied_valid_scorers": []
+    },
+    "88": {
+      "selected_target": "Fiorentina (2012–2026)",
+      "cutoff_goals": 22,
+      "tied_valid_scorers": []
+    },
+    "89": {
+      "selected_target": "Ligue 1 2022/23",
+      "cutoff_goals": 16,
+      "tied_valid_scorers": []
+    },
+    "90": {
+      "selected_target": "Ligue 1 2012/13",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "91": {
+      "selected_target": "Paris Saint-Germain (2012–2026)",
+      "cutoff_goals": 32,
+      "tied_valid_scorers": []
+    },
+    "92": {
+      "selected_target": "Rennes (2012–2026)",
+      "cutoff_goals": 18,
+      "tied_valid_scorers": []
+    },
+    "93": {
+      "selected_target": "Ligue 1 2024/25",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "94": {
+      "selected_target": "Girona (2012–2026)",
+      "cutoff_goals": 8,
+      "tied_valid_scorers": []
+    },
+    "95": {
+      "selected_target": "Everton (2012–2026)",
+      "cutoff_goals": 19,
+      "tied_valid_scorers": []
+    },
+    "96": {
+      "selected_target": "Schalke (2012–2026)",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "97": {
+      "selected_target": "UEFA Europa League 2018/19",
+      "cutoff_goals": 4,
+      "tied_valid_scorers": []
+    },
+    "98": {
+      "selected_target": "Athletic Club (2012–2026)",
+      "cutoff_goals": 22,
+      "tied_valid_scorers": []
+    },
+    "99": {
+      "selected_target": "Barcelona (2012–2026)",
+      "cutoff_goals": 30,
+      "tied_valid_scorers": []
+    },
+    "100": {
+      "selected_target": "Serie A 2021/22",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "101": {
+      "selected_target": "Serie A 2019/20",
+      "cutoff_goals": 15,
+      "tied_valid_scorers": []
+    },
+    "102": {
+      "selected_target": "Brighton (2012–2026)",
+      "cutoff_goals": 14,
+      "tied_valid_scorers": []
+    },
+    "103": {
+      "selected_target": "Serie A 2015/16",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "104": {
+      "selected_target": "Montpellier HSC (2012–2026)",
+      "cutoff_goals": 14,
+      "tied_valid_scorers": []
+    },
+    "105": {
+      "selected_target": "Lens (2012–2026)",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "106": {
+      "selected_target": "Premier League 2015/16",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "107": {
+      "selected_target": "Freiburg (2012–2026)",
+      "cutoff_goals": 16,
+      "tied_valid_scorers": []
+    },
+    "108": {
+      "selected_target": "Premier League 2021/22",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "109": {
+      "selected_target": "Ligue 1 2016/17",
+      "cutoff_goals": 14,
+      "tied_valid_scorers": []
+    },
+    "110": {
+      "selected_target": "Ligue 1 2025/26",
+      "cutoff_goals": 11,
+      "tied_valid_scorers": []
+    },
+    "111": {
+      "selected_target": "UEFA Europa League 2025/26",
+      "cutoff_goals": 5,
+      "tied_valid_scorers": []
+    },
+    "112": {
+      "selected_target": "Bundesliga 2018/19",
+      "cutoff_goals": 15,
+      "tied_valid_scorers": []
+    },
+    "113": {
+      "selected_target": "Ligue 1 2013/14",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "114": {
+      "selected_target": "La Liga 2020/21",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "115": {
+      "selected_target": "Ligue 1 2019/20",
+      "cutoff_goals": 10,
+      "tied_valid_scorers": []
+    },
+    "116": {
+      "selected_target": "UEFA Champions League 2022/23",
+      "cutoff_goals": 5,
+      "tied_valid_scorers": []
+    },
+    "117": {
+      "selected_target": "Premier League 2022/23",
+      "cutoff_goals": 14,
+      "tied_valid_scorers": []
+    },
+    "118": {
+      "selected_target": "Serie A 2012/13",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "119": {
+      "selected_target": "UEFA Champions League 2025/26",
+      "cutoff_goals": 6,
+      "tied_valid_scorers": []
+    },
+    "120": {
+      "selected_target": "Stuttgart (2012–2026)",
+      "cutoff_goals": 21,
+      "tied_valid_scorers": []
+    },
+    "121": {
+      "selected_target": "Mainz 05 (2012–2026)",
+      "cutoff_goals": 17,
+      "tied_valid_scorers": []
+    },
+    "122": {
+      "selected_target": "Stade Brestois 29 (2012–2026)",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "123": {
+      "selected_target": "Strasbourg Alsace (2012–2026)",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "124": {
+      "selected_target": "Aston Villa (2012–2026)",
+      "cutoff_goals": 15,
+      "tied_valid_scorers": []
+    },
+    "125": {
+      "selected_target": "Bundesliga 2019/20",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "126": {
+      "selected_target": "Augsburg (2012–2026)",
+      "cutoff_goals": 19,
+      "tied_valid_scorers": []
+    },
+    "127": {
+      "selected_target": "Manchester United (2012–2026)",
+      "cutoff_goals": 27,
+      "tied_valid_scorers": []
+    },
+    "128": {
+      "selected_target": "Lyon (2012–2026)",
+      "cutoff_goals": 27,
+      "tied_valid_scorers": []
+    },
+    "129": {
+      "selected_target": "La Liga 2016/17",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "130": {
+      "selected_target": "Werder Bremen (2012–2026)",
+      "cutoff_goals": 18,
+      "tied_valid_scorers": []
+    },
+    "131": {
+      "selected_target": "Southampton (2012–2026)",
+      "cutoff_goals": 21,
+      "tied_valid_scorers": []
+    },
+    "132": {
+      "selected_target": "Bundesliga 2025/26",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "133": {
+      "selected_target": "La Liga 2021/22",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "134": {
+      "selected_target": "AS Monaco (2012–2026)",
+      "cutoff_goals": 22,
+      "tied_valid_scorers": []
+    },
+    "135": {
+      "selected_target": "UEFA Europa League 2015/16",
+      "cutoff_goals": 5,
+      "tied_valid_scorers": []
+    },
+    "136": {
+      "selected_target": "AC Milan (2012–2026)",
+      "cutoff_goals": 28,
+      "tied_valid_scorers": []
+    },
+    "137": {
+      "selected_target": "Chelsea (2012–2026)",
+      "cutoff_goals": 27,
+      "tied_valid_scorers": []
+    },
+    "138": {
+      "selected_target": "Real Madrid (2012–2026)",
+      "cutoff_goals": 43,
+      "tied_valid_scorers": []
+    },
+    "139": {
+      "selected_target": "Villarreal (2012–2026)",
+      "cutoff_goals": 19,
+      "tied_valid_scorers": []
+    },
+    "140": {
+      "selected_target": "Bundesliga 2024/25",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "141": {
+      "selected_target": "Hoffenheim (2012–2026)",
+      "cutoff_goals": 19,
+      "tied_valid_scorers": []
+    },
+    "142": {
+      "selected_target": "UEFA Champions League 2018/19",
+      "cutoff_goals": 5,
+      "tied_valid_scorers": [
+        {
+          "player_id": 148455,
+          "player_name": "Mohamed Salah",
+          "club_name": "Liverpool",
+          "goals": 5,
+          "appearances": 12,
+          "nationality": "Egypt"
+        }
+      ]
+    },
+    "143": {
+      "selected_target": "Valencia (2012–2026)",
+      "cutoff_goals": 22,
+      "tied_valid_scorers": []
+    },
+    "144": {
+      "selected_target": "Atalanta (2012–2026)",
+      "cutoff_goals": 28,
+      "tied_valid_scorers": []
+    },
+    "145": {
+      "selected_target": "Köln (2012–2026)",
+      "cutoff_goals": 11,
+      "tied_valid_scorers": []
+    },
+    "146": {
+      "selected_target": "Premier League 2016/17",
+      "cutoff_goals": 15,
+      "tied_valid_scorers": []
+    },
+    "147": {
+      "selected_target": "Rayo Vallecano (2012–2026)",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "148": {
+      "selected_target": "Ligue 1 2015/16",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "149": {
+      "selected_target": "Premier League 2012/13",
+      "cutoff_goals": 15,
+      "tied_valid_scorers": []
+    },
+    "150": {
+      "selected_target": "Ligue 1 2020/21",
+      "cutoff_goals": 14,
+      "tied_valid_scorers": []
+    },
+    "151": {
+      "selected_target": "Girondins Bordeaux (2012–2026)",
+      "cutoff_goals": 14,
+      "tied_valid_scorers": []
+    },
+    "152": {
+      "selected_target": "Premier League 2019/20",
+      "cutoff_goals": 17,
+      "tied_valid_scorers": []
+    },
+    "153": {
+      "selected_target": "La Liga 2023/24",
+      "cutoff_goals": 15,
+      "tied_valid_scorers": []
+    },
+    "154": {
+      "selected_target": "UEFA Europa League 2013/14",
+      "cutoff_goals": 4,
+      "tied_valid_scorers": []
+    },
+    "155": {
+      "selected_target": "Bundesliga 2014/15",
+      "cutoff_goals": 11,
+      "tied_valid_scorers": []
+    },
+    "156": {
+      "selected_target": "Wolves (2012–2026)",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "157": {
+      "selected_target": "La Liga 2014/15",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "158": {
+      "selected_target": "La Liga 2025/26",
+      "cutoff_goals": 14,
+      "tied_valid_scorers": []
+    },
+    "159": {
+      "selected_target": "Serie A 2020/21",
+      "cutoff_goals": 16,
+      "tied_valid_scorers": []
+    },
+    "160": {
+      "selected_target": "Espanyol (2012–2026)",
+      "cutoff_goals": 16,
+      "tied_valid_scorers": []
+    },
+    "161": {
+      "selected_target": "Lazio (2012–2026)",
+      "cutoff_goals": 33,
+      "tied_valid_scorers": []
+    },
+    "162": {
+      "selected_target": "Serie A 2024/25",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "163": {
+      "selected_target": "Tottenham (2012–2026)",
+      "cutoff_goals": 23,
+      "tied_valid_scorers": []
+    },
+    "164": {
+      "selected_target": "Juventus (2012–2026)",
+      "cutoff_goals": 29,
+      "tied_valid_scorers": []
+    },
+    "165": {
+      "selected_target": "Ligue 1 2014/15",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "166": {
+      "selected_target": "Getafe (2012–2026)",
+      "cutoff_goals": 11,
+      "tied_valid_scorers": []
+    },
+    "167": {
+      "selected_target": "La Liga 2019/20",
+      "cutoff_goals": 11,
+      "tied_valid_scorers": []
+    },
+    "168": {
+      "selected_target": "La Liga 2015/16",
+      "cutoff_goals": 18,
+      "tied_valid_scorers": []
+    },
+    "169": {
+      "selected_target": "Premier League 2013/14",
+      "cutoff_goals": 15,
+      "tied_valid_scorers": []
+    },
+    "170": {
+      "selected_target": "La Liga 2018/19",
+      "cutoff_goals": 14,
+      "tied_valid_scorers": []
+    },
+    "171": {
+      "selected_target": "RB Leipzig (2012–2026)",
+      "cutoff_goals": 22,
+      "tied_valid_scorers": []
+    },
+    "172": {
+      "selected_target": "Bundesliga 2015/16",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "173": {
+      "selected_target": "UEFA Champions League 2014/15",
+      "cutoff_goals": 6,
+      "tied_valid_scorers": []
+    },
+    "174": {
+      "selected_target": "Sassuolo (2012–2026)",
+      "cutoff_goals": 17,
+      "tied_valid_scorers": []
+    },
+    "175": {
+      "selected_target": "UEFA Champions League 2015/16",
+      "cutoff_goals": 5,
+      "tied_valid_scorers": []
+    },
+    "176": {
+      "selected_target": "Nantes (2012–2026)",
+      "cutoff_goals": 11,
+      "tied_valid_scorers": []
+    },
+    "177": {
+      "selected_target": "Ligue 1 2017/18",
+      "cutoff_goals": 16,
+      "tied_valid_scorers": []
+    },
+    "178": {
+      "selected_target": "Bundesliga 2013/14",
+      "cutoff_goals": 14,
+      "tied_valid_scorers": []
+    },
+    "179": {
+      "selected_target": "Ligue 1 2018/19",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "180": {
+      "selected_target": "Manchester City (2012–2026)",
+      "cutoff_goals": 57,
+      "tied_valid_scorers": []
+    },
+    "181": {
+      "selected_target": "Crotone (2012–2026)",
+      "cutoff_goals": 3,
+      "tied_valid_scorers": []
+    },
+    "182": {
+      "selected_target": "Spezia (2012–2026)",
+      "cutoff_goals": 4,
+      "tied_valid_scorers": []
+    },
+    "183": {
+      "selected_target": "KAA Gent (2012–2026)",
+      "cutoff_goals": 16,
+      "tied_valid_scorers": []
+    },
+    "184": {
+      "selected_target": "Empoli (2012–2026)",
+      "cutoff_goals": 7,
+      "tied_valid_scorers": []
+    },
+    "185": {
+      "selected_target": "Bastia (2012–2026)",
+      "cutoff_goals": 6,
+      "tied_valid_scorers": []
+    },
+    "186": {
+      "selected_target": "Thonon Évian Grand Genève (2012–2026)",
+      "cutoff_goals": 3,
+      "tied_valid_scorers": []
+    },
+    "187": {
+      "selected_target": "Hamburger (2012–2026)",
+      "cutoff_goals": 8,
+      "tied_valid_scorers": []
+    },
+    "188": {
+      "selected_target": "Wigan Athletic (2012–2026)",
+      "cutoff_goals": 1,
+      "tied_valid_scorers": []
+    },
+    "189": {
+      "selected_target": "Cremonese (2012–2026)",
+      "cutoff_goals": 2,
+      "tied_valid_scorers": []
+    },
+    "190": {
+      "selected_target": "Zorya Lugansk (2012–2026)",
+      "cutoff_goals": 14,
+      "tied_valid_scorers": []
+    },
+    "191": {
+      "selected_target": "Trabzonspor (2012–2026)",
+      "cutoff_goals": 22,
+      "tied_valid_scorers": []
+    },
+    "192": {
+      "selected_target": "Pisa Sporting (2012–2026)",
+      "cutoff_goals": 1,
+      "tied_valid_scorers": []
+    },
+    "193": {
+      "selected_target": "Monza (2012–2026)",
+      "cutoff_goals": 4,
+      "tied_valid_scorers": []
+    },
+    "194": {
+      "selected_target": "Huddersfield Town (2012–2026)",
+      "cutoff_goals": 1,
+      "tied_valid_scorers": []
+    },
+    "195": {
+      "selected_target": "Lecce (2012–2026)",
+      "cutoff_goals": 5,
+      "tied_valid_scorers": []
+    },
+    "196": {
+      "selected_target": "Union Berlin (2012–2026)",
+      "cutoff_goals": 8,
+      "tied_valid_scorers": []
+    },
+    "197": {
+      "selected_target": "ESTAC Troyes (2012–2026)",
+      "cutoff_goals": 7,
+      "tied_valid_scorers": []
+    },
+    "198": {
+      "selected_target": "Norwich City (2012–2026)",
+      "cutoff_goals": 6,
+      "tied_valid_scorers": []
+    },
+    "199": {
+      "selected_target": "Aarhus GF (2012–2026)",
+      "cutoff_goals": 10,
+      "tied_valid_scorers": []
+    },
+    "200": {
+      "selected_target": "Venezia (2012–2026)",
+      "cutoff_goals": 2,
+      "tied_valid_scorers": []
+    },
+    "201": {
+      "selected_target": "Paderborn 07 (2012–2026)",
+      "cutoff_goals": 3,
+      "tied_valid_scorers": []
+    },
+    "202": {
+      "selected_target": "Bröndby IF (2012–2026)",
+      "cutoff_goals": 14,
+      "tied_valid_scorers": []
+    },
+    "203": {
+      "selected_target": "Aberdeen (2012–2026)",
+      "cutoff_goals": 16,
+      "tied_valid_scorers": []
+    },
+    "204": {
+      "selected_target": "Málaga (2012–2026)",
+      "cutoff_goals": 7,
+      "tied_valid_scorers": []
+    },
+    "205": {
+      "selected_target": "Huesca (2012–2026)",
+      "cutoff_goals": 2,
+      "tied_valid_scorers": []
+    },
+    "206": {
+      "selected_target": "Odense Boldklub (2012–2026)",
+      "cutoff_goals": 10,
+      "tied_valid_scorers": []
+    },
+    "207": {
+      "selected_target": "Randers (2012–2026)",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "208": {
+      "selected_target": "Bochum (2012–2026)",
+      "cutoff_goals": 6,
+      "tied_valid_scorers": []
+    },
+    "209": {
+      "selected_target": "Heart of Midlothian (2012–2026)",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "210": {
+      "selected_target": "Delfino Pescara 1936 (2012–2026)",
+      "cutoff_goals": 2,
+      "tied_valid_scorers": []
+    },
+    "211": {
+      "selected_target": "Dnipro Dnipropetrovsk (-2020) (2012–2026)",
+      "cutoff_goals": 7,
+      "tied_valid_scorers": []
+    },
+    "212": {
+      "selected_target": "Beşiktaş Jimnastik Kulübü (2012–2026)",
+      "cutoff_goals": 24,
+      "tied_valid_scorers": []
+    },
+    "213": {
+      "selected_target": "GD Estoril Praia (2012–2026)",
+      "cutoff_goals": 10,
+      "tied_valid_scorers": []
+    },
+    "214": {
+      "selected_target": "Royal Antwerp (2012–2026)",
+      "cutoff_goals": 11,
+      "tied_valid_scorers": []
+    },
+    "215": {
+      "selected_target": "Copenhagen (2012–2026)",
+      "cutoff_goals": 20,
+      "tied_valid_scorers": []
+    },
+    "216": {
+      "selected_target": "Brugge KV (2012–2026)",
+      "cutoff_goals": 23,
+      "tied_valid_scorers": []
+    },
+    "217": {
+      "selected_target": "Hibernian (2012–2026)",
+      "cutoff_goals": 11,
+      "tied_valid_scorers": []
+    },
+    "218": {
+      "selected_target": "Nottingham Forest (2012–2026)",
+      "cutoff_goals": 5,
+      "tied_valid_scorers": []
+    },
+    "219": {
+      "selected_target": "Asteras Tripolis (2012–2026)",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "220": {
+      "selected_target": "AZ Alkmaar (2012–2026)",
+      "cutoff_goals": 29,
+      "tied_valid_scorers": []
+    },
+    "221": {
+      "selected_target": "KV Oostende (2012–2026)",
+      "cutoff_goals": 11,
+      "tied_valid_scorers": []
+    },
+    "222": {
+      "selected_target": "Ajaccio (2012–2026)",
+      "cutoff_goals": 4,
+      "tied_valid_scorers": []
+    },
+    "223": {
+      "selected_target": "Rubin Kazan (2012–2026)",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "224": {
+      "selected_target": "Arminia Bielefeld (2012–2026)",
+      "cutoff_goals": 2,
+      "tied_valid_scorers": []
+    },
+    "225": {
+      "selected_target": "Catania (2012–2026)",
+      "cutoff_goals": 3,
+      "tied_valid_scorers": []
+    },
+    "226": {
+      "selected_target": "Kayserispor (2012–2026)",
+      "cutoff_goals": 14,
+      "tied_valid_scorers": []
+    },
+    "227": {
+      "selected_target": "Ingolstadt 04 (2012–2026)",
+      "cutoff_goals": 2,
+      "tied_valid_scorers": []
+    },
+    "228": {
+      "selected_target": "Inverness Caledonian Thistle (2012–2026)",
+      "cutoff_goals": 10,
+      "tied_valid_scorers": []
+    },
+    "229": {
+      "selected_target": "Spartak Moskva (2012–2026)",
+      "cutoff_goals": 19,
+      "tied_valid_scorers": []
+    },
+    "230": {
+      "selected_target": "Twente Enschede (2012–2026)",
+      "cutoff_goals": 17,
+      "tied_valid_scorers": []
+    },
+    "231": {
+      "selected_target": "Siena (2012–2026)",
+      "cutoff_goals": 1,
+      "tied_valid_scorers": []
+    },
+    "232": {
+      "selected_target": "Aalborg (2012–2026)",
+      "cutoff_goals": 11,
+      "tied_valid_scorers": []
+    },
+    "233": {
+      "selected_target": "Midtjylland (2012–2026)",
+      "cutoff_goals": 21,
+      "tied_valid_scorers": []
+    },
+    "234": {
+      "selected_target": "Hannover 96 (2012–2026)",
+      "cutoff_goals": 9,
+      "tied_valid_scorers": []
+    },
+    "235": {
+      "selected_target": "PEC Zwolle (2012–2026)",
+      "cutoff_goals": 14,
+      "tied_valid_scorers": []
+    },
+    "236": {
+      "selected_target": "PSV Eindhoven (2012–2026)",
+      "cutoff_goals": 38,
+      "tied_valid_scorers": []
+    },
+    "237": {
+      "selected_target": "Granada (2012–2026)",
+      "cutoff_goals": 8,
+      "tied_valid_scorers": []
+    },
+    "238": {
+      "selected_target": "CSKA Moscow (2012–2026)",
+      "cutoff_goals": 19,
+      "tied_valid_scorers": []
+    },
+    "239": {
+      "selected_target": "SM Caen (2012–2026)",
+      "cutoff_goals": 6,
+      "tied_valid_scorers": []
+    },
+    "240": {
+      "selected_target": "Krasnodar (2012–2026)",
+      "cutoff_goals": 22,
+      "tied_valid_scorers": []
+    },
+    "241": {
+      "selected_target": "Sint-Truidense VV (2012–2026)",
+      "cutoff_goals": 10,
+      "tied_valid_scorers": []
+    },
+    "242": {
+      "selected_target": "Nîmes Olympique (2012–2026)",
+      "cutoff_goals": 4,
+      "tied_valid_scorers": []
+    },
+    "243": {
+      "selected_target": "Benfica (2012–2026)",
+      "cutoff_goals": 34,
+      "tied_valid_scorers": []
+    },
+    "244": {
+      "selected_target": "Angers SCO (2012–2026)",
+      "cutoff_goals": 11,
+      "tied_valid_scorers": []
+    },
+    "245": {
+      "selected_target": "West Bromwich Albion (2012–2026)",
+      "cutoff_goals": 8,
+      "tied_valid_scorers": []
+    },
+    "246": {
+      "selected_target": "Heidenheim (2012–2026)",
+      "cutoff_goals": 5,
+      "tied_valid_scorers": []
+    },
+    "247": {
+      "selected_target": "Sporting CP (2012–2026)",
+      "cutoff_goals": 33,
+      "tied_valid_scorers": []
+    },
+    "248": {
+      "selected_target": "Fortuna Düsseldorf (2012–2026)",
+      "cutoff_goals": 4,
+      "tied_valid_scorers": []
+    },
+    "249": {
+      "selected_target": "Parma (2012–2026)",
+      "cutoff_goals": 10,
+      "tied_valid_scorers": []
+    },
+    "250": {
+      "selected_target": "Swansea City (2012–2026)",
+      "cutoff_goals": 11,
+      "tied_valid_scorers": []
+    },
+    "251": {
+      "selected_target": "Burnley (2012–2026)",
+      "cutoff_goals": 8,
+      "tied_valid_scorers": []
+    },
+    "252": {
+      "selected_target": "Willem Tilburg (2012–2026)",
+      "cutoff_goals": 9,
+      "tied_valid_scorers": []
+    },
+    "253": {
+      "selected_target": "Metz (2012–2026)",
+      "cutoff_goals": 7,
+      "tied_valid_scorers": []
+    },
+    "254": {
+      "selected_target": "Como 1907 (2012–2026)",
+      "cutoff_goals": 3,
+      "tied_valid_scorers": []
+    },
+    "255": {
+      "selected_target": "Dijon FCO (2012–2026)",
+      "cutoff_goals": 5,
+      "tied_valid_scorers": []
+    },
+    "256": {
+      "selected_target": "Porto (2012–2026)",
+      "cutoff_goals": 33,
+      "tied_valid_scorers": []
+    },
+    "257": {
+      "selected_target": "Nordsjaelland (2012–2026)",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "258": {
+      "selected_target": "Groningen (2012–2026)",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "259": {
+      "selected_target": "Sivasspor (2012–2026)",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "260": {
+      "selected_target": "Antalyaspor (2012–2026)",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "261": {
+      "selected_target": "Greuther Fürth (2012–2026)",
+      "cutoff_goals": 2,
+      "tied_valid_scorers": []
+    },
+    "262": {
+      "selected_target": "Panthessalonikios Athlitikos Omilos Konstantinoupoliton (2012–2026)",
+      "cutoff_goals": 18,
+      "tied_valid_scorers": []
+    },
+    "263": {
+      "selected_target": "Ross County (2012–2026)",
+      "cutoff_goals": 10,
+      "tied_valid_scorers": []
+    },
+    "264": {
+      "selected_target": "Royal Charleroi Sporting (2012–2026)",
+      "cutoff_goals": 16,
+      "tied_valid_scorers": []
+    },
+    "265": {
+      "selected_target": "Cádiz (2012–2026)",
+      "cutoff_goals": 4,
+      "tied_valid_scorers": []
+    },
+    "266": {
+      "selected_target": "Leeds United (2012–2026)",
+      "cutoff_goals": 5,
+      "tied_valid_scorers": []
+    },
+    "267": {
+      "selected_target": "Watford (2012–2026)",
+      "cutoff_goals": 6,
+      "tied_valid_scorers": []
+    },
+    "268": {
+      "selected_target": "RSC Anderlecht (2012–2026)",
+      "cutoff_goals": 18,
+      "tied_valid_scorers": []
+    },
+    "269": {
+      "selected_target": "KV Mechelen (2012–2026)",
+      "cutoff_goals": 15,
+      "tied_valid_scorers": []
+    },
+    "270": {
+      "selected_target": "SPAL (2012–2026)",
+      "cutoff_goals": 3,
+      "tied_valid_scorers": []
+    },
+    "271": {
+      "selected_target": "Caykur Rizespor (2012–2026)",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "272": {
+      "selected_target": "Dinamo Moskva (2012–2026)",
+      "cutoff_goals": 17,
+      "tied_valid_scorers": []
+    },
+    "273": {
+      "selected_target": "Ajax (2012–2026)",
+      "cutoff_goals": 37,
+      "tied_valid_scorers": []
+    },
+    "274": {
+      "selected_target": "Paris FC (2012–2026)",
+      "cutoff_goals": 2,
+      "tied_valid_scorers": []
+    },
+    "275": {
+      "selected_target": "AJ Auxerre (2012–2026)",
+      "cutoff_goals": 3,
+      "tied_valid_scorers": []
+    },
+    "276": {
+      "selected_target": "Le Havre (2012–2026)",
+      "cutoff_goals": 4,
+      "tied_valid_scorers": []
+    },
+    "277": {
+      "selected_target": "Vitória Guimarães (2012–2026)",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "278": {
+      "selected_target": "Dynamo Kyiv (2012–2026)",
+      "cutoff_goals": 25,
+      "tied_valid_scorers": []
+    },
+    "279": {
+      "selected_target": "Genoa CFC (2012–2026)",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "280": {
+      "selected_target": "KRC Genk (2012–2026)",
+      "cutoff_goals": 22,
+      "tied_valid_scorers": []
+    },
+    "281": {
+      "selected_target": "Motherwell (2012–2026)",
+      "cutoff_goals": 14,
+      "tied_valid_scorers": []
+    },
+    "282": {
+      "selected_target": "Kilmarnock (2012–2026)",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "283": {
+      "selected_target": "Alanyaspor (2012–2026)",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "284": {
+      "selected_target": "Heerenveen (2012–2026)",
+      "cutoff_goals": 17,
+      "tied_valid_scorers": []
+    },
+    "285": {
+      "selected_target": "Luton Town (2012–2026)",
+      "cutoff_goals": 1,
+      "tied_valid_scorers": []
+    },
+    "286": {
+      "selected_target": "Cesena (2012–2026)",
+      "cutoff_goals": 1,
+      "tied_valid_scorers": []
+    },
+    "287": {
+      "selected_target": "Standard Liège (2012–2026)",
+      "cutoff_goals": 14,
+      "tied_valid_scorers": []
+    },
+    "288": {
+      "selected_target": "KV Kortrijk (2012–2026)",
+      "cutoff_goals": 11,
+      "tied_valid_scorers": []
+    },
+    "289": {
+      "selected_target": "Elche (2012–2026)",
+      "cutoff_goals": 6,
+      "tied_valid_scorers": []
+    },
+    "290": {
+      "selected_target": "Leganés (2012–2026)",
+      "cutoff_goals": 5,
+      "tied_valid_scorers": []
+    },
+    "291": {
+      "selected_target": "Fenerbahce (2012–2026)",
+      "cutoff_goals": 26,
+      "tied_valid_scorers": []
+    },
+    "292": {
+      "selected_target": "Feyenoord (2012–2026)",
+      "cutoff_goals": 31,
+      "tied_valid_scorers": []
+    },
+    "293": {
+      "selected_target": "Darmstadt 98 (2012–2026)",
+      "cutoff_goals": 3,
+      "tied_valid_scorers": []
+    },
+    "294": {
+      "selected_target": "Zulte Waregem (2012–2026)",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "295": {
+      "selected_target": "Braga (2012–2026)",
+      "cutoff_goals": 24,
+      "tied_valid_scorers": []
+    },
+    "296": {
+      "selected_target": "Union Saint-Gilloise (2012–2026)",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "297": {
+      "selected_target": "Athlitiki Enosi Konstantinoupoleos (2012–2026)",
+      "cutoff_goals": 15,
+      "tied_valid_scorers": []
+    },
+    "298": {
+      "selected_target": "GFC Ajaccio (2012–2026)",
+      "cutoff_goals": 1,
+      "tied_valid_scorers": []
+    },
+    "299": {
+      "selected_target": "Marítimo (2012–2026)",
+      "cutoff_goals": 9,
+      "tied_valid_scorers": []
+    },
+    "300": {
+      "selected_target": "Celtic (2012–2026)",
+      "cutoff_goals": 32,
+      "tied_valid_scorers": []
+    },
+    "301": {
+      "selected_target": "Basaksehir (2012–2026)",
+      "cutoff_goals": 18,
+      "tied_valid_scorers": []
+    },
+    "302": {
+      "selected_target": "Shakhtar Donetsk (2012–2026)",
+      "cutoff_goals": 27,
+      "tied_valid_scorers": []
+    },
+    "303": {
+      "selected_target": "Hellas Verona (2012–2026)",
+      "cutoff_goals": 9,
+      "tied_valid_scorers": []
+    },
+    "304": {
+      "selected_target": "Atromitos (2012–2026)",
+      "cutoff_goals": 11,
+      "tied_valid_scorers": []
+    },
+    "305": {
+      "selected_target": "Nuremberg (2012–2026)",
+      "cutoff_goals": 3,
+      "tied_valid_scorers": []
+    },
+    "306": {
+      "selected_target": "Deportivo de La Coruña (2012–2026)",
+      "cutoff_goals": 5,
+      "tied_valid_scorers": []
+    },
+    "307": {
+      "selected_target": "Ipswich Town (2012–2026)",
+      "cutoff_goals": 1,
+      "tied_valid_scorers": []
+    },
+    "308": {
+      "selected_target": "Rangers (2012–2026)",
+      "cutoff_goals": 17,
+      "tied_valid_scorers": []
+    },
+    "309": {
+      "selected_target": "Kasimpasa (2012–2026)",
+      "cutoff_goals": 20,
+      "tied_valid_scorers": []
+    },
+    "310": {
+      "selected_target": "Mallorca (2012–2026)",
+      "cutoff_goals": 8,
+      "tied_valid_scorers": []
+    },
+    "311": {
+      "selected_target": "Nancy-Lorraine (2012–2026)",
+      "cutoff_goals": 2,
+      "tied_valid_scorers": []
+    },
+    "312": {
+      "selected_target": "Hull City (2012–2026)",
+      "cutoff_goals": 4,
+      "tied_valid_scorers": []
+    },
+    "313": {
+      "selected_target": "Almería (2012–2026)",
+      "cutoff_goals": 6,
+      "tied_valid_scorers": []
+    },
+    "314": {
+      "selected_target": "Vitesse Arnhem (2012–2026)",
+      "cutoff_goals": 16,
+      "tied_valid_scorers": []
+    },
+    "315": {
+      "selected_target": "Zenit Saint Petersburg (2012–2026)",
+      "cutoff_goals": 27,
+      "tied_valid_scorers": []
+    },
+    "316": {
+      "selected_target": "Sporting Gijón (2012–2026)",
+      "cutoff_goals": 2,
+      "tied_valid_scorers": []
+    },
+    "317": {
+      "selected_target": "Akhmat Grozny (2012–2026)",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "318": {
+      "selected_target": "Utrecht (2012–2026)",
+      "cutoff_goals": 19,
+      "tied_valid_scorers": []
+    },
+    "319": {
+      "selected_target": "Rostov (2012–2026)",
+      "cutoff_goals": 16,
+      "tied_valid_scorers": []
+    },
+    "320": {
+      "selected_target": "PAS Giannina (2012–2026)",
+      "cutoff_goals": 9,
+      "tied_valid_scorers": []
+    },
+    "321": {
+      "selected_target": "Valenciennes (2012–2026)",
+      "cutoff_goals": 3,
+      "tied_valid_scorers": []
+    },
+    "322": {
+      "selected_target": "Konyaspor (2012–2026)",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "323": {
+      "selected_target": "St. Pauli (2012–2026)",
+      "cutoff_goals": 3,
+      "tied_valid_scorers": []
+    },
+    "324": {
+      "selected_target": "Benevento (2012–2026)",
+      "cutoff_goals": 2,
+      "tied_valid_scorers": []
+    },
+    "325": {
+      "selected_target": "Brescia (2012–2026)",
+      "cutoff_goals": 1,
+      "tied_valid_scorers": []
+    },
+    "326": {
+      "selected_target": "Carpi (2012–2026)",
+      "cutoff_goals": 1,
+      "tied_valid_scorers": []
+    },
+    "327": {
+      "selected_target": "Salernitana 1919 (2012–2026)",
+      "cutoff_goals": 4,
+      "tied_valid_scorers": []
+    },
+    "328": {
+      "selected_target": "Heracles Almelo (2012–2026)",
+      "cutoff_goals": 16,
+      "tied_valid_scorers": []
+    },
+    "329": {
+      "selected_target": "Clermont Foot 63 (2012–2026)",
+      "cutoff_goals": 4,
+      "tied_valid_scorers": []
+    },
+    "330": {
+      "selected_target": "Deportivo Alavés (2012–2026)",
+      "cutoff_goals": 10,
+      "tied_valid_scorers": []
+    },
+    "331": {
+      "selected_target": "Amiens (2012–2026)",
+      "cutoff_goals": 3,
+      "tied_valid_scorers": []
+    },
+    "332": {
+      "selected_target": "Vorskla Poltava (2012–2026)",
+      "cutoff_goals": 11,
+      "tied_valid_scorers": []
+    },
+    "333": {
+      "selected_target": "ADO Den Haag (2012–2026)",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "334": {
+      "selected_target": "Rio Ave (2012–2026)",
+      "cutoff_goals": 12,
+      "tied_valid_scorers": []
+    },
+    "335": {
+      "selected_target": "Gaziantep (2012–2026)",
+      "cutoff_goals": 9,
+      "tied_valid_scorers": []
+    },
+    "336": {
+      "selected_target": "Frosinone (2012–2026)",
+      "cutoff_goals": 4,
+      "tied_valid_scorers": []
+    },
+    "337": {
+      "selected_target": "Olympiacos (2012–2026)",
+      "cutoff_goals": 20,
+      "tied_valid_scorers": []
+    },
+    "338": {
+      "selected_target": "Livorno 1915 (2012–2026)",
+      "cutoff_goals": 1,
+      "tied_valid_scorers": []
+    },
+    "339": {
+      "selected_target": "EA Guingamp (2012–2026)",
+      "cutoff_goals": 10,
+      "tied_valid_scorers": []
+    },
+    "340": {
+      "selected_target": "Cercle Brugge (2012–2026)",
+      "cutoff_goals": 8,
+      "tied_valid_scorers": []
+    },
+    "341": {
+      "selected_target": "Queens Park Rangers (2012–2026)",
+      "cutoff_goals": 2,
+      "tied_valid_scorers": []
+    },
+    "342": {
+      "selected_target": "Las Palmas (2012–2026)",
+      "cutoff_goals": 7,
+      "tied_valid_scorers": []
+    },
+    "343": {
+      "selected_target": "Eintracht Braunschweig (2012–2026)",
+      "cutoff_goals": 1,
+      "tied_valid_scorers": []
+    },
+    "344": {
+      "selected_target": "Lokomotiv Moscow (2012–2026)",
+      "cutoff_goals": 22,
+      "tied_valid_scorers": []
+    },
+    "345": {
+      "selected_target": "Panathinaikos Athlitikos Omilos (2012–2026)",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "346": {
+      "selected_target": "St. Johnstone (2012–2026)",
+      "cutoff_goals": 14,
+      "tied_valid_scorers": []
+    },
+    "347": {
+      "selected_target": "Stade Reims (2012–2026)",
+      "cutoff_goals": 13,
+      "tied_valid_scorers": []
+    },
+    "348": {
+      "selected_target": "Real Valladolid (2012–2026)",
+      "cutoff_goals": 6,
+      "tied_valid_scorers": []
+    },
+    "349": {
+      "selected_target": "Palermo (2012–2026)",
+      "cutoff_goals": 6,
+      "tied_valid_scorers": []
+    },
+    "350": {
+      "selected_target": "Sparta Rotterdam (2012–2026)",
+      "cutoff_goals": 9,
+      "tied_valid_scorers": []
+    },
+    "351": {
+      "selected_target": "Reading (2012–2026)",
+      "cutoff_goals": 1,
+      "tied_valid_scorers": []
+    },
+    "352": {
+      "selected_target": "Middlesbrough (2012–2026)",
+      "cutoff_goals": 1,
+      "tied_valid_scorers": []
+    },
+    "353": {
+      "selected_target": "Ural Yekaterinburg (2012–2026)",
+      "cutoff_goals": 11,
+      "tied_valid_scorers": []
+    },
+    "354": {
+      "selected_target": "Galatasaray (2012–2026)",
+      "cutoff_goals": 28,
+      "tied_valid_scorers": []
+    },
+    "355": {
+      "selected_target": "Holstein Kiel (2012–2026)",
+      "cutoff_goals": 1,
+      "tied_valid_scorers": []
+    },
+    "356": {
+      "selected_target": "Sunderland AFC (2012–2026)",
+      "cutoff_goals": 6,
+      "tied_valid_scorers": []
+    },
+    "357": {
+      "selected_target": "Sochaux-Montbéliard (2012–2026)",
+      "cutoff_goals": 4,
+      "tied_valid_scorers": []
+    },
+    "358": {
+      "selected_target": "Fulham (2012–2026)",
+      "cutoff_goals": 9,
+      "tied_valid_scorers": []
+    },
+    "359": {
+      "selected_target": "Cardiff City (2012–2026)",
+      "cutoff_goals": 3,
+      "tied_valid_scorers": []
+    },
+    "360": {
+      "selected_target": "Sheffield United (2012–2026)",
+      "cutoff_goals": 4,
+      "tied_valid_scorers": []
+    }
+  }
+}

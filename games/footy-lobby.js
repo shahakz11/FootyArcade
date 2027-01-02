@@ -80,10 +80,11 @@
       name_es: 'Máximos Goleadores',
       name_pt: 'Artilheiros',
       description:
-        "Guess the top 10 soccer scorers across Europe's top five leagues, UEFA competitions, and post-2012 club-era leaderboards (2012/13–2025/26) before your lives run out.",
+        "Guess the top 10 soccer scorers across Europe's top five leagues, UEFA competitions, and post-2012 top-flight & UEFA club-era leaderboards (2012/13–2025/26) before your lives run out.",
       description_es:
-        'Adivina los 10 máximos goleadores en las cinco grandes ligas europeas, competiciones UEFA y rankings de clubes desde 2012 (2012/13–2025/26).',
-      description_pt: 'Nomeie os 10 maiores goleadores das grandes ligas e clubes desde 2012.',
+        'Adivina los 10 máximos goleadores en las cinco grandes ligas europeas, competiciones UEFA y rankings de clubes en primera división y UEFA desde 2012 (2012/13–2025/26).',
+      description_pt:
+        'Nomeie os 10 maiores artilheiros das grandes ligas europeias, torneios UEFA e rankings de clubes na primeira divisão e UEFA desde 2012 (2012/13–2025/26).',
       link: 'games/top_scorers.html',
       link_es: 'es/games/top_scorers.html',
       link_pt: 'pt/games/top_scorers.html',

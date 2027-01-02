@@ -82,16 +82,21 @@
       tpl.innerHTML = html;
       return tpl.content?.firstElementChild || null;
     };
-    const setRowPlayerName = (el, name, isVar, playerId) => {
+    const setRowPlayerName = (el, name, isVar, playerId, isTiedMatch) => {
       const linkNode = makePlayerNameLinkNode(name, playerId);
-      if (isVar) {
+      if (isVar || isTiedMatch) {
         el.textContent = '';
-        const wrap = mk('span', 'inline-flex items-center gap-2');
+        const wrap = mk('span', 'inline-flex items-center gap-2 flex-wrap');
         const nameSpan = mk('span', '');
         if (linkNode) nameSpan.appendChild(linkNode);
         else nameSpan.textContent = name;
         wrap.appendChild(nameSpan);
-        wrap.appendChild(mk('span', 'var-approved-badge', 'VAR'));
+        if (isVar) {
+          wrap.appendChild(mk('span', 'var-approved-badge', 'VAR'));
+        }
+        if (isTiedMatch) {
+          wrap.appendChild(mk('span', 'var-approved-badge', tr('top10_tied_badge', 'TIED')));
+        }
         el.appendChild(wrap);
       } else if (linkNode) {
         el.textContent = '';
@@ -147,7 +152,13 @@
       const textEl = row?.querySelector('.player-name');
       const rEl = row?.querySelector('.redacted-box');
       if (textEl) {
-        setRowPlayerName(textEl, item.player_name, withVar && item.is_var, item.player_id);
+        setRowPlayerName(
+          textEl,
+          item.player_name,
+          withVar && item.is_var,
+          item.player_id,
+          item.is_tied_match
+        );
         textEl.classList.remove('hidden');
         if (markError) textEl.classList.add('text-error/80');
       }
@@ -185,7 +196,10 @@
         if (p && p.Name) addedNames.add(p.Name.toLowerCase());
       });
       const boardItems = Array.isArray(gameData && gameData[DATA_KEY]) ? gameData[DATA_KEY] : [];
-      boardItems.forEach((item) => {
+      const tiedItems = Array.isArray(gameData && gameData.tied_valid_scorers)
+        ? gameData.tied_valid_scorers
+        : [];
+      [...boardItems, ...tiedItems].forEach((item) => {
         if (!item || !item.player_name) return;
         const pid = getPlayerId(item);
         const nl = item.player_name.toLowerCase();
@@ -240,19 +254,37 @@
       }
 
       // 2. Duplicate check: only block if this exact player_id (or legacy name-only entry) was already guessed
-      const alreadyCorrect =
+      let alreadyCorrect =
         matchedIdx === -1 &&
         ((matchedId !== null && guessed.has(matchedId)) ||
           items.some(
             (item, idx) =>
               guessed.has(getItemKey(item, idx)) && FootyUI.isPlayerMatch(matched, item)
           ));
-      const alreadyWrong = matchedIdx === -1 && !alreadyCorrect && Boolean(wrong?.has?.(matched));
+
+      // 3. Optional tied-at-cutoff check (provided by Top Scorers engine)
+      let tiedMatch = null;
+      if (matchedIdx === -1 && !alreadyCorrect && config.matchTied) {
+        const tRes = config.matchTied({
+          matched,
+          matchedId,
+          activeGameData,
+          guessed,
+          bonusTiedPlayers,
+          getPlayerId,
+        });
+        if (tRes?.alreadyCorrect) alreadyCorrect = true;
+        else if (tRes?.tiedMatch) tiedMatch = tRes.tiedMatch;
+      }
+
+      const alreadyWrong =
+        matchedIdx === -1 && !alreadyCorrect && !tiedMatch && Boolean(wrong?.has?.(matched));
 
       return {
         alreadyCorrect,
         alreadyWrong,
         matchedIndices: matchedIdx !== -1 ? [matchedIdx] : [],
+        tiedMatch,
       };
     };
 
@@ -262,6 +294,7 @@
     let score = 0;
     let gameOver = false;
     let guessedPlayers = new Set();
+    let bonusTiedPlayers = new Set();
     let manuallyRevealed = new Set();
     let revealedHints = new Set();
     let guessHistory = [];
@@ -339,6 +372,7 @@
       score = 0;
       gameOver = false;
       guessedPlayers = new Set();
+      bonusTiedPlayers = new Set();
       manuallyRevealed = new Set();
       revealedHints = new Set();
       guessHistory = [];
@@ -356,6 +390,20 @@
       renderTable();
     }
 
+    const resolveKeys = config.resolveSavedKeys || defaultResolveSavedKeys;
+    const restoreTiedState = (saved, items, gSet) =>
+      Boolean(
+        config.restoreTied?.({
+          saved,
+          items,
+          guessedPlayers: gSet,
+          bonusTiedPlayers,
+          activeGameData,
+          getItemKey,
+          getPlayerId,
+        })
+      );
+
     const persistence = kit.createPersistenceLifecycle({
       storage: () => storage,
       gameId: GAME_ID,
@@ -368,6 +416,7 @@
         score,
         lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
         guessedPlayers: Array.from(guessedPlayers),
+        ...(bonusTiedPlayers.size ? { bonusTiedPlayers: Array.from(bonusTiedPlayers) } : {}),
         manuallyRevealed: Array.from(manuallyRevealed),
         revealedHints: Array.from(revealedHints),
         wrongGuesses: wrongGuesses ? wrongGuesses.getAll() : [],
@@ -387,8 +436,10 @@
         }
 
         const items = getItems();
-        const resolveKeys = config.resolveSavedKeys || defaultResolveSavedKeys;
         resolveKeys(saved.guessedPlayers, guessedPlayers, items);
+
+        const restoredTiedSwap = restoreTiedState(saved, items, guessedPlayers);
+
         resolveKeys(saved.manuallyRevealed, manuallyRevealed, items);
         resolveKeys(saved.revealedHints, revealedHints, items);
 
@@ -399,13 +450,17 @@
           guessHistory = sanitizeRestoredGuessHistory(saved.guessHistory);
         }
 
-        items.forEach((item, i) => {
-          const itemKey = getItemKey(item, i);
-          const isGuessed = guessedPlayers.has(itemKey);
-          const isManual = manuallyRevealed.has(itemKey);
-          if (isGuessed || isManual || revealedHints.has(itemKey)) revealHint(i, true);
-          if (isGuessed) revealRow(i, item.player_name, isManual);
-        });
+        if (restoredTiedSwap) {
+          renderTable();
+        } else {
+          items.forEach((item, i) => {
+            const itemKey = getItemKey(item, i);
+            const isGuessed = guessedPlayers.has(itemKey);
+            const isManual = manuallyRevealed.has(itemKey);
+            if (isGuessed || isManual || revealedHints.has(itemKey)) revealHint(i, true);
+            if (isGuessed) revealRow(i, item.player_name, isManual);
+          });
+        }
       },
       onAlreadyPlayed: (result, { stats, bitLinks }) => {
         gameOver = true;
@@ -414,6 +469,11 @@
         setText('score-counter', score);
 
         const items = getItems();
+        if (Array.isArray(result.guessedPlayers)) {
+          const solved = new Set();
+          resolveKeys(result.guessedPlayers, solved, items);
+          if (restoreTiedState(result, items, solved)) renderTable();
+        }
         items.forEach((item, i) => {
           revealHint(i, true);
           revealUnrevealedRow(item, i, false, false);
@@ -535,7 +595,8 @@
           playerNameWrap,
           item.player_name || '',
           item.is_var,
-          isGuessed ? item.player_id : null
+          isGuessed ? item.player_id : null,
+          isGuessed && item.is_tied_match
         );
         nameTd.appendChild(playerNameWrap);
         nameTd.appendChild(
@@ -776,13 +837,20 @@
           const unsolvedItems = items.filter(
             (item, idx) => !guessedPlayers.has(getItemKey(item, idx))
           );
+          const extraTargets =
+            config.getExtraTargets?.({
+              activeGameData,
+              guessedPlayers,
+              bonusTiedPlayers,
+              getPlayerId,
+            }) || [];
           const solvedItems = items.filter((item, idx) =>
             guessedPlayers.has(getItemKey(item, idx))
           );
           matched = await FootyUI.resolveBoardAwarePlayer({
             rawGuess: raw,
             selected: matched,
-            targets: unsolvedItems,
+            targets: [...unsolvedItems, ...extraTargets],
             secondaryTargets: solvedItems,
             pools: [allPlayersPool],
             fallback: fallbackLookup,
@@ -828,7 +896,30 @@
       }
 
       let found = false;
+      let tiedRes = null;
       const newlySolvedIndices = [];
+      if (matchRes.tiedMatch && !matchedIndices.length && config.applyTied) {
+        tiedRes = config.applyTied({
+          tiedMatch: matchRes.tiedMatch,
+          matched,
+          items,
+          guessedPlayers,
+          bonusTiedPlayers,
+          activeGameData,
+          getItemKey,
+          getPlayerId,
+        });
+        if (tiedRes?.kind === 'slot') {
+          syncScore();
+          renderTable();
+          const newRow = $(`row-${tiedRes.slotIdx}`);
+          if (newRow) flashReveal(newRow, 2000);
+          newlySolvedIndices.push(tiedRes.slotIdx);
+          found = true;
+        } else if (tiedRes?.kind === 'bonus') {
+          found = true;
+        }
+      }
       matchedIndices.forEach((idx) => {
         const item = items[idx];
         if (!item) return;
@@ -843,10 +934,18 @@
       });
 
       if (found) {
+        const isBonus = tiedRes?.kind === 'bonus';
+        const guessLabel = tiedRes ? tiedRes.name : matched.Name;
+        const tiedFb = tiedRes?.feedback || null;
+        const stepNum = isBonus
+          ? items.length
+          : newlySolvedIndices.length
+            ? newlySolvedIndices[0] + 1
+            : score;
         FootyUI.trackGuess({
-          guess: matched.Name,
+          guess: guessLabel,
           isCorrect: true,
-          step: matchedIndices.length ? matchedIndices[0] + 1 : score,
+          step: stepNum,
           target: puzzleTarget,
           lives: livesCtrl.get(),
           score: score,
@@ -854,21 +953,26 @@
         });
         $('score-counter').textContent = score;
         if (pnpMode) {
-          kit.onGuessResult?.({
-            isCorrect: true,
-            points: newlySolvedIndices.length,
-            slotIds: newlySolvedIndices,
-            guessName: matched.Name,
-            boardExhausted: guessedPlayers.size >= items.length,
-          });
+          if (isBonus) FootyUI.toast(tiedFb.message, 'success');
+          else {
+            kit.onGuessResult?.({
+              isCorrect: true,
+              points: newlySolvedIndices.length,
+              slotIds: newlySolvedIndices,
+              guessName: guessLabel,
+              boardExhausted: guessedPlayers.size >= items.length,
+            });
+          }
           return;
         }
         FootyUI.showFeedback({
           isCorrect: true,
-          title: tr('top10_correct_title', 'CORRECT!'),
-          message: tr('top10_correct_msg', `${matched.Name} is on the list!`, {
-            name: matched.Name,
-          }),
+          title: tiedFb ? tiedFb.title : tr('top10_correct_title', 'CORRECT!'),
+          message: tiedFb
+            ? tiedFb.message
+            : tr('top10_correct_msg', `${matched.Name} is on the list!`, {
+                name: matched.Name,
+              }),
         });
         const rankLabel = newlySolvedIndices.length
           ? newlySolvedIndices.map((idx) => `#${idx + 1}`).join(', ')
@@ -876,17 +980,19 @@
         recordTimelineStep({
           action: 'guess',
           outcome: 'correct',
-          label: matched.Name,
-          context: tr('top10_tl_rank_progress', `Rank ${rankLabel} (${score}/${items.length})`, {
-            rank: rankLabel,
-            score,
-            total: items.length,
-          }),
+          label: guessLabel,
+          context: tiedFb
+            ? tiedFb.context
+            : tr('top10_tl_rank_progress', `Rank ${rankLabel} (${score}/${items.length})`, {
+                rank: rankLabel,
+                score,
+                total: items.length,
+              }),
           livesLeft: livesCtrl.get(),
-          clueNum: newlySolvedIndices.length ? newlySolvedIndices[0] + 1 : score,
+          clueNum: stepNum,
           totalClues: items.length,
         });
-        checkWinLoss();
+        if (!isBonus) checkWinLoss();
         saveCurrentProgress();
       } else {
         wrongGuesses.add(matched);
@@ -1076,7 +1182,13 @@
       const redactEl = row.querySelector('.redacted-box');
       const item = getItems()[index];
 
-      setRowPlayerName(textEl, name, item && item.is_var, item && item.player_id);
+      setRowPlayerName(
+        textEl,
+        name,
+        item && item.is_var,
+        item && item.player_id,
+        item && item.is_tied_match
+      );
       textEl.classList.remove('hidden');
       if (redactEl) redactEl.classList.add('hidden');
 
@@ -1165,6 +1277,7 @@
         outcome,
         {
           guessHistory,
+          guessedPlayers: Array.from(guessedPlayers),
         }
       );
 
@@ -1395,6 +1508,7 @@
         score,
         gameOver,
         guessedPlayers: Array.from(guessedPlayers),
+        bonusTiedPlayers: Array.from(bonusTiedPlayers),
         manuallyRevealed: Array.from(manuallyRevealed),
         revealedHints: Array.from(revealedHints),
         lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,

@@ -306,9 +306,6 @@
     "max_cls": 0.1,
     "drift_margin": 0.03,
     "per_route_max_cls": {
-      "/pt/games/anyone_but.html": {
-        "320x568": 0.14
-      },
       "/leagues/europa-league/top-transfers/": {
         "390x844": 0.13
       },

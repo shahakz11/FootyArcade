@@ -58,9 +58,125 @@ def build_transfer_club_cleaner(loaded_aliases: dict[str, str] | None = None):
 BIG5_LEAGUE_COMPS = {"GB1", "ES1", "IT1", "L1", "FR1"}
 EXTRA_DOMESTIC_EURO_COMPS = {"NL1", "PO1", "TR1", "SC1", "BE1", "GR1", "DK1", "RU1", "UKR1"}
 EXTRA_EURO_ALL_COMPS = EXTRA_DOMESTIC_EURO_COMPS | BIG5_LEAGUE_COMPS | {"CL", "EL"}
+MIN_CLUB_ERA_CUTOFF_GOALS = 11
+TOP_SCORERS_TIES_ARTIFACT_PATH = os.path.join("data", "top_scorers_ties.json")
 
 
-def build_big5_club_era_candidates(df_apps_target):
+def extract_tied_at_cutoff_scorers(full_group_df, top10_df):
+    """Return all players in full_group_df tied at the 10th-place goal cutoff who are not in top10_df."""
+    if full_group_df is None or top10_df is None or len(top10_df) < 10:
+        return []
+    cutoff_goals = int(top10_df.iloc[-1]["goals"])
+    if cutoff_goals <= 0:
+        return []
+
+    top10_pids = set()
+    top10_names = set()
+    for _, r in top10_df.iterrows():
+        pid_val = normalize_entity_id(r.get("player_id"))
+        if pid_val is not None:
+            top10_pids.add(str(pid_val))
+        pname = normalize_search_text(str(r.get("player_name") or ""))
+        if pname:
+            top10_names.add(pname)
+
+    tied_df = full_group_df[full_group_df["goals"] == cutoff_goals].copy()
+    if tied_df.empty:
+        return []
+
+    sort_cols = [c for c in ("appearances", "player_name") if c in tied_df.columns]
+    if sort_cols:
+        tied_df = tied_df.sort_values(by=sort_cols, ascending=[True] * len(sort_cols))
+
+    tied_records = []
+    seen_pids = set()
+    for _, r in tied_df.iterrows():
+        pid_val = normalize_entity_id(r.get("player_id"))
+        pname = str(r.get("player_name") or "").strip()
+        if not pname:
+            continue
+        if pid_val is not None and str(pid_val) in top10_pids:
+            continue
+        if pid_val is None and normalize_search_text(pname) in top10_names:
+            continue
+        dedup_key = str(pid_val) if pid_val is not None else normalize_search_text(pname)
+        if dedup_key in seen_pids:
+            continue
+        seen_pids.add(dedup_key)
+
+        raw_nat = r.get("nationality")
+        if raw_nat is None or (isinstance(raw_nat, float) and pd.isna(raw_nat)):
+            raw_nat = r.get("country_of_citizenship", "")
+        nat_str = (
+            normalize_nationality(str(raw_nat or "").strip()) if str(raw_nat or "").strip() else ""
+        )
+        tied_records.append(
+            {
+                "player_id": int(pid_val) if is_numeric_entity_id(pid_val) else pid_val,
+                "player_name": pname,
+                "club_name": str(r.get("club_name") or "").strip(),
+                "goals": int(r["goals"]),
+                "appearances": int(r.get("appearances") or 0),
+                "nationality": nat_str,
+            }
+        )
+    return tied_records
+
+
+def filter_club_era_candidates_by_cutoff(candidates, min_cutoff_goals=MIN_CLUB_ERA_CUTOFF_GOALS):
+    """Filter out brief top-flight club-era candidates whose 10th-place goal cutoff is below min_cutoff_goals."""
+    if not min_cutoff_goals or min_cutoff_goals <= 0:
+        return list(candidates)
+    filtered = []
+    for cand in candidates:
+        _, _, top10 = cand
+        if top10 is None or len(top10) < 10:
+            continue
+        cutoff_goals = int(top10.iloc[-1]["goals"])
+        if cutoff_goals >= min_cutoff_goals:
+            filtered.append(cand)
+    return filtered
+
+
+def build_top_scorers_ties_artifact(
+    scorers_df,
+    seasonal_full_groups=None,
+    club_era_full_groups=None,
+    output_path=TOP_SCORERS_TIES_ARTIFACT_PATH,
+):
+    """Build and write companion JSON artifact mapping each game_day to its tied-at-10th scorers."""
+    seasonal_map = seasonal_full_groups or {}
+    club_era_map = club_era_full_groups or {}
+    days_payload = {}
+
+    if scorers_df is not None and not scorers_df.empty:
+        for game_day, day_df in scorers_df.groupby("game_day", sort=True):
+            day_int = int(game_day)
+            target_label = str(day_df.iloc[0]["selected_target"]).strip()
+            cutoff_goals = int(day_df.iloc[-1]["goals"]) if len(day_df) >= 10 else 0
+            full_grp = seasonal_map.get(target_label)
+            if full_grp is None:
+                full_grp = club_era_map.get(target_label)
+            tied_list = (
+                extract_tied_at_cutoff_scorers(full_grp, day_df) if full_grp is not None else []
+            )
+            days_payload[str(day_int)] = {
+                "selected_target": target_label,
+                "cutoff_goals": cutoff_goals,
+                "tied_valid_scorers": tied_list,
+            }
+
+    artifact = {"version": 1, "days": days_payload}
+    if output_path:
+        parent_dir = os.path.dirname(output_path)
+        if parent_dir:
+            os.makedirs(parent_dir, exist_ok=True)
+        with open(output_path, "w", encoding="utf-8") as f_out:
+            json.dump(artifact, f_out, ensure_ascii=False, indent=2)
+    return artifact
+
+
+def build_big5_club_era_candidates(df_apps_target, min_cutoff_goals=0):
     """Section 6b: Post-2012 club-era top scorer targets restricted to Big-5 league clubs."""
     df_club_apps = df_apps_target[df_apps_target["competition_id"] != "FIWC"].copy()
     if "player_club_id" in df_club_apps.columns:
@@ -110,6 +226,8 @@ def build_big5_club_era_candidates(df_apps_target):
         top10 = (
             grp.sort_values(by=["goals", "appearances"], ascending=[False, True]).head(10).copy()
         )
+        if min_cutoff_goals > 0 and int(top10.iloc[-1]["goals"]) < min_cutoff_goals:
+            continue
         total_top10_goals = int(top10["goals"].sum())
         club_era_candidates.append((total_top10_goals, club_name, top10))
 
@@ -124,6 +242,7 @@ def build_extra_euro_club_era_candidates(
     existing_cand_clubs,
     clean_club_name_fn,
     qualifying_rounds=None,
+    min_cutoff_goals=0,
 ):
     """Section 6c: Full domestic + UEFA club-era totals for covered non-Big-5 European leagues.
 
@@ -206,6 +325,8 @@ def build_extra_euro_club_era_candidates(
         top10 = (
             grp.sort_values(by=["goals", "appearances"], ascending=[False, True]).head(10).copy()
         )
+        if min_cutoff_goals > 0 and int(top10.iloc[-1]["goals"]) < min_cutoff_goals:
+            continue
         euro_club_candidates.append((int(top10["goals"].sum()), club_name, top10))
     euro_club_candidates.sort(key=lambda x: (-x[0], x[1]))
     return euro_club_candidates, euro_club_stats
@@ -1758,6 +1879,7 @@ def main():
 
         # Build list of all available competition x edition combinations
         seasonal_targets = []
+        seasonal_full_groups = {}
         comp_edition_groups = sorted(
             player_edition_stats.groupby(["competition_id", "edition"]).groups.keys()
         )
@@ -1770,10 +1892,12 @@ def main():
             ].copy()
             if len(edition_scorers) < 10:
                 continue
+            target_label = f"{league_name} {edition}"
+            seasonal_full_groups[target_label] = edition_scorers
             top_scorers = edition_scorers.sort_values(
                 by=["goals", "appearances"], ascending=[False, True]
             ).head(10)
-            seasonal_targets.append((f"{league_name} {edition}", top_scorers))
+            seasonal_targets.append((target_label, top_scorers))
 
         # 6b. Post-2012 club-era top scorer targets restricted to Big-5 league clubs
         club_era_candidates, club_era_stats = build_big5_club_era_candidates(df_apps_target)
@@ -1790,6 +1914,15 @@ def main():
             qualifying_rounds=qualifying_rounds,
         )
         all_club_era_candidates = club_era_candidates + euro_club_candidates
+        eligible_club_era_candidates = filter_club_era_candidates_by_cutoff(
+            all_club_era_candidates, min_cutoff_goals=MIN_CLUB_ERA_CUTOFF_GOALS
+        )
+        club_era_full_groups = {}
+        for stats_df in (club_era_stats, euro_club_stats):
+            if stats_df is not None and not stats_df.empty:
+                for cn, grp in stats_df.groupby("club_name"):
+                    if cn:
+                        club_era_full_groups[f"{cn} (2012–2026)"] = grp.copy()
 
         scorers_prefix, scorers_cols, scorers_existing_max, existing_scorers_df = (
             _read_existing_csv_prefix("daily_scorers_games.csv", preserve_max_day=preserve_days)
@@ -1833,7 +1966,7 @@ def main():
                 (label, top10) for label, top10 in seasonal_targets if label not in existing_targets
             ] + [
                 (f"{club_name} (2012–2026)", top10)
-                for _, club_name, top10 in all_club_era_candidates
+                for _, club_name, top10 in eligible_club_era_candidates
                 if f"{club_name} (2012–2026)" not in existing_targets
             ]
             extra_targets = extra_pool[:needed_new]
@@ -1877,6 +2010,12 @@ def main():
                 out_frames.append(new_scorers_df[canonical_scorers_cols])
             combined_scorers_df = pd.concat(out_frames, ignore_index=True)
             combined_scorers_df.to_csv("daily_scorers_games.csv", index=False)
+            build_top_scorers_ties_artifact(
+                combined_scorers_df,
+                seasonal_full_groups=seasonal_full_groups,
+                club_era_full_groups=club_era_full_groups,
+                output_path=TOP_SCORERS_TIES_ARTIFACT_PATH,
+            )
             print(
                 f"Successfully appended {len(new_scorer_data)} top scorers targets "
                 f"(total {scorers_existing_max + len(new_scorer_data)} days, preserved 1..{scorers_existing_max} with player_id backfilled) "
@@ -1886,7 +2025,7 @@ def main():
             needed_club_targets = max(0, num_days - len(seasonal_targets))
             club_era_targets = [
                 (f"{club_name} (2012–2026)", top10)
-                for _, club_name, top10 in all_club_era_candidates[:needed_club_targets]
+                for _, club_name, top10 in eligible_club_era_candidates[:needed_club_targets]
             ]
 
             all_unique_targets = seasonal_targets + club_era_targets
@@ -1921,6 +2060,12 @@ def main():
             scorers_df = pd.concat(all_scorer_game_data, ignore_index=True)
             scorers_df = scorers_df.rename(columns={"country_of_citizenship": "nationality"})
             scorers_df[canonical_scorers_cols].to_csv("daily_scorers_games.csv", index=False)
+            build_top_scorers_ties_artifact(
+                scorers_df[canonical_scorers_cols],
+                seasonal_full_groups=seasonal_full_groups,
+                club_era_full_groups=club_era_full_groups,
+                output_path=TOP_SCORERS_TIES_ARTIFACT_PATH,
+            )
             print(
                 f"Successfully generated top scorers game data "
                 f"({len(seasonal_targets)} seasonal editions + {len(club_era_targets)} post-2012 club-era targets = {len(all_unique_targets)} unique targets) "

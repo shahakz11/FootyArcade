@@ -2478,5 +2478,14 @@
     "tpl_fg_how_2": "<strong>9 Palpites, Jogadores Únicos:</strong> Você tem 9 palpites no modo solo e não pode repetir o mesmo jogador.",
     "tpl_fg_how_3": "<strong>Raridade (0–900):</strong> Cada acerto soma seu % de raridade (5%–95%); escolhas abaixo de 15% brilham em âmbar. Casas perdidas somam 100.",
     "tpl_fg_how_4": "<strong>Passar e Jogar 3 em Linha:</strong> Toque em Passar e Jogar para duelar X contra O no mesmo aparelho sem alterar sua sequência."
-  }
+  },
+  "top_scorers_club_era_scope": "Apenas ligas da 1.ª divisão e torneios principais da UEFA (2012/13–2025/26) · Exclui 2.ª divisão e copas",
+  "top10_tied_badge": "EMPATE",
+  "top10_tied_match_title": "EMPATE NO #10!",
+  "top10_tied_match_msg": "{name} empatou no corte do #10 ({goals} gols) e preenche a vaga!",
+  "top10_tied_bonus_title": "EMPATE VÁLIDO!",
+  "top10_tied_bonus_msg": "{name} também empatou no corte do #10 ({goals} gols) — sem perder vida!",
+  "top10_tl_tied_match": "Empate #{rank} ({goals} gols)",
+  "top10_tl_tied_bonus": "Empate válido no corte ({goals} gols)",
+  "tpl_5_database_scope_includes_official_league_": "<p><strong class=\"text-on-background font-title\">5. Base de Dados:</strong> Cobre gols oficiais de liga ou rankings de clubes desde 2012 (2012/13–2025/26, apenas primeira divisão e torneios principais da UEFA; exclui segunda divisão e copas nacionais). Jogadores empatados no 10.º lugar são aceitos.</p>"
 }
