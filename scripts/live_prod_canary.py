@@ -13,8 +13,9 @@ to verify:
   4. /robots.txt and /sitemap.xml return HTTP 200 with valid sitemap references.
   5. Live EN & PT game pages (/games/top_scorers.html, /pt/games/top_scorers.html)
      return HTTP 200 with matching `?v=<N>` asset references.
-  6. Live GAS backend (`?action=health`) returns HTTP 200 with `ok: true` and
-     `cacheHealthy: true` (warns if `varKeyOutageCached` is true).
+  6. Live GAS backend (`?action=health`) returns HTTP 200 with `ok: true`,
+     `cacheHealthy: true`, and `varKeyOutageCached` not `true` (`varKeyOutageCached: true`
+     fails the `gas_health` check).
 """
 
 from __future__ import annotations
@@ -325,9 +326,11 @@ def run_canary(
         else:
             try:
                 gas_json = json.loads(gas_res["body"])
-                ok = bool(gas_json.get("ok") is True and gas_json.get("cacheHealthy") is True)
-                if gas_json.get("varKeyOutageCached"):
-                    warnings.append("gas_health: varKeyOutageCached is true")
+                ok = bool(
+                    gas_json.get("ok") is True
+                    and gas_json.get("cacheHealthy") is True
+                    and gas_json.get("varKeyOutageCached") is not True
+                )
                 record(
                     "gas_health",
                     gas_health_url,
