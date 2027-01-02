@@ -888,7 +888,7 @@ class TestSpanishLocalization(unittest.TestCase):
             "Expected to verify at least 14 Spanish daily game shell pages",
         )
 
-    def test_localize_for_spanish_title_rewriting_and_fail_fast(self):
+    def test_render_game_html_for_locale_es_title_rewriting_and_fail_fast(self):
         """Verify structural title rewriting handles drift/entities/escaping, archive prefixes, and fails fast on missing title_es or <title>."""
         sample_html = (
             '<!DOCTYPE html><html lang="en"><head>'
@@ -902,8 +902,8 @@ class TestSpanishLocalization(unittest.TestCase):
             "title_es": 'Esto & Aquello — "Quiz" <Diario> | Playmaker',
             "note_es": "Nota",
         }
-        result = fetch_daily.localize_for_spanish(
-            sample_html, cfg, puzzle_num=1, is_back_in_time=False
+        result = fetch_daily.render_game_html_for_locale(
+            sample_html, cfg, "es", puzzle_num=1, is_back_in_time=False
         )
         self.assertIn(
             '<title>Esto &amp; Aquello — "Quiz" &lt;Diario&gt; | Playmaker</title>',
@@ -918,8 +918,8 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertNotIn("Reversed Attr Twitter Title", result)
 
         # Spanish archive page must prepend Archivo #<N> | with proper escaping
-        es_archive_result = fetch_daily.localize_for_spanish(
-            sample_html, cfg, puzzle_num=42, is_back_in_time=True
+        es_archive_result = fetch_daily.render_game_html_for_locale(
+            sample_html, cfg, "es", puzzle_num=42, is_back_in_time=True
         )
         self.assertIn(
             '<title>Archivo #42 | Esto &amp; Aquello — "Quiz" &lt;Diario&gt; | Playmaker</title>',
@@ -990,15 +990,16 @@ class TestSpanishLocalization(unittest.TestCase):
 
         # Missing title_es must fail fast
         with self.assertRaises(ValueError):
-            fetch_daily.localize_for_spanish(
-                sample_html, {"id": "broken_game"}, puzzle_num=1, is_back_in_time=False
+            fetch_daily.render_game_html_for_locale(
+                sample_html, {"id": "broken_game"}, "es", puzzle_num=1, is_back_in_time=False
             )
 
         # Empty/whitespace title_es must fail fast
         with self.assertRaises(ValueError):
-            fetch_daily.localize_for_spanish(
+            fetch_daily.render_game_html_for_locale(
                 sample_html,
                 {"id": "broken_game", "title_es": "   "},
+                "es",
                 puzzle_num=1,
                 is_back_in_time=False,
             )
@@ -1006,9 +1007,10 @@ class TestSpanishLocalization(unittest.TestCase):
         # Missing <title> element must fail fast
         no_title_html = '<!DOCTYPE html><html lang="en"><head></head><body></body></html>'
         with self.assertRaises(ValueError):
-            fetch_daily.localize_for_spanish(
+            fetch_daily.render_game_html_for_locale(
                 no_title_html,
                 {"id": "this_and_that", "title_es": "Esto y Aquello | Playmaker"},
+                "es",
                 puzzle_num=1,
                 is_back_in_time=False,
             )
@@ -1579,7 +1581,7 @@ class TestSpanishLocalization(unittest.TestCase):
                 )
 
     def test_body_replacements_do_not_corrupt_head_metadata(self):
-        """Verify build-time {{t.key}} template rendering in localize_for_spanish localizes <body> without corrupting <head>."""
+        """Verify build-time {{t.key}} template rendering in render_game_html_for_locale localizes <body> without corrupting <head>."""
         sample_html = (
             '<!DOCTYPE html><html lang="en"><head>'
             "<title>This &amp; That — Daily Football Intersection Quiz | Playmaker</title>"
@@ -1594,8 +1596,8 @@ class TestSpanishLocalization(unittest.TestCase):
             '<meta name="twitter:image" content="https://playmaker.best/assets/social_share.png"/>'
             "</head><body><p>{{t.tpl_name_all_footballers_who_match_both_statem}}</p></body></html>"
         )
-        result = fetch_daily.localize_for_spanish(
-            sample_html, {"id": "this_and_that"}, puzzle_num=1, is_back_in_time=False
+        result = fetch_daily.render_game_html_for_locale(
+            sample_html, {"id": "this_and_that"}, "es", puzzle_num=1, is_back_in_time=False
         )
         title, meta, _ = self._parse_head_meta_tags(result)
         self.assertEqual(title, "Quiz Cuadrícula de Fútbol - Esto y Aquello | Playmaker")
@@ -1980,8 +1982,8 @@ class TestSpanishLocalization(unittest.TestCase):
         ]:
             self.assertIn(key, tpl, f"src/engines/passport_fc.js must reference {key}")
 
-    def test_localize_for_spanish_does_not_corrupt_script_identifiers(self):
-        """Verify build-time {{t.key}} template rendering in localize_for_spanish never mutates JavaScript keys inside <script> blocks."""
+    def test_render_game_html_for_locale_es_does_not_corrupt_script_identifiers(self):
+        """Verify build-time {{t.key}} template rendering in render_game_html_for_locale never mutates JavaScript keys inside <script> blocks."""
         sample_html = (
             '<!DOCTYPE html><html lang="en"><head>'
             "<title>Transfer Destination | Playmaker</title>"
@@ -1999,8 +2001,8 @@ class TestSpanishLocalization(unittest.TestCase):
             "title_es": "Destino de Fichaje | Playmaker",
             "note_es": "Nota",
         }
-        result = fetch_daily.localize_for_spanish(
-            sample_html, cfg, puzzle_num=1, is_back_in_time=False
+        result = fetch_daily.render_game_html_for_locale(
+            sample_html, cfg, "es", puzzle_num=1, is_back_in_time=False
         )
         body = result.split("</head>", 1)[1]
         script_match = re.search(r"<script\b[^>]*>([\s\S]*?)</script>", body, flags=re.IGNORECASE)
@@ -2020,7 +2022,7 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertNotIn("activePaso:", script_text)
         self.assertNotIn("initialVidas:", script_text)
 
-        # <script> blocks are never mutated by localize_for_spanish (runtime i18n uses FootyI18n.t)
+        # <script> blocks are never mutated by render_game_html_for_locale (runtime i18n uses FootyI18n.t)
         self.assertEqual(
             script_text,
             "const state = { activeStep: activeStep, initialLives: INITIAL_LIVES, Step: 1, Lives: 5 };"
@@ -3108,8 +3110,8 @@ class TestSpanishLocalization(unittest.TestCase):
             '<script>const sample = { nat: "Italy", pos: "Attack - Second Striker" };</script>'
             "</body></html>"
         )
-        localized = fetch_daily.localize_for_spanish(
-            sample_html, pc_cfg, puzzle_num=104, is_back_in_time=False, all_games=self.games
+        localized = fetch_daily.render_game_html_for_locale(
+            sample_html, pc_cfg, "es", puzzle_num=104, is_back_in_time=False, all_games=self.games
         )
         self.assertIn(
             '<span>Nacionalidad: <strong id="revealed-target-nat" class="font-bold">Italia</strong></span>',
@@ -3125,8 +3127,8 @@ class TestSpanishLocalization(unittest.TestCase):
             localized,
         )
 
-    def test_localize_for_spanish_forwards_day_offset(self):
-        """Verify localize_for_spanish forwards day_offset to render_head_metadata_and_jsonld."""
+    def test_render_game_html_for_locale_es_forwards_day_offset(self):
+        """Verify render_game_html_for_locale(..., 'es', ...) forwards day_offset to render_head_metadata_and_jsonld."""
         from unittest import mock
 
         tt_cfg = next(g for g in self.live_games if g["id"] == "this_and_that")
@@ -3136,9 +3138,10 @@ class TestSpanishLocalization(unittest.TestCase):
             "render_head_metadata_and_jsonld",
             wraps=fetch_daily.render_head_metadata_and_jsonld,
         ) as spy:
-            fetch_daily.localize_for_spanish(
+            fetch_daily.render_game_html_for_locale(
                 sample_html,
                 tt_cfg,
+                "es",
                 puzzle_num=49,
                 is_back_in_time=True,
                 all_games=self.games,

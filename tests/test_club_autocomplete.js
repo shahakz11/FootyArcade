@@ -114,7 +114,7 @@ assert(typeof FootyUI !== 'undefined', 'FootyUI must be defined');
 assert(typeof FootyUI.FootyDropdown !== 'undefined', 'FootyDropdown must be defined');
 assert(typeof FootyUI.isClubMatch !== 'undefined', 'isClubMatch must be defined');
 
-// Sample club objects simulating get_processed_all_clubs()
+// Sample club objects simulating get_processed_all_clubs_list()
 const sampleClubs = [
   { name: 'Real Sociedad', aliases: ['Real Sociedad de Futbol', 'La Real'] },
   { name: 'Sporting CP', aliases: ['Sporting Lisbon', 'Sporting Clube de Portugal'] },

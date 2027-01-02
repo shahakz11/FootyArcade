@@ -132,7 +132,7 @@ class TestDeterministicRarityBuild(unittest.TestCase):
                 f"Expected both EN and ES translations for '{key}' in games/footy-i18n.js",
             )
 
-        # Verify localize_for_spanish preserves embedded rarity payload keys intact
+        # Verify render_game_html_for_locale(..., "es", ...) preserves embedded rarity payload keys intact
         sample_html = (
             '<html lang="en"><head><title>Passport FC</title>'
             '<link rel="canonical" href="https://playmaker.best/games/passport_fc.html">'
@@ -142,7 +142,7 @@ class TestDeterministicRarityBuild(unittest.TestCase):
             "</script></body></html>"
         )
         game_cfg = {"id": "passport_fc", "title": "Passport FC", "title_es": "Pasaporte FC"}
-        es_html = fetch_daily.localize_for_spanish(sample_html, game_cfg, 1, False)
+        es_html = fetch_daily.render_game_html_for_locale(sample_html, game_cfg, "es", 1, False)
         self.assertIn('"rarity_buckets":[5,10,15,25,35,50,65,75,85,95]', es_html)
         self.assertIn('"rarity_weights":"5"', es_html)
 

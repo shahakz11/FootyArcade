@@ -1003,16 +1003,17 @@ class TestArchiveLangSwitcherParity(unittest.TestCase):
                                 '<meta name="robots" content="noindex, follow"/>', content
                             )
 
-    def test_localize_for_spanish_standalone_preserves_archive_suffix(self):
+    def test_render_game_html_for_locale_es_standalone_preserves_archive_suffix(self):
         games = _active_games()
         game_cfg = next(g for g in games if g["id"] == "top_scorers")
         template_html = fetch_daily.expand_template_partials(
             (REPO_ROOT / "templates" / "top_scorers_template.html").read_text(encoding="utf-8"),
             game_cfg,
         )
-        es_html = fetch_daily.localize_for_spanish(
+        es_html = fetch_daily.render_game_html_for_locale(
             template_html,
             game_cfg,
+            "es",
             puzzle_num=10,
             is_back_in_time=True,
             all_games=games,

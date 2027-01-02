@@ -49,7 +49,6 @@ from scripts.video_copy_i18n import (
     format_this_and_that_youtube_title,
     format_ugc_nationality_caption_lead,
     format_ugc_nationality_prompt_lines,
-    format_ugc_youtube_description,
     format_ugc_youtube_title,
     get_career_flight_mystery_header,
     get_career_flight_outro_status_label,
@@ -274,6 +273,10 @@ class TestPassportFcAndUgc360Days(unittest.TestCase):
                 self.assertIn("Nombra UN jugador de ", line1_es)
                 self.assertEqual(line2_es, f"que jugó en {club}")
 
+                lead_es = format_ugc_nationality_caption_lead(club, nat, lang="es", strict=True)
+                self.assertIn("Nombra UN jugador de ", lead_es)
+                self.assertIn(f"que jugó en {club}", lead_es)
+
                 play_url_es = build_utm_url(
                     source="youtube",
                     medium="shorts",
@@ -282,12 +285,11 @@ class TestPassportFcAndUgc360Days(unittest.TestCase):
                     lang="es",
                     content="es",
                 )
-                desc_es = format_ugc_youtube_description(
-                    club, nat, is_nationality=True, play_url=play_url_es, lang="es", strict=True
-                )
-                self.assertIn("Nombra UN jugador de ", desc_es)
-                self.assertIn("https://playmaker.best/es/games/passport_fc.html", desc_es)
-                self.assertIn("utm_source=youtube", desc_es)
+                self.assertIn("https://playmaker.best/es/games/passport_fc.html", play_url_es)
+                self.assertIn("utm_source=youtube", play_url_es)
+                self.assertIn("utm_medium=shorts", play_url_es)
+                self.assertIn("utm_campaign=passport_fc_daily", play_url_es)
+                self.assertIn("utm_content=es", play_url_es)
 
         self.assertEqual(len(step2_days), 360, "Expected 360 Passport FC step-2 puzzles")
 

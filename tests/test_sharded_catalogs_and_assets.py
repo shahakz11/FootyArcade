@@ -15,6 +15,46 @@ from scripts.verify_this_and_that_llm import load_all_players_catalog
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+def _resolve_catalog_shard_prefix(query, manifest=None):
+    """Mirrors FootyCatalog.getShardPrefix(query, manifest) in games/footy-ui.js."""
+    norm = fetch_daily.normalize_catalog_str(query)
+    if not norm:
+        return None
+    raw_words = norm.split()
+    tok = None
+    tok_idx = -1
+    for idx, word in enumerate(raw_words):
+        clean_word = fetch_daily._NON_ALNUM_RE.sub("", word)
+        if len(clean_word) >= 2:
+            tok = clean_word
+            tok_idx = idx
+            break
+    if tok is None:
+        collapsed = fetch_daily._NON_ALNUM_RE.sub("", norm)
+        if len(collapsed) >= 2:
+            tok = collapsed
+            tok_idx = len(raw_words) - 1
+    if tok is None:
+        return None
+    p2 = tok[:2]
+    if not fetch_daily._ALPHA2_RE.fullmatch(p2):
+        return "_other"
+    split2 = set(manifest.get("split2") or []) if isinstance(manifest, dict) else set()
+    if p2 not in split2:
+        return p2
+    if len(tok) == 2:
+        return f"{p2}_" if tok_idx < len(raw_words) - 1 else p2
+    c3 = tok[2]
+    p3 = p2 + (c3 if "a" <= c3 <= "z" else "_")
+    split3 = set(manifest.get("split3") or []) if isinstance(manifest, dict) else set()
+    if p3 not in split3:
+        return p3
+    if len(tok) == 3:
+        return f"{p3}_" if tok_idx < len(raw_words) - 1 else p3
+    c4 = tok[3]
+    return p3 + (c4 if "a" <= c4 <= "z" else "_")
+
+
 class TestShardedCatalogsAndAssets(unittest.TestCase):
     def test_catalog_shards_exist_and_stay_within_limits(self):
         players_dir = os.path.join(ROOT_DIR, "games", "catalog", "players")
@@ -151,7 +191,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             canonical_name = p.get("Name", "")
             texts = [canonical_name] + list(p.get("Aliases") or [])
             for text in texts:
-                prefix = fetch_daily.resolve_catalog_shard_prefix(text, manifest)
+                prefix = _resolve_catalog_shard_prefix(text, manifest)
                 if not prefix:
                     continue
                 if prefix not in shard_names or canonical_name not in shard_names[prefix]:

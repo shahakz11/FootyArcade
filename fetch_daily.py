@@ -1683,19 +1683,6 @@ def render_game_html_for_locale(
     return head_html + body_html
 
 
-def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=None, day_offset=0):
-    """Thin compatibility wrapper delegating to build-time render_game_html_for_locale(..., locale='es')."""
-    return render_game_html_for_locale(
-        html,
-        game_cfg,
-        "es",
-        puzzle_num,
-        is_back_in_time,
-        all_games=all_games,
-        day_offset=day_offset,
-    )
-
-
 def load_schedule_ledger(ledger_path=LEDGER_FILE):
     """Loads pre-computed contextual puzzle schedule ledger if present."""
     if os.path.exists(ledger_path):
@@ -1709,8 +1696,6 @@ def load_schedule_ledger(ledger_path=LEDGER_FILE):
     return {}
 
 
-_CACHED_PROCESSED_CLUBS = None
-_CACHED_PROCESSED_CLUBS_SIG = None
 _CACHED_PROCESSED_CLUBS_LIST = None
 _CACHED_PROCESSED_CLUBS_LIST_SIG = None
 _CACHED_PROCESSED_PLAYERS = None
@@ -1743,17 +1728,6 @@ def get_processed_all_clubs_list():
 
 
 _DEFAULT_GET_PROCESSED_ALL_CLUBS_LIST = get_processed_all_clubs_list
-
-
-def get_processed_all_clubs():
-    global _CACHED_PROCESSED_CLUBS, _CACHED_PROCESSED_CLUBS_SIG
-    file_sig = _get_club_catalog_cache_sig()
-    if _CACHED_PROCESSED_CLUBS is not None and _CACHED_PROCESSED_CLUBS_SIG == file_sig:
-        return _CACHED_PROCESSED_CLUBS
-    filtered = get_processed_all_clubs_list()
-    _CACHED_PROCESSED_CLUBS = json.dumps(filtered, ensure_ascii=False)
-    _CACHED_PROCESSED_CLUBS_SIG = file_sig
-    return _CACHED_PROCESSED_CLUBS
 
 
 def get_processed_all_players_list():
@@ -1865,46 +1839,6 @@ def _extract_terminal_short_tokens(texts):
             elif len(first_tok) == 3 and _ALPHA3_RE.fullmatch(first_tok):
                 short3.add(first_tok)
     return short2, short3
-
-
-def resolve_catalog_shard_prefix(query, manifest=None):
-    """Mirrors FootyCatalog.getShardPrefix(query, manifest) in games/footy-ui.js."""
-    norm = normalize_catalog_str(query)
-    if not norm:
-        return None
-    raw_words = norm.split()
-    tok = None
-    tok_idx = -1
-    for idx, word in enumerate(raw_words):
-        clean_word = _NON_ALNUM_RE.sub("", word)
-        if len(clean_word) >= 2:
-            tok = clean_word
-            tok_idx = idx
-            break
-    if tok is None:
-        collapsed = _NON_ALNUM_RE.sub("", norm)
-        if len(collapsed) >= 2:
-            tok = collapsed
-            tok_idx = len(raw_words) - 1
-    if tok is None:
-        return None
-    p2 = tok[:2]
-    if not _ALPHA2_RE.fullmatch(p2):
-        return "_other"
-    split2 = set(manifest.get("split2") or []) if isinstance(manifest, dict) else set()
-    if p2 not in split2:
-        return p2
-    if len(tok) == 2:
-        return f"{p2}_" if tok_idx < len(raw_words) - 1 else p2
-    c3 = tok[2]
-    p3 = p2 + (c3 if "a" <= c3 <= "z" else "_")
-    split3 = set(manifest.get("split3") or []) if isinstance(manifest, dict) else set()
-    if p3 not in split3:
-        return p3
-    if len(tok) == 3:
-        return f"{p3}_" if tok_idx < len(raw_words) - 1 else p3
-    c4 = tok[3]
-    return p3 + (c4 if "a" <= c4 <= "z" else "_")
 
 
 def _extract_prefixes(texts):
@@ -2974,7 +2908,6 @@ def _get_file_signature(path):
 
 def clear_csv_loader_cache(*, include_catalog=True):
     """Clears cached daily CSV row indexes and (optionally) derived club/alias catalog caches."""
-    global _CACHED_PROCESSED_CLUBS, _CACHED_PROCESSED_CLUBS_SIG
     global _CACHED_PROCESSED_CLUBS_LIST, _CACHED_PROCESSED_CLUBS_LIST_SIG
     global _CACHED_CLUB_INDEX, _CACHED_CLUB_INDEX_SIG
     _CSV_ROW_INDEX_CACHE.clear()
@@ -2982,8 +2915,6 @@ def clear_csv_loader_cache(*, include_catalog=True):
     if include_catalog:
         _ALIASES_CONFIG_CACHE.clear()
         _CLUB_ALIAS_MAP_CACHE.clear()
-        _CACHED_PROCESSED_CLUBS = None
-        _CACHED_PROCESSED_CLUBS_SIG = None
         _CACHED_PROCESSED_CLUBS_LIST = None
         _CACHED_PROCESSED_CLUBS_LIST_SIG = None
         _CACHED_CLUB_INDEX = None
@@ -4193,48 +4124,6 @@ def load_more_or_less(puzzle_num):
         nat = str(node.get("nationality", "") or "").strip()
         node["flag"] = get_flag_emoji(nat) if nat else ""
     return game_data, {}
-
-
-def get_career_flight_expansion_pool(stats_path=None, min_clubs=3):
-    """Returns expansion candidates from data/player_career_stats_summary.json with >= min_clubs
-    whose clubs all resolve to verified coordinates (excluding Central Europe fallbacks)."""
-    from scripts.geo_manager import get_club_location, is_central_europe_fallback
-
-    resolved_path = (
-        stats_path
-        if stats_path is not None
-        else os.path.join(ROOT_DIR, "data", "player_career_stats_summary.json")
-    )
-    if not os.path.exists(resolved_path):
-        return []
-
-    with open(resolved_path, encoding="utf-8") as f:
-        summary = json.load(f)
-
-    profiles = summary.get("profiles", {}) if isinstance(summary, dict) else {}
-    candidates = []
-    for pid_key, prof in profiles.items():
-        if not isinstance(prof, dict):
-            continue
-        club_info = prof.get("club") or {}
-        clubs = [str(c).strip() for c in (club_info.get("clubs") or []) if str(c).strip()]
-        if len(clubs) < min_clubs:
-            continue
-        # Verify every club resolves without Central Europe fallback
-        if any(is_central_europe_fallback(get_club_location(c)) for c in clubs):
-            continue
-        candidates.append(
-            {
-                "player_id": normalize_entity_id(prof.get("player_id") or pid_key),
-                "player_name": str(prof.get("name") or "").strip(),
-                "nationality": str(prof.get("nationality") or "").strip(),
-                "position": str(prof.get("position") or "").strip(),
-                "clubs": clubs,
-                "peak_market_value": float(prof.get("peak_market_value") or 0.0),
-            }
-        )
-    candidates.sort(key=lambda c: (-c["peak_market_value"], c["player_name"].lower()))
-    return candidates
 
 
 def _build_career_flight_payload_from_rows(day_rows, game_day):

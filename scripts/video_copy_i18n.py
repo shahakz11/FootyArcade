@@ -471,55 +471,6 @@ def format_ugc_youtube_title(
     return f"Name ONE player for {entity_1} & {entity_2} (No one else will say) ⚽️ #Shorts"
 
 
-def format_ugc_youtube_description(
-    entity_1: str,
-    entity_2: str,
-    *,
-    is_nationality: bool,
-    play_url: str,
-    lang: str = "en",
-    strict: bool = False,
-) -> str:
-    """Formats full trilingual YouTube Shorts descriptions with UTM links for UGC modes."""
-    norm_lang = normalize_lang(lang)
-    if norm_lang == "es":
-        if is_nationality:
-            lead = format_ugc_nationality_caption_lead(entity_1, entity_2, lang="es", strict=strict)
-        else:
-            lead = f"Nombra UN jugador que jugó en AMBOS {entity_1} y {entity_2}"
-        return (
-            f"{lead} que NADIE MÁS dirá en los comentarios.\n\n"
-            f"Deja el tuyo abajo 👇⚽️\n\n"
-            f"🎮 Juega el reto diario gratis (sin descargas ni registro):\n"
-            f"👉 {play_url}\n\n"
-            f"#Shorts #futbol #fútbol #quizdefutbol #triviafutbol #playmaker"
-        )
-    if norm_lang == "pt":
-        if is_nationality:
-            lead = format_ugc_nationality_caption_lead(entity_1, entity_2, lang="pt", strict=strict)
-        else:
-            lead = f"Cite UM jogador que jogou pelos DOIS: {entity_1} e {entity_2}"
-        return (
-            f"{lead} que NINGUÉM MAIS vai dizer nos comentários.\n\n"
-            f"Deixe o seu abaixo 👇⚽️\n\n"
-            f"🎮 Jogue o desafio diário grátis (sem baixar e sem cadastro):\n"
-            f"👉 {play_url}\n\n"
-            f"#Shorts #futebol #quizdefutebol #triviafutebol #playmaker"
-        )
-
-    if is_nationality:
-        lead = format_ugc_nationality_caption_lead(entity_1, entity_2, lang="en", strict=strict)
-    else:
-        lead = f"Name ONE player who played for BOTH {entity_1} and {entity_2}"
-    return (
-        f"{lead} that NO ONE ELSE in the comments will say.\n\n"
-        f"Drop yours below 👇⚽️\n\n"
-        f"🎮 Play today's free daily puzzle (no download, no sign up):\n"
-        f"👉 {play_url}\n\n"
-        f"#Shorts #football #soccer #ballknowledge #trivia #playmaker"
-    )
-
-
 def format_competition_name(
     competition_slug: str,
     lang: str = "en",
