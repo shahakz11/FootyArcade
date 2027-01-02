@@ -500,6 +500,544 @@ function runTests() {
     console.log('  ✓ Outreach pre-send blocklist gate and get_outreach_health verified');
   }
 
+  // 3. End-to-end column 6 website blocking in sendOutreachBatch & sendDailyBilingualBatch
+  //    and pre-send blocklist enforcement in sendDueFollowUps
+  {
+    const OUTREACH_HEADERS = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+      'Thread ID',
+      'Follow-Up Stage',
+      'Next Action Date',
+    ];
+
+    function makeMutableOutreachSheet(name, initialRows) {
+      const data = initialRows.map((r) => [...r]);
+      return {
+        _rows: data,
+        getName: () => name,
+        getLastRow: () => data.length,
+        getLastColumn: () => data.reduce((m, r) => Math.max(m, r.length), 0),
+        getDataRange: () => ({
+          getValues: () => data.map((r) => [...r]),
+        }),
+        getRange: (r, c, numRows = 1, numCols = 1) => ({
+          getValues: () => {
+            const out = [];
+            for (let i = 0; i < numRows; i++) {
+              const row = data[r - 1 + i] || [];
+              const slice = [];
+              for (let j = 0; j < numCols; j++) {
+                slice.push(row[c - 1 + j] !== undefined ? row[c - 1 + j] : '');
+              }
+              out.push(slice);
+            }
+            return out;
+          },
+          getValue: () => {
+            const row = data[r - 1] || [];
+            return row[c - 1] !== undefined ? row[c - 1] : '';
+          },
+          setValue(val) {
+            while (data.length < r) data.push([]);
+            while (data[r - 1].length < c) data[r - 1].push('');
+            data[r - 1][c - 1] = val;
+            return this;
+          },
+          setValues(values) {
+            for (let i = 0; i < values.length; i++) {
+              const rowIdx = r - 1 + i;
+              while (data.length <= rowIdx) data.push([]);
+              for (let j = 0; j < values[i].length; j++) {
+                const colIdx = c - 1 + j;
+                while (data[rowIdx].length <= colIdx) data[rowIdx].push('');
+                data[rowIdx][colIdx] = values[i][j];
+              }
+            }
+            return this;
+          },
+        }),
+      };
+    }
+
+    function createOutreachEnv({
+      sheets,
+      threadsById = {},
+      sleepHandler = null,
+      nowMs = Date.parse('2026-12-22T09:00:00.000Z'),
+    }) {
+      const sentEmails = [];
+      const threadLookups = [];
+      let quota = 200;
+      let threadSeq = 1;
+      const props = {
+        OUTREACH_SENDER_NAME: 'Alex Rivera (Playmaker)',
+        OUTREACH_REPLY_TO: 'ops@playmaker.best',
+        OUTREACH_POSTAL_ADDRESS: '123 Football Way, London EC1A 1BB, UK',
+        OUTREACH_AUTO_SEND_ENABLED: 'true',
+        OUTREACH_FOLLOWUP_ENABLED: 'true',
+        OUTREACH_DAILY_SEND_CAP: '20',
+        OUTREACH_QUOTA_RESERVE: '15',
+      };
+      const ss = {
+        getSheetByName: (name) => sheets[name] || null,
+        getActiveSheet: () => sheets['Outreach - English'] || null,
+      };
+      const sandbox = loadGasScript('gas_outreach/Code.js', {
+        Date: class MockDate extends Date {
+          constructor(...args) {
+            if (args.length === 0) super(nowMs);
+            else super(...args);
+          }
+          static now() {
+            return nowMs;
+          }
+        },
+        Utilities: {
+          sleep: (ms) => {
+            if (typeof sleepHandler === 'function') sleepHandler(ms);
+          },
+          formatDate: (d) => new Date(d.getTime()).toISOString().slice(0, 10),
+        },
+        Session: {
+          getActiveUser: () => ({ getEmail: () => 'ops@playmaker.best' }),
+          getEffectiveUser: () => ({ getEmail: () => 'ops@playmaker.best' }),
+        },
+        PropertiesService: {
+          getScriptProperties: () => ({
+            getProperty: (k) => (k in props ? String(props[k]) : null),
+            setProperty: (k, v) => {
+              props[k] = String(v);
+            },
+          }),
+        },
+        LockService: {
+          getScriptLock: () => ({
+            tryLock: () => true,
+            releaseLock: () => {},
+          }),
+        },
+        SpreadsheetApp: {
+          getActiveSpreadsheet: () => ss,
+          openById: () => ss,
+          flush: () => {},
+        },
+        MailApp: {
+          getRemainingDailyQuota: () => quota,
+        },
+        ScriptApp: {
+          getProjectTriggers: () => [],
+          deleteTrigger: () => {},
+          newTrigger: () => ({
+            timeBased: () => ({
+              after: () => ({ create: () => {} }),
+            }),
+          }),
+        },
+        GmailApp: {
+          search: () => [],
+          getThreadById: (id) => {
+            threadLookups.push(id);
+            return threadsById[id] || null;
+          },
+          getMessagesForThreads: (threads) => (threads || []).map((t) => t.getMessages()),
+          createDraft: (recipient, subject, body, options) => ({
+            send: () => {
+              quota--;
+              sentEmails.push({ recipient, subject, body, options });
+              const id = 'thr_init_' + threadSeq++;
+              const thread = {
+                getId: () => id,
+                getMessages: () => [
+                  {
+                    getFrom: () => 'ops@playmaker.best',
+                    getTo: () => recipient,
+                    getPlainBody: () => body,
+                    getRawContent: () => '',
+                    getHeader: () => '',
+                    isDraft: () => false,
+                  },
+                ],
+                getFirstMessageSubject: () => subject,
+              };
+              threadsById[id] = thread;
+              return { getThread: () => thread };
+            },
+          }),
+          sendEmail: (recipient, subject, body, options) => {
+            quota--;
+            sentEmails.push({ recipient, subject, body, options });
+          },
+        },
+      });
+      return { sandbox, sentEmails, threadLookups };
+    }
+
+    function makeMockThread(id, recipient) {
+      return {
+        getId: () => id,
+        getFirstMessageSubject: () => 'Daily Football Trivia',
+        getMessages: () => [
+          {
+            getFrom: () => 'ops@playmaker.best',
+            getTo: () => recipient,
+            getPlainBody: () => 'Initial outreach pitch',
+            getRawContent: () => '',
+            getHeader: () => '',
+            isDraft: () => false,
+          },
+        ],
+      };
+    }
+
+    // 3a. sendOutreachBatch blocks READY row with competitor website URL in column 6
+    {
+      const enSheet = makeMutableOutreachSheet('Outreach - English', [
+        OUTREACH_HEADERS,
+        [
+          'READY',
+          'Agency Partner',
+          'Agency',
+          'editor@someagency.com',
+          'Website',
+          'https://footygrid.com/about',
+          'Partnership idea',
+          'Would love to collaborate on Playmaker.',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+        [
+          'READY',
+          'Clean Blog',
+          'Media',
+          'editor@cleanfootballblog.com',
+          'Website',
+          'https://cleanfootballblog.com',
+          'Partnership idea',
+          'Would love to collaborate on Playmaker.',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+      ]);
+      const { sandbox, sentEmails } = createOutreachEnv({
+        sheets: { 'Outreach - English': enSheet },
+      });
+
+      const res = sandbox.batchSendActiveTabOutreach('Outreach - English');
+      assert.strictEqual(
+        res.sent,
+        1,
+        'batchSendActiveTabOutreach must send only to the non-blocked row'
+      );
+      assert.strictEqual(
+        res.skipped,
+        1,
+        'batchSendActiveTabOutreach must skip the col-6 blocked row'
+      );
+      assert.deepStrictEqual(
+        sentEmails.map((e) => e.recipient),
+        ['editor@cleanfootballblog.com']
+      );
+      assert.strictEqual(enSheet._rows[1][0], 'SKIP');
+      assert.ok(
+        String(enSheet._rows[1][9]).includes('blocked_website_domain:footygrid.com'),
+        `Expected blocked_website_domain note in batchSendActiveTabOutreach, got: ${enSheet._rows[1][9]}`
+      );
+      assert.strictEqual(enSheet._rows[2][0], 'SENT');
+      console.log(
+        '  ✓ batchSendActiveTabOutreach forwards column 6 and blocks competitor website domains with SKIP'
+      );
+    }
+
+    // 3b. sendDailyBilingualBatch propagates column 6 from snapshot and blocks competitor website URL
+    {
+      const enSheet = makeMutableOutreachSheet('Outreach - English', [
+        OUTREACH_HEADERS,
+        [
+          'READY',
+          'Agency Partner',
+          'Agency',
+          'editor@someagency.com',
+          'Website',
+          'https://footygrid.com/about',
+          'Partnership idea',
+          'Would love to collaborate on Playmaker.',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+        [
+          'READY',
+          'Clean Blog',
+          'Media',
+          'editor@cleanfootballblog.com',
+          'Website',
+          'https://cleanfootballblog.com',
+          'Partnership idea',
+          'Would love to collaborate on Playmaker.',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+      ]);
+      const esSheet = makeMutableOutreachSheet('Outreach - Spanish', [OUTREACH_HEADERS]);
+      const { sandbox, sentEmails } = createOutreachEnv({
+        sheets: {
+          'Outreach - English': enSheet,
+          'Outreach - Spanish': esSheet,
+        },
+      });
+
+      const res = sandbox.sendDailyBilingualBatch(Date.parse('2026-12-22T09:00:00.000Z'), 10);
+      assert.strictEqual(
+        res.sent,
+        1,
+        'sendDailyBilingualBatch must send only to the non-blocked row'
+      );
+      assert.strictEqual(res.skipped, 1, 'sendDailyBilingualBatch must skip the col-6 blocked row');
+      assert.deepStrictEqual(
+        sentEmails.map((e) => e.recipient),
+        ['editor@cleanfootballblog.com']
+      );
+      assert.strictEqual(enSheet._rows[1][0], 'SKIP');
+      assert.ok(
+        String(enSheet._rows[1][9]).includes('blocked_website_domain:footygrid.com'),
+        `Expected blocked_website_domain note in sendDailyBilingualBatch, got: ${enSheet._rows[1][9]}`
+      );
+      assert.strictEqual(enSheet._rows[2][0], 'SENT');
+      console.log(
+        '  ✓ sendDailyBilingualBatch propagates column 6 from snapshot and blocks competitor website domains with SKIP'
+      );
+    }
+
+    // 3c. sendDueFollowUps enforces getPreSendBlockReason_ before Gmail thread prefetch and inside locked pre-send check
+    {
+      const probeEnv = createOutreachEnv({ sheets: {} });
+      const hardBouncedEmail = vm.runInContext('KNOWN_HARD_BOUNCED_EMAILS[0]', probeEnv.sandbox);
+      const parkedDomain = vm.runInContext('KNOWN_PARKED_DOMAINS[0]', probeEnv.sandbox);
+      assert.ok(hardBouncedEmail, 'Expected at least one KNOWN_HARD_BOUNCED_EMAILS entry');
+      assert.ok(parkedDomain, 'Expected at least one KNOWN_PARKED_DOMAINS entry');
+
+      const enSheet = makeMutableOutreachSheet('Outreach - English', [
+        OUTREACH_HEADERS,
+        // Row 2: hard-bounced email
+        [
+          'SENT',
+          'Bounced Co',
+          'Media',
+          hardBouncedEmail,
+          'Website',
+          'https://bouncedco.com',
+          'Initial pitch',
+          'Body',
+          '2026-12-14T09:00:00.000Z',
+          'Initial sent note',
+          'thr_fu_bounced',
+          1,
+          '2026-12-21',
+        ],
+        // Row 3: parked domain
+        [
+          'SENT',
+          'Parked Co',
+          'Media',
+          `editor@${parkedDomain}`,
+          'Website',
+          'https://legitsite.com',
+          'Initial pitch',
+          'Body',
+          '2026-12-14T09:00:00.000Z',
+          'Initial sent note',
+          'thr_fu_parked',
+          1,
+          '2026-12-21',
+        ],
+        // Row 4: role prefix
+        [
+          'SENT',
+          'Role Prefix Co',
+          'Media',
+          'noreply@legitfootballblog.com',
+          'Website',
+          'https://legitfootballblog.com',
+          'Initial pitch',
+          'Body',
+          '2026-12-14T09:00:00.000Z',
+          'Initial sent note',
+          'thr_fu_role',
+          1,
+          '2026-12-21',
+        ],
+        // Row 5: blocked website domain in column 6
+        [
+          'SENT',
+          'Agency Competitor',
+          'Agency',
+          'editor@someagency.com',
+          'Website',
+          'https://footygrid.com/about',
+          'Initial pitch',
+          'Body',
+          '2026-12-14T09:00:00.000Z',
+          'Initial sent note',
+          'thr_fu_website',
+          1,
+          '2026-12-21',
+        ],
+        // Row 6: freemail competitor brand
+        [
+          'SENT',
+          'FootyGrid',
+          'Competitor',
+          'footygrid@outlook.com',
+          'Website',
+          '',
+          'Initial pitch',
+          'Body',
+          '2026-12-14T09:00:00.000Z',
+          'Initial sent note',
+          'thr_fu_freemail',
+          1,
+          '2026-12-21',
+        ],
+        // Row 7: valid follow-up recipient
+        [
+          'SENT',
+          'Valid Blog',
+          'Media',
+          'editor@validblog.com',
+          'Website',
+          'https://validblog.com',
+          'Initial pitch',
+          'Body',
+          '2026-12-14T09:00:00.000Z',
+          'Initial sent note',
+          'thr_fu_valid',
+          1,
+          '2026-12-21',
+        ],
+        // Row 8: becomes blocked mid-pass (operator updates column 6 before locked pre-send check)
+        [
+          'SENT',
+          'MidPass Agency',
+          'Agency',
+          'editor@midpassagency.com',
+          'Website',
+          'https://midpassagency.com',
+          'Initial pitch',
+          'Body',
+          '2026-12-14T09:00:00.000Z',
+          'Initial sent note',
+          'thr_fu_midpass',
+          1,
+          '2026-12-21',
+        ],
+      ]);
+      const esSheet = makeMutableOutreachSheet('Outreach - Spanish', [OUTREACH_HEADERS]);
+
+      const threadsById = {
+        thr_fu_bounced: makeMockThread('thr_fu_bounced', hardBouncedEmail),
+        thr_fu_parked: makeMockThread('thr_fu_parked', `editor@${parkedDomain}`),
+        thr_fu_role: makeMockThread('thr_fu_role', 'noreply@legitfootballblog.com'),
+        thr_fu_website: makeMockThread('thr_fu_website', 'editor@someagency.com'),
+        thr_fu_freemail: makeMockThread('thr_fu_freemail', 'footygrid@outlook.com'),
+        thr_fu_valid: makeMockThread('thr_fu_valid', 'editor@validblog.com'),
+        thr_fu_midpass: makeMockThread('thr_fu_midpass', 'editor@midpassagency.com'),
+      };
+
+      let sleepCount = 0;
+      const { sandbox, sentEmails, threadLookups } = createOutreachEnv({
+        sheets: {
+          'Outreach - English': enSheet,
+          'Outreach - Spanish': esSheet,
+        },
+        threadsById,
+        sleepHandler: () => {
+          sleepCount++;
+          if (sleepCount === 1) {
+            // Operator updates row 8 column 6 to a blocked competitor URL during pacing
+            enSheet._rows[7][5] = 'https://footygrid.com/contact';
+          }
+        },
+      });
+
+      const fuRes = sandbox.sendDueFollowUps({
+        startTimeMs: Date.parse('2026-12-22T09:00:00.000Z'),
+        maxSends: 10,
+      });
+
+      assert.strictEqual(fuRes.sent, 1, 'Only editor@validblog.com should receive a follow-up');
+      assert.strictEqual(fuRes.skipped, 6, 'All 6 blocked follow-up rows must be skipped');
+      assert.deepStrictEqual(
+        sentEmails.map((e) => e.recipient),
+        ['editor@validblog.com'],
+        'GmailApp.sendEmail must never be called for blocked follow-up rows'
+      );
+      assert.deepStrictEqual(
+        threadLookups,
+        ['thr_fu_valid', 'thr_fu_midpass'],
+        'Blocked rows caught pre-prefetch must not trigger GmailApp.getThreadById lookups'
+      );
+
+      const expectedBlockedRows = [
+        { idx: 1, token: 'blocked_hard_bounced_email' },
+        { idx: 2, token: `blocked_parked_domain:${parkedDomain}` },
+        { idx: 3, token: 'blocked_primary_email' },
+        { idx: 4, token: 'blocked_website_domain:footygrid.com' },
+        { idx: 5, token: 'blocked_freemail_competitor_brand:' },
+        { idx: 7, token: 'blocked_website_domain:footygrid.com' },
+      ];
+      for (const item of expectedBlockedRows) {
+        const row = enSheet._rows[item.idx];
+        assert.strictEqual(
+          row[0],
+          'SENT',
+          `Row ${item.idx + 1} must retain Status=SENT for accurate bounce-rate denominators`
+        );
+        assert.strictEqual(
+          row[12],
+          '',
+          `Row ${item.idx + 1} must have Next Action Date cleared when blocked`
+        );
+        assert.ok(
+          String(row[9]).includes('Initial sent note | ') && String(row[9]).includes(item.token),
+          `Row ${item.idx + 1} Notes / Log must preserve prior notes and include ${item.token}, got: ${row[9]}`
+        );
+        assert.strictEqual(
+          row[11],
+          1,
+          `Row ${item.idx + 1} Follow-Up Stage must remain 1 (not promoted to 2)`
+        );
+      }
+
+      // Valid row 7 was sent and promoted to stage 2
+      assert.strictEqual(enSheet._rows[6][0], 'SENT');
+      assert.strictEqual(enSheet._rows[6][11], 2);
+      assert.strictEqual(enSheet._rows[6][12], '');
+      console.log(
+        '  ✓ sendDueFollowUps blocks denylisted/bounced/parked/role/website/freemail rows before prefetch and inside locked pre-send check while preserving Status=SENT'
+      );
+    }
+  }
+
   console.log('\n✅ All GAS health/maintenance & Outreach guard tests passed!');
 }
 

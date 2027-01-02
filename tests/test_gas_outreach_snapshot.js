@@ -917,8 +917,8 @@ function runTests() {
       'Benchmark must read Email Body only for the 6 dispatched READY rows'
     );
     assert.ok(
-      reductionPct >= 55,
-      `Expected >= 55% cell-transfer reduction with lock-scoped snapshots, got ${reductionPct.toFixed(2)}%`
+      reductionPct >= 45,
+      `Expected >= 45% cell-transfer reduction with lock-scoped snapshots (cols 1-6, 7, 9-13), got ${reductionPct.toFixed(2)}%`
     );
 
     console.log(
@@ -1390,6 +1390,75 @@ function runTests() {
     assert.strictEqual(enSheet._rows[3][0], 'BOUNCED');
     console.log(
       '  ✓ runDailyOutreachMonitor reloads fresh tab snapshots between reply and bounce locks'
+    );
+  }
+
+  // 10. loadOutreachTabMetadataSnapshot_ populates fallbackUrl from column 6 with zero extra getRange calls
+  {
+    const enSheet = createInstrumentedSheet('Outreach - English', [
+      FULL_HEADERS,
+      makeFullRow({
+        status: 'READY',
+        company: 'Agency Co',
+        email: 'editor@agency.com',
+        fallbackChannel: 'Website',
+        fallbackHandle: 'https://footygrid.com/about',
+      }),
+      makeFullRow({
+        status: 'SENT',
+        company: 'Valid Blog',
+        email: 'hello@validblog.com',
+        fallbackChannel: 'Website',
+        fallbackHandle: 'https://validblog.com',
+        threadId: 'thr_valid',
+        followupStage: 1,
+        nextActionDate: '2026-12-21',
+      }),
+    ]);
+    const narrowSheet = createInstrumentedSheet('Outreach - Narrow', [
+      ['Status', 'Company / Entity', 'Category', 'Recipient Email'],
+      ['READY', 'Narrow Co', 'Media', 'narrow@example.com'],
+    ]);
+
+    const { sandbox } = loadSandbox({
+      sheets: {
+        'Outreach - English': enSheet,
+        'Outreach - Narrow': narrowSheet,
+      },
+    });
+
+    const snap = sandbox.loadOutreachTabMetadataSnapshot_(enSheet, 'Outreach - English');
+    assert.strictEqual(snap.rows.length, 2);
+    assert.strictEqual(snap.rows[0].fallbackUrl, 'https://footygrid.com/about');
+    assert.strictEqual(snap.rows[1].fallbackUrl, 'https://validblog.com');
+    assert.strictEqual(
+      enSheet._stats.rangeReads.length,
+      3,
+      'Standard 18-col sheet must perform exactly 3 getRange reads (cols 1-6, col 7, cols 9-13)'
+    );
+    assert.deepStrictEqual(
+      enSheet._stats.rangeReads.map((r) => [r.startCol, r.numCols]),
+      [
+        [1, 6],
+        [7, 1],
+        [9, 5],
+      ],
+      'coreValues read must widen to cols 1-6 with zero extra getRange calls'
+    );
+    assert.strictEqual(enSheet._stats.getDataRangeCalls, 0);
+    assert.strictEqual(enSheet._stats.col8RowsRead.length, 0);
+    assert.strictEqual(enSheet._stats.attributionColsRead, 0);
+
+    const narrowSnap = sandbox.loadOutreachTabMetadataSnapshot_(narrowSheet, 'Outreach - Narrow');
+    assert.strictEqual(narrowSnap.rows.length, 1);
+    assert.strictEqual(
+      narrowSnap.rows[0].fallbackUrl,
+      '',
+      'Sheets with fewer than 6 columns must default fallbackUrl to empty string'
+    );
+    assert.strictEqual(narrowSheet._stats.rangeReads.length, 1);
+    console.log(
+      '  ✓ loadOutreachTabMetadataSnapshot_ propagates column 6 fallbackUrl with zero extra getRange calls'
     );
   }
 
