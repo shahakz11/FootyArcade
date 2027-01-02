@@ -2169,7 +2169,7 @@ function testCanonicalClubAliasesExhaustive() {
     fs.readFileSync(path.join(REPO_ROOT, 'data', 'aliases_config.json'), 'utf8')
   );
   const groups = cfg.clubs.groups;
-  assert.strictEqual(groups.length, 345, 'Expected 345 club groups in aliases_config.json');
+  assert.strictEqual(groups.length, 346, 'Expected 346 club groups in aliases_config.json');
 
   let aliasCount = 0;
   for (const g of groups) {
@@ -2197,7 +2197,7 @@ function testCanonicalClubAliasesExhaustive() {
       );
     }
   }
-  assert.strictEqual(aliasCount, 432, 'Expected 432 club aliases in aliases_config.json');
+  assert.strictEqual(aliasCount, 433, 'Expected 433 club aliases in aliases_config.json');
 
   // Homonyms remain strictly distinct
   assert.notStrictEqual(
@@ -4980,7 +4980,7 @@ function testEvidenceMentionsClubExhaustive345GroupParity() {
     fs.readFileSync(path.join(REPO_ROOT, 'data', 'aliases_config.json'), 'utf8')
   );
   const groups = cfg.clubs.groups;
-  assert.strictEqual(groups.length, 345, 'Expected 345 club groups in aliases_config.json');
+  assert.strictEqual(groups.length, 346, 'Expected 346 club groups in aliases_config.json');
 
   const jsFailures = [];
   const gasFailures = [];

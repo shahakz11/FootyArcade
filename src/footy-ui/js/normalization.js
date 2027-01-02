@@ -419,10 +419,10 @@ export const CLUB_ALIASES = /* @__PURE__ */ _expandMap(
     'ec vitoria|esporte clube vitoria|vitoria;eintracht frankfurt|e frankfurt|frankfurt;' +
     'elversberg|sv 07 ~;emirates|~ club;erzurum bb|!;' +
     'espanyol|~ barcelona|rcd espanyol de barcelona|reial deportiu espanyol de barcelona s a d;' +
-    'estoril|~ praia|gd estoril praia|grupo desportivo estoril praia;eto gyor|eto;' +
-    'fc copenhagen|copenhagen;fc porto|porto;' +
-    'fcsb|fotbal fcsb sa|steaua|steaua bucharest|steaua bucuresti;fenerbahce|~ sk;' +
-    'feyenoord rotterdam|feyenoord;flamengo|cr ~;' +
+    'estoril|~ praia|gd estoril praia|grupo desportivo estoril praia;' +
+    'estudiantes lp|estudiantes de la plata;eto gyor|eto;fc copenhagen|copenhagen;' +
+    'fc porto|porto;fcsb|fotbal fcsb sa|steaua|steaua bucharest|steaua bucuresti;' +
+    'fenerbahce|~ sk;feyenoord rotterdam|feyenoord;flamengo|cr ~;' +
     'g bordeaux|girondins bordeaux|girondins de bordeaux;galatasaray|~ sk;' +
     'genclerbirligi|~ spor kulubu;gremio|~ foot ball porto alegrense;' +
     'gz r and f|guangzhou r and f;hamburger|hamburg;hannover 96|hannover;' +

@@ -465,6 +465,91 @@ COMPETITION_FALLBACK_CLUBS = {
         "Independiente",
         "San Lorenzo",
     ),
+    "premier league": (
+        "Arsenal",
+        "Manchester City",
+        "Liverpool",
+        "Chelsea",
+        "Manchester United",
+        "Tottenham",
+        "Aston Villa",
+        "Newcastle United",
+        "Everton",
+        "West Ham United",
+        "Brighton",
+        "Crystal Palace",
+        "Nottingham Forest",
+        "Fulham",
+        "Wolves",
+        "Leicester City",
+        "Leeds United",
+    ),
+    "la liga": (
+        "Real Madrid",
+        "Barcelona",
+        "Atletico Madrid",
+        "Athletic Club",
+        "Real Sociedad",
+        "Real Betis",
+        "Sevilla",
+        "Villarreal",
+        "Valencia",
+        "Celta Vigo",
+        "Girona",
+        "Espanyol",
+        "Rayo Vallecano",
+        "Osasuna",
+        "Mallorca",
+        "Getafe",
+    ),
+    "serie a": (
+        "Inter",
+        "AC Milan",
+        "Juventus",
+        "Napoli",
+        "Roma",
+        "Lazio",
+        "Atalanta",
+        "Fiorentina",
+        "Bologna",
+        "Torino",
+        "Genoa",
+        "Udinese",
+        "Parma",
+        "Cagliari",
+        "Sampdoria",
+    ),
+    "bundesliga": (
+        "Bayern Munich",
+        "Borussia Dortmund",
+        "Bayer Leverkusen",
+        "RB Leipzig",
+        "Eintracht Frankfurt",
+        "Stuttgart",
+        "Freiburg",
+        "Wolfsburg",
+        "Borussia Mönchengladbach",
+        "Hoffenheim",
+        "Mainz 05",
+        "Werder Bremen",
+        "Augsburg",
+        "Union Berlin",
+        "Schalke",
+    ),
+    "ligue 1": (
+        "Paris Saint-Germain",
+        "Marseille",
+        "Lyon",
+        "AS Monaco",
+        "Lille",
+        "Nice",
+        "Lens",
+        "R. Strasbourg",
+        "Rennes",
+        "Toulouse",
+        "Nantes",
+        "Brest",
+    ),
 }
 
 try:
@@ -4195,18 +4280,24 @@ def build_schedule_ledger(
 
                 if selected_tt is None and milestone_comp_clubs:
                     upcoming_tt = upcoming_fixture_entities[day_idx].get("top_transfers_club", ())
-                    for raw_c, canon_c in _order_milestone_clubs(milestone_comp_clubs, upcoming_tt):
-                        club_cands = [p for p in club_puzzles.get(canon_c, []) if p % 2 == 1]
-                        p = select_first_valid(
-                            "top_transfers",
-                            club_cands,
-                            target_club=raw_c,
-                            is_matchday=False,
-                        )
-                        if p is not None:
-                            selected_tt = p
-                            matched_games.append("top_transfers")
-                            break
+                    pooled_tt_cands = []
+                    seen_tt_cands = set()
+                    for _raw_c, canon_c in _order_milestone_clubs(
+                        milestone_comp_clubs, upcoming_tt
+                    ):
+                        for p in club_puzzles.get(canon_c, ()):
+                            if p % 2 == 1 and p not in seen_tt_cands:
+                                seen_tt_cands.add(p)
+                                pooled_tt_cands.append(p)
+                    p = select_first_valid(
+                        "top_transfers",
+                        pooled_tt_cands,
+                        target_club=True,
+                        is_matchday=False,
+                    )
+                    if p is not None:
+                        selected_tt = p
+                        matched_games.append("top_transfers")
 
             if selected_tt is None:
                 prev_tt_pnum = last_scheduled_pnum.get("top_transfers")
