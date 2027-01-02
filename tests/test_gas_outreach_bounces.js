@@ -87,6 +87,25 @@ function createMockSheet(name, initialRows = []) {
       setHorizontalAlignment() {
         return this;
       },
+      clearContent() {
+        for (let r = 0; r < numRows; r++) {
+          const targetRowIdx = startRow - 1 + r;
+          if (!rows[targetRowIdx]) continue;
+          for (let c = 0; c < numCols; c++) {
+            const targetColIdx = startCol - 1 + c;
+            if (targetColIdx < rows[targetRowIdx].length) {
+              rows[targetRowIdx][targetColIdx] = '';
+            }
+          }
+        }
+        while (
+          rows.length > 0 &&
+          rows[rows.length - 1].every((cell) => cell === '' || cell === null || cell === undefined)
+        ) {
+          rows.pop();
+        }
+        return this;
+      },
       setDataValidation() {
         return this;
       },
@@ -4697,6 +4716,457 @@ function runTests() {
 
     console.log(
       '  ✓ Outreach Status tab, 10-col Fallback Queue preservation, alert deduplication, weekly digest status, lease-safe doPost reset, and health snapshot verified'
+    );
+  }
+
+  // 30. Canary lockout expiry clears canary metadata, readOnly avoids mutation/synthetic relock,
+  //     14-day rolling cutoff prevents stale bounces from re-locking, and re-entry re-locks on new bounce
+  {
+    let currentMs = Date.parse('2026-12-20T12:00:00.000Z');
+    const recentIso = new Date(currentMs - 2 * 24 * 60 * 60 * 1000).toISOString();
+
+    const enRows = [HEADERS];
+    for (let i = 1; i <= 8; i++) {
+      enRows.push([
+        'SENT',
+        `EN Sent ${i}`,
+        'Media',
+        `en-sent-${i}@example.com`,
+        'Web',
+        'https://en.example.com',
+        'Subj',
+        'Body',
+        recentIso,
+        '',
+      ]);
+    }
+    for (let i = 1; i <= 2; i++) {
+      enRows.push([
+        'BOUNCED',
+        `EN Bounced ${i}`,
+        'Media',
+        `en-bounced-${i}@example.com`,
+        'Web',
+        'https://en.example.com',
+        'Subj',
+        'Body',
+        recentIso,
+        '',
+      ]);
+    }
+    for (let i = 1; i <= 4; i++) {
+      enRows.push([
+        'READY',
+        `EN Ready ${i}`,
+        'Media',
+        `en-canary-ready-${i}@example.com`,
+        'Web',
+        'https://en.example.com',
+        'Subj',
+        'Body',
+        '',
+        '',
+      ]);
+    }
+
+    const enSheet = createMockSheet('Outreach - English', enRows);
+    const esSheet = createMockSheet('Outreach - Spanish', [HEADERS]);
+    const ptSheet = createMockSheet('Outreach - Portuguese', [HEADERS]);
+
+    const { sandbox } = loadOutreachSandbox({
+      sheets: {
+        'Outreach - English': enSheet,
+        'Outreach - Spanish': esSheet,
+        'Outreach - Portuguese': ptSheet,
+      },
+      scriptProperties: {
+        OUTREACH_AUTO_SEND_ENABLED: 'true',
+        OUTREACH_DAILY_SEND_CAP: '20',
+      },
+      dateNow: () => currentMs,
+    });
+    const getProp = (k) => sandbox.PropertiesService.getScriptProperties().getProperty(k);
+
+    // Day 1: EN is in CANARY; send 2 canary emails
+    const run1 = sandbox.runDailyOutreachPipeline();
+    assert.strictEqual(run1.sentEn, 2);
+    assert.ok(getProp('OUTREACH_BOUNCE_CANARY_SENT_EN'), 'Canary send metadata must be persisted');
+
+    // Day 2: first canary bounces -> 24h lockout persisted
+    currentMs += 25 * 60 * 60 * 1000;
+    const firstCanaryRow = enSheet._rows.find(
+      (r, idx) => idx > 0 && r[3] === 'en-canary-ready-1@example.com'
+    );
+    assert.ok(firstCanaryRow);
+    firstCanaryRow[0] = 'BOUNCED';
+
+    const lockedEval = sandbox.evaluateBounceCircuitBreaker(null, 0);
+    assert.strictEqual(lockedEval.byLang.en.state, 'PAUSED');
+    assert.strictEqual(lockedEval.byLang.en.canaryLockoutActive, true);
+    const persistedLockoutBeforeExpiry = getProp('OUTREACH_BOUNCE_CANARY_LOCKOUT_UNTIL_EN');
+    const persistedMetaBeforeExpiry = getProp('OUTREACH_BOUNCE_CANARY_SENT_EN');
+    assert.ok(persistedLockoutBeforeExpiry);
+    assert.ok(persistedMetaBeforeExpiry);
+
+    // Day 3 (+25h): lockout has expired, bounced canary row is still inside the 14-day rolling window.
+    // readOnly check must NOT mutate Script Properties and must NOT report a synthetic lockout.
+    currentMs += 25 * 60 * 60 * 1000;
+    const readOnlyPostExpiry = sandbox.evaluateBounceCircuitBreaker(null, 0, null, {
+      readOnly: true,
+    });
+    assert.strictEqual(readOnlyPostExpiry.byLang.en.state, 'CANARY');
+    assert.strictEqual(readOnlyPostExpiry.byLang.en.canaryLockoutActive, false);
+    assert.strictEqual(readOnlyPostExpiry.byLang.en.canaryLockoutUntil, null);
+    assert.strictEqual(readOnlyPostExpiry.byLang.en.canaryBounceDetected, false);
+    assert.strictEqual(readOnlyPostExpiry.byLang.en.canaryCap, 2);
+    assert.strictEqual(
+      getProp('OUTREACH_BOUNCE_CANARY_LOCKOUT_UNTIL_EN'),
+      persistedLockoutBeforeExpiry,
+      'readOnly post-expiry check must not delete lockout property'
+    );
+    assert.strictEqual(
+      getProp('OUTREACH_BOUNCE_CANARY_SENT_EN'),
+      persistedMetaBeforeExpiry,
+      'readOnly post-expiry check must not delete canary metadata property'
+    );
+
+    // Write pass deletes BOTH lockout & canary metadata and exits cleanly to CANARY (no relock loop)
+    const writePostExpiry = sandbox.evaluateBounceCircuitBreaker(null, 0);
+    assert.strictEqual(writePostExpiry.byLang.en.state, 'CANARY');
+    assert.strictEqual(writePostExpiry.byLang.en.canaryLockoutActive, false);
+    assert.strictEqual(writePostExpiry.byLang.en.canaryLockoutUntil, null);
+    assert.strictEqual(writePostExpiry.byLang.en.canaryBounceDetected, false);
+    assert.strictEqual(getProp('OUTREACH_BOUNCE_CANARY_LOCKOUT_UNTIL_EN'), null);
+    assert.strictEqual(getProp('OUTREACH_BOUNCE_CANARY_SENT_EN'), null);
+
+    // Re-entering CANARY and sending fresh canary emails does NOT re-lock from the old bounce,
+    // but a bounce on one of the NEW canary emails triggers a fresh 24-hour lockout
+    const runAfterExpiry = sandbox.runDailyOutreachPipeline();
+    assert.strictEqual(runAfterExpiry.sentEn, 2, 'EN must send fresh canary batch after expiry');
+    assert.ok(getProp('OUTREACH_BOUNCE_CANARY_SENT_EN'));
+    const cleanAfterNewCanary = sandbox.evaluateBounceCircuitBreaker(null, 0);
+    assert.strictEqual(cleanAfterNewCanary.byLang.en.state, 'CANARY');
+    assert.strictEqual(cleanAfterNewCanary.byLang.en.canaryLockoutActive, false);
+
+    const thirdCanaryRow = enSheet._rows.find(
+      (r, idx) => idx > 0 && r[3] === 'en-canary-ready-3@example.com'
+    );
+    assert.ok(thirdCanaryRow);
+    thirdCanaryRow[0] = 'BOUNCED';
+    const relockedOnNewBounce = sandbox.evaluateBounceCircuitBreaker(null, 0);
+    assert.strictEqual(relockedOnNewBounce.byLang.en.state, 'PAUSED');
+    assert.strictEqual(relockedOnNewBounce.byLang.en.canaryBounceDetected, true);
+    assert.strictEqual(relockedOnNewBounce.byLang.en.canaryLockoutActive, true);
+    assert.ok(getProp('OUTREACH_BOUNCE_CANARY_LOCKOUT_UNTIL_EN'));
+
+    // Advance 15 days so both the lockout expires AND all bounced rows age out of the 14-day window
+    currentMs += 15 * 24 * 60 * 60 * 1000;
+    const activeAfterWindow = sandbox.evaluateBounceCircuitBreaker(null, 0);
+    assert.strictEqual(activeAfterWindow.byLang.en.state, 'ACTIVE');
+    assert.strictEqual(activeAfterWindow.byLang.en.tripped, false);
+    assert.strictEqual(activeAfterWindow.byLang.en.canaryLockoutActive, false);
+    assert.strictEqual(getProp('OUTREACH_BOUNCE_CANARY_LOCKOUT_UNTIL_EN'), null);
+    assert.strictEqual(getProp('OUTREACH_BOUNCE_CANARY_SENT_EN'), null);
+
+    // 14-day rolling cutoff enforcement: stale canary metadata + BOUNCED row outside 14d window
+    // must NOT trigger canaryBounceFromRow or re-lock the tab
+    const props = sandbox.PropertiesService.getScriptProperties();
+    const staleFirstSentMs = currentMs - 20 * 24 * 60 * 60 * 1000;
+    props.setProperty(
+      'OUTREACH_BOUNCE_CANARY_SENT_EN',
+      JSON.stringify({
+        date: new Date(staleFirstSentMs).toISOString().slice(0, 10),
+        countToday: 0,
+        totalCount: 2,
+        firstSentMs: staleFirstSentMs,
+        lastSentIso: new Date(staleFirstSentMs).toISOString(),
+      })
+    );
+    const cutoffEval = sandbox.evaluateBounceCircuitBreaker(null, 0);
+    assert.strictEqual(cutoffEval.byLang.en.state, 'ACTIVE');
+    assert.strictEqual(cutoffEval.byLang.en.canaryBounceDetected, false);
+    assert.strictEqual(cutoffEval.byLang.en.canaryLockoutActive, false);
+    assert.strictEqual(getProp('OUTREACH_BOUNCE_CANARY_LOCKOUT_UNTIL_EN'), null);
+
+    // Corrupt/invalid lockout timestamp is treated as expired/invalid in both readOnly and write modes
+    props.setProperty('OUTREACH_BOUNCE_CANARY_LOCKOUT_UNTIL_EN', 'not-a-valid-date');
+    const invalidReadOnly = sandbox.evaluateBounceCircuitBreaker(null, 0, null, { readOnly: true });
+    assert.strictEqual(invalidReadOnly.byLang.en.canaryLockoutActive, false);
+    assert.strictEqual(invalidReadOnly.byLang.en.canaryBounceDetected, false);
+    assert.strictEqual(getProp('OUTREACH_BOUNCE_CANARY_LOCKOUT_UNTIL_EN'), 'not-a-valid-date');
+    const invalidWrite = sandbox.evaluateBounceCircuitBreaker(null, 0);
+    assert.strictEqual(invalidWrite.byLang.en.canaryLockoutActive, false);
+    assert.strictEqual(getProp('OUTREACH_BOUNCE_CANARY_LOCKOUT_UNTIL_EN'), null);
+    assert.strictEqual(getProp('OUTREACH_BOUNCE_CANARY_SENT_EN'), null);
+
+    console.log(
+      '  ✓ Canary lockout expiry cleanup, readOnly safety, 14-day rolling cutoff, and fresh-bounce re-lockout verified'
+    );
+  }
+
+  // 31. clearBounceCircuitBreakerCooldown exclusive mutation lock (menu & doPost) and
+  //     non-destructive overwrite-then-trim writes in refreshOutreachStatusTab_
+  {
+    const VALID_TOKEN = 'test-secret-token-lock-31';
+    const currentMs = Date.parse('2026-12-30T12:00:00.000Z');
+    const initialCooldown = '2026-12-31T12:00:00.000Z';
+
+    // 31a: Menu call (throwOnLocked: false) returns locked result without mutating props or Outreach Status
+    {
+      const statusSheet = createMockSheet('Outreach Status', [
+        ['Overall Breaker State', 'PAUSED'],
+        ['Row 2', 'Keep Intact'],
+      ]);
+      const { sandbox, uiAlerts } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        sheets: {
+          'Outreach - English': createMockSheet('Outreach - English', [HEADERS]),
+          'Outreach - Spanish': createMockSheet('Outreach - Spanish', [HEADERS]),
+          'Outreach - Portuguese': createMockSheet('Outreach - Portuguese', [HEADERS]),
+          'Outreach Status': statusSheet,
+        },
+        scriptProperties: {
+          OUTREACH_BOUNCE_BREAKER_COOLDOWN_UNTIL: initialCooldown,
+          OUTREACH_SEND_LEASE: JSON.stringify({
+            ownerId: 'active-send-owner',
+            runner: 'sendDailyBilingualBatch',
+            acquiredAtMs: currentMs,
+            expiresAtMs: currentMs + 60000,
+          }),
+        },
+        uiAvailable: true,
+        dateNow: () => currentMs,
+      });
+      const getProp = (k) => sandbox.PropertiesService.getScriptProperties().getProperty(k);
+
+      const lockedMenuRes = sandbox.clearBounceCircuitBreakerCooldown();
+      assert.strictEqual(lockedMenuRes.cleared, false);
+      assert.strictEqual(lockedMenuRes.locked, true);
+      assert.strictEqual(lockedMenuRes.skipped, true);
+      assert.strictEqual(lockedMenuRes.stoppedReason, 'locked');
+      assert.strictEqual(
+        getProp('OUTREACH_BOUNCE_BREAKER_COOLDOWN_UNTIL'),
+        initialCooldown,
+        'Contended menu reset must not clear cooldown property'
+      );
+      assert.strictEqual(
+        statusSheet._rows[0][1],
+        'PAUSED',
+        'Contended menu reset must not mutate Outreach Status tab'
+      );
+      assert.strictEqual(uiAlerts.length, 1, 'Contended menu reset must surface UI alert');
+    }
+
+    // 31b: ScriptLock contention blocks both menu call (non-throwing) and doPost (retryable locked JSON)
+    {
+      const { sandbox } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        sheets: {
+          'Outreach - English': createMockSheet('Outreach - English', [HEADERS]),
+          'Outreach - Spanish': createMockSheet('Outreach - Spanish', [HEADERS]),
+          'Outreach - Portuguese': createMockSheet('Outreach - Portuguese', [HEADERS]),
+        },
+        scriptProperties: {
+          OUTREACH_BOUNCE_BREAKER_COOLDOWN_UNTIL: initialCooldown,
+        },
+        lockAvailable: false,
+        dateNow: () => currentMs,
+      });
+      const getProp = (k) => sandbox.PropertiesService.getScriptProperties().getProperty(k);
+
+      const menuLockContended = sandbox.clearBounceCircuitBreakerCooldown({ showAlert: false });
+      assert.strictEqual(menuLockContended.cleared, false);
+      assert.strictEqual(menuLockContended.locked, true);
+      assert.strictEqual(menuLockContended.skipped, true);
+      assert.strictEqual(menuLockContended.stoppedReason, 'locked');
+      assert.strictEqual(getProp('OUTREACH_BOUNCE_BREAKER_COOLDOWN_UNTIL'), initialCooldown);
+
+      const postLockContended = JSON.parse(
+        sandbox
+          .doPost({
+            postData: {
+              contents: JSON.stringify({
+                token: VALID_TOKEN,
+                action: 'clear_bounce_circuit_breaker',
+              }),
+            },
+          })
+          .getContent()
+      );
+      assert.strictEqual(postLockContended.status, 'error');
+      assert.strictEqual(postLockContended.code, 'locked');
+      assert.strictEqual(postLockContended.retryable, true);
+      assert.strictEqual(getProp('OUTREACH_BOUNCE_BREAKER_COOLDOWN_UNTIL'), initialCooldown);
+    }
+
+    // 31c: Menu call releases ScriptLock and OUTREACH_SEND_LEASE before showing UI alert
+    {
+      let lockHeld = false;
+      let alertWhileLocked = false;
+      let alertWhileLeaseHeld = false;
+      const { sandbox, uiAlerts } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        sheets: {
+          'Outreach - English': createMockSheet('Outreach - English', [HEADERS]),
+          'Outreach - Spanish': createMockSheet('Outreach - Spanish', [HEADERS]),
+          'Outreach - Portuguese': createMockSheet('Outreach - Portuguese', [HEADERS]),
+        },
+        scriptProperties: {
+          OUTREACH_BOUNCE_BREAKER_COOLDOWN_UNTIL: initialCooldown,
+        },
+        uiAvailable: true,
+        dateNow: () => currentMs,
+      });
+      const getProp = (k) => sandbox.PropertiesService.getScriptProperties().getProperty(k);
+
+      const origGetLock = sandbox.LockService.getScriptLock;
+      sandbox.LockService.getScriptLock = () => {
+        const inner = origGetLock();
+        return {
+          tryLock: (ms) => {
+            const ok = inner.tryLock(ms);
+            if (ok) lockHeld = true;
+            return ok;
+          },
+          releaseLock: () => {
+            lockHeld = false;
+            return inner.releaseLock();
+          },
+        };
+      };
+      const origGetUi = sandbox.SpreadsheetApp.getUi;
+      sandbox.SpreadsheetApp.getUi = () => {
+        const ui = origGetUi();
+        const origAlert = ui.alert;
+        return {
+          ...ui,
+          alert: (...args) => {
+            if (lockHeld) alertWhileLocked = true;
+            if (getProp('OUTREACH_SEND_LEASE')) alertWhileLeaseHeld = true;
+            return origAlert(...args);
+          },
+        };
+      };
+
+      const res = sandbox.clearBounceCircuitBreakerCooldown();
+      assert.strictEqual(res.cleared, true);
+      assert.strictEqual(uiAlerts.length, 1);
+      assert.strictEqual(alertWhileLocked, false, 'UI alert must fire after ScriptLock release');
+      assert.strictEqual(
+        alertWhileLeaseHeld,
+        false,
+        'UI alert must fire after OUTREACH_SEND_LEASE release'
+      );
+      assert.strictEqual(getProp('OUTREACH_SEND_LEASE'), null, 'Send lease must be released');
+    }
+
+    // 31d: refreshOutreachStatusTab_ preserves existing rows on setValues() failure, trims trailing
+    //      rows/columns without calling clearContents(), and falls back cleanly when clearContent() is absent
+    {
+      const staleRows = [];
+      for (let i = 0; i < 25; i++) {
+        const row = [];
+        for (let c = 0; c < 15; c++) {
+          row.push(`stale-r${i + 1}-c${c + 1}`);
+        }
+        staleRows.push(row);
+      }
+      const statusSheet = createMockSheet('Outreach Status', staleRows);
+      let clearContentsCalled = false;
+      statusSheet.clearContents = () => {
+        clearContentsCalled = true;
+        statusSheet._rows.length = 0;
+      };
+
+      const { sandbox } = loadOutreachSandbox({
+        sheets: {
+          'Outreach - English': createMockSheet('Outreach - English', [HEADERS]),
+          'Outreach - Spanish': createMockSheet('Outreach - Spanish', [HEADERS]),
+          'Outreach - Portuguese': createMockSheet('Outreach - Portuguese', [HEADERS]),
+          'Outreach Status': statusSheet,
+        },
+        dateNow: () => currentMs,
+      });
+
+      const cb = sandbox.evaluateBounceCircuitBreaker(null, 0, null, { readOnly: true });
+
+      // Simulate setValues() throwing -> existing rows must remain intact
+      const origGetRange = statusSheet.getRange;
+      statusSheet.getRange = (r, c, nr, nc) => {
+        const range = origGetRange(r, c, nr, nc);
+        return {
+          ...range,
+          setValues: () => {
+            throw new Error('Simulated transient Sheets write failure');
+          },
+        };
+      };
+      assert.throws(
+        () => sandbox.refreshOutreachStatusTab_(null, cb),
+        /Simulated transient Sheets write failure/
+      );
+      assert.strictEqual(
+        clearContentsCalled,
+        false,
+        'refreshOutreachStatusTab_ must never call destructive clearContents()'
+      );
+      assert.strictEqual(statusSheet._rows.length, 25, 'Existing rows must stay intact on error');
+      assert.strictEqual(statusSheet._rows[0][0], 'stale-r1-c1');
+
+      // Restore getRange -> normal overwrite trims trailing rows and trailing columns via clearContent()
+      statusSheet.getRange = origGetRange;
+      const writeRes = sandbox.refreshOutreachStatusTab_(null, cb);
+      assert.strictEqual(writeRes.written, true);
+      assert.strictEqual(clearContentsCalled, false);
+      assert.strictEqual(statusSheet._rows.length, writeRes.rowCount);
+      assert.ok(statusSheet._rows.length < 25, 'Trailing rows must be trimmed');
+      for (let r = 0; r < statusSheet._rows.length; r++) {
+        for (let c = 12; c < statusSheet._rows[r].length; c++) {
+          assert.strictEqual(
+            statusSheet._rows[r][c],
+            '',
+            `Trailing column ${c + 1} on row ${r + 1} must be cleared`
+          );
+        }
+      }
+
+      // Fallback path when Range.clearContent is absent
+      const fallbackStatusSheet = createMockSheet('Outreach Status', [
+        ...statusSheet._rows.map((r) => [...r, 'extra-col-13']),
+        ['stale-tail-1', 'stale-tail-2'],
+        ['stale-tail-3', 'stale-tail-4'],
+      ]);
+      const origFallbackGetRange = fallbackStatusSheet.getRange;
+      fallbackStatusSheet.getRange = (r, c, nr, nc) => {
+        const range = origFallbackGetRange(r, c, nr, nc);
+        delete range.clearContent;
+        return range;
+      };
+      const fallbackEnv = loadOutreachSandbox({
+        sheets: {
+          'Outreach - English': createMockSheet('Outreach - English', [HEADERS]),
+          'Outreach - Spanish': createMockSheet('Outreach - Spanish', [HEADERS]),
+          'Outreach - Portuguese': createMockSheet('Outreach - Portuguese', [HEADERS]),
+          'Outreach Status': fallbackStatusSheet,
+        },
+        dateNow: () => currentMs,
+      });
+      const fbRes = fallbackEnv.sandbox.refreshOutreachStatusTab_(null, cb);
+      assert.strictEqual(fbRes.written, true);
+      assert.strictEqual(
+        fallbackStatusSheet._rows[fbRes.rowCount][0],
+        '',
+        'Fallback trailing row clear must blank stale cells when clearContent is absent'
+      );
+      assert.strictEqual(
+        fallbackStatusSheet._rows[0][12],
+        '',
+        'Fallback trailing column clear must blank stale cells when clearContent is absent'
+      );
+    }
+
+    console.log(
+      '  ✓ Exclusive locking in clearBounceCircuitBreakerCooldown and safe overwrite-then-trim in refreshOutreachStatusTab_ verified'
     );
   }
 

@@ -10974,12 +10974,13 @@ function deleteScriptPropertySafe_(props, key) {
 /**
  * Clears any persisted bounce circuit breaker cooldown and advances the rolling bounce
  * window watermark(s) to the current timestamp after operator review and list cleanup.
- * Accepts optional `{ tab, lang, showAlert }` where `tab`/`lang` can be 'all' (default),
- * 'en', 'es', 'pt', or an outreach tab name.
+ * Accepts optional `{ tab, lang, showAlert, throwOnLocked, ss }` where `tab`/`lang` can be
+ * 'all' (default), 'en', 'es', 'pt', or an outreach tab name.
  */
 function clearBounceCircuitBreakerCooldown(options) {
   const opts = options && typeof options === 'object' ? options : {};
   const showAlert = opts.showAlert !== false;
+  const throwOnLocked = Boolean(opts.throwOnLocked);
   const targetInput = opts.tab || opts.lang || 'all';
   const resolved = resolveOutreachBreakerTargetTabs_(targetInput);
   if (!resolved.ok) {
@@ -10994,113 +10995,150 @@ function clearBounceCircuitBreakerCooldown(options) {
     };
   }
 
-  let previousCooldownUntil = null;
-  let previousWindowFloorIso = null;
-  const previousTabFloors = {};
-  const updatedTabFloors = {};
-  const windowFloorIso = new Date(Date.now()).toISOString();
+  let resetLogMsg = null;
+  const result = withOutreachExclusiveMutationLock_(
+    {
+      runner: 'clearBounceCircuitBreakerCooldown',
+      contextLabel: 'clear bounce circuit breaker',
+      lockWaitMs: INGEST_LOCK_WAIT_MS,
+      throwOnLocked: throwOnLocked,
+      showAlert: showAlert,
+      lockedLogMessage:
+        'clearBounceCircuitBreakerCooldown skipped: OUTREACH_SEND_LEASE is currently held by an active send run.',
+      lockedErrorMessage:
+        'Cannot clear bounce circuit breaker while OUTREACH_SEND_LEASE is held by an active send batch. Retry once the send batch completes.',
+      lockedAlertTitle: 'Bounce Circuit Breaker Reset Skipped',
+      lockedAlertBody:
+        'An outreach send batch is currently active. Wait for it to finish before resetting the bounce circuit breaker.',
+      lockedResult: {
+        cleared: false,
+        scope: resolved.scope,
+        locked: true,
+        skipped: true,
+        stoppedReason: 'locked',
+      },
+    },
+    () => {
+      let previousCooldownUntil = null;
+      let previousWindowFloorIso = null;
+      const previousTabFloors = {};
+      const updatedTabFloors = {};
+      const windowFloorIso = new Date(Date.now()).toISOString();
 
-  try {
-    const props = PropertiesService.getScriptProperties();
-    if (props) {
-      if (typeof props.getProperty === 'function') {
-        previousCooldownUntil = props.getProperty(BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY) || null;
-        previousWindowFloorIso = props.getProperty(BOUNCE_WINDOW_FLOOR_ISO_PROPERTY) || null;
-        for (let i = 0; i < resolved.configs.length; i++) {
-          const cfg = resolved.configs[i];
-          previousTabFloors[cfg.lang] = props.getProperty(cfg.windowFloorProperty) || null;
+      try {
+        const props = PropertiesService.getScriptProperties();
+        if (props) {
+          if (typeof props.getProperty === 'function') {
+            previousCooldownUntil =
+              props.getProperty(BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY) || null;
+            previousWindowFloorIso = props.getProperty(BOUNCE_WINDOW_FLOOR_ISO_PROPERTY) || null;
+            for (let i = 0; i < resolved.configs.length; i++) {
+              const cfg = resolved.configs[i];
+              previousTabFloors[cfg.lang] = props.getProperty(cfg.windowFloorProperty) || null;
+            }
+          }
+          if (resolved.scope === 'all') {
+            deleteScriptPropertySafe_(props, BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY);
+            deleteScriptPropertySafe_(props, BOUNCE_BREAKER_ALERT_SENT_AT_PROPERTY);
+            if (typeof props.setProperty === 'function') {
+              props.setProperty(BOUNCE_WINDOW_FLOOR_ISO_PROPERTY, windowFloorIso);
+            }
+          }
+          for (let i = 0; i < resolved.configs.length; i++) {
+            const cfg = resolved.configs[i];
+            if (typeof props.setProperty === 'function') {
+              props.setProperty(cfg.windowFloorProperty, windowFloorIso);
+            }
+            updatedTabFloors[cfg.lang] = windowFloorIso;
+            deleteScriptPropertySafe_(props, cfg.canaryLockoutProperty);
+            deleteScriptPropertySafe_(props, cfg.canarySentMetaProperty);
+          }
         }
+      } catch (err) {
+        Logger.log('Warning: could not reset bounce circuit breaker: ' + err);
+        return {
+          cleared: false,
+          scope: resolved.scope,
+          previousCooldownUntil: previousCooldownUntil,
+          previousWindowFloorIso: previousWindowFloorIso,
+          windowFloorIso: null,
+          error: String(err),
+        };
       }
-      if (resolved.scope === 'all') {
-        deleteScriptPropertySafe_(props, BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY);
-        deleteScriptPropertySafe_(props, BOUNCE_BREAKER_ALERT_SENT_AT_PROPERTY);
-        if (typeof props.setProperty === 'function') {
-          props.setProperty(BOUNCE_WINDOW_FLOOR_ISO_PROPERTY, windowFloorIso);
+
+      // Re-evaluate read-only to refresh Outreach Status tab and clear alert dedup if fully healthy
+      try {
+        const ss = opts.ss || getTargetSpreadsheet();
+        if (ss && typeof ss.getSheetByName === 'function') {
+          const postResetBreaker = evaluateBounceCircuitBreaker(ss, 0, null, { readOnly: true });
+          if (postResetBreaker && !postResetBreaker.tripped) {
+            try {
+              const props = PropertiesService.getScriptProperties();
+              deleteScriptPropertySafe_(props, BOUNCE_BREAKER_ALERT_SENT_AT_PROPERTY);
+            } catch (clearErr) {
+              Logger.log('Warning: could not clear bounce alert dedup property: ' + clearErr);
+            }
+          }
+          refreshOutreachStatusTab_(ss, postResetBreaker, {
+            contextLabel: 'clear bounce circuit breaker status refresh',
+            skipLock: true,
+          });
         }
+      } catch (statusErr) {
+        Logger.log(
+          'Warning: could not refresh "' +
+            OUTREACH_STATUS_TAB +
+            '" after breaker reset: ' +
+            statusErr
+        );
       }
-      for (let i = 0; i < resolved.configs.length; i++) {
-        const cfg = resolved.configs[i];
-        if (typeof props.setProperty === 'function') {
-          props.setProperty(cfg.windowFloorProperty, windowFloorIso);
-        }
-        updatedTabFloors[cfg.lang] = windowFloorIso;
-        deleteScriptPropertySafe_(props, cfg.canaryLockoutProperty);
-        deleteScriptPropertySafe_(props, cfg.canarySentMetaProperty);
-      }
+
+      const scopeLabel =
+        resolved.scope === 'all' ? 'all tabs' : 'tab ' + resolved.configs[0].tabName;
+      const cooldownMsg =
+        resolved.scope === 'all'
+          ? previousCooldownUntil
+            ? 'Cleared persisted bounce circuit breaker cooldown (was active until ' +
+              previousCooldownUntil +
+              ').'
+            : 'No active persisted bounce circuit breaker cooldown was set.'
+          : 'Cleared per-tab bounce circuit breaker state for ' + scopeLabel + '.';
+      const prevWatermarkDisplay =
+        resolved.scope === 'all'
+          ? previousWindowFloorIso || 'none'
+          : previousTabFloors[resolved.configs[0].lang] || previousWindowFloorIso || 'none';
+      const watermarkMsg =
+        ' Rolling bounce window watermark set to ' +
+        windowFloorIso +
+        ' (previous watermark: ' +
+        prevWatermarkDisplay +
+        ').';
+      resetLogMsg = cooldownMsg + watermarkMsg;
+
+      return {
+        cleared: true,
+        scope: resolved.scope,
+        tabsCleared: resolved.configs.map((c) => c.tabName),
+        previousCooldownUntil: previousCooldownUntil,
+        previousWindowFloorIso:
+          resolved.scope === 'all'
+            ? previousWindowFloorIso
+            : previousTabFloors[resolved.configs[0].lang],
+        previousTabFloors: previousTabFloors,
+        updatedTabFloors: updatedTabFloors,
+        windowFloorIso: windowFloorIso,
+      };
     }
-  } catch (err) {
-    Logger.log('Warning: could not reset bounce circuit breaker: ' + err);
-    return {
-      cleared: false,
-      scope: resolved.scope,
-      previousCooldownUntil: previousCooldownUntil,
-      previousWindowFloorIso: previousWindowFloorIso,
-      windowFloorIso: null,
-      error: String(err),
-    };
-  }
+  );
 
-  // Re-evaluate read-only to refresh Outreach Status tab and clear alert dedup if fully healthy
-  try {
-    const ss = opts.ss || getTargetSpreadsheet();
-    if (ss && typeof ss.getSheetByName === 'function') {
-      const postResetBreaker = evaluateBounceCircuitBreaker(ss, 0, null, { readOnly: true });
-      if (postResetBreaker && !postResetBreaker.tripped) {
-        try {
-          const props = PropertiesService.getScriptProperties();
-          deleteScriptPropertySafe_(props, BOUNCE_BREAKER_ALERT_SENT_AT_PROPERTY);
-        } catch (clearErr) {
-          Logger.log('Warning: could not clear bounce alert dedup property: ' + clearErr);
-        }
-      }
-      refreshOutreachStatusTab_(ss, postResetBreaker, {
-        contextLabel: 'clear bounce circuit breaker status refresh',
-        skipLock: true,
-      });
+  if (result && result.cleared && resetLogMsg) {
+    Logger.log(resetLogMsg);
+    if (showAlert) {
+      showUiAlertIfAvailable('Bounce Circuit Breaker Reset', resetLogMsg);
     }
-  } catch (statusErr) {
-    Logger.log(
-      'Warning: could not refresh "' + OUTREACH_STATUS_TAB + '" after breaker reset: ' + statusErr
-    );
   }
 
-  const scopeLabel = resolved.scope === 'all' ? 'all tabs' : 'tab ' + resolved.configs[0].tabName;
-  const cooldownMsg =
-    resolved.scope === 'all'
-      ? previousCooldownUntil
-        ? 'Cleared persisted bounce circuit breaker cooldown (was active until ' +
-          previousCooldownUntil +
-          ').'
-        : 'No active persisted bounce circuit breaker cooldown was set.'
-      : 'Cleared per-tab bounce circuit breaker state for ' + scopeLabel + '.';
-  const prevWatermarkDisplay =
-    resolved.scope === 'all'
-      ? previousWindowFloorIso || 'none'
-      : previousTabFloors[resolved.configs[0].lang] || previousWindowFloorIso || 'none';
-  const watermarkMsg =
-    ' Rolling bounce window watermark set to ' +
-    windowFloorIso +
-    ' (previous watermark: ' +
-    prevWatermarkDisplay +
-    ').';
-  const msg = cooldownMsg + watermarkMsg;
-  Logger.log(msg);
-  if (showAlert) {
-    showUiAlertIfAvailable('Bounce Circuit Breaker Reset', msg);
-  }
-  return {
-    cleared: true,
-    scope: resolved.scope,
-    tabsCleared: resolved.configs.map((c) => c.tabName),
-    previousCooldownUntil: previousCooldownUntil,
-    previousWindowFloorIso:
-      resolved.scope === 'all'
-        ? previousWindowFloorIso
-        : previousTabFloors[resolved.configs[0].lang],
-    previousTabFloors: previousTabFloors,
-    updatedTabFloors: updatedTabFloors,
-    windowFloorIso: windowFloorIso,
-  };
+  return result;
 }
 
 /**
@@ -11237,16 +11275,23 @@ function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot, opti
         const rawCanaryLock = String(
           props.getProperty(tabConfig.canaryLockoutProperty) || ''
         ).trim();
+        let canaryLockoutExpiredOrInvalid = false;
         if (rawCanaryLock) {
           const parsedLockMs = parsePersistedTimestampMs_(rawCanaryLock);
           if (parsedLockMs !== null && parsedLockMs > nowMs) {
             canaryLockoutUntilMs = parsedLockMs;
             canaryLockoutActive = true;
-          } else if (!readOnly) {
-            deleteScriptPropertySafe_(props, tabConfig.canaryLockoutProperty);
+          } else {
+            canaryLockoutExpiredOrInvalid = true;
+            if (!readOnly) {
+              deleteScriptPropertySafe_(props, tabConfig.canaryLockoutProperty);
+              deleteScriptPropertySafe_(props, tabConfig.canarySentMetaProperty);
+            }
           }
         }
-        canaryMeta = readCanarySentMeta_(props, tabConfig);
+        if (!canaryLockoutExpiredOrInvalid) {
+          canaryMeta = readCanarySentMeta_(props, tabConfig);
+        }
       } catch (propErr) {
         Logger.log(
           'Warning: could not read per-tab bounce properties for ' + tabName + ': ' + propErr
@@ -11291,7 +11336,7 @@ function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot, opti
             canaryMeta.totalCount > 0 &&
             canaryMeta.firstSentMs !== null &&
             sentTsMs >= canaryMeta.firstSentMs &&
-            (effectiveFloorMs === null || sentTsMs >= effectiveFloorMs)
+            sentTsMs >= tabCutoffMs
           ) {
             canaryBounceFromRow = true;
           }
@@ -13765,6 +13810,52 @@ function collectFallbackLeads(ss, options) {
 }
 
 /**
+ * Overwrites a sheet's top-left range with `rows` first, then clears any stale trailing
+ * rows or columns without issuing a destructive `clearContents()` ahead of `setValues()`.
+ * Falls back to writing empty strings when a mock Range does not implement `clearContent()`.
+ */
+function overwriteSheetValuesAndTrim_(sheet, rows) {
+  if (!sheet || !Array.isArray(rows) || rows.length === 0 || !Array.isArray(rows[0])) {
+    return;
+  }
+  const numRows = rows.length;
+  const numCols = rows[0].length;
+  if (numCols <= 0) return;
+
+  const prevLastRow = typeof sheet.getLastRow === 'function' ? Number(sheet.getLastRow()) || 0 : 0;
+  const prevLastCol =
+    typeof sheet.getLastColumn === 'function' ? Number(sheet.getLastColumn()) || 0 : 0;
+
+  sheet.getRange(1, 1, numRows, numCols).setValues(rows);
+
+  const clearRangeSafe = (startRow, startCol, rowCount, colCount) => {
+    if (rowCount <= 0 || colCount <= 0) return;
+    const range = sheet.getRange(startRow, startCol, rowCount, colCount);
+    if (range && typeof range.clearContent === 'function') {
+      range.clearContent();
+    } else if (range && typeof range.setValues === 'function') {
+      const blanks = [];
+      for (let r = 0; r < rowCount; r++) {
+        const blankRow = [];
+        for (let c = 0; c < colCount; c++) {
+          blankRow.push('');
+        }
+        blanks.push(blankRow);
+      }
+      range.setValues(blanks);
+    }
+  };
+
+  if (prevLastRow > numRows) {
+    const clearCols = Math.max(prevLastCol, numCols);
+    clearRangeSafe(numRows + 1, 1, prevLastRow - numRows, clearCols);
+  }
+  if (prevLastCol > numCols) {
+    clearRangeSafe(1, numCols + 1, numRows, prevLastCol - numCols);
+  }
+}
+
+/**
  * Headless helper: writes/refreshes the 'Fallback Queue' tab with every BOUNCED and
  * NEEDS_FALLBACK lead across both tabs and ready-to-paste EN/ES copy.
  * Supports pre-collected leads ({ collected }) and callers that already hold ScriptLock ({ skipLock: true }).
@@ -13788,8 +13879,6 @@ function refreshFallbackQueueTab_(ss, options) {
     let queueSheet = targetSs.getSheetByName(FALLBACK_QUEUE_TAB);
     if (!queueSheet) {
       queueSheet = targetSs.insertSheet(FALLBACK_QUEUE_TAB);
-    } else if (typeof queueSheet.clearContents === 'function') {
-      queueSheet.clearContents();
     }
 
     const queueHeaders = [
@@ -13822,7 +13911,7 @@ function refreshFallbackQueueTab_(ss, options) {
         ])
       );
     }
-    queueSheet.getRange(1, 1, rows.length, queueHeaders.length).setValues(rows);
+    overwriteSheetValuesAndTrim_(queueSheet, rows);
     if (skipLock) {
       safeSpreadsheetFlush();
     }
@@ -14054,10 +14143,8 @@ function refreshOutreachStatusTab_(ss, circuitBreaker, options) {
         return { written: false, reason: 'cannot_insert_sheet' };
       }
       statusSheet = targetSs.insertSheet(OUTREACH_STATUS_TAB);
-    } else if (typeof statusSheet.clearContents === 'function') {
-      statusSheet.clearContents();
     }
-    statusSheet.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
+    overwriteSheetValuesAndTrim_(statusSheet, rows);
     if (skipLock) {
       safeSpreadsheetFlush();
     }
@@ -15361,25 +15448,11 @@ function doPost(e) {
     }
 
     if (action === 'clear_bounce_circuit_breaker') {
-      const leaseRead = readOutreachSendLeaseUnlocked_();
-      if (leaseRead.ok && leaseRead.lease && leaseRead.lease.expiresAtMs > Date.now()) {
-        return ContentService.createTextOutput(
-          JSON.stringify({
-            status: 'error',
-            code: 'locked',
-            retryable: true,
-            action: 'clear_bounce_circuit_breaker',
-            message:
-              'Cannot clear bounce circuit breaker while OUTREACH_SEND_LEASE is held by an active send batch (' +
-              (leaseRead.lease.runner || 'unknown') +
-              '). Retry once the send batch completes.',
-          })
-        ).setMimeType(ContentService.MimeType.JSON);
-      }
       const targetTab = payload && payload.tab ? String(payload.tab).trim() : '';
       const targetLang = payload && payload.lang ? String(payload.lang).trim() : '';
       const res = clearBounceCircuitBreakerCooldown({
         showAlert: false,
+        throwOnLocked: true,
         tab: targetTab || undefined,
         lang: targetLang || undefined,
       });

@@ -102,6 +102,32 @@ function createMockSheet(
       setHorizontalAlignment() {
         return this;
       },
+      clearContent() {
+        writeLog.push({
+          op: 'clearContent',
+          row: startRow,
+          col: startCol,
+          numRows,
+          numCols,
+        });
+        for (let r = 0; r < numRows; r++) {
+          const targetRowIdx = startRow - 1 + r;
+          if (!rows[targetRowIdx]) continue;
+          for (let c = 0; c < numCols; c++) {
+            const targetColIdx = startCol - 1 + c;
+            if (targetColIdx < rows[targetRowIdx].length) {
+              rows[targetRowIdx][targetColIdx] = '';
+            }
+          }
+        }
+        while (
+          rows.length > 0 &&
+          rows[rows.length - 1].every((cell) => cell === '' || cell === null || cell === undefined)
+        ) {
+          rows.pop();
+        }
+        return this;
+      },
       setDataValidation() {
         return this;
       },
@@ -5404,6 +5430,178 @@ function runTests() {
 
     console.log(
       '  ✓ Batched collectFallbackLeads (<= 15 RPCs across M=25..200), lock-free refreshFallbackQueueTab_ reads, skipLock, and multi-layout parity verified'
+    );
+  }
+
+  // 20. refreshFallbackQueueTab_ uses non-destructive overwrite-then-trim writes (preserving rows
+  //     on setValues() failure, trimming stale trailing rows/columns, and supporting clearContent fallback)
+  {
+    const enSheet = createMockSheet('Outreach - English', [
+      FULL_HEADERS,
+      [
+        'BOUNCED',
+        'Survivor FC',
+        'Podcast',
+        'bounce@survivor.example',
+        'Twitter',
+        '@survivorfc',
+        'Subj',
+        'Body',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+    ]);
+    const esSheet = createMockSheet('Outreach - Spanish', [FULL_HEADERS]);
+    const ptSheet = createMockSheet('Outreach - Portuguese', [FULL_HEADERS]);
+
+    const queueHeaders = [
+      'Tab',
+      'Row',
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Channel Type',
+      'Playmaker UTM URL',
+      'Ready-to-Paste Copy',
+    ];
+    const staleQueueRows = [
+      [...queueHeaders, 'ExtraCol11', 'ExtraCol12'],
+      [
+        'Outreach - English',
+        2,
+        'BOUNCED',
+        'Old 1',
+        'Blog',
+        'Web',
+        'u1',
+        'web',
+        'utm',
+        'c1',
+        'x1',
+        'y1',
+      ],
+      [
+        'Outreach - English',
+        3,
+        'BOUNCED',
+        'Old 2',
+        'Blog',
+        'Web',
+        'u2',
+        'web',
+        'utm',
+        'c2',
+        'x2',
+        'y2',
+      ],
+      [
+        'Outreach - English',
+        4,
+        'BOUNCED',
+        'Old 3',
+        'Blog',
+        'Web',
+        'u3',
+        'web',
+        'utm',
+        'c3',
+        'x3',
+        'y3',
+      ],
+    ];
+    const queueSheet = createMockSheet('Fallback Queue', staleQueueRows);
+    let clearContentsCalled = false;
+    queueSheet.clearContents = () => {
+      clearContentsCalled = true;
+      queueSheet._rows.length = 0;
+    };
+
+    const { sandbox } = loadSandbox({
+      sheets: {
+        'Outreach - English': enSheet,
+        'Outreach - Spanish': esSheet,
+        'Outreach - Portuguese': ptSheet,
+        'Fallback Queue': queueSheet,
+      },
+    });
+
+    // 20a: Failure during setValues() leaves existing Fallback Queue rows completely intact
+    const origGetRange = queueSheet.getRange;
+    queueSheet.getRange = (r, c, nr, nc) => {
+      const range = origGetRange(r, c, nr, nc);
+      return {
+        ...range,
+        setValues: () => {
+          throw new Error('Simulated Fallback Queue write error');
+        },
+      };
+    };
+    assert.throws(() => sandbox.refreshFallbackQueueTab_(), /Simulated Fallback Queue write error/);
+    assert.strictEqual(
+      clearContentsCalled,
+      false,
+      'refreshFallbackQueueTab_ must never call clearContents() before setValues()'
+    );
+    assert.strictEqual(
+      queueSheet._rows.length,
+      4,
+      'Existing queue rows must remain intact on error'
+    );
+    assert.strictEqual(queueSheet._rows[1][3], 'Old 1');
+
+    // 20b: Successful shrink writes new rows first, then trims trailing rows and columns via clearContent()
+    queueSheet.getRange = origGetRange;
+    const refreshed = sandbox.refreshFallbackQueueTab_();
+    assert.strictEqual(refreshed.total, 1);
+    assert.strictEqual(clearContentsCalled, false);
+    assert.strictEqual(queueSheet._rows.length, 2, 'Stale trailing rows must be trimmed');
+    assert.strictEqual(queueSheet._rows[1][3], 'Survivor FC');
+    assert.strictEqual(queueSheet._rows[0][10], '', 'Trailing column 11 on header must be cleared');
+    assert.strictEqual(queueSheet._rows[0][11], '', 'Trailing column 12 on header must be cleared');
+    assert.strictEqual(queueSheet._rows[1][10], '', 'Trailing column 11 on row 2 must be cleared');
+    assert.strictEqual(queueSheet._rows[1][11], '', 'Trailing column 12 on row 2 must be cleared');
+
+    // 20c: Fallback when Range.clearContent is not implemented blanks stale trailing cells cleanly
+    const noClearContentQueue = createMockSheet('Fallback Queue', [
+      [...queueHeaders, 'Extra11'],
+      ['Outreach - English', 2, 'BOUNCED', 'Old 1', 'Blog', 'Web', 'u1', 'web', 'utm', 'c1', 'x1'],
+      ['Outreach - English', 3, 'BOUNCED', 'Old 2', 'Blog', 'Web', 'u2', 'web', 'utm', 'c2', 'x2'],
+    ]);
+    const origNoClearGetRange = noClearContentQueue.getRange;
+    noClearContentQueue.getRange = (r, c, nr, nc) => {
+      const range = origNoClearGetRange(r, c, nr, nc);
+      delete range.clearContent;
+      return range;
+    };
+    const fallbackEnv = loadSandbox({
+      sheets: {
+        'Outreach - English': enSheet,
+        'Outreach - Spanish': esSheet,
+        'Outreach - Portuguese': ptSheet,
+        'Fallback Queue': noClearContentQueue,
+      },
+    });
+    const fbRefreshed = fallbackEnv.sandbox.refreshFallbackQueueTab_();
+    assert.strictEqual(fbRefreshed.total, 1);
+    assert.strictEqual(noClearContentQueue._rows[1][3], 'Survivor FC');
+    assert.strictEqual(
+      noClearContentQueue._rows[2][3],
+      '',
+      'Fallback clear must blank trailing rows when clearContent() is absent'
+    );
+    assert.strictEqual(
+      noClearContentQueue._rows[0][10],
+      '',
+      'Fallback clear must blank trailing columns when clearContent() is absent'
+    );
+
+    console.log(
+      '  ✓ refreshFallbackQueueTab_ overwrite-then-trim safety, trailing row/col trimming, and clearContent fallback verified'
     );
   }
 
