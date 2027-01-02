@@ -231,15 +231,6 @@ def _build_club_id_crosswalk(base_dir):
     return {"by_norm": by_norm, "by_canon": by_canon, "by_id": by_id}
 
 
-def _load_local_transfermarkt_club_ids(base_dir):
-    """
-    Collects authoritative senior Transfermarkt club_ids deterministically via
-    the ID-first club crosswalk.
-    Returns: dict[canonical_club_key, (int_club_id, preferred_name)]
-    """
-    return _build_club_id_crosswalk(base_dir)["by_canon"]
-
-
 def main():
     base_dir = BASE_DIR
     all_clubs_path = os.path.join(base_dir, "all_clubs.json")

@@ -378,7 +378,7 @@ class TestEntityMicroTriviaAndHonoursHubs(unittest.TestCase):
 
         # Validate both compact canonical JSON shards and combined < 100 KiB budget
         shard_specs = (
-            ("awards/data/ucl-winners.json", 525),
+            ("awards/data/ucl-winners.json", 526),
             ("awards/data/world-cup-winners.json", 249),
         )
         combined_shard_bytes = 0

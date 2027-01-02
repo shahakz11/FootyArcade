@@ -10,7 +10,7 @@
  *  - Exact query-keyed Cache-First with network fallback for static assets and /games/catalog/ shards
  */
 
-const CACHE_NAME = 'playmaker-v230';
+const CACHE_NAME = 'playmaker-v231';
 const PRECACHE_ASSETS = [
   './offline.html',
   './es/offline.html',
@@ -20,14 +20,14 @@ const PRECACHE_ASSETS = [
   './pt/manifest.json',
   './favicon.ico',
   './assets/favicon-192.png',
-  './games/tailwind.min.css?v=230',
-  './games/footy-ui.min.css?v=230',
-  './games/fonts/material-symbols-outlined.woff2?v=230',
-  './games/footy-i18n-shell.en.min.js?v=230',
-  './games/footy-i18n-shell.es.min.js?v=230',
-  './games/footy-i18n-shell.pt.min.js?v=230',
-  './games/footy-shell.min.js?v=230',
-  './games/footy-ui.min.js?v=230',
+  './games/tailwind.min.css?v=231',
+  './games/footy-ui.min.css?v=231',
+  './games/fonts/material-symbols-outlined.woff2?v=231',
+  './games/footy-i18n-shell.en.min.js?v=231',
+  './games/footy-i18n-shell.es.min.js?v=231',
+  './games/footy-i18n-shell.pt.min.js?v=231',
+  './games/footy-shell.min.js?v=231',
+  './games/footy-ui.min.js?v=231',
   './games/chunks/chunk-7FHDMKOI.js',
   './games/chunks/chunk-DSUES6BP.js',
   './games/chunks/chunk-FWWD7NFM.js',
@@ -40,8 +40,8 @@ const PRECACHE_ASSETS = [
   './games/chunks/delegated-analytics-2YHIKOD5.js',
   './games/chunks/focus-handoff-5OFSIZOY.js',
   './games/chunks/header-overflow-YH5BPS3I.js',
-  './games/footy-lobby.min.js?v=230',
-  './games/footy-sfx.min.js?v=230',
+  './games/footy-lobby.min.js?v=231',
+  './games/footy-sfx.min.js?v=231',
 ];
 const CRITICAL_PRECACHE_ASSETS = new Set([
   './offline.html',
@@ -367,7 +367,11 @@ function matchesPushLocalePath(pathname, locale) {
 
 function isActiveGameRoute(pathname) {
   const p = String(pathname || '');
-  return /^\/(?:(?:es|pt)\/)?games\/[^/]+(?:\.html)?$/i.test(p);
+  if (/^\/(?:(?:es|pt)\/)?games\/[^/]+(?:\.html)?$/i.test(p)) {
+    return true;
+  }
+  const normalized = p.replace(/\/+$/, '').replace(/\/index\.html$/i, '');
+  return /^\/(?:leagues|(?:es|pt)\/ligas)\/[^/]+\/[^/]+$/i.test(normalized);
 }
 
 function isLobbyRoute(pathname) {

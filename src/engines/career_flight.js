@@ -642,7 +642,6 @@ FootyUI.bootGamePermalink(
       if (!container) return;
       const legs = getLegs();
       const visibleCount = Math.min(revealedLegCount, legs.length);
-      const reduced = prefersReducedMotion();
 
       const cards = [];
       for (let i = 0; i < legs.length; i++) {
@@ -663,8 +662,7 @@ FootyUI.bootGamePermalink(
           const fromClub = escapeHtml(leg.from_club);
           const toClub = escapeHtml(leg.to_club);
           const legKm = formatKm(leg.distance_km);
-          const animClass =
-            animateNewest && i === visibleCount - 1 && !reduced ? 'cf-leg-card-enter' : '';
+          const animClass = animateNewest && i === visibleCount - 1 ? 'fa-reveal-slot' : '';
 
           const hintPills = [];
           if (showSeasonHint && leg.season) {
@@ -739,7 +737,7 @@ FootyUI.bootGamePermalink(
       }
     }
 
-    function revealMysteryPlayerUI() {
+    function revealMysteryPlayerUI(animateReveal = false) {
       const name = String(activeGameData?.player_name || '').trim();
       const displayEl = document.getElementById('mystery-player-display');
       if (displayEl) {
@@ -752,6 +750,7 @@ FootyUI.bootGamePermalink(
           displayEl.textContent = name;
         }
         displayEl.classList.add('text-accent');
+        displayEl.classList.toggle('fa-reveal-hero', Boolean(animateReveal));
       }
 
       const metaBar = document.getElementById('mystery-player-meta-bar');
@@ -851,7 +850,7 @@ FootyUI.bootGamePermalink(
         document.getElementById('give-up-btn')?.classList.add('hidden');
         document.getElementById('reopen-modal-btn')?.classList.remove('hidden');
 
-        const pName = revealMysteryPlayerUI();
+        const pName = revealMysteryPlayerUI(false);
         const totalKmStr = formatKm(activeGameData?.total_distance_km || 0);
         const livesLeft =
           typeof res.lives === 'number' ? res.lives : livesCtrl ? livesCtrl.get() : 0;
@@ -913,7 +912,7 @@ FootyUI.bootGamePermalink(
       const livesLeft = livesCtrl ? livesCtrl.get() : 0;
       const finalScore = isWon ? Math.max(1, livesLeft) : 0;
       const outcome = isWon ? 'win' : 'loss';
-      const pName = revealMysteryPlayerUI();
+      const pName = revealMysteryPlayerUI(true);
       const totalKmStr = formatKm(activeGameData?.total_distance_km || 0);
 
       if (typeof persistence.clear === 'function') persistence.clear();
@@ -1036,9 +1035,10 @@ FootyUI.bootGamePermalink(
             score: Math.max(1, livesLeft),
             maxScore: INITIAL_LIVES,
           });
+        } else if (typeof FootyUI?.playSfx === 'function') {
+          FootyUI.playSfx('correct');
         }
         recordTimelineStep({ type: 'correct', label: selected.Name });
-        if (typeof FootyUI?.sfx?.correct === 'function') FootyUI.sfx.correct();
         endGame(true);
         return;
       }
@@ -1051,9 +1051,9 @@ FootyUI.bootGamePermalink(
       wrongGuessesList.push(wrongEntry);
       wrongGuessesCtrl?.add(wrongEntry.player_id != null ? wrongEntry : wrongEntry.name);
       recordTimelineStep({ type: 'wrong', label: selected.Name });
-      if (typeof FootyUI?.sfx?.wrong === 'function') FootyUI.sfx.wrong();
 
-      const remaining = livesCtrl ? livesCtrl.lose() : 0;
+      const hasLivesCtrl = Boolean(livesCtrl && typeof livesCtrl.lose === 'function');
+      const remaining = hasLivesCtrl ? livesCtrl.lose() : 0;
       if (typeof FootyUI.trackGuess === 'function') {
         FootyUI.trackGuess({
           guess: selected.Name,
@@ -1064,6 +1064,8 @@ FootyUI.bootGamePermalink(
           score: 0,
           maxScore: INITIAL_LIVES,
         });
+      } else if (!hasLivesCtrl && typeof FootyUI?.playSfx === 'function') {
+        FootyUI.playSfx('wrong');
       }
       if (remaining <= 0) {
         endGame(false);

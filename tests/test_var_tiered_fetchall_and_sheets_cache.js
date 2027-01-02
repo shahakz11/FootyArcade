@@ -615,7 +615,8 @@ function runTests() {
     const expectsThinkingConfig = (modelName) =>
       /^gemini-(?:helium|4(?:\.|-[a-z])|3(?:\.|-[a-z]))/i.test(modelName);
 
-    // 3a. All models fail with generic 429, 404, or invalid JSON -> tries all 7 grounded then 7 ungrounded (14 calls);
+    // 3a. All models fail with generic 429 or invalid JSON -> tries all 7 grounded then 7 ungrounded (14 calls);
+    // all 404 is hard model exhaustion -> tries 7 grounded and skips all 7 ungrounded retries (7 calls, 0 sleep);
     // 404 and invalid JSON fall back with 0 sleep; thinkingConfig is set on 3.x/4.x/Helium models
     const allFailCases = [
       {
@@ -631,10 +632,7 @@ function runTests() {
         name: 'all 404',
         makeRes: (callNum) => makeHttpErrorResponse(404, `Model not found ${callNum}`),
         expectZeroSleep: true,
-        expectedSequence: [
-          ...expectedWaterfallModels.map((m) => ({ model: m, useSearch: true })),
-          ...expectedWaterfallModels.map((m) => ({ model: m, useSearch: false })),
-        ],
+        expectedSequence: [...expectedWaterfallModels.map((m) => ({ model: m, useSearch: true }))],
       },
       {
         name: 'all invalid JSON',
@@ -720,10 +718,18 @@ function runTests() {
         }
       });
       const errorCell = String(varSheet._rows[1][22]);
-      assert(
-        errorCell.includes('(search=true)') && errorCell.includes('(search=false)'),
-        `${af.name}: error details must distinguish search=true vs search=false`
-      );
+      const expectsUngroundedCalls = af.expectedSequence.some((s) => !s.useSearch);
+      if (expectsUngroundedCalls) {
+        assert(
+          errorCell.includes('(search=true)') && errorCell.includes('(search=false)'),
+          `${af.name}: error details must distinguish search=true vs search=false`
+        );
+      } else {
+        assert(
+          errorCell.includes('(search=true)') && !errorCell.includes('(search=false)'),
+          `${af.name}: hard model exhaustion must skip ungrounded retries`
+        );
+      }
     }
 
     // 3b. Per-model free-tier HTTP 429 (bare limit: 0 without grounding error phrase) advances to next
@@ -1372,7 +1378,7 @@ function runTests() {
     assert.strictEqual(env8th.fetchCalls.length, 8);
     assert.strictEqual(env8th.sleepCalls.length, 0, '404 cascade must fall back with 0 sleep');
 
-    // Duplicate VAR_FALLBACK_MODEL (case-insensitive) must be deduplicated and stay at 14 calls (7 grounded + 7 ungrounded)
+    // Duplicate VAR_FALLBACK_MODEL (case-insensitive) must be deduplicated and stay at 7 grounded calls (404 hard exhaustion skips ungrounded retries)
     const envDup = loadGasSandbox({
       extraProps: { VAR_FALLBACK_MODEL: 'GEMINI-HELIUM' },
       fetchHandler: () => makeHttpErrorResponse(404, 'Not found'),
@@ -1387,7 +1393,7 @@ function runTests() {
     assert.strictEqual(resDup.isError, true);
     assert.strictEqual(
       envDup.fetchCalls.length,
-      14,
+      7,
       'Duplicate VAR_FALLBACK_MODEL must not add extra grounded or ungrounded calls'
     );
 
@@ -2763,6 +2769,255 @@ function runTests() {
     );
     console.log(
       '  ✓ VAR_GEMINI_API_KEY precedence, VAR_GEMINI_MODELS override, HTTP 404 1h cooldown, and RPM 429 non-blacklisting verified'
+    );
+  }
+
+  // 11. Hard model exhaustion propagates to both grounded & ungrounded 1h cooldown keys and in-memory hardExhaustedModels
+  {
+    const zeroLimitBody = JSON.stringify({
+      error: {
+        code: 429,
+        message: 'Quota exceeded for metric: generate_content_free_tier_requests, limit: 0',
+      },
+    });
+    const dailyRpdBody = JSON.stringify({
+      error: {
+        code: 429,
+        message:
+          'Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests_per_day',
+      },
+    });
+
+    // 11a. Same-request ungrounded skips + cross-request 1h cooldown persistence:
+    // 3 hard-exhausted models (404, limit: 0 429, daily RPD 429) + 1 healthy ungrounded fallback
+    // makes 5 total API calls instead of 8 and finishes within VAR_DEADLINE_MS.
+    const propClock = { now: 9000000 };
+    const propCache = createMockCache();
+    const propEnv = loadGasSandbox({
+      clock: propClock,
+      geminiKey: 'hard-exhaust-prop-key',
+      cache: propCache,
+      fetchHandler: (url, opts) => {
+        propClock.now += 3500;
+        const body = JSON.parse(opts.payload);
+        const isGrounded = Array.isArray(body.tools) && Boolean(body.tools[0].googleSearch);
+        if (url.includes('model-404:generateContent')) {
+          assert.strictEqual(isGrounded, true, 'model-404 must never be retried ungrounded');
+          return makeHttpErrorResponse(404, 'Model not found');
+        }
+        if (url.includes('model-zero:generateContent')) {
+          assert.strictEqual(isGrounded, true, 'model-zero must never be retried ungrounded');
+          return makeHttpErrorResponse(429, zeroLimitBody);
+        }
+        if (url.includes('model-rpd:generateContent')) {
+          assert.strictEqual(isGrounded, true, 'model-rpd must never be retried ungrounded');
+          return makeHttpErrorResponse(429, dailyRpdBody);
+        }
+        if (url.includes('model-healthy:generateContent')) {
+          if (isGrounded) {
+            return makeHttpErrorResponse(500, 'Transient grounded backend error');
+          }
+          return makeGeminiOkResponse({
+            accepted: true,
+            reason: 'Verified via healthy ungrounded fallback.',
+          });
+        }
+        throw new Error(`Unexpected model URL: ${url}`);
+      },
+    });
+    const propSteps = [
+      { provider: 'gemini', model: 'model-404', useSearch: true },
+      { provider: 'gemini', model: 'model-zero', useSearch: true },
+      { provider: 'gemini', model: 'model-rpd', useSearch: true },
+      { provider: 'gemini', model: 'model-healthy', useSearch: true },
+      { provider: 'gemini', model: 'model-404', useSearch: false },
+      { provider: 'gemini', model: 'model-zero', useSearch: false },
+      { provider: 'gemini', model: 'model-rpd', useSearch: false },
+      { provider: 'gemini', model: 'model-healthy', useSearch: false },
+    ];
+    const propOutcome = propEnv.sandbox.runVarModelTierBatch_(
+      propSteps,
+      'Check Olivier Giroud Arsenal & Chelsea',
+      'hard-exhaust-prop-key',
+      propClock.now
+    );
+    assert.strictEqual(propOutcome.success, true, 'Healthy ungrounded fallback must succeed');
+    assert.strictEqual(
+      propEnv.fetchCalls.length,
+      5,
+      '3 hard-exhausted models + 1 grounded 500 + 1 healthy ungrounded fallback must make exactly 5 calls (not 8)'
+    );
+    assert.strictEqual(propEnv.sleepCalls.length, 0);
+    for (const deadModel of ['model-404', 'model-zero', 'model-rpd']) {
+      const gKey = propEnv.sandbox.buildVarGroundingCooldownCacheKey_(
+        'hard-exhaust-prop-key',
+        deadModel
+      );
+      const uKey = propEnv.sandbox.buildVarUngroundedCooldownCacheKey_(
+        'hard-exhaust-prop-key',
+        deadModel
+      );
+      assert.strictEqual(
+        propCache.ttls.get(gKey),
+        3600,
+        `Expected 3600s grounded cooldown for ${deadModel}`
+      );
+      assert.strictEqual(
+        propCache.ttls.get(uKey),
+        3600,
+        `Expected 3600s ungrounded cooldown for ${deadModel}`
+      );
+    }
+
+    // Subsequent request skips all 3 hard-exhausted models in both grounded and ungrounded passes
+    const callsBeforeSecond = propEnv.fetchCalls.length;
+    const propOutcome2 = propEnv.sandbox.runVarModelTierBatch_(
+      propSteps,
+      'Second appeal after 1h cooldown',
+      'hard-exhaust-prop-key',
+      propClock.now
+    );
+    assert.strictEqual(propOutcome2.success, true);
+    assert.strictEqual(
+      propEnv.fetchCalls.length - callsBeforeSecond,
+      2,
+      'Second request must skip all 3 cooled models in both passes and call only model-healthy (grounded + ungrounded)'
+    );
+
+    // 11b. Cache-failure fallback: when CacheService returns null/fails writes, in-memory
+    // hardExhaustedModels still skips ungrounded retries in the same request and avoids unnecessary sleep
+    const nullCacheEnv = loadGasSandbox({
+      geminiKey: 'null-cache-key',
+      cache: {
+        get: () => {
+          throw new Error('Cache unavailable');
+        },
+        put: () => {
+          throw new Error('Cache unavailable');
+        },
+      },
+      fetchHandler: (url, opts) => {
+        const body = JSON.parse(opts.payload);
+        const isGrounded = Array.isArray(body.tools) && Boolean(body.tools[0].googleSearch);
+        if (url.toLowerCase().includes('dead-model:generatecontent')) {
+          assert.strictEqual(
+            isGrounded,
+            true,
+            'dead-model must be skipped ungrounded via in-memory hardExhaustedModels even when cache fails'
+          );
+          return makeHttpErrorResponse(404, 'Not found');
+        }
+        return makeGeminiOkResponse({
+          accepted: true,
+          reason: 'Fallback succeeded without cache.',
+        });
+      },
+    });
+    const nullCacheOutcome = nullCacheEnv.sandbox.runVarModelTierBatch_(
+      [
+        { provider: 'gemini', model: 'Dead-Model', useSearch: true },
+        { provider: 'gemini', model: 'dead-model', useSearch: false },
+        { provider: 'gemini', model: 'alive-model', useSearch: false },
+      ],
+      'Prompt',
+      'null-cache-key',
+      Date.now()
+    );
+    assert.strictEqual(nullCacheOutcome.success, true);
+    assert.strictEqual(
+      nullCacheEnv.fetchCalls.length,
+      2,
+      'In-memory hardExhaustedModels must normalize model case and skip ungrounded retry without cache'
+    );
+
+    // 11c. Reverse ungrounded-to-grounded propagation: hard exhaustion on an ungrounded step
+    // writes both cache keys (3600s) and skips subsequent grounded steps for that model
+    const reverseCache = createMockCache();
+    const reverseEnv = loadGasSandbox({
+      geminiKey: 'reverse-prop-key',
+      cache: reverseCache,
+      fetchHandler: (url, opts) => {
+        const body = JSON.parse(opts.payload);
+        const isGrounded = Array.isArray(body.tools) && Boolean(body.tools[0].googleSearch);
+        if (url.includes('rev-dead:generateContent')) {
+          assert.strictEqual(isGrounded, false, 'rev-dead must not be retried grounded');
+          return makeHttpErrorResponse(429, dailyRpdBody);
+        }
+        return makeGeminiOkResponse({
+          accepted: true,
+          reason: 'Reverse fallback succeeded.',
+        });
+      },
+    });
+    const revOutcome = reverseEnv.sandbox.runVarModelTierBatch_(
+      [
+        { provider: 'gemini', model: 'rev-dead', useSearch: false },
+        { provider: 'gemini', model: 'rev-dead', useSearch: true },
+        { provider: 'gemini', model: 'rev-alive', useSearch: true },
+      ],
+      'Prompt',
+      'reverse-prop-key',
+      Date.now()
+    );
+    assert.strictEqual(revOutcome.success, true);
+    assert.strictEqual(reverseEnv.fetchCalls.length, 2);
+    assert.strictEqual(
+      reverseCache.ttls.get(
+        reverseEnv.sandbox.buildVarGroundingCooldownCacheKey_('reverse-prop-key', 'rev-dead')
+      ),
+      3600,
+      'Ungrounded hard exhaustion must populate grounded 1h cooldown key'
+    );
+    assert.strictEqual(
+      reverseCache.ttls.get(
+        reverseEnv.sandbox.buildVarUngroundedCooldownCacheKey_('reverse-prop-key', 'rev-dead')
+      ),
+      3600,
+      'Ungrounded hard exhaustion must populate ungrounded 1h cooldown key'
+    );
+
+    // 11d. Non-regression: grounding-only error (isSearchGroundingUnavailableError_) still falls
+    // back to ungrounded call on the same healthy model without writing an ungrounded cooldown
+    const groundingOnlyCache = createMockCache();
+    const groundingOnlyEnv = loadGasSandbox({
+      geminiKey: 'grounding-only-key',
+      cache: groundingOnlyCache,
+      fetchHandler: (_url, opts) => {
+        const body = JSON.parse(opts.payload);
+        const isGrounded = Array.isArray(body.tools) && Boolean(body.tools[0].googleSearch);
+        if (isGrounded) {
+          return makeHttpErrorResponse(403, 'Search grounding tool is not enabled for this key');
+        }
+        return makeGeminiOkResponse({
+          accepted: true,
+          reason: 'Ungrounded fallback succeeded after grounding-only error.',
+        });
+      },
+    });
+    const groundingOnlyOutcome = groundingOnlyEnv.sandbox.runVarModelTierBatch_(
+      [
+        { provider: 'gemini', model: 'healthy-model', useSearch: true },
+        { provider: 'gemini', model: 'healthy-model', useSearch: false },
+      ],
+      'Prompt',
+      'grounding-only-key',
+      Date.now()
+    );
+    assert.strictEqual(groundingOnlyOutcome.success, true);
+    assert.strictEqual(groundingOnlyEnv.fetchCalls.length, 2);
+    assert.strictEqual(
+      groundingOnlyCache.store.has(
+        groundingOnlyEnv.sandbox.buildVarUngroundedCooldownCacheKey_(
+          'grounding-only-key',
+          'healthy-model'
+        )
+      ),
+      false,
+      'Grounding-only error must NOT blacklist the model for ungrounded fallback'
+    );
+
+    console.log(
+      '  ✓ Hard model exhaustion dual-key cooldown propagation, in-memory hardExhaustedModels fallback, reverse propagation, and grounding-only non-regression verified'
     );
   }
 

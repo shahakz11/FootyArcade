@@ -322,7 +322,7 @@ FootyUI.bootGamePermalink(
       }
     }
 
-    function renderGrid() {
+    function renderGrid(newlySolvedIdx = -1) {
       const board = document.getElementById('fg-grid-board');
       if (!board) return;
       const rows = puzzleData?.rows || [];
@@ -422,6 +422,9 @@ FootyUI.bootGamePermalink(
               }
             } else {
               classes.push('fg-cell-solved');
+              if (idx === newlySolvedIdx) {
+                classes.push('fa-reveal-slot', 'fa-reveal-glow');
+              }
               if (isPnp && (st.ownerIndex === 0 || st.ownerIndex === 1)) {
                 classes.push(st.ownerIndex === 0 ? 'fg-cell-p1' : 'fg-cell-p2');
                 const mark = document.createElement('span');
@@ -586,7 +589,6 @@ FootyUI.bootGamePermalink(
         if (pidKey) usedPlayerIds.add(pidKey);
         if (normName) usedPlayerNormNames.add(normName);
 
-        if (typeof FootyUI.playSfx === 'function') FootyUI.playSfx('correct');
         if (typeof FootyUI.toast === 'function') {
           FootyUI.toast(
             elite
@@ -633,9 +635,11 @@ FootyUI.bootGamePermalink(
           maxScore: 9,
           puzzleNum,
         });
+      } else if (isMatch && typeof FootyUI.playSfx === 'function') {
+        FootyUI.playSfx('correct');
       }
       if (solvedNow >= 9) {
-        endGame(true, false);
+        endGame(true, false, isMatch ? targetIdx : -1);
         return;
       }
 
@@ -647,7 +651,7 @@ FootyUI.bootGamePermalink(
       if (isMatch) {
         selectedCellIdx = findFirstOpenCell();
       }
-      renderGrid();
+      renderGrid(isMatch ? targetIdx : -1);
       updatePromptLabel();
       persistence.save();
     }
@@ -724,7 +728,7 @@ FootyUI.bootGamePermalink(
       if (isMatch && !boardExhausted) {
         selectedCellIdx = findFirstOpenCell();
       }
-      renderGrid();
+      renderGrid(isMatch ? targetIdx : -1);
 
       if (window.FootyPassAndPlay?.onGuessResult) {
         window.FootyPassAndPlay.onGuessResult({
@@ -740,7 +744,7 @@ FootyUI.bootGamePermalink(
       }
     }
 
-    function revealMissedCells() {
+    function revealMissedCells(newlySolvedIdx = -1) {
       for (let i = 0; i < 9; i++) {
         if (!cellStates[i]) {
           cellStates[i] = {
@@ -753,10 +757,10 @@ FootyUI.bootGamePermalink(
           };
         }
       }
-      renderGrid();
+      renderGrid(newlySolvedIdx);
     }
 
-    function endGame(won, isSurrender = false) {
+    function endGame(won, isSurrender = false, newlySolvedIdx = -1) {
       if (gameOver) return;
       gameOver = true;
       gameSurrendered = Boolean(isSurrender);
@@ -766,7 +770,7 @@ FootyUI.bootGamePermalink(
       document.getElementById('give-up-btn')?.classList.add('hidden');
       document.getElementById('endgame-summary-section')?.classList.remove('hidden');
 
-      revealMissedCells();
+      revealMissedCells(newlySolvedIdx);
 
       if (FootyEngineKit.isPassAndPlayActive()) {
         FootyEngineKit.onMatchEnd({

@@ -1,5 +1,5 @@
 {
-  "assetVersion": "230",
+  "assetVersion": "231",
   "chunks": [
     "challenge-OTNZTPNG.js",
     "chunk-34UAUCON.js",
@@ -53,7 +53,7 @@
   "bundles": {
     "games/footy-ui.min.js": "4f02e748d903aaab",
     "games/footy-shell.min.js": "dc6eb369bf312ec1",
-    "games/footy-ui.min.css": "e9804bb26d355712",
+    "games/footy-ui.min.css": "1b0d5ad4243b35f6",
     "games/footy-lobby-critical.min.css": "21ea28bfd31202fe",
     "games/footy-ui-deferred.min.css": "eb065b25d4ca4429",
     "games/footy-lobby-deferred.min.css": "06e4cc26396e8a05",
@@ -68,7 +68,7 @@
     "games/footy-i18n-modals.es.min.js": "21683de82d988274",
     "games/footy-i18n-modals.pt.min.js": "23d0d3480ef90887",
     "games/footy-lobby.min.js": "1ff99af3f75be1ec",
-    "games/footy-permalink.min.js": "f1675aa7603419e2",
+    "games/footy-permalink.min.js": "eb72b3796dc63b0f",
     "games/footy-league-mode.min.js": "666917a3e99e6546",
     "games/footy-league-hub.min.js": "09890419b63612cf",
     "games/footy-engine-kit.min.js": "feb73eeaeba68cf3",
@@ -78,7 +78,7 @@
     "games/footy-sfx.min.js": "6f1529d3e05bde89",
     "games/engines/anyone_but.min.js": "95c9985a82519ff0",
     "games/engines/club_connect.min.js": "e23ff4eae6016be3",
-    "games/engines/footy_grid.min.js": "3255a35a12d725d4",
+    "games/engines/footy_grid.min.js": "c14ad79151fa07f7",
     "games/engines/linem_up.min.js": "db8047388d5f58ce",
     "games/engines/more_or_less.min.js": "571fe6ee407b39ca",
     "games/engines/passport_fc.min.js": "a22a695448ed2677",
@@ -90,5 +90,5 @@
     "games/engines/top_transfers.min.js": "4686d5e21c11f5aa",
     "games/engines/transfer_destination.min.js": "5e6122571661e504"
   },
-  "runtimeFingerprint": "e2368cb3ae22a3de"
+  "runtimeFingerprint": "4297ab8116abc1bb"
 }

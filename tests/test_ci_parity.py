@@ -7014,6 +7014,35 @@ updates:
         )
         self.assertIn("ACTIONLINT_SHA256", agents_text)
 
+    def test_gas_default_waterfall_models_match_python_default_gemini_models(self):
+        """Ensure defaultWaterfallModels in google-apps-script.js matches DEFAULT_GEMINI_MODELS in scripts/llm_verify_utils.py."""
+        from scripts.llm_verify_utils import DEFAULT_GEMINI_MODELS
+
+        gas_path = REPO_ROOT / "google-apps-script.js"
+        gas_text = gas_path.read_text(encoding="utf-8")
+        match = re.search(
+            r"\bconst\s+defaultWaterfallModels\s*=\s*\[(?P<body>[^\]]*)\]",
+            gas_text,
+            flags=re.DOTALL,
+        )
+        self.assertIsNotNone(
+            match,
+            "Could not find 'const defaultWaterfallModels = [...]' in google-apps-script.js",
+        )
+        gas_models = tuple(re.findall(r"['\"]([^'\"]+)['\"]", match.group("body")))
+        self.assertTrue(gas_models, "defaultWaterfallModels in google-apps-script.js is empty")
+        self.assertEqual(
+            gas_models,
+            DEFAULT_GEMINI_MODELS,
+            "google-apps-script.js defaultWaterfallModels drifted from "
+            "scripts/llm_verify_utils.py DEFAULT_GEMINI_MODELS",
+        )
+        for model_name in gas_models:
+            self.assertFalse(
+                model_name.lower().startswith("gemini-2.5-"),
+                f"Retired Gemini 2.5 model {model_name!r} must not appear in defaultWaterfallModels",
+            )
+
 
 class TestRunUnittestParallelRunner(unittest.TestCase):
     def test_jobs_resolution_and_cli_parsing(self):
