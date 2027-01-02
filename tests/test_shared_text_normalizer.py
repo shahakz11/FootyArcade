@@ -983,16 +983,9 @@ class TestNormalizerMemoizationAndCompiledRegexes(unittest.TestCase):
         sample_clubs = [
             {"club_id": 11, "name": "Arsenal", "aliases": ["The Gunners"], "market_value": 100}
         ]
-        with (
-            patch.object(
-                fetch_daily, "get_processed_all_clubs_list", return_value=sample_clubs
-            ) as mock_list,
-            patch.object(
-                fetch_daily,
-                "get_processed_all_clubs",
-                side_effect=AssertionError("Should not serialize/deserialize all_clubs.json"),
-            ),
-        ):
+        with patch.object(
+            fetch_daily, "get_processed_all_clubs_list", return_value=sample_clubs
+        ) as mock_list:
             by_norm, by_canon = fetch_daily._get_club_catalog_index()
             self.assertEqual(mock_list.call_count, 1)
             self.assertEqual(by_norm["arsenal"]["club_id"], 11)

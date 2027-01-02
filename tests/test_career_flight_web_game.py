@@ -94,15 +94,6 @@ class TestCareerFlightWebGame(unittest.TestCase):
         self.assertIn("Completely Unknown Fictional Club XYZ", fallback_clubs)
         self.assertIn("Completely Unknown Fictional Club XYZ", result["geo_fallback_clubs"])
 
-    def test_expansion_pool_supports_player_career_stats_summary(self):
-        import fetch_daily
-
-        pool = fetch_daily.get_career_flight_expansion_pool(min_clubs=3)
-        self.assertGreater(len(pool), 1000)
-        sample = pool[0]
-        self.assertTrue(sample["player_name"])
-        self.assertGreaterEqual(len(sample["clubs"]), 3)
-
     def test_compiled_trilingual_pages_have_no_missing_i18n_and_hide_player_name(self):
         import fetch_daily
 

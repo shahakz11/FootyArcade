@@ -1574,8 +1574,8 @@ class TestFetchDailyHubBuildGuard(unittest.TestCase):
             "Jugó en Brighton & Hove Albion (valor de mercado máx. ≥ €50M)",
         )
 
-    def test_localize_for_spanish_decodes_escaped_anyone_but_labels(self):
-        """Verify localize_for_spanish decodes JSON-escaped Anyone But labels and re-escapes safely."""
+    def test_render_game_html_for_locale_es_decodes_escaped_anyone_but_labels(self):
+        """Verify render_game_html_for_locale(..., 'es', ...) decodes JSON-escaped Anyone But labels and re-escapes safely."""
         game_data = {
             "excluded_player": "Sandro Tonali",
             "tables": [
@@ -1611,9 +1611,10 @@ class TestFetchDailyHubBuildGuard(unittest.TestCase):
         all_games = fetch_daily.load_all_games()
         game_cfg = next(g for g in all_games if g["id"] == "anyone_but")
 
-        es_html = fetch_daily.localize_for_spanish(
+        es_html = fetch_daily.render_game_html_for_locale(
             sample_html,
             game_cfg,
+            "es",
             puzzle_num=53,
             is_back_in_time=False,
             all_games=all_games,
