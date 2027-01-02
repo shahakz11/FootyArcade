@@ -33,16 +33,22 @@ function createMockCanvasFactory() {
       },
       strokeStyle: '',
       lineWidth: 1,
+      lineCap: 'butt',
+      lineJoin: 'miter',
+      globalAlpha: 1,
       font: '',
       textAlign: 'left',
       textBaseline: 'alphabetic',
       save: () => calls.push('save'),
       restore: () => calls.push('restore'),
+      translate: () => calls.push('translate'),
+      scale: () => calls.push('scale'),
       beginPath: () => calls.push('beginPath'),
       closePath: () => calls.push('closePath'),
       moveTo: () => calls.push('moveTo'),
       lineTo: () => calls.push('lineTo'),
       quadraticCurveTo: () => calls.push('quadraticCurveTo'),
+      bezierCurveTo: () => calls.push('bezierCurveTo'),
       arc: () => calls.push('arc'),
       fill: () => calls.push('fill'),
       stroke: () => calls.push('stroke'),
@@ -4430,6 +4436,298 @@ async function runTests() {
     assert.ok(
       privCanvas._texts.some((t) => t.toUpperCase().includes('ALL-TIME')),
       `Expected Private League All-Time label, got: ${JSON.stringify(privCanvas._texts)}`
+    );
+  }
+
+  // Career Flight subtitle masking (EN/ES/PT, distance > 0 and fallback) + route emoji parsing & rendering (dark, light, high-contrast)
+  {
+    const cfCases = [
+      ['en', 18450, 'Mystery Career Route · 18,450 km', 'Mystery Career Route'],
+      ['es', 18450, 'Ruta de Carrera Misteriosa · 18.450 km', 'Ruta de Carrera Misteriosa'],
+      ['pt', 18450, 'Rota de Carreira Misteriosa · 18.450 km', 'Rota de Carreira Misteriosa'],
+    ];
+    for (const [lang, km, expectedWithKm, expectedFallback] of cfCases) {
+      const payloadWithKm = scorecardMod.buildGameScorecardPayload({
+        opts: {
+          gameId: 'career_flight',
+          puzzleNum: 42,
+          won: true,
+          score: 4,
+          maxScore: 5,
+          lives: 4,
+          targetName: 'SECRET_ZLATAN_SPOILER',
+          totalDistanceKm: km,
+        },
+        resolvedGameId: 'career_flight',
+        resolvedPuzzleNum: 42,
+        lang,
+        gameName: 'Career Flight',
+        emojiGrid: '✈️ 🚗 ✈ 🚗\n🟥🟩',
+      });
+      assert.strictEqual(
+        payloadWithKm.subtitle,
+        expectedWithKm,
+        `Career Flight (${lang}) must mask targetName to localized route distance`
+      );
+      assert.ok(
+        !payloadWithKm.subtitle.includes('SECRET_ZLATAN_SPOILER'),
+        `Career Flight (${lang}) must never leak targetName`
+      );
+
+      const payloadZeroKm = scorecardMod.buildGameScorecardPayload({
+        opts: {
+          gameId: 'career_flight',
+          puzzleNum: 42,
+          won: false,
+          score: 0,
+          maxScore: 5,
+          lives: 0,
+          targetName: 'SECRET_ZLATAN_SPOILER',
+          totalDistanceKm: 0,
+        },
+        resolvedGameId: 'career_flight',
+        resolvedPuzzleNum: 42,
+        lang,
+        gameName: 'Career Flight',
+        emojiGrid: '✈️ 🚗\n🟥🟥🟥🟥🟥',
+      });
+      assert.strictEqual(
+        payloadZeroKm.subtitle,
+        expectedFallback,
+        `Career Flight (${lang}) with 0 km must fall back to generic mystery route label`
+      );
+      assert.ok(
+        !payloadZeroKm.subtitle.includes('SECRET_ZLATAN_SPOILER'),
+        `Career Flight (${lang}) fallback must never leak targetName`
+      );
+    }
+
+    const parsedRows = scorecardMod.parseEmojiGridRows('✈️ 🚗 ✈ 🚗\n🟥🟩');
+    assert.deepStrictEqual(
+      parsedRows,
+      [
+        ['flight', 'car', 'flight', 'car'],
+        ['loss', 'win'],
+      ],
+      'parseEmojiGridRows must classify plane (with/without variation selector) as flight and car as car'
+    );
+
+    for (const prefs of [
+      { theme: 'dark', contrast: 'default' },
+      { theme: 'light', contrast: 'default' },
+      { theme: 'dark', contrast: 'high' },
+      { theme: 'light', contrast: 'high' },
+    ]) {
+      const pal = scorecardMod.getScorecardPalette(prefs);
+      const { factory } = createMockCanvasFactory();
+      const payload = scorecardMod.buildGameScorecardPayload({
+        opts: {
+          gameId: 'career_flight',
+          puzzleNum: 42,
+          won: true,
+          score: 4,
+          maxScore: 5,
+          lives: 4,
+          targetName: 'SECRET_ZLATAN_SPOILER',
+          totalDistanceKm: 18450,
+        },
+        resolvedGameId: 'career_flight',
+        resolvedPuzzleNum: 42,
+        lang: 'en',
+        gameName: 'Career Flight',
+        emojiGrid: '✈️ 🚗 ✈️\n🟥🟩',
+        displayPrefs: prefs,
+      });
+      const canvas = scorecardMod.renderGameScorecardCanvas(payload, factory);
+      assert.ok(
+        canvas._fillStyles.includes(pal.tileFlight),
+        `Career Flight (${prefs.theme}/${prefs.contrast}) must render flight tile fill`
+      );
+      assert.ok(
+        canvas._fillStyles.includes(pal.tileCar),
+        `Career Flight (${prefs.theme}/${prefs.contrast}) must render car tile fill`
+      );
+      assert.ok(
+        canvas._fillStyles.includes(pal.tileFlightIcon),
+        `Career Flight (${prefs.theme}/${prefs.contrast}) must render flight icon`
+      );
+      assert.ok(
+        canvas._fillStyles.includes(pal.tileCarIcon),
+        `Career Flight (${prefs.theme}/${prefs.contrast}) must render car icon`
+      );
+      assert.ok(
+        !canvas._texts.some((t) => t.includes('SECRET_ZLATAN_SPOILER')),
+        `Career Flight canvas (${prefs.theme}/${prefs.contrast}) must never draw mystery player name`
+      );
+    }
+  }
+
+  // Footy Grid rarity preservation and localized subtitles (EN/ES/PT)
+  {
+    const fgCases = [
+      ['en', '3×3 Football Grid', 'RARITY SCORE: 84'],
+      ['es', 'Cuadrícula 3×3 de Fútbol', 'RAREZA: 84'],
+      ['pt', 'Grade 3×3 de Futebol', 'RARIDADE: 84'],
+    ];
+    for (const [lang, expectedSub, expectedRarityPrefix] of fgCases) {
+      for (const rawTarget of ['Footy Grid', '']) {
+        const payload = scorecardMod.buildGameScorecardPayload({
+          opts: {
+            gameId: 'footy_grid',
+            puzzleNum: 19,
+            won: true,
+            score: 9,
+            maxScore: 9,
+            lives: 3,
+            targetName: rawTarget,
+            rarityScore: 84.4,
+            isLiveRarity: true,
+            liveSampleCount: 150,
+            rarestPick: { name: 'Rui Costa', pct: 4 },
+          },
+          resolvedGameId: 'footy_grid',
+          resolvedPuzzleNum: 19,
+          lang,
+          gameName: 'Footy Grid',
+          emojiGrid: '🟩🟩🟩\n🟩🟩🟩\n🟩🟩🟩',
+          rarityTier: 'Elite',
+        });
+        assert.strictEqual(payload.subtitle, expectedSub, `Footy Grid (${lang}) subtitle mismatch`);
+        assert.strictEqual(payload.rarityScore, 84, `Footy Grid (${lang}) must keep rarityScore`);
+        assert.strictEqual(
+          payload.rarityTier,
+          'Elite',
+          `Footy Grid (${lang}) must keep rarityTier`
+        );
+        assert.strictEqual(
+          payload.isLiveRarity,
+          true,
+          `Footy Grid (${lang}) must keep isLiveRarity`
+        );
+        assert.strictEqual(payload.liveSampleCount, 150);
+        assert.deepStrictEqual(payload.rarestPick, { name: 'Rui Costa', pct: 4 });
+
+        const { factory } = createMockCanvasFactory();
+        const canvas = scorecardMod.renderGameScorecardCanvas(payload, factory);
+        assert.ok(
+          canvas._texts.includes(expectedSub),
+          `Footy Grid canvas (${lang}) must render localized subtitle "${expectedSub}"`
+        );
+        assert.ok(
+          canvas._texts.some((t) => t.includes(expectedRarityPrefix) && t.includes('ELITE')),
+          `Footy Grid canvas (${lang}) must render rarity badge "${expectedRarityPrefix}"`
+        );
+      }
+    }
+  }
+
+  // 14-game Daily Scorecard renders Footy Grid and Career Flight with dynamic counts (EN/ES/PT)
+  {
+    const games14 = [
+      'Top Transfers',
+      'Transfer Destination',
+      'Top Scorers',
+      'Club Connect',
+      'Player Chain',
+      'Played With',
+      'Passport FC',
+      'This & That',
+      'Anyone But',
+      "Lin'em Up",
+      'Teammates',
+      'More or Less',
+      'Footy Grid',
+      'Career Flight',
+    ].map((title, i) => ({ id: `mode_${i + 1}`, title, status: 'won' }));
+
+    for (const [lang, expectedPill, expectedFooter] of [
+      ['en', '14/14 COMPLETED', '14 daily football trivia games'],
+      ['es', '14/14 COMPLETADOS', '14 juegos diarios de fútbol'],
+      ['pt', '14/14 CONCLUÍDOS', '14 jogos diários de futebol'],
+    ]) {
+      const { factory } = createMockCanvasFactory();
+      const canvas = scorecardMod.renderDailyScorecardCanvas(
+        {
+          games: games14,
+          completed: 14,
+          total: 14,
+          arcadeStreak: 10,
+          dateStr: '2027-01-02',
+          lang,
+          displayPrefs: { theme: 'dark', contrast: 'default' },
+        },
+        factory
+      );
+      assert.ok(canvas._texts.includes(expectedPill), `Expected "${expectedPill}" in Daily card`);
+      assert.ok(
+        canvas._texts.includes('Footy Grid'),
+        'Daily card must render Footy Grid (tile 13)'
+      );
+      assert.ok(
+        canvas._texts.includes('Career Flight'),
+        'Daily card must render Career Flight (tile 14)'
+      );
+      assert.ok(
+        canvas._texts.includes(expectedFooter),
+        `Expected dynamic footer "${expectedFooter}", got: ${JSON.stringify(canvas._texts)}`
+      );
+    }
+  }
+
+  // Milestone card dynamic totalDailyModes footer (EN/ES/PT)
+  {
+    for (const [lang, expected16, expectedDefault] of [
+      ['en', 'PLAYMAKER.BEST · ALL 16 DAILY MODES', 'PLAYMAKER.BEST · ALL 14 DAILY MODES'],
+      [
+        'es',
+        'PLAYMAKER.BEST/ES · LOS 16 MODOS DIARIOS',
+        'PLAYMAKER.BEST/ES · LOS 14 MODOS DIARIOS',
+      ],
+      [
+        'pt',
+        'PLAYMAKER.BEST/PT · TODOS OS 16 MODOS DIÁRIOS',
+        'PLAYMAKER.BEST/PT · TODOS OS 14 MODOS DIÁRIOS',
+      ],
+    ]) {
+      const { factory: f16 } = createMockCanvasFactory();
+      const c16 = scorecardMod.renderMilestoneCardCanvas(
+        {
+          id: 'sweep_1',
+          title: 'Clean Sweep',
+          criteria: 'Complete all daily modes',
+          totalDailyModes: 16,
+          lang,
+        },
+        f16
+      );
+      assert.ok(
+        c16._texts.includes(expected16),
+        `Milestone (${lang}) must honor totalDailyModes=16, got: ${JSON.stringify(c16._texts)}`
+      );
+
+      const { factory: fDef } = createMockCanvasFactory();
+      const cDef = scorecardMod.renderMilestoneCardCanvas(
+        {
+          id: 'sweep_1',
+          title: 'Clean Sweep',
+          criteria: 'Complete all daily modes',
+          lang,
+        },
+        fDef
+      );
+      assert.ok(
+        cDef._texts.includes(expectedDefault),
+        `Milestone (${lang}) must default to live active count (14), got: ${JSON.stringify(cDef._texts)}`
+      );
+    }
+
+    const milestonesSrc = fs.readFileSync(
+      path.join(ROOT, 'src', 'footy-ui', 'js', 'milestones.js'),
+      'utf8'
+    );
+    assert.ok(
+      milestonesSrc.includes('totalDailyModes: getActiveDailyGameCount()'),
+      'milestones.js must pass totalDailyModes: getActiveDailyGameCount() into milestone cardData'
     );
   }
 

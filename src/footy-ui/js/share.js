@@ -577,6 +577,20 @@ export function buildShareText(rawOpts, source) {
           : `✈️ ${t('FLIGHT MISSED', 'VUELO PERDIDO', 'VOO PERDIDO')}`) + livesTag;
       break;
     }
+    case 'footy_grid': {
+      const rawTarget = (opts.targetName || '').trim();
+      subLine =
+        !rawTarget ||
+        /^(footy\s+grid|cuadr[ií]cula\s+f[uú]tbol|grade\s+do\s+futebol)$/i.test(rawTarget)
+          ? `🧩 ${t('3×3 Football Grid', 'Cuadrícula 3×3 de Fútbol', 'Grade 3×3 de Futebol')}`
+          : `🧩 ${rawTarget}`;
+      statusLine = statusFor(
+        `🏆 ${t(`ALL ${maxScore} CELLS SOLVED!`, `¡LAS ${maxScore} CASILLAS RESUELTAS!`, `TODAS AS ${maxScore} CASAS RESOLVIDAS!`)}`,
+        `🎖️ ${t(`${ratio} CELLS SOLVED`, `${ratio} CASILLAS RESUELTAS`, `${ratio} CASAS RESOLVIDAS`)}`,
+        `❌ ${t(`${ratio} CELLS`, `${ratio} CASILLAS`, `${ratio} CASAS`)}`
+      );
+      break;
+    }
     default: {
       statusLine = statusFor(
         `✅ ${ratio} ${gCopy[33]}`,

@@ -9026,6 +9026,7 @@
       unlockedCount: shelf.unlockedCount,
       totalCount: shelf.totalCount,
       cleanSweepCount: shelf.cleanSweepCount,
+      totalDailyModes: getActiveDailyGameCount(),
       lang,
       displayPrefs: opts.displayPrefs || getDisplayPrefs(),
     };
@@ -30510,6 +30511,12 @@
         tileLossBorder: high ? '#7f1d1d' : '#b91c1c',
         tileEmpty: '#cbd5e1',
         tileEmptyBorder: '#94a3b8',
+        tileFlight: high ? '#0369a1' : '#0284c7',
+        tileFlightBorder: high ? '#0c4a6e' : '#0369a1',
+        tileFlightIcon: '#ffffff',
+        tileCar: high ? '#4338ca' : '#475569',
+        tileCarBorder: high ? '#312e81' : '#334155',
+        tileCarIcon: '#ffffff',
         pillTextWin: '#06120c',
         pillTextPartial: '#06120c',
         pillTextLoss: high ? '#ffffff' : '#06120c',
@@ -30549,6 +30556,12 @@
       tileLossBorder: high ? '#fda4af' : '#f87171',
       tileEmpty: '#334155',
       tileEmptyBorder: '#475569',
+      tileFlight: high ? '#0369a1' : '#0284c7',
+      tileFlightBorder: high ? '#7dd3fc' : '#38bdf8',
+      tileFlightIcon: '#ffffff',
+      tileCar: high ? '#4f46e5' : '#475569',
+      tileCarBorder: high ? '#c7d2fe' : '#94a3b8',
+      tileCarIcon: '#f8fafc',
       pillTextWin: '#06120c',
       pillTextPartial: '#06120c',
       pillTextLoss: '#ffffff',
@@ -30573,6 +30586,8 @@
       if (ch === '🟥' || ch === '❌') return 'loss';
       if (ch === '⬛' || ch === '⬜' || ch === '🔲' || ch === '🔳' || ch === '⏭' || ch === '⏭️')
         return 'empty';
+      if (ch === '✈' || ch === '✈️') return 'flight';
+      if (ch === '🚗') return 'car';
       return null;
     };
     return raw
@@ -30855,28 +30870,24 @@
       partial: palette.tilePartial,
       loss: palette.tileLoss,
       empty: palette.tileEmpty,
+      flight: palette.tileFlight,
+      car: palette.tileCar,
     };
     const borderMap = {
       win: palette.tileWinBorder,
       partial: palette.tilePartialBorder,
       loss: palette.tileLossBorder,
       empty: palette.tileEmptyBorder,
+      flight: palette.tileFlightBorder,
+      car: palette.tileCarBorder,
     };
+    const tileFill = fillMap[kind] || palette.tileEmpty;
+    const tileBorder = borderMap[kind] || palette.tileEmptyBorder;
 
     ctx.save();
     const radius =
       size >= 30 ? Math.max(10, Math.round(size * 0.2)) : Math.max(3, Math.round(size * 0.22));
-    drawBox(
-      ctx,
-      x,
-      y,
-      size,
-      size,
-      radius,
-      fillMap[kind] || palette.tileEmpty,
-      borderMap[kind] || palette.tileEmptyBorder,
-      size < 24 ? 1.5 : 3
-    );
+    drawBox(ctx, x, y, size, size, radius, tileFill, tileBorder, size < 24 ? 1.5 : 3);
 
     // Subtle top bevel highlight
     if (size >= 20) {
@@ -30889,6 +30900,78 @@
         6,
         'rgba(255, 255, 255, 0.22)'
       );
+    }
+
+    // Distinct vector glyphs for Career Flight route tiles (airplane & car)
+    if (kind === 'flight' || kind === 'car') {
+      const cx = x + size / 2;
+      const cy = y + size / 2 + size * 0.03;
+      const u = size / 64;
+      if (kind === 'flight') {
+        ctx.fillStyle = palette.tileFlightIcon || '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(cx + 21 * u, cy);
+        ctx.lineTo(cx + 15 * u, cy - 3.5 * u);
+        ctx.lineTo(cx + 4.5 * u, cy - 3.5 * u);
+        ctx.lineTo(cx - 5.5 * u, cy - 19.5 * u);
+        ctx.lineTo(cx - 10.5 * u, cy - 19.5 * u);
+        ctx.lineTo(cx - 4.5 * u, cy - 3.5 * u);
+        ctx.lineTo(cx - 14 * u, cy - 3 * u);
+        ctx.lineTo(cx - 19.5 * u, cy - 9.5 * u);
+        ctx.lineTo(cx - 22.5 * u, cy - 9.5 * u);
+        ctx.lineTo(cx - 18.5 * u, cy);
+        ctx.lineTo(cx - 22.5 * u, cy + 9.5 * u);
+        ctx.lineTo(cx - 19.5 * u, cy + 9.5 * u);
+        ctx.lineTo(cx - 14 * u, cy + 3 * u);
+        ctx.lineTo(cx - 4.5 * u, cy + 3.5 * u);
+        ctx.lineTo(cx - 10.5 * u, cy + 19.5 * u);
+        ctx.lineTo(cx - 5.5 * u, cy + 19.5 * u);
+        ctx.lineTo(cx + 4.5 * u, cy + 3.5 * u);
+        ctx.lineTo(cx + 15 * u, cy + 3.5 * u);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        const iconColor = palette.tileCarIcon || '#ffffff';
+        ctx.fillStyle = iconColor;
+        // Car body & cabin
+        ctx.beginPath();
+        ctx.moveTo(cx - 20 * u, cy + 7.5 * u);
+        ctx.lineTo(cx - 21.5 * u, cy + 1.5 * u);
+        ctx.lineTo(cx - 19 * u, cy - 1.5 * u);
+        ctx.lineTo(cx - 14 * u, cy - 2 * u);
+        ctx.lineTo(cx - 8.5 * u, cy - 11.5 * u);
+        ctx.lineTo(cx + 6.5 * u, cy - 11.5 * u);
+        ctx.lineTo(cx + 11.5 * u, cy - 2 * u);
+        ctx.lineTo(cx + 19 * u, cy - 1 * u);
+        ctx.lineTo(cx + 21.5 * u, cy + 2.5 * u);
+        ctx.lineTo(cx + 20 * u, cy + 7.5 * u);
+        ctx.closePath();
+        ctx.fill();
+        // Window cutout
+        ctx.fillStyle = tileFill;
+        ctx.beginPath();
+        ctx.moveTo(cx - 10.5 * u, cy - 2.5 * u);
+        ctx.lineTo(cx - 7 * u, cy - 8.5 * u);
+        ctx.lineTo(cx + 4.5 * u, cy - 8.5 * u);
+        ctx.lineTo(cx + 8 * u, cy - 2.5 * u);
+        ctx.closePath();
+        ctx.fill();
+        // Wheels (outer tire + inner hub cutout)
+        for (const wx of [-11.5, 11.5]) {
+          ctx.fillStyle = tileFill;
+          ctx.beginPath();
+          ctx.arc(cx + wx * u, cy + 8.5 * u, 6.8 * u, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = iconColor;
+          ctx.beginPath();
+          ctx.arc(cx + wx * u, cy + 8.5 * u, 5.2 * u, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = tileFill;
+          ctx.beginPath();
+          ctx.arc(cx + wx * u, cy + 8.5 * u, 2.2 * u, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
     }
     ctx.restore();
   }
@@ -33502,6 +33585,119 @@
     };
   }
 
+  const GAME_SCORECARD_MODE_CONFIG = Object.freeze({
+    transfer_destination: {
+      rarity: false,
+      formatSubtitle: ({ maxScore, lang }) =>
+        _scPick(
+          {
+            en: `Mystery Player Career Path (${maxScore} Transfers)`,
+            es: `Trayectoria del Jugador (${maxScore} Fichajes)`,
+            pt: `Carreira do Jogador Misterioso (${maxScore} Transferências)`,
+          },
+          lang
+        ),
+    },
+    club_connect: {
+      rarity: false,
+      formatSubtitle: ({ lang }) =>
+        _scPick(
+          {
+            en: 'Mystery Club Connection',
+            es: 'Conexión de Club Misterioso',
+            pt: 'Conexão de Clube Misterioso',
+          },
+          lang
+        ),
+    },
+    player_chain: {
+      rarity: true,
+      formatSubtitle: ({ maxScore, lang }) =>
+        _scPick(
+          {
+            en: `Teammate Chain (${maxScore} Steps)`,
+            es: `Cadena de Compañeros (${maxScore} Pasos)`,
+            pt: `Corrente de Companheiros (${maxScore} Passos)`,
+          },
+          lang
+        ),
+    },
+    played_with: {
+      rarity: false,
+      formatSubtitle: ({ lang }) =>
+        _scPick(
+          {
+            en: 'Mystery Player Teammates',
+            es: 'Compañeros del Jugador Misterioso',
+            pt: 'Companheiros do Jogador Misterioso',
+          },
+          lang
+        ),
+    },
+    passport_fc: {
+      rarity: true,
+    },
+    this_and_that: {
+      rarity: true,
+      formatSubtitle: ({ rawSubtitle, lang }) =>
+        !rawSubtitle ||
+        /^(this\s*&\s*that|esto\s+y\s+aquello|isso\s+e\s+aquilo)$/i.test(rawSubtitle)
+          ? _scPick(
+              {
+                en: 'Footballer Intersection',
+                es: 'Intersección de Futbolistas',
+                pt: 'Interseção de Jogadores',
+              },
+              lang
+            )
+          : rawSubtitle,
+    },
+    anyone_but: {
+      rarity: true,
+    },
+    footy_grid: {
+      rarity: true,
+      formatSubtitle: ({ rawSubtitle, lang }) =>
+        !rawSubtitle ||
+        /^(footy\s+grid|cuadr[ií]cula\s+f[uú]tbol|grade\s+do\s+futebol)$/i.test(rawSubtitle)
+          ? _scPick(
+              {
+                en: '3×3 Football Grid',
+                es: 'Cuadrícula 3×3 de Fútbol',
+                pt: 'Grade 3×3 de Futebol',
+              },
+              lang
+            )
+          : rawSubtitle,
+    },
+    career_flight: {
+      rarity: false,
+      formatSubtitle: ({ opts, lang }) => {
+        const rawKm = parseFiniteNumber(opts?.totalDistanceKm);
+        const km = rawKm !== null && rawKm > 0 ? Math.round(rawKm) : 0;
+        if (km > 0) {
+          const kmStr = _scFmtNum(km, lang);
+          return _scPick(
+            {
+              en: `Mystery Career Route · ${kmStr} km`,
+              es: `Ruta de Carrera Misteriosa · ${kmStr} km`,
+              pt: `Rota de Carreira Misteriosa · ${kmStr} km`,
+            },
+            lang
+          );
+        }
+        return _scPick(
+          {
+            en: 'Mystery Career Route',
+            es: 'Ruta de Carrera Misteriosa',
+            pt: 'Rota de Carreira Misteriosa',
+          },
+          lang
+        );
+      },
+    },
+  });
+
   function buildGameScorecardPayload({
     opts = {},
     resolvedGameId,
@@ -33535,9 +33731,8 @@
           ? opts.lowerIsBetter
           : resolvedGameId === 'club_connect';
 
-    const isRarityMode = ['passport_fc', 'this_and_that', 'anyone_but', 'player_chain'].includes(
-      resolvedGameId
-    );
+    const modeConfig = GAME_SCORECARD_MODE_CONFIG[resolvedGameId] || null;
+    const isRarityMode = Boolean(modeConfig?.rarity);
     const parsedRarity = parseFiniteNumber(opts.rarityScore);
     const rarityScore =
       isRarityMode && parsedRarity !== null ? Math.round(parsedRarity) : undefined;
@@ -33572,57 +33767,10 @@
     }
 
     const rawSubtitle = (opts.targetName || '').trim();
-    let subtitle = rawSubtitle;
-    if (resolvedGameId === 'transfer_destination') {
-      subtitle = _scPick(
-        {
-          en: `Mystery Player Career Path (${maxScore} Transfers)`,
-          es: `Trayectoria del Jugador (${maxScore} Fichajes)`,
-          pt: `Carreira do Jogador Misterioso (${maxScore} Transferências)`,
-        },
-        resolvedLang
-      );
-    } else if (resolvedGameId === 'club_connect') {
-      subtitle = _scPick(
-        {
-          en: 'Mystery Club Connection',
-          es: 'Conexión de Club Misterioso',
-          pt: 'Conexão de Clube Misterioso',
-        },
-        resolvedLang
-      );
-    } else if (resolvedGameId === 'player_chain') {
-      subtitle = _scPick(
-        {
-          en: `Teammate Chain (${maxScore} Steps)`,
-          es: `Cadena de Compañeros (${maxScore} Pasos)`,
-          pt: `Corrente de Companheiros (${maxScore} Passos)`,
-        },
-        resolvedLang
-      );
-    } else if (resolvedGameId === 'played_with') {
-      subtitle = _scPick(
-        {
-          en: 'Mystery Player Teammates',
-          es: 'Compañeros del Jugador Misterioso',
-          pt: 'Companheiros do Jogador Misterioso',
-        },
-        resolvedLang
-      );
-    } else if (
-      resolvedGameId === 'this_and_that' &&
-      (!rawSubtitle ||
-        /^(this\s*&\s*that|esto\s+y\s+aquello|isso\s+e\s+aquilo)$/i.test(rawSubtitle))
-    ) {
-      subtitle = _scPick(
-        {
-          en: 'Footballer Intersection',
-          es: 'Intersección de Futbolistas',
-          pt: 'Interseção de Jogadores',
-        },
-        resolvedLang
-      );
-    }
+    const subtitle =
+      typeof modeConfig?.formatSubtitle === 'function'
+        ? modeConfig.formatSubtitle({ rawSubtitle, maxScore, opts, lang: resolvedLang })
+        : rawSubtitle;
 
     return {
       gameId: resolvedGameId,
@@ -34094,7 +34242,11 @@
     ctx.restore();
 
     // Branded footer
-    const milestoneModeCount = getActiveDailyGameCount() || DEFAULT_DAILY_GAME_COUNT;
+    const parsedTotalDailyModes = parseFiniteNumber(data.totalDailyModes);
+    const milestoneModeCount =
+      parsedTotalDailyModes !== null && parsedTotalDailyModes > 0
+        ? Math.round(parsedTotalDailyModes)
+        : getActiveDailyGameCount() || DEFAULT_DAILY_GAME_COUNT;
     ctx.save();
     ctx.fillStyle = palette.textMuted;
     ctx.font = `600 22px ${FONT_MONO}`;
@@ -34721,6 +34873,20 @@
           (won
             ? `🏆 ${t(`LANDED IN ${used}/5!`, `¡ATERRIZÓ EN ${used}/5!`, `POUSOU EM ${used}/5!`)}`
             : `✈️ ${t('FLIGHT MISSED', 'VUELO PERDIDO', 'VOO PERDIDO')}`) + livesTag;
+        break;
+      }
+      case 'footy_grid': {
+        const rawTarget = (opts.targetName || '').trim();
+        subLine =
+          !rawTarget ||
+          /^(footy\s+grid|cuadr[ií]cula\s+f[uú]tbol|grade\s+do\s+futebol)$/i.test(rawTarget)
+            ? `🧩 ${t('3×3 Football Grid', 'Cuadrícula 3×3 de Fútbol', 'Grade 3×3 de Futebol')}`
+            : `🧩 ${rawTarget}`;
+        statusLine = statusFor(
+          `🏆 ${t(`ALL ${maxScore} CELLS SOLVED!`, `¡LAS ${maxScore} CASILLAS RESUELTAS!`, `TODAS AS ${maxScore} CASAS RESOLVIDAS!`)}`,
+          `🎖️ ${t(`${ratio} CELLS SOLVED`, `${ratio} CASILLAS RESUELTAS`, `${ratio} CASAS RESOLVIDAS`)}`,
+          `❌ ${t(`${ratio} CELLS`, `${ratio} CASILLAS`, `${ratio} CASAS`)}`
+        );
         break;
       }
       default: {
