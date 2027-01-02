@@ -189,8 +189,30 @@ async function runTests() {
     assert.strictEqual(healthRes.status, 200);
     const healthJson = await healthRes.json();
     assert.strictEqual(healthJson.ok, true);
+    assert.strictEqual(healthJson.service, 'playmaker-ops-cron');
+    assert.strictEqual(healthJson.deployedCommit, 'unknown');
     assert.strictEqual(healthJson.jobsCount, 7);
     assert.strictEqual(healthJson.dispatchConfigured, true);
+
+    const blankCommitHealthRes = await worker.fetch(new Request('https://ops.example/health'), {
+      DEPLOYED_COMMIT: '   ',
+    });
+    assert.strictEqual(blankCommitHealthRes.status, 200);
+    const blankCommitHealthJson = await blankCommitHealthRes.json();
+    assert.strictEqual(blankCommitHealthJson.deployedCommit, 'unknown');
+
+    const stampedSha = 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2';
+    const stampedHealthRes = await worker.fetch(new Request('https://ops.example/health'), {
+      GITHUB_DISPATCH_TOKEN: 'tok',
+      DEPLOYED_COMMIT: `  ${stampedSha}  `,
+    });
+    assert.strictEqual(stampedHealthRes.status, 200);
+    const stampedHealthJson = await stampedHealthRes.json();
+    assert.strictEqual(stampedHealthJson.ok, true);
+    assert.strictEqual(stampedHealthJson.service, 'playmaker-ops-cron');
+    assert.strictEqual(stampedHealthJson.deployedCommit, stampedSha);
+    assert.strictEqual(stampedHealthJson.jobsCount, 7);
+    assert.strictEqual(stampedHealthJson.dispatchConfigured, true);
 
     const unauthRes = await worker.fetch(
       new Request('https://ops.example/run', { method: 'POST' }),

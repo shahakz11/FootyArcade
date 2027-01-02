@@ -37,6 +37,7 @@ DEFAULT_GAS_HEALTH_URL = (
     "/exec?action=health"
 )
 DEFAULT_PUSH_HEALTH_URL = "https://push.playmaker.best/api/push/health"
+DEFAULT_OPS_HEALTH_URL = "https://ops.playmaker.best/health"
 DEFAULT_TIMEOUT_SEC = 15
 
 ASSET_VERSION_RE = re.compile(r"\?v=(\d+)\b")
@@ -102,7 +103,11 @@ def run_canary(
     site_url: str = DEFAULT_SITE_URL,
     gas_health_url: str = DEFAULT_GAS_HEALTH_URL,
     push_health_url: str = DEFAULT_PUSH_HEALTH_URL,
+    ops_health_url: str = DEFAULT_OPS_HEALTH_URL,
     strict_push: bool = False,
+    strict_ops: bool = True,
+    expected_push_commit: str = "",
+    expected_ops_commit: str = "",
     fetcher=fetch_url,
 ) -> dict[str, Any]:
     base = site_url.rstrip("/")
@@ -357,8 +362,25 @@ def run_canary(
         if push_res["status"] == 200:
             try:
                 pjson = json.loads(push_res["body"])
-                ok = bool(pjson.get("ok") is True)
-                detail = "ok=true" if ok else "unexpected_json"
+                if pjson.get("ok") is not True:
+                    detail = "unexpected_json"
+                else:
+                    deployed_commit = (
+                        pjson.get("deployedCommit").strip()
+                        if isinstance(pjson.get("deployedCommit"), str)
+                        else ""
+                    )
+                    expected_push = expected_push_commit.strip().lower()
+                    if not deployed_commit or deployed_commit.lower() == "unknown":
+                        detail = f"deployedCommit is {deployed_commit or 'missing'}"
+                    elif expected_push and deployed_commit.lower() != expected_push:
+                        detail = (
+                            f"deployedCommit drift: live={deployed_commit[:12]} "
+                            f"expected={expected_push[:12]}"
+                        )
+                    else:
+                        ok = True
+                        detail = f"ok=true, deployedCommit={deployed_commit[:12]}"
             except Exception as exc:
                 detail = f"Invalid JSON: {exc}"
         record(
@@ -369,6 +391,45 @@ def run_canary(
             push_res["status"],
             push_res["latency_ms"],
             warning_only=not strict_push,
+        )
+
+    # 8. Ops cron worker health probe
+    if ops_health_url:
+        ops_res = fetcher(ops_health_url)
+        ok = False
+        detail = ops_res["error"] or f"HTTP {ops_res['status']}"
+        if ops_res["status"] == 200:
+            try:
+                ojson = json.loads(ops_res["body"])
+                if ojson.get("ok") is not True or ojson.get("service") != "playmaker-ops-cron":
+                    detail = "unexpected_json"
+                else:
+                    deployed_commit = (
+                        ojson.get("deployedCommit").strip()
+                        if isinstance(ojson.get("deployedCommit"), str)
+                        else ""
+                    )
+                    expected_ops = expected_ops_commit.strip().lower()
+                    if not deployed_commit or deployed_commit.lower() == "unknown":
+                        detail = f"deployedCommit is {deployed_commit or 'missing'}"
+                    elif expected_ops and deployed_commit.lower() != expected_ops:
+                        detail = (
+                            f"deployedCommit drift: live={deployed_commit[:12]} "
+                            f"expected={expected_ops[:12]}"
+                        )
+                    else:
+                        ok = True
+                        detail = f"ok=true, deployedCommit={deployed_commit[:12]}"
+            except Exception as exc:
+                detail = f"Invalid JSON: {exc}"
+        record(
+            "ops_health",
+            ops_health_url,
+            ok,
+            detail,
+            ops_res["status"],
+            ops_res["latency_ms"],
+            warning_only=not strict_ops,
         )
 
     hard_failures = [c for c in checks if not c["passed"] and not c["warning_only"]]
@@ -410,7 +471,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--site-url", default=DEFAULT_SITE_URL)
     parser.add_argument("--gas-health-url", default=DEFAULT_GAS_HEALTH_URL)
     parser.add_argument("--push-health-url", default=DEFAULT_PUSH_HEALTH_URL)
+    parser.add_argument("--ops-health-url", default=DEFAULT_OPS_HEALTH_URL)
     parser.add_argument("--strict-push", action="store_true")
+    parser.add_argument("--no-strict-ops", action="store_true")
+    parser.add_argument(
+        "--expected-push-commit",
+        default=os.environ.get("EXPECTED_PUSH_COMMIT", "").strip(),
+    )
+    parser.add_argument(
+        "--expected-ops-commit",
+        default=os.environ.get("EXPECTED_OPS_COMMIT", "").strip(),
+    )
     parser.add_argument("--json-out", default="")
     args = parser.parse_args(argv)
 
@@ -418,7 +489,11 @@ def main(argv: list[str] | None = None) -> int:
         site_url=args.site_url,
         gas_health_url=args.gas_health_url,
         push_health_url=args.push_health_url,
+        ops_health_url=args.ops_health_url,
         strict_push=args.strict_push,
+        strict_ops=not args.no_strict_ops,
+        expected_push_commit=args.expected_push_commit,
+        expected_ops_commit=args.expected_ops_commit,
     )
     write_step_summary(report)
     if args.json_out:

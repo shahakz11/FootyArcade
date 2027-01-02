@@ -7803,8 +7803,19 @@ class TestB(unittest.TestCase):
         )
 
         jobs = _parse_workflow_job_blocks(workflow_text)
+        self.assertIn("check_drift", jobs, "deploy_push_worker.yml must define a check_drift job")
         self.assertIn("validate", jobs, "deploy_push_worker.yml must define a validate job")
         self.assertIn("deploy", jobs, "deploy_push_worker.yml must define a deploy job")
+        self.assertIn(
+            "schedule:",
+            workflow_text,
+            "deploy_push_worker.yml must declare a schedule trigger for drift reconciliation",
+        )
+        self.assertNotIn(
+            "secrets.",
+            jobs["check_drift"],
+            "deploy_push_worker.yml check_drift job must not access repository secrets",
+        )
 
         validate_block = jobs["validate"]
         self.assertNotIn(
@@ -7847,7 +7858,7 @@ class TestB(unittest.TestCase):
         migrate_idx = deploy_block.find(
             "wrangler d1 migrations apply playmaker-push-reminders --remote"
         )
-        deploy_idx = deploy_block.find("wrangler deploy 2>&1")
+        deploy_idx = deploy_block.find('wrangler deploy --var "DEPLOYED_COMMIT:${TARGET_COMMIT}"')
         secret_idx = deploy_block.find("wrangler secret bulk")
         smoke_idx = deploy_block.find("/api/push/health")
         self.assertGreater(dry_run_idx, -1, "deploy job must run wrangler deploy --dry-run")
@@ -7858,6 +7869,11 @@ class TestB(unittest.TestCase):
         self.assertGreater(secret_idx, deploy_idx, "wrangler secret bulk must execute after deploy")
         self.assertGreater(
             smoke_idx, secret_idx, "live endpoint smoke tests must run after secret sync"
+        )
+        self.assertIn(
+            "deployedCommit",
+            deploy_block[smoke_idx:],
+            "deploy_push_worker.yml /api/push/health smoke check must verify deployedCommit",
         )
 
         worker_pkg = json.loads(
@@ -7919,8 +7935,21 @@ class TestB(unittest.TestCase):
         )
 
         jobs = _parse_workflow_job_blocks(workflow_text)
+        self.assertIn(
+            "check_drift", jobs, "deploy_ops_cron_worker.yml must define a check_drift job"
+        )
         self.assertIn("validate", jobs, "deploy_ops_cron_worker.yml must define a validate job")
         self.assertIn("deploy", jobs, "deploy_ops_cron_worker.yml must define a deploy job")
+        self.assertIn(
+            "schedule:",
+            workflow_text,
+            "deploy_ops_cron_worker.yml must declare a schedule trigger for drift reconciliation",
+        )
+        self.assertNotIn(
+            "secrets.",
+            jobs["check_drift"],
+            "deploy_ops_cron_worker.yml check_drift job must not access repository secrets",
+        )
 
         validate_block = jobs["validate"]
         self.assertNotIn(
@@ -7975,6 +8004,7 @@ class TestB(unittest.TestCase):
         )
         for expected in (
             "playmaker-ops-cron",
+            "deployedCommit",
             "jobsCount",
             "dispatchConfigured",
         ):

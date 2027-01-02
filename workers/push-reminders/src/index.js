@@ -588,7 +588,12 @@ export async function handleFetch(request, env, deps = {}) {
 
   const url = new URL(request.url);
   if (request.method === 'GET' && url.pathname === '/api/push/health') {
-    return jsonResponse({ ok: true, service: 'playmaker-push-reminders' }, 200, corsHeaders);
+    const deployedCommit = String(env?.DEPLOYED_COMMIT || '').trim() || 'unknown';
+    return jsonResponse(
+      { ok: true, service: 'playmaker-push-reminders', deployedCommit },
+      200,
+      corsHeaders
+    );
   }
 
   if (request.method === 'GET' && url.pathname === '/api/push/config') {
