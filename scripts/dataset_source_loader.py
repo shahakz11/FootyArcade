@@ -483,17 +483,3 @@ def load_tracked_csv_peak_market_values(root_dir: str = ROOT_DIR) -> dict[str, i
             pass
 
     return out
-
-
-def load_unified_sources(root_dir: str = ROOT_DIR) -> dict[str, Any]:
-    """Return a bundle of frozen archive paths, entity crosswalk, and free delta payloads."""
-    return {
-        "cutoff_date": ARCHIVE_CUTOFF_DATE,
-        "player_scores_archive_dir": resolve_player_scores_archive_dir(),
-        "football_datasets_archive_dir": resolve_football_datasets_archive_dir(),
-        "crosswalk": load_entity_crosswalk(root_dir=root_dir),
-        "club_stints_delta": load_delta_club_stints(root_dir=root_dir),
-        "portraits_delta": load_delta_portraits(root_dir=root_dir),
-        "squads_delta": load_delta_squads(root_dir=root_dir),
-        "scorers_delta": load_delta_scorers(root_dir=root_dir),
-    }
