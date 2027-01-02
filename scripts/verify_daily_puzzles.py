@@ -2163,6 +2163,7 @@ class PuzzleVerifier:
         self._transfer_cutoff_date = self._load_transfer_cutoff_date()
         self._cross_csv_transfer_clubs_checked = False
         self._all_transfer_csv_days_checked = False
+        self._top_scorers_seen_high_totals = {}
 
         if self.fix_mode and not self.dry_run:
             self.all_clubs = list(self.all_clubs)
@@ -4903,6 +4904,7 @@ class PuzzleVerifier:
         seen_player_ids = set()
         rows_goals_gt_apps = 0
         rows_goals_ge_apps = 0
+        synthetic_app_rows = 0
         total_goals = 0
         total_apps = 0
         max_goals = 0
@@ -5046,6 +5048,37 @@ class PuzzleVerifier:
                     p_name,
                 )
 
+            if goals >= 50 and apps == max(goals * 2, 100):
+                synthetic_app_rows += 1
+
+            if not is_club_era and not is_override and (apps > 65 or goals > 75):
+                self.log_issue(
+                    "top_scorers",
+                    puzzle_num,
+                    "ERROR",
+                    f"Implausible single-season totals on '{name}' for scorer '{p_name}': "
+                    f"{goals} goals in {apps} appearances (caps: goals <= 75, appearances <= 65)",
+                    "player",
+                    p_name,
+                )
+
+            if goals >= 50 and p_id is not None and str(p_id).strip() != "":
+                dup_key = (str(p_id).strip(), goals, apps)
+                prev_seen = self._top_scorers_seen_high_totals.get(dup_key)
+                if prev_seen is None:
+                    self._top_scorers_seen_high_totals[dup_key] = (puzzle_num, name)
+                elif prev_seen[1] != name:
+                    self.log_issue(
+                        "top_scorers",
+                        puzzle_num,
+                        "ERROR",
+                        f"Cross-board career-total duplication for '{p_name}' "
+                        f"(player_id={dup_key[0]}, {goals} goals, {apps} appearances) "
+                        f"on '{name}': verbatim match with '{prev_seen[1]}' (puzzle #{prev_seen[0]})",
+                        "player",
+                        p_name,
+                    )
+
             if club and not (is_override and club == "Unknown"):
                 club_label_issue = _find_unnormalized_club_label_issue(club)
                 if club_label_issue:
@@ -5058,6 +5091,16 @@ class PuzzleVerifier:
                 self.ensure_club_exists(club, "top_scorers", puzzle_num)
 
             summary_lines.append(f"- {p_name} ({club}, {nat}) — Goals: {goals}, Apps: {apps}")
+
+        if synthetic_app_rows >= 2:
+            self.log_issue(
+                "top_scorers",
+                puzzle_num,
+                "ERROR",
+                f"Synthetic appearance counts detected on board '{name}': "
+                f"{synthetic_app_rows}/{len(scorers)} rows match appearances == max(goals * 2, 100) "
+                f"with goals >= 50",
+            )
 
         # Guard against corrupted appearance aggregation (e.g. pre-filtering goals > 0 before counting apps)
         if is_club_era:

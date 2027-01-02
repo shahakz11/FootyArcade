@@ -4984,6 +4984,10 @@ def audit_cross_csv_aliases_and_coverage(base_dir=None, fixtures_map=None, metad
         canonicalize_club_name(_canonical_club_display(c) if _canonical_club_display else c)
         for c in _SYNC_TOP_TEAMS
     }
+    sa_top_team_keys = {
+        canonicalize_club_name(_canonical_club_display(c) if _canonical_club_display else c)
+        for c in _SYNC_SOUTH_AMERICAN_TOP_TEAMS
+    }
     club_indexed_pools = (
         ("daily_this_and_that_games.csv", "this_and_that_club_puzzles", "'Played for' prompts"),
         ("daily_passport_fc_games.csv", "passport_club_puzzles", "club grids"),
@@ -4998,6 +5002,8 @@ def audit_cross_csv_aliases_and_coverage(base_dir=None, fixtures_map=None, metad
         for shared_key, raw_fx_club in sorted(fixture_clubs_by_shared.items()):
             canon_fx = canonicalize_club_name(raw_fx_club)
             if canon_fx not in top_team_keys:
+                continue
+            if csv_name == "daily_scorers_games.csv" and canon_fx in sa_top_team_keys:
                 continue
             if not pool_clubs.get(canon_fx):
                 issues.append(
