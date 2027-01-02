@@ -2112,7 +2112,14 @@
     "fg_pnp_claimed": "¡{player} ({mark}) ganó {row} × {col} con {name}!",
     "fg_pnp_missed": "¡{player} ({mark}) falló {row} × {col}!",
     "fg_missed_label": "Fallada",
-    "fg_give_up_msg": "¿Revelar las casillas restantes y terminar la Cuadrícula Fútbol de hoy?"
+    "fg_give_up_msg": "¿Revelar las casillas restantes y terminar la Cuadrícula Fútbol de hoy?",
+    "fg_cell_aria_empty": "{row} × {col}, vacía",
+    "fg_cell_aria_selected": "{row} × {col}, seleccionada, vacía",
+    "fg_cell_aria_solved": "{row} × {col}, acertada: {name}, {pct}% de rareza",
+    "fg_cell_aria_solved_no_pct": "{row} × {col}, acertada: {name}",
+    "fg_cell_aria_pnp_solved": "{row} × {col}, ganada por {mark}: {name}",
+    "fg_cell_aria_missed": "{row} × {col}, fallada, ejemplo: {name}",
+    "fg_cell_aria_missed_no_ex": "{row} × {col}, fallada"
   },
   "templates": {
     "modal_attr_clues": "Pistas",

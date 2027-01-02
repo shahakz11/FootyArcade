@@ -109,6 +109,7 @@ FootyUI.bootGamePermalink(
     let gameOver = false;
     let gameSurrendered = false;
     let selectedCellIdx = 0;
+    let focusedCellIdx = 0;
 
     // cellStates[0..8]: null | { name, pid, weight, elite, missed, ownerIndex }
     let cellStates = Array(9).fill(null);
@@ -313,6 +314,7 @@ FootyUI.bootGamePermalink(
     function selectCell(idx, focusInput = true) {
       if (gameOver || idx < 0 || idx > 8 || cellStates[idx]) return;
       selectedCellIdx = idx;
+      focusedCellIdx = idx;
       clearError();
       renderGrid();
       updatePromptLabel();
@@ -320,6 +322,62 @@ FootyUI.bootGamePermalink(
         const input = document.getElementById('guess-input');
         if (input) input.focus();
       }
+    }
+
+    function syncRovingTabIndex(board, activeIdx) {
+      if (!board) return;
+      const cells = board.querySelectorAll('button[role="gridcell"]');
+      cells.forEach((cell) => {
+        const cIdx = Number(cell.dataset.cellIdx);
+        cell.tabIndex = cIdx === activeIdx ? 0 : -1;
+      });
+    }
+
+    function buildCellAriaLabel(rowLabel, colLabel, st, isSelected, isPnp, topName) {
+      if (st) {
+        if (st.missed) {
+          return topName
+            ? tr('fg_cell_aria_missed', `${rowLabel} × ${colLabel}, missed, example: ${topName}`, {
+                row: rowLabel,
+                col: colLabel,
+                name: topName,
+              })
+            : tr('fg_cell_aria_missed_no_ex', `${rowLabel} × ${colLabel}, missed`, {
+                row: rowLabel,
+                col: colLabel,
+              });
+        }
+        if (isPnp && (st.ownerIndex === 0 || st.ownerIndex === 1)) {
+          const mark = st.ownerIndex === 0 ? 'X' : 'O';
+          return tr(
+            'fg_cell_aria_pnp_solved',
+            `${rowLabel} × ${colLabel}, claimed by ${mark}: ${st.name}`,
+            { row: rowLabel, col: colLabel, mark, name: st.name }
+          );
+        }
+        if (!isPnp && Number.isFinite(st.weight)) {
+          return tr(
+            'fg_cell_aria_solved',
+            `${rowLabel} × ${colLabel}, solved: ${st.name}, ${st.weight}% rarity`,
+            { row: rowLabel, col: colLabel, name: st.name, pct: st.weight }
+          );
+        }
+        return tr('fg_cell_aria_solved_no_pct', `${rowLabel} × ${colLabel}, solved: ${st.name}`, {
+          row: rowLabel,
+          col: colLabel,
+          name: st.name,
+        });
+      }
+      if (isSelected) {
+        return tr('fg_cell_aria_selected', `${rowLabel} × ${colLabel}, selected, empty`, {
+          row: rowLabel,
+          col: colLabel,
+        });
+      }
+      return tr('fg_cell_aria_empty', `${rowLabel} × ${colLabel}, empty`, {
+        row: rowLabel,
+        col: colLabel,
+      });
     }
 
     function renderGrid(newlySolvedIdx = -1) {
@@ -330,19 +388,36 @@ FootyUI.bootGamePermalink(
       const cells = puzzleData?.cells || [];
       const isPnp = FootyEngineKit.isPassAndPlayActive();
 
+      // Preserve keyboard focus if a gridcell inside the board currently has focus
+      const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+      const activeCell =
+        activeEl && board.contains(activeEl) ? activeEl.closest?.('button[role="gridcell"]') : null;
+      const restoreFocusIdx =
+        activeCell && activeCell.dataset.cellIdx !== undefined
+          ? Number(activeCell.dataset.cellIdx)
+          : null;
+
+      if (focusedCellIdx < 0 || focusedCellIdx > 8) {
+        focusedCellIdx = selectedCellIdx >= 0 && selectedCellIdx <= 8 ? selectedCellIdx : 0;
+      }
+
       board.textContent = '';
 
-      // Top-left corner cell
+      // Header row: corner cell + 3 column headers
+      const headerRow = document.createElement('div');
+      headerRow.className = 'fg-row';
+      headerRow.setAttribute('role', 'row');
+
       const corner = document.createElement('div');
       corner.className = 'fg-corner';
+      corner.setAttribute('role', 'columnheader');
       const cornerBadge = document.createElement('span');
       cornerBadge.className =
         'font-headline text-sm sm:text-base font-extrabold italic text-accent uppercase leading-none';
       cornerBadge.textContent = isPnp ? 'X vs O' : '3×3';
       corner.appendChild(cornerBadge);
-      board.appendChild(corner);
+      headerRow.appendChild(corner);
 
-      // 3 Column headers
       for (let c = 0; c < 3; c++) {
         const colAxis = cols[c] || {};
         const header = document.createElement('div');
@@ -360,12 +435,18 @@ FootyUI.bootGamePermalink(
 
         header.appendChild(typeEl);
         header.appendChild(labelEl);
-        board.appendChild(header);
+        headerRow.appendChild(header);
       }
+      board.appendChild(headerRow);
 
-      // 3 Rows: [row header] + [3 interactive cells]
+      // 3 Data rows: [row header] + [3 interactive gridcells]
       for (let r = 0; r < 3; r++) {
+        const dataRow = document.createElement('div');
+        dataRow.className = 'fg-row';
+        dataRow.setAttribute('role', 'row');
+
         const rowAxis = rows[r] || {};
+        const rowLabel = getAxisLabel(rowAxis);
         const rHeader = document.createElement('div');
         rHeader.className = 'fg-axis-header';
         rHeader.setAttribute('role', 'rowheader');
@@ -377,16 +458,21 @@ FootyUI.bootGamePermalink(
 
         const rLabel = document.createElement('span');
         rLabel.className = 'fg-axis-label';
-        rLabel.textContent = getAxisLabel(rowAxis);
+        rLabel.textContent = rowLabel;
 
         rHeader.appendChild(rType);
         rHeader.appendChild(rLabel);
-        board.appendChild(rHeader);
+        dataRow.appendChild(rHeader);
 
         for (let c = 0; c < 3; c++) {
           const idx = r * 3 + c;
           const st = cellStates[idx];
           const cellData = cells[idx] || {};
+          const colLabel = getAxisLabel(cols[c]);
+          const topName = Array.isArray(cellData.top) && cellData.top[0] ? cellData.top[0] : '';
+          const isSelected = !gameOver && !st && selectedCellIdx === idx;
+          const isCellDisabled = Boolean(st || gameOver);
+
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.id = `fg-cell-${idx}`;
@@ -394,18 +480,25 @@ FootyUI.bootGamePermalink(
           btn.dataset.row = String(r);
           btn.dataset.col = String(c);
           btn.setAttribute('role', 'gridcell');
-          btn.setAttribute('aria-label', `${getAxisLabel(rowAxis)} × ${getAxisLabel(cols[c])}`);
+          btn.tabIndex = idx === focusedCellIdx ? 0 : -1;
+          btn.setAttribute(
+            'aria-label',
+            buildCellAriaLabel(rowLabel, colLabel, st, isSelected, isPnp, topName)
+          );
 
           const classes = ['fg-cell'];
-          if (!gameOver && !st && selectedCellIdx === idx) {
+          if (isSelected) {
             classes.push('fg-cell-active');
             btn.setAttribute('aria-selected', 'true');
           } else {
             btn.setAttribute('aria-selected', 'false');
           }
 
+          if (isCellDisabled) {
+            btn.setAttribute('aria-disabled', 'true');
+          }
+
           if (st) {
-            btn.disabled = true;
             if (st.missed) {
               classes.push('fg-cell-missed');
               const missedLbl = document.createElement('span');
@@ -413,7 +506,6 @@ FootyUI.bootGamePermalink(
               missedLbl.textContent = tr('fg_missed_label', 'Missed');
               btn.appendChild(missedLbl);
 
-              const topName = Array.isArray(cellData.top) && cellData.top[0] ? cellData.top[0] : '';
               if (topName) {
                 const exEl = document.createElement('span');
                 exEl.className = 'fg-player-name mt-0.5 opacity-85';
@@ -452,7 +544,6 @@ FootyUI.bootGamePermalink(
               }
             }
           } else {
-            if (gameOver) btn.disabled = true;
             const iconWrap = document.createElement('span');
             iconWrap.className =
               selectedCellIdx === idx && !gameOver
@@ -467,10 +558,21 @@ FootyUI.bootGamePermalink(
           }
 
           btn.className = classes.join(' ');
-          if (!st && !gameOver) {
-            btn.addEventListener('click', () => selectCell(idx, true));
-          }
-          board.appendChild(btn);
+          btn.addEventListener('click', () => {
+            if (isCellDisabled || btn.getAttribute('aria-disabled') === 'true') return;
+            selectCell(idx, true);
+          });
+          dataRow.appendChild(btn);
+        }
+        board.appendChild(dataRow);
+      }
+
+      if (restoreFocusIdx !== null && Number.isInteger(restoreFocusIdx)) {
+        const targetBtn = document.getElementById(`fg-cell-${restoreFocusIdx}`);
+        if (targetBtn && typeof targetBtn.focus === 'function') {
+          focusedCellIdx = restoreFocusIdx;
+          syncRovingTabIndex(board, restoreFocusIdx);
+          targetBtn.focus();
         }
       }
 
@@ -650,6 +752,7 @@ FootyUI.bootGamePermalink(
 
       if (isMatch) {
         selectedCellIdx = findFirstOpenCell();
+        if (selectedCellIdx >= 0) focusedCellIdx = selectedCellIdx;
       }
       renderGrid(isMatch ? targetIdx : -1);
       updatePromptLabel();
@@ -727,6 +830,7 @@ FootyUI.bootGamePermalink(
 
       if (isMatch && !boardExhausted) {
         selectedCellIdx = findFirstOpenCell();
+        if (selectedCellIdx >= 0) focusedCellIdx = selectedCellIdx;
       }
       renderGrid(isMatch ? targetIdx : -1);
 
@@ -767,8 +871,8 @@ FootyUI.bootGamePermalink(
 
       const gp = document.getElementById('fa-guess-panel');
       if (gp) gp.style.display = 'none';
-      document.getElementById('give-up-btn')?.classList.add('hidden');
       document.getElementById('endgame-summary-section')?.classList.remove('hidden');
+      document.getElementById('give-up-btn')?.classList.add('hidden');
 
       revealMissedCells(newlySolvedIdx);
 
@@ -966,6 +1070,7 @@ FootyUI.bootGamePermalink(
       pnpWinningLine = null;
       pnpLineWinnerIndex = null;
       selectedCellIdx = 0;
+      focusedCellIdx = 0;
 
       if (wrongGuessesCtrl) wrongGuessesCtrl.clear();
       if (livesCtrl) livesCtrl.set(INITIAL_LIVES);
@@ -1092,6 +1197,56 @@ FootyUI.bootGamePermalink(
       renderGrid();
       updatePromptLabel();
       persistence.hydrate();
+
+      const gridBoard = document.getElementById('fg-grid-board');
+      if (gridBoard) {
+        gridBoard.addEventListener('focusin', (e) => {
+          const cell = e.target?.closest?.('button[role="gridcell"]');
+          if (!cell) return;
+          const idx = Number(cell.dataset.cellIdx);
+          if (Number.isInteger(idx) && idx >= 0 && idx <= 8) {
+            focusedCellIdx = idx;
+            syncRovingTabIndex(gridBoard, idx);
+          }
+        });
+        gridBoard.addEventListener('keydown', (e) => {
+          const cell = e.target?.closest?.('button[role="gridcell"]');
+          if (!cell) return;
+          const idx = Number(cell.dataset.cellIdx);
+          if (!Number.isInteger(idx) || idx < 0 || idx > 8) return;
+          const row = Math.floor(idx / 3);
+          const col = idx % 3;
+          let nextIdx;
+          if (e.key === 'ArrowUp') {
+            nextIdx = Math.max(0, row - 1) * 3 + col;
+          } else if (e.key === 'ArrowDown') {
+            nextIdx = Math.min(2, row + 1) * 3 + col;
+          } else if (e.key === 'ArrowLeft') {
+            nextIdx = row * 3 + Math.max(0, col - 1);
+          } else if (e.key === 'ArrowRight') {
+            nextIdx = row * 3 + Math.min(2, col + 1);
+          } else if (e.key === 'Home') {
+            nextIdx = e.ctrlKey ? 0 : row * 3;
+          } else if (e.key === 'End') {
+            nextIdx = e.ctrlKey ? 8 : row * 3 + 2;
+          } else if (
+            (e.key === 'Enter' || e.key === ' ') &&
+            cell.getAttribute('aria-disabled') === 'true'
+          ) {
+            e.preventDefault();
+            return;
+          } else {
+            return;
+          }
+          e.preventDefault();
+          focusedCellIdx = nextIdx;
+          syncRovingTabIndex(gridBoard, nextIdx);
+          const nextBtn = document.getElementById(`fg-cell-${nextIdx}`);
+          if (nextBtn && typeof nextBtn.focus === 'function') {
+            nextBtn.focus();
+          }
+        });
+      }
 
       document.getElementById('submit-btn')?.addEventListener('click', submitGuess);
       FootyEngineKit.bindPassAndPlay(() => pnpAdapter);

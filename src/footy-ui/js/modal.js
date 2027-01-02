@@ -5262,6 +5262,7 @@ export function FootyModal(cfg, facade) {
       FootyDialog.open(modal, {
         labelledBy: cfg.titleId || 'modal-title',
         behind: isRestore,
+        fallbackFocus: '#reopen-modal-btn',
         onRequestClose: () => this.hide(),
       });
     }

@@ -566,8 +566,17 @@ function runFootyGridHarness({ isPnp = false, withTrackGuess = true } = {}) {
   vm.runInContext(code, ctx);
   (docListeners.DOMContentLoaded || []).forEach((fn) => fn());
 
-  const getCellBtns = () =>
-    (els['fg-grid-board']?.children || []).filter((c) => c.tagName === 'BUTTON');
+  const getCellBtns = () => {
+    const out = [];
+    const walk = (node) => {
+      for (const c of node?.children || []) {
+        if (c.tagName === 'BUTTON') out.push(c);
+        walk(c);
+      }
+    };
+    walk(els['fg-grid-board']);
+    return out;
+  };
 
   return {
     sfxCalls,

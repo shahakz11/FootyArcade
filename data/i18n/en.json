@@ -1637,7 +1637,14 @@
     "fg_pnp_claimed": "{player} ({mark}) claimed {row} × {col} with {name}!",
     "fg_pnp_missed": "{player} ({mark}) missed {row} × {col}!",
     "fg_missed_label": "Missed",
-    "fg_give_up_msg": "Reveal all remaining cells and end today's Footy Grid?"
+    "fg_give_up_msg": "Reveal all remaining cells and end today's Footy Grid?",
+    "fg_cell_aria_empty": "{row} × {col}, empty",
+    "fg_cell_aria_selected": "{row} × {col}, selected, empty",
+    "fg_cell_aria_solved": "{row} × {col}, solved: {name}, {pct}% rarity",
+    "fg_cell_aria_solved_no_pct": "{row} × {col}, solved: {name}",
+    "fg_cell_aria_pnp_solved": "{row} × {col}, claimed by {mark}: {name}",
+    "fg_cell_aria_missed": "{row} × {col}, missed, example: {name}",
+    "fg_cell_aria_missed_no_ex": "{row} × {col}, missed"
   },
   "templates": {
     "modal_attr_clues": "Clues",

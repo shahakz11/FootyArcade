@@ -278,6 +278,7 @@ Notes:
    # Shard 4 (focus-layout-e2e)
    AXE_CORE_PATH=node_modules/axe-core/axe.min.js python3 scripts/run_unittest.py --fail-on-skip --shard-tests \
      tests/test_hint_focus_preservation.py \
+     tests/test_footy_grid_accessibility.py \
      tests/test_custom_studio_accessibility.py \
      tests/test_text_spacing.py \
      tests/test_responsive_reflow.py \

@@ -2112,7 +2112,14 @@
     "fg_pnp_claimed": "{player} ({mark}) conquistou {row} × {col} com {name}!",
     "fg_pnp_missed": "{player} ({mark}) errou {row} × {col}!",
     "fg_missed_label": "Perdida",
-    "fg_give_up_msg": "Revelar as casas restantes e encerrar a Grade Futebol de hoje?"
+    "fg_give_up_msg": "Revelar as casas restantes e encerrar a Grade Futebol de hoje?",
+    "fg_cell_aria_empty": "{row} × {col}, vazia",
+    "fg_cell_aria_selected": "{row} × {col}, selecionada, vazia",
+    "fg_cell_aria_solved": "{row} × {col}, acertada: {name}, {pct}% de raridade",
+    "fg_cell_aria_solved_no_pct": "{row} × {col}, acertada: {name}",
+    "fg_cell_aria_pnp_solved": "{row} × {col}, conquistada por {mark}: {name}",
+    "fg_cell_aria_missed": "{row} × {col}, perdida, exemplo: {name}",
+    "fg_cell_aria_missed_no_ex": "{row} × {col}, perdida"
   },
   "templates": {
     "modal_attr_clues": "Pistas",
