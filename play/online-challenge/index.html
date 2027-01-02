@@ -368,7 +368,7 @@
         (function () {
             var GAS_URL = "https://script.google.com/macros/s/AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA/exec";
             var GAME_PREFIX = "/games/";
-            var LIVE_HEADING = "CREATE A LIVE 1V1 ROOM INSTANTLY (12 MODES)";
+            var LIVE_HEADING = "CREATE A LIVE 1V1 ROOM INSTANTLY (13 MODES)";
             var LIVE_TAG = "LIVE 1V1";
             var JOIN_LABEL = "Join Room";
             var JOINING_LABEL = "Finding...";
@@ -378,68 +378,87 @@
             var ACTIVE_CLS = "bg-accent/20 text-accent border-accent/60 shadow-sm".split(" ");
             var IDLE_CLS = "bg-white/5 text-on-surface-variant border-white/10 hover:border-white/25 hover:text-on-background".split(" ");
 
-            var defaultBtn = document.querySelector('[data-hub-tab="default"]');
-            var liveBtn = document.getElementById("fa-hub-tab-live");
-            var headingEl = document.getElementById("play-launcher-heading");
-            var defaultHeading = headingEl ? headingEl.textContent : "";
+            function initLiveEntryBar() {
+                var defaultBtn = document.querySelector('[data-hub-tab="default"]');
+                var liveBtn = document.getElementById("fa-hub-tab-live");
+                var headingEl = document.getElementById("play-launcher-heading");
+                var defaultHeading = headingEl ? headingEl.textContent : "";
 
-            function setBtnStyle(btn, active) {
-                if (!btn) return;
-                btn.setAttribute("aria-pressed", active ? "true" : "false");
-                (active ? IDLE_CLS : ACTIVE_CLS).forEach(function (c) { if (c) btn.classList.remove(c); });
-                (active ? ACTIVE_CLS : IDLE_CLS).forEach(function (c) { if (c) btn.classList.add(c); });
+                function setBtnStyle(btn, active) {
+                    if (!btn) return;
+                    btn.setAttribute("aria-pressed", active ? "true" : "false");
+                    (active ? IDLE_CLS : ACTIVE_CLS).forEach(function (c) { if (c) btn.classList.remove(c); });
+                    (active ? ACTIVE_CLS : IDLE_CLS).forEach(function (c) { if (c) btn.classList.add(c); });
+                }
+
+                function setTab(mode) {
+                    var isLive = mode === "live";
+                    setBtnStyle(defaultBtn, !isLive);
+                    setBtnStyle(liveBtn, isLive);
+                    if (headingEl) headingEl.textContent = isLive ? LIVE_HEADING : defaultHeading;
+                    document.querySelectorAll('a[data-play-card="1"]').forEach(function (card) {
+                        var liveHref = card.getAttribute("data-live-href");
+                        var defaultHref = card.getAttribute("data-default-href");
+                        if (isLive && !liveHref) {
+                            card.classList.add("hidden");
+                            card.hidden = true;
+                            card.setAttribute("aria-hidden", "true");
+                            return;
+                        }
+                        card.classList.remove("hidden");
+                        card.hidden = false;
+                        card.removeAttribute("aria-hidden");
+                        var targetHref = isLive ? liveHref : defaultHref;
+                        if (targetHref) card.setAttribute("href", targetHref);
+                        var tagEl = card.querySelector("[data-play-card-tag]");
+                        if (tagEl) tagEl.textContent = isLive ? LIVE_TAG : (card.getAttribute("data-default-tag") || tagEl.textContent);
+                    });
+                }
+
+                if (defaultBtn) defaultBtn.addEventListener("click", function () { setTab("default"); });
+                if (liveBtn) liveBtn.addEventListener("click", function () { setTab("live"); });
+                try {
+                    var params = new URLSearchParams(window.location.search || "");
+                    if (params.get("tab") === "live") setTab("live");
+                } catch (_) {}
+
+                var form = document.getElementById("fa-hub-live-join-form");
+                var input = document.getElementById("fa-hub-live-code-input");
+                var submitBtn = document.getElementById("fa-hub-live-join-btn");
+                var errEl = document.getElementById("fa-hub-live-join-err");
+                if (form && input) {
+                    form.addEventListener("submit", function (e) {
+                        e.preventDefault();
+                        var raw = String(input.value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+                        if (errEl) { errEl.classList.add("hidden"); errEl.textContent = ""; }
+                        if (!/^[A-Z0-9]{6}$/.test(raw)) {
+                            if (errEl) { errEl.textContent = INVALID_MSG; errEl.classList.remove("hidden"); }
+                            return;
+                        }
+                        if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = JOINING_LABEL; }
+                        fetch(GAS_URL + "?action=get_live_room&code=" + encodeURIComponent(raw), { method: "GET", mode: "cors", credentials: "omit" })
+                            .then(function (res) { return res.json(); })
+                            .then(function (data) {
+                                if (data && data.status === "success" && data.room && data.room.gameId) {
+                                    window.location.assign(GAME_PREFIX + encodeURIComponent(data.room.gameId) + ".html?room=" + encodeURIComponent(raw));
+                                    return;
+                                }
+                                if (errEl) { errEl.textContent = NOT_FOUND_MSG; errEl.classList.remove("hidden"); }
+                            })
+                            .catch(function () {
+                                if (errEl) { errEl.textContent = NET_ERR_MSG; errEl.classList.remove("hidden"); }
+                            })
+                            .finally(function () {
+                                if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = JOIN_LABEL; }
+                            });
+                    });
+                }
             }
 
-            function setTab(mode) {
-                var isLive = mode === "live";
-                setBtnStyle(defaultBtn, !isLive);
-                setBtnStyle(liveBtn, isLive);
-                if (headingEl) headingEl.textContent = isLive ? LIVE_HEADING : defaultHeading;
-                document.querySelectorAll('a[data-play-card="1"]').forEach(function (card) {
-                    var targetHref = isLive ? card.getAttribute("data-live-href") : card.getAttribute("data-default-href");
-                    if (targetHref) card.setAttribute("href", targetHref);
-                    var tagEl = card.querySelector("[data-play-card-tag]");
-                    if (tagEl) tagEl.textContent = isLive ? LIVE_TAG : (card.getAttribute("data-default-tag") || tagEl.textContent);
-                });
-            }
-
-            if (defaultBtn) defaultBtn.addEventListener("click", function () { setTab("default"); });
-            if (liveBtn) liveBtn.addEventListener("click", function () { setTab("live"); });
-            try {
-                var params = new URLSearchParams(window.location.search || "");
-                if (params.get("tab") === "live") setTab("live");
-            } catch (_) {}
-
-            var form = document.getElementById("fa-hub-live-join-form");
-            var input = document.getElementById("fa-hub-live-code-input");
-            var submitBtn = document.getElementById("fa-hub-live-join-btn");
-            var errEl = document.getElementById("fa-hub-live-join-err");
-            if (form && input) {
-                form.addEventListener("submit", function (e) {
-                    e.preventDefault();
-                    var raw = String(input.value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-                    if (errEl) { errEl.classList.add("hidden"); errEl.textContent = ""; }
-                    if (!/^[A-Z0-9]{6}$/.test(raw)) {
-                        if (errEl) { errEl.textContent = INVALID_MSG; errEl.classList.remove("hidden"); }
-                        return;
-                    }
-                    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = JOINING_LABEL; }
-                    fetch(GAS_URL + "?action=get_live_room&code=" + encodeURIComponent(raw), { method: "GET", mode: "cors", credentials: "omit" })
-                        .then(function (res) { return res.json(); })
-                        .then(function (data) {
-                            if (data && data.status === "success" && data.room && data.room.gameId) {
-                                window.location.assign(GAME_PREFIX + encodeURIComponent(data.room.gameId) + ".html?room=" + encodeURIComponent(raw));
-                                return;
-                            }
-                            if (errEl) { errEl.textContent = NOT_FOUND_MSG; errEl.classList.remove("hidden"); }
-                        })
-                        .catch(function () {
-                            if (errEl) { errEl.textContent = NET_ERR_MSG; errEl.classList.remove("hidden"); }
-                        })
-                        .finally(function () {
-                            if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = JOIN_LABEL; }
-                        });
-                });
+            if (document.readyState === "loading") {
+                document.addEventListener("DOMContentLoaded", initLiveEntryBar);
+            } else {
+                initLiveEntryBar();
             }
         })();
         </script>
@@ -628,7 +647,7 @@
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/games/career_flight.html?mode=open-challenge" rel="nofollow" data-play-card="1" data-default-href="/games/career_flight.html?mode=open-challenge" data-live-href="/games/career_flight.html?mode=live-1v1" data-default-tag="1V1 SEED" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
+                <a href="/games/career_flight.html?mode=open-challenge" rel="nofollow" data-play-card="1" data-default-href="/games/career_flight.html?mode=open-challenge" data-live-supported="0" data-default-tag="1V1 SEED" class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
                     <div class="space-y-1.5">
                         <div class="flex items-center justify-between gap-2">
                             <span data-play-card-tag="1" class="font-mono text-[10px] uppercase tracking-widest fa-accent-blue">1V1 SEED</span>

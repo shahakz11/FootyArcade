@@ -1305,19 +1305,85 @@ test('Client: setup modal tablist localizes aria-label (EN/ES/PT) and supports t
   }
 });
 
-test('Landing pages: EN & ES Pass & Play and Online Challenge hubs include Live 1v1 Room tab and room-code join bar', () => {
+test('Landing pages: EN, ES & PT Pass & Play and Online Challenge hubs gate Live 1v1 cards against LIVE_ROOM_SUPPORTED_GAMES and games.json', () => {
+  const games = JSON.parse(fs.readFileSync(path.join(ROOT, 'games.json'), 'utf8'));
+  const gamesById = new Map(games.map((g) => [g.id, g]));
+  const supportedPnpIds = new Set(games.filter((g) => g.supportsPassAndPlay).map((g) => g.id));
+  const unsupportedPnpIds = games.filter((g) => !g.supportsPassAndPlay).map((g) => g.id);
+  assert.ok(
+    unsupportedPnpIds.includes('career_flight'),
+    'Expected career_flight to be unsupported for Live 1v1'
+  );
+
+  const gasMatch = GAS_SRC.match(/const\s+LIVE_ROOM_SUPPORTED_GAMES\s*=\s*\{([\s\S]*?)\};/);
+  assert.ok(gasMatch, 'LIVE_ROOM_SUPPORTED_GAMES constant not found in google-apps-script.js');
+  const liveSupportedGames = new Set(
+    [...gasMatch[1].matchAll(/([a-z0-9_]+)\s*:\s*true/g)].map((m) => m[1])
+  );
+  assert.strictEqual(
+    liveSupportedGames.size,
+    supportedPnpIds.size,
+    'LIVE_ROOM_SUPPORTED_GAMES and games.json supportsPassAndPlay count must match'
+  );
+  for (const id of supportedPnpIds) {
+    assert.ok(
+      liveSupportedGames.has(id),
+      `games.json supportsPassAndPlay game "${id}" missing from LIVE_ROOM_SUPPORTED_GAMES`
+    );
+  }
+
   const pages = [
-    'play/pass-and-play/index.html',
-    'play/online-challenge/index.html',
-    'es/jugar/pasa-y-juega/index.html',
-    'es/jugar/reto-online/index.html',
+    { rel: 'play/pass-and-play/index.html', isOnlineChallenge: false },
+    { rel: 'play/online-challenge/index.html', isOnlineChallenge: true },
+    { rel: 'es/jugar/pasa-y-juega/index.html', isOnlineChallenge: false },
+    { rel: 'es/jugar/reto-online/index.html', isOnlineChallenge: true },
+    { rel: 'pt/jogar/passa-e-joga/index.html', isOnlineChallenge: false },
+    { rel: 'pt/jogar/desafio-online/index.html', isOnlineChallenge: true },
   ];
-  for (const rel of pages) {
+  for (const { rel, isOnlineChallenge } of pages) {
     const html = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     assert.ok(html.includes('id="fa-hub-tab-live"'), `${rel} missing Live 1v1 Room tab`);
     assert.ok(html.includes('id="fa-hub-live-join-form"'), `${rel} missing room-code join form`);
     assert.ok(html.includes('get_live_room'), `${rel} missing get_live_room lookup`);
     assert.ok(html.includes('?mode=live-1v1'), `${rel} missing ?mode=live-1v1 card attribute`);
+
+    const liveHrefMatches = [...html.matchAll(/data-live-href="([^"]+)"/g)].map((m) => m[1]);
+    assert.strictEqual(
+      liveHrefMatches.length,
+      liveSupportedGames.size,
+      `${rel} should emit exactly ${liveSupportedGames.size} data-live-href cards, found ${liveHrefMatches.length}`
+    );
+    for (const liveHref of liveHrefMatches) {
+      const idMatch = liveHref.match(/\/games\/([a-z0-9_]+)\.html\?mode=live-1v1$/);
+      assert.ok(idMatch, `${rel} has unexpected data-live-href format: ${liveHref}`);
+      const gameId = idMatch[1];
+      assert.ok(
+        liveSupportedGames.has(gameId),
+        `${rel} emitted data-live-href for "${gameId}", which is not in LIVE_ROOM_SUPPORTED_GAMES`
+      );
+      assert.strictEqual(
+        gamesById.get(gameId)?.supportsPassAndPlay,
+        true,
+        `${rel} emitted data-live-href for "${gameId}", which does not have supportsPassAndPlay: true in games.json`
+      );
+    }
+
+    for (const unsupportedId of unsupportedPnpIds) {
+      assert.ok(
+        !html.includes(`${unsupportedId}.html?mode=live-1v1`),
+        `${rel} must not emit broken ?mode=live-1v1 link for unsupported game "${unsupportedId}"`
+      );
+      if (isOnlineChallenge) {
+        assert.ok(
+          html.includes(`${unsupportedId}.html?mode=open-challenge`),
+          `${rel} should keep ?mode=open-challenge link for "${unsupportedId}"`
+        );
+        assert.ok(
+          html.includes('data-live-supported="0"'),
+          `${rel} should mark unsupported Live 1v1 card with data-live-supported="0"`
+        );
+      }
+    }
   }
 });
 
