@@ -1075,5 +1075,33 @@
     "trigger_source": "manual",
     "updated_at": "2027-01-02T07:07:43Z",
     "utc_date": "2027-01-02"
+  },
+  "2027-01-02|this_and_that|en": {
+    "event_name": "workflow_dispatch",
+    "lang": "en",
+    "mode": "this_and_that",
+    "platforms": {
+      "instagram": {
+        "completed_at": "2027-01-02T09:04:12Z",
+        "run_id": "53275575584",
+        "status": "completed"
+      },
+      "tiktok": {
+        "reason": "audit_required",
+        "run_id": "53275575584",
+        "status": "failed",
+        "updated_at": "2027-01-02T09:04:12Z"
+      },
+      "youtube": {
+        "completed_at": "2027-01-02T09:04:12Z",
+        "run_id": "53275575584",
+        "status": "completed"
+      }
+    },
+    "run_id": "53275575584",
+    "status": "partial",
+    "trigger_source": "cloudflare_ops_cron",
+    "updated_at": "2027-01-02T09:04:12Z",
+    "utc_date": "2027-01-02"
   }
 }
