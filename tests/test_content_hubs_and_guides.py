@@ -3729,6 +3729,89 @@ class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
             "pt/index.html missing natural Portuguese 'wordle de futebol' copy",
         )
 
+    def test_leagues_index_has_unique_accessible_link_names_and_semantic_lists(self):
+        """WCAG 2.2 SC 2.4.4 / 2.5.3 / 1.3.1: /leagues/ and /es/ligas/ must wrap
+        league mode grids in semantic <ul role="list"> with <li> items and emit unique
+        localized aria-labels starting with the visible mode name."""
+        from collections import defaultdict
+
+        class _LinkAuditor(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.in_a = False
+                self.hidden_depth = 0
+                self.href = ""
+                self.aria = None
+                self.text = []
+                self.links = []
+
+            def handle_starttag(self, tag, attrs):
+                d = dict(attrs)
+                if tag == "a":
+                    self.in_a = True
+                    self.hidden_depth = 0
+                    self.href = d.get("href", "")
+                    self.aria = d.get("aria-label")
+                    self.text = []
+                elif self.in_a and (self.hidden_depth > 0 or d.get("aria-hidden") == "true"):
+                    self.hidden_depth += 1
+
+            def handle_data(self, data):
+                if self.in_a and self.hidden_depth == 0:
+                    self.text.append(data)
+
+            def handle_endtag(self, tag):
+                if tag == "a" and self.in_a:
+                    vis = " ".join("".join(self.text).split())
+                    acc = self.aria if self.aria is not None else vis
+                    self.links.append((acc, self.href, vis, self.aria))
+                    self.in_a = False
+                elif self.in_a and self.hidden_depth > 0:
+                    self.hidden_depth -= 1
+
+        for rel_path, expected_sample in (
+            ("leagues/index.html", 'aria-label="Top Transfers, Premier League"'),
+            ("es/ligas/index.html", 'aria-label="Top Fichajes, Premier League"'),
+        ):
+            html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+            self.assertIn(
+                '<ul role="list" class="grid grid-cols-1 gap-2 list-none p-0 m-0">',
+                html,
+                f"{rel_path} missing semantic <ul role='list'> for league mode grid",
+            )
+            self.assertNotIn(
+                '<div class="grid grid-cols-1 gap-2">',
+                html,
+                f"{rel_path} still uses <div class='grid grid-cols-1 gap-2'> for league mode grid",
+            )
+            self.assertIn(
+                expected_sample,
+                html,
+                f"{rel_path} missing expected localized league mode aria-label {expected_sample}",
+            )
+
+            aud = _LinkAuditor()
+            aud.feed(html)
+            by_name = defaultdict(set)
+            disambiguated_count = 0
+            for acc, href, vis, aria in aud.links:
+                by_name[acc].add(href)
+                if aria is not None and vis:
+                    self.assertTrue(
+                        aria.startswith(vis),
+                        f"{rel_path}: aria-label {aria!r} must start with visible text {vis!r}",
+                    )
+                    if ", " in aria:
+                        disambiguated_count += 1
+
+            dups = {k: sorted(v) for k, v in by_name.items() if len(v) > 1}
+            self.assertEqual(dups, {}, f"{rel_path} has duplicate accessible link names: {dups}")
+            self.assertGreaterEqual(
+                disambiguated_count,
+                80,
+                f"{rel_path} expected >= 80 disambiguated league mode links, got {disambiguated_count}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

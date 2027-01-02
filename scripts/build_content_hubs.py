@@ -9041,9 +9041,9 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
             f"{len(promoted_for_league)} MODOS" if is_es else f"{len(promoted_for_league)} MODES"
         )
         mode_links_html = "\n".join(
-            f'                    <a href="{build_league_mode_pages.PROMOTED_ROUTE_MAP[(league_slug, m["game_id"])]["es_path" if is_es else "en_path"]}" class="inline-flex items-center justify-between gap-2 min-h-[44px] px-3 py-2 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 text-xs font-mono text-on-background hover:text-accent transition-colors">'
+            f'                    <li><a href="{build_league_mode_pages.PROMOTED_ROUTE_MAP[(league_slug, m["game_id"])]["es_path" if is_es else "en_path"]}" aria-label="{esc(m["name_es"] if is_es else m["name_en"])}, {esc(lname)}" class="inline-flex w-full items-center justify-between gap-2 min-h-[44px] px-3 py-2 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 text-xs font-mono text-on-background hover:text-accent transition-colors">'
             f"<span>{esc(m['name_es'] if is_es else m['name_en'])}</span>"
-            f'<span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span></a>'
+            f'<span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span></a></li>'
             for m in promoted_for_league
         )
         league_mode_cards.append(
@@ -9052,9 +9052,9 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
                     <a href="{hub_href}" class="inline-flex items-center min-h-[44px] font-headline text-xl italic uppercase text-accent hover:underline">{esc(lname)}</a>
                     <span class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">{mode_count_badge}</span>
                 </div>
-                <div class="grid grid-cols-1 gap-2">
+                <ul role="list" class="grid grid-cols-1 gap-2 list-none p-0 m-0">
 {mode_links_html}
-                </div>
+                </ul>
             </div>"""
         )
     league_mode_section_html = "\n".join(league_mode_cards)
