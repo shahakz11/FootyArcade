@@ -10,50 +10,50 @@
   "assets": {
     "games/footy-lobby-critical.min.css": "21ea28bfd31202fe6a9eda23a8a2ea6d65f69652818eb90f94628c23dab58285",
     "games/footy-lobby-deferred.min.css": "06e4cc26396e8a053562155af5392af28d05d6131b916f84991009d494a2b725",
-    "games/footy-ui.min.css": "8716b1aabca0ea7f69b94b7ef4cb89879a3b30e36896ac27c1c4e07cc621f731",
+    "games/footy-ui.min.css": "7725548baa71d31d18280cb1f5d00f0abfec4798b0dd248e118b5a353843795e",
     "games/footy-lobby.min.js": "1d757691937fcc5db9291507b13cbf540623d2fc75e3680effa8e6d37e76ef18"
   },
   "routes": {
     "index.html": "c4750bb6a1259dd41f0f3343997ac3e48b5a00360e9f1d153f3e81b2fede4156",
     "es/index.html": "16980911606894b546227bf998323f5179234b97569556ac16181c800bd00899",
-    "pt/index.html": "f423beb7d4fef3bc1246d6850bf6ac56f2b38c3a4b2c6433fc5c946e7112db0f"
+    "pt/index.html": "081c45276f2fb1799e6a3efec9794d147e47c048b1b8d0b7186cf487f72c7937"
   },
   "screenshots": {
     "home-en-narrow.png": {
       "route": "index.html",
       "width": 390,
       "height": 844,
-      "sha256": "ac4dd35c1757a17e70aadcc6f07b6006ac98f8f53e504a6eade4ea310ea5b38a"
+      "sha256": "636f4f52ebf4dc56590b2b422aff10585933d529854e5ce832fbe3e57054e071"
     },
     "home-en-wide.png": {
       "route": "index.html",
       "width": 1280,
       "height": 800,
-      "sha256": "85b7d4dcc8a97550ac77cbc3ee923286b43695bdbf0b01bdd83e813354665cb9"
+      "sha256": "40ebe2655b05e5eb847c9b1e2a36f03e54ac3f8a07908891001badeb4f317de7"
     },
     "home-es-narrow.png": {
       "route": "es/index.html",
       "width": 390,
       "height": 844,
-      "sha256": "12de54d54021adff3d721f81678a6d815c722e6926f943e83a8749f9cc8c9bc0"
+      "sha256": "500bbc091498fffb1e9cfeca58c99eeff8faf56af000454d5f8883f031f2d780"
     },
     "home-es-wide.png": {
       "route": "es/index.html",
       "width": 1280,
       "height": 800,
-      "sha256": "327392cae11f2d74e663fb7527271da7296a6aec4db4038a01d016aa2af8800e"
+      "sha256": "24bfd7bb0a0f9f1b042d792add050d3e53bada4942a0f8a34f6a41af84c62802"
     },
     "home-pt-narrow.png": {
       "route": "pt/index.html",
       "width": 390,
       "height": 844,
-      "sha256": "c627d84f9c980cdb15910b437a569617fc36928396d280f4615055cf77aa3020"
+      "sha256": "ee3d4eacd2adafebf2e2a14a6168e50c35e597c806d310c95e9690a5f93788aa"
     },
     "home-pt-wide.png": {
       "route": "pt/index.html",
       "width": 1280,
       "height": 800,
-      "sha256": "bcd7359ce3d2ee4967631c65eceaa66d53821d31f5cd697e3c72b2ca36324447"
+      "sha256": "5c2b74fc451a3baf67e7384158346c94ee926f755c4c034a0d25fa327fedb8b2"
     }
   }
 }

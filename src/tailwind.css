@@ -86,6 +86,12 @@ div:has(> #guess-input),
   color: #e2e8f0;
 }
 @media (max-width: 639px) {
+  main:has(> #fa-game-matchday-pill) {
+    padding-top: 56px;
+  }
+  .fa-game-matchday-pill-wrap + * {
+    margin-top: 2px !important;
+  }
   .fa-game-matchday-pill {
     flex-wrap: nowrap;
     justify-content: flex-start;
@@ -93,7 +99,7 @@ div:has(> #guess-input),
     overflow-x: auto;
     scrollbar-width: none;
     gap: 4px;
-    padding: 3px 10px;
+    padding: 1px 10px;
     max-width: 100%;
     text-align: left;
   }
@@ -204,14 +210,17 @@ div:has(> #guess-input),
   color: inherit !important;
 }
 @media (max-width: 639px) {
+  main:has(> #fa-matchday-banner) {
+    padding-top: 60px;
+  }
   .fa-matchday-banner {
-    padding: 5px 10px;
+    padding: 4px 10px;
     gap: 4px 8px;
     border-radius: 10px;
-    margin-top: 6px !important;
+    margin-top: 4px !important;
   }
   .fa-matchday-banner + #fa-daily-progress-strip {
-    margin-top: 6px !important;
+    margin-top: 4px !important;
   }
   .fa-matchday-banner-left {
     flex-wrap: wrap;
@@ -226,11 +235,7 @@ div:has(> #guess-input),
     min-width: 0;
   }
   .fa-matchday-banner-clash {
-    font-size: 0.72rem;
-    line-height: 1.2;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    min-width: 0;
+    display: none;
   }
   .fa-matchday-banner-comp {
     display: none;

@@ -1240,7 +1240,7 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None, matchday_con
                 JOGOS DIÁRIOS DE <span class="text-primary-container neon-text-glow">FUTEBOL</span>
             </h1>
             <p class="font-title text-xs sm:text-sm text-on-surface-variant max-w-xl mx-auto leading-snug">
-                12 desafios diários de futebol em português. Novos jogos todos os dias às 00:00 UTC.
+                Desafios diários de futebol em português. Novos jogos todo dia.
             </p>
         </section>
 
