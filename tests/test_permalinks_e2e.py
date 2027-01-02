@@ -2001,6 +2001,432 @@ class TestPermalinksE2E(unittest.TestCase):
                 )
                 guard.assert_no_errors(f"daily sweep archive CTA {lang} {route}")
 
+    def test_streak_calendar_day_detail_and_archive_handoff_en_es_pt_mobile(self):
+        """Streak Calendar day detail selection, toggle-off, and archive handoff pre-select the target UTC month across EN/ES/PT at 390x844."""
+        today_num = _get_embedded_puzzle_num("games/top_transfers.html")
+        today_date = _get_puzzle_utc_date("top_transfers", today_num)
+        today_dt = date.fromisoformat(today_date)
+        min_archive_num = max(1, today_num - 90)
+
+        # Pick a recent date in today's UTC month and a date in the previous UTC month (within 90 days)
+        if today_dt.day > 1:
+            recent_dt = today_dt - timedelta(days=1)
+            prev_month_dt = today_dt.replace(day=1) - timedelta(days=3)
+        else:
+            recent_dt = today_dt
+            prev_month_dt = today_dt - timedelta(days=1)
+
+        recent_date = recent_dt.isoformat()
+        prev_month_date = prev_month_dt.isoformat()
+        recent_pnum = today_num - (today_dt - recent_dt).days
+        prev_month_pnum = today_num - (today_dt - prev_month_dt).days
+        self.assertGreaterEqual(
+            prev_month_pnum,
+            min_archive_num,
+            f"Expected prev_month_pnum ({prev_month_pnum}) >= min_archive_num ({min_archive_num})",
+        )
+
+        locale_months = {
+            "en": (
+                "January",
+                "February",
+                "March",
+                "April",
+                "May",
+                "June",
+                "July",
+                "August",
+                "September",
+                "October",
+                "November",
+                "December",
+            ),
+            "es": (
+                "Enero",
+                "Febrero",
+                "Marzo",
+                "Abril",
+                "Mayo",
+                "Junio",
+                "Julio",
+                "Agosto",
+                "Septiembre",
+                "Octubre",
+                "Noviembre",
+                "Diciembre",
+            ),
+            "pt": (
+                "Janeiro",
+                "Fevereiro",
+                "Março",
+                "Abril",
+                "Maio",
+                "Junho",
+                "Julho",
+                "Agosto",
+                "Setembro",
+                "Outubro",
+                "Novembro",
+                "Dezembro",
+            ),
+        }
+
+        locale_cases = (
+            ("en", "/games/top_transfers.html"),
+            ("es", "/es/games/top_transfers.html"),
+            ("pt", "/pt/games/top_transfers.html"),
+        )
+
+        for lang, route in locale_cases:
+            expected_prev_month_label = (
+                f"{locale_months[lang][prev_month_dt.month - 1]} {prev_month_dt.year}"
+            )
+            with self.subTest(lang=lang, route=route):
+                page, guard = self._new_page(viewport={"width": 390, "height": 844})
+                page.clock.install(time=f"{today_date}T12:00:00Z")
+                page.add_init_script(
+                    """
+                    localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
+                    localStorage.setItem('footy_rules_seen_top_transfers', '1');
+                    """
+                )
+
+                page.goto(f"http://127.0.0.1:{self.port}{route}", wait_until="domcontentloaded")
+                page.wait_for_selector('#puzzle-badge[aria-haspopup="dialog"]', timeout=5000)
+                page.wait_for_function(
+                    "() => Boolean(window.FootyUI && typeof window.FootyUI.openStatsModal === 'function' && typeof window.FootyUI.openArchiveBrowser === 'function')",
+                    timeout=5000,
+                )
+
+                # Seed past-month and recent-day results in localStorage
+                page.evaluate(
+                    """({ recentDate, prevMonthDate, recentPnum, prevMonthPnum }) => {
+                        localStorage.setItem(
+                            'footy_v2_arcade_streak',
+                            JSON.stringify({
+                                version: 1,
+                                current: 2,
+                                best: 3,
+                                lastPlayedDate: recentDate,
+                                freezes: 0,
+                                maxFreezes: 2,
+                                lastEarnedAtStreak: 0,
+                                frozenDates: [],
+                                repairedDates: [],
+                                playedDates: [prevMonthDate, recentDate],
+                            })
+                        );
+                        localStorage.setItem(
+                            'footy_v2_top_transfers',
+                            JSON.stringify({
+                                played: 2,
+                                won: 2,
+                                streak: 1,
+                                bestStreak: 2,
+                                lastPlayedDate: recentDate,
+                                lastPuzzleNum: recentPnum,
+                                history: {
+                                    [prevMonthPnum]: {
+                                        date: prevMonthDate,
+                                        won: true,
+                                        outcome: 'win',
+                                        score: 10,
+                                        maxScore: 10,
+                                    },
+                                    [recentPnum]: {
+                                        date: recentDate,
+                                        won: true,
+                                        outcome: 'win',
+                                        score: 10,
+                                        maxScore: 10,
+                                    },
+                                },
+                            })
+                        );
+                    }""",
+                    {
+                        "recentDate": recent_date,
+                        "prevMonthDate": prev_month_date,
+                        "recentPnum": recent_pnum,
+                        "prevMonthPnum": prev_month_pnum,
+                    },
+                )
+
+                # Open lobby stats modal and switch to the Calendar tab
+                page.evaluate("() => window.FootyUI.openStatsModal('lobby')")
+                stats_modal = page.locator("#stats-modal")
+                stats_modal.wait_for(state="visible", timeout=5000)
+
+                cal_tab = page.locator("#stats-tab-calendar")
+                cal_tab.wait_for(state="visible", timeout=5000)
+                cal_tab.click()
+                self.assertEqual(cal_tab.get_attribute("aria-selected"), "true")
+                page.locator("#stats-cal-grid").wait_for(state="visible", timeout=5000)
+
+                # 1. Click a recent-day interactive cell and verify day detail + aria-pressed + zero overflow
+                recent_cell = page.locator(f'button.fa-cal-cell[data-cal-date="{recent_date}"]')
+                recent_cell.wait_for(state="visible", timeout=5000)
+                self.assertEqual(recent_cell.get_attribute("aria-pressed"), "false")
+                recent_cell.click()
+
+                self.assertEqual(recent_cell.get_attribute("aria-pressed"), "true")
+                detail = page.locator("#stats-cal-day-detail")
+                detail.wait_for(state="visible", timeout=5000)
+                self.assertNotIn("is-empty", detail.get_attribute("class") or "")
+                self.assertEqual(
+                    detail.locator(f'[data-cal-detail-date="{recent_date}"]').count(),
+                    1,
+                    f"{route}: expected day detail card for {recent_date}",
+                )
+                self.assertEqual(
+                    detail.locator('[data-cal-entry-game="top_transfers"]').count(),
+                    1,
+                    f"{route}: expected top_transfers activity chip for {recent_date}",
+                )
+
+                stats_overflow = page.evaluate(
+                    """() => {
+                        const doc = document.documentElement;
+                        const card = document.querySelector('#stats-modal .fa-stats-card');
+                        const det = document.getElementById('stats-cal-day-detail');
+                        return {
+                            docOverflow: doc.scrollWidth - doc.clientWidth,
+                            cardOverflow: card ? card.scrollWidth - card.clientWidth : -1,
+                            detailOverflow: det ? det.scrollWidth - det.clientWidth : -1,
+                        };
+                    }"""
+                )
+                self.assertLessEqual(
+                    stats_overflow["docOverflow"],
+                    0,
+                    f"{route}: expected zero document overflow in calendar day detail, got {stats_overflow}",
+                )
+                self.assertLessEqual(
+                    stats_overflow["cardOverflow"],
+                    0,
+                    f"{route}: expected zero stats card overflow in calendar day detail, got {stats_overflow}",
+                )
+                self.assertLessEqual(
+                    stats_overflow["detailOverflow"],
+                    0,
+                    f"{route}: expected zero day detail overflow, got {stats_overflow}",
+                )
+
+                # 2. Clicking the selected cell a second time toggles it off and clears #stats-cal-day-detail
+                recent_cell.click()
+                self.assertEqual(recent_cell.get_attribute("aria-pressed"), "false")
+                self.assertIn("is-empty", detail.get_attribute("class") or "")
+                self.assertEqual(
+                    (detail.inner_html() or "").strip(),
+                    "",
+                    f"{route}: expected second click to clear #stats-cal-day-detail",
+                )
+
+                # 3. Navigate to previous UTC month, select past-month date, and hand off to Archive Browser
+                page.locator("#stats-cal-prev").click()
+                month_title = page.locator("#stats-cal-month-title")
+                self.assertEqual(
+                    month_title.get_attribute("data-cal-year"),
+                    str(prev_month_dt.year),
+                )
+                self.assertEqual(
+                    month_title.get_attribute("data-cal-month"),
+                    str(prev_month_dt.month - 1),
+                )
+
+                prev_cell = page.locator(f'button.fa-cal-cell[data-cal-date="{prev_month_date}"]')
+                prev_cell.wait_for(state="visible", timeout=5000)
+                prev_cell.click()
+                self.assertEqual(prev_cell.get_attribute("aria-pressed"), "true")
+                detail.wait_for(state="visible", timeout=5000)
+
+                handoff_btn = detail.locator("#stats-cal-browse-archive-btn")
+                handoff_btn.wait_for(state="visible", timeout=5000)
+                self.assertEqual(
+                    handoff_btn.get_attribute("data-cal-archive-date"),
+                    prev_month_date,
+                )
+                handoff_btn.click()
+
+                # Stats modal closes and Archive Browser opens on the target previous UTC month with target date selected
+                stats_modal.wait_for(state="hidden", timeout=5000)
+                dialog = page.locator("#fa-archive-dialog")
+                dialog.wait_for(state="visible", timeout=5000)
+                self.assertEqual(
+                    dialog.locator(".fa-ab-mlabel").inner_text().strip(),
+                    expected_prev_month_label,
+                    f"{route}: expected Archive Browser to open on {expected_prev_month_label}",
+                )
+
+                selected_cell = dialog.locator('a[data-ab-selected="true"]')
+                self.assertEqual(
+                    selected_cell.count(),
+                    1,
+                    f"{route}: expected exactly one highlighted a[data-ab-selected='true'] cell",
+                )
+                self.assertTrue(selected_cell.is_visible())
+                self.assertIn("fa-ab-cell--selected", selected_cell.get_attribute("class") or "")
+                self.assertEqual(
+                    selected_cell.locator(".fa-ab-day").inner_text().strip(),
+                    str(prev_month_dt.day),
+                    f"{route}: expected selected archive cell day to match {prev_month_dt.day}",
+                )
+
+                archive_overflow = page.evaluate(
+                    """() => {
+                        const doc = document.documentElement;
+                        const dlg = document.getElementById('fa-archive-dialog');
+                        return {
+                            docOverflow: doc.scrollWidth - doc.clientWidth,
+                            dlgOverflow: dlg ? dlg.scrollWidth - dlg.clientWidth : -1,
+                        };
+                    }"""
+                )
+                self.assertLessEqual(
+                    archive_overflow["docOverflow"],
+                    0,
+                    f"{route}: expected zero document overflow after archive handoff, got {archive_overflow}",
+                )
+                self.assertLessEqual(
+                    archive_overflow["dlgOverflow"],
+                    0,
+                    f"{route}: expected zero #fa-archive-dialog overflow after archive handoff, got {archive_overflow}",
+                )
+                guard.assert_no_errors(
+                    f"streak calendar day detail & archive handoff {lang} {route}"
+                )
+
+    def test_archive_browser_random_unplayed_and_replay_en_es_pt_mobile(self):
+        """Archive Browser Random Unplayed and Random Replay shuffle buttons display localized copy and navigate deterministically across EN/ES/PT at 390x844."""
+        today_num = _get_embedded_puzzle_num("games/top_transfers.html")
+        today_date = _get_puzzle_utc_date("top_transfers", today_num)
+        min_archive_num = max(1, today_num - 90)
+        self.assertGreater(
+            today_num - min_archive_num,
+            3,
+            f"Expected at least 4 retained archive puzzles (today_num={today_num}, min_archive_num={min_archive_num})",
+        )
+        expected_unplayed_num = min_archive_num + 1
+        expected_replay_num = min_archive_num
+
+        locale_cases = (
+            ("en", "/games", "Random Unplayed", "Random Replay"),
+            ("es", "/es/games", "Aleatorio sin jugar", "Repetir al azar"),
+            ("pt", "/pt/games", "Aleatório não jogado", "Repetir aleatório"),
+        )
+
+        for lang, prefix, expected_unplayed_label, expected_replay_label in locale_cases:
+            route = f"{prefix}/top_transfers.html"
+            with self.subTest(lang=lang, route=route):
+                page, guard = self._new_page(viewport={"width": 390, "height": 844})
+                page.clock.install(time=f"{today_date}T12:00:00Z")
+                page.add_init_script(
+                    """
+                    localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
+                    localStorage.setItem('footy_rules_seen_top_transfers', '1');
+                    """
+                )
+
+                page.goto(f"http://127.0.0.1:{self.port}{route}", wait_until="domcontentloaded")
+                page.wait_for_selector('#puzzle-badge[aria-haspopup="dialog"]', timeout=5000)
+
+                # 1. Partial progress: seed min_archive_num and today_num - 1 as won so min_archive_num + 1 is first unplayed
+                page.evaluate(
+                    """({ minArchiveNum, todayNum }) => {
+                        const s = new window.FootyUI.FootyStorage('top_transfers');
+                        s.recordResult(minArchiveNum, true, 10, 10, true, 'win');
+                        s.recordResult(todayNum - 1, true, 10, 10, true, 'win');
+                    }""",
+                    {"minArchiveNum": min_archive_num, "todayNum": today_num},
+                )
+
+                page.locator("#puzzle-badge").click()
+                dialog = page.locator("#fa-archive-dialog")
+                dialog.wait_for(state="visible", timeout=5000)
+
+                random_btn = dialog.locator('[data-ab-random="true"]')
+                random_btn.wait_for(state="visible", timeout=5000)
+                self.assertEqual(random_btn.get_attribute("data-ab-random-mode"), "unplayed")
+                self.assertEqual(
+                    (
+                        random_btn.locator('[data-ab-random-label="true"]').text_content() or ""
+                    ).strip(),
+                    expected_unplayed_label,
+                )
+
+                overflow = page.evaluate(
+                    """() => {
+                        const doc = document.documentElement;
+                        const dlg = document.getElementById('fa-archive-dialog');
+                        return {
+                            docOverflow: doc.scrollWidth - doc.clientWidth,
+                            dlgOverflow: dlg ? dlg.scrollWidth - dlg.clientWidth : -1,
+                        };
+                    }"""
+                )
+                self.assertLessEqual(
+                    overflow["docOverflow"],
+                    0,
+                    f"{route}: expected zero document overflow with Random Unplayed button, got {overflow}",
+                )
+                self.assertLessEqual(
+                    overflow["dlgOverflow"],
+                    0,
+                    f"{route}: expected zero #fa-archive-dialog overflow with Random Unplayed button, got {overflow}",
+                )
+
+                # Stub Math.random to 0 so candidates[0] (min_archive_num + 1) is picked deterministically
+                page.evaluate("() => { Math.random = () => 0; }")
+                with page.expect_navigation(wait_until="domcontentloaded", timeout=10000):
+                    random_btn.click()
+
+                expected_unplayed_path = f"{prefix}/top_transfers_p{expected_unplayed_num}.html"
+                self.assertEqual(urlsplit(page.url).path, expected_unplayed_path)
+                page.wait_for_selector("#guess-input", timeout=5000)
+                page.wait_for_function(
+                    f"() => (document.getElementById('puzzle-badge')?.textContent || '').includes('#{expected_unplayed_num}')",
+                    timeout=5000,
+                )
+                self.assertEqual(page.locator("#fa-permalink-recovery").count(), 0)
+                self.assertTrue(page.locator("#guess-input").is_visible())
+
+                # 2. All retained puzzles + today completed -> Random Replay mode navigates deterministically to min_archive_num
+                page.evaluate(
+                    """({ minArchiveNum, todayNum }) => {
+                        const s = new window.FootyUI.FootyStorage('top_transfers');
+                        for (let n = minArchiveNum; n <= todayNum; n++) {
+                            s.recordResult(n, true, 10, 10, n < todayNum, 'win');
+                        }
+                    }""",
+                    {"minArchiveNum": min_archive_num, "todayNum": today_num},
+                )
+
+                page.locator("#puzzle-badge").click()
+                dialog.wait_for(state="visible", timeout=5000)
+
+                random_btn = dialog.locator('[data-ab-random="true"]')
+                random_btn.wait_for(state="visible", timeout=5000)
+                self.assertEqual(random_btn.get_attribute("data-ab-random-mode"), "replay")
+                self.assertEqual(
+                    (
+                        random_btn.locator('[data-ab-random-label="true"]').text_content() or ""
+                    ).strip(),
+                    expected_replay_label,
+                )
+
+                page.evaluate("() => { Math.random = () => 0; }")
+                with page.expect_navigation(wait_until="domcontentloaded", timeout=10000):
+                    random_btn.click()
+
+                expected_replay_path = f"{prefix}/top_transfers_p{expected_replay_num}.html"
+                self.assertEqual(urlsplit(page.url).path, expected_replay_path)
+                page.wait_for_function(
+                    f"() => window.PUZZLE_NUMBER === {expected_replay_num} && (document.getElementById('puzzle-badge')?.textContent || '').includes('#{expected_replay_num}')",
+                    timeout=5000,
+                )
+                self.assertEqual(page.locator("#fa-permalink-recovery").count(), 0)
+                guard.assert_no_errors(f"archive browser random shuffle {lang} {route}")
+
 
 if __name__ == "__main__":
     unittest.main()
