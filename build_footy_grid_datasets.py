@@ -637,7 +637,84 @@ def write_footy_grid_csv(puzzles: list[dict[str, Any]], output_path: str = OUTPU
             )
 
 
+def refresh_existing_footy_grid_csv(
+    csv_path: str = OUTPUT_CSV,
+    root_dir: str = ROOT_DIR,
+) -> list[dict[str, Any]]:
+    """Refreshes cells_json in-place for an existing daily_footy_grid_games.csv without changing rows/cols."""
+    criteria, player_meta = _build_criteria_catalog(root_dir=root_dir)
+    criteria_by_id = {c["id"]: c for c in criteria}
+
+    refreshed: list[dict[str, Any]] = []
+    with open(csv_path, encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f):
+            day = int(row["game_day"])
+            rows = json.loads(row["rows_json"])
+            cols = json.loads(row["cols_json"])
+            existing_cells = json.loads(row["cells_json"])
+            existing_by_rc = {(c["r"], c["c"]): c for c in existing_cells}
+
+            cells_payload = []
+            for r_idx, r_item in enumerate(rows):
+                r_crit = criteria_by_id.get(r_item["id"])
+                for c_idx, c_item in enumerate(cols):
+                    c_crit = criteria_by_id.get(c_item["id"])
+                    if r_crit is not None and c_crit is not None:
+                        pid_set = r_crit["players"] & c_crit["players"]
+                        sorted_pids = sorted(
+                            pid_set,
+                            key=lambda pk: (
+                                -player_meta[pk]["signal"],
+                                player_meta[pk]["name"],
+                                pk,
+                            ),
+                        )
+                        top_names = [player_meta[pk]["name"] for pk in sorted_pids[:3]]
+                        rarest_name = player_meta[sorted_pids[-1]]["name"] if sorted_pids else ""
+                        cells_payload.append(
+                            {
+                                "r": r_idx,
+                                "c": c_idx,
+                                "player_ids": [player_meta[pk]["pid_json"] for pk in sorted_pids],
+                                "total": len(sorted_pids),
+                                "top_players": top_names,
+                                "rarest_player": rarest_name,
+                            }
+                        )
+                    else:
+                        cells_payload.append(existing_by_rc[(r_idx, c_idx)])
+
+            refreshed.append(
+                {
+                    "game_day": day,
+                    "rows": rows,
+                    "cols": cols,
+                    "cells": cells_payload,
+                }
+            )
+
+    write_footy_grid_csv(refreshed, csv_path)
+    return refreshed
+
+
 def main() -> None:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Build or refresh daily Footy Grid 3x3 puzzles.")
+    parser.add_argument(
+        "--refresh-existing",
+        action="store_true",
+        help="Preserve existing rows_json/cols_json and refresh cells_json in-place from current career data.",
+    )
+    args = parser.parse_args()
+
+    if args.refresh_existing:
+        print(f"Refreshing cells_json in-place for {OUTPUT_CSV}...")
+        puzzles = refresh_existing_footy_grid_csv(OUTPUT_CSV)
+        size_kb = os.path.getsize(OUTPUT_CSV) / 1024
+        print(f"Refreshed {len(puzzles)} puzzles in {OUTPUT_CSV} ({size_kb:.1f} KB)")
+        return
+
     print(f"Building {CYCLE_LENGTH} deterministic Footy Grid 3x3 puzzles...")
     puzzles = generate_footy_grid_puzzles(total_days=CYCLE_LENGTH)
     write_footy_grid_csv(puzzles, OUTPUT_CSV)
