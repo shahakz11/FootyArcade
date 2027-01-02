@@ -1515,6 +1515,178 @@ async function runTests() {
     assert.strictEqual(sw2.openedWindows.length, 1);
     assert.ok(sw2.openedWindows[0].startsWith('https://playmaker.best/?utm_source=web_push'));
     assert.ok(sw2.openedWindows[0].includes('next_unplayed=1'));
+
+    // Case 5: active EN, ES, and PT League Mode game tabs (trailing slash, no slash, index.html, query string)
+    // -> focus in place WITHOUT calling navigate()
+    const leagueGameCases = [
+      {
+        locale: 'en',
+        url: '/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+        clientUrl: 'https://playmaker.best/leagues/bundesliga/top-transfers/',
+      },
+      {
+        locale: 'en',
+        url: '/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+        clientUrl: 'https://playmaker.best/leagues/bundesliga/top-transfers',
+      },
+      {
+        locale: 'en',
+        url: '/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+        clientUrl: 'https://playmaker.best/leagues/bundesliga/top-transfers/index.html?mode=daily',
+      },
+      {
+        locale: 'es',
+        url: '/es/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+        clientUrl: 'https://playmaker.best/es/ligas/bundesliga/top-transfers/',
+      },
+      {
+        locale: 'es',
+        url: '/es/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+        clientUrl: 'https://playmaker.best/es/ligas/bundesliga/top-transfers/index.html',
+      },
+      {
+        locale: 'pt',
+        url: '/pt/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+        clientUrl: 'https://playmaker.best/pt/ligas/bundesliga/top-transfers/',
+      },
+      {
+        locale: 'pt',
+        url: '/pt/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+        clientUrl: 'https://playmaker.best/pt/ligas/bundesliga/top-transfers/index.html',
+      },
+    ];
+    for (const tc of leagueGameCases) {
+      const swLeague = createSwHarness({
+        clients: [{ url: tc.clientUrl }],
+      });
+      swLeague.listeners.notificationclick({
+        notification: {
+          close() {},
+          data: {
+            locale: tc.locale,
+            url: tc.url,
+          },
+        },
+        waitUntil(p) {
+          waitP = p;
+        },
+      });
+      await waitP;
+      assert.strictEqual(
+        swLeague.focusedClients.length,
+        1,
+        `Must focus active League Mode game tab: ${tc.clientUrl}`
+      );
+      assert.strictEqual(swLeague.focusedClients[0], tc.clientUrl);
+      assert.strictEqual(
+        swLeague.navigatedClients.length,
+        0,
+        `Must NOT call navigate() on active League Mode game tab: ${tc.clientUrl}`
+      );
+      assert.strictEqual(swLeague.openedWindows.length, 0);
+    }
+
+    // Case 6: EN, ES, and PT league hub tabs and top-level league index tabs
+    // -> focus and navigate to daily launch URL with next_unplayed=1
+    const leagueHubAndIndexCases = [
+      {
+        locale: 'en',
+        url: '/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+        clientUrl: 'https://playmaker.best/leagues/',
+        expectedPrefix: 'https://playmaker.best/?utm_source=web_push',
+      },
+      {
+        locale: 'en',
+        url: '/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+        clientUrl: 'https://playmaker.best/leagues/index.html',
+        expectedPrefix: 'https://playmaker.best/?utm_source=web_push',
+      },
+      {
+        locale: 'en',
+        url: '/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+        clientUrl: 'https://playmaker.best/leagues/bundesliga/',
+        expectedPrefix: 'https://playmaker.best/?utm_source=web_push',
+      },
+      {
+        locale: 'en',
+        url: '/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+        clientUrl: 'https://playmaker.best/leagues/bundesliga/index.html',
+        expectedPrefix: 'https://playmaker.best/?utm_source=web_push',
+      },
+      {
+        locale: 'es',
+        url: '/es/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+        clientUrl: 'https://playmaker.best/es/ligas/',
+        expectedPrefix: 'https://playmaker.best/es/?utm_source=web_push',
+      },
+      {
+        locale: 'es',
+        url: '/es/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+        clientUrl: 'https://playmaker.best/es/ligas/bundesliga/',
+        expectedPrefix: 'https://playmaker.best/es/?utm_source=web_push',
+      },
+      {
+        locale: 'es',
+        url: '/es/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+        clientUrl: 'https://playmaker.best/es/ligas/bundesliga/index.html',
+        expectedPrefix: 'https://playmaker.best/es/?utm_source=web_push',
+      },
+      {
+        locale: 'pt',
+        url: '/pt/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+        clientUrl: 'https://playmaker.best/pt/ligas/',
+        expectedPrefix: 'https://playmaker.best/pt/?utm_source=web_push',
+      },
+      {
+        locale: 'pt',
+        url: '/pt/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+        clientUrl: 'https://playmaker.best/pt/ligas/bundesliga/',
+        expectedPrefix: 'https://playmaker.best/pt/?utm_source=web_push',
+      },
+      {
+        locale: 'pt',
+        url: '/pt/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+        clientUrl: 'https://playmaker.best/pt/ligas/bundesliga/index.html',
+        expectedPrefix: 'https://playmaker.best/pt/?utm_source=web_push',
+      },
+    ];
+    for (const tc of leagueHubAndIndexCases) {
+      const swHub = createSwHarness({
+        clients: [{ url: tc.clientUrl }],
+      });
+      swHub.listeners.notificationclick({
+        notification: {
+          close() {},
+          data: {
+            locale: tc.locale,
+            url: tc.url,
+          },
+        },
+        waitUntil(p) {
+          waitP = p;
+        },
+      });
+      await waitP;
+      assert.strictEqual(
+        swHub.focusedClients.length,
+        1,
+        `Must focus league hub/index tab: ${tc.clientUrl}`
+      );
+      assert.strictEqual(
+        swHub.navigatedClients.length,
+        1,
+        `Must navigate league hub/index tab to daily launch URL: ${tc.clientUrl}`
+      );
+      assert.ok(
+        swHub.navigatedClients[0].to.startsWith(tc.expectedPrefix),
+        `Expected ${swHub.navigatedClients[0].to} to start with ${tc.expectedPrefix}`
+      );
+      assert.ok(
+        swHub.navigatedClients[0].to.includes('next_unplayed=1'),
+        `Expected ${swHub.navigatedClients[0].to} to include next_unplayed=1`
+      );
+      assert.strictEqual(swHub.openedWindows.length, 0);
+    }
   });
 
   await test('Lobby reminder chip (#fa-hub-reminder-chip) is localized for PT', async () => {
