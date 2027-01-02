@@ -324,7 +324,15 @@ footer div:has(> .fa-social-link) {
   }
 
   #anchor-card {
-    min-height: 116px;
+    min-height: 100px;
+  }
+
+  main:has(#arena-section) > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 4px;
+  }
+
+  #comparison-prompt {
+    min-height: 44px;
   }
 }
 

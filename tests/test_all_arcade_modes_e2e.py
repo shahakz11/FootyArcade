@@ -221,6 +221,7 @@ def _submit_autocomplete_guess(
     guess_input.fill("")
     guess_input.fill(query)
 
+    expect(page.locator("#autocomplete-list > *").first).to_be_visible(timeout=5000)
     dropdown_items = page.locator('#autocomplete-list [role="option"]:not([aria-disabled="true"])')
     if dropdown_items.count() == 0:
         dropdown_items = page.locator("#autocomplete-list > *")

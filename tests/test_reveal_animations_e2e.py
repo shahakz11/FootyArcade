@@ -507,8 +507,8 @@ class TestRevealAnimationsE2E(PlaywrightE2ETestCase):
         p0 = page.evaluate("DAILY_FOOTYGRID_GAME.cells[0].top[0]")
         page.click("#fg-cell-0")
         page.fill("#guess-input", p0)
-        page.wait_for_selector("#autocomplete-list > *")
-        page.click("#autocomplete-list > *:first-child")
+        page.wait_for_selector('#autocomplete-list [role="option"]:not([aria-disabled="true"])')
+        page.locator('#autocomplete-list [role="option"]:not([aria-disabled="true"])').first.click()
         page.click("#submit-btn")
 
         cell0_cls = page.evaluate("document.getElementById('fg-cell-0').className")
@@ -532,8 +532,8 @@ class TestRevealAnimationsE2E(PlaywrightE2ETestCase):
         p0 = page.evaluate("DAILY_FOOTYGRID_GAME.cells[0].top[0]")
         page.click("#fg-cell-0")
         page.fill("#guess-input", p0)
-        page.wait_for_selector("#autocomplete-list > *")
-        page.click("#autocomplete-list > *:first-child")
+        page.wait_for_selector('#autocomplete-list [role="option"]:not([aria-disabled="true"])')
+        page.locator('#autocomplete-list [role="option"]:not([aria-disabled="true"])').first.click()
         page.click("#submit-btn")
         rm_anim = page.evaluate(
             "getComputedStyle(document.getElementById('fg-cell-0')).animationName"

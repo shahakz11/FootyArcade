@@ -2452,7 +2452,7 @@ class TestGeoParity(unittest.TestCase):
             self.assertIn(expected_token, desc.lower())
 
     def test_all_games_json_modes_linked_in_sitewide_footers_and_registry(self):
-        """Verify every live mode in games.json has its EN and ES strategy guide linked in sitewide footers."""
+        """Verify every live mode in games.json has a registered strategy guide linked from the guides hub, and sitewide footers link the guides directory hub."""
         live_ids = {g["id"] for g in self.live_games}
         self.assertEqual(
             set(build_geo_surfaces.MODE_STRATEGY_GUIDES.keys()),
@@ -2462,32 +2462,38 @@ class TestGeoParity(unittest.TestCase):
 
         en_footer_hrefs = {href for href, _ in build_geo_surfaces.FOOTER_HUB_LINKS["en"]}
         es_footer_hrefs = {href for href, _ in build_geo_surfaces.FOOTER_HUB_LINKS["es"]}
-        for gid in sorted(live_ids):
-            en_href = build_geo_surfaces.MODE_STRATEGY_GUIDES[gid]["en"][0]
-            es_href = build_geo_surfaces.MODE_STRATEGY_GUIDES[gid]["es"][0]
-            self.assertIn(en_href, en_footer_hrefs, f"FOOTER_HUB_LINKS['en'] missing {en_href}")
-            self.assertIn(es_href, es_footer_hrefs, f"FOOTER_HUB_LINKS['es'] missing {es_href}")
+        self.assertIn("/guides/", en_footer_hrefs, "FOOTER_HUB_LINKS['en'] missing /guides/")
+        self.assertIn("/es/guias/", es_footer_hrefs, "FOOTER_HUB_LINKS['es'] missing /es/guias/")
 
-        for rel_path, lang in (
-            ("index.html", "en"),
-            ("about.html", "en"),
-            ("leagues/premier-league/index.html", "en"),
-            ("es/index.html", "es"),
-            ("es/about.html", "es"),
-            ("es/ligas/premier-league/index.html", "es"),
+        for guides_rel, lang in (("guides/index.html", "en"), ("es/guias/index.html", "es")):
+            with open(os.path.join(ROOT_DIR, guides_rel), encoding="utf-8") as f:
+                guides_html = f.read()
+            for gid in sorted(live_ids):
+                expected_href = build_geo_surfaces.MODE_STRATEGY_GUIDES[gid][lang][0]
+                self.assertIn(
+                    f'href="{expected_href}"',
+                    guides_html,
+                    f"{guides_rel} missing strategy guide link {expected_href}",
+                )
+
+        for rel_path, lang, guides_dir_href in (
+            ("index.html", "en", "/guides/"),
+            ("about.html", "en", "/guides/"),
+            ("leagues/premier-league/index.html", "en", "/guides/"),
+            ("es/index.html", "es", "/es/guias/"),
+            ("es/about.html", "es", "/es/guias/"),
+            ("es/ligas/premier-league/index.html", "es", "/es/guias/"),
         ):
             with open(os.path.join(ROOT_DIR, rel_path), encoding="utf-8") as f:
                 html_text = f.read()
             footer_match = re.search(r"<footer[\s\S]*?</footer>", html_text, flags=re.IGNORECASE)
             self.assertIsNotNone(footer_match, f"{rel_path} missing <footer>")
             footer_html = footer_match.group(0)
-            for gid in sorted(live_ids):
-                expected_href = build_geo_surfaces.MODE_STRATEGY_GUIDES[gid][lang][0]
-                self.assertIn(
-                    f'href="{expected_href}"',
-                    footer_html,
-                    f"{rel_path} footer missing strategy guide link {expected_href}",
-                )
+            self.assertIn(
+                f'href="{guides_dir_href}"',
+                footer_html,
+                f"{rel_path} footer missing guides hub link {guides_dir_href}",
+            )
 
 
 class TestJsonldGraphNodeBuilders(unittest.TestCase):

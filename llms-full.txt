@@ -255,6 +255,7 @@
 
 ## Dated Answer Archives (90 Trilingual Triplets)
 
+- **2027-01-01 UTC:** https://playmaker.best/answers/2027-01-01/ | https://playmaker.best/es/respuestas/2027-01-01/ | https://playmaker.best/pt/respostas/2027-01-01/
 - **2026-12-31 UTC:** https://playmaker.best/answers/2026-12-31/ | https://playmaker.best/es/respuestas/2026-12-31/ | https://playmaker.best/pt/respostas/2026-12-31/
 - **2026-12-30 UTC:** https://playmaker.best/answers/2026-12-30/ | https://playmaker.best/es/respuestas/2026-12-30/ | https://playmaker.best/pt/respostas/2026-12-30/
 - **2026-12-29 UTC:** https://playmaker.best/answers/2026-12-29/ | https://playmaker.best/es/respuestas/2026-12-29/ | https://playmaker.best/pt/respostas/2026-12-29/
@@ -344,7 +345,6 @@
 - **2026-10-06 UTC:** https://playmaker.best/answers/2026-10-06/ | https://playmaker.best/es/respuestas/2026-10-06/ | https://playmaker.best/pt/respostas/2026-10-06/
 - **2026-10-05 UTC:** https://playmaker.best/answers/2026-10-05/ | https://playmaker.best/es/respuestas/2026-10-05/ | https://playmaker.best/pt/respostas/2026-10-05/
 - **2026-10-04 UTC:** https://playmaker.best/answers/2026-10-04/ | https://playmaker.best/es/respuestas/2026-10-04/ | https://playmaker.best/pt/respostas/2026-10-04/
-- **2026-10-03 UTC:** https://playmaker.best/answers/2026-10-03/ | https://playmaker.best/es/respuestas/2026-10-03/ | https://playmaker.best/pt/respostas/2026-10-03/
 
 ## Complete English Game Catalog (14 Live Modes)
 

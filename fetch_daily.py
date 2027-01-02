@@ -122,7 +122,7 @@ ES_OUTPUT_DIR = os.path.join("es", "games")
 PT_OUTPUT_DIR = os.path.join("pt", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "231"
+ASSET_VERSION = "232"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1
@@ -1137,8 +1137,8 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None, matchday_con
     header_html = build_content_hubs.render_header("pt", "../", "/", "/es/", pt_path="/pt/")
     footer_html = build_content_hubs.render_footer("pt", "../")
     footer_html = re.sub(
-        r'(<div class="fa-footer-links"><a href="/pt/about\.html">[\s\S]*?</div>)\s*<div class="fa-footer-links">[\s\S]*?</footer>',
-        r"\1\n        <!-- GEO:HOME_FOOTER_LINKS_START -->\n<!-- GEO:HOME_FOOTER_LINKS_END -->\n    </footer>",
+        r'<nav\s+class="fa-footer-links\b[\s\S]*?</nav>\s*</footer>',
+        "<!-- GEO:HOME_FOOTER_LINKS_START -->\n<!-- GEO:HOME_FOOTER_LINKS_END -->\n    </footer>",
         footer_html,
         count=1,
     )
@@ -1235,12 +1235,12 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None, matchday_con
 <body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
 {header_html}
     <main class="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-[72px] sm:pt-[76px] pb-12 space-y-3 sm:space-y-4">
-        <section class="text-center space-y-1">
+        <section id="fa-lobby-hero" class="text-center space-y-1">
             <h1 class="font-headline text-[1.4rem] sm:text-4xl tracking-tight uppercase italic text-on-background leading-none">
                 JOGOS DIÁRIOS DE <span class="text-primary-container neon-text-glow">FUTEBOL</span>
             </h1>
             <p class="font-title text-xs sm:text-sm text-on-surface-variant max-w-xl mx-auto leading-snug">
-                12 desafios diários de futebol em português. Novos jogos todos os dias às 00:00 UTC.
+                Desafios diários de futebol em português. Novos jogos todo dia.
             </p>
         </section>
 

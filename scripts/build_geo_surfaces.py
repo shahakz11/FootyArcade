@@ -3604,117 +3604,116 @@ def get_footer_guide_links(lang="en"):
     return deduped
 
 
+UNIFIED_FOOTER_SPEC = {
+    "en": {
+        "nav_aria_label": "Footer navigation",
+        "group_titles": {
+            "modes": "Daily Modes",
+            "hubs_and_guides": "Core Hubs & Guides",
+            "legal": "Legal & Info",
+        },
+        "hubs_and_guides": [
+            ("/leagues/", "All Leagues"),
+            ("/clubs/", "All 40 Clubs"),
+            ("/nations/", "All 16 Nations"),
+            ("/awards/", "Awards & Honours"),
+            ("/trivia/", "Football Trivia Bank"),
+            ("/answers/", "Yesterday's Answers"),
+            ("/guides/", "All Guides"),
+            ("/play/pass-and-play/", "Pass & Play (2P)"),
+            ("/play/online-challenge/", "Online Challenge"),
+            ("/play/practice/", "Practice Packs"),
+            ("/guides/football-wordle-games/", "Football Wordle Guide"),
+            ("/guides/how-to-play/", "How to Play"),
+            ("/guides/transfer-trivia-fact-check/", "Transfer Fact-Check"),
+            ("/guides/football-trivia-mistakes/", "Trivia Mistakes & VAR Traps"),
+        ],
+        "legal": [
+            ("about.html", "About", None),
+            ("contact.html", "Contact", None),
+            ("report-bug.html", "Report Bug", None),
+            ("marketing.html", "Press Kit", None),
+            ("privacy.html", "Privacy Policy", None),
+            ("terms.html", "Terms & Conditions", None),
+            ("javascript:void(0)", "Cookie Preferences", "open-cookie-settings"),
+            ("/", "Daily Arcade", "home"),
+        ],
+        "game_home_label": "All Games",
+    },
+    "es": {
+        "nav_aria_label": "Navegación del pie de página",
+        "group_titles": {
+            "modes": "Modos Diarios",
+            "hubs_and_guides": "Hubs y Guías",
+            "legal": "Legal e Información",
+        },
+        "hubs_and_guides": [
+            ("/es/ligas/", "Todas las Ligas"),
+            ("/es/clubes/", "Los 40 Clubes"),
+            ("/es/selecciones/", "Las 16 Selecciones"),
+            ("/es/premios/", "Premios y Honores"),
+            ("/es/trivia/", "Preguntas de Trivia"),
+            ("/es/respuestas/", "Respuestas de Ayer"),
+            ("/es/guias/", "Todas las Guías"),
+            ("/es/jugar/pasa-y-juega/", "Pasa y Juega (2P)"),
+            ("/es/jugar/reto-online/", "Reto Online"),
+            ("/es/jugar/practica/", "Práctica (95 Packs)"),
+            ("/es/guias/juegos-wordle-futbol/", "Juegos Wordle de Fútbol"),
+            ("/es/guias/como-jugar/", "Cómo Jugar"),
+            ("/es/guias/verificacion-datos-fichajes/", "Verificación de Fichajes"),
+            ("/es/guias/errores-trivia-futbol/", "Errores y Trampas VAR"),
+        ],
+        "legal": [
+            ("about.html", "Acerca de", None),
+            ("contact.html", "Contacto", None),
+            ("report-bug.html", "Reportar Error", None),
+            ("marketing.html", "Kit de Prensa", None),
+            ("privacy.html", "Política de Privacidad", None),
+            ("terms.html", "Términos y Condiciones", None),
+            ("javascript:void(0)", "Preferencias de Cookies", "open-cookie-settings"),
+            ("/es/", "Arcade Diario", "home"),
+        ],
+        "game_home_label": "Todos los Juegos",
+    },
+    "pt": {
+        "nav_aria_label": "Navegação do rodapé",
+        "group_titles": {
+            "modes": "Modos Diários",
+            "hubs_and_guides": "Hubs e Guias",
+            "legal": "Legal e Informações",
+        },
+        "hubs_and_guides": [
+            ("/pt/ligas/", "Todas as Ligas"),
+            ("/pt/clubes/", "Clubes"),
+            ("/pt/selecoes/", "Seleções"),
+            ("/pt/premios/", "Prêmios e Títulos"),
+            ("/pt/trivia/", "Banco de Trivia"),
+            ("/pt/respostas/", "Respostas de Ontem"),
+            ("/pt/guias/", "Guias PT-BR"),
+            ("/pt/jogar/passa-e-joga/", "Passa e Joga"),
+            ("/pt/jogar/desafio-online/", "Desafio Online"),
+            ("/pt/jogar/criar/", "Criar Desafio"),
+            ("/pt/guias/jogos-wordle-futebol/", "Jogos Wordle de Futebol"),
+            ("/pt/guias/como-jogar/", "Como Jogar"),
+            ("/pt/ligas/brasileirao/", "Brasileirão Série A"),
+            ("/pt/ligas/copa-libertadores/", "Copa Libertadores"),
+        ],
+        "legal": [
+            ("about.html", "Sobre", None),
+            ("contact.html", "Contato", None),
+            ("report-bug.html", "Reportar Erro", None),
+            ("marketing.html", "Kit de Imprensa", None),
+            ("privacy.html", "Política de Privacidade", None),
+            ("terms.html", "Termos de Uso", None),
+            ("javascript:void(0)", "Preferências de Cookies", "open-cookie-settings"),
+            ("/pt/", "Arcade Diário", "home"),
+        ],
+        "game_home_label": "Todos os Jogos",
+    },
+}
+
 FOOTER_HUB_LINKS = {
-    "en": [
-        ("/leagues/", "All Leagues"),
-        ("/clubs/", "All 40 Clubs"),
-        ("/nations/", "All 16 Nations"),
-        ("/leagues/europa-league/", "Europa League Trivia"),
-        ("/awards/", "Awards & Honours"),
-        ("/awards/ballon-dor/", "Ballon d'Or Winners"),
-        ("/awards/champions-league-winners/", "Champions League Winners"),
-        ("/awards/world-cup-winners/", "World Cup Winners"),
-        ("/play/pass-and-play/", "Pass & Play (2P)"),
-        ("/play/online-challenge/", "Online Challenge"),
-        ("/play/practice/", "Practice Packs"),
-        ("/leagues/premier-league/", "Premier League Trivia"),
-        ("/leagues/la-liga/", "La Liga Trivia"),
-        ("/leagues/champions-league/", "Champions League Trivia"),
-        ("/leagues/serie-a/", "Serie A Trivia"),
-        ("/leagues/bundesliga/", "Bundesliga Trivia"),
-        ("/leagues/ligue-1/", "Ligue 1 Trivia"),
-        ("/leagues/world-cup/", "World Cup Trivia"),
-        ("/clubs/real-madrid/", "Real Madrid Hub"),
-        ("/clubs/barcelona/", "Barcelona Hub"),
-        ("/clubs/arsenal/", "Arsenal Hub"),
-        ("/clubs/manchester-united/", "Man United Hub"),
-        ("/clubs/liverpool/", "Liverpool Hub"),
-        ("/clubs/bayern-munich/", "Bayern Munich Hub"),
-        ("/clubs/ac-milan/", "AC Milan Hub"),
-        ("/clubs/juventus/", "Juventus Hub"),
-        ("/clubs/chelsea/", "Chelsea Hub"),
-        ("/clubs/manchester-city/", "Man City Hub"),
-        ("/clubs/paris-saint-germain/", "PSG Hub"),
-        ("/clubs/inter-milan/", "Inter Milan Hub"),
-        ("/clubs/atletico-madrid/", "Atletico Madrid Hub"),
-        ("/clubs/borussia-dortmund/", "Dortmund Hub"),
-        ("/clubs/tottenham-hotspur/", "Tottenham Hub"),
-        ("/clubs/ajax/", "Ajax Hub"),
-        ("/nations/brazil/", "Brazil Hub"),
-        ("/nations/france/", "France Hub"),
-        ("/nations/england/", "England Hub"),
-        ("/nations/germany/", "Germany Hub"),
-        ("/nations/argentina/", "Argentina Hub"),
-        ("/nations/uruguay/", "Uruguay Hub"),
-        ("/nations/spain/", "Spain Hub"),
-        ("/nations/italy/", "Italy Hub"),
-        ("/nations/mexico/", "Mexico Hub"),
-        ("/nations/colombia/", "Colombia Hub"),
-        ("/nations/usa/", "USA Hub"),
-        ("/nations/portugal/", "Portugal Hub"),
-        ("/nations/netherlands/", "Netherlands Hub"),
-        ("/nations/croatia/", "Croatia Hub"),
-        ("/nations/belgium/", "Belgium Hub"),
-        ("/nations/morocco/", "Morocco Hub"),
-        ("/trivia/", "Football Trivia Bank"),
-        ("/answers/", "Yesterday's Answers"),
-        *get_footer_guide_links("en"),
-    ],
-    "es": [
-        ("/es/ligas/", "Todas las Ligas"),
-        ("/es/clubes/", "Los 40 Clubes"),
-        ("/es/selecciones/", "Las 16 Selecciones"),
-        ("/es/ligas/europa-league/", "Europa League"),
-        ("/es/premios/", "Premios y Honores"),
-        ("/es/premios/balon-de-oro/", "Balón de Oro"),
-        ("/es/premios/ganadores-champions-league/", "Ganadores Champions"),
-        ("/es/premios/ganadores-mundial/", "Campeones del Mundial"),
-        ("/es/jugar/pasa-y-juega/", "Pasa y Juega (2P)"),
-        ("/es/jugar/reto-online/", "Reto Online"),
-        ("/es/jugar/practica/", "Práctica (95 Packs)"),
-        ("/es/ligas/premier-league/", "Premier League"),
-        ("/es/ligas/la-liga/", "LaLiga / La Liga"),
-        ("/es/ligas/champions-league/", "Champions League"),
-        ("/es/ligas/serie-a/", "Serie A"),
-        ("/es/ligas/bundesliga/", "Bundesliga"),
-        ("/es/ligas/ligue-1/", "Ligue 1"),
-        ("/es/ligas/mundial/", "Mundial"),
-        ("/es/clubes/real-madrid/", "Real Madrid"),
-        ("/es/clubes/barcelona/", "Barcelona"),
-        ("/es/clubes/arsenal/", "Arsenal"),
-        ("/es/clubes/manchester-united/", "Man United"),
-        ("/es/clubes/liverpool/", "Liverpool"),
-        ("/es/clubes/bayern-munich/", "Bayern Munich"),
-        ("/es/clubes/ac-milan/", "AC Milan"),
-        ("/es/clubes/juventus/", "Juventus"),
-        ("/es/clubes/chelsea/", "Chelsea"),
-        ("/es/clubes/manchester-city/", "Man City"),
-        ("/es/clubes/paris-saint-germain/", "PSG"),
-        ("/es/clubes/inter-milan/", "Inter de Milán"),
-        ("/es/clubes/atletico-madrid/", "Atlético de Madrid"),
-        ("/es/clubes/borussia-dortmund/", "Dortmund"),
-        ("/es/clubes/tottenham-hotspur/", "Tottenham"),
-        ("/es/clubes/ajax/", "Ajax"),
-        ("/es/selecciones/brasil/", "Brasil"),
-        ("/es/selecciones/francia/", "Francia"),
-        ("/es/selecciones/inglaterra/", "Inglaterra"),
-        ("/es/selecciones/alemania/", "Alemania"),
-        ("/es/selecciones/argentina/", "Argentina"),
-        ("/es/selecciones/uruguay/", "Uruguay"),
-        ("/es/selecciones/espana/", "España"),
-        ("/es/selecciones/italia/", "Italia"),
-        ("/es/selecciones/mexico/", "México"),
-        ("/es/selecciones/colombia/", "Colombia"),
-        ("/es/selecciones/estados-unidos/", "Estados Unidos"),
-        ("/es/selecciones/portugal/", "Portugal"),
-        ("/es/selecciones/paises-bajos/", "Países Bajos"),
-        ("/es/selecciones/croacia/", "Croacia"),
-        ("/es/selecciones/belgica/", "Bélgica"),
-        ("/es/selecciones/marruecos/", "Marruecos"),
-        ("/es/trivia/", "Preguntas de Trivia"),
-        ("/es/respuestas/", "Respuestas de Ayer"),
-        *get_footer_guide_links("es"),
-    ],
+    lang_key: list(spec["hubs_and_guides"]) for lang_key, spec in UNIFIED_FOOTER_SPEC.items()
 }
 
 PROMOTED_MODE_LEAGUE_LINKS = {
@@ -4029,81 +4028,90 @@ TRUST_FOOTER_PAGES = (
 )
 
 
-def _render_hub_and_guide_footer_lines(lang="en"):
-    if lang == "pt":
-        pt_rows = [
-            [
-                ("/pt/", "Arcade PT-BR"),
-                ("/pt/ligas/", "Todas as Ligas"),
-                ("/pt/clubes/", "Clubes"),
-                ("/pt/selecoes/", "Seleções"),
-                ("/pt/premios/", "Prêmios e Títulos"),
-                ("/pt/trivia/", "Banco de Trivia"),
-                ("/pt/respostas/", "Respostas de Ontem"),
-                ("/pt/jogar/passa-e-joga/", "Passa e Joga"),
-                ("/pt/jogar/desafio-online/", "Desafio Online"),
-                ("/pt/jogar/criar/", "Criar Desafio"),
-            ],
-            [
-                ("/pt/guias/", "Guias PT-BR"),
-                ("/pt/guias/como-jogar/", "Como Jogar"),
-                ("/pt/ligas/brasileirao/", "Brasileirão Série A"),
-                ("/pt/ligas/copa-libertadores/", "Copa Libertadores"),
-                ("/pt/selecoes/brasil/", "Seleção Brasileira"),
-                ("/pt/clubes/flamengo/", "Flamengo"),
-                ("/pt/clubes/real-madrid/", "Real Madrid"),
-                ("/pt/premios/bola-de-ouro/", "Bola de Ouro"),
-                ("/pt/about.html", "Metodologia e Dados"),
-            ],
-        ]
-        lines = []
-        for row in pt_rows:
-            lines.append('<div class="fa-footer-links mt-2">')
-            for idx, (href, label) in enumerate(row):
-                if idx > 0:
-                    lines.append('    <span aria-hidden="true">·</span>')
-                lines.append(
-                    f'    <a href="{href}" class="hover:underline hover:text-accent transition-colors">{_escape_text(label)}</a>'
-                )
-            lines.append("</div>")
-        return lines
-    lang_key = "es" if lang == "es" else "en"
-    hub_links = FOOTER_HUB_LINKS[lang_key]
-    guide_prefix = "/es/guias/" if lang_key == "es" else "/guides/"
-    hub_row = [item for item in hub_links if not item[0].startswith(guide_prefix)]
-    guide_row = [item for item in hub_links if item[0].startswith(guide_prefix)]
-    lines = []
-    for row in (hub_row, guide_row):
-        if not row:
-            continue
-        lines.append('<div class="fa-footer-links mt-2">')
-        for idx, (href, label) in enumerate(row):
-            if idx > 0:
-                lines.append('    <span aria-hidden="true">·</span>')
-            lines.append(
-                f'    <a href="{href}" class="hover:underline hover:text-accent transition-colors">{_escape_text(label)}</a>'
+def render_unified_footer_nav(
+    games=None,
+    lang="en",
+    page_context="hub",
+    current_game_id=None,
+    indent="        ",
+):
+    """Renders the single-source-of-truth compact 3-group semantic <nav> footer for EN, ES, and PT."""
+    lang_key = lang if lang in UNIFIED_FOOTER_SPEC else "en"
+    spec = UNIFIED_FOOTER_SPEC[lang_key]
+    resolved_games = games if games is not None else _load_default_games()
+    active_ids = set(get_active_games(lang_key))
+    live_games = [
+        g
+        for g in get_live_games(resolved_games)
+        if g["id"] in active_ids and (page_context != "game" or g["id"] != current_game_id)
+    ]
+
+    mode_items = []
+    for g in live_games:
+        gid = g["id"]
+        name = get_game_locale_field(g, "name", lang_key)
+        if page_context == "game":
+            href = f"{gid}.html"
+        elif page_context == "home":
+            href = f"/pt/games/{gid}.html" if lang_key == "pt" else f"games/{gid}.html"
+        else:
+            prefix = (
+                "/pt/games/"
+                if lang_key == "pt"
+                else ("/es/games/" if lang_key == "es" else "/games/")
             )
-        lines.append("</div>")
-    return lines
+            href = f"{prefix}{gid}.html"
+        mode_items.append((href, name, None))
+
+    hub_items = [(href, label, None) for href, label in spec["hubs_and_guides"]]
+
+    legal_items = []
+    for slug, label, action in spec["legal"]:
+        if action == "open-cookie-settings":
+            legal_items.append((slug, label, action))
+        elif action == "home":
+            if page_context == "game":
+                legal_items.append(("../", spec["game_home_label"], None))
+            else:
+                legal_items.append((slug, label, None))
+        else:
+            if page_context == "game":
+                href = f"/pt/{slug}" if lang_key == "pt" else f"../{slug}"
+            elif page_context == "home":
+                href = f"/pt/{slug}" if lang_key == "pt" else slug
+            else:
+                href = f"/{lang_key}/{slug}" if lang_key in ("es", "pt") else f"/{slug}"
+            legal_items.append((href, label, None))
+
+    groups = (
+        ("modes", spec["group_titles"]["modes"], mode_items),
+        ("hubs_and_guides", spec["group_titles"]["hubs_and_guides"], hub_items),
+        ("legal", spec["group_titles"]["legal"], legal_items),
+    )
+
+    lines = [
+        f'<nav class="fa-footer-links fa-footer-nav mt-4" aria-label="{_escape_text(spec["nav_aria_label"])}">'
+    ]
+    for group_key, group_title, items in groups:
+        items_html = "".join(
+            f'<li><a href="{href}"{' data-action="' + action + '"' if action else ""} class="hover:underline hover:text-accent">{_escape_text(label)}</a></li>'
+            for href, label, action in items
+        )
+        lines.append(f'  <div class="fa-footer-group" data-footer-group="{group_key}">')
+        lines.append(f'    <p class="fa-footer-group-title">{_escape_text(group_title)}</p>')
+        lines.append(f'    <ul class="fa-footer-list">{items_html}</ul>')
+        lines.append("  </div>")
+    lines.append("</nav>")
+    return _indent_block("\n".join(lines), indent)
 
 
 def render_homepage_footer_links(games, lang="en", indent="        "):
-    active_ids = set(get_active_games(lang))
-    live_games = [g for g in get_live_games(games) if g["id"] in active_ids]
-    is_pt = lang == "pt"
-    lines = ['<div class="fa-footer-links mt-2">']
-    for idx, g in enumerate(live_games):
-        gid = g["id"]
-        name = get_game_locale_field(g, "name", lang)
-        href = f"/pt/games/{gid}.html" if is_pt else f"games/{gid}.html"
-        if idx > 0:
-            lines.append('    <span aria-hidden="true">·</span>')
-        lines.append(
-            f'    <a href="{href}" class="hover:underline hover:text-accent transition-colors">{_escape_text(name)}</a>'
-        )
-    lines.append("</div>")
-    lines.extend(_render_hub_and_guide_footer_lines(lang=lang))
-    return _indent_block("\n".join(lines), indent)
+    return render_unified_footer_nav(
+        games=games,
+        lang=lang,
+        page_context="home",
+        indent=indent,
+    )
 
 
 def _sync_mode_count_copy(content, mode_count, lang="en"):
@@ -4205,6 +4213,12 @@ def sync_homepage(games, file_path, lang="en", build_date=None):
         ),
     ]
 
+    content = re.sub(
+        r'\s*<div\s+class="fa-footer-links"[^>]*>[\s\S]*?</div>\s*(?=<!-- GEO:HOME_FOOTER_LINKS_START -->)',
+        "\n        ",
+        content,
+        count=1,
+    )
     for start_m, end_m, block in replacements:
         content, matched = _replace_between_markers(content, start_m, end_m, block)
         if not matched:
@@ -4364,25 +4378,14 @@ def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="
 
 
 def render_game_footer_links(games, current_game_id, lang="en", indent="        "):
-    """Renders static sibling-mode and localized hub/guide .fa-footer-links rows for a game page footer."""
-    active_ids = set(get_active_games(lang))
-    live_games = [
-        g
-        for g in get_live_games(games)
-        if g.get("id") != current_game_id and g.get("id") in active_ids
-    ]
-    lines = ['<div class="fa-footer-links mt-2">']
-    for idx, g in enumerate(live_games):
-        gid = g["id"]
-        name = get_game_locale_field(g, "name", lang)
-        if idx > 0:
-            lines.append('    <span aria-hidden="true">·</span>')
-        lines.append(
-            f'    <a href="{gid}.html" class="hover:underline hover:text-accent transition-colors">{_escape_text(name)}</a>'
-        )
-    lines.append("</div>")
-    lines.extend(_render_hub_and_guide_footer_lines(lang=lang))
-    return _indent_block("\n".join(lines), indent)
+    """Renders the unified 3-group semantic <nav> footer for a game page."""
+    return render_unified_footer_nav(
+        games=games,
+        lang=lang,
+        page_context="game",
+        current_game_id=current_game_id,
+        indent=indent,
+    )
 
 
 def inject_game_static_links(html_content, games, current_game_id, lang="en"):
@@ -4418,6 +4421,12 @@ def inject_game_static_links(html_content, games, current_game_id, lang="en"):
             count=1,
         )
 
+    updated = re.sub(
+        r'\s*<div\s+class="fa-footer-links"[^>]*>[\s\S]*?</div>\s*(?=<!-- GEO:GAME_FOOTER_LINKS_START -->)',
+        "\n        ",
+        updated,
+        count=1,
+    )
     updated, matched_footer = _replace_between_markers(
         updated,
         "<!-- GEO:GAME_FOOTER_LINKS_START -->",
@@ -4558,6 +4567,12 @@ def sync_legal_footer(games, file_path, lang="en", root_dir=None, build_date=Non
     if os.path.basename(file_path) == "about.html":
         content = _sync_mode_count_copy(content, mode_count, lang=lang)
 
+    content = re.sub(
+        r'\s*<div\s+class="fa-footer-links"[^>]*>[\s\S]*?</div>\s*(?=<!-- GEO:LEGAL_FOOTER_LINKS_START -->)',
+        "\n        ",
+        content,
+        count=1,
+    )
     footer_html = render_homepage_footer_links(games, lang=lang, indent="        ")
     content, matched = _replace_between_markers(
         content,

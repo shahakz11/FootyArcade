@@ -1310,12 +1310,27 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
         self.assertIsNotNone(footer_match, "pt/index.html missing <footer>")
         self.assertIn('href="/pt/ligas/"', footer_match.group(1))
 
-        # 2. render_footer("pt", ...) includes /pt/ligas/ before individual competition links
+        # 2. render_footer("pt", ...) emits the unified semantic <nav> including /pt/ligas/ and all top-level PT hubs
         pt_footer = build_content_hubs.render_footer("pt", "../")
-        ligas_idx = pt_footer.find('<a href="/pt/ligas/">Todas as Ligas</a>')
-        brasileirao_idx = pt_footer.find('<a href="/pt/ligas/brasileirao/">Brasileirão Série A</a>')
-        self.assertGreater(ligas_idx, -1, "PT-BR render_footer missing Todas as Ligas (/pt/ligas/)")
-        self.assertGreater(brasileirao_idx, ligas_idx, "/pt/ligas/ must appear before Brasileirão")
+        self.assertIn('<nav class="fa-footer-links fa-footer-nav mt-4"', pt_footer)
+        self.assertIn('href="/pt/ligas/"', pt_footer, "PT-BR render_footer missing /pt/ligas/")
+        self.assertIn(
+            ">Todas as Ligas</a>", pt_footer, "PT-BR render_footer missing Todas as Ligas label"
+        )
+        for pt_dir_hub in (
+            "/pt/ligas/",
+            "/pt/clubes/",
+            "/pt/selecoes/",
+            "/pt/premios/",
+            "/pt/trivia/",
+            "/pt/respostas/",
+            "/pt/guias/",
+        ):
+            self.assertIn(
+                f'href="{pt_dir_hub}"',
+                pt_footer,
+                f"PT-BR render_footer missing top-level hub {pt_dir_hub}",
+            )
 
         # 3. pt/ligas/index.html links every flagship competition heading with min-h-[44px] and lists hub URLs in ItemList
         pt_ligas = (REPO_ROOT / "pt" / "ligas" / "index.html").read_text(encoding="utf-8")
