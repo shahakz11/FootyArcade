@@ -670,7 +670,10 @@ export function withBatchHold(fn, { flushOnExit = true } = {}) {
 export function bindAnalyticsFlushListeners() {
   if (hasBoundAnalyticsFlushListeners) return;
   hasBoundAnalyticsFlushListeners = true;
-  const flush = () => flushWithBeacon(true),
+  const flush = () => {
+      flushWithBeacon(true);
+      _flushMpOnHide();
+    },
     doc = D();
   doc?.addEventListener?.('visibilitychange', () => doc.visibilityState === 'hidden' && flush());
   W()?.addEventListener?.('pagehide', flush);
@@ -1011,16 +1014,103 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   if (canDispatchAnalytics()) enqueueAnalyticsEvent(payload, useBeacon, isEnd || useBeacon);
 }
 
-const _mp = (a, b) =>
-  runtimeState._mp
-    ? runtimeState._mp(a, b)
-    : runtimeState._lmp?.().then(
-        (m) => (runtimeState._mp = m.mp)(a, b),
-        () => {}
-      );
+const _mpPendingQueue = [];
+const _MP_DEFER_EVENTS = csv('pointerdown,keydown,touchstart,scroll');
+let _mpDeferredScheduled = false;
+let _mpDeferredLoading = false;
+let _mpRevokedBeforeLoad = false;
+let _mpDeferredIdleId = null;
+let _mpDeferredTimeoutId = null;
+let _mpDeferredTrigger = null;
 
-export const syncMixpanelConsent = (s) =>
-  (s === 'granted' ? canDispatchAnalytics(1) : runtimeState._mp) && _mp(s);
+function _cancelDeferredMpImport() {
+  const win = W();
+  if (_mpDeferredIdleId !== null) {
+    if (isAnalyticsFn(win?.cancelIdleCallback)) win.cancelIdleCallback(_mpDeferredIdleId);
+    _mpDeferredIdleId = null;
+  }
+  if (_mpDeferredTimeoutId !== null) {
+    if (isAnalyticsFn(win?.clearTimeout)) win.clearTimeout(_mpDeferredTimeoutId);
+    else if (typeof clearTimeout === 'function') clearTimeout(_mpDeferredTimeoutId);
+    _mpDeferredTimeoutId = null;
+  }
+  if (_mpDeferredTrigger && win?.removeEventListener) {
+    for (const ev of _MP_DEFER_EVENTS) {
+      win.removeEventListener(ev, _mpDeferredTrigger, { passive: true });
+    }
+  }
+  _mpDeferredTrigger = null;
+  _mpDeferredScheduled = false;
+}
+
+function _flushDeferredMpImport() {
+  _cancelDeferredMpImport();
+  if (_mpDeferredLoading || runtimeState._mp || !runtimeState._lmp) return;
+  if (_mpRevokedBeforeLoad || !isGranted() || !canDispatchAnalytics(1) || !_mpPendingQueue.length) {
+    _mpPendingQueue.length = 0;
+    return;
+  }
+  if (typeof navigator < 'u' && navigator?.onLine === false) return;
+  _mpDeferredLoading = true;
+  runtimeState._lmp().then(
+    (m) => {
+      _mpDeferredLoading = false;
+      runtimeState._mp = m.mp;
+      const queued = _mpPendingQueue.splice(0);
+      if (_mpRevokedBeforeLoad || !isGranted()) return;
+      for (const [a, b] of queued) runtimeState._mp(a, b);
+      m.flushMixpanelScript?.();
+    },
+    () => {
+      _mpDeferredLoading = false;
+    }
+  );
+}
+
+function _flushMpOnHide() {
+  if (_mpDeferredScheduled) _flushDeferredMpImport();
+  else if (runtimeState._mp) runtimeState._mp('_flush');
+}
+
+function _scheduleDeferredMpImport() {
+  if (_mpDeferredScheduled || _mpDeferredLoading || runtimeState._mp || !runtimeState._lmp) return;
+  const win = W();
+  if (!win) return;
+  _mpDeferredScheduled = true;
+  const trigger = () => _flushDeferredMpImport();
+  _mpDeferredTrigger = trigger;
+  if (win.addEventListener) {
+    for (const ev of _MP_DEFER_EVENTS) {
+      win.addEventListener(ev, trigger, { passive: true, once: true });
+    }
+  }
+  if (isAnalyticsFn(win.requestIdleCallback)) {
+    _mpDeferredIdleId = win.requestIdleCallback(trigger, { timeout: 3000 });
+  } else if (isAnalyticsFn(win.setTimeout)) {
+    _mpDeferredTimeoutId = win.setTimeout(trigger, 3000);
+  } else if (typeof setTimeout === 'function') {
+    _mpDeferredTimeoutId = setTimeout(trigger, 3000);
+  }
+}
+
+const _mp = (a, b) => {
+  if (runtimeState._mp) return runtimeState._mp(a, b);
+  if (!runtimeState._lmp) return;
+  if (b === undefined || _mpPendingQueue.length < 101) _mpPendingQueue.push([a, b]);
+  _scheduleDeferredMpImport();
+};
+
+export const syncMixpanelConsent = (s) => {
+  if (s === 'granted') {
+    _mpRevokedBeforeLoad = false;
+    if (canDispatchAnalytics(1)) _mp(s);
+    return;
+  }
+  _mpPendingQueue.length = 0;
+  _cancelDeferredMpImport();
+  _mpRevokedBeforeLoad = true;
+  if (runtimeState._mp) runtimeState._mp(s);
+};
 
 // ── Language Switcher ────────────────────────────────────
 export function initLanguageSwitcher(containerId = 'lang-switcher') {
