@@ -303,12 +303,20 @@ FootyUI.bootGamePermalink(
       // Badge text
       const badge = document.getElementById('puzzle-badge');
       if (badge) {
-        badge.textContent =
+        const fullBadgeText =
           typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
             ? FootyI18n.t(isBackInTime ? 'puzzle_badge_past' : 'puzzle_badge_current', {
                 num: puzzleNum,
               })
             : `PUZZLE #${puzzleNum}${isBackInTime ? ' — PAST' : ''}`;
+        const isNarrowBadge =
+          typeof window !== 'undefined' &&
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(max-width: 429px)').matches;
+        badge.setAttribute?.('aria-label', fullBadgeText);
+        badge.textContent = isNarrowBadge
+          ? `#${puzzleNum}${isBackInTime ? ' ↺' : ''}`
+          : fullBadgeText;
       }
 
       // Game note

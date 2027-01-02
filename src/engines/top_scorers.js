@@ -38,6 +38,188 @@ FootyUI.bootGamePermalink(
 
       getGameData: () => activeScorersGame,
 
+      applyHeaderLabels(activeGameData) {
+        const scopeEl = document.getElementById('target-scope');
+        if (!scopeEl) return;
+        const compName = (activeGameData && activeGameData.name) || '';
+        const isClubEra =
+          (activeGameData && activeGameData.scope_type === 'club_era') ||
+          /\(\s*\d{4}\s*[-–—]\s*\d{4}\s*\)$/.test(compName.trim());
+        if (isClubEra) {
+          scopeEl.textContent = FootyI18n.tr(
+            'top_scorers_club_era_scope',
+            'Top-flight leagues & UEFA main tournaments only (2012/13–2025/26) · Excludes 2nd tier & domestic cups'
+          );
+          scopeEl.classList.remove('hidden');
+        } else {
+          scopeEl.textContent = '';
+          scopeEl.classList.add('hidden');
+        }
+      },
+
+      getExtraTargets({ activeGameData, guessedPlayers, bonusTiedPlayers, getPlayerId }) {
+        const list = Array.isArray(activeGameData?.tied_valid_scorers)
+          ? activeGameData.tied_valid_scorers
+          : [];
+        return list.filter((t) => {
+          if (!t) return false;
+          const k =
+            getPlayerId(t) || (t.player_name ? `tied:${FootyUI.normalizeStr(t.player_name)}` : '');
+          return !bonusTiedPlayers.has(k) && !guessedPlayers.has(k);
+        });
+      },
+
+      matchTied({ matched, matchedId, activeGameData, guessed, bonusTiedPlayers, getPlayerId }) {
+        const list = Array.isArray(activeGameData?.tied_valid_scorers)
+          ? activeGameData.tied_valid_scorers
+          : [];
+        if (!list.length) return null;
+        let tIdx =
+          matchedId !== null ? list.findIndex((t) => t && getPlayerId(t) === matchedId) : -1;
+        if (tIdx === -1) tIdx = list.findIndex((t) => t && FootyUI.isPlayerMatch(matched, t));
+        if (tIdx === -1) return null;
+        const sc = list[tIdx];
+        const tKey =
+          getPlayerId(sc) || (sc.player_name ? `tied:${FootyUI.normalizeStr(sc.player_name)}` : '');
+        if (
+          (tKey && (guessed.has(tKey) || bonusTiedPlayers.has(tKey))) ||
+          (matchedId !== null && bonusTiedPlayers.has(matchedId))
+        ) {
+          return { alreadyCorrect: true };
+        }
+        return { tiedMatch: { tiedScorer: sc, tiedIdx: tIdx } };
+      },
+
+      applyTied({
+        tiedMatch,
+        matched,
+        items,
+        guessedPlayers,
+        bonusTiedPlayers,
+        activeGameData,
+        getItemKey,
+        getPlayerId,
+      }) {
+        const { tiedScorer, tiedIdx } = tiedMatch;
+        const cut = items.length ? parseInt(items[items.length - 1]?.goals, 10) : NaN;
+        let slotIdx = -1;
+        if (Number.isFinite(cut)) {
+          for (let i = items.length - 1; i >= 0; i--) {
+            if (
+              parseInt(items[i]?.goals, 10) === cut &&
+              !guessedPlayers.has(getItemKey(items[i], i))
+            ) {
+              slotIdx = i;
+              break;
+            }
+          }
+        }
+        const name = tiedScorer.player_name || matched.Name;
+        const goals = tiedScorer.goals ?? cut;
+        if (slotIdx !== -1) {
+          const prev = items[slotIdx];
+          const ins = { ...tiedScorer, is_tied_match: true };
+          items[slotIdx] = ins;
+          const list = activeGameData?.tied_valid_scorers;
+          if (Array.isArray(list)) {
+            if (prev) list.splice(tiedIdx, 1, { ...prev, is_tied_match: false });
+            else list.splice(tiedIdx, 1);
+          }
+          guessedPlayers.add(getItemKey(ins, slotIdx));
+          const rank = slotIdx + 1;
+          return {
+            kind: 'slot',
+            slotIdx,
+            name,
+            feedback: {
+              title: FootyI18n.tr('top10_tied_match_title', 'TIED #10 MATCH!'),
+              message: FootyI18n.tr(
+                'top10_tied_match_msg',
+                `${name} tied the #10 cutoff (${goals} goals) and fills the slot!`,
+                { name, goals }
+              ),
+              context: FootyI18n.tr('top10_tl_tied_match', `Tied #${rank} (${goals} goals)`, {
+                rank,
+                goals,
+              }),
+            },
+          };
+        }
+        const tKey =
+          getPlayerId(tiedScorer) ||
+          (tiedScorer.player_name ? `tied:${FootyUI.normalizeStr(tiedScorer.player_name)}` : '');
+        if (tKey) bonusTiedPlayers.add(tKey);
+        return {
+          kind: 'bonus',
+          name,
+          feedback: {
+            title: FootyI18n.tr('top10_tied_bonus_title', 'VALID TIE!'),
+            message: FootyI18n.tr(
+              'top10_tied_bonus_msg',
+              `${name} also tied the #10 cutoff (${goals} goals) — no life lost!`,
+              { name, goals }
+            ),
+            context: FootyI18n.tr('top10_tl_tied_bonus', `Valid tie at cutoff (${goals} goals)`, {
+              goals,
+            }),
+          },
+        };
+      },
+
+      restoreTied({
+        saved,
+        items,
+        guessedPlayers,
+        bonusTiedPlayers,
+        activeGameData,
+        getItemKey,
+        getPlayerId,
+      }) {
+        let swapped = false;
+        const list = Array.isArray(activeGameData?.tied_valid_scorers)
+          ? activeGameData.tied_valid_scorers
+          : [];
+        if (Array.isArray(saved.guessedPlayers) && list.length) {
+          const cut = items.length ? parseInt(items[items.length - 1]?.goals, 10) : NaN;
+          saved.guessedPlayers.forEach((entry) => {
+            const rawKey = String(entry ?? '').trim();
+            if (!rawKey || guessedPlayers.has(rawKey)) return;
+            const tIdx = list.findIndex((t) => {
+              if (!t) return false;
+              const k =
+                getPlayerId(t) ||
+                (t.player_name ? `tied:${FootyUI.normalizeStr(t.player_name)}` : '');
+              return k === rawKey || FootyUI.isPlayerMatch(rawKey, t.player_name);
+            });
+            if (tIdx === -1 || !Number.isFinite(cut)) return;
+            let sIdx = -1;
+            for (let i = items.length - 1; i >= 0; i--) {
+              if (
+                parseInt(items[i]?.goals, 10) === cut &&
+                !guessedPlayers.has(getItemKey(items[i], i))
+              ) {
+                sIdx = i;
+                break;
+              }
+            }
+            if (sIdx !== -1) {
+              const prev = items[sIdx];
+              const ins = { ...list[tIdx], is_tied_match: true };
+              items[sIdx] = ins;
+              if (prev) list.splice(tIdx, 1, { ...prev, is_tied_match: false });
+              else list.splice(tIdx, 1);
+              guessedPlayers.add(getItemKey(ins, sIdx));
+              swapped = true;
+            }
+          });
+        }
+        (saved.bonusTiedPlayers || []).forEach((k) => {
+          const s = String(k ?? '').trim();
+          if (s) bonusTiedPlayers.add(s);
+        });
+        return swapped;
+      },
+
       renderRowCells({ item: scorer, index: i, row, mobHints, hintStateClass }) {
         const mobClubSpan = document.createElement('span');
         mobClubSpan.className = `hint-cell ${hintStateClass}`;

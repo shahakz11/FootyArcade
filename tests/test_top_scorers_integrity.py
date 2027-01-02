@@ -24,9 +24,13 @@ if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
 from build_transfer_datasets import (
+    MIN_CLUB_ERA_CUTOFF_GOALS,
     backfill_scorer_player_ids,
     build_big5_club_era_candidates,
     build_extra_euro_club_era_candidates,
+    build_top_scorers_ties_artifact,
+    extract_tied_at_cutoff_scorers,
+    filter_club_era_candidates_by_cutoff,
 )
 import fetch_daily
 from scripts.verify_daily_puzzles import PuzzleVerifier
@@ -1108,6 +1112,52 @@ class TestTopScorersCsvAndVerifier(unittest.TestCase):
             errors,
             [],
             f"Expected 0 ERRORs across all 360 daily_scorers_games.csv boards, got: {errors[:5]}",
+        )
+
+    def test_extract_tied_at_cutoff_and_filter_club_era_candidates(self):
+        # 12 players: top 9 have 25..17 goals, #10/#11/#12 all tied at 12 goals
+        ranked = pd.DataFrame(
+            [
+                {
+                    "player_id": 100 + i,
+                    "player_name": f"Scorer {i}",
+                    "club_name": "Test FC",
+                    "goals": 25 - i if i < 9 else 12,
+                    "appearances": 30 + i,
+                    "nationality": "England",
+                }
+                for i in range(12)
+            ]
+        )
+        top10 = ranked.head(10).copy()
+        tied = extract_tied_at_cutoff_scorers(ranked, top10)
+        self.assertEqual([t["player_id"] for t in tied], [110, 111])
+        self.assertTrue(all(t["goals"] == 12 for t in tied))
+
+        # Club-era cutoff filtering excludes brief top-flight clubs with cutoff <= 10
+        high_df = pd.DataFrame([{"goals": 20 - i} for i in range(10)])  # cutoff 11
+        low_df = pd.DataFrame([{"goals": 15 - i} for i in range(10)])  # cutoff 6
+        kept = filter_club_era_candidates_by_cutoff(
+            [(1, "High FC", high_df), (2, "Brief FC", low_df)],
+            min_cutoff_goals=MIN_CLUB_ERA_CUTOFF_GOALS,
+        )
+        self.assertEqual([cn for _, cn, _ in kept], ["High FC"])
+
+        # Companion artifact preserves all day keys and tied lists (without touching repo file)
+        day_df = top10.copy()
+        day_df.insert(0, "game_day", 49)
+        day_df.insert(1, "selected_target", "Test League 2017/18")
+        artifact = build_top_scorers_ties_artifact(
+            day_df,
+            seasonal_full_groups={"Test League 2017/18": ranked},
+            output_path=None,
+        )
+        self.assertEqual(artifact["version"], 1)
+        self.assertEqual(len(artifact["days"]), 1)
+        self.assertEqual(artifact["days"]["49"]["cutoff_goals"], 12)
+        self.assertEqual(
+            [t["player_id"] for t in artifact["days"]["49"]["tied_valid_scorers"]],
+            [110, 111],
         )
 
 
