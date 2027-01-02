@@ -121,7 +121,7 @@ jobs:
   deploy:
     name: Migrate D1 & Deploy Push Reminders Worker
     needs: validate
-    if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' }}
+    if: ${{ !cancelled() && needs.validate.result == 'success' && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

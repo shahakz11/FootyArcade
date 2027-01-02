@@ -8052,6 +8052,126 @@ class TestB(unittest.TestCase):
                 f"AGENTS.md must document {expected!r} for ops cron worker validation",
             )
 
+    @classmethod
+    def _find_downstream_check_drift_guard_violations(
+        cls,
+        workflow_name: str,
+        workflow_text: str,
+    ) -> list[str]:
+        """Verify jobs downstream of a conditionally skipped check_drift job guard with !cancelled()."""
+        violations: list[str] = []
+        jobs = _parse_workflow_job_blocks(workflow_text)
+        if "check_drift" not in jobs:
+            return [f"{workflow_name} must define a check_drift job"]
+
+        check_drift_if = _extract_mapping_if_expr(jobs["check_drift"], 4)
+        if "github.event_name == 'schedule'" not in check_drift_if:
+            return [
+                f"{workflow_name} check_drift job must be conditionally gated on schedule "
+                f"(found if: {check_drift_if!r})"
+            ]
+
+        needs_by_job = {
+            job_id: TestCiParity._extract_job_needs_set(job_block)
+            for job_id, job_block in jobs.items()
+        }
+        downstream: set[str] = set()
+        frontier = {"check_drift"}
+        while frontier:
+            current = frontier.pop()
+            for job_id, deps in needs_by_job.items():
+                if current in deps and job_id not in downstream:
+                    downstream.add(job_id)
+                    frontier.add(job_id)
+
+        if not downstream:
+            return [f"{workflow_name} has no jobs downstream of check_drift"]
+
+        for job_id in sorted(downstream):
+            job_if = _extract_mapping_if_expr(jobs[job_id], 4)
+            if "!cancelled()" not in job_if:
+                violations.append(
+                    f"{workflow_name} job {job_id!r} is downstream of conditionally skipped "
+                    "check_drift and must include '!cancelled()' in its if: expression so "
+                    "push/workflow_dispatch runs are not skipped by implicit success()"
+                )
+            if "validate" in needs_by_job[job_id]:
+                if "needs.validate.result == 'success'" not in job_if:
+                    violations.append(
+                        f"{workflow_name} job {job_id!r} depends on validate downstream of "
+                        "check_drift and must explicitly require "
+                        "\"needs.validate.result == 'success'\""
+                    )
+
+        return violations
+
+    def test_worker_deploy_jobs_downstream_of_check_drift_guard_against_implicit_skip(self):
+        for workflow_path in (
+            DEPLOY_OPS_CRON_WORKER_WORKFLOW_PATH,
+            DEPLOY_PUSH_WORKER_WORKFLOW_PATH,
+        ):
+            workflow_text = workflow_path.read_text(encoding="utf-8")
+            violations = self._find_downstream_check_drift_guard_violations(
+                workflow_path.name, workflow_text
+            )
+            self.assertEqual(
+                violations,
+                [],
+                f"{workflow_path.name} downstream check_drift guard violations:\n"
+                + "\n".join(violations),
+            )
+            jobs = _parse_workflow_job_blocks(workflow_text)
+            deploy_if = _extract_mapping_if_expr(jobs["deploy"], 4)
+            self.assertIn(
+                "!cancelled()",
+                deploy_if,
+                f"{workflow_path.name} deploy job must include !cancelled()",
+            )
+            self.assertIn(
+                "needs.validate.result == 'success'",
+                deploy_if,
+                f"{workflow_path.name} deploy job must require needs.validate.result == 'success'",
+            )
+            self.assertIn(
+                "github.event_name == 'push' && github.ref == 'refs/heads/main'",
+                deploy_if,
+                f"{workflow_path.name} deploy job must run on push to main",
+            )
+            self.assertIn(
+                "github.event_name == 'workflow_dispatch'",
+                deploy_if,
+                f"{workflow_path.name} deploy job must run on workflow_dispatch",
+            )
+
+        # Verify regression guard catches deploy jobs missing !cancelled() or validate result check
+        broken_workflow = textwrap.dedent(
+            """\
+            jobs:
+              check_drift:
+                if: ${{ github.event_name == 'schedule' }}
+                runs-on: ubuntu-latest
+                steps: []
+              validate:
+                needs: check_drift
+                if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.check_drift.outputs.should_deploy == 'true') }}
+                runs-on: ubuntu-latest
+                steps: []
+              deploy:
+                needs: validate
+                if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' }}
+                runs-on: ubuntu-latest
+                steps: []
+            """
+        )
+        broken_violations = self._find_downstream_check_drift_guard_violations(
+            "synthetic_worker.yml", broken_workflow
+        )
+        self.assertEqual(len(broken_violations), 2)
+        self.assertTrue(any("!cancelled()" in msg for msg in broken_violations))
+        self.assertTrue(
+            any("needs.validate.result == 'success'" in msg for msg in broken_violations)
+        )
+
     @staticmethod
     def _find_python_heredoc_violations(
         yaml_text: str,
