@@ -2853,6 +2853,47 @@ vm.createContext(sandbox);
             es_league_html,
         )
 
+        # Every live game ID in games.json must rewrite to locale-absolute /games/, /es/games/, and /pt/games/
+        with open(os.path.join(ROOT_DIR, "games.json"), encoding="utf-8") as gf:
+            live_game_ids = [g["id"] for g in json.load(gf) if isinstance(g, dict) and g.get("id")]
+        self.assertGreaterEqual(len(live_game_ids), 14)
+        sibling_fixture = "".join(
+            f'<a href="{gid}.html">{gid}</a>'
+            f"<a href='{gid}.html'>{gid}</a>"
+            f'<a href="{gid}_d1.html">{gid} d1</a>'
+            for gid in live_game_ids
+        )
+        for is_es_flag, lang_code, expected_prefix in (
+            (False, "en", "/games/"),
+            (True, "es", "/es/games/"),
+            (False, "pt", "/pt/games/"),
+        ):
+            rewritten_games = _rewrite_relative_paths(
+                sibling_fixture, is_es=is_es_flag, lang=lang_code
+            )
+            for gid in live_game_ids:
+                self.assertIn(f'href="{expected_prefix}{gid}.html"', rewritten_games)
+                self.assertIn(f"href='{expected_prefix}{gid}.html'", rewritten_games)
+                self.assertIn(f'href="{expected_prefix}{gid}_d1.html"', rewritten_games)
+                self.assertNotIn(f'href="{gid}.html"', rewritten_games)
+                self.assertNotIn(f"href='{gid}.html'", rewritten_games)
+
+        # Simulated future game ID passed via game_ids must also rewrite across locales
+        future_fixture = '<a href="simulated_new_mode.html">New</a>'
+        for is_es_flag, lang_code, expected_prefix in (
+            (False, "en", "/games/"),
+            (True, "es", "/es/games/"),
+            (False, "pt", "/pt/games/"),
+        ):
+            rewritten_future = _rewrite_relative_paths(
+                future_fixture,
+                is_es=is_es_flag,
+                lang=lang_code,
+                game_ids=[*live_game_ids, "simulated_new_mode"],
+            )
+            self.assertIn(f'href="{expected_prefix}simulated_new_mode.html"', rewritten_future)
+            self.assertNotIn('href="simulated_new_mode.html"', rewritten_future)
+
         # sync_service_worker_and_homepages replaces stale chunk entries with static + offline-essential chunks
         # while keeping HTML modulepreload strictly limited to static entry chunks
         with tempfile.TemporaryDirectory() as tmpdir:

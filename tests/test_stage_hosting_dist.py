@@ -2850,6 +2850,96 @@ class TestStageHostingDist(unittest.TestCase):
                 f"Expected missing ES _d*.html rewrite error, got: {rw_errors}",
             )
 
+    def test_verify_curated_league_mode_pages_rejects_broken_game_hrefs(self):
+        """_verify_curated_league_mode_pages must reject bare relative *.html hrefs and missing /games/ targets across EN, ES, and PT-BR."""
+        from scripts.jsonld_graph import (
+            CURATED_LEAGUE_MODE_PT_BY_EN,
+            CURATED_LEAGUE_MODE_ROUTES,
+            SITE_URL,
+        )
+        from scripts.stage_hosting_dist import _verify_curated_league_mode_pages
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dist_dir = Path(tmp) / "dist"
+            for rel_game in (
+                "games/footy_grid.html",
+                "games/career_flight.html",
+                "es/games/footy_grid.html",
+                "es/games/career_flight.html",
+                "pt/games/footy_grid.html",
+                "pt/games/career_flight.html",
+            ):
+                p = dist_dir / rel_game
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text("<!DOCTYPE html><html></html>", encoding="utf-8")
+
+            for _, en_path, es_path in CURATED_LEAGUE_MODE_ROUTES:
+                en_url = f"{SITE_URL}{en_path}"
+                es_url = f"{SITE_URL}{es_path}"
+                head_tags = (
+                    f'<link rel="alternate" hreflang="en" href="{en_url}">'
+                    f'<link rel="alternate" hreflang="es" href="{es_url}">'
+                    f'<link rel="alternate" hreflang="x-default" href="{en_url}">'
+                )
+                for rel_path, canon_url, prefix in (
+                    (en_path, en_url, "/games/"),
+                    (es_path, es_url, "/es/games/"),
+                ):
+                    page_file = dist_dir / rel_path.lstrip("/") / "index.html"
+                    page_file.parent.mkdir(parents=True, exist_ok=True)
+                    page_file.write_text(
+                        f'<!DOCTYPE html><html><head><link rel="canonical" href="{canon_url}">'
+                        f'{head_tags}</head><body><a href="{prefix}footy_grid.html">FG</a>'
+                        f'<a href="{prefix}career_flight.html">CF</a></body></html>',
+                        encoding="utf-8",
+                    )
+                pt_path = CURATED_LEAGUE_MODE_PT_BY_EN.get(en_path)
+                if pt_path:
+                    pt_file = dist_dir / pt_path.lstrip("/") / "index.html"
+                    pt_file.parent.mkdir(parents=True, exist_ok=True)
+                    pt_file.write_text(
+                        '<!DOCTYPE html><html><body><a href="/pt/games/footy_grid.html">FG</a>'
+                        '<a href="/pt/games/career_flight.html">CF</a></body></html>',
+                        encoding="utf-8",
+                    )
+
+            self.assertEqual(_verify_curated_league_mode_pages(dist_dir), [])
+
+            # Inject a bare relative game href on an EN page -> must fail
+            en_sample = dist_dir / "leagues" / "premier-league" / "top-transfers" / "index.html"
+            orig_en = en_sample.read_text(encoding="utf-8")
+            en_sample.write_text(
+                orig_en.replace("/games/footy_grid.html", "footy_grid.html"),
+                encoding="utf-8",
+            )
+            bare_errors = _verify_curated_league_mode_pages(dist_dir)
+            self.assertTrue(
+                any(
+                    "Broken bare relative HTML href" in err and "footy_grid.html" in err
+                    for err in bare_errors
+                ),
+                f"Expected bare relative href error, got: {bare_errors}",
+            )
+            en_sample.write_text(orig_en, encoding="utf-8")
+
+            # Inject a missing internal /pt/games/ href on a PT-BR page -> must fail
+            pt_sample = (
+                dist_dir / "pt" / "ligas" / "premier-league" / "top-transferencias" / "index.html"
+            )
+            orig_pt = pt_sample.read_text(encoding="utf-8")
+            pt_sample.write_text(
+                orig_pt.replace("/pt/games/career_flight.html", "/pt/games/nonexistent_mode.html"),
+                encoding="utf-8",
+            )
+            missing_errors = _verify_curated_league_mode_pages(dist_dir)
+            self.assertTrue(
+                any(
+                    "Broken internal game link" in err and "/pt/games/nonexistent_mode.html" in err
+                    for err in missing_errors
+                ),
+                f"Expected missing internal game link error, got: {missing_errors}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

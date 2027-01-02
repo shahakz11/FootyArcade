@@ -3262,23 +3262,86 @@ class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
                     [],
                     f"{rel_path} contains broken relative archive hrefs: {relative_archive_hrefs}",
                 )
+                bare_relative_html_hrefs = re.findall(
+                    r'href=["\'](?!https?://|/|#|mailto:|tel:|javascript:|\.\./)([^"\']*\.html)(?:[?#][^"\']*)?["\']',
+                    html,
+                    flags=re.IGNORECASE,
+                )
+                self.assertEqual(
+                    bare_relative_html_hrefs,
+                    [],
+                    f"{rel_path} contains broken bare relative HTML hrefs: {bare_relative_html_hrefs}",
+                )
 
-        # Fallback safeguard: any non-nav relative *_d[1-7].html href is rewritten to root-relative
+        # Scan all 327 EN, ES, and PT-BR league-mode subpages for zero bare relative *.html game/archive hrefs
+        bare_relative_html_re = re.compile(
+            r'href=["\'](?!https?://|/|#|mailto:|tel:|javascript:|\.\./)([^"\']*\.html)(?:[?#][^"\']*)?["\']',
+            flags=re.IGNORECASE,
+        )
+        scanned_league_mode_pages = 0
+        for entry in build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS:
+            for path_key in ("en_path", "es_path", "pt_path"):
+                rel_path = entry[path_key]
+                page_file = REPO_ROOT / rel_path.lstrip("/") / "index.html"
+                self.assertTrue(page_file.is_file(), f"Missing League x Mode page: {page_file}")
+                html = page_file.read_text(encoding="utf-8")
+                scanned_league_mode_pages += 1
+                bare_hrefs = bare_relative_html_re.findall(html)
+                self.assertEqual(
+                    bare_hrefs,
+                    [],
+                    f"{rel_path} contains broken bare relative HTML hrefs: {bare_hrefs}",
+                )
+        self.assertEqual(scanned_league_mode_pages, 327)
+
+        # Verify ALL_GAME_IDS is dynamically derived from games.json and _rewrite_relative_paths
+        # rewrites both archive and sibling game hrefs (including simulated future game IDs).
+        games_data = json.loads((REPO_ROOT / "games.json").read_text(encoding="utf-8"))
+        expected_game_ids = tuple(g["id"] for g in games_data)
+        self.assertEqual(build_league_mode_pages.ALL_GAME_IDS, expected_game_ids)
+
         sample_en = (
             '<a id="nav-back-btn" href="club_connect_d1.html">Prev</a>'
             '<a href="club_connect_d3.html">Archive</a>'
+            '<a href="footy_grid.html">Footy Grid</a>'
+            "<a href='career_flight.html'>Career Flight</a>"
         )
         rewritten_en = build_league_mode_pages._rewrite_relative_paths(sample_en, is_es=False)
         self.assertIn(
             '<a id="nav-back-btn" aria-disabled="true" tabindex="-1">Prev</a>', rewritten_en
         )
         self.assertIn('href="/games/club_connect_d3.html"', rewritten_en)
+        self.assertIn('href="/games/footy_grid.html"', rewritten_en)
+        self.assertIn("href='/games/career_flight.html'", rewritten_en)
 
         rewritten_es = build_league_mode_pages._rewrite_relative_paths(sample_en, is_es=True)
         self.assertIn(
             '<a id="nav-back-btn" aria-disabled="true" tabindex="-1">Prev</a>', rewritten_es
         )
         self.assertIn('href="/es/games/club_connect_d3.html"', rewritten_es)
+        self.assertIn('href="/es/games/footy_grid.html"', rewritten_es)
+        self.assertIn("href='/es/games/career_flight.html'", rewritten_es)
+
+        rewritten_pt = build_league_mode_pages._rewrite_relative_paths(
+            sample_en, is_es=False, lang="pt"
+        )
+        self.assertIn('href="/pt/games/club_connect_d3.html"', rewritten_pt)
+        self.assertIn('href="/pt/games/footy_grid.html"', rewritten_pt)
+        self.assertIn("href='/pt/games/career_flight.html'", rewritten_pt)
+
+        # Simulated future game ID added to games.json must also rewrite cleanly
+        simulated_html = (
+            '<a href="future_mode_xv.html">Future</a>'
+            "<a href='future_mode_xv_d2.html'>Future Archive</a>"
+        )
+        rewritten_future = build_league_mode_pages._rewrite_relative_paths(
+            simulated_html,
+            is_es=False,
+            lang="pt",
+            game_ids=(*expected_game_ids, "future_mode_xv"),
+        )
+        self.assertIn('href="/pt/games/future_mode_xv.html"', rewritten_future)
+        self.assertIn("href='/pt/games/future_mode_xv_d2.html'", rewritten_future)
 
     def test_fact_check_common_mistakes_bank_and_south_american_champions(self):
         for lang, rel_path in (
