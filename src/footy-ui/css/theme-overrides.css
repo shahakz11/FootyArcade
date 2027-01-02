@@ -58,10 +58,18 @@
   border-color: var(--fa-border-strong);
 }
 
-:root[data-contrast='high'] .fa-cal-detail-cta.is-repair {
+:root[data-contrast='high'] .fa-cal-detail-cta.is-repair,
+:root[data-theme='dark'][data-contrast='high'] .fa-cal-detail-cta.is-repair {
   background: var(--fa-accent-amber);
   border-color: var(--fa-accent-amber);
-  color: #000000;
+  color: var(--fa-accent-btn-text);
+}
+
+:root[data-contrast='high'] .fa-cal-detail-cta.is-repair:hover,
+:root[data-theme='dark'][data-contrast='high'] .fa-cal-detail-cta.is-repair:hover {
+  background: var(--fa-accent-amber);
+  border-color: var(--fa-accent-amber);
+  color: var(--fa-accent-btn-text);
 }
 
 :root[data-contrast='high'] .fa-cal-detail-archive-btn {
