@@ -46,54 +46,54 @@
   font-style: normal;
   font-weight: 400 700;
   font-display: optional;
-  src: url(./fonts/barlow-condensed-700.woff2?v=228) format("woff2");
+  src: url(./fonts/barlow-condensed-700.woff2?v=229) format("woff2");
 }
 @font-face {
   font-family: "Barlow Condensed";
   font-style: italic;
   font-weight: 400 700;
   font-display: optional;
-  src: url(./fonts/barlow-condensed-700-italic.woff2?v=228) format("woff2");
+  src: url(./fonts/barlow-condensed-700-italic.woff2?v=229) format("woff2");
 }
 @font-face {
   font-family: "Barlow Condensed";
   font-style: normal;
   font-weight: 800;
   font-display: optional;
-  src: url(./fonts/barlow-condensed-800.woff2?v=228) format("woff2");
+  src: url(./fonts/barlow-condensed-800.woff2?v=229) format("woff2");
 }
 @font-face {
   font-family: "Barlow Condensed";
   font-style: italic;
   font-weight: 800;
   font-display: optional;
-  src: url(./fonts/barlow-condensed-800-italic.woff2?v=228) format("woff2");
+  src: url(./fonts/barlow-condensed-800-italic.woff2?v=229) format("woff2");
 }
 @font-face {
   font-family: "Plus Jakarta Sans";
   font-style: normal;
   font-weight: 400;
   font-display: optional;
-  src: url(./fonts/plus-jakarta-sans-400.woff2?v=228) format("woff2");
+  src: url(./fonts/plus-jakarta-sans-400.woff2?v=229) format("woff2");
 }
 @font-face {
   font-family: "Plus Jakarta Sans";
   font-style: normal;
   font-weight: 600;
   font-display: optional;
-  src: url(./fonts/plus-jakarta-sans-600.woff2?v=228) format("woff2");
+  src: url(./fonts/plus-jakarta-sans-600.woff2?v=229) format("woff2");
 }
 @font-face {
   font-family: "Plus Jakarta Sans";
   font-style: normal;
   font-weight: 700;
   font-display: optional;
-  src: url(./fonts/plus-jakarta-sans-700.woff2?v=228) format("woff2");
+  src: url(./fonts/plus-jakarta-sans-700.woff2?v=229) format("woff2");
 }
 @font-face {
   font-family: "Material Symbols Outlined";
   font-display: block;
-  src: url(./fonts/material-symbols-outlined.woff2?v=228) format("woff2");
+  src: url(./fonts/material-symbols-outlined.woff2?v=229) format("woff2");
 }
 .material-symbols-outlined {
   font-family: "Material Symbols Outlined";
@@ -1939,7 +1939,8 @@ footer div:has(> .fa-social-link) {
     box-shadow: none;
   }
   :where(a, button, summary, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible,
-  textarea.fa-manual-copy-textarea:focus-visible {
+  textarea.fa-manual-copy-textarea:focus-visible,
+  a.fa-var-report-link:focus-visible {
     outline: 2px solid CanvasText;
     outline: 2px solid Highlight;
     outline-offset: 2px;
@@ -2124,10 +2125,17 @@ footer div:has(> .fa-social-link) {
   border-width: 2px;
   border-color: var(--fa-border-strong);
 }
-:root[data-contrast=high] .fa-cal-detail-cta.is-repair {
+:root[data-contrast=high] .fa-cal-detail-cta.is-repair,
+:root[data-theme=dark][data-contrast=high] .fa-cal-detail-cta.is-repair {
   background: var(--fa-accent-amber);
   border-color: var(--fa-accent-amber);
-  color: #000000;
+  color: var(--fa-accent-btn-text);
+}
+:root[data-contrast=high] .fa-cal-detail-cta.is-repair:hover,
+:root[data-theme=dark][data-contrast=high] .fa-cal-detail-cta.is-repair:hover {
+  background: var(--fa-accent-amber);
+  border-color: var(--fa-accent-amber);
+  color: var(--fa-accent-btn-text);
 }
 :root[data-contrast=high] .fa-cal-detail-archive-btn {
   border-width: 2px;

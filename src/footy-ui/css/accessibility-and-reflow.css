@@ -538,7 +538,8 @@ footer div:has(> .fa-social-link) {
     textarea,
     [tabindex]:not([tabindex='-1'])
   ):focus-visible,
-  textarea.fa-manual-copy-textarea:focus-visible {
+  textarea.fa-manual-copy-textarea:focus-visible,
+  a.fa-var-report-link:focus-visible {
     outline: 2px solid CanvasText;
     outline: 2px solid Highlight;
     outline-offset: 2px;
