@@ -356,10 +356,21 @@ def _build_criteria_catalog(
         if not h_obj:
             continue
         h_pids: set[str] = set()
-        for raw_name in h_obj.get("players") or []:
-            nm = normalize_search_text(raw_name)
-            if nm and nm in pids_by_norm_name:
-                h_pids.add(pids_by_norm_name[nm][0])
+        raw_entries = h_obj.get("entries")
+        if isinstance(raw_entries, list):
+            for entry in raw_entries:
+                if not isinstance(entry, dict):
+                    continue
+                pk = _canonical_pid_key(entry.get("player_id"))
+                if pk and pk in player_meta:
+                    h_pids.add(pk)
+        else:
+            # Fallback to name lookup only when an honour object has no entries list
+            # (for example, in synthetic test fixtures).
+            for raw_name in h_obj.get("players") or []:
+                nm = normalize_search_text(raw_name)
+                if nm and nm in pids_by_norm_name:
+                    h_pids.add(pids_by_norm_name[nm][0])
         if len(h_pids) >= 20:
             criteria.append(
                 {
