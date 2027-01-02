@@ -21835,6 +21835,11 @@
   if (typeof window !== 'undefined' && window.FootyUI) {
     window.FootyUI.FootyShortcuts = FootyShortcuts;
   }
+  if (runtimeState._scQ) {
+    const queued = runtimeState._scQ;
+    runtimeState._scQ = null;
+    FootyShortcuts.registerModeShortcuts(queued);
+  }
 
   // ── Module: src/footy-ui/js/runtime-bootstrap.js ──
   // Shared runtime bootstrap helpers for ESM (index.js, shell.js) and

@@ -110,24 +110,24 @@ const loadPwa = _once(() => import('./pwa.js'));
 const loadModal = _li(() => import('./modal.js'));
 const loadShare = _li(() => import('./share.js'));
 const loadVar = _once(() => import('./var.js'));
-let preloadShare = () => (_isOnline() ? loadShare().catch(_noop) : Promise.resolve());
-runtimeState._preloadShare = preloadShare;
+let preloadShare;
+const _setPreloadShare = (fn) =>
+  (runtimeState._preloadShare = preloadShare =
+    () => (_isOnline() ? fn().catch(_noop) : Promise.resolve()));
+_setPreloadShare(loadShare);
 const loadHeaderOverflow = _once(() => import('./header-overflow.js'));
 const loadDelegatedAnalytics = _once(() => import('./delegated-analytics.js'));
+const loadShortcuts = _li(() => import('./shortcuts.js'));
 const FootyShortcuts = new Proxy(
   { isModalOpen: () => false },
   {
     get: (t, k) =>
       t[k] ??
-      (k !== 'then'
-        ? (...a) =>
-            _runLazy(
-              k === 'openModal' || k === 'toggleModal'
-                ? () => _withI18n(loadHeaderOverflow())
-                : loadHeaderOverflow,
-              (m) => m._sc()[k](...a)
-            )
-        : undefined),
+      (String(k).endsWith('ModeShortcuts')
+        ? (b) => void (runtimeState._scQ = k[0] === 'r' && b)
+        : k !== 'then'
+          ? (...a) => _runLazy(loadShortcuts, (m) => m.FootyShortcuts[k](...a))
+          : void 0),
   }
 );
 const loadDailyProgressUi = () =>
@@ -135,7 +135,7 @@ const loadDailyProgressUi = () =>
 runtimeState._loadDialog = _once(() => import('./dialog.js'));
 runtimeState._loadConsentUi = _once(() => import('./consent-ui.js'));
 runtimeState._lmp = _once(() => import('./mixpanel.js'));
-(runtimeState._st = runtimeState._st || {}).l = loadModal;
+(runtimeState._st ||= {}).l = loadModal;
 
 function FootyModal(cfg) {
   const c = cfg || {};
@@ -178,8 +178,8 @@ function FootyModal(cfg) {
   };
 }
 
-const resolveGameIdLight = (id = getActiveGameMetadata()?.gameId) =>
-  GAMES_REGISTRY.some((g) => g.id === id) ? id : '';
+const _gid = () => getActiveGameMetadata()?.gameId;
+const resolveGameIdLight = (id = _gid()) => (GAMES_REGISTRY.some((g) => g.id === id) ? id : '');
 
 const autoInitHowToPlay = createAutoInitHowToPlay(() =>
   _runLazy(loadHeaderOverflow, (m) => m.syncHowToPlayCue(resolveGameIdLight()))
@@ -213,11 +213,10 @@ bootstrapFootyRuntime(
       _focusHandoff
         ? _focusHandoff.moveFocusSafely(t, f)
         : (_runLazy(loadFocusHandoff, (m) => m.moveFocusSafely(t, f)), null),
-    preserveFocusOnRemoval: (t, fn, o) => {
-      if (_focusHandoff) return _focusHandoff.preserveFocusOnRemoval(t, fn, o);
-      _runLazy(loadFocusHandoff, _noop);
-      return typeof fn === 'function' ? fn() : undefined;
-    },
+    preserveFocusOnRemoval: (t, fn, o) =>
+      _focusHandoff
+        ? _focusHandoff.preserveFocusOnRemoval(t, fn, o)
+        : (_runLazy(loadFocusHandoff, _noop), typeof fn === 'function' ? fn() : undefined),
     FootyDropdown,
     formatPlayerBadge,
     reportCatalogError,
@@ -291,10 +290,7 @@ bootstrapFootyRuntime(
     [
       loadShare,
       'share,shareWhatsApp,shareX,shareImage,renderScorecardPreview,shareOpenChallengeImage,buildShareText,buildShareUrl',
-      (preload) => {
-        preloadShare = () => (_isOnline() ? preload().catch(_noop) : Promise.resolve());
-        runtimeState._preloadShare = preloadShare;
-      },
+      _setPreloadShare,
     ],
     [loadVar, 'showFeedback'],
     [_li(loadVar), 'startVarReview'],
@@ -319,7 +315,9 @@ bootstrapFootyRuntime(
     ],
     [
       loadChallenge,
-      'getChallengeModeMeta,formatChallengeStats,sanitizeChallengeName,getChallengeName,setChallengeName,encodeChallengePayload,decodeChallengePayload,compareChallengeResults,getActiveChallenge,syncChallengePuzzleNum,dismissChallengeBanner,renderInvalidChallengeBanner,renderChallengeBanner,initChallenge,normalizeOpenChallengeId,getOpenChallengeParticipantId,buildOpenChallengeUrl,rankOpenChallengeEntries,createOpenChallenge,fetchOpenChallenge,submitOpenChallengeEntry,hasSubmittedOpenChallenge,getOpenChallengeSyncState,retryPendingOpenChallengeSync,getOpenChallengeSyncCopy,getActiveOpenChallenge,renderOpenChallengeBanner,openOpenChallengeModal,closeOpenChallengeModal,initOpenChallenge',
+      'get$ModeMeta,format$Stats,sanitize$Name,get$Name,set$Name,encode$Payload,decode$Payload,compare$Results,getActive$,sync$PuzzleNum,dismiss$Banner,renderInvalid$Banner,render$Banner,init$,normalize#Id,get#ParticipantId,build#Url,rank#Entries,create#,fetch#,submit#Entry,hasSubmitted#,get#SyncState,retryPending#Sync,get#SyncCopy,getActive#,render#Banner,open#Modal,close#Modal,init#'
+        .replace(/#/g, 'Open$')
+        .replace(/\$/g, 'Challenge'),
     ],
   ],
   () => {
@@ -346,7 +344,7 @@ bootstrapFootyRuntime(
     });
   },
   () => {
-    const p = isPendingLeagueLoad(getActiveGameMetadata().gameId);
+    const p = isPendingLeagueLoad(_gid());
     const lm = window.FootyLeagueMode;
     if (lm) lm.pendingLoad = p;
     return !p && !lm?.active;
@@ -359,7 +357,7 @@ bootstrapFootyRuntime(
       .catch(_noop),
   () => initPwaBoot(loadPwa),
   (daily) => {
-    const rawId = getActiveGameMetadata()?.gameId;
+    const rawId = _gid();
     const gameId = resolveGameIdLight(rawId);
     autoInitHowToPlay();
     const statsGameId = rawId === 'lobby' ? rawId : gameId;
@@ -375,7 +373,7 @@ bootstrapFootyRuntime(
     mountSettingsTrigger();
     bootLazyModules([
       [loadFocusHandoff, _noop],
-      [loadHeaderOverflow, (m) => m._mo()],
+      [loadHeaderOverflow, (m) => m._mo(loadShortcuts)],
       [loadDelegatedAnalytics, (m) => m.initDelegatedAnalyticsTracking()],
       ...(daily ? [[loadDailyProgressUi, (m) => m.bootDailyProgressUi?.()]] : []),
     ]);
