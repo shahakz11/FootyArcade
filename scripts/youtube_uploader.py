@@ -260,6 +260,19 @@ def is_puzzle_context_matched(
         if _normalize_date_str(puzzle_date) != _normalize_date_str(context_date):
             return False
 
+    # 1. Ledger-backed authority: when context_matched_games is present as a list,
+    #    treat it as the authoritative gate (still enforcing explicit_day verification).
+    explicit_games = matchday_context.get("context_matched_games")
+    if isinstance(explicit_games, list):
+        if game_id not in explicit_games:
+            return False
+        if explicit_day is not None and not _is_explicit_day_scheduled_for_context(
+            game_id, explicit_day, context_date
+        ):
+            return False
+        return True
+
+    # 2. Legacy pre-ledger fallback heuristics (when context_matched_games is absent or not a list)
     target = (target_name or "").strip()
 
     home = matchday_context.get("home_club", "")
@@ -267,7 +280,7 @@ def is_puzzle_context_matched(
     featured = matchday_context.get("featured_club", "")
     comp = matchday_context.get("competition", "")
 
-    # 1. Top Transfers & Club Connect: Target club/nation must match one of the clash teams
+    # Top Transfers & Club Connect: Target club/nation must match one of the clash teams
     if game_id in ["top_transfers", "club_connect"]:
         if not target:
             return False
@@ -277,7 +290,7 @@ def is_puzzle_context_matched(
                 return True
         return False
 
-    # 2. Top Scorers: Target matches either matchday competition OR one of the clash clubs
+    # Top Scorers: Target matches either matchday competition OR one of the clash clubs
     if game_id == "top_scorers":
         if not target:
             return False
@@ -313,16 +326,6 @@ def is_puzzle_context_matched(
         ):
             return True
         return False
-
-    # 3. Player-based or other games: strictly False unless explicitly flagged in context
-    #    and (when explicit_day is set) verified against the scheduled matchday puzzle ID.
-    explicit_games = matchday_context.get("context_matched_games", [])
-    if game_id in explicit_games:
-        if explicit_day is not None and not _is_explicit_day_scheduled_for_context(
-            game_id, explicit_day, context_date
-        ):
-            return False
-        return True
 
     return False
 
