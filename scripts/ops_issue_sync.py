@@ -190,7 +190,38 @@ MONITORED_WORKFLOWS: tuple[dict[str, Any], ...] = (
             "and `workers/ops-cron/wrangler.toml` custom domain bindings (`ops.playmaker.best`)."
         ),
     },
+    {
+        "slug": "sync-free-football-data",
+        "name": "Weekly Free Football Data Delta Sync",
+        "domain": "domain:data-pipeline",
+        "severity": "sev:p1-degraded",
+        "remediation": (
+            "Check Wikidata SPARQL / football-data.org responses, unresolved homonym diagnostics "
+            "in `scripts/sync_entity_crosswalk.py`, and `scripts/sync_free_delta_sources.py` logs."
+        ),
+    },
+    {
+        "slug": "sync-branch-protection",
+        "name": "Sync & Audit Branch Protection Ruleset",
+        "domain": "domain:ci-ops",
+        "severity": "sev:p1-degraded",
+        "remediation": (
+            "Check `ADMIN_RULESET_TOKEN` permissions, `.github/rulesets/main-branch-protection.json` "
+            "validation, and `scripts/sync_branch_protection.py` logs (note: the workflow's "
+            "`drift-alert` job only reports structured drift diffs when `branch-protection-sync` "
+            "emits `alert_status`)."
+        ),
+    },
 )
+
+# Scheduled workflows in `.github/workflows/` intentionally excluded from `MONITORED_WORKFLOWS`,
+# mapped to the rationale reviewed in code review.
+UNMONITORED_SCHEDULED_WORKFLOWS: dict[str, str] = {
+    "ops_watchdog.yml": (
+        "Ops Watchdog runs on its own schedule and cannot monitor its own `workflow_run` "
+        "completion event."
+    ),
+}
 
 FAILURE_CONCLUSIONS = frozenset({"failure", "timed_out", "startup_failure", "action_required"})
 IGNORED_CONCLUSIONS = frozenset({"cancelled", "skipped", "neutral", ""})

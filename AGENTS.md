@@ -326,6 +326,18 @@ npm ci --no-audit --no-fund
 npm run dry-run
 ```
 
+### Ops Watchdog & Scheduled Workflow Parity (`.github/workflows/ops_watchdog.yml`)
+
+Every scheduled GitHub Actions workflow (`on.schedule`) in `.github/workflows/*.{yml,yaml}` must be registered by its exact top-level `name:` in both:
+- `MONITORED_WORKFLOWS` in `scripts/ops_issue_sync.py` (with `slug`, `domain`, `severity`, and workflow-specific `remediation`; keep `DEFAULT_LABELS` synchronized with all `domain` and `severity` labels), and
+- `on.workflow_run.workflows` in `.github/workflows/ops_watchdog.yml`.
+
+If a scheduled workflow is intentionally excluded from Ops Watchdog (such as `ops_watchdog.yml` itself), add its filename and rationale to `UNMONITORED_SCHEDULED_WORKFLOWS` in `scripts/ops_issue_sync.py`. Whenever you add or rename a scheduled workflow, verify two-way parity locally before pushing (enforced in the `python-stdlib-tests` CI job):
+
+```bash
+python3 scripts/run_unittest.py --fail-on-skip tests/test_ops_issue_sync.py
+```
+
 ## Python Dependencies & Workflow Validation
 
 - **Python version**: `.python-version` (`3.13`) is the single source of truth for all GitHub Actions workflows (`.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, `.github/workflows/daily_puzzle_ai_audit.yml`, `.github/workflows/league_pack_ai_audit.yml`, `.github/workflows/daily_shorts_reels.yml`, `.github/workflows/auto_reply_comments.yml`, `.github/workflows/lint.yml`, `.github/workflows/weekly_fixtures_sync.yml`, `.github/workflows/sync_approved_overrides.yml`, `.github/workflows/sync_branch_protection.yml`, `.github/workflows/sync_cronjob_org.yml`, `.github/workflows/weekly_outreach_discovery.yml`, `.github/workflows/daily_outreach_attribution_rollup.yml`, `.github/workflows/outreach_ops.yml`, `.github/workflows/fetch_footballer_broll.yml`, `.github/workflows/ops_watchdog.yml`, `.github/workflows/data_freshness_sla.yml`, `.github/workflows/live_prod_canary.yml`, and `.github/workflows/sync_free_football_data.yml`).
