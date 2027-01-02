@@ -11058,6 +11058,41 @@ class PuzzleVerifier:
                         f"Missing '{key}' on axis {axis.get('id')!r}",
                     )
 
+        honours_path = getattr(self, "_honours_registry_path", None) or os.path.join(
+            PROJECT_ROOT, "data", "honours_registry.json"
+        )
+        if getattr(self, "_footy_grid_honour_pids_path", None) != honours_path:
+            honour_pids_by_id = {}
+            if os.path.exists(honours_path):
+                try:
+                    hr_payload = load_json_cached(honours_path)
+                    for h_obj in hr_payload.get("honours", []):
+                        if not isinstance(h_obj, dict):
+                            continue
+                        hid = str(h_obj.get("id") or "").strip()
+                        if not hid:
+                            continue
+                        pid_set = set()
+                        for entry in h_obj.get("entries") or []:
+                            if not isinstance(entry, dict):
+                                continue
+                            norm_pid = normalize_entity_id(entry.get("player_id"))
+                            if norm_pid is not None:
+                                pk = str(norm_pid).strip()
+                                if pk:
+                                    pid_set.add(pk)
+                        honour_pids_by_id[hid] = pid_set
+                except Exception as exc:
+                    self.log_issue(
+                        "footy_grid",
+                        puzzle_num,
+                        "ERROR",
+                        f"Failed to load honours registry '{honours_path}': {exc}",
+                    )
+            self._footy_grid_honour_pids = honour_pids_by_id
+            self._footy_grid_honour_pids_path = honours_path
+        honour_pids_by_id = getattr(self, "_footy_grid_honour_pids", {})
+
         pid_lists = []
         for idx, cell in enumerate(cells_meta):
             pids = [str(p).strip() for p in (cell.get("player_ids") or []) if str(p).strip()]
@@ -11075,6 +11110,41 @@ class PuzzleVerifier:
                     "ERROR",
                     f"Cell {idx} has fewer than 5 valid players ({len(pids)})",
                 )
+            if len(rows_meta) == 3 and len(cols_meta) == 3 and idx < 9:
+                r_idx, c_idx = divmod(idx, 3)
+                row_axis = rows_meta[r_idx]
+                col_axis = cols_meta[c_idx]
+                for axis in (row_axis, col_axis):
+                    axis_id = str(axis.get("id") or "").strip()
+                    axis_type = str(axis.get("type") or "").strip()
+                    if axis_type != "honour" and not axis_id.startswith("honour:"):
+                        continue
+                    honour_id = axis_id.removeprefix("honour:").strip()
+                    valid_honour_pids = honour_pids_by_id.get(honour_id)
+                    if valid_honour_pids is None:
+                        self.log_issue(
+                            "footy_grid",
+                            puzzle_num,
+                            "ERROR",
+                            f"Cell {idx} references unknown honour '{honour_id}' not found in data/honours_registry.json",
+                        )
+                        continue
+                    invalid_pids = []
+                    for raw_pid in pids:
+                        norm_pid = normalize_entity_id(raw_pid)
+                        pk = str(norm_pid).strip() if norm_pid is not None else raw_pid
+                        if pk not in valid_honour_pids:
+                            invalid_pids.append(raw_pid)
+                    if invalid_pids:
+                        sample = ", ".join(invalid_pids[:10])
+                        self.log_issue(
+                            "footy_grid",
+                            puzzle_num,
+                            "ERROR",
+                            f"Cell {idx} ({row_axis.get('id')} x {col_axis.get('id')}) contains "
+                            f"{len(invalid_pids)} player_id(s) not in data/honours_registry.json "
+                            f"'{honour_id}': [{sample}]",
+                        )
             pid_lists.append(pids)
 
         # Verify a 9-distinct-player bipartite matching exists across the 3x3 grid
