@@ -935,6 +935,73 @@ function safeCacheGetJson_(key) {
 }
 
 /**
+ * Safely reads and JSON-parses multiple keys from ScriptCache in a single getAll RPC
+ * when available, falling back to cache.get otherwise. Returns a map of key -> parsed
+ * value (or null on miss/parse error).
+ */
+function safeCacheGetAllJson_(keys) {
+  const out = {};
+  if (!Array.isArray(keys) || keys.length === 0) {
+    return out;
+  }
+  const uniqueKeys = [];
+  const seen = Object.create(null);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
+    if (typeof key === 'string' && key && !seen[key]) {
+      seen[key] = true;
+      uniqueKeys.push(key);
+      out[key] = null;
+    }
+  }
+  if (uniqueKeys.length === 0) {
+    return out;
+  }
+  const cache = getScriptCacheSafe_();
+  if (!cache) {
+    return out;
+  }
+  let rawMap = {};
+  if (typeof cache.getAll === 'function') {
+    try {
+      const res = cache.getAll(uniqueKeys);
+      if (res && typeof res === 'object') {
+        rawMap = res;
+      }
+    } catch (err) {
+      console.warn('ScriptCache batch read failed:', err);
+      return out;
+    }
+  } else if (typeof cache.get === 'function') {
+    for (let i = 0; i < uniqueKeys.length; i++) {
+      const key = uniqueKeys[i];
+      try {
+        rawMap[key] = cache.get(key);
+      } catch (err) {
+        console.warn('ScriptCache read failed for ' + key + ':', err);
+      }
+    }
+  } else {
+    return out;
+  }
+  for (let i = 0; i < uniqueKeys.length; i++) {
+    const key = uniqueKeys[i];
+    const raw = rawMap[key];
+    if (!raw) {
+      out[key] = null;
+      continue;
+    }
+    try {
+      out[key] = JSON.parse(raw);
+    } catch (err) {
+      console.warn('ScriptCache JSON parse failed for ' + key + ':', err);
+      out[key] = null;
+    }
+  }
+  return out;
+}
+
+/**
  * Safely serializes and writes a JSON value to ScriptCache if within the 95 KB limit.
  * Returns true if written, false if skipped or failed.
  */
@@ -4420,6 +4487,43 @@ function colIndexToLetter_(colIndex) {
 }
 
 /**
+ * Fetches and validates cached Row 1 headers (and optional init keys) for multiple sheets
+ * in a single ScriptCache getAll call. Returns an array aligned with specs (header array or null).
+ */
+function getCachedSheetHeadersBatchForV4_(specs) {
+  if (!Array.isArray(specs) || specs.length === 0) {
+    return [];
+  }
+  const keys = [];
+  for (let i = 0; i < specs.length; i++) {
+    const spec = specs[i];
+    if (!spec || !spec.config || !spec.config.cacheKey) {
+      continue;
+    }
+    if (spec.initCacheKey) {
+      keys.push(spec.initCacheKey);
+    }
+    keys.push(spec.config.cacheKey);
+  }
+  const cached = keys.length > 0 ? safeCacheGetAllJson_(keys) : {};
+  const results = [];
+  for (let i = 0; i < specs.length; i++) {
+    const spec = specs[i];
+    if (!spec || !spec.config || !spec.config.cacheKey) {
+      results.push(null);
+      continue;
+    }
+    if (spec.initCacheKey && !cached[spec.initCacheKey]) {
+      results.push(null);
+      continue;
+    }
+    const cachedHeaders = cached[spec.config.cacheKey];
+    results.push(hasValidSheetHeaders_(cachedHeaders, spec.config) ? cachedHeaders.slice() : null);
+  }
+  return results;
+}
+
+/**
  * Returns the cached header array for a Sheets v4 fast path when the sheet's init key (if any)
  * is warm and the cached Row 1 headers pass validation. Returns null on cold start, expiry, or
  * invalid cached headers so callers fall back to SpreadsheetApp header ensures.
@@ -4428,14 +4532,7 @@ function getCachedSheetHeadersForV4_(config, initCacheKey) {
   if (!config || !config.cacheKey) {
     return null;
   }
-  if (initCacheKey && !safeCacheGetJson_(initCacheKey)) {
-    return null;
-  }
-  const cachedHeaders = safeCacheGetJson_(config.cacheKey);
-  if (hasValidSheetHeaders_(cachedHeaders, config)) {
-    return cachedHeaders.slice();
-  }
-  return null;
+  return getCachedSheetHeadersBatchForV4_([{ config: config, initCacheKey: initCacheKey }])[0];
 }
 
 /**
@@ -19202,6 +19299,78 @@ function readAllTimeLeaderboardRowsViaSheetsV4_(spreadsheetId) {
   }
 }
 
+function readDailyAndAllTimeLeaderboardRowsViaSheetsV4_(spreadsheetId) {
+  if (!spreadsheetId || !hasSheetsValuesMethod_('batchGet')) {
+    return { ok: false, rows: [], headers: null, allTimeRows: [], allTimeHeaders: null };
+  }
+  const cachedHeaders = getCachedSheetHeadersBatchForV4_([
+    {
+      config: DAILY_LEADERBOARD_SHEET_HEADER_CONFIG_,
+      initCacheKey: SHEET_INIT_CACHE_KEY_DAILY_LEADERBOARD,
+    },
+    {
+      config: ALLTIME_LEADERBOARD_SHEET_HEADER_CONFIG_,
+      initCacheKey: SHEET_INIT_CACHE_KEY_ALLTIME_LEADERBOARD,
+    },
+  ]);
+  const dailyHeaders = cachedHeaders[0];
+  const allTimeHeaders = cachedHeaders[1];
+  if (!dailyHeaders || !allTimeHeaders) {
+    return { ok: false, rows: [], headers: null, allTimeRows: [], allTimeHeaders: null };
+  }
+  const keysToClearOnFail = [
+    SHEET_INIT_CACHE_KEY_DAILY_LEADERBOARD,
+    SHEET_HEADERS_CACHE_KEY_DAILY_LEADERBOARD,
+    SHEET_INIT_CACHE_KEY_ALLTIME_LEADERBOARD,
+    SHEET_HEADERS_CACHE_KEY_ALLTIME_LEADERBOARD,
+  ];
+  try {
+    const dailyEndCol = colIndexToLetter_(dailyHeaders.length - 1);
+    const allTimeEndCol = colIndexToLetter_(allTimeHeaders.length - 1);
+    const batch = Sheets.Spreadsheets.Values.batchGet(spreadsheetId, {
+      ranges: [
+        "'" + DAILY_LEADERBOARD_SHEET_NAME + "'!A2:" + dailyEndCol,
+        "'" + ALLTIME_LEADERBOARD_SHEET_NAME + "'!A2:" + allTimeEndCol,
+      ],
+    });
+    if (batch && Array.isArray(batch.valueRanges) && batch.valueRanges.length >= 2) {
+      const dailyRows = Array.isArray(batch.valueRanges[0] && batch.valueRanges[0].values)
+        ? batch.valueRanges[0].values
+        : [];
+      const allTimeRows = Array.isArray(batch.valueRanges[1] && batch.valueRanges[1].values)
+        ? batch.valueRanges[1].values
+        : [];
+      return {
+        ok: true,
+        rows: dailyRows,
+        headers: dailyHeaders,
+        allTimeRows: allTimeRows,
+        allTimeHeaders: allTimeHeaders,
+      };
+    }
+    console.warn(
+      'Sheets v4 batchGet returned malformed valueRanges for ' +
+        DAILY_LEADERBOARD_SHEET_NAME +
+        ' and ' +
+        ALLTIME_LEADERBOARD_SHEET_NAME +
+        '; falling back to SpreadsheetApp.'
+    );
+    safeCacheRemoveKeys_(keysToClearOnFail);
+    return { ok: false, rows: [], headers: null, allTimeRows: [], allTimeHeaders: null };
+  } catch (v4ReadErr) {
+    console.warn(
+      'Sheets v4 batchGet failed for ' +
+        DAILY_LEADERBOARD_SHEET_NAME +
+        ' and ' +
+        ALLTIME_LEADERBOARD_SHEET_NAME +
+        '; falling back to SpreadsheetApp:',
+      v4ReadErr
+    );
+    safeCacheRemoveKeys_(keysToClearOnFail);
+    return { ok: false, rows: [], headers: null, allTimeRows: [], allTimeHeaders: null };
+  }
+}
+
 function readAllTimeLeaderboardRollupWatermark_() {
   const props = getScriptPropertiesSafe_();
   if (!props) return '';
@@ -19952,6 +20121,7 @@ function buildDailyLeaderboardSnapshot_(period, todayUtc, preloaded) {
   let sheetTz = null;
   let dataRows = null;
   let headers = null;
+  let allTimePreloaded = preloaded;
   let doc = null;
   if (preloaded && Array.isArray(preloaded.rows)) {
     dataRows = preloaded.rows;
@@ -19962,10 +20132,24 @@ function buildDailyLeaderboardSnapshot_(period, todayUtc, preloaded) {
   } else {
     const persistedSpreadsheetId = getPersistedSpreadsheetId_();
     if (persistedSpreadsheetId) {
-      const v4Read = readDailyLeaderboardRowsViaSheetsV4_(persistedSpreadsheetId);
-      if (v4Read.ok) {
-        dataRows = v4Read.rows;
-        headers = v4Read.headers;
+      const hasPreloadedAllTime = Boolean(preloaded && Array.isArray(preloaded.allTimeRows));
+      if (isAllTime && !hasPreloadedAllTime) {
+        const v4BatchRead = readDailyAndAllTimeLeaderboardRowsViaSheetsV4_(persistedSpreadsheetId);
+        if (v4BatchRead.ok) {
+          dataRows = v4BatchRead.rows;
+          headers = v4BatchRead.headers;
+          allTimePreloaded = {
+            allTimeRows: v4BatchRead.allTimeRows,
+            allTimeHeaders: v4BatchRead.allTimeHeaders,
+          };
+        }
+      }
+      if (dataRows === null) {
+        const v4Read = readDailyLeaderboardRowsViaSheetsV4_(persistedSpreadsheetId);
+        if (v4Read.ok) {
+          dataRows = v4Read.rows;
+          headers = v4Read.headers;
+        }
       }
     }
 
@@ -19987,7 +20171,7 @@ function buildDailyLeaderboardSnapshot_(period, todayUtc, preloaded) {
   const byParticipant = new Map();
 
   if (isAllTime) {
-    const allTimeData = loadAllTimeLeaderboardRows_(preloaded, doc);
+    const allTimeData = loadAllTimeLeaderboardRows_(allTimePreloaded, doc);
     const atCols = getAllTimeLeaderboardColIndices_(allTimeData.headers);
     for (let i = 0; i < allTimeData.rows.length; i++) {
       const row = allTimeData.rows[i];
@@ -20782,17 +20966,22 @@ function readPrivateLeagueRangesViaSheetsV4_(
   spreadsheetId,
   ranges,
   initCacheKeys,
-  headerCacheKeys
+  headerCacheKeys,
+  skipInitCheck
 ) {
   if (!spreadsheetId || !hasSheetsValuesMethod_('batchGet')) {
     return { ok: false, valueRanges: [] };
   }
-  for (let i = 0; i < initCacheKeys.length; i++) {
-    if (!safeCacheGetJson_(initCacheKeys[i])) {
-      return { ok: false, valueRanges: [] };
+  const safeInitKeys = Array.isArray(initCacheKeys) ? initCacheKeys : [];
+  if (!skipInitCheck && safeInitKeys.length > 0) {
+    const initCached = safeCacheGetAllJson_(safeInitKeys);
+    for (let i = 0; i < safeInitKeys.length; i++) {
+      if (!initCached[safeInitKeys[i]]) {
+        return { ok: false, valueRanges: [] };
+      }
     }
   }
-  const keysToClearOnFail = initCacheKeys.concat(
+  const keysToClearOnFail = safeInitKeys.concat(
     Array.isArray(headerCacheKeys) ? headerCacheKeys : []
   );
   try {
@@ -22642,10 +22831,14 @@ function buildPrivateLeagueLeaderboardSnapshot_(
   let lbHeaders = null;
   let leagueMeta = null;
 
+  const isAllTime = period === 'all_time';
   const hasPreloadedLeagueAndMembers = Boolean(
     preloaded && Array.isArray(preloaded.leagueRows) && Array.isArray(preloaded.memberRows)
   );
   const hasPreloadedLb = Boolean(preloaded && Array.isArray(preloaded.lbRows));
+  const hasPreloadedAllTime = Boolean(preloaded && Array.isArray(preloaded.allTimeRows));
+  let allTimePreloaded = preloaded;
+  let fallbackDoc = (preloaded && preloaded.doc) || null;
 
   if (hasPreloadedLeagueAndMembers) {
     leagueRows = preloaded.leagueRows;
@@ -22665,14 +22858,29 @@ function buildPrivateLeagueLeaderboardSnapshot_(
     } else {
       const persistedSpreadsheetId = getPersistedSpreadsheetId_();
       if (persistedSpreadsheetId) {
-        const v4LbRead = readDailyLeaderboardRowsViaSheetsV4_(persistedSpreadsheetId);
-        if (v4LbRead.ok) {
-          lbRows = v4LbRead.rows;
-          lbHeaders = v4LbRead.headers;
+        if (isAllTime && !hasPreloadedAllTime) {
+          const v4BatchLbRead =
+            readDailyAndAllTimeLeaderboardRowsViaSheetsV4_(persistedSpreadsheetId);
+          if (v4BatchLbRead.ok) {
+            lbRows = v4BatchLbRead.rows;
+            lbHeaders = v4BatchLbRead.headers;
+            allTimePreloaded = {
+              allTimeRows: v4BatchLbRead.allTimeRows,
+              allTimeHeaders: v4BatchLbRead.allTimeHeaders,
+            };
+          }
+        }
+        if (lbRows === null) {
+          const v4LbRead = readDailyLeaderboardRowsViaSheetsV4_(persistedSpreadsheetId);
+          if (v4LbRead.ok) {
+            lbRows = v4LbRead.rows;
+            lbHeaders = v4LbRead.headers;
+          }
         }
       }
       if (lbRows === null) {
-        const doc = (preloaded && preloaded.doc) || getActiveSpreadsheetAndPersistId_();
+        const doc = fallbackDoc || getActiveSpreadsheetAndPersistId_();
+        fallbackDoc = doc;
         if (!sheetTz) {
           sheetTz = getSpreadsheetTimeZoneSafe_(doc);
         }
@@ -22689,39 +22897,63 @@ function buildPrivateLeagueLeaderboardSnapshot_(
   } else {
     const persistedSpreadsheetId = getPersistedSpreadsheetId_();
     if (persistedSpreadsheetId) {
-      const cachedLeagueHeaders = getCachedSheetHeadersForV4_(
-        PRIVATE_LEAGUES_SHEET_HEADER_CONFIG_,
-        SHEET_INIT_CACHE_KEY_PRIVATE_LEAGUES
-      );
-      const cachedMemberHeaders = getCachedSheetHeadersForV4_(
-        PRIVATE_LEAGUE_MEMBERS_SHEET_HEADER_CONFIG_,
-        SHEET_INIT_CACHE_KEY_PRIVATE_LEAGUE_MEMBERS
-      );
-      const cachedLbHeaders = getCachedSheetHeadersForV4_(
-        DAILY_LEADERBOARD_SHEET_HEADER_CONFIG_,
-        SHEET_INIT_CACHE_KEY_DAILY_LEADERBOARD
-      );
+      const wantBatchedAllTime = isAllTime && !hasPreloadedAllTime;
+      const headerSpecs = [
+        {
+          config: PRIVATE_LEAGUES_SHEET_HEADER_CONFIG_,
+          initCacheKey: SHEET_INIT_CACHE_KEY_PRIVATE_LEAGUES,
+        },
+        {
+          config: PRIVATE_LEAGUE_MEMBERS_SHEET_HEADER_CONFIG_,
+          initCacheKey: SHEET_INIT_CACHE_KEY_PRIVATE_LEAGUE_MEMBERS,
+        },
+        {
+          config: DAILY_LEADERBOARD_SHEET_HEADER_CONFIG_,
+          initCacheKey: SHEET_INIT_CACHE_KEY_DAILY_LEADERBOARD,
+        },
+      ];
+      if (wantBatchedAllTime) {
+        headerSpecs.push({
+          config: ALLTIME_LEADERBOARD_SHEET_HEADER_CONFIG_,
+          initCacheKey: SHEET_INIT_CACHE_KEY_ALLTIME_LEADERBOARD,
+        });
+      }
+      const cachedHeadersBatch = getCachedSheetHeadersBatchForV4_(headerSpecs);
+      const cachedLeagueHeaders = cachedHeadersBatch[0];
+      const cachedMemberHeaders = cachedHeadersBatch[1];
+      const cachedLbHeaders = cachedHeadersBatch[2];
+      const cachedAllTimeHeaders = wantBatchedAllTime ? cachedHeadersBatch[3] : null;
       if (cachedLeagueHeaders && cachedMemberHeaders && cachedLbHeaders) {
         const leagueEndCol = colIndexToLetter_(cachedLeagueHeaders.length - 1);
         const memberEndCol = colIndexToLetter_(cachedMemberHeaders.length - 1);
         const lbEndCol = colIndexToLetter_(cachedLbHeaders.length - 1);
+        const ranges = [
+          "'" + PRIVATE_LEAGUES_SHEET_NAME + "'!A2:" + leagueEndCol,
+          "'" + PRIVATE_LEAGUE_MEMBERS_SHEET_NAME + "'!A2:" + memberEndCol,
+          "'" + DAILY_LEADERBOARD_SHEET_NAME + "'!A2:" + lbEndCol,
+        ];
+        const initKeys = [
+          SHEET_INIT_CACHE_KEY_PRIVATE_LEAGUES,
+          SHEET_INIT_CACHE_KEY_PRIVATE_LEAGUE_MEMBERS,
+          SHEET_INIT_CACHE_KEY_DAILY_LEADERBOARD,
+        ];
+        const headerKeys = [
+          SHEET_HEADERS_CACHE_KEY_PRIVATE_LEAGUES,
+          SHEET_HEADERS_CACHE_KEY_PRIVATE_LEAGUE_MEMBERS,
+          SHEET_HEADERS_CACHE_KEY_DAILY_LEADERBOARD,
+        ];
+        if (cachedAllTimeHeaders) {
+          const allTimeEndCol = colIndexToLetter_(cachedAllTimeHeaders.length - 1);
+          ranges.push("'" + ALLTIME_LEADERBOARD_SHEET_NAME + "'!A2:" + allTimeEndCol);
+          initKeys.push(SHEET_INIT_CACHE_KEY_ALLTIME_LEADERBOARD);
+          headerKeys.push(SHEET_HEADERS_CACHE_KEY_ALLTIME_LEADERBOARD);
+        }
         const v4Read = readPrivateLeagueRangesViaSheetsV4_(
           persistedSpreadsheetId,
-          [
-            "'" + PRIVATE_LEAGUES_SHEET_NAME + "'!A2:" + leagueEndCol,
-            "'" + PRIVATE_LEAGUE_MEMBERS_SHEET_NAME + "'!A2:" + memberEndCol,
-            "'" + DAILY_LEADERBOARD_SHEET_NAME + "'!A2:" + lbEndCol,
-          ],
-          [
-            SHEET_INIT_CACHE_KEY_PRIVATE_LEAGUES,
-            SHEET_INIT_CACHE_KEY_PRIVATE_LEAGUE_MEMBERS,
-            SHEET_INIT_CACHE_KEY_DAILY_LEADERBOARD,
-          ],
-          [
-            SHEET_HEADERS_CACHE_KEY_PRIVATE_LEAGUES,
-            SHEET_HEADERS_CACHE_KEY_PRIVATE_LEAGUE_MEMBERS,
-            SHEET_HEADERS_CACHE_KEY_DAILY_LEADERBOARD,
-          ]
+          ranges,
+          initKeys,
+          headerKeys,
+          true
         );
         if (v4Read.ok) {
           leagueRows = v4Read.valueRanges[0];
@@ -22730,12 +22962,19 @@ function buildPrivateLeagueLeaderboardSnapshot_(
           leagueHeaders = cachedLeagueHeaders;
           memberHeaders = cachedMemberHeaders;
           lbHeaders = cachedLbHeaders;
+          if (cachedAllTimeHeaders) {
+            allTimePreloaded = {
+              allTimeRows: v4Read.valueRanges[3],
+              allTimeHeaders: cachedAllTimeHeaders,
+            };
+          }
         }
       }
     }
 
     if (leagueRows === null) {
       const doc = getActiveSpreadsheetAndPersistId_();
+      fallbackDoc = doc;
       sheetTz = getSpreadsheetTimeZoneSafe_(doc);
       const leaguesSheet = doc.getSheetByName(PRIVATE_LEAGUES_SHEET_NAME);
       if (!leaguesSheet || leaguesSheet.getLastRow() < 2) {
@@ -22850,12 +23089,11 @@ function buildPrivateLeagueLeaderboardSnapshot_(
     membershipOut.allActiveMembers = allActiveMembers;
   }
 
-  const isAllTime = period === 'all_time';
   const watermarkDate = isAllTime ? readAllTimeLeaderboardRollupWatermark_() : '';
   const windowDates = getLeaderboardWindowDatesForPeriod_(period, todayUtc);
 
   if (isAllTime && membersByPid.size > 0) {
-    const allTimeData = loadAllTimeLeaderboardRows_(preloaded, preloaded && preloaded.doc);
+    const allTimeData = loadAllTimeLeaderboardRows_(allTimePreloaded, fallbackDoc);
     const atCols = getAllTimeLeaderboardColIndices_(allTimeData.headers);
     for (let i = 0; i < allTimeData.rows.length; i++) {
       const row = allTimeData.rows[i];

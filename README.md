@@ -8,7 +8,7 @@ An entirely free, serverless, and autonomous football player transfer guessing g
 
 - `index.html`: The main landing page pointing to active challenges.
 - `games.json`: Configuration defining available games (now streamlined to Top Transfers).
-- `build_transfer_datasets.py`: Preprocessing script that downloads the latest player-scores dataset from Kaggle, generates daily challenge CSVs, and exports `all_players.json` for autocomplete suggestions.
+- `build_transfer_datasets.py`: Preprocessing script that reads the local cached `player-scores` dataset (from `KAGGLEHUB_CACHE` or `~/.cache/kagglehub`), generates daily challenge CSVs, and exports `all_players.json` for autocomplete suggestions.
 - `fetch_daily.py`: The build script that compiles `templates/top_transfers_template.html` to `games/top_transfers.html` with today's target club/nationality and player list.
 - `templates/top_transfers_template.html`: The game UI template.
 
@@ -19,11 +19,11 @@ An entirely free, serverless, and autonomous football player transfer guessing g
 ### 1. Install Dependencies
 Ensure you have the required Python libraries installed:
 ```bash
-pip install pandas kagglehub
+pip install pandas
 ```
 
-### 2. Download Kaggle Dataset & Build Preprocessed Files
-Run the preprocessor script to download data from Kaggle and generate the database:
+### 2. Build Preprocessed Files from Local Cached Dataset
+Run the preprocessor script against your local cached `davidcariboo/player-scores` archive (resolved via `KAGGLEHUB_CACHE` or `~/.cache/kagglehub`) to generate the database:
 ```bash
 python3 build_transfer_datasets.py
 ```

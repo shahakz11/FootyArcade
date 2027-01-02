@@ -4572,6 +4572,22 @@ function runTests() {
       'Outreach Status must display reset instructions'
     );
     assert.ok(
+      flatStatus.includes('Auto-Send Enabled'),
+      'Outreach Status must display Auto-Send Enabled row'
+    );
+    assert.ok(
+      flatStatus.includes('Follow-Up Enabled'),
+      'Outreach Status must display Follow-Up Enabled row'
+    );
+    assert.ok(
+      flatStatus.includes('Daily Pipeline Trigger Installed'),
+      'Outreach Status must display Daily Pipeline Trigger Installed row'
+    );
+    assert.ok(
+      flatStatus.includes('Daily Monitor Trigger Installed'),
+      'Outreach Status must display Daily Monitor Trigger Installed row'
+    );
+    assert.ok(
       !flatStatus.includes(VALID_TOKEN),
       'Outreach Status must never leak OUTREACH_API_TOKEN'
     );

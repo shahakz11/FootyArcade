@@ -76,7 +76,7 @@
             --cf-land-stroke: #94a3b8;
             --cf-grid-stroke: rgba(15, 23, 42, 0.08);
             --cf-arc-flight: #0284c7;
-            --cf-arc-drive: #d97706;
+            --cf-arc-drive: #b45309;
             --cf-pin-fill: #0f172a;
             --cf-pin-active: #0284c7;
             --cf-label-bg: rgba(255, 255, 255, 0.94);
@@ -96,6 +96,22 @@
             --cf-label-bg: rgba(15, 23, 42, 0.92);
             --cf-label-text: #f8fafc;
             --cf-label-border: rgba(148, 163, 184, 0.28);
+        }
+        :root[data-contrast="high"] {
+            --cf-land-stroke: #475569;
+            --cf-grid-stroke: rgba(15, 23, 42, 0.18);
+            --cf-arc-flight: var(--fa-accent-sky, #075985);
+            --cf-arc-drive: var(--fa-accent-orange, #9a3412);
+            --cf-pin-active: var(--fa-accent-sky, #075985);
+            --cf-label-border: rgba(15, 23, 42, 0.35);
+        }
+        :root[data-theme="dark"][data-contrast="high"] {
+            --cf-land-stroke: #94a3b8;
+            --cf-grid-stroke: rgba(148, 163, 184, 0.24);
+            --cf-arc-flight: var(--fa-partial-text, #85c0f9);
+            --cf-arc-drive: var(--fa-accent-orange, #fdba74);
+            --cf-pin-active: var(--fa-partial-text, #85c0f9);
+            --cf-label-border: rgba(248, 250, 252, 0.45);
         }
 
         .cf-map-shell {
@@ -245,7 +261,7 @@
         </div>
 
         <!-- Inline SVG Career Flight Map & Odometer Card -->
-        <section class="cf-map-shell rounded-2xl overflow-hidden shadow-xl relative" aria-label="Career Flight Map">
+        <section class="cf-map-shell rounded-2xl overflow-hidden shadow-xl relative" aria-label="{{t.tpl_cf_map_title}}">
             <!-- Top Editorial HUD Strip -->
             <div class="flex items-center justify-between gap-2 px-3 sm:px-4 py-2 bg-surface/90 border-b border-white/10 backdrop-blur-sm">
                 <div class="min-w-0 flex items-center gap-2">
@@ -281,8 +297,8 @@
                      role="img"
                      aria-labelledby="flight-map-title flight-map-desc"
                      class="w-full h-full block">
-                    <title id="flight-map-title">Career Flight Map</title>
-                    <desc id="flight-map-desc">Chronological transfer flight map with city pins and distance arcs.</desc>
+                    <title id="flight-map-title">{{t.tpl_cf_map_title}}</title>
+                    <desc id="flight-map-desc">{{t.tpl_cf_map_desc_default}}</desc>
                     <g id="map-graticule"></g>
                     <g id="map-landmasses"></g>
                     <g id="map-routes"></g>

@@ -9,5 +9,4 @@ google-api-python-client
 google-auth-oauthlib
 pynacl
 flask
-kagglehub
 dnspython
