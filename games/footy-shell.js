@@ -1839,6 +1839,7 @@
       cycleDays: 360,
       mechanic: 'player_search',
       friction: 'standard',
+      maxScore: 10,
       supportsVar: true,
       initialLives: 5,
       lowerIsBetter: false,
@@ -1853,6 +1854,7 @@
       cycleDays: 360,
       mechanic: 'club_search',
       friction: 'standard',
+      maxScore: 10,
       supportsVar: true,
       initialLives: 5,
       lowerIsBetter: false,
@@ -1867,6 +1869,7 @@
       cycleDays: 360,
       mechanic: 'player_search',
       friction: 'standard',
+      maxScore: 10,
       supportsVar: true,
       initialLives: 6,
       lowerIsBetter: false,
@@ -1881,6 +1884,7 @@
       cycleDays: 360,
       mechanic: 'club_search',
       friction: 'standard',
+      maxScore: 5,
       supportsVar: true,
       initialLives: 3,
       lowerIsBetter: true,
@@ -1895,6 +1899,7 @@
       cycleDays: 360,
       mechanic: 'player_search',
       friction: 'standard',
+      maxScore: 8,
       supportsVar: true,
       initialLives: 5,
       lowerIsBetter: false,
@@ -1909,6 +1914,7 @@
       cycleDays: 365,
       mechanic: 'player_search',
       friction: 'standard',
+      maxScore: 5,
       supportsVar: false,
       initialLives: 5,
       lowerIsBetter: false,
@@ -1923,6 +1929,7 @@
       cycleDays: 360,
       mechanic: 'grid_lineup',
       friction: 'standard',
+      maxScore: 6,
       supportsVar: true,
       initialLives: 5,
       lowerIsBetter: false,
@@ -1937,6 +1944,7 @@
       cycleDays: 360,
       mechanic: 'grid_lineup',
       friction: 'low',
+      maxScore: 12,
       supportsVar: true,
       initialLives: 5,
       lowerIsBetter: false,
@@ -1951,6 +1959,7 @@
       cycleDays: 360,
       mechanic: 'grid_lineup',
       friction: 'standard',
+      maxScore: 60,
       supportsVar: true,
       initialLives: 5,
       lowerIsBetter: false,
@@ -1965,6 +1974,7 @@
       cycleDays: 360,
       mechanic: 'grid_lineup',
       friction: 'standard',
+      maxScore: 11,
       supportsVar: false,
       initialLives: 5,
       lowerIsBetter: false,
@@ -1979,6 +1989,7 @@
       cycleDays: 365,
       mechanic: 'quick_tap',
       friction: 'low',
+      maxScore: 10,
       supportsVar: false,
       initialLives: 0,
       lowerIsBetter: false,
@@ -1993,6 +2004,7 @@
       cycleDays: 365,
       mechanic: 'quick_tap',
       friction: 'low',
+      maxScore: 10,
       supportsVar: false,
       initialLives: 5,
       lowerIsBetter: false,
@@ -2007,6 +2019,7 @@
       cycleDays: 360,
       mechanic: 'grid_lineup',
       friction: 'low',
+      maxScore: 9,
       supportsVar: true,
       initialLives: 9,
       lowerIsBetter: false,
@@ -2021,6 +2034,7 @@
       cycleDays: 360,
       mechanic: 'player_search',
       friction: 'standard',
+      maxScore: 5,
       supportsVar: false,
       initialLives: 5,
       lowerIsBetter: false,
@@ -2033,6 +2047,19 @@
   });
 
   const findGame = (id) => GAMES_REGISTRY.find((g) => g.id === id);
+
+  function getActiveDailyGames() {
+    return GAMES_REGISTRY.filter((g) => g && g.id && g.status !== 'coming_soon');
+  }
+
+  function getActiveDailyGameCount() {
+    return getActiveDailyGames().length;
+  }
+
+  function getGameMaxScore(gameId, fallback = 10) {
+    const maxScore = findGame(gameId)?.maxScore;
+    return Number.isInteger(maxScore) && maxScore > 0 ? maxScore : fallback;
+  }
 
   function isVarSupportedGame(gameId) {
     return Boolean(findGame(gameId)?.supportsVar);
@@ -4481,7 +4508,7 @@
       if (modeWon) explorerModesWon++;
     }
 
-    const totalModes = _MS_DAILY_GAME_IDS.length || 12;
+    const totalModes = getActiveDailyGameCount() || _MS_DAILY_GAME_IDS.length || 14;
     const derivedSweepDates = [];
     for (const [dateStr, set] of completedByDate.entries()) {
       if (set.size >= totalModes) derivedSweepDates.push(dateStr);
@@ -4722,16 +4749,21 @@
         unit: pick('wins', 'victorias', 'vitórias'),
       };
     }
+    const modeCount = getActiveDailyGameCount() || _MS_DAILY_GAME_IDS.length || 14;
     if (badge.category === 'sweep') {
       const title =
         t === 1 ? uiT('m_sw', 'Clean Sweep') : uiT('m_swn', { count: t }, `Clean Sweep ×${t}`);
       const baseDesc =
         t === 1
-          ? pick('All 12 modes in 1 day', 'Los 12 modos en 1 día', 'Todos os 12 modos em 1 dia')
+          ? pick(
+              `All ${modeCount} modes in 1 day`,
+              `Los ${modeCount} modos en 1 día`,
+              `Todos os ${modeCount} modos em 1 dia`
+            )
           : pick(
-              `All 12 modes on ${t} days`,
-              `Los 12 modos en ${t} días`,
-              `Todos os 12 modos em ${t} dias`
+              `All ${modeCount} modes on ${t} days`,
+              `Los ${modeCount} modos en ${t} días`,
+              `Todos os ${modeCount} modos em ${t} dias`
             );
       const criteria = t === 1 && sweepCount > 1 ? `${baseDesc} · ${sweepCount}x` : baseDesc;
       return {
@@ -4754,9 +4786,9 @@
     return {
       title: uiT('m_ex', 'Mode Explorer'),
       criteria: pick(
-        'Won all 12 daily modes',
-        'Ganaste los 12 modos diarios',
-        'Venceu todos os 12 modos diários'
+        `Won all ${modeCount} daily modes`,
+        `Ganaste los ${modeCount} modos diarios`,
+        `Venceu todos os ${modeCount} modos diários`
       ),
       unit: pick('modes', 'modos', 'modos'),
     };
@@ -10360,7 +10392,7 @@
   }
 
   // ── Module: src/footy-ui/js/daily-scorecard-share.js ──
-  // Shared 12-game Daily Scorecard text + lazy PNG sharing module
+  // Shared Daily Scorecard text + lazy PNG sharing module
 
   const _ui = () =>
     typeof window !== 'undefined' && window.FootyUI
@@ -10383,7 +10415,7 @@
     const snapshot = cfg.snapshot ||
       dp?.getSnapshot?.({ context: cfg.context || 'hub', lang }) || {
         completed: 0,
-        total: 12,
+        total: getActiveDailyGameCount(),
         games: [],
       };
     const arcadeStreak =
@@ -16648,11 +16680,12 @@
     };
 
     const title = _stPick(lang, 'Arcade Statistics', 'Estadísticas Arcade', 'Estatísticas Arcade');
+    const activeModeCount = getActiveDailyGameCount();
     const subtitle = _stPick(
       lang,
-      'All 12 Daily Modes',
-      'Los 12 Modos Diarios',
-      'Todos os 12 Modos Diários'
+      `All ${activeModeCount} Daily Modes`,
+      `Los ${activeModeCount} Modos Diarios`,
+      `Todos os ${activeModeCount} Modos Diários`
     );
     const closeAria = statsT('stats_close_aria', 'Close statistics');
     const closeText = statsT('pwa_close_label', 'Close');
@@ -17983,13 +18016,20 @@
         'Playmaker Quiz Diário de Futebol'
       );
     const resetInfo = formatLocalUtcResetTime({ lang, timeZone: opts.timeZone, now: opts.now });
+    const activeModeCount =
+      typeof getActiveDailyGameCount === 'function'
+        ? getActiveDailyGameCount()
+        : typeof window !== 'undefined' &&
+            typeof window.FootyUI?.getActiveDailyGameCount === 'function'
+          ? window.FootyUI.getActiveDailyGameCount()
+          : 14;
     const description =
       opts.description ||
       `${_pickRem(
         lang,
-        "Play today's 12 daily games before",
-        'Juega los 12 retos diarios antes de',
-        'Jogue os 12 desafios diários antes de'
+        `Play today's ${activeModeCount} daily games before`,
+        `Juega los ${activeModeCount} retos diarios antes de`,
+        `Jogue os ${activeModeCount} desafios diários antes de`
       )} ${resetInfo.label}: ${url}`;
     return {
       lang,
@@ -21865,6 +21905,8 @@
         setDisplayPrefs,
         applyDisplayPrefs,
         GAMES_REGISTRY,
+        getActiveDailyGameCount,
+        getGameMaxScore,
         isNewGame,
         getGamePuzzleNum,
         getGamePuzzleDate,

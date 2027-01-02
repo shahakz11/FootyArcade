@@ -2654,7 +2654,7 @@ async function runTests() {
     await waitP;
     assert.strictEqual(sw.shownNotifications.length, 1);
     assert.ok(sw.shownNotifications[0].title.includes('Desafios Diários'));
-    assert.ok(sw.shownNotifications[0].opts.body.includes('12 jogos diários'));
+    assert.ok(sw.shownNotifications[0].opts.body.includes('14 jogos diários'));
     assert.strictEqual(sw.shownNotifications[0].opts.data.locale, 'pt');
     assert.strictEqual(
       sw.shownNotifications[0].opts.data.url,

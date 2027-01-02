@@ -494,7 +494,7 @@ test('localizes lobby stats modal completely in Spanish on /es/', () => {
   statsBtn.click();
   const modal = h.document.getElementById('stats-modal');
   assert.ok(modal.innerHTML.includes('Estadísticas Arcade'), 'Spanish lobby modal title');
-  assert.ok(modal.innerHTML.includes('Los 12 Modos Diarios'), 'Spanish lobby modal subtitle');
+  assert.ok(modal.innerHTML.includes('Los 14 Modos Diarios'), 'Spanish lobby modal subtitle');
   assert.ok(modal.innerHTML.includes('Racha Jugada'), 'Spanish played streak label');
   assert.ok(modal.innerHTML.includes('Mejor Racha Jugada'), 'Spanish best played streak label');
   assert.ok(modal.innerHTML.includes('Mejor Racha Ganada'), 'Spanish best win streak label');

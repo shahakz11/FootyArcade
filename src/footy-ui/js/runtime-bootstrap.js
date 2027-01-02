@@ -26,6 +26,8 @@ import {
 } from './core.js';
 import {
   GAMES_REGISTRY,
+  getActiveDailyGameCount,
+  getGameMaxScore,
   isNewGame,
   getGamePuzzleNum,
   getGamePuzzleDate,
@@ -109,6 +111,8 @@ export function bootstrapFootyRuntime(
       setDisplayPrefs,
       applyDisplayPrefs,
       GAMES_REGISTRY,
+      getActiveDailyGameCount,
+      getGameMaxScore,
       isNewGame,
       getGamePuzzleNum,
       getGamePuzzleDate,

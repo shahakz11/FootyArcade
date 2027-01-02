@@ -545,11 +545,21 @@
       const m = Number(data?.total_missing);
       return Number.isInteger(m) && m >= 1 ? m : 6;
     }
+    const ui = typeof window !== 'undefined' ? window.FootyUI : null;
+    if (typeof ui?.getGameMaxScore === 'function') {
+      const regMax = ui.getGameMaxScore(gameId, 0);
+      if (Number.isInteger(regMax) && regMax >= 1) return regMax;
+    } else if (Array.isArray(ui?.GAMES_REGISTRY)) {
+      const entry = ui.GAMES_REGISTRY.find((g) => g && g.id === gameId);
+      if (Number.isInteger(entry?.maxScore) && entry.maxScore >= 1) return entry.maxScore;
+    }
     if (gameId === 'club_connect') return 5;
     if (gameId === 'played_with') return 5;
     if (gameId === 'passport_fc') return 6;
     if (gameId === 'player_chain') return 8;
     if (gameId === 'this_and_that') return 12;
+    if (gameId === 'footy_grid') return 9;
+    if (gameId === 'career_flight') return 5;
     return 10;
   }
 
@@ -1748,6 +1758,8 @@
     linem_up: { en: "Lin'em Up", es: 'Alineación', pt: 'Escalação' },
     teammates: { en: 'Teammates', es: 'Compañeros', pt: 'Companheiros' },
     more_or_less: { en: 'More or Less', es: 'Más o Menos', pt: 'Mais ou Menos' },
+    footy_grid: { en: 'Footy Grid', es: 'Cuadrícula Fútbol', pt: 'Grade Futebol' },
+    career_flight: { en: 'Career Flight', es: 'Vuelo de Carrera', pt: 'Voo de Carreira' },
   };
 
   const ARCHIVE_STYLES = `
@@ -1896,10 +1908,21 @@ html[data-contrast="high"] .fa-ab-rbtn{background:var(--fa-badge-solved-bg,#fff7
   }
 
   function _getModeDisplayName(modeId, lang) {
+    const reg = _getArchiveModes().find((g) => g.id === modeId);
+    const i18n = typeof window !== 'undefined' ? window.FootyI18n : null;
+    if (reg?.nameKey && i18n) {
+      if (typeof i18n.tr === 'function') {
+        const translated = i18n.tr(reg.nameKey, '', null, lang);
+        if (translated && translated !== reg.nameKey) return translated;
+      }
+      if (typeof i18n.t === 'function') {
+        const translated = i18n.t(reg.nameKey, '');
+        if (translated && translated !== reg.nameKey) return translated;
+      }
+    }
     const entry = ARCHIVE_MODE_NAMES[modeId];
     if (entry) return entry[lang] || entry.en;
-    const reg = _getArchiveModes().find((g) => g.id === modeId);
-    return reg?.name || modeId;
+    return reg?.defaultName || reg?.name || modeId;
   }
 
   function _getModeBounds(modeObj) {

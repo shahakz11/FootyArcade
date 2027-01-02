@@ -18,6 +18,7 @@ export const GAMES_REGISTRY = [
     cycleDays: 360,
     mechanic: 'player_search',
     friction: 'standard',
+    maxScore: 10,
   },
   {
     id: 'transfer_destination',
@@ -29,6 +30,7 @@ export const GAMES_REGISTRY = [
     cycleDays: 360,
     mechanic: 'club_search',
     friction: 'standard',
+    maxScore: 10,
   },
   {
     id: 'top_scorers',
@@ -40,6 +42,7 @@ export const GAMES_REGISTRY = [
     cycleDays: 360,
     mechanic: 'player_search',
     friction: 'standard',
+    maxScore: 10,
   },
   {
     id: 'club_connect',
@@ -51,6 +54,7 @@ export const GAMES_REGISTRY = [
     cycleDays: 360,
     mechanic: 'club_search',
     friction: 'standard',
+    maxScore: 5,
   },
   {
     id: 'player_chain',
@@ -62,6 +66,7 @@ export const GAMES_REGISTRY = [
     cycleDays: 360,
     mechanic: 'player_search',
     friction: 'standard',
+    maxScore: 8,
   },
   {
     id: 'played_with',
@@ -73,6 +78,7 @@ export const GAMES_REGISTRY = [
     cycleDays: 365,
     mechanic: 'player_search',
     friction: 'standard',
+    maxScore: 5,
   },
   {
     id: 'passport_fc',
@@ -84,6 +90,7 @@ export const GAMES_REGISTRY = [
     cycleDays: 360,
     mechanic: 'grid_lineup',
     friction: 'standard',
+    maxScore: 6,
   },
   {
     id: 'this_and_that',
@@ -95,6 +102,7 @@ export const GAMES_REGISTRY = [
     cycleDays: 360,
     mechanic: 'grid_lineup',
     friction: 'low',
+    maxScore: 12,
   },
   {
     id: 'anyone_but',
@@ -106,6 +114,7 @@ export const GAMES_REGISTRY = [
     cycleDays: 360,
     mechanic: 'grid_lineup',
     friction: 'standard',
+    maxScore: 60,
   },
   {
     id: 'linem_up',
@@ -117,6 +126,7 @@ export const GAMES_REGISTRY = [
     cycleDays: 360,
     mechanic: 'grid_lineup',
     friction: 'standard',
+    maxScore: 11,
   },
   {
     id: 'teammates',
@@ -128,6 +138,7 @@ export const GAMES_REGISTRY = [
     cycleDays: 365,
     mechanic: 'quick_tap',
     friction: 'low',
+    maxScore: 10,
   },
   {
     id: 'more_or_less',
@@ -139,6 +150,7 @@ export const GAMES_REGISTRY = [
     cycleDays: 365,
     mechanic: 'quick_tap',
     friction: 'low',
+    maxScore: 10,
   },
   {
     id: 'footy_grid',
@@ -150,6 +162,7 @@ export const GAMES_REGISTRY = [
     cycleDays: 360,
     mechanic: 'grid_lineup',
     friction: 'low',
+    maxScore: 9,
   },
   {
     id: 'career_flight',
@@ -161,6 +174,7 @@ export const GAMES_REGISTRY = [
     cycleDays: 360,
     mechanic: 'player_search',
     friction: 'standard',
+    maxScore: 5,
   },
 ];
 GAMES_REGISTRY.forEach((g) => {
@@ -170,6 +184,19 @@ GAMES_REGISTRY.forEach((g) => {
 });
 
 const findGame = (id) => GAMES_REGISTRY.find((g) => g.id === id);
+
+export function getActiveDailyGames() {
+  return GAMES_REGISTRY.filter((g) => g && g.id && g.status !== 'coming_soon');
+}
+
+export function getActiveDailyGameCount() {
+  return getActiveDailyGames().length;
+}
+
+export function getGameMaxScore(gameId, fallback = 10) {
+  const maxScore = findGame(gameId)?.maxScore;
+  return Number.isInteger(maxScore) && maxScore > 0 ? maxScore : fallback;
+}
 
 export function isVarSupportedGame(gameId) {
   return Boolean(findGame(gameId)?.supportsVar);

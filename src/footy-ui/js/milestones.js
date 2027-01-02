@@ -1,7 +1,7 @@
 // Shared Milestone Badge Engine, One-Time Backfill, and Shareable Milestone Card Helpers
 import { todayStr, getLocale, getLocalePrefix, uiT, getDisplayPrefs } from './core.js';
 import { runtimeState } from './state.js';
-import { GAMES_REGISTRY } from './registry.js';
+import { GAMES_REGISTRY, getActiveDailyGameCount } from './registry.js';
 import { computeArcadeStreakMetrics } from './arcade-streak.js';
 import { toast } from './notifications.js';
 import { trackEvent, isPassAndPlayActive } from './analytics.js';
@@ -278,7 +278,7 @@ function computeMilestoneMetrics(referenceDate, opts = {}) {
     if (modeWon) explorerModesWon++;
   }
 
-  const totalModes = _MS_DAILY_GAME_IDS.length || 12;
+  const totalModes = getActiveDailyGameCount() || _MS_DAILY_GAME_IDS.length || 14;
   const derivedSweepDates = [];
   for (const [dateStr, set] of completedByDate.entries()) {
     if (set.size >= totalModes) derivedSweepDates.push(dateStr);
@@ -518,16 +518,21 @@ export function getMilestoneCopy(badge, opts = {}) {
       unit: pick('wins', 'victorias', 'vitórias'),
     };
   }
+  const modeCount = getActiveDailyGameCount() || _MS_DAILY_GAME_IDS.length || 14;
   if (badge.category === 'sweep') {
     const title =
       t === 1 ? uiT('m_sw', 'Clean Sweep') : uiT('m_swn', { count: t }, `Clean Sweep ×${t}`);
     const baseDesc =
       t === 1
-        ? pick('All 12 modes in 1 day', 'Los 12 modos en 1 día', 'Todos os 12 modos em 1 dia')
+        ? pick(
+            `All ${modeCount} modes in 1 day`,
+            `Los ${modeCount} modos en 1 día`,
+            `Todos os ${modeCount} modos em 1 dia`
+          )
         : pick(
-            `All 12 modes on ${t} days`,
-            `Los 12 modos en ${t} días`,
-            `Todos os 12 modos em ${t} dias`
+            `All ${modeCount} modes on ${t} days`,
+            `Los ${modeCount} modos en ${t} días`,
+            `Todos os ${modeCount} modos em ${t} dias`
           );
     const criteria = t === 1 && sweepCount > 1 ? `${baseDesc} · ${sweepCount}x` : baseDesc;
     return {
@@ -550,9 +555,9 @@ export function getMilestoneCopy(badge, opts = {}) {
   return {
     title: uiT('m_ex', 'Mode Explorer'),
     criteria: pick(
-      'Won all 12 daily modes',
-      'Ganaste los 12 modos diarios',
-      'Venceu todos os 12 modos diários'
+      `Won all ${modeCount} daily modes`,
+      `Ganaste los ${modeCount} modos diarios`,
+      `Venceu todos os ${modeCount} modos diários`
     ),
     unit: pick('modes', 'modos', 'modos'),
   };
