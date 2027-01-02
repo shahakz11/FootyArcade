@@ -17,6 +17,7 @@ const DISPATCH_MAX_ATTEMPTS = 3;
 const DISPATCH_RETRY_BASE_DELAY_MS = 500;
 const DISPATCH_RETRY_MAX_DELAY_MS = 2000;
 const DEFAULT_DEDUPE_WINDOW_SECONDS = 1800;
+const MAX_RUN_LOOKUP_BODY_CHARS = 262144;
 const ACTIVE_RUN_STATUSES = new Set(['queued', 'in_progress']);
 const PROBE_TIMEOUT_MS = 10000;
 const MAX_PROBE_BODY_CHARS = 4096;
@@ -76,6 +77,7 @@ export const CRON_DISPATCH_JOBS = Object.freeze([
     workflow: 'deploy.yml',
     utcHours: Object.freeze([0]),
     utcMinutes: Object.freeze([0]),
+    requireSameUtcDay: true,
     body: Object.freeze({
       ref: 'main',
       inputs: Object.freeze({ auto_detect_gas: 'true' }),
@@ -217,6 +219,16 @@ function computeRetryDelayMs(attempt, baseDelayMs, maxDelayMs, retryAfterHeader 
   return expDelay;
 }
 
+function isSameUtcDay(msA, msB) {
+  const a = new Date(msA);
+  const b = new Date(msB);
+  return (
+    a.getUTCFullYear() === b.getUTCFullYear() &&
+    a.getUTCMonth() === b.getUTCMonth() &&
+    a.getUTCDate() === b.getUTCDate()
+  );
+}
+
 function isMatchingWorkflowRun(run, job) {
   if (!run || typeof run !== 'object') return false;
   // Ignore pull_request dry-run checks (e.g. deploy.yml PR verification)
@@ -243,7 +255,19 @@ async function checkRecentWorkflowRun(job, owner, repo, token, fetchImpl, option
 
   const nowMs = Number.isFinite(options.nowMs) ? options.nowMs : Date.now();
   const lookupTimeoutMs = parsePositiveInt(options.lookupTimeoutMs, RUN_LOOKUP_TIMEOUT_MS);
-  const url = `${GITHUB_API_BASE}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows/${encodeURIComponent(job.workflow)}/runs?per_page=5`;
+  const requireSameUtcDay =
+    options.requireSameUtcDay !== undefined
+      ? Boolean(options.requireSameUtcDay)
+      : Boolean(job?.requireSameUtcDay);
+  const query = new URLSearchParams({
+    per_page: '5',
+    exclude_pull_requests: 'true',
+  });
+  const expectedRef = String(job?.body?.ref || '').trim();
+  if (expectedRef) {
+    query.set('branch', expectedRef);
+  }
+  const url = `${GITHUB_API_BASE}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows/${encodeURIComponent(job.workflow)}/runs?${query.toString()}`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), lookupTimeoutMs);
 
@@ -281,7 +305,26 @@ async function checkRecentWorkflowRun(job, owner, repo, token, fetchImpl, option
       return { skip: false, lookupFailed: true };
     }
 
-    const bodyText = await readBoundedText(res, 32768);
+    const bodyText = await readBoundedText(res, MAX_RUN_LOOKUP_BODY_CHARS + 1);
+    if (bodyText.length > MAX_RUN_LOOKUP_BODY_CHARS) {
+      const bytesRead = new TextEncoder().encode(
+        bodyText.slice(0, MAX_RUN_LOOKUP_BODY_CHARS)
+      ).byteLength;
+      console.warn(
+        JSON.stringify({
+          event: 'ops_cron_dedupe_lookup_warning',
+          id: job.id,
+          workflow: job.workflow,
+          status: res.status,
+          error: 'response_truncated',
+          bytesRead,
+          maxChars: MAX_RUN_LOOKUP_BODY_CHARS,
+          action: 'fail_open',
+        })
+      );
+      return { skip: false, lookupFailed: true };
+    }
+
     let parsed;
     try {
       parsed = JSON.parse(bodyText);
@@ -319,6 +362,9 @@ async function checkRecentWorkflowRun(job, owner, repo, token, fetchImpl, option
       const ts = run.run_started_at || run.created_at;
       const runMs = ts ? Date.parse(ts) : Number.NaN;
       if (Number.isFinite(runMs) && runMs <= nowMs + 60000 && nowMs - runMs <= dedupeWindowMs) {
+        if (requireSameUtcDay && !isSameUtcDay(runMs, nowMs)) {
+          continue;
+        }
         return {
           skip: true,
           reason: 'recent_run_within_dedupe_window',
