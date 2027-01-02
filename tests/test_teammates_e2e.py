@@ -416,6 +416,95 @@ class TestTeammatesE2E(PlaywrightE2ETestCase):
                 )
                 self.assert_no_page_errors(guard, f"teammates mobile fallback {route}")
 
+    def test_guess_input_explicit_visible_label_localized(self) -> None:
+        """Explicit visible <label for='guess-input'> is present, localized, and persists without runtime aria-label injection."""
+        cases = (
+            ("games/teammates.html", "Guess player"),
+            ("es/games/teammates.html", "Adivinar jugador"),
+            ("pt/games/teammates.html", "Adivinhar jogador"),
+        )
+        viewports = (
+            ("desktop", {"width": 1280, "height": 800}),
+            ("mobile", {"width": 375, "height": 667}),
+        )
+        for route, expected_label in cases:
+            for vp_name, viewport in viewports:
+                with self.subTest(route=route, viewport=vp_name):
+                    page, guard = self.open_isolated_page(viewport=viewport)
+                    page.goto(self.url_for(route), wait_until="domcontentloaded")
+                    page.wait_for_selector("#guess-controls")
+
+                    htp_modal = page.locator("#how-to-play-modal")
+                    if htp_modal.is_visible():
+                        page.locator("#close-how-to-play-btn2").click()
+                        expect(htp_modal).to_be_hidden(timeout=3000)
+
+                    label = page.locator('label[for="guess-input"]')
+                    guess_input = page.locator("#guess-input")
+                    expect(label).to_have_count(1)
+                    expect(label).to_be_visible()
+                    self.assertEqual(label.get_attribute("data-i18n"), "label_guess_player")
+
+                    label_text = label.inner_text().strip()
+                    self.assertGreater(len(label_text), 0, f"{route}: label text must be non-empty")
+                    self.assertEqual(
+                        label_text.lower(),
+                        expected_label.lower(),
+                        f"{route} ({vp_name}): expected label {expected_label!r}, got {label_text!r}",
+                    )
+
+                    # Native HTML label association without relying on runtime aria-label injection
+                    self.assertIsNone(
+                        guess_input.get_attribute("aria-label"),
+                        f"{route} ({vp_name}): #guess-input should not rely on runtime aria-label injection",
+                    )
+                    associated = page.evaluate(
+                        """() => {
+                            const inp = document.getElementById('guess-input');
+                            const lbl = document.querySelector('label[for="guess-input"]');
+                            return Boolean(inp && lbl && inp.labels && inp.labels.length === 1 && inp.labels[0] === lbl);
+                        }"""
+                    )
+                    self.assertTrue(
+                        associated,
+                        f"{route} ({vp_name}): #guess-input.labels must reference label[for='guess-input']",
+                    )
+
+                    # Label sits above #guess-input with zero horizontal overflow
+                    label_box = label.bounding_box()
+                    input_box = guess_input.bounding_box()
+                    self.assertIsNotNone(label_box)
+                    self.assertIsNotNone(input_box)
+                    assert label_box is not None and input_box is not None
+                    self.assertLessEqual(
+                        label_box["y"] + label_box["height"],
+                        input_box["y"] + 1,
+                        f"{route} ({vp_name}): label should sit above #guess-input: label={label_box}, input={input_box}",
+                    )
+
+                    scroll_width = page.evaluate("document.documentElement.scrollWidth")
+                    inner_width = page.evaluate("window.innerWidth")
+                    self.assertLessEqual(
+                        scroll_width,
+                        inner_width + 1,
+                        f"{route} ({vp_name}): horizontal overflow {scroll_width} > {inner_width}",
+                    )
+
+                    # Clicking the label focuses #guess-input, and label stays visible after typing
+                    label.click()
+                    focused_id = page.evaluate(
+                        "document.activeElement && document.activeElement.id"
+                    )
+                    self.assertEqual(
+                        focused_id,
+                        "guess-input",
+                        f"{route} ({vp_name}): clicking label must focus #guess-input",
+                    )
+                    guess_input.fill("Messi")
+                    expect(label).to_be_visible()
+
+                    self.assert_no_page_errors(guard, f"teammates label {route} {vp_name}")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
