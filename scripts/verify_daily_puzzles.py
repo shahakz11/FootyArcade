@@ -449,6 +449,7 @@ from scripts.player_catalog_cache import (
     load_cached_verifier_player_indexes,
     load_career_db_cached,
     load_json_cached,
+    load_merged_career_db_cached,
     load_raw_all_players,
 )
 
@@ -1906,10 +1907,12 @@ def _get_anyone_but_ref_data(reload_cache=False):
 
 
 def _get_anyone_but_career_db():
-    """Lazily load .player_career_db.pkl only when verifying potential nat_club homonyms."""
+    """Lazily load merged career DB (including post-cutoff delta clubs) when verifying nat_club homonyms."""
     cache_path = os.path.join(PROJECT_ROOT, ".player_career_db.pkl")
     if os.path.exists(cache_path):
-        _, _, club_to_entities, entity_name, _ = load_career_db_cached(cache_path)
+        _, _, club_to_entities, entity_name, _ = load_merged_career_db_cached(
+            base_dir=PROJECT_ROOT, pkl_path=cache_path
+        )
         return (club_to_entities, entity_name)
     return ({}, {})
 
@@ -2462,14 +2465,16 @@ class PuzzleVerifier:
         return norm_cn
 
     def _get_career_db_entities(self):
-        """Lazily load (club_to_entities, entity_name, entity_clubs) from .player_career_db.pkl."""
+        """Lazily load (club_to_entities, entity_name, entity_clubs) from merged career DB."""
         if hasattr(self, "_career_db_entities_cache"):
             return self._career_db_entities_cache
         pkl_path = os.path.join(PROJECT_ROOT, ".player_career_db.pkl")
         result = ({}, {}, {})
         if os.path.exists(pkl_path):
             try:
-                _pc, _pm, c2e, ename, eclubs = load_career_db_cached(pkl_path)
+                _pc, _pm, c2e, ename, eclubs = load_merged_career_db_cached(
+                    base_dir=PROJECT_ROOT, pkl_path=pkl_path
+                )
                 result = (c2e, ename, eclubs)
             except Exception:
                 result = ({}, {}, {})
@@ -9038,7 +9043,7 @@ class PuzzleVerifier:
         # 5. Deterministic Tier 1 free delta pipeline crosswalk, freshness, and hotlink checks
         self.audit_free_delta_pipeline(root_dir=root_dir)
 
-        return len(self.issues) - issues_before
+        return sum(1 for i in self.issues[issues_before:] if i.get("severity") == "ERROR")
 
     def audit_free_delta_pipeline(self, root_dir=PROJECT_ROOT):
         """Deterministic Tier 1 audit for data/entity_crosswalk.json and data/delta/*.json."""

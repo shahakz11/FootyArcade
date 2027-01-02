@@ -809,13 +809,20 @@ class ThisAndThatEngine:
             return cached
         league_info = LEAGUES.get(league_id, {})
         roster_pids = set()
+        indexed_pids = set()
         for comp_id in league_info.get("comp_ids", []):
             for pid in self.league_index_pids.get(comp_id, set()):
+                indexed_pids.add(pid)
                 name = self._resolve_entity_name(pid)
                 if name and self._is_valid_answer(name):
                     roster_pids.add(pid)
         for lclub in league_info.get("clubs", []):
             for pid in self.club_to_entities.get(lclub, set()):
+                # When data/league_membership_index.json is populated for this league,
+                # integer player_ids must be verified by the index (preventing false
+                # positives when a player joins a relegated club post-cutoff, e.g. Abha).
+                if indexed_pids and isinstance(pid, int):
+                    continue
                 name = self._resolve_entity_name(pid)
                 if (name, lclub) in DISALLOWED_PLAYER_CLUBS:
                     continue
