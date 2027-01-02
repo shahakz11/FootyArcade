@@ -302,6 +302,7 @@ FootyUI.bootGamePermalink(
     let guessHistory = [];
     let gameOver = false;
     let isWon = false;
+    let lastResultModalOpts = null;
     let displayedOdometerKm = 0;
     let odometerRafId = null;
 
@@ -776,7 +777,7 @@ FootyUI.bootGamePermalink(
       const modalSummary = document.getElementById('modal-route-summary');
       if (modalSummary) {
         const legs = getLegs();
-        modalSummary.textContent = `${legs.length} ${tr('cf_flight_log_heading', 'Legs')} · ${formatKm(activeGameData?.total_distance_km || 0)} ${tr('cf_odometer_unit', 'km')}`;
+        modalSummary.textContent = `${legs.length} ${tr('cf_route_legs_unit', 'legs')} · ${formatKm(activeGameData?.total_distance_km || 0)} ${tr('cf_odometer_unit', 'km')}`;
       }
       return name;
     }
@@ -855,7 +856,7 @@ FootyUI.bootGamePermalink(
         const livesLeft =
           typeof res.lives === 'number' ? res.lives : livesCtrl ? livesCtrl.get() : 0;
 
-        modal.show({
+        lastResultModalOpts = {
           isRestore,
           gameId: GAME_ID,
           puzzleNum,
@@ -889,7 +890,8 @@ FootyUI.bootGamePermalink(
                 { player: pName, km: totalKmStr }
               ),
           backInTimeLinks: bitLinks,
-        });
+        };
+        modal.show(lastResultModalOpts);
       },
     });
 
@@ -926,10 +928,10 @@ FootyUI.bootGamePermalink(
       );
       const bitLinks =
         typeof FootyUI.buildBackInTimeLinks === 'function'
-          ? FootyUI.buildBackInTimeLinks(GAME_ID, puzzleNum, maxBackDays, storage)
+          ? FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum)
           : [];
 
-      modal.show({
+      lastResultModalOpts = {
         gameId: GAME_ID,
         puzzleNum,
         won: isWon,
@@ -960,7 +962,8 @@ FootyUI.bootGamePermalink(
               { player: pName, km: totalKmStr }
             ),
         backInTimeLinks: bitLinks,
-      });
+      };
+      modal.show(lastResultModalOpts);
     }
 
     function showError(msg) {
@@ -1144,13 +1147,27 @@ FootyUI.bootGamePermalink(
         if (!gameOver) persistence.save();
       });
 
-      document.getElementById('give-up-btn')?.addEventListener('click', () => {
-        if (gameOver) return;
-        const msg = tr(
-          'give_up_confirm',
-          'Are you sure you want to give up this match? Your current score will be recorded.'
-        );
-        const performGiveUp = () => {
+      FootyEngineKit.bindGiveUpButton({
+        gameId: GAME_ID,
+        storage,
+        isBackInTime,
+        isGameOver: () => gameOver,
+        getScore: () => 0,
+        messageKey: 'give_up_confirm',
+        messageFallback:
+          'Are you sure you want to give up this match? Your current score will be recorded.',
+        getHintAction: () => {
+          if (!showSeasonHint) {
+            const seasonBtn = document.getElementById('hint-season-btn');
+            if (seasonBtn) return () => seasonBtn.click();
+          }
+          if (!showFeeHint) {
+            const feeBtn = document.getElementById('hint-fee-btn');
+            if (feeBtn) return () => feeBtn.click();
+          }
+          return null;
+        },
+        onConfirm: () => {
           if (typeof FootyUI.trackGiveUp === 'function') {
             FootyUI.trackGiveUp({
               step: revealedLegCount,
@@ -1162,29 +1179,117 @@ FootyUI.bootGamePermalink(
           }
           if (livesCtrl) livesCtrl.set(0, { silent: true });
           endGame(false);
-        };
-        if (typeof FootyUI?.confirm === 'function') {
-          FootyUI.confirm({
-            title: tr('give_up_title', 'GIVE UP?'),
-            message: msg,
-            confirmText: tr('give_up_confirm_btn', 'GIVE UP'),
-            cancelText: tr('top10_reveal_player_cancel', 'CANCEL'),
-            onConfirm: performGiveUp,
-          });
-        } else {
-          performGiveUp();
-        }
+        },
       });
 
       document.getElementById('reopen-modal-btn')?.addEventListener('click', () => {
-        if (gameOver && modal && typeof modal.reopen === 'function') {
-          modal.reopen();
+        if (gameOver && modal && typeof modal.show === 'function' && lastResultModalOpts) {
+          modal.show({ ...lastResultModalOpts, isRestore: true });
         }
       });
     }
 
+    function migrateLegacyCareerFlightStorage() {
+      if (typeof localStorage === 'undefined') return;
+      const STORAGE_KEY = 'footy_v2_career_flight';
+      const IP_KEY = `${STORAGE_KEY}_inprogress`;
+      const LEGACY_LAUNCH_UTC = Date.UTC(2026, 6, 27);
+      const NEW_LAUNCH_STR = '2026-12-23';
+      const LEGACY_OFFSET = 149; // 2026-12-23 minus 2026-07-27
+      const legacyDateForNum = (n) => {
+        const d = new Date(LEGACY_LAUNCH_UTC + (n - 1) * 86400000);
+        return d.toISOString().slice(0, 10);
+      };
+      const newNumForDate = (dateStr) => {
+        if (typeof FootyUI?.getGamePuzzleNum === 'function') {
+          return FootyUI.getGamePuzzleNum(GAME_ID, dateStr);
+        }
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr || '');
+        if (!m) return 0;
+        const diff = Math.floor(
+          (Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(2026, 11, 23)) / 86400000
+        );
+        return diff >= 0 ? diff + 1 : 0;
+      };
+
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (
+            parsed &&
+            typeof parsed === 'object' &&
+            parsed.history &&
+            typeof parsed.history === 'object'
+          ) {
+            let changed = false;
+            const nextHist = {};
+            for (const [k, v] of Object.entries(parsed.history)) {
+              if (!v || typeof v !== 'object') {
+                nextHist[k] = v;
+                continue;
+              }
+              const isArch = k.startsWith('bit_');
+              const n = Number(isArch ? k.slice(4) : k);
+              if (
+                Number.isInteger(n) &&
+                n >= 150 &&
+                typeof v.date === 'string' &&
+                v.date >= NEW_LAUNCH_STR
+              ) {
+                if (!isArch && legacyDateForNum(n) === v.date) {
+                  const mapped = newNumForDate(v.date);
+                  if (mapped > 0 && mapped !== n) {
+                    const nk = String(mapped);
+                    if (!parsed.history[nk]) nextHist[nk] = v;
+                    if (Number(parsed.lastPuzzleNum) === n) parsed.lastPuzzleNum = mapped;
+                    changed = true;
+                    continue;
+                  }
+                } else if (isArch && v.date < '2027-05-01') {
+                  const mapped = n - LEGACY_OFFSET;
+                  const nk = `bit_${mapped}`;
+                  if (mapped >= 1 && !parsed.history[nk]) {
+                    nextHist[nk] = v;
+                    changed = true;
+                    continue;
+                  }
+                }
+              }
+              nextHist[k] = v;
+            }
+            if (changed) {
+              parsed.history = nextHist;
+              FootyEngineKit.writeJsonStorage(STORAGE_KEY, parsed, GAME_ID);
+            }
+          }
+        }
+      } catch (_) {}
+
+      try {
+        const rawIp = localStorage.getItem(IP_KEY);
+        if (rawIp) {
+          const ip = JSON.parse(rawIp);
+          if (
+            ip &&
+            typeof ip === 'object' &&
+            Number(ip.puzzleNum) >= 150 &&
+            typeof ip.date === 'string' &&
+            ip.date >= NEW_LAUNCH_STR &&
+            legacyDateForNum(Number(ip.puzzleNum)) === ip.date
+          ) {
+            const mapped = newNumForDate(ip.date);
+            if (mapped > 0 && mapped !== Number(ip.puzzleNum)) {
+              FootyEngineKit.writeJsonStorage(IP_KEY, { ...ip, puzzleNum: mapped }, GAME_ID);
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
     // ── Boot ──────────────────────────────────────────────────
     FootyEngineKit.onReady(() => {
+      migrateLegacyCareerFlightStorage();
       const ui = FootyEngineKit.createStandardUI({
         gameId: GAME_ID,
         accentColor: ACCENT_HEX,
