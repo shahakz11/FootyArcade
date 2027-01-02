@@ -4512,6 +4512,19 @@ jobs:
                 workflow_text,
                 "auto-update-prs.yml must not retain dead pull_request job or concurrency expressions",
             )
+            for forbidden_inline_token in (
+                "MAX_ACTIVE_WORKFLOW_RUNS",
+                "AUTO_UPDATE_MAX_ACTIVE_RUNS",
+                "isSinglePrTrigger",
+                "isBulkAutomatedTrigger",
+                "context.payload.pull_request",
+                "listWorkflowRunsForRepo",
+            ):
+                self.assertNotIn(
+                    forbidden_inline_token,
+                    workflow_text,
+                    f"auto-update-prs.yml must not retain dead inline-script token {forbidden_inline_token!r} while restricted to workflow_dispatch",
+                )
         else:
             self.assertTrue(
                 bool(automated_triggers),
