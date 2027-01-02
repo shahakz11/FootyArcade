@@ -56,8 +56,8 @@ class TestCareerFlightShort(unittest.TestCase):
         Verifies that transfers are ordered chronologically from first club to last club,
         reversing the puzzle's default reverse chronological order.
         """
-        # Puzzle #10 is Danilo (Santos -> Porto -> Real Madrid -> Manchester City -> Juventus)
-        data = load_destination_puzzle(puzzle_num_override=10)
+        # Puzzle #139 in daily_career_flight_games.csv is Danilo (Santos -> Porto -> Real Madrid -> Manchester City -> Juventus)
+        data = load_destination_puzzle(puzzle_num_override=139)
         self.assertEqual(data["player_name"], "Danilo")
         self.assertEqual(data["nationality"], "Brazil")
 
@@ -154,7 +154,7 @@ class TestCareerFlightShort(unittest.TestCase):
         """Verifies rich SEO-optimized mystery-quiz metadata generation for YouTube and Instagram."""
         from render_career_flight_short import generate_career_flight_metadata
 
-        data = load_destination_puzzle(puzzle_num_override=10)
+        data = load_destination_puzzle(puzzle_num_override=139)
         meta = generate_career_flight_metadata(data)
 
         # YouTube Title: mystery quiz framing without spoiling player name
@@ -282,10 +282,10 @@ class TestCareerFlightShort(unittest.TestCase):
         Verifies that domestic transfers are assigned 'car' travel method
         and international transfers are assigned 'flight' travel method.
         """
-        # Puzzle #14: Nathan Aké (all domestic in England)
-        ake_data = load_destination_puzzle(puzzle_num_override=14)
-        self.assertEqual(ake_data["player_name"], "Nathan Aké")
-        for leg in ake_data["legs"]:
+        # Puzzle #32: Harry Maguire (all domestic in England)
+        domestic_data = load_destination_puzzle(puzzle_num_override=32)
+        self.assertEqual(domestic_data["player_name"], "Harry Maguire")
+        for leg in domestic_data["legs"]:
             self.assertEqual(
                 leg["travel_method"],
                 "car",
@@ -293,8 +293,8 @@ class TestCareerFlightShort(unittest.TestCase):
             )
             self.assertTrue(leg["is_domestic"])
 
-        # Puzzle #10: Danilo (all international transfers)
-        danilo_data = load_destination_puzzle(puzzle_num_override=10)
+        # Puzzle #139: Danilo (all international transfers)
+        danilo_data = load_destination_puzzle(puzzle_num_override=139)
         for leg in danilo_data["legs"]:
             self.assertEqual(
                 leg["travel_method"],
@@ -303,29 +303,29 @@ class TestCareerFlightShort(unittest.TestCase):
             )
             self.assertFalse(leg["is_domestic"])
 
-        # Puzzle #7: Ademola Lookman (mixed domestic car + international flight)
-        lookman_data = load_destination_puzzle(puzzle_num_override=7)
+        # Puzzle #40: Ademola Lookman (mixed domestic car + international flight)
+        lookman_data = load_destination_puzzle(puzzle_num_override=40)
         methods = [leg["travel_method"] for leg in lookman_data["legs"]]
         self.assertIn("car", methods)
         self.assertIn("flight", methods)
 
     def test_metadata_for_domestic_and_mixed_transfers(self):
         """Verifies metadata adapts title, description, and hashtags for car travel and mixed routes."""
-        # Nathan Aké: All domestic
-        ake_data = load_destination_puzzle(puzzle_num_override=14)
-        ake_meta = generate_career_flight_metadata(ake_data)
-        self.assertIn("Career Road Trip", ake_meta["youtube_title"])
-        self.assertNotIn("Nathan Aké", ake_meta["youtube_title"])
-        self.assertIn("🚗", ake_meta["youtube_title"])
-        self.assertIn("Total Distance Driven", ake_meta["youtube_description"])
-        self.assertIn("CAREER ROAD TRIP", ake_meta["instagram_caption"])
-        self.assertNotIn("NATHAN AKÉ", ake_meta["instagram_caption"].splitlines()[0])
-        self.assertIn("🚗", ake_meta["instagram_caption"])
-        self.assertIn("career road trip", ake_meta["youtube_tags"])
-        self.assertIn("car travel", ake_meta["youtube_tags"])
+        # Harry Maguire: All domestic
+        domestic_data = load_destination_puzzle(puzzle_num_override=32)
+        domestic_meta = generate_career_flight_metadata(domestic_data)
+        self.assertIn("Career Road Trip", domestic_meta["youtube_title"])
+        self.assertNotIn("Harry Maguire", domestic_meta["youtube_title"])
+        self.assertIn("🚗", domestic_meta["youtube_title"])
+        self.assertIn("Total Distance Driven", domestic_meta["youtube_description"])
+        self.assertIn("CAREER ROAD TRIP", domestic_meta["instagram_caption"])
+        self.assertNotIn("HARRY MAGUIRE", domestic_meta["instagram_caption"].splitlines()[0])
+        self.assertIn("🚗", domestic_meta["instagram_caption"])
+        self.assertIn("career road trip", domestic_meta["youtube_tags"])
+        self.assertIn("car travel", domestic_meta["youtube_tags"])
 
         # Ademola Lookman: Mixed
-        lookman_data = load_destination_puzzle(puzzle_num_override=7)
+        lookman_data = load_destination_puzzle(puzzle_num_override=40)
         lookman_meta = generate_career_flight_metadata(lookman_data)
         self.assertIn("Career Journey", lookman_meta["youtube_title"])
         self.assertNotIn("Ademola Lookman", lookman_meta["youtube_title"])
@@ -345,13 +345,19 @@ class TestCareerFlightShort(unittest.TestCase):
         airplane_sprite = Image.open(AIRPLANE_PATH).convert("RGBA")
         car_sprite = Image.open(CAR_PATH).convert("RGBA")
 
-        ake_data = load_destination_puzzle(puzzle_num_override=14)
-        tl = build_video_timeline(ake_data)
+        domestic_data = load_destination_puzzle(puzzle_num_override=32)
+        tl = build_video_timeline(domestic_data)
 
         # Active car leg frame
         frame_idx = tl["intro_frames"] + 15
         frame_img = render_flight_frame(
-            frame_idx, tl, ake_data, globe_renderer, airplane_sprite, None, car_sprite=car_sprite
+            frame_idx,
+            tl,
+            domestic_data,
+            globe_renderer,
+            airplane_sprite,
+            None,
+            car_sprite=car_sprite,
         )
         self.assertEqual(frame_img.size, (1080, 1920))
         self.assertEqual(frame_img.mode, "RGB")
@@ -399,7 +405,7 @@ class TestCareerFlightShort(unittest.TestCase):
         self.assertNotIn("caption_text", sig.parameters)
         self.assertNotIn("caption_cache", sig.parameters)
 
-        puzzle = load_destination_puzzle(puzzle_num_override=10)
+        puzzle = load_destination_puzzle(puzzle_num_override=139)
         tl = build_video_timeline(puzzle)
 
         globe = GlobeRenderer()
@@ -778,7 +784,7 @@ class TestCareerFlightShort(unittest.TestCase):
         import render_career_flight_short as rcf
         import scripts.badge_manager as bm
 
-        hulk_data = load_destination_puzzle(puzzle_num_override=161)
+        hulk_data = load_destination_puzzle(puzzle_num_override=64)
         self.assertEqual(hulk_data["player_name"], "Hulk")
         tl = build_video_timeline(hulk_data)
 
@@ -898,8 +904,8 @@ class TestCareerFlightShort(unittest.TestCase):
         bm.clear_badge_cache()
 
     def test_hulk_metadata_normalizes_club_names_and_avoids_spoiler_lead(self):
-        """Verifies Hulk #161 EN/ES metadata uses normalized club names and mystery quiz openings."""
-        hulk_data = load_destination_puzzle(puzzle_num_override=161)
+        """Verifies Hulk #64 EN/ES metadata uses normalized club names and mystery quiz openings."""
+        hulk_data = load_destination_puzzle(puzzle_num_override=64)
 
         for lang in ("en", "es"):
             meta = generate_career_flight_metadata(hulk_data, lang=lang)
@@ -932,7 +938,7 @@ class TestCareerFlightShort(unittest.TestCase):
         from scipy.io import wavfile
         import render_career_flight_short as rcf
 
-        hulk_data = load_destination_puzzle(puzzle_num_override=161)
+        hulk_data = load_destination_puzzle(puzzle_num_override=64)
         tl = build_video_timeline(hulk_data)
         legs_end_sec = (tl["intro_frames"] / float(rcf.FPS)) + (
             len(tl["legs"]) * float(tl["leg_duration"])

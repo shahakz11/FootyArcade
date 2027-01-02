@@ -95,7 +95,8 @@ DEFAULT_GLOBE_R = 640
 EARTH_TEX_PATH = os.path.join(BASE_DIR, "assets", "map", "earth_day_2048.jpg")
 AIRPLANE_PATH = os.path.join(BASE_DIR, "assets", "map", "airplane.png")
 CAR_PATH = os.path.join(BASE_DIR, "assets", "map", "car.png")
-DESTINATION_CSV = os.path.join(BASE_DIR, "daily_destination_games.csv")
+CAREER_FLIGHT_CSV = os.path.join(BASE_DIR, "daily_career_flight_games.csv")
+DESTINATION_CSV = CAREER_FLIGHT_CSV
 
 # HUD geometry constants shared by render_flight_frame and fit_career_flight_hud_text
 HUD_HEADER_CENTER_X = 430
@@ -452,12 +453,13 @@ def load_destination_puzzle(target_date=None, puzzle_num_override=None):
         p_df = df[df["game_day"] == 75].copy()
         puzzle_id = 75
 
-    # Switch order: The actual puzzle presents transfers in reverse order (last to first).
-    # We switch it up to chronological order (first club to last club).
+    # Switch order: sort chronologically when every leg carries a transfer_date;
+    # otherwise preserve CSV chronological row order (e.g. historical_careers.json routes).
     p_df["transfer_date_dt"] = pd.to_datetime(
         p_df["transfer_date"], format="mixed", errors="coerce"
     )
-    p_df = p_df.sort_values("transfer_date_dt", ascending=True)
+    if p_df["transfer_date_dt"].notna().all():
+        p_df = p_df.sort_values("transfer_date_dt", ascending=True, kind="mergesort")
 
     player_name = p_df["player_name"].iloc[0]
     nationality = p_df["country_of_citizenship"].iloc[0]

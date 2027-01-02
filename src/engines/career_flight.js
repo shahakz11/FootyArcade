@@ -487,13 +487,13 @@ FootyUI.bootGamePermalink(
       visibleLegs.forEach((leg, idx) => {
         const p1 = projectLatLon(leg.from_loc.lat, leg.from_loc.lon);
         const p2 = projectLatLon(leg.to_loc.lat, leg.to_loc.lon);
-        if (idx === 0) {
+        if (idx === 0 || leg.from_club !== visibleLegs[idx - 1].to_club) {
           stops.push({
             x: p1.x,
             y: p1.y,
             city: leg.from_loc.city || leg.from_club,
             flag: leg.from_loc.flag || '',
-            isOrigin: true,
+            isOrigin: idx === 0,
             isActive: false,
           });
         }

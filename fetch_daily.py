@@ -4244,7 +4244,7 @@ def load_more_or_less(puzzle_num):
 
 
 def _build_career_flight_payload_from_rows(day_rows, game_day):
-    """Build a chronological Career Flight puzzle dict from daily_destination_games.csv rows.
+    """Build a chronological Career Flight puzzle dict from daily_career_flight_games.csv rows.
     Returns (payload_dict, fallback_clubs_list)."""
     from scripts.geo_manager import (
         get_club_location,
@@ -4257,13 +4257,21 @@ def _build_career_flight_payload_from_rows(day_rows, game_day):
         return None, []
 
     # Sort transfers chronologically (oldest first — opposite of transfer_destination)
-    sorted_rows = sorted(
-        day_rows,
-        key=lambda r: (
-            str(r.get("transfer_date") or r.get("transfer_date_str") or "")[:10],
-            str(r.get("transfer_season") or ""),
-        ),
+    # when every row carries a transfer_date; preserve CSV chronological row order otherwise.
+    all_have_dates = all(
+        str(r.get("transfer_date") or r.get("transfer_date_str") or "").strip()[:10]
+        for r in day_rows
     )
+    if all_have_dates:
+        sorted_rows = sorted(
+            day_rows,
+            key=lambda r: (
+                str(r.get("transfer_date") or r.get("transfer_date_str") or "")[:10],
+                str(r.get("transfer_season") or ""),
+            ),
+        )
+    else:
+        sorted_rows = list(day_rows)
 
     first_row = sorted_rows[0]
     player_id = normalize_entity_id(first_row.get("player_id"))
@@ -4370,9 +4378,9 @@ def _build_career_flight_payload_from_rows(day_rows, game_day):
     return payload, fallback_clubs
 
 
-def load_career_flight(puzzle_num, csv_path="daily_destination_games.csv"):
+def load_career_flight(puzzle_num, csv_path="daily_career_flight_games.csv"):
     """Returns (game_data_dict, extra_data_dict) for the career_flight game.
-    Builds chronological career flight legs from daily_destination_games.csv using
+    Builds chronological career flight legs from daily_career_flight_games.csv using
     scripts.geo_manager and excludes puzzles containing unmapped Central Europe
     fallback coordinates."""
     index = _get_csv_row_index(csv_path)
