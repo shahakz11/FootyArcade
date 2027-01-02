@@ -2497,6 +2497,13 @@
         "display_name": "Queens Park Rangers",
         "aliases": [],
         "hidden": false
+      },
+      {
+        "display_name": "Estudiantes LP",
+        "aliases": [
+          "Estudiantes de La Plata"
+        ],
+        "hidden": false
       }
     ],
     "hidden_standalone": [

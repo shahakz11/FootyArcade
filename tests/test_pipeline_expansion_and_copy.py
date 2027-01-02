@@ -145,7 +145,9 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
 
             with open(out_cal, encoding="utf-8") as f:
                 saved_cal = json.load(f)
-            ligue1_events = [e for e in saved_cal if e["competition"] == "Ligue 1"]
+            ligue1_events = [
+                e for e in saved_cal if e["competition"] == "Ligue 1" and not e.get("milestone")
+            ]
             self.assertEqual(len(ligue1_events), 2)
             self.assertTrue(any(e["clash_name"] == "Le Classique" for e in ligue1_events))
 
@@ -1250,8 +1252,23 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
             with open(raw_cache, "w", encoding="utf-8") as f:
                 json.dump(cache_payload, f)
 
+            short_curated = [
+                {
+                    "date": "2027-11-29",
+                    "clash_name": "Copa Libertadores 2027 Final",
+                    "competition": "Copa Libertadores",
+                    "home_club": "",
+                    "away_club": "",
+                    "milestone": True,
+                }
+            ]
             buf = io.StringIO()
-            with contextlib.redirect_stdout(buf):
+            with (
+                mock.patch.object(
+                    sync_fixtures_calendar, "CURATED_TOURNAMENT_FIXTURES", short_curated
+                ),
+                contextlib.redirect_stdout(buf),
+            ):
                 is_valid = sync_fixtures_calendar.validate_fixtures(
                     [],
                     raw_cache_path=raw_cache,
@@ -1267,6 +1284,44 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
             self.assertIn("CURATED_TOURNAMENT_FIXTURES", output)
             # Competitions covering up to 2027-12-24 should NOT warn
             self.assertNotIn("Competition 'PL'", output)
+
+    def test_2027_28_milestones_hooks_and_zero_horizon_warnings(self):
+        """2027/28 UEFA/Big-5/FIFA milestones have distinct EN/ES/PT hooks and clear all horizon warnings."""
+        curated = sync_fixtures_calendar.CURATED_TOURNAMENT_FIXTURES
+        h2_2027_milestones = [
+            ev for ev in curated if ev.get("milestone") and ev.get("date", "") >= "2027-08-14"
+        ]
+        self.assertGreaterEqual(len(h2_2027_milestones), 30)
+        for ev in h2_2027_milestones:
+            self.assertEqual(ev.get("home_club"), "", f"Milestone must have empty home_club: {ev}")
+            self.assertEqual(ev.get("away_club"), "", f"Milestone must have empty away_club: {ev}")
+            hook = str(ev.get("hook") or "").strip()
+            hook_es = str(ev.get("hook_es") or "").strip()
+            hook_pt = str(ev.get("hook_pt") or "").strip()
+            self.assertTrue(hook and hook_es and hook_pt, f"Missing localized hooks in {ev}")
+            self.assertEqual(
+                len({hook, hook_es, hook_pt}),
+                3,
+                f"Expected distinct EN/ES/PT hooks in {ev}",
+            )
+
+        # Verify UEFA 2027/28 League Phase MD1-MD6 are all present for UCL, UEL, and UECL
+        for comp_name in ("Champions League", "Europa League", "Conference League"):
+            md_names = {
+                ev["clash_name"] for ev in h2_2027_milestones if ev.get("competition") == comp_name
+            }
+            for md in range(1, 7):
+                self.assertTrue(
+                    any(f"MD{md}" in name for name in md_names),
+                    f"Missing 2027/28 {comp_name} MD{md} milestone",
+                )
+
+        # Verify _collect_horizon_warnings returns 0 warnings on committed cache + ledger
+        warnings = sync_fixtures_calendar._collect_horizon_warnings(
+            sync_fixtures_calendar.DEFAULT_RAW_CACHE_FILE,
+            ledger_path=sync_fixtures_calendar.DEFAULT_LEDGER_FILE,
+        )
+        self.assertEqual(warnings, [], f"Expected 0 horizon warnings, got: {warnings}")
 
     def test_europa_and_conference_league_espn_routing_filtering_and_intl_windows(self):
         """Verify 8-competition registration, direct ESPN routing for EL/ECL, TOP_TEAMS filtering, and 2027 international windows."""
