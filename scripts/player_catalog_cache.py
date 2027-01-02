@@ -651,15 +651,6 @@ def _build_canonical_fetch_daily_index(players):
     return (fd_by_name_nat, fd_by_name, fd_by_id)
 
 
-def _build_canonical_indexes_from_sorted(players):
-    """Builds the `(tat, anyone_but, fetch_daily)` index views from a sorted canonical player sequence."""
-    return {
-        "tat": _build_canonical_tat_index(players),
-        "anyone_but": _build_canonical_anyone_but_index(players),
-        "fetch_daily": _build_canonical_fetch_daily_index(players),
-    }
-
-
 def _build_resolver_preindexed(raw_players, cfg):
     """
     Builds pre-indexed lookup maps for `CanonicalPlayerResolver` in a single pass
