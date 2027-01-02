@@ -10,7 +10,7 @@
   "assets": {
     "games/footy-lobby-critical.min.css": "21ea28bfd31202fe6a9eda23a8a2ea6d65f69652818eb90f94628c23dab58285",
     "games/footy-lobby-deferred.min.css": "06e4cc26396e8a053562155af5392af28d05d6131b916f84991009d494a2b725",
-    "games/footy-ui.min.css": "49e4bca984b8075ba63f8d6bbab2633e3b89928bef2581da8673bfe839452027",
+    "games/footy-ui.min.css": "e9804bb26d3557121290de33d17ec87c6243eec2b84e9a42ce0845daaaf26daf",
     "games/footy-lobby.min.js": "1ff99af3f75be1ecd0f31d4f828524a0767a0e321c789283c12dd197d1ee1f3b"
   },
   "routes": {
