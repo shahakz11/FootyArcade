@@ -3,6 +3,11 @@
 
 import { isMobileOrTouchDevice } from './share-transport.js';
 import { formatH2HShareText } from './h2h-share-copy.js';
+import { GAMES_REGISTRY } from './registry.js';
+
+const SCORECARD_WEEKLY_DAYS = 7;
+const DEFAULT_DAILY_GAME_COUNT = GAMES_REGISTRY.length;
+const DEFAULT_WEEKLY_GAME_COUNT = DEFAULT_DAILY_GAME_COUNT * SCORECARD_WEEKLY_DAYS;
 
 const CARD_SIZE = 1080;
 const FONT_DISPLAY =
@@ -2408,8 +2413,8 @@ export function renderGlobalLeaderboardScorecardCanvas(data, canvasFactory) {
     : Number.isFinite(Number(opts.maxGames)) && Number(opts.maxGames) > 0
       ? Math.round(Number(opts.maxGames))
       : isWeekly
-        ? 84
-        : 12;
+        ? DEFAULT_WEEKLY_GAME_COUNT
+        : DEFAULT_DAILY_GAME_COUNT;
 
   const fmtPts = (n) => _scFmtNum(n, lang);
 
@@ -2684,17 +2689,17 @@ export function renderGlobalLeaderboardScorecardCanvas(data, canvasFactory) {
               )
             : _scPick(
                 {
-                  en: 'Invite friends and play all 12 daily football games',
-                  es: 'Invita a tus amigos y juega los 12 retos diarios',
-                  pt: 'Convide amigos e jogue os 12 desafios diários',
+                  en: `Invite friends and play all ${DEFAULT_DAILY_GAME_COUNT} daily football games`,
+                  es: `Invita a tus amigos y juega los ${DEFAULT_DAILY_GAME_COUNT} retos diarios`,
+                  pt: `Convide amigos e jogue os ${DEFAULT_DAILY_GAME_COUNT} desafios diários`,
                 },
                 lang
               )
           : _scPick(
               {
-                en: 'Play all 12 daily football games to climb the global board',
-                es: 'Juega los 12 retos diarios y sube al podio mundial',
-                pt: 'Jogue os 12 desafios diários e suba no ranking global',
+                en: `Play all ${DEFAULT_DAILY_GAME_COUNT} daily football games to climb the global board`,
+                es: `Juega los ${DEFAULT_DAILY_GAME_COUNT} retos diarios y sube al podio mundial`,
+                pt: `Jogue os ${DEFAULT_DAILY_GAME_COUNT} desafios diários e suba no ranking global`,
               },
               lang
             ),

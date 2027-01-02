@@ -742,8 +742,8 @@ async function testLeaderboardShareParity() {
       assert.ok(!shareTxt.includes('Leaderboard'), 'PT global share leaked EN "Leaderboard"');
       assert.ok(!shareTxt.includes('Clasificación'), 'PT global share leaked ES "Clasificación"');
       assert.ok(
-        shareTxt.includes('6/12 jogos'),
-        `PT global share missing "6/12 jogos": ${shareTxt}`
+        shareTxt.includes('6/14 jogos'),
+        `PT global share missing "6/14 jogos": ${shareTxt}`
       );
     }
 

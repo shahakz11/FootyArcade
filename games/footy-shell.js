@@ -10572,6 +10572,11 @@
   };
 
   const DAILY_LEADERBOARD_CLIENT_CACHE_TTL_MS = 60000;
+  const DAILY_LEADERBOARD_WEEKLY_DAYS = 7;
+  const DAILY_LEADERBOARD_MAX_GAMES = GAMES_REGISTRY.length;
+  const DAILY_LEADERBOARD_WEEKLY_MAX_GAMES =
+    DAILY_LEADERBOARD_MAX_GAMES * DAILY_LEADERBOARD_WEEKLY_DAYS;
+  const DAILY_LEADERBOARD_MAX_POINTS = DAILY_LEADERBOARD_MAX_GAMES * 100;
 
   const _state = {
     period: 'daily',
@@ -10756,7 +10761,10 @@
     const period = _normalizeLeaderboardPeriod(opts.period || snapshot?.period, 'daily');
     const isAllTime = period === 'all_time';
     const isWeekly = period === 'weekly';
-    const maxGames = isAllTime ? null : snapshot?.maxGames || (isWeekly ? 84 : 12);
+    const maxGames = isAllTime
+      ? null
+      : snapshot?.maxGames ||
+        (isWeekly ? DAILY_LEADERBOARD_WEEKLY_MAX_GAMES : DAILY_LEADERBOARD_MAX_GAMES);
     const me = opts.me || snapshot?.me;
     const utmSource = opts.utmSource || 'share';
     const url = opts.url || buildGlobalLeaderboardUrl(lang, utmSource, period);
@@ -10813,9 +10821,9 @@
     const url = opts.url || buildGlobalLeaderboardUrl(lang, 'invite', period);
     return pickLocale(
       {
-        en: `⚽ Play all 12 daily football trivia games on Playmaker and climb the Global Leaderboard!\n🔗 ${url}`,
-        es: `⚽ ¡Compite conmigo en los 12 juegos diarios de fútbol de Playmaker y sube a la Clasificación Global!\n🔗 ${url}`,
-        pt: `⚽ Jogue os 12 desafios diários de futebol no Playmaker e suba na Classificação Global!\n🔗 ${url}`,
+        en: `⚽ Play all ${DAILY_LEADERBOARD_MAX_GAMES} daily football trivia games on Playmaker and climb the Global Leaderboard!\n🔗 ${url}`,
+        es: `⚽ ¡Compite conmigo en los ${DAILY_LEADERBOARD_MAX_GAMES} juegos diarios de fútbol de Playmaker y sube a la Clasificación Global!\n🔗 ${url}`,
+        pt: `⚽ Jogue os ${DAILY_LEADERBOARD_MAX_GAMES} desafios diários de futebol no Playmaker e suba na Classificação Global!\n🔗 ${url}`,
       },
       lang
     );
@@ -10830,7 +10838,10 @@
         : _normalizeLeaderboardPeriod(opts.period || snapshot?.period, 'daily');
     const isAllTime = period === 'all_time';
     const isWeekly = period === 'weekly';
-    const maxGames = isAllTime ? null : snapshot?.maxGames || (isWeekly ? 84 : 12);
+    const maxGames = isAllTime
+      ? null
+      : snapshot?.maxGames ||
+        (isWeekly ? DAILY_LEADERBOARD_WEEKLY_MAX_GAMES : DAILY_LEADERBOARD_MAX_GAMES);
     const me = opts.me || snapshot?.me;
     const code = normalizePrivateLeagueCode(league?.code || snapshot?.league?.code || opts.scope);
     const leagueName =
@@ -10935,9 +10946,9 @@
     const url = opts.url || buildPrivateLeagueInviteUrl(code, lang, utmSource, 'invite');
     return pickLocale(
       {
-        en: `⚽ Join my Playmaker private league "${leagueName}"! Play all 12 daily football trivia games — code: ${code}\n🔗 ${url}`,
-        es: `⚽ ¡Únete a mi liga privada "${leagueName}" en Playmaker! Juega los 12 retos diarios de fútbol — código: ${code}\n🔗 ${url}`,
-        pt: `⚽ Entre na minha liga privada "${leagueName}" no Playmaker! Jogue os 12 desafios diários de futebol — código: ${code}\n🔗 ${url}`,
+        en: `⚽ Join my Playmaker private league "${leagueName}"! Play all ${DAILY_LEADERBOARD_MAX_GAMES} daily football trivia games — code: ${code}\n🔗 ${url}`,
+        es: `⚽ ¡Únete a mi liga privada "${leagueName}" en Playmaker! Juega los ${DAILY_LEADERBOARD_MAX_GAMES} retos diarios de fútbol — código: ${code}\n🔗 ${url}`,
+        pt: `⚽ Entre na minha liga privada "${leagueName}" no Playmaker! Jogue os ${DAILY_LEADERBOARD_MAX_GAMES} desafios diários de futebol — código: ${code}\n🔗 ${url}`,
       },
       lang
     );
@@ -11020,7 +11031,10 @@
     const period = _normalizeLeaderboardPeriod(opts.period || snapshot?.period, 'daily');
     const isAllTime = period === 'all_time';
     const isWeekly = period === 'weekly';
-    const maxGames = isAllTime ? null : snapshot?.maxGames || (isWeekly ? 84 : 12);
+    const maxGames = isAllTime
+      ? null
+      : snapshot?.maxGames ||
+        (isWeekly ? DAILY_LEADERBOARD_WEEKLY_MAX_GAMES : DAILY_LEADERBOARD_MAX_GAMES);
     const entries = Array.isArray(snapshot?.entries) ? snapshot.entries.slice(0, 5) : [];
     const me = opts.me || snapshot?.me || null;
     const utcDate = snapshot?.utcDate || opts.utcDate || todayStr();
@@ -12915,10 +12929,11 @@
           )
         : _t(
             'lb_subtitle_daily',
-            'Combined normalized score across all 12 daily games (1,200 pts max)',
-            'Puntuación normalizada combinada en los 12 juegos diarios (máx. 1.200 pts)',
+            `Combined normalized score across all ${DAILY_LEADERBOARD_MAX_GAMES} daily games (${_fmtNum(DAILY_LEADERBOARD_MAX_POINTS, 'en')} pts max)`,
+            `Puntuación normalizada combinada en los ${DAILY_LEADERBOARD_MAX_GAMES} juegos diarios (máx. ${_fmtNum(DAILY_LEADERBOARD_MAX_POINTS, 'es')} pts)`,
             null,
-            lang
+            lang,
+            `Pontuação normalizada combinada nos ${DAILY_LEADERBOARD_MAX_GAMES} jogos diários (máx. ${_fmtNum(DAILY_LEADERBOARD_MAX_POINTS, 'pt')} pts)`
           );
     if (isPrivate) {
       const memberCount = snapshot?.league?.memberCount ?? snapshot?.totalPlayers;
@@ -13113,7 +13128,10 @@
     const isLoading = Boolean(_state.loading[key]);
     const errObj = _state.errors[key];
     const nickname = getDailyLeaderboardNickname();
-    const maxGames = isAllTime ? null : snapshot?.maxGames || (isWeekly || isH2H ? 84 : 12);
+    const maxGames = isAllTime
+      ? null
+      : snapshot?.maxGames ||
+        (isWeekly || isH2H ? DAILY_LEADERBOARD_WEEKLY_MAX_GAMES : DAILY_LEADERBOARD_MAX_GAMES);
 
     const titleEl = $id('fa-lb-title');
     const subtitleEl = $id('fa-lb-subtitle');
@@ -13274,7 +13292,7 @@
             rankText: '—',
             name: nickname,
             gamesCompleted: localEntries.length,
-            maxGames: 12,
+            maxGames: DAILY_LEADERBOARD_MAX_GAMES,
             totalPoints: localPts,
             lang,
           });
@@ -14310,10 +14328,11 @@
     );
     const createDesc = _t(
       'lb_create_league_desc',
-      'Start a private table for your group across all 12 daily games.',
-      'Crea una tabla privada para tu grupo en los 12 juegos diarios.',
+      `Start a private table for your group across all ${DAILY_LEADERBOARD_MAX_GAMES} daily games.`,
+      `Crea una tabla privada para tu grupo en los ${DAILY_LEADERBOARD_MAX_GAMES} juegos diarios.`,
       null,
-      lang
+      lang,
+      `Crie uma tabela privada para seu grupo nos ${DAILY_LEADERBOARD_MAX_GAMES} jogos diários.`
     );
     const leagueNameLabel = _t(
       'lb_league_name_label',
@@ -14581,7 +14600,10 @@
     const snapshot = _state.snapshots[key];
     const isLoading = Boolean(_state.loading[key]);
     const errObj = _state.errors[key];
-    const maxGames = isAllTime ? null : snapshot?.maxGames || (isWeekly || isH2H ? 84 : 12);
+    const maxGames = isAllTime
+      ? null
+      : snapshot?.maxGames ||
+        (isWeekly || isH2H ? DAILY_LEADERBOARD_WEEKLY_MAX_GAMES : DAILY_LEADERBOARD_MAX_GAMES);
     const isStandings = _state.modalView === 'standings';
 
     const heading = $id('fa-lb-modal-heading');
