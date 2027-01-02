@@ -156,6 +156,8 @@ class TestFirebaseSecurityHeaders(unittest.TestCase):
                 "https://www.googletagmanager.com",
                 "https://www.google-analytics.com",
                 "https://*.google-analytics.com",
+                "https://analytics.google.com",
+                "https://*.analytics.google.com",
                 "https://api-eu.mixpanel.com",
                 "https://cdn.mxpnl.com",
             }.issubset(connect_src)

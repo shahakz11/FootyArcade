@@ -163,12 +163,19 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
             cls.httpd.shutdown()
             cls.httpd.server_close()
 
-    def _new_guarded_page(self, viewport: dict[str, int] | None = None):
+    def _new_guarded_page(
+        self,
+        viewport: dict[str, int] | None = None,
+        locale: str | None = None,
+    ):
         """Create an offline-isolated page monitored by PageErrorGuard."""
+        context_kwargs: dict[str, object] = {"accept_downloads": True}
+        if locale is not None:
+            context_kwargs["locale"] = locale
         ctx, page, guard = create_isolated_page(
             self.browser,
             viewport=viewport or {"width": 1280, "height": 900},
-            accept_downloads=True,
+            **context_kwargs,
         )
         ctx.add_init_script(
             """
@@ -3786,6 +3793,274 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 self.assertEqual(state["htmlLang"], "pt-BR", f"{route}: expected lang='pt-BR'")
                 self.assertTrue(state["h1Text"], f"{route}: expected non-empty <h1>")
                 guard.assert_no_errors(f"pt hub/support page {route}")
+
+    def test_locale_prompt_banner_renders_and_navigates_to_counterpart(self):
+        """Lazy-loaded #fa-locale-prompt-banner renders localized copy and navigates to /es/ or /pt/ counterparts."""
+        cases = (
+            {
+                "name": "lobby_es",
+                "route": "/index.html",
+                "locale": "es-ES",
+                "target_lang": "es",
+                "expected_banner_lang": "es",
+                "expected_hreflang": "es",
+                "expected_region_label": "Sugerencia de idioma",
+                "expected_msg": "¿Prefieres jugar en español?",
+                "expected_cta": "Cambiar a Español",
+                "expected_path": "/es/",
+                "expected_html_lang": "es",
+            },
+            {
+                "name": "lobby_pt",
+                "route": "/index.html",
+                "locale": "pt-BR",
+                "target_lang": "pt",
+                "expected_banner_lang": "pt-BR",
+                "expected_hreflang": "pt-BR",
+                "expected_region_label": "Sugestão de idioma",
+                "expected_msg": "Prefere jogar em português?",
+                "expected_cta": "Mudar para Português",
+                "expected_path": "/pt/",
+                "expected_html_lang": "pt-BR",
+            },
+            {
+                "name": "career_flight_es",
+                "route": "/games/career_flight.html",
+                "locale": "es-ES",
+                "target_lang": "es",
+                "expected_banner_lang": "es",
+                "expected_hreflang": "es",
+                "expected_region_label": "Sugerencia de idioma",
+                "expected_msg": "¿Prefieres jugar en español?",
+                "expected_cta": "Cambiar a Español",
+                "expected_path": "/es/games/career_flight.html",
+                "expected_html_lang": "es",
+            },
+            {
+                "name": "career_flight_pt",
+                "route": "/games/career_flight.html",
+                "locale": "pt-BR",
+                "target_lang": "pt",
+                "expected_banner_lang": "pt-BR",
+                "expected_hreflang": "pt-BR",
+                "expected_region_label": "Sugestão de idioma",
+                "expected_msg": "Prefere jogar em português?",
+                "expected_cta": "Mudar para Português",
+                "expected_path": "/pt/games/career_flight.html",
+                "expected_html_lang": "pt-BR",
+            },
+        )
+        for case in cases:
+            with self.subTest(case=case["name"]):
+                page, guard = self._new_guarded_page(locale=case["locale"])
+                resp = page.goto(f"{self.base_url}{case['route']}", wait_until="networkidle")
+                self.assertIsNotNone(resp)
+                self.assertEqual(resp.status, 200)
+
+                banner = page.locator("#fa-locale-prompt-banner")
+                banner.wait_for(state="visible", timeout=5000)
+
+                banner_state = page.evaluate(
+                    """() => {
+                        const b = document.getElementById('fa-locale-prompt-banner');
+                        const msg = b?.querySelector('.fa-locale-prompt-msg');
+                        const cta = b?.querySelector('.fa-locale-prompt-cta');
+                        return {
+                            role: b?.getAttribute('role'),
+                            ariaLabel: b?.getAttribute('aria-label'),
+                            lang: b?.getAttribute('lang'),
+                            msgText: msg?.textContent?.trim(),
+                            ctaText: cta?.textContent?.trim(),
+                            ctaHref: cta?.getAttribute('href'),
+                            ctaHreflang: cta?.getAttribute('hreflang'),
+                            ctaTargetLang: cta?.getAttribute('data-target-lang'),
+                            savedLangBefore: localStorage.getItem('playmaker_lang'),
+                            dismissedBefore: localStorage.getItem('playmaker_locale_prompt_dismissed'),
+                        };
+                    }"""
+                )
+                self.assertEqual(banner_state["role"], "region")
+                self.assertEqual(banner_state["ariaLabel"], case["expected_region_label"])
+                self.assertEqual(banner_state["lang"], case["expected_banner_lang"])
+                self.assertEqual(banner_state["msgText"], case["expected_msg"])
+                self.assertEqual(banner_state["ctaText"], case["expected_cta"])
+                self.assertEqual(banner_state["ctaHref"], case["expected_path"])
+                self.assertEqual(banner_state["ctaHreflang"], case["expected_hreflang"])
+                self.assertEqual(banner_state["ctaTargetLang"], case["target_lang"])
+                self.assertIsNone(banner_state["savedLangBefore"])
+                self.assertIsNone(banner_state["dismissedBefore"])
+
+                cta = banner.locator(".fa-locale-prompt-cta")
+                with page.expect_navigation(wait_until="networkidle", timeout=25000) as nav_info:
+                    cta.click()
+                nav_resp = nav_info.value
+                self.assertIsNotNone(nav_resp)
+                self.assertEqual(
+                    nav_resp.status,
+                    200,
+                    f"{case['name']}: expected HTTP 200 after CTA click, got {nav_resp.status}",
+                )
+
+                nav_state = page.evaluate(
+                    """() => ({
+                        pathname: window.location.pathname,
+                        htmlLang: document.documentElement.lang,
+                        savedLang: localStorage.getItem('playmaker_lang'),
+                        bannerCount: document.querySelectorAll('#fa-locale-prompt-banner').length,
+                    })"""
+                )
+                self.assertEqual(nav_state["pathname"], case["expected_path"])
+                self.assertEqual(nav_state["htmlLang"], case["expected_html_lang"])
+                self.assertEqual(nav_state["savedLang"], case["target_lang"])
+                self.assertEqual(nav_state["bannerCount"], 0)
+                guard.assert_no_errors(f"locale prompt CTA navigation {case['name']}")
+
+    def test_locale_prompt_banner_dismiss_persists_and_restores_focus(self):
+        """Dismissing #fa-locale-prompt-banner unmounts it, saves dismissed flag, restores focus safely, and persists across reload."""
+        cases = (
+            ("lobby_es", "/index.html", "es-ES"),
+            ("lobby_pt", "/index.html", "pt-BR"),
+            ("career_flight_es", "/games/career_flight.html", "es-ES"),
+        )
+        for name, route, locale in cases:
+            with self.subTest(case=name):
+                page, guard = self._new_guarded_page(locale=locale)
+                resp = page.goto(f"{self.base_url}{route}", wait_until="networkidle")
+                self.assertIsNotNone(resp)
+                self.assertEqual(resp.status, 200)
+
+                banner = page.locator("#fa-locale-prompt-banner")
+                banner.wait_for(state="visible", timeout=5000)
+
+                dismiss_btn = banner.locator(".fa-locale-prompt-dismiss")
+                dismiss_btn.focus()
+                self.assertTrue(
+                    page.evaluate(
+                        "() => document.activeElement?.classList?.contains('fa-locale-prompt-dismiss') === true"
+                    ),
+                    f"{name}: expected dismiss button to hold focus before click",
+                )
+                dismiss_btn.click()
+                banner.wait_for(state="detached", timeout=5000)
+
+                after_dismiss = page.evaluate(
+                    """() => {
+                        const active = document.activeElement;
+                        const main = document.querySelector('main');
+                        return {
+                            dismissed: localStorage.getItem('playmaker_locale_prompt_dismissed'),
+                            bannerPresent: Boolean(document.getElementById('fa-locale-prompt-banner')),
+                            activeConnected: Boolean(active && active.isConnected),
+                            activeIsMain: Boolean(main && active === main),
+                            activeTag: active?.tagName || '',
+                        };
+                    }"""
+                )
+                self.assertEqual(after_dismiss["dismissed"], "1")
+                self.assertFalse(after_dismiss["bannerPresent"])
+                self.assertTrue(after_dismiss["activeConnected"])
+                self.assertTrue(
+                    after_dismiss["activeIsMain"] or after_dismiss["activeTag"] in ("A", "BODY"),
+                    f"{name}: unexpected post-dismiss activeElement tag={after_dismiss['activeTag']!r}",
+                )
+
+                reload_resp = page.reload(wait_until="networkidle")
+                self.assertIsNotNone(reload_resp)
+                self.assertEqual(reload_resp.status, 200)
+                page.wait_for_timeout(300)
+                self.assertEqual(
+                    page.locator("#fa-locale-prompt-banner").count(),
+                    0,
+                    f"{name}: banner should remain hidden after reload once dismissed",
+                )
+                self.assertEqual(
+                    page.evaluate(
+                        "() => localStorage.getItem('playmaker_locale_prompt_dismissed')"
+                    ),
+                    "1",
+                )
+                guard.assert_no_errors(f"locale prompt dismiss {name}")
+
+    def test_locale_prompt_banner_suppression_cases(self):
+        """#fa-locale-prompt-banner stays absent for en-US, non-EN routes, saved playmaker_lang, and routes lacking a PT counterpart."""
+        cases = (
+            {
+                "name": "en_us_lobby",
+                "route": "/index.html",
+                "locale": "en-US",
+                "saved_lang": None,
+                "expect_no_pt_counterpart": False,
+            },
+            {
+                "name": "en_us_career_flight",
+                "route": "/games/career_flight.html",
+                "locale": "en-US",
+                "saved_lang": None,
+                "expect_no_pt_counterpart": False,
+            },
+            {
+                "name": "es_route_with_es_locale",
+                "route": "/es/",
+                "locale": "es-ES",
+                "saved_lang": None,
+                "expect_no_pt_counterpart": False,
+            },
+            {
+                "name": "pt_route_with_pt_locale",
+                "route": "/pt/",
+                "locale": "pt-BR",
+                "saved_lang": None,
+                "expect_no_pt_counterpart": False,
+            },
+            {
+                "name": "saved_playmaker_lang_es",
+                "route": "/index.html",
+                "locale": "es-ES",
+                "saved_lang": "en",
+                "expect_no_pt_counterpart": False,
+            },
+            {
+                "name": "saved_playmaker_lang_pt",
+                "route": "/index.html",
+                "locale": "pt-BR",
+                "saved_lang": "en",
+                "expect_no_pt_counterpart": False,
+            },
+            {
+                "name": "pt_locale_on_route_without_pt_counterpart",
+                "route": "/clubs/ajax/index.html",
+                "locale": "pt-BR",
+                "saved_lang": None,
+                "expect_no_pt_counterpart": True,
+            },
+        )
+        for case in cases:
+            with self.subTest(case=case["name"]):
+                page, guard = self._new_guarded_page(locale=case["locale"])
+                if case["saved_lang"] is not None:
+                    page.add_init_script(
+                        f"localStorage.setItem('playmaker_lang', {json.dumps(case['saved_lang'])});"
+                    )
+                resp = page.goto(f"{self.base_url}{case['route']}", wait_until="networkidle")
+                self.assertIsNotNone(resp)
+                self.assertEqual(resp.status, 200)
+                page.wait_for_function(
+                    "() => typeof window.FootyI18n !== 'undefined'", timeout=5000
+                )
+                page.wait_for_timeout(300)
+
+                if case["expect_no_pt_counterpart"]:
+                    self.assertFalse(
+                        page.evaluate("() => window.FootyI18n.hasPortugueseCounterpart()"),
+                        f"{case['route']}: expected hasPortugueseCounterpart() to be false",
+                    )
+
+                self.assertEqual(
+                    page.locator("#fa-locale-prompt-banner").count(),
+                    0,
+                    f"{case['name']}: expected #fa-locale-prompt-banner to stay absent",
+                )
+                guard.assert_no_errors(f"locale prompt suppression {case['name']}")
 
 
 if __name__ == "__main__":
