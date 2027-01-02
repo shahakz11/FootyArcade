@@ -38,6 +38,11 @@ Covers:
     rebinding, receiver-preserving window.open, blocked-popup clipboard fallback
     (null and { closed: true }), manual-copy textarea fallback, and modal reopen
     reset across EN (/games/played_with.html) and ES (/es/games/played_with.html).
+14. FootyShortcuts desktop hotkeys (?, /, H, S, Escape), #fa-shortcuts-footer-btn
+    mounting, capability-filtered #fa-shortcuts-modal rows across /index.html,
+    /games/more_or_less.html, and /games/played_with.html, typing-target and
+    active-modal guards, footer button focus restoration, and localized ES modal
+    rendering after lazy i18n loading.
 """
 
 from __future__ import annotations
@@ -3960,6 +3965,271 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                 self.assert_no_page_errors(
                     guard, f"social share manual-copy fallback & modal reopen reset ({lang})"
                 )
+
+    @staticmethod
+    def _read_shortcuts_modal_rows(page) -> list[tuple[str, list[str]]]:
+        """Return (label, [keycaps...]) tuples for all rendered .fa-shortcuts-row entries."""
+        return page.evaluate(
+            """() => Array.from(document.querySelectorAll('#fa-shortcuts-modal .fa-shortcuts-row')).map(
+                (row) => [
+                    (row.querySelector('.fa-shortcuts-label')?.textContent || '').trim(),
+                    Array.from(row.querySelectorAll('.fa-kbd')).map((k) => (k.textContent || '').trim()),
+                ]
+            )"""
+        )
+
+    def test_footy_shortcuts_modal_capability_rows_and_global_hotkeys(self):
+        """FootyShortcuts mounts footer button, renders capability-filtered modal rows, and handles ?, /, H, S, Esc."""
+        route_cases = (
+            (
+                "lobby",
+                "/index.html",
+                [
+                    ("Open statistics", ["S"]),
+                    ("Toggle shortcuts guide", ["?"]),
+                    ("Close modal or list", ["Esc"]),
+                ],
+            ),
+            (
+                "more_or_less",
+                "/games/more_or_less.html",
+                [
+                    ("Choose More (when focused)", ["↑", "M"]),
+                    ("Choose Less (when focused)", ["↓", "L"]),
+                    ("Open statistics", ["S"]),
+                    ("Toggle shortcuts guide", ["?"]),
+                    ("Close modal or list", ["Esc"]),
+                ],
+            ),
+            (
+                "played_with",
+                "/games/played_with.html",
+                [
+                    ("Focus guess input", ["/"]),
+                    ("Reveal hint", ["H"]),
+                    ("Open statistics", ["S"]),
+                    ("Toggle shortcuts guide", ["?"]),
+                    ("Submit autocomplete pick", ["Enter"]),
+                    ("Close modal or list", ["Esc"]),
+                ],
+            ),
+        )
+
+        for label, route, expected_rows in route_cases:
+            with self.subTest(route_kind=label, route=route):
+                page, guard = self._open_game_page(route, viewport={"width": 1280, "height": 860})
+
+                # Wait for #fa-shortcuts-footer-btn (also ensures lazy FootyShortcuts.init() on lobby)
+                footer_btn = page.locator("#fa-shortcuts-footer-btn")
+                footer_btn.wait_for(state="visible", timeout=8000)
+
+                modal = page.locator("#fa-shortcuts-modal")
+                modal_dialog = page.locator('#fa-shortcuts-modal[role="dialog"][aria-modal="true"]')
+
+                # 1. Open modal via '?' and wait for lazy FootyDialog + modal i18n hydration
+                page.keyboard.press("?")
+                modal_dialog.wait_for(state="visible", timeout=5000)
+                page.wait_for_function(
+                    "() => (document.getElementById('fa-shortcuts-title')?.textContent || '').trim() === 'Keyboard Shortcuts'",
+                    timeout=5000,
+                )
+                rows = [tuple(row) for row in self._read_shortcuts_modal_rows(page)]
+                self.assertEqual(
+                    len(rows),
+                    len(expected_rows),
+                    f"{route}: unexpected .fa-shortcuts-row count ({rows})",
+                )
+                self.assertEqual(
+                    rows,
+                    expected_rows,
+                    f"{route}: capability-filtered .fa-shortcuts-row labels/keycaps mismatch",
+                )
+
+                # 2. Close via Escape
+                page.keyboard.press("Escape")
+                modal.wait_for(state="hidden", timeout=5000)
+
+                # 3. Reopen via '?' and close via '?' toggle
+                page.keyboard.press("?")
+                modal_dialog.wait_for(state="visible", timeout=5000)
+                page.keyboard.press("?")
+                modal.wait_for(state="hidden", timeout=5000)
+
+                # 4. Reopen via '?' and close via #fa-shortcuts-close-btn
+                page.keyboard.press("?")
+                modal_dialog.wait_for(state="visible", timeout=5000)
+                page.locator("#fa-shortcuts-close-btn").click()
+                modal.wait_for(state="hidden", timeout=5000)
+
+                if route == "/games/played_with.html":
+                    # '/' focuses #guess-input
+                    guess_input = page.locator("#guess-input")
+                    guess_input.wait_for(state="visible", timeout=5000)
+                    page.evaluate("() => document.activeElement?.blur?.()")
+                    page.keyboard.press("/")
+                    self.assertEqual(
+                        page.evaluate("() => document.activeElement?.id || ''"),
+                        "guess-input",
+                        f"{route}: pressing '/' must focus #guess-input",
+                    )
+                    # Blur empty #guess-input via Escape so global hotkeys resume
+                    page.keyboard.press("Escape")
+                    self.assertNotEqual(
+                        page.evaluate("() => document.activeElement?.id || ''"),
+                        "guess-input",
+                        f"{route}: pressing Escape in empty #guess-input must blur input",
+                    )
+
+                    # 'h' triggers played_with onHint handler (reveals nationality hint)
+                    nat_btn = page.locator("#hint-nat-btn")
+                    nat_badge = page.locator("#player-nat-badge")
+                    nat_btn.wait_for(state="visible", timeout=5000)
+                    page.keyboard.press("h")
+                    nat_btn.wait_for(state="hidden", timeout=5000)
+                    nat_badge.wait_for(state="visible", timeout=5000)
+
+                    # 's' opens #stats-modal
+                    stats_modal = page.locator("#stats-modal")
+                    page.keyboard.press("s")
+                    stats_modal.wait_for(state="visible", timeout=5000)
+                    page.keyboard.press("Escape")
+                    stats_modal.wait_for(state="hidden", timeout=5000)
+
+                self.assert_no_page_errors(guard, f"footy shortcuts capability & hotkeys ({route})")
+
+    def test_footy_shortcuts_guards_focus_restoration_and_es_i18n(self):
+        """FootyShortcuts enforces typing/modal guards, restores focus to footer button, and localizes ES routes."""
+        # Part 1: Guard rails and focus restoration on /games/played_with.html
+        route = "/games/played_with.html"
+        page, guard = self._open_game_page(route, viewport={"width": 1280, "height": 860})
+
+        footer_btn = page.locator("#fa-shortcuts-footer-btn")
+        footer_btn.wait_for(state="visible", timeout=8000)
+        guess_input = page.locator("#guess-input")
+        guess_input.wait_for(state="visible", timeout=5000)
+        modal = page.locator("#fa-shortcuts-modal")
+
+        # 1. Typing-target guard: typing '?' inside #guess-input must NOT open #fa-shortcuts-modal
+        guess_input.click()
+        guess_input.type("?")
+        self.assertEqual(
+            guess_input.input_value(),
+            "?",
+            f"{route}: typing '?' inside #guess-input must insert '?' into the input",
+        )
+        self.assertTrue(
+            modal.count() == 0 or modal.is_hidden(),
+            f"{route}: isTypingTarget must suppress #fa-shortcuts-modal while typing '?'",
+        )
+
+        # 2. Empty-input Escape blur: clear input while focused, press Escape -> blurs #guess-input
+        guess_input.fill("")
+        self.assertEqual(
+            page.evaluate("() => document.activeElement?.id || ''"),
+            "guess-input",
+        )
+        page.keyboard.press("Escape")
+        self.assertNotEqual(
+            page.evaluate("() => document.activeElement?.id || ''"),
+            "guess-input",
+            f"{route}: pressing Escape in empty #guess-input must blur it",
+        )
+
+        # 3. Focus restoration: open modal via #fa-shortcuts-footer-btn, close with Escape -> focus returns
+        footer_btn.click()
+        modal.wait_for(state="visible", timeout=5000)
+        self.assertEqual(
+            page.evaluate("() => document.activeElement?.id || ''"),
+            "fa-shortcuts-close-btn",
+            f"{route}: opening #fa-shortcuts-modal must move initial focus to #fa-shortcuts-close-btn",
+        )
+        page.keyboard.press("Escape")
+        modal.wait_for(state="hidden", timeout=5000)
+        self.assertEqual(
+            page.evaluate("() => document.activeElement?.id || ''"),
+            "fa-shortcuts-footer-btn",
+            f"{route}: closing #fa-shortcuts-modal with Escape must restore focus to #fa-shortcuts-footer-btn",
+        )
+
+        # 4. Active-modal guard: open #stats-modal via 's', press '?' -> #fa-shortcuts-modal stays hidden
+        stats_modal = page.locator("#stats-modal")
+        page.keyboard.press("s")
+        stats_modal.wait_for(state="visible", timeout=5000)
+        page.keyboard.press("?")
+        self.assertTrue(
+            modal.is_hidden(),
+            f"{route}: isAnyModalOpen must block #fa-shortcuts-modal behind #stats-modal",
+        )
+        self.assertTrue(
+            stats_modal.is_visible(),
+            f"{route}: #stats-modal must remain open after suppressed '?' keypress",
+        )
+        page.keyboard.press("Escape")
+        stats_modal.wait_for(state="hidden", timeout=5000)
+
+        self.assert_no_page_errors(guard, f"footy shortcuts guards & focus restoration ({route})")
+
+        # Part 2: Localized Spanish routes confirm lazy i18n rendering of labels and keycaps
+        es_cases = (
+            (
+                "es_played_with",
+                "/es/games/played_with.html",
+                [
+                    ("Enfocar campo de respuesta", ["/"]),
+                    ("Revelar pista", ["H"]),
+                    ("Abrir estadísticas", ["S"]),
+                    ("Abrir o cerrar guía de atajos", ["?"]),
+                    ("Enviar selección del autocompletado", ["Enter"]),
+                    ("Cerrar ventana o lista", ["Esc"]),
+                ],
+            ),
+            (
+                "es_lobby",
+                "/es/index.html",
+                [
+                    ("Abrir estadísticas", ["S"]),
+                    ("Abrir o cerrar guía de atajos", ["?"]),
+                    ("Cerrar ventana o lista", ["Esc"]),
+                ],
+            ),
+        )
+        for label, es_route, expected_es_rows in es_cases:
+            with self.subTest(localized=label, route=es_route):
+                es_page, es_guard = self._open_game_page(
+                    es_route, viewport={"width": 1280, "height": 860}
+                )
+                es_footer_btn = es_page.locator("#fa-shortcuts-footer-btn")
+                es_footer_btn.wait_for(state="visible", timeout=8000)
+
+                es_modal = es_page.locator("#fa-shortcuts-modal")
+                es_modal_dialog = es_page.locator(
+                    '#fa-shortcuts-modal[role="dialog"][aria-modal="true"]'
+                )
+                es_page.keyboard.press("?")
+                es_modal_dialog.wait_for(state="visible", timeout=5000)
+
+                # Wait for lazy modal i18n dictionary to hydrate Spanish strings
+                es_page.wait_for_function(
+                    "() => (document.getElementById('fa-shortcuts-title')?.textContent || '').trim() === 'Atajos de Teclado'",
+                    timeout=5000,
+                )
+                self.assertEqual(
+                    es_page.locator("#fa-shortcuts-modal .fa-shortcuts-subtitle")
+                    .inner_text()
+                    .strip(),
+                    "CONTROLES DE ESCRITORIO",
+                    f"{es_route}: .fa-shortcuts-subtitle must render Spanish label",
+                )
+                es_rows = [tuple(row) for row in self._read_shortcuts_modal_rows(es_page)]
+                self.assertEqual(
+                    es_rows,
+                    expected_es_rows,
+                    f"{es_route}: localized .fa-shortcuts-row labels/keycaps mismatch",
+                )
+
+                es_page.keyboard.press("Escape")
+                es_modal.wait_for(state="hidden", timeout=5000)
+                self.assert_no_page_errors(es_guard, f"footy shortcuts ES i18n ({es_route})")
 
 
 if __name__ == "__main__":
