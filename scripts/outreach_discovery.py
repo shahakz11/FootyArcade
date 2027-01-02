@@ -338,6 +338,15 @@ CURATED_DIRECTORY_SEEDS: dict[str, tuple[str, ...]] = {
         "footballcritic.com",
         "thefootballfaithful.com",
         "football365.com",
+        # English football podcasts, periodicals & newsletters
+        "secondcaptains.com",
+        "footballcliches.com",
+        "wsc.co.uk",
+        "priceoffootball.com",
+        "theblizzard.co.uk",
+        "nutmegmagazine.co.uk",
+        "football-italia.net",
+        "football-espana.net",
     ),
     "es": (
         # Dedicated Spanish football trivia & daily game directories
@@ -376,6 +385,14 @@ CURATED_DIRECTORY_SEEDS: dict[str, tuple[str, ...]] = {
         "grada3.com",
         "vavel.com",
         "resultados-futbol.com",
+        # Spanish football podcasts, magazines & newsletters
+        "kodromagazine.com",
+        "futbolretro.es",
+        "revistalibero.com",
+        "cope.es",
+        "cadenaser.com",
+        "futvox.com",
+        "apuntesderabona.com",
     ),
     "pt": (
         # Brazilian football journalism, clubs & stats
@@ -445,6 +462,15 @@ CURATED_DIRECTORY_SEED_META: dict[str, tuple[str, str]] = {
     "thesefootballtimes.co": ("GB", "football_media"),
     "football365.com": ("GB", "football_media"),
     "thefootballfaithful.com": ("GB", "football_media"),
+    # EN podcasts, periodicals & newsletters
+    "secondcaptains.com": ("IE", "football_media"),
+    "footballcliches.com": ("GB", "football_media"),
+    "wsc.co.uk": ("GB", "football_media"),
+    "priceoffootball.com": ("GB", "football_media"),
+    "theblizzard.co.uk": ("GB", "football_media"),
+    "nutmegmagazine.co.uk": ("GB", "football_media"),
+    "football-italia.net": ("GLOBAL", "football_media"),
+    "football-espana.net": ("GLOBAL", "football_media"),
     # ES trivia directories
     "cerebriti.com": ("ES", "football_trivia"),
     # ES Argentina
@@ -486,6 +512,14 @@ CURATED_DIRECTORY_SEED_META: dict[str, tuple[str, str]] = {
     "grada3.com": ("ES", "football_media"),
     "vavel.com": ("ES", "football_media"),
     "resultados-futbol.com": ("ES", "football_media"),
+    # ES podcasts, magazines & newsletters
+    "kodromagazine.com": ("ES", "football_media"),
+    "futbolretro.es": ("ES", "football_media"),
+    "revistalibero.com": ("ES", "football_media"),
+    "cope.es": ("ES", "football_media"),
+    "cadenaser.com": ("ES", "football_media"),
+    "futvox.com": ("MX", "latam_podcast"),
+    "apuntesderabona.com": ("MX", "latam_media"),
     # PT-BR Brazil media, club portals, stats & fantasy
     "trivela.com.br": ("BR", "br_media"),
     "lance.com.br": ("BR", "br_media"),
