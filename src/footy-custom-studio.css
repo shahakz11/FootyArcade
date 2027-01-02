@@ -23,6 +23,7 @@
   --cps-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
   --cps-shadow-md: 0 10px 30px -12px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.04);
   color: var(--cps-text);
+  min-height: 960px;
 }
 
 html.dark .cps-shell,
@@ -235,7 +236,9 @@ html[data-theme='dark'][data-contrast='high'] .cps-shell {
 .cps-chip-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.35rem;
+  min-height: 44px;
   padding: 0.45rem 0.78rem;
   border-radius: 0.65rem;
   border: 1px solid var(--cps-border);
@@ -386,14 +389,16 @@ html[data-theme='dark'][data-contrast='high'] .cps-shell {
 
 .cps-combo-wrap .fa-dropdown-clear-btn {
   position: absolute;
-  right: 0.3rem;
+  right: 0;
   top: 50%;
   transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2rem;
-  height: 2rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0;
   border: 0;
   border-radius: 0.5rem;
@@ -434,11 +439,12 @@ html[data-theme='dark'][data-contrast='high'] .cps-shell {
 }
 
 .cps-input.fa-has-clear-btn {
-  padding-right: 2.5rem;
+  padding-right: 2.75rem;
 }
 
 .cps-input {
   width: 100%;
+  min-height: 44px;
   box-sizing: border-box;
   padding: 0.62rem 0.8rem;
   border-radius: 0.65rem;
@@ -478,6 +484,7 @@ html[data-theme='dark'][data-contrast='high'] .cps-shell {
 }
 
 .cps-input-sm {
+  min-height: 44px;
   padding: 0.45rem 0.65rem;
   font-size: 0.8rem;
 }
@@ -522,11 +529,16 @@ html[data-theme='dark'][data-contrast='high'] .cps-shell {
 }
 
 .cps-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
   border: 1px solid var(--cps-border);
   background: var(--cps-surface);
   color: var(--cps-text-subtle);
   border-radius: 0.45rem;
-  padding: 0.15rem 0.45rem;
+  padding: 0.25rem 0.65rem;
   font-size: 0.7rem;
   font-weight: 700;
   cursor: pointer;
@@ -594,6 +606,10 @@ html[data-theme='dark'][data-contrast='high'] .cps-shell {
 }
 
 .cps-preview-toggle button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
   padding: 0.32rem 0.65rem;
   border-radius: 0.5rem;
   border: none;
@@ -820,6 +836,7 @@ html[data-theme='dark'][data-contrast='high'] .cps-shell {
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
+  min-height: 44px;
   padding: 0.68rem 0.85rem;
   border-radius: 0.75rem;
   border: 1px solid var(--cps-border-strong);

@@ -735,13 +735,13 @@
       banner.setAttribute('role', 'region');
       banner.setAttribute('aria-label', badgeLabel);
       banner.className =
-        'w-full max-w-2xl mx-auto mb-3 px-4 py-3 rounded-2xl border border-accent/35 bg-surface shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-left';
+        'w-full max-w-2xl mx-auto mb-2.5 sm:mb-3 px-3 sm:px-4 py-2 sm:py-3 rounded-2xl border border-accent/35 bg-surface shadow-sm flex flex-col min-[380px]:flex-row min-[380px]:items-center justify-between gap-1.5 sm:gap-2.5 text-left';
 
       const left = document.createElement('div');
       left.className = 'min-w-0 space-y-0.5';
 
       const pillRow = document.createElement('div');
-      pillRow.className = 'flex items-center gap-2 flex-wrap';
+      pillRow.className = 'flex items-center gap-1.5 sm:gap-2 flex-wrap';
       const pill = document.createElement('span');
       pill.className =
         'inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-accent/15 text-accent font-mono text-[10px] font-bold uppercase tracking-widest';
@@ -749,21 +749,21 @@
       pillRow.appendChild(pill);
 
       const isolatedSpan = document.createElement('span');
-      isolatedSpan.className = 'text-[11px] font-mono text-on-surface-variant';
+      isolatedSpan.className = 'hidden sm:inline text-[11px] font-mono text-on-surface-variant';
       isolatedSpan.textContent = isolatedHint;
       pillRow.appendChild(isolatedSpan);
       left.appendChild(pillRow);
 
       const creatorLine = document.createElement('p');
       creatorLine.id = 'fa-custom-puzzle-creator';
-      creatorLine.className = 'text-sm font-bold text-on-background truncate';
+      creatorLine.className = 'text-sm font-bold text-on-background truncate leading-tight';
       creatorLine.textContent = meta.creatorName ? `${byPrefix} ${meta.creatorName}` : anonLabel;
       left.appendChild(creatorLine);
 
       if (meta.note) {
         const noteLine = document.createElement('p');
         noteLine.id = 'fa-custom-puzzle-note';
-        noteLine.className = 'text-xs text-on-surface-variant leading-snug';
+        noteLine.className = 'text-xs text-on-surface-variant leading-tight';
         noteLine.textContent = meta.note;
         left.appendChild(noteLine);
       }
@@ -772,7 +772,7 @@
       ctaLink.href = studioHref;
       ctaLink.id = 'fa-custom-banner-create-link';
       ctaLink.className =
-        'inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-xl border border-accent/40 bg-accent/10 text-accent hover:bg-accent/20 font-mono text-xs font-bold uppercase tracking-wider transition-colors shrink-0';
+        'inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl border border-accent/40 bg-accent/10 text-accent hover:bg-accent/20 font-mono text-xs font-bold uppercase tracking-wider transition-colors shrink-0';
       ctaLink.textContent = createCta;
 
       banner.appendChild(left);

@@ -44,6 +44,7 @@ module.exports = {
     './games/footy-ui.js',
     './games/footy-lobby.js',
     './games/footy-i18n.js',
+    './games/footy-permalink.js',
     './games/footy-top10-engine.js',
     './games/entity-micro-trivia.js',
   ],

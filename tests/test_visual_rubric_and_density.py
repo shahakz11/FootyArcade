@@ -117,6 +117,8 @@ LEAGUE_HUB_ROUTES: tuple[str, ...] = (
 PLAY_MODIFIER_ROUTES: tuple[str, ...] = (
     "/play/pass-and-play/",
     "/pt/jogar/passa-e-joga/",
+    "/play/create/",
+    "/es/jugar/crear/",
 )
 LEAGUE_MODE_ROUTES: tuple[str, ...] = (
     "/leagues/europa-league/top-transfers/",
@@ -5282,6 +5284,137 @@ class TestArchiveBrowserMobileLayout(unittest.TestCase):
                             guard.assert_no_errors(context=ctx_label)
                         finally:
                             ctx.close()
+
+
+class TestCustomPuzzleStudioAndBannerMobileLayout(unittest.TestCase):
+    """Focused mobile layout and >=44px touch-target guard for Custom Puzzle Studio and #cp= banner."""
+
+    # Valid v1 club_connect #cp= payload (creator: "Alex", note: "Can you spot this club in 2 clues?")
+    SAMPLE_CP_HASH = (
+        "eyJ2IjoxLCJtIjoiY2MiLCJieSI6IkFsZXgiLCJudCI6IkNhbiB5b3Ugc3BvdCB0aGlzIGNsdWIgaW4gMiBjbHVl"
+        "cz8iLCJjIjoiQXJzZW5hbCBGQyIsInAiOltbIlRoaWVycnkgSGVucnkiLCJKdXZlbnR1cyIsIjE5OTkiXSxbIkRl"
+        "bm5pcyBCZXJna2FtcCIsIkludGVyIE1pbGFuIiwiMTk5NSJdLFsiUGF0cmljayBWaWVpcmEiLCJBQyBNaWxhbiIs"
+        "IjE5OTYiXSxbIkNlc2MgRmFicmVnYXMiLCJGQyBCYXJjZWxvbmEiLCIyMDAzIl0sWyJCdWtheW8gU2FrYSIsIkFy"
+        "c2VuYWwgVTE4IiwiMjAxOSJdXX0"
+    )
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.server = LocalStaticServer(REPO_ROOT)
+        cls.server.__enter__()
+        cls.base_url = cls.server.base_url
+        cls.pw = sync_playwright().start()
+        cls.browser = cls.pw.chromium.launch(headless=True, args=["--no-sandbox"])
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        if getattr(cls, "browser", None):
+            cls.browser.close()
+        if getattr(cls, "pw", None):
+            cls.pw.stop()
+        if getattr(cls, "server", None):
+            cls.server.__exit__(None, None, None)
+
+    def test_custom_puzzle_banner_mobile_cta_and_compactness(self) -> None:
+        """Verify #fa-custom-banner-create-link >=44px, compact banner, and 0px overflow on #cp= URLs."""
+        viewports = (
+            ("320x568", NARROW_VIEWPORT, 140.0),
+            ("390x844", MOBILE_VIEWPORT, 110.0),
+        )
+        themes = ("light", "dark")
+        embedded_puzzle_date = _get_embedded_puzzle_utc_date(
+            "club_connect", "games/club_connect.html"
+        )
+        embedded_puzzle_clock_iso = f"{embedded_puzzle_date}T12:00:00Z"
+
+        measure_banner_js = """() => {
+            const banner = document.getElementById('fa-custom-puzzle-banner');
+            const cta = document.getElementById('fa-custom-banner-create-link');
+            if (!banner || !cta) {
+                return { found: false };
+            }
+            const br = banner.getBoundingClientRect();
+            const cr = cta.getBoundingClientRect();
+            const clientWidth = document.documentElement.clientWidth || window.innerWidth;
+            const docOverflowPx = Math.max(
+                0,
+                document.documentElement.scrollWidth - clientWidth
+            );
+            const clipped =
+                br.left < -1 ||
+                br.right > clientWidth + 1 ||
+                cr.left < br.left - 1 ||
+                cr.right > br.right + 1 ||
+                cr.top < br.top - 1 ||
+                cr.bottom > br.bottom + 1;
+            return {
+                found: true,
+                bannerHeight: Math.round(br.height * 10) / 10,
+                ctaWidth: Math.round(cr.width * 10) / 10,
+                ctaHeight: Math.round(cr.height * 10) / 10,
+                clipped,
+                docOverflowPx,
+            };
+        }"""
+
+        cp_url = f"{self.base_url}/games/club_connect.html#cp={self.SAMPLE_CP_HASH}"
+        for vp_label, viewport, max_banner_height in viewports:
+            for theme in themes:
+                with self.subTest(viewport=vp_label, theme=theme):
+                    ctx = self.browser.new_context(
+                        viewport=viewport,
+                        service_workers="block",
+                        reduced_motion="reduce",
+                    )
+                    ctx.clock.install(time=embedded_puzzle_clock_iso)
+                    ctx.add_init_script(
+                        "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                        "localStorage.setItem('footy_v2_club_connect_htp_seen', '1');"
+                        "localStorage.setItem('footy_rules_seen_club_connect', '1');"
+                        f"localStorage.setItem('footy_theme', '{theme}');"
+                    )
+                    try:
+                        page, guard = open_guarded_page(ctx)
+                        install_external_route_blocker(page)
+                        page.goto(cp_url, wait_until="networkidle")
+                        page.locator("#fa-custom-puzzle-banner").wait_for(
+                            state="visible", timeout=10000
+                        )
+                        if theme == "dark":
+                            page.evaluate(
+                                "() => { document.documentElement.classList.add('dark'); "
+                                "document.documentElement.setAttribute('data-theme', 'dark'); }"
+                            )
+                        page.wait_for_timeout(80)
+
+                        metrics = page.evaluate(measure_banner_js)
+                        ctx_label = f"#cp= banner ({vp_label}, {theme})"
+                        self.assertTrue(
+                            metrics["found"],
+                            f"{ctx_label}: #fa-custom-puzzle-banner or #fa-custom-banner-create-link missing",
+                        )
+                        self.assertGreaterEqual(
+                            metrics["ctaHeight"],
+                            44.0,
+                            f"{ctx_label}: #fa-custom-banner-create-link height {metrics['ctaHeight']}px < 44px",
+                        )
+                        self.assertLessEqual(
+                            metrics["bannerHeight"],
+                            max_banner_height,
+                            f"{ctx_label}: #fa-custom-puzzle-banner height {metrics['bannerHeight']}px > {max_banner_height}px",
+                        )
+                        self.assertFalse(
+                            metrics["clipped"],
+                            f"{ctx_label}: banner or CTA clipped: {metrics}",
+                        )
+                        self.assertEqual(
+                            metrics["docOverflowPx"],
+                            0,
+                            f"{ctx_label}: horizontal overflow {metrics['docOverflowPx']}px",
+                        )
+                        guard.assert_no_errors(context=ctx_label)
+                    finally:
+                        ctx.close()
 
 
 if __name__ == "__main__":
