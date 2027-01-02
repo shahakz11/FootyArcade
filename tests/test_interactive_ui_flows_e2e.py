@@ -4432,6 +4432,19 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
             archive_route = "/games/passport_fc_d1.html"
             page, guard = self._open_game_page(archive_route, wait_until="load")
             self._dismiss_how_to_play_if_visible(page)
+            page.wait_for_function(
+                """() => {
+                    const clubEl = document.getElementById('anchor-club-name');
+                    const clubText = clubEl ? (clubEl.textContent || '').trim() : '';
+                    return Boolean(
+                        window.FootyUI &&
+                        typeof window.FootyUI.confirm === 'function' &&
+                        clubText &&
+                        clubText !== '...'
+                    );
+                }""",
+                timeout=10000,
+            )
 
             give_up_btn = page.locator("#give-up-btn")
             give_up_btn.wait_for(state="visible", timeout=5000)
