@@ -1471,13 +1471,72 @@ def _verify_answers_hubs(dist_dir: Path, require_puzzle_archive: bool = True) ->
 
 
 def _verify_curated_league_mode_pages(dist_dir: Path) -> list[str]:
-    """Verify all curated League x Mode canonical pages exist with metadata and bilingual parity."""
+    """Verify all curated League x Mode canonical pages exist with metadata, parity, and valid game links."""
     if not (dist_dir / "leagues" / "premier-league" / "club-connect").is_dir():
         return []
 
     if str(REPO_ROOT) not in sys.path:
         sys.path.insert(0, str(REPO_ROOT))
-    from scripts.jsonld_graph import CURATED_LEAGUE_MODE_ROUTES, SITE_URL
+    from scripts.jsonld_graph import (
+        CURATED_LEAGUE_MODE_PT_BY_EN,
+        CURATED_LEAGUE_MODE_ROUTES,
+        SITE_URL,
+    )
+
+    bare_relative_html_re = re.compile(
+        r'href=(["\'])(?!https?://|/|#|mailto:|tel:|javascript:|\.\./)([^"\']*\.html)(?:[?#][^"\']*)?\1',
+        re.IGNORECASE,
+    )
+    game_internal_href_re = re.compile(
+        r'href=(["\'])(/(?:(?:es|pt)/)?games/[^"\'#?]+\.html)(?:[?#][^"\']*)?\1',
+        re.IGNORECASE,
+    )
+
+    def _check_league_mode_game_links(rel_path: str, html_text: str) -> None:
+        bare_hrefs = [m.group(2) for m in bare_relative_html_re.finditer(html_text)]
+        if bare_hrefs:
+            sample = ", ".join(sorted(set(bare_hrefs))[:5])
+            errors.append(
+                f"Broken bare relative HTML href(s) in curated League x Mode page {rel_path}: {sample}"
+            )
+        seen_game_hrefs: set[str] = set()
+        for m in game_internal_href_re.finditer(html_text):
+            raw_href = m.group(2)
+            if raw_href in seen_game_hrefs:
+                continue
+            seen_game_hrefs.add(raw_href)
+            day_match = _DAY_ARCHIVE_HREF_RE.fullmatch(raw_href)
+            if day_match is not None:
+                locale_prefix = day_match.group(1) or ""
+                gid = day_match.group(2)
+                shell_rel = f"{locale_prefix}games/{gid}.html"
+                if not (dist_dir / shell_rel).is_file():
+                    errors.append(
+                        f"Broken internal game archive link in {rel_path}: {raw_href} "
+                        f"(missing {shell_rel} in dist/)"
+                    )
+                continue
+            perm_match = _PERMALINK_HREF_RE.fullmatch(raw_href)
+            if perm_match is not None:
+                locale_prefix = perm_match.group(1) or ""
+                gid = perm_match.group(2)
+                shell_rel = f"{locale_prefix}games/{gid}.html"
+                if not (dist_dir / shell_rel).is_file():
+                    errors.append(
+                        f"Broken internal game permalink in {rel_path}: {raw_href} "
+                        f"(missing {shell_rel} in dist/)"
+                    )
+                continue
+            target = _resolve_internal_dist_target(dist_dir, raw_href)
+            if target is not None and not target.is_file():
+                try:
+                    missing_rel = target.relative_to(dist_dir).as_posix()
+                except ValueError:
+                    missing_rel = str(target)
+                errors.append(
+                    f"Broken internal game link in {rel_path}: {raw_href} "
+                    f"(missing {missing_rel} in dist/)"
+                )
 
     errors: list[str] = []
     core_sitemap_path = dist_dir / "sitemap-core.xml"
@@ -1542,6 +1601,18 @@ def _verify_curated_league_mode_pages(dist_dir: Path) -> list[str]:
                 errors.append(
                     f"Curated League x Mode URL missing from dist/llms-full.txt: {expected_canon}"
                 )
+            _check_league_mode_game_links(rel_path, html_text)
+
+        pt_path = CURATED_LEAGUE_MODE_PT_BY_EN.get(en_path)
+        if pt_path:
+            pt_page_file = dist_dir / pt_path.lstrip("/") / "index.html"
+            if pt_page_file.is_file():
+                try:
+                    pt_html_text = pt_page_file.read_text(encoding="utf-8")
+                except OSError as exc:
+                    errors.append(f"Unable to read curated League x Mode page {pt_path}: {exc}")
+                else:
+                    _check_league_mode_game_links(pt_path, pt_html_text)
 
     return errors
 
