@@ -390,6 +390,20 @@
       renderTable();
     }
 
+    const resolveKeys = config.resolveSavedKeys || defaultResolveSavedKeys;
+    const restoreTiedState = (saved, items, gSet) =>
+      Boolean(
+        config.restoreTied?.({
+          saved,
+          items,
+          guessedPlayers: gSet,
+          bonusTiedPlayers,
+          activeGameData,
+          getItemKey,
+          getPlayerId,
+        })
+      );
+
     const persistence = kit.createPersistenceLifecycle({
       storage: () => storage,
       gameId: GAME_ID,
@@ -422,20 +436,9 @@
         }
 
         const items = getItems();
-        const resolveKeys = config.resolveSavedKeys || defaultResolveSavedKeys;
         resolveKeys(saved.guessedPlayers, guessedPlayers, items);
 
-        const restoredTiedSwap = Boolean(
-          config.restoreTied?.({
-            saved,
-            items,
-            guessedPlayers,
-            bonusTiedPlayers,
-            activeGameData,
-            getItemKey,
-            getPlayerId,
-          })
-        );
+        const restoredTiedSwap = restoreTiedState(saved, items, guessedPlayers);
 
         resolveKeys(saved.manuallyRevealed, manuallyRevealed, items);
         resolveKeys(saved.revealedHints, revealedHints, items);
@@ -466,6 +469,11 @@
         setText('score-counter', score);
 
         const items = getItems();
+        if (Array.isArray(result.guessedPlayers)) {
+          const solved = new Set();
+          resolveKeys(result.guessedPlayers, solved, items);
+          if (restoreTiedState(result, items, solved)) renderTable();
+        }
         items.forEach((item, i) => {
           revealHint(i, true);
           revealUnrevealedRow(item, i, false, false);
@@ -1269,6 +1277,7 @@
         outcome,
         {
           guessHistory,
+          guessedPlayers: Array.from(guessedPlayers),
         }
       );
 

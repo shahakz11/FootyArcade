@@ -247,6 +247,8 @@ function createClientSandbox({ fetchImpl, search = '', pathname = '/games/top_tr
   const head = createFakeElement('head');
   const body = createFakeElement('body');
   const main = createFakeElement('main');
+  const guessPanel = createFakeElement('div');
+  guessPanel.id = 'fa-guess-panel';
   const guessInput = createFakeElement('input');
   guessInput.id = 'guess-input';
   const submitBtn = createFakeElement('button');
@@ -261,8 +263,9 @@ function createClientSandbox({ fetchImpl, search = '', pathname = '/games/top_tr
   skipBtn.id = 'skip-btn';
   const pnpBtn = createFakeElement('button');
   pnpBtn.id = 'pnp-trigger-btn';
-  main.appendChild(guessInput);
-  main.appendChild(submitBtn);
+  guessPanel.appendChild(guessInput);
+  guessPanel.appendChild(submitBtn);
+  main.appendChild(guessPanel);
   main.appendChild(hintBtn);
   main.appendChild(skipClueBtn);
   main.appendChild(skipStepBtn);
@@ -388,6 +391,7 @@ function createClientSandbox({ fetchImpl, search = '', pathname = '/games/top_tr
     document,
     localStorage,
     locationObj,
+    guessPanel,
     guessInput,
     submitBtn,
     hintBtn,
@@ -631,6 +635,59 @@ test('GAS: match end updates series & rematch_live_room resets board and flips s
   assert.deepStrictEqual(rematchRes.room.slotOwners, {});
 });
 
+test('GAS: rematch_live_room rejects active mid-game room with match_not_ended conflict', () => {
+  const { post, get } = createGasSandbox();
+  const created = post({
+    type: 'create_live_room',
+    participantId: 'oc_p1_guard',
+    playerName: 'Host',
+    gameId: 'top_transfers',
+  });
+  const code = created.room.code;
+  const joined = post({
+    type: 'join_live_room',
+    code,
+    participantId: 'oc_p2_guard',
+    playerName: 'Guest',
+  });
+  assert.strictEqual(joined.room.status, 'active');
+
+  const turn1 = post({
+    type: 'submit_live_turn',
+    code,
+    participantId: 'oc_p1_guard',
+    expectedTurnVersion: joined.room.turnVersion,
+    kind: 'guess',
+    isCorrect: true,
+    points: 2,
+    slotIds: ['0', '1'],
+    guessText: 'Messi',
+  });
+  assert.strictEqual(turn1.status, 'success');
+  assert.strictEqual(turn1.room.status, 'active');
+
+  const midGameRematch = post({
+    type: 'rematch_live_room',
+    code,
+    participantId: 'oc_p2_guard',
+    expectedTurnVersion: turn1.room.turnVersion,
+    puzzleNum: 99,
+    puzzleLabel: 'Daily Puzzle #99',
+  });
+  assert.strictEqual(midGameRematch.status, 'conflict');
+  assert.strictEqual(midGameRematch.code, 'match_not_ended');
+  assert.ok(midGameRematch.room, 'Conflict response must include sanitized room snapshot');
+  assert.strictEqual(midGameRematch.room.status, 'active');
+  assert.strictEqual(midGameRematch.room.roundNumber, 1);
+  assert.strictEqual(midGameRematch.room.players[0].score, 2);
+
+  // Verify room in cache remained untouched
+  const after = get({ action: 'get_live_room', code, participantId: 'oc_p1_guard' });
+  assert.strictEqual(after.room.roundNumber, 1);
+  assert.strictEqual(after.room.turnVersion, turn1.room.turnVersion);
+  assert.strictEqual(after.room.players[0].score, 2);
+});
+
 test('GAS: LockService contention returns lock_timeout cleanly', () => {
   // Allow 1st lock (rate limit check), fail 2nd lock (withLiveRoomLock_)
   const { post } = createGasSandbox({ lockFailAfter: 1 });
@@ -814,6 +871,415 @@ test('Client: polling pauses when tab is hidden and backs off on HTTP 429', asyn
   assert.strictEqual(env.sandbox.FootyPassAndPlay.getLiveRoomState().pollBackoffMs, 8000);
 
   env.sandbox.FootyPassAndPlay.stopLivePolling();
+});
+
+test('Client: initiator rematch dismisses result modal, restores guess panel, and resets board cleanly', async () => {
+  const gas = createGasSandbox();
+  const fetchImpl = async (url, init = {}) => {
+    if ((init.method || 'GET').toUpperCase() === 'POST') {
+      const data = gas.post(JSON.parse(init.body));
+      return { ok: true, status: 200, json: async () => data };
+    }
+    const params = {};
+    new URL(url).searchParams.forEach((v, k) => {
+      params[k] = v;
+    });
+    const data = gas.get(params);
+    return { ok: true, status: 200, json: async () => data };
+  };
+
+  const env = createClientSandbox({ fetchImpl });
+  const resetCalls = [];
+  const adapter = {
+    gameId: 'top_transfers',
+    initialLives: 5,
+    getPuzzleNum: () => 55,
+    resetBoardForMatch(_data, opts) {
+      resetCalls.push(opts || {});
+    },
+    tagSlot() {},
+    revealAllRemaining() {},
+    exitToSolo() {},
+  };
+
+  env.sandbox.FootyPassAndPlay.openSetup(adapter, { initialTab: 'live' });
+  const createRes = await env.sandbox.FootyPassAndPlay.createLiveRoom({
+    playerName: 'Alex',
+    livesPerPlayer: 5,
+    shotClockSeconds: 30,
+  });
+  const code = createRes.room.code;
+
+  gas.post({
+    type: 'join_live_room',
+    code,
+    participantId: 'oc_p2_rematch_init',
+    playerName: 'Sam',
+  });
+  await env.sandbox.FootyPassAndPlay.pollLiveRoomOnce();
+  resetCalls.length = 0;
+
+  // End round 1
+  env.sandbox.FootyPassAndPlay.onGuessResult({
+    isCorrect: true,
+    points: 3,
+    slotId: 0,
+    guess: 'Neymar',
+    boardExhausted: true,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.ok(env.document.getElementById('fa-pnp-result-modal'), 'Result modal should be open');
+  assert.strictEqual(
+    env.guessPanel.style.display,
+    'none',
+    'Guess panel should be hidden on match end'
+  );
+  assert.strictEqual(env.sandbox.FootyPassAndPlay.getState().roundNumber, 1);
+  assert.strictEqual(env.sandbox.FootyPassAndPlay.getState().ended, true);
+
+  // Trigger rematch as initiator
+  await env.sandbox.FootyPassAndPlay.rematch();
+  assert.strictEqual(
+    env.document.getElementById('fa-pnp-result-modal'),
+    null,
+    'Result modal must be dismissed after initiator rematch'
+  );
+  assert.notStrictEqual(
+    env.guessPanel.style.display,
+    'none',
+    'Guess panel must be restored after initiator rematch'
+  );
+  assert.ok(
+    resetCalls.some((c) => c.isRematch === true),
+    'activeAdapter.resetBoardForMatch must be called with isRematch: true'
+  );
+  const st = env.sandbox.FootyPassAndPlay.getState();
+  assert.strictEqual(st.roundNumber, 2);
+  assert.strictEqual(st.ended, false);
+  assert.strictEqual(st.startingIndex, 1);
+  assert.strictEqual(st.players[0].score, 0);
+  assert.strictEqual(st.players[1].score, 0);
+
+  env.sandbox.FootyPassAndPlay.stopLivePolling();
+});
+
+test('Client: failed rematch preserves local matchState and shows error toast', async () => {
+  const gas = createGasSandbox();
+  let failRematch = false;
+  const fetchImpl = async (url, init = {}) => {
+    if ((init.method || 'GET').toUpperCase() === 'POST') {
+      const payload = JSON.parse(init.body);
+      if (failRematch && payload.type === 'rematch_live_room') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ status: 'error', code: 'lock_timeout', message: 'Busy' }),
+        };
+      }
+      const data = gas.post(payload);
+      return { ok: true, status: 200, json: async () => data };
+    }
+    const params = {};
+    new URL(url).searchParams.forEach((v, k) => {
+      params[k] = v;
+    });
+    const data = gas.get(params);
+    return { ok: true, status: 200, json: async () => data };
+  };
+
+  const env = createClientSandbox({ fetchImpl });
+  const adapter = {
+    gameId: 'top_transfers',
+    initialLives: 5,
+    getPuzzleNum: () => 55,
+    resetBoardForMatch() {},
+    tagSlot() {},
+    revealAllRemaining() {},
+    exitToSolo() {},
+  };
+
+  env.sandbox.FootyPassAndPlay.openSetup(adapter, { initialTab: 'live' });
+  const createRes = await env.sandbox.FootyPassAndPlay.createLiveRoom({ playerName: 'Alex' });
+  const code = createRes.room.code;
+  gas.post({
+    type: 'join_live_room',
+    code,
+    participantId: 'oc_p2_rematch_fail',
+    playerName: 'Sam',
+  });
+  await env.sandbox.FootyPassAndPlay.pollLiveRoomOnce();
+
+  env.sandbox.FootyPassAndPlay.onGuessResult({
+    isCorrect: true,
+    points: 3,
+    slotId: 0,
+    guess: 'Neymar',
+    boardExhausted: true,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  const beforeState = env.sandbox.FootyPassAndPlay.getState();
+  const toastsBefore = env.toasts.length;
+
+  failRematch = true;
+  await env.sandbox.FootyPassAndPlay.rematch();
+  const afterState = env.sandbox.FootyPassAndPlay.getState();
+
+  assert.strictEqual(
+    afterState.roundNumber,
+    beforeState.roundNumber,
+    'roundNumber must be preserved'
+  );
+  assert.strictEqual(afterState.ended, true, 'ended flag must remain true');
+  assert.strictEqual(afterState.players[0].score, 3, 'P1 score must be preserved');
+  assert.deepStrictEqual(
+    afterState.slotOwners,
+    beforeState.slotOwners,
+    'slotOwners must be preserved'
+  );
+  assert.ok(env.document.getElementById('fa-pnp-result-modal'), 'Result modal must remain open');
+  assert.ok(env.toasts.length > toastsBefore, 'Error toast must be shown on failed rematch');
+
+  env.sandbox.FootyPassAndPlay.stopLivePolling();
+});
+
+test('Client: simultaneous rematch turn_conflict syncs cleanly to round 2 without double-incrementing', async () => {
+  const gas = createGasSandbox();
+  const fetchImpl = async (url, init = {}) => {
+    if ((init.method || 'GET').toUpperCase() === 'POST') {
+      const data = gas.post(JSON.parse(init.body));
+      return { ok: true, status: 200, json: async () => data };
+    }
+    const params = {};
+    new URL(url).searchParams.forEach((v, k) => {
+      params[k] = v;
+    });
+    const data = gas.get(params);
+    return { ok: true, status: 200, json: async () => data };
+  };
+
+  const env = createClientSandbox({ fetchImpl });
+  const resetCalls = [];
+  const adapter = {
+    gameId: 'top_transfers',
+    initialLives: 5,
+    getPuzzleNum: () => 55,
+    resetBoardForMatch(_data, opts) {
+      resetCalls.push(opts || {});
+    },
+    tagSlot() {},
+    revealAllRemaining() {},
+    exitToSolo() {},
+  };
+
+  env.sandbox.FootyPassAndPlay.openSetup(adapter, { initialTab: 'live' });
+  const createRes = await env.sandbox.FootyPassAndPlay.createLiveRoom({ playerName: 'Alex' });
+  const code = createRes.room.code;
+  gas.post({
+    type: 'join_live_room',
+    code,
+    participantId: 'oc_p2_simultaneous',
+    playerName: 'Sam',
+  });
+  await env.sandbox.FootyPassAndPlay.pollLiveRoomOnce();
+
+  env.sandbox.FootyPassAndPlay.onGuessResult({
+    isCorrect: true,
+    points: 3,
+    slotId: 0,
+    guess: 'Neymar',
+    boardExhausted: true,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  const endedTurnVersion = env.sandbox.FootyPassAndPlay.getLiveRoomState().turnVersion;
+  resetCalls.length = 0;
+
+  // Opponent clicks Rematch first on backend
+  const oppRematch = gas.post({
+    type: 'rematch_live_room',
+    code,
+    participantId: 'oc_p2_simultaneous',
+    expectedTurnVersion: endedTurnVersion,
+    puzzleNum: 56,
+    puzzleLabel: 'Daily Puzzle #56',
+  });
+  assert.strictEqual(oppRematch.status, 'success');
+  assert.strictEqual(oppRematch.room.roundNumber, 2);
+
+  // Local player also clicks Rematch with stale expectedTurnVersion -> receives turn_conflict + round 2 room
+  await env.sandbox.FootyPassAndPlay.rematch();
+  const st = env.sandbox.FootyPassAndPlay.getState();
+  assert.strictEqual(st.roundNumber, 2, 'Must sync cleanly to round 2 without double-incrementing');
+  assert.strictEqual(st.ended, false);
+  assert.strictEqual(env.document.getElementById('fa-pnp-result-modal'), null);
+  assert.notStrictEqual(env.guessPanel.style.display, 'none');
+  assert.ok(resetCalls.some((c) => c.isRematch === true));
+
+  env.sandbox.FootyPassAndPlay.stopLivePolling();
+});
+
+test('Client: opponent ended-state polling starts at 4000ms, pauses on hide, stops on modal close/exit, resumes on reopen, and syncs rematch', async () => {
+  const gas = createGasSandbox();
+  let getCalls = 0;
+  const fetchImpl = async (url, init = {}) => {
+    if ((init.method || 'GET').toUpperCase() === 'POST') {
+      const data = gas.post(JSON.parse(init.body));
+      return { ok: true, status: 200, json: async () => data };
+    }
+    getCalls += 1;
+    const params = {};
+    new URL(url).searchParams.forEach((v, k) => {
+      params[k] = v;
+    });
+    const data = gas.get(params);
+    return { ok: true, status: 200, json: async () => data };
+  };
+
+  // Host creates room on backend
+  const created = gas.post({
+    type: 'create_live_room',
+    participantId: 'oc_host_ended_poll',
+    playerName: 'Alex',
+    gameId: 'top_transfers',
+  });
+  const code = created.room.code;
+
+  // Opponent joins via client
+  const env = createClientSandbox({ fetchImpl });
+  env.submitBtn.addEventListener('click', () => {
+    env.sandbox.FootyPassAndPlay.onGuessResult({
+      isCorrect: true,
+      points: 3,
+      slotId: 0,
+      guess: env.guessInput.value || 'Neymar',
+    });
+  });
+  const resetCalls = [];
+  const adapter = {
+    gameId: 'top_transfers',
+    initialLives: 5,
+    getPuzzleNum: () => 55,
+    resetBoardForMatch(_data, opts) {
+      resetCalls.push(opts || {});
+    },
+    tagSlot() {},
+    revealAllRemaining() {},
+    exitToSolo() {},
+  };
+  env.sandbox.FootyPassAndPlay.openSetup(adapter, { initialTab: 'live' });
+  const joinRes = await env.sandbox.FootyPassAndPlay.joinLiveRoom(code, { playerName: 'Sam' });
+  assert.strictEqual(joinRes.ok, true);
+  resetCalls.length = 0;
+
+  // Host finishes round 1 on backend
+  const endRes = gas.post({
+    type: 'submit_live_turn',
+    code,
+    participantId: 'oc_host_ended_poll',
+    expectedTurnVersion: joinRes.room.turnVersion,
+    kind: 'guess',
+    isCorrect: true,
+    points: 3,
+    slotIds: ['0'],
+    guessText: 'Neymar',
+    boardExhausted: true,
+  });
+  assert.strictEqual(endRes.room.status, 'ended');
+
+  // Opponent polls -> match ends -> result modal opens -> slow 4000ms ended-state poll scheduled
+  await env.sandbox.FootyPassAndPlay.pollLiveRoomOnce();
+  assert.ok(env.document.getElementById('fa-pnp-result-modal'), 'Result modal should be open');
+  assert.strictEqual(env.sandbox.FootyPassAndPlay.getLiveRoomState().status, 'ended');
+  const activeEndedPolls = env.scheduledTimeouts.filter((t) => !t.cleared && t.ms === 4000);
+  assert.strictEqual(activeEndedPolls.length, 1, 'Should schedule slow 4000ms ended-state poll');
+
+  // Tab hide clears timer and skips poll
+  env.setVisibility('hidden');
+  assert.strictEqual(
+    env.scheduledTimeouts.filter((t) => !t.cleared && t.ms >= 2000).length,
+    0,
+    'Tab hide must clear ended-state poll timer'
+  );
+  const callsWhileHidden = getCalls;
+  await env.sandbox.FootyPassAndPlay.pollLiveRoomOnce();
+  assert.strictEqual(getCalls, callsWhileHidden, 'Polling must skip while tab is hidden');
+
+  // Tab visible resumes ended-state polling
+  env.setVisibility('visible');
+  await new Promise((r) => setTimeout(r, 20));
+  assert.ok(getCalls > callsWhileHidden, 'Tab visible should trigger ended-state poll');
+  assert.strictEqual(
+    env.scheduledTimeouts.filter((t) => !t.cleared && t.ms === 4000).length,
+    1,
+    'Should reschedule 4000ms poll after visible'
+  );
+
+  // closeResultModal stops ended-state polling
+  env.sandbox.FootyPassAndPlay.closeResultModal();
+  assert.strictEqual(env.document.getElementById('fa-pnp-result-modal'), null);
+  assert.strictEqual(
+    env.scheduledTimeouts.filter((t) => !t.cleared && t.ms >= 2000).length,
+    0,
+    'closeResultModal must stop ended-state polling'
+  );
+
+  // reopenResultModal resumes ended-state polling at 4000ms
+  env.sandbox.FootyPassAndPlay.reopenResultModal();
+  assert.ok(env.document.getElementById('fa-pnp-result-modal'));
+  assert.strictEqual(
+    env.scheduledTimeouts.filter((t) => !t.cleared && t.ms === 4000).length,
+    1,
+    'reopenResultModal must resume 4000ms ended-state polling'
+  );
+
+  // Host triggers rematch on backend -> opponent poll transitions cleanly to round 2
+  gas.post({
+    type: 'rematch_live_room',
+    code,
+    participantId: 'oc_host_ended_poll',
+    expectedTurnVersion: endRes.room.turnVersion,
+    puzzleNum: 56,
+    puzzleLabel: 'Daily Puzzle #56',
+  });
+  await env.sandbox.FootyPassAndPlay.pollLiveRoomOnce();
+  assert.strictEqual(
+    env.document.getElementById('fa-pnp-result-modal'),
+    null,
+    'Result modal must close when opponent polls rematch'
+  );
+  assert.notStrictEqual(env.guessPanel.style.display, 'none', 'Guess panel must be restored');
+  assert.ok(
+    resetCalls.some((c) => c.isRematch === true),
+    'Board must reset for round 2'
+  );
+  assert.strictEqual(env.sandbox.FootyPassAndPlay.getState().roundNumber, 2);
+  assert.strictEqual(
+    env.sandbox.FootyPassAndPlay.isLocalPlayersTurn(),
+    true,
+    'Round 2 flips starter to seat 1 (opponent)'
+  );
+
+  // End round 2 and verify exitToSolo stops ended-state polling
+  const round2TurnVersion = env.sandbox.FootyPassAndPlay.getLiveRoomState().turnVersion;
+  gas.post({
+    type: 'submit_live_turn',
+    code,
+    participantId: env.localStorage.getItem('fa_oc_participant_id'),
+    expectedTurnVersion: round2TurnVersion,
+    kind: 'guess',
+    isCorrect: true,
+    points: 2,
+    slotIds: ['0'],
+    guessText: 'Mbappe',
+    boardExhausted: true,
+  });
+  await env.sandbox.FootyPassAndPlay.pollLiveRoomOnce();
+  assert.strictEqual(env.sandbox.FootyPassAndPlay.getLiveRoomState().status, 'ended');
+  env.sandbox.FootyPassAndPlay.exitToSolo();
+  assert.strictEqual(
+    env.scheduledTimeouts.filter((t) => !t.cleared && t.ms >= 2000).length,
+    0,
+    'exitToSolo must stop ended-state polling'
+  );
 });
 
 test('Client: syncRemoteControlLocks disables skip buttons during opponent turn and restores prior disabled state', async () => {

@@ -24340,6 +24340,14 @@ function handleRematchLiveRoom_(payload) {
         room: sanitizeLiveRoomForResponse_(room, participantId),
       });
     }
+    if (room.status !== 'ended') {
+      return jsonResponse_({
+        status: 'conflict',
+        code: 'match_not_ended',
+        message: 'Cannot rematch while match is still in progress',
+        room: sanitizeLiveRoomForResponse_(room, participantId),
+      });
+    }
 
     const nextPackSlug =
       payload && typeof payload.packSlug === 'string'

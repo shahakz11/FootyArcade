@@ -154,6 +154,7 @@
     'https://script.google.com/macros/s/AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA/exec';
   const LIVE_ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const LIVE_POLL_INTERVAL_MS = 2000;
+  const LIVE_ENDED_POLL_INTERVAL_MS = 4000;
   const LIVE_POLL_MAX_BACKOFF_MS = 15000;
   let _fallbackLiveParticipantId = '';
   const SUPPORTED_GAMES = [
@@ -2917,11 +2918,21 @@
     }
   }
 
+  function isResultModalOpen() {
+    return (
+      typeof document !== 'undefined' && Boolean(document.getElementById('fa-pnp-result-modal'))
+    );
+  }
+
+  function getLivePollBaseIntervalMs() {
+    return liveRoomState?.status === 'ended' ? LIVE_ENDED_POLL_INTERVAL_MS : LIVE_POLL_INTERVAL_MS;
+  }
+
   function shouldPollLiveRoom() {
     if (!isLiveRoomActive()) return false;
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return false;
     if (liveRoomState.status === 'waiting') return true;
-    if (liveRoomState.status === 'ended') return false;
+    if (liveRoomState.status === 'ended') return isResultModalOpen();
     if (!isLocalPlayersTurn()) return true;
     return false;
   }
@@ -2933,9 +2944,10 @@
       liveRoomState.pollTimer = null;
     }
     if (!shouldPollLiveRoom()) return;
+    const baseInterval = getLivePollBaseIntervalMs();
     const wait = Number.isFinite(delayMs)
       ? delayMs
-      : liveRoomState.pollBackoffMs || LIVE_POLL_INTERVAL_MS;
+      : Math.max(baseInterval, liveRoomState.pollBackoffMs || baseInterval);
     if (typeof setTimeout === 'function') {
       liveRoomState.pollTimer = setTimeout(() => {
         if (liveRoomState) liveRoomState.pollTimer = null;
@@ -2960,7 +2972,7 @@
       };
       document.addEventListener?.('visibilitychange', liveRoomState.pollVisibilityHandler);
     }
-    scheduleLivePoll(LIVE_POLL_INTERVAL_MS);
+    scheduleLivePoll(getLivePollBaseIntervalMs());
   }
 
   async function pollLiveRoomOnce() {
@@ -2975,12 +2987,10 @@
       });
       if (!isLiveRoomActive()) return null;
       if (!res.ok || !res.data || res.data.status === 'error' || res.data.code === 'rate_limited') {
+        const baseInterval = getLivePollBaseIntervalMs();
         const nextBackoff = Math.min(
           LIVE_POLL_MAX_BACKOFF_MS,
-          Math.max(
-            LIVE_POLL_INTERVAL_MS * 2,
-            (liveRoomState.pollBackoffMs || LIVE_POLL_INTERVAL_MS) * 2
-          )
+          Math.max(baseInterval * 2, (liveRoomState.pollBackoffMs || baseInterval) * 2)
         );
         liveRoomState.pollBackoffMs = nextBackoff;
         liveRoomState.connectionState = 'reconnecting';
@@ -2993,13 +3003,14 @@
         toastInfo(t('liveRoomNotFound'));
         return null;
       }
-      liveRoomState.pollBackoffMs = LIVE_POLL_INTERVAL_MS;
       liveRoomState.connectionState = 'connected';
       const room = res.data.room;
       if (room) {
         await applyRemoteRoomSnapshot(room, { fromPoll: true });
       }
-      scheduleLivePoll(LIVE_POLL_INTERVAL_MS);
+      const nextInterval = getLivePollBaseIntervalMs();
+      liveRoomState.pollBackoffMs = nextInterval;
+      scheduleLivePoll(nextInterval);
       return room || null;
     } finally {
       if (liveRoomState) liveRoomState.pollInFlight = false;
@@ -3169,7 +3180,7 @@
     }
 
     // Rematch transition (roundNumber increased on remote)
-    if (matchState && Number(room.roundNumber) > prevRound) {
+    if (matchState && prevRound > 0 && Number(room.roundNumber) > prevRound) {
       const loaded = await ensurePuzzleLoadedForRoom(room);
       matchState.roundNumber = Number(room.roundNumber) || matchState.roundNumber + 1;
       matchState.startingIndex = Number(room.startingIndex) || 0;
@@ -3180,6 +3191,9 @@
       matchState.packCount = Number(room.packCount) || 0;
       matchState.puzzleNum = Number(room.puzzleNum) || matchState.puzzleNum;
       matchState.puzzleLabel = room.puzzleLabel || matchState.puzzleLabel;
+      if (matchState.packSlug) {
+        matchState.playedKeys?.add?.(`league:${matchState.packSlug}:${matchState.packIndex}`);
+      }
       matchState.slotOwners = Object.create(null);
       liveRoomState.lastAppliedVersion = 0;
       closeResultModal({ restoreFocus: false });
@@ -3261,9 +3275,15 @@
       });
     }
 
-    if (room.status === 'ended' && !matchState.ended) {
-      stopLivePolling();
-      onMatchEnd({ reason: room.endReason || 'completed', fromRemote: true });
+    if (room.status === 'ended') {
+      if (!matchState.ended) {
+        onMatchEnd({ reason: room.endReason || 'completed', fromRemote: true });
+      }
+      if (isResultModalOpen()) {
+        startLivePolling();
+      } else {
+        stopLivePolling();
+      }
       return;
     }
 
@@ -4535,7 +4555,7 @@
   }
 
   function openModalDialog(which, backdrop, initialFocus, triggerEl) {
-    const onClose = () => closeModal(which);
+    const onClose = () => (which === 'result' ? closeResultModal() : closeModal(which));
     const dialog = getFootyDialog();
     const bindFallback = () => {
       clearFallbackKeyHandler(which);
@@ -4603,6 +4623,9 @@
   const closeResultModal = (opts) => {
     clearResultConfetti();
     closeModal('result', opts);
+    if (isLiveRoomActive() && liveRoomState.status === 'ended') {
+      stopLivePolling();
+    }
   };
 
   function isControlFocusable(el) {
@@ -4946,51 +4969,71 @@
 
   async function loadNextRematchPuzzle(opts) {
     if (!matchState || !activeAdapter) return null;
+    const mutateState = opts?.mutateState !== false;
     const gameId = activeAdapter.gameId;
     const played = matchState.playedKeys;
 
-    if (!matchState.packSlug) {
+    let slug = matchState.packSlug || '';
+    let currentIdx = Number.isFinite(+matchState.packIndex) ? +matchState.packIndex : 0;
+    let total = matchState.packCount > 0 ? matchState.packCount : 0;
+
+    if (!slug) {
       const activeLeague = getActiveLeagueSession(gameId);
       if (activeLeague) {
         const activeIdx = Number.isFinite(Number(activeLeague.index))
           ? Number(activeLeague.index)
           : 0;
-        matchState.packSlug = activeLeague.slug;
-        matchState.packIndex = activeIdx;
-        matchState.packCount = Number(activeLeague.total) || 0;
-        played.add(`league:${activeLeague.slug}:${activeIdx}`);
+        slug = activeLeague.slug;
+        currentIdx = activeIdx;
+        total = Number(activeLeague.total) || 0;
+        if (mutateState) {
+          matchState.packSlug = activeLeague.slug;
+          matchState.packIndex = activeIdx;
+          matchState.packCount = total;
+          played.add(`league:${activeLeague.slug}:${activeIdx}`);
+        }
       }
     }
 
     // 1. If a league pack was chosen or inherited from FootyLeagueMode, advance within that pack
-    if (matchState.packSlug) {
-      const slug = matchState.packSlug;
-      const currentIdx = Number.isFinite(+matchState.packIndex) ? +matchState.packIndex : 0;
+    if (slug) {
       const startIdx = currentIdx + 1;
-      const total = matchState.packCount > 0 ? matchState.packCount : 10;
+      const span = total > 0 ? total : 10;
       let candidateIdx = null;
-      for (let offset = 0; offset < total; offset++) {
-        const idx = (startIdx + offset) % total;
+      for (let offset = 0; offset < span; offset++) {
+        const idx = (startIdx + offset) % span;
         if (!played.has(`league:${slug}:${idx}`)) {
           candidateIdx = idx;
           break;
         }
       }
       const isWrapAround = candidateIdx === null;
-      if (isWrapAround) candidateIdx = startIdx % total;
+      if (isWrapAround) candidateIdx = startIdx % span;
 
       try {
         const loaded = await loadLeaguePackPuzzle(slug, gameId, candidateIdx);
-        if (isWrapAround) {
-          played.clear();
-          toastInfo(t('noMorePuzzles'));
+        if (mutateState) {
+          if (isWrapAround) {
+            played.clear();
+            toastInfo(t('noMorePuzzles'));
+          }
+          played.add(`league:${slug}:${loaded.meta.packIndex}`);
         }
-        played.add(`league:${slug}:${loaded.meta.packIndex}`);
-        return loaded;
+        return {
+          ...loaded,
+          meta: { ...loaded.meta, packSlug: slug },
+        };
       } catch (_) {
         if (typeof opts?.onError === 'function') opts.onError();
         else toastInfo(t('packLoadErr'));
-        return findCachedLeaguePackPuzzle(slug, gameId, startIdx, currentIdx, played);
+        const cached = await findCachedLeaguePackPuzzle(
+          slug,
+          gameId,
+          startIdx,
+          currentIdx,
+          mutateState ? played : new Set(played)
+        );
+        return cached ? { ...cached, meta: { ...cached.meta, packSlug: slug } } : null;
       }
     }
 
@@ -5001,14 +5044,21 @@
     }
     try {
       const idx = matchState.fallbackPackIndex || 0;
-      matchState.fallbackPackIndex = idx + 1;
+      if (mutateState) {
+        matchState.fallbackPackIndex = idx + 1;
+      }
       const loaded = await loadLeaguePackPuzzle(fallbackSlug, gameId, idx);
-      matchState.packSlug = fallbackSlug;
-      matchState.packIndex = loaded.meta.packIndex;
-      matchState.packCount = loaded.meta.packCount;
-      played.add(`league:${fallbackSlug}:${loaded.meta.packIndex}`);
-      toastInfo(t('dailyToPackToast', { pack: formatPackName(fallbackSlug, fallbackSlug) }));
-      return loaded;
+      if (mutateState) {
+        matchState.packSlug = fallbackSlug;
+        matchState.packIndex = loaded.meta.packIndex;
+        matchState.packCount = loaded.meta.packCount;
+        played.add(`league:${fallbackSlug}:${loaded.meta.packIndex}`);
+        toastInfo(t('dailyToPackToast', { pack: formatPackName(fallbackSlug, fallbackSlug) }));
+      }
+      return {
+        ...loaded,
+        meta: { ...loaded.meta, packSlug: fallbackSlug, usedFallback: true },
+      };
     } catch (_) {
       return null;
     }
@@ -5799,6 +5849,9 @@
     const p1 = matchState.players[0];
     const p2 = matchState.players[1];
     renderResultModal({ winnerIndex, winner, isDraw, tiebreaker, p1, p2 });
+    if (isLiveRoomActive() && liveRoomState.status === 'ended') {
+      startLivePolling();
+    }
     return winnerInfo;
   }
 
@@ -6105,7 +6158,10 @@
 
   async function rematch(btnEl, opts) {
     if (!matchState || !activeAdapter) return;
-    clearTurnTimer(false);
+    const liveActive = isLiveRoomActive();
+    if (!liveActive) {
+      clearTurnTimer(false);
+    }
     const savedBtnLabel = btnEl?.textContent || '';
     if (btnEl) {
       btnEl.disabled = true;
@@ -6128,9 +6184,15 @@
       let next = null;
       let restoreInitial = false;
       let restoredPuzzleId = null;
+
+      let nextPackSlug = matchState.packSlug || '';
+      let nextPackIndex = Number(matchState.packIndex) || 0;
+      let nextPackCount = Number(matchState.packCount) || 0;
+      let nextPuzzleNum = Number(matchState.puzzleNum) || 1;
+      let nextPuzzleLabel = matchState.puzzleLabel || '';
+
       if (hasExplicitPack && requestedPack === '' && matchState.packSlug) {
         const activeLeague = getActiveLeagueSession(activeGameId);
-        matchState.playedKeys.clear();
         if (activeLeague) {
           const activeIdx = Number.isFinite(Number(activeLeague.index))
             ? Number(activeLeague.index)
@@ -6143,41 +6205,108 @@
             matchState.initialPuzzleNum ||
             Number(activeAdapter.getPuzzleNum?.()) ||
             1;
-          matchState.packSlug = activeLeague.slug;
-          matchState.packIndex = activeIdx;
-          matchState.packCount = activeTotal;
-          matchState.puzzleNum = leaguePuzzleNum;
-          matchState.puzzleLabel = `${formatPackName(activeLeague.slug, activeLeague.leagueName)} · ${t('puzzleHash')}${activeIdx + 1}`;
-          matchState.playedKeys.add(`league:${activeLeague.slug}:${activeIdx}`);
-          saveCurrentSessionPrefs(activeLeague.slug);
+          nextPackSlug = activeLeague.slug;
+          nextPackIndex = activeIdx;
+          nextPackCount = activeTotal;
+          nextPuzzleNum = leaguePuzzleNum;
+          nextPuzzleLabel = `${formatPackName(activeLeague.slug, activeLeague.leagueName)} · ${t('puzzleHash')}${activeIdx + 1}`;
           restoredPuzzleId = activeLeague.puzzleId ?? leaguePuzzleNum;
         } else {
-          matchState.packSlug = '';
-          matchState.packIndex = 0;
-          matchState.packCount = 0;
+          nextPackSlug = '';
+          nextPackIndex = 0;
+          nextPackCount = 0;
           const dailyNum =
             matchState.initialPuzzleNum || Number(activeAdapter.getPuzzleNum?.()) || 1;
-          matchState.puzzleNum = dailyNum;
-          matchState.puzzleLabel = `${t('dailyPuzzle')} #${dailyNum}`;
-          matchState.playedKeys.add(`archive:${dailyNum}`);
-          saveCurrentSessionPrefs('');
+          nextPuzzleNum = dailyNum;
+          nextPuzzleLabel = `${t('dailyPuzzle')} #${dailyNum}`;
+        }
+        if (!liveActive) {
+          matchState.playedKeys.clear();
+          matchState.packSlug = nextPackSlug;
+          matchState.packIndex = nextPackIndex;
+          matchState.packCount = nextPackCount;
+          matchState.puzzleNum = nextPuzzleNum;
+          matchState.puzzleLabel = nextPuzzleLabel;
+          if (nextPackSlug) {
+            matchState.playedKeys.add(`league:${nextPackSlug}:${nextPackIndex}`);
+          } else {
+            matchState.playedKeys.add(`archive:${nextPuzzleNum}`);
+          }
+          saveCurrentSessionPrefs(nextPackSlug);
         }
         restoreInitial = true;
       } else if (requestedPack && requestedPack !== matchState.packSlug) {
         try {
           next = await loadLeaguePackPuzzle(requestedPack, activeAdapter.gameId, 0);
-          matchState.packSlug = requestedPack;
-          matchState.packIndex = next.meta.packIndex;
-          matchState.packCount = next.meta.packCount;
-          matchState.playedKeys.clear();
-          matchState.playedKeys.add(`league:${requestedPack}:${next.meta.packIndex}`);
-          saveCurrentSessionPrefs(requestedPack);
+          nextPackSlug = requestedPack;
+          nextPackIndex = next.meta.packIndex;
+          nextPackCount = next.meta.packCount;
+          if (!liveActive) {
+            matchState.packSlug = requestedPack;
+            matchState.packIndex = next.meta.packIndex;
+            matchState.packCount = next.meta.packCount;
+            matchState.playedKeys.clear();
+            matchState.playedKeys.add(`league:${requestedPack}:${next.meta.packIndex}`);
+            saveCurrentSessionPrefs(requestedPack);
+          }
         } catch (_) {
           notifyPackLoadError();
-          next = await loadNextRematchPuzzle({ onError: notifyPackLoadError });
+          next = await loadNextRematchPuzzle({
+            onError: notifyPackLoadError,
+            mutateState: !liveActive,
+          });
         }
       } else {
-        next = await loadNextRematchPuzzle({ onError: notifyPackLoadError });
+        next = await loadNextRematchPuzzle({
+          onError: notifyPackLoadError,
+          mutateState: !liveActive,
+        });
+      }
+
+      if (next) {
+        nextPuzzleNum = next.meta.puzzleNum;
+        nextPuzzleLabel = next.meta.label;
+        if (next.meta.packSlug !== undefined) nextPackSlug = next.meta.packSlug;
+        if (next.meta.packIndex !== undefined) nextPackIndex = next.meta.packIndex;
+        if (next.meta.packCount !== undefined) nextPackCount = next.meta.packCount;
+      }
+
+      if (liveActive) {
+        const remRes = await liveApiPost({
+          type: 'rematch_live_room',
+          code: liveRoomState.code,
+          participantId: getLiveParticipantId(),
+          expectedTurnVersion: Number(liveRoomState.turnVersion) || 0,
+          packSlug: nextPackSlug || '',
+          packIndex: Number(nextPackIndex) || 0,
+          packCount: Number(nextPackCount) || 0,
+          puzzleNum: Number(nextPuzzleNum) || 1,
+          puzzleId: String(next?.meta?.puzzleId ?? restoredPuzzleId ?? nextPuzzleNum),
+          puzzleLabel: nextPuzzleLabel || '',
+        });
+        if (remRes?.ok && remRes.data?.room) {
+          const wasFallback = Boolean(next?.meta?.usedFallback);
+          const prevRound = matchState ? matchState.roundNumber : 0;
+          await applyRemoteRoomSnapshot(remRes.data.room, { forceRender: true });
+          if (matchState && Number(remRes.data.room.roundNumber) > prevRound) {
+            if (wasFallback) {
+              matchState.fallbackPackIndex = (matchState.fallbackPackIndex || 0) + 1;
+            }
+            if (remRes.data.status === 'success') {
+              track('pass_and_play_rematch', {
+                game_id: matchState.gameId,
+                league_pack: matchState.packSlug || 'current',
+                round_number: matchState.roundNumber,
+                puzzle_num: matchState.puzzleNum,
+              });
+            }
+          }
+          return;
+        }
+        toastInfo(
+          remRes?.data?.status === 'not_found' ? t('liveRoomNotFound') : t('liveNetworkErr')
+        );
+        return;
       }
 
       matchState.roundNumber += 1;
@@ -6198,26 +6327,6 @@
         matchState.puzzleLabel = next.meta.label;
         if (next.meta.packIndex !== undefined) matchState.packIndex = next.meta.packIndex;
         if (next.meta.packCount !== undefined) matchState.packCount = next.meta.packCount;
-      }
-
-      if (isLiveRoomActive()) {
-        const remRes = await liveApiPost({
-          type: 'rematch_live_room',
-          code: liveRoomState.code,
-          participantId: getLiveParticipantId(),
-          expectedTurnVersion: Number(liveRoomState.turnVersion) || 0,
-          packSlug: matchState.packSlug || '',
-          packIndex: Number(matchState.packIndex) || 0,
-          packCount: Number(matchState.packCount) || 0,
-          puzzleNum: Number(matchState.puzzleNum) || 1,
-          puzzleId: String(next?.meta?.puzzleId ?? restoredPuzzleId ?? matchState.puzzleNum),
-          puzzleLabel: matchState.puzzleLabel || '',
-        });
-        if (remRes?.ok && remRes.data?.room) {
-          liveRoomState.lastAppliedVersion = 0;
-          await applyRemoteRoomSnapshot(remRes.data.room, { forceRender: true });
-        }
-        return;
       }
 
       closeResultModal({ restoreFocus: false });
@@ -6499,6 +6608,7 @@
     onReveal,
     onTurnAdvance,
     onMatchEnd,
+    closeResultModal,
     reopenResultModal,
     canUseHint,
     consumeHint,

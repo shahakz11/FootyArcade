@@ -1021,6 +1021,73 @@ const catalogPlayers = [
     );
   }
 
+  // Test 10: Completed-board reload persists guessed tied-at-10th scorer with TIED badge
+  {
+    const makeBoard = () => ({
+      name: 'Premier League 2017/18',
+      scope_type: 'season',
+      scorers: [
+        {
+          player_id: 148455,
+          player_name: 'Mohamed Salah',
+          club_name: 'Liverpool',
+          goals: 32,
+          appearances: 36,
+          nationality: 'Egypt',
+        },
+        {
+          player_id: 50202,
+          player_name: 'Eden Hazard',
+          club_name: 'Chelsea',
+          goals: 12,
+          appearances: 34,
+          nationality: 'Belgium',
+        },
+      ],
+      tied_valid_scorers: [
+        {
+          player_id: 171424,
+          player_name: 'Riyad Mahrez',
+          club_name: 'Leicester',
+          goals: 12,
+          appearances: 36,
+          nationality: 'Algeria',
+        },
+      ],
+    });
+    const completedCatalog = [
+      { player_id: 148455, Name: 'Mohamed Salah', Nationality: 'Egypt', Position: 'Attack' },
+      { player_id: 171424, Name: 'Riyad Mahrez', Nationality: 'Algeria', Position: 'Attack' },
+    ];
+    const env1 = createHarness(makeBoard(), completedCatalog);
+    await env1.hooks.selectAndSubmit(completedCatalog[0]);
+    await env1.hooks.selectAndSubmit(completedCatalog[1]);
+    assert.strictEqual(env1.hooks.getState().gameOver, true, 'Board must complete on 2/2');
+
+    const persistedStorage = { ...env1.localStore };
+    const env2 = createHarness(makeBoard(), completedCatalog, persistedStorage);
+    assert.strictEqual(env2.hooks.getState().gameOver, true, 'Reloaded board must be gameOver');
+    const row1 = env2.getEl('row-1');
+    const collectText = (node) => {
+      if (!node) return '';
+      const self = node.textContent || '';
+      const kids = Array.isArray(node.children) ? node.children.map(collectText).join(' ') : '';
+      return `${self} ${kids}`.trim();
+    };
+    const row1Text = collectText(row1);
+    assert.ok(
+      row1Text.includes('Riyad Mahrez'),
+      `Expected completed-board reload row-1 to display Riyad Mahrez, got: ${row1Text}`
+    );
+    assert.ok(
+      row1Text.includes('TIED'),
+      `Expected completed-board reload row-1 to display TIED badge, got: ${row1Text}`
+    );
+    console.log(
+      '  ✓ Test 10 passed: Completed-board reload restores guessed tied-at-10th scorer with TIED badge'
+    );
+  }
+
   console.log('\n✅ ALL TOP SCORERS PLAYER_ID TESTS PASSED!');
 })().catch((err) => {
   console.error('❌ TEST FAILED:', err);

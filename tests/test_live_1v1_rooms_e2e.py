@@ -516,6 +516,17 @@ class _MockLiveRoomBackend:
                         },
                     )
                     return
+                if room.get("status") != "ended":
+                    self._fulfill_json(
+                        route,
+                        {
+                            "status": "conflict",
+                            "code": "match_not_ended",
+                            "message": "Cannot rematch while match is still in progress",
+                            "room": self._sanitize_room(room, caller_pid),
+                        },
+                    )
+                    return
                 room["roundNumber"] = int(room.get("roundNumber") or 1) + 1
                 room["startingIndex"] = 1 - int(room.get("startingIndex") or 0)
                 room["activeIndex"] = room["startingIndex"]
@@ -827,6 +838,8 @@ class TestLive1v1RoomsE2E(PlaywrightE2ETestCase):
             )
             expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
             page.locator("#fa-pnp-rematch-btn").click()
+            expect(page.locator("#fa-pnp-result-modal")).to_be_hidden(timeout=8000)
+            expect(page.locator("#fa-guess-panel")).to_be_visible(timeout=5000)
             expect(page.locator("#fa-pnp-score-0")).to_have_text("0", timeout=8000)
             # Round 2 flips startingIndex to seat 1 (Sam), so host inputs lock again
             expect(page.locator("#guess-input")).to_be_disabled(timeout=5000)
