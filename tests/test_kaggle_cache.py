@@ -7,7 +7,6 @@ import importlib
 import os
 import sys
 import tempfile
-import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -19,7 +18,6 @@ from scripts.kaggle_cache import (
     get_kaggle_cache_root,
     resolve_kaggle_dataset_dir,
     resolve_kaggle_dataset_file,
-    resolve_or_download_kaggle_dataset,
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -63,7 +61,6 @@ class TestKaggleCacheHelper(unittest.TestCase):
             with mock.patch("builtins.__import__", side_effect=_guarded_import):
                 reloaded = importlib.import_module("scripts.kaggle_cache")
             self.assertTrue(callable(reloaded.resolve_kaggle_dataset_dir))
-            self.assertTrue(callable(reloaded.resolve_or_download_kaggle_dataset))
             self.assertTrue(callable(reloaded.resolve_kaggle_dataset_file))
         finally:
             if saved is not None:
@@ -167,95 +164,6 @@ class TestKaggleCacheHelper(unittest.TestCase):
                         tmpdir, "datasets", "davidcariboo/player-scores", "versions", "679"
                     ),
                 )
-
-    def test_resolve_or_download_explicit_override_and_download_behaviors(self):
-        # 1. Explicit dataset_path override returns immediately without touching kagglehub
-        self.assertEqual(
-            resolve_or_download_kaggle_dataset(
-                "davidcariboo/player-scores",
-                dataset_path="/tmp/custom-override",
-            ),
-            "/tmp/custom-override",
-        )
-
-        # 2. Successful lazy kagglehub.dataset_download with pinned_version handle
-        calls: list[str] = []
-        fake_kh = types.SimpleNamespace(
-            dataset_download=lambda handle: calls.append(handle) or "/downloaded/path"
-        )
-        with mock.patch.dict(sys.modules, {"kagglehub": fake_kh}):
-            result = resolve_or_download_kaggle_dataset(
-                "davidcariboo/player-scores",
-                pinned_version="679",
-            )
-        self.assertEqual(result, "/downloaded/path")
-        self.assertEqual(calls, ["davidcariboo/player-scores/versions/679"])
-
-        # 3. Exception from kagglehub.dataset_download falls back to KAGGLEHUB_CACHE
-        def _boom(_handle: str) -> str:
-            raise RuntimeError("offline")
-
-        failing_kh = types.SimpleNamespace(dataset_download=_boom)
-        with tempfile.TemporaryDirectory() as tmpdir:
-            v679 = _make_version_dir(tmpdir, "davidcariboo/player-scores", "679")
-            with (
-                mock.patch.dict(sys.modules, {"kagglehub": failing_kh}),
-                mock.patch.dict(os.environ, {"KAGGLEHUB_CACHE": tmpdir}, clear=False),
-            ):
-                self.assertEqual(
-                    resolve_or_download_kaggle_dataset(
-                        "davidcariboo/player-scores",
-                        default_version="679",
-                    ),
-                    v679,
-                )
-
-        # 4. Missing kagglehub package falls back cleanly to cache
-        real_import = builtins.__import__
-
-        def _block_kagglehub(name, globals=None, locals=None, fromlist=(), level=0):
-            if name == "kagglehub" or name.startswith("kagglehub."):
-                raise ImportError("No module named 'kagglehub'")
-            return real_import(name, globals, locals, fromlist, level)
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            v2 = _make_version_dir(tmpdir, "xfkzujqjvx97n/football-datasets", "2")
-            with (
-                mock.patch.dict(sys.modules, {"kagglehub": None}),
-                mock.patch("builtins.__import__", side_effect=_block_kagglehub),
-                mock.patch.dict(os.environ, {"KAGGLEHUB_CACHE": tmpdir}, clear=False),
-            ):
-                self.assertEqual(
-                    resolve_or_download_kaggle_dataset(
-                        "xfkzujqjvx97n/football-datasets",
-                        default_version="2",
-                    ),
-                    v2,
-                )
-
-        # 5. allow_download=False skips kagglehub even when present
-        called_when_disabled = False
-
-        def _should_not_run(_handle: str) -> str:
-            nonlocal called_when_disabled
-            called_when_disabled = True
-            return "/unexpected"
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            v679 = _make_version_dir(tmpdir, "davidcariboo/player-scores", "679")
-            with (
-                mock.patch.dict(
-                    sys.modules,
-                    {"kagglehub": types.SimpleNamespace(dataset_download=_should_not_run)},
-                ),
-                mock.patch.dict(os.environ, {"KAGGLEHUB_CACHE": tmpdir}, clear=False),
-            ):
-                resolved = resolve_or_download_kaggle_dataset(
-                    "davidcariboo/player-scores",
-                    allow_download=False,
-                )
-            self.assertFalse(called_when_disabled)
-            self.assertEqual(resolved, v679)
 
     def test_resolve_kaggle_dataset_file_integer_sort_and_nested_paths(self):
         with tempfile.TemporaryDirectory() as tmpdir:

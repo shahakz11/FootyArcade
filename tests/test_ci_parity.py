@@ -3372,12 +3372,17 @@ jobs:
             for line in REQUIREMENTS_IN_PATH.read_text(encoding="utf-8").splitlines()
             if line.strip() and not line.lstrip().startswith("#")
         }
-        for required_direct in ("flask", "kagglehub", "numpy", "pillow", "playwright"):
+        for required_direct in ("flask", "numpy", "pillow", "playwright"):
             self.assertIn(
                 required_direct,
                 req_in_pkgs,
                 f"requirements.in must list direct dependency {required_direct!r}",
             )
+        self.assertNotIn(
+            "kagglehub",
+            req_in_pkgs,
+            "requirements.in must not list unused dependency 'kagglehub'",
+        )
 
         pinned_pkgs: set[str] = set()
         for line in REQUIREMENTS_TXT_PATH.read_text(encoding="utf-8").splitlines():
@@ -3385,12 +3390,17 @@ jobs:
             if match:
                 pinned_pkgs.add(normalize_pkg(match.group(1)))
 
-        for required_pinned in ("flask", "kagglehub", "numpy", "pillow", "playwright"):
+        for required_pinned in ("flask", "numpy", "pillow", "playwright"):
             self.assertIn(
                 required_pinned,
                 pinned_pkgs,
                 f"requirements.txt must pin {required_pinned!r}",
             )
+        self.assertNotIn(
+            "kagglehub",
+            pinned_pkgs,
+            "requirements.txt must not pin unused dependency 'kagglehub'",
+        )
 
         ci_text = CI_WORKFLOW_PATH.read_text(encoding="utf-8")
         pip_cmd_re = re.compile(r"(?:^|[;&|]\s*)(?:python3?\s+-m\s+)?pip\s+install\s+(.+)$")
