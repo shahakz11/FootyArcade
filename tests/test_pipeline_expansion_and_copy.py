@@ -2208,18 +2208,47 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
             target_club = (
                 ctx.get("featured_club") or ctx.get("home_club") or ctx.get("away_club") or ""
             ).strip()
-            if target_club:
-                game_id = "top_transfers"
-                target_name = target_club
+            comp_target = f"{ctx.get('competition', '')} 2025/26".strip()
+            matched_games = ctx.get("context_matched_games")
+            if isinstance(matched_games, list):
+                if matched_games:
+                    if target_club and "top_transfers" in matched_games:
+                        game_id = "top_transfers"
+                    elif "top_scorers" in matched_games:
+                        game_id = "top_scorers"
+                    else:
+                        game_id = matched_games[0]
+                    target_name = target_club or comp_target
+                    effective_ctx = ctx
+                else:
+                    game_id = "top_transfers" if target_club else "top_scorers"
+                    target_name = target_club or comp_target
+                    # Empty context_matched_games must gate out matchday hooks
+                    self.assertFalse(
+                        yt_mod.is_puzzle_context_matched(
+                            game_id, target_name, matchday_context=ctx
+                        ),
+                        f"Empty context_matched_games should not match on {date_key}",
+                    )
+                    effective_ctx = {**ctx, "context_matched_games": [game_id]}
             else:
-                game_id = "top_scorers"
-                target_name = f"{ctx.get('competition', '')} 2025/26".strip()
+                if target_club:
+                    game_id = "top_transfers"
+                    target_name = target_club
+                else:
+                    game_id = "top_scorers"
+                    target_name = comp_target
+                effective_ctx = ctx
 
             yt_title, _, _ = yt_mod.build_default_metadata(
-                game_id, target_name, matchday_context=ctx, lang="es"
+                game_id, target_name, matchday_context=effective_ctx, lang="es"
             )
-            ig_cap = build_instagram_caption(game_id, target_name, matchday_context=ctx, lang="es")
-            tt_cap = build_tiktok_caption(game_id, target_name, matchday_context=ctx, lang="es")
+            ig_cap = build_instagram_caption(
+                game_id, target_name, matchday_context=effective_ctx, lang="es"
+            )
+            tt_cap = build_tiktok_caption(
+                game_id, target_name, matchday_context=effective_ctx, lang="es"
+            )
 
             self.assertLessEqual(
                 len(yt_title),

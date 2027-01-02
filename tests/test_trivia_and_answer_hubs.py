@@ -206,13 +206,13 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                 )
 
     def test_rolling_index_and_trivia_size_budgets(self):
-        """Verify rolling answers hubs stay <= 54 KiB (14 modes) and trivia hubs drop >= 20% below 178.8 KiB."""
+        """Verify rolling answers hubs stay <= 58 KiB (14 modes + a11y aria-labels/lists) and trivia hubs drop >= 20% below 178.8 KiB."""
         for rel in ("answers/index.html", "es/respuestas/index.html"):
             size_bytes = (REPO_ROOT / rel).stat().st_size
             self.assertLessEqual(
                 size_bytes,
-                54 * 1024,
-                f"{rel} exceeds 54 KiB rolling index budget: {size_bytes} bytes ({size_bytes / 1024:.1f} KiB)",
+                58 * 1024,
+                f"{rel} exceeds 58 KiB rolling index budget: {size_bytes} bytes ({size_bytes / 1024:.1f} KiB)",
             )
         for rel in ("trivia/index.html", "es/trivia/index.html"):
             size_bytes = (REPO_ROOT / rel).stat().st_size
@@ -1676,7 +1676,7 @@ class TestFetchDailyHubBuildGuard(unittest.TestCase):
                 f'<link rel="alternate" hreflang="{hl}" href="{SITE_ORIGIN}{path}"', pt_html
             )
         self.assertIn("/pt/trivia/", pt_html)
-        self.assertLess(len(pt_html.encode("utf-8")), 50 * 1024)
+        self.assertLess(len(pt_html.encode("utf-8")), 55 * 1024)
 
         # Dated archive parity across EN, ES, and PT
         en_dates = sorted(
@@ -1770,6 +1770,137 @@ class TestFetchDailyHubBuildGuard(unittest.TestCase):
                 self.assertNotIn("atletico madrid", low)
                 self.assertNotIn("barcelona", low)
                 self.assertNotIn("chelsea", low)
+
+    def test_answer_hubs_have_unique_accessible_link_names_and_semantic_lists(self):
+        """WCAG 2.2 SC 2.4.4 / 2.5.3 / 1.3.1: localized answers hubs and dated archives
+        must emit unique accessible link names starting with visible text and semantic
+        <ul role="list" class="fa-mdates"> lists for monthly archive day grids."""
+        from collections import defaultdict
+        from html.parser import HTMLParser
+
+        class _LinkAuditor(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.in_a = False
+                self.hidden_depth = 0
+                self.href = ""
+                self.aria = None
+                self.cls = ""
+                self.text = []
+                self.links = []
+
+            def handle_starttag(self, tag, attrs):
+                d = dict(attrs)
+                if tag == "a":
+                    self.in_a = True
+                    self.hidden_depth = 0
+                    self.href = d.get("href", "")
+                    self.aria = d.get("aria-label")
+                    self.cls = d.get("class", "")
+                    self.text = []
+                elif self.in_a and (self.hidden_depth > 0 or d.get("aria-hidden") == "true"):
+                    self.hidden_depth += 1
+
+            def handle_data(self, data):
+                if self.in_a and self.hidden_depth == 0:
+                    self.text.append(data)
+
+            def handle_endtag(self, tag):
+                if tag == "a" and self.in_a:
+                    vis = " ".join("".join(self.text).split())
+                    acc = self.aria if self.aria is not None else vis
+                    self.links.append((acc, self.href, vis, self.aria, self.cls))
+                    self.in_a = False
+                elif self.in_a and self.hidden_depth > 0:
+                    self.hidden_depth -= 1
+
+        latest_date = sorted(
+            d.name
+            for d in (REPO_ROOT / "answers").iterdir()
+            if d.is_dir()
+            and re.fullmatch(r"\d{4}-\d{2}-\d{2}", d.name)
+            and (d / "index.html").is_file()
+        )[-1]
+
+        index_specs = [
+            ("answers/index.html", "Play yesterday"),
+            ("es/respuestas/index.html", "Jugar ayer"),
+            ("pt/respostas/index.html", "Jogar ontem"),
+        ]
+        dated_specs = [
+            (f"answers/{latest_date}/index.html", "Play archive board"),
+            (f"es/respuestas/{latest_date}/index.html", "Jugar archivo"),
+            (f"pt/respostas/{latest_date}/index.html", "Jogar arquivo"),
+        ]
+
+        for rel_path, expected_prefix in index_specs:
+            html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+            self.assertNotIn(
+                '<div class="fa-mdates">', html, f"{rel_path} still uses div.fa-mdates"
+            )
+            self.assertIn(
+                '<ul role="list" class="fa-mdates"><li><a ',
+                html,
+                f"{rel_path} missing semantic <ul role='list' class='fa-mdates'><li> markup",
+            )
+
+            aud = _LinkAuditor()
+            aud.feed(html)
+            by_name = defaultdict(set)
+            prefixed_action_count = 0
+            day_link_count = 0
+            for acc, href, vis, aria, cls in aud.links:
+                by_name[acc].add(href)
+                if aria is not None and vis:
+                    self.assertTrue(
+                        aria.startswith(vis),
+                        f"{rel_path}: aria-label {aria!r} must start with visible text {vis!r}",
+                    )
+                if "fa-actr" in cls and aria and aria.startswith(f"{expected_prefix}, "):
+                    prefixed_action_count += 1
+                if re.fullmatch(r"\d{2}", vis):
+                    self.assertIsNotNone(
+                        aria, f"{rel_path}: bare day link {href} missing aria-label"
+                    )
+                    self.assertRegex(
+                        aria,
+                        rf"^{re.escape(vis)} \S+ \d{{4}}$",
+                        f"{rel_path}: unexpected day aria-label {aria!r}",
+                    )
+                    day_link_count += 1
+
+            dups = {k: sorted(v) for k, v in by_name.items() if len(v) > 1}
+            self.assertEqual(dups, {}, f"{rel_path} has duplicate accessible link names: {dups}")
+            self.assertGreaterEqual(
+                prefixed_action_count,
+                10,
+                f"{rel_path} expected localized '{expected_prefix}, <mode>' aria-labels",
+            )
+            self.assertGreater(day_link_count, 0, f"{rel_path} expected monthly archive day links")
+
+        for rel_path, expected_prefix in dated_specs:
+            html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+            aud = _LinkAuditor()
+            aud.feed(html)
+            by_name = defaultdict(set)
+            prefixed_arch_count = 0
+            for acc, href, vis, aria, cls in aud.links:
+                by_name[acc].add(href)
+                if aria is not None and vis:
+                    self.assertTrue(
+                        aria.startswith(vis),
+                        f"{rel_path}: aria-label {aria!r} must start with visible text {vis!r}",
+                    )
+                if "fa-actr" in cls and aria and aria.startswith(f"{expected_prefix}, "):
+                    prefixed_arch_count += 1
+
+            dups = {k: sorted(v) for k, v in by_name.items() if len(v) > 1}
+            self.assertEqual(dups, {}, f"{rel_path} has duplicate accessible link names: {dups}")
+            self.assertGreaterEqual(
+                prefixed_arch_count,
+                10,
+                f"{rel_path} expected localized '{expected_prefix}, <mode>' aria-labels",
+            )
 
 
 if __name__ == "__main__":

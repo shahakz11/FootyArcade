@@ -588,9 +588,14 @@ class TestContextualScheduler(unittest.TestCase):
             or "Guess the mystery player's career path backwards!" in ig_caption_td
         )
 
-        # 3. Mismatched Club on Derby Date (El Clásico on 2026-10-25 -> Top Transfers for Bayern Munich)
+        # 3. Mismatched Club on Derby Date:
+        #    (a) Legacy pre-ledger context (no context_matched_games) rejects unrelated club
+        clasico_ledger_ctx = self.ledger["2026-10-25"]["matchday_context"]
+        legacy_clasico_ctx = {
+            k: v for k, v in clasico_ledger_ctx.items() if k != "context_matched_games"
+        }
         yt_title_mismatch, yt_desc_mismatch, yt_tags_mismatch = build_default_metadata(
-            "top_transfers", "Bayern Munich", date_str="2026-10-25"
+            "top_transfers", "Bayern Munich", matchday_context=legacy_clasico_ctx
         )
         self.assertNotIn("SPECIAL", yt_title_mismatch)
         self.assertNotIn("ElClasico", yt_tags_mismatch)
@@ -599,10 +604,32 @@ class TestContextualScheduler(unittest.TestCase):
         self.assertIn("Can you guess Bayern Munich's record transfers?", yt_title_mismatch)
 
         ig_caption_mismatch = build_instagram_caption(
-            "top_transfers", "Bayern Munich", date_str="2026-10-25"
+            "top_transfers", "Bayern Munich", matchday_context=legacy_clasico_ctx
         )
         self.assertNotIn("SPECIAL", ig_caption_mismatch)
         self.assertNotIn("#ElClasico", ig_caption_mismatch)
+
+        #    (b) Ledger context where top_transfers is excluded from context_matched_games rejects it
+        excluded_clasico_ctx = dict(
+            clasico_ledger_ctx,
+            context_matched_games=[
+                g
+                for g in clasico_ledger_ctx.get("context_matched_games", [])
+                if g != "top_transfers"
+            ],
+        )
+        yt_title_excl, yt_desc_excl, yt_tags_excl = build_default_metadata(
+            "top_transfers", "Real Madrid", matchday_context=excluded_clasico_ctx
+        )
+        self.assertNotIn("SPECIAL", yt_title_excl)
+        self.assertNotIn("ElClasico", yt_tags_excl)
+        self.assertNotIn("Today's Matchday Special", yt_desc_excl)
+
+        ig_caption_excl = build_instagram_caption(
+            "top_transfers", "Real Madrid", matchday_context=excluded_clasico_ctx
+        )
+        self.assertNotIn("SPECIAL", ig_caption_excl)
+        self.assertNotIn("#ElClasico", ig_caption_excl)
 
         # 4. Non-Matchday Date (2026-08-01)
         yt_title_clean, yt_desc_clean, yt_tags_clean = build_default_metadata(
@@ -4376,33 +4403,52 @@ class TestContextualScheduler(unittest.TestCase):
             ],
         }
 
-        # top_scorers matches featured/home/away clubs even with era/season suffixes
+        # Legacy fallback (no context_matched_games): top_scorers matches clash clubs with era suffixes or competition
+        legacy_el_clasico_ctx = {
+            k: v for k, v in el_clasico_ctx.items() if k != "context_matched_games"
+        }
         self.assertTrue(
             is_puzzle_context_matched(
                 "top_scorers",
                 "Real Madrid (2012–2026)",
-                el_clasico_ctx,
+                legacy_el_clasico_ctx,
             )
         )
         self.assertTrue(
             is_puzzle_context_matched(
                 "top_scorers",
                 "FC Barcelona 2012/13–2025/26",
-                el_clasico_ctx,
+                legacy_el_clasico_ctx,
             )
         )
         self.assertTrue(
             is_puzzle_context_matched(
                 "top_scorers",
                 "La Liga 2024/25",
-                el_clasico_ctx,
+                legacy_el_clasico_ctx,
             )
         )
         self.assertFalse(
             is_puzzle_context_matched(
                 "top_scorers",
                 "Bayern Munich (2012–2026)",
-                el_clasico_ctx,
+                legacy_el_clasico_ctx,
+            )
+        )
+
+        # Ledger context_matched_games authority: top_scorers matches when listed and returns False when excluded
+        self.assertTrue(is_puzzle_context_matched("top_scorers", "", el_clasico_ctx))
+        ctx_without_scorers = dict(
+            el_clasico_ctx,
+            context_matched_games=[
+                g for g in el_clasico_ctx["context_matched_games"] if g != "top_scorers"
+            ],
+        )
+        self.assertFalse(
+            is_puzzle_context_matched(
+                "top_scorers",
+                "Real Madrid (2012–2026)",
+                ctx_without_scorers,
             )
         )
 
@@ -5944,6 +5990,183 @@ class TestContextualScheduler(unittest.TestCase):
             pill_idx = rendered.find('id="fa-game-matchday-pill"')
             self.assertGreater(main_idx, 0)
             self.assertGreater(pill_idx, main_idx)
+
+    def test_is_puzzle_context_matched_prioritizes_context_matched_games(self):
+        """Prioritizes context_matched_games over legacy heuristics for flagship modes across milestones, cup finals, colliding fixtures, international dates, and pre-ledger fallbacks."""
+        from scripts.upload_daily_shorts import decorate_matchday_metadata
+
+        # 1. European knockout milestone with empty club fields (2027-02-16 UCL Knockout Play-offs)
+        ucl_ctx = self.ledger["2027-02-16"]["matchday_context"]
+        self.assertEqual(ucl_ctx.get("home_club", ""), "")
+        self.assertEqual(ucl_ctx.get("away_club", ""), "")
+        for mode in ("club_connect", "top_transfers", "top_scorers"):
+            self.assertIn(mode, ucl_ctx["context_matched_games"])
+            self.assertTrue(is_puzzle_context_matched(mode, "Bayern Munich", ucl_ctx))
+            self.assertTrue(is_puzzle_context_matched(mode, "", ucl_ctx))
+
+        # 2. Domestic cup final with empty club fields (2027-04-24 Copa del Rey Final)
+        cup_ctx = self.ledger["2027-04-24"]["matchday_context"]
+        self.assertEqual(cup_ctx.get("home_club", ""), "")
+        self.assertEqual(cup_ctx.get("away_club", ""), "")
+        for mode in ("club_connect", "top_transfers", "top_scorers"):
+            self.assertIn(mode, cup_ctx["context_matched_games"])
+            self.assertTrue(is_puzzle_context_matched(mode, "Sevilla", cup_ctx))
+
+        # 3. Secondary colliding-fixture milestone date (2027-05-29 DFB-Pokal & Coupe de France Finals)
+        colliding_ctx = self.ledger["2027-05-29"]["matchday_context"]
+        self.assertTrue(colliding_ctx.get("secondary_milestones"))
+        for mode in ("club_connect", "top_transfers", "top_scorers"):
+            self.assertIn(mode, colliding_ctx["context_matched_games"])
+            self.assertTrue(is_puzzle_context_matched(mode, "Paris Saint-Germain", colliding_ctx))
+
+        # 4. International matchday with club-based top_scorers (2027-03-25 Netherlands vs Spain)
+        intl_ctx = self.ledger["2027-03-25"]["matchday_context"]
+        self.assertIn("top_scorers", intl_ctx["context_matched_games"])
+        self.assertIn("top_transfers", intl_ctx["context_matched_games"])
+        self.assertNotIn("club_connect", intl_ctx["context_matched_games"])
+        self.assertTrue(
+            is_puzzle_context_matched("top_scorers", "Real Madrid (2012-2026)", intl_ctx)
+        )
+        self.assertTrue(is_puzzle_context_matched("top_transfers", "Ajax", intl_ctx))
+        # Excluded from context_matched_games -> False even if target matches home_club
+        self.assertFalse(is_puzzle_context_matched("club_connect", "Netherlands", intl_ctx))
+
+        # 5. Explicit list exclusion overrides legacy club/competition matching
+        for mode, target in (
+            ("club_connect", "Real Madrid"),
+            ("top_transfers", "Barcelona"),
+            ("top_scorers", "La Liga 2024/25"),
+        ):
+            excluded_ctx = {
+                "clash_name": "El Clásico",
+                "competition": "La Liga",
+                "home_club": "Real Madrid",
+                "away_club": "Barcelona",
+                "featured_club": "Real Madrid",
+                "context_matched_games": ["played_with"],
+            }
+            self.assertFalse(is_puzzle_context_matched(mode, target, excluded_ctx))
+
+        # 6. Pre-ledger fallback when context_matched_games is absent or not a list
+        for bad_cmg in (None, "top_transfers"):
+            fallback_ctx = {
+                "clash_name": "El Clásico",
+                "competition": "Champions League",
+                "home_club": "Real Madrid",
+                "away_club": "Barcelona",
+                "featured_club": "Real Madrid",
+                "context_matched_games": bad_cmg,
+            }
+            self.assertTrue(is_puzzle_context_matched("top_transfers", "Barca", fallback_ctx))
+            self.assertTrue(is_puzzle_context_matched("club_connect", "Real Madrid", fallback_ctx))
+            self.assertTrue(is_puzzle_context_matched("top_scorers", "UCL All-Time", fallback_ctx))
+            self.assertTrue(
+                is_puzzle_context_matched("top_scorers", "Real Madrid (2012–2026)", fallback_ctx)
+            )
+            self.assertFalse(
+                is_puzzle_context_matched("top_transfers", "Bayern Munich", fallback_ctx)
+            )
+            self.assertFalse(is_puzzle_context_matched("played_with", "Modric", fallback_ctx))
+
+        # Invalid/empty matchday_context always returns False
+        for invalid_ctx in (None, {}, [], "not-a-dict"):
+            self.assertFalse(is_puzzle_context_matched("top_transfers", "Real Madrid", invalid_ctx))
+
+        # 7. Date alignment and explicit_day guards still apply when context_matched_games is a list
+        scheduled_cc_id = self.ledger["2027-02-16"]["puzzles"]["club_connect"]
+        self.assertFalse(
+            is_puzzle_context_matched(
+                "club_connect",
+                "Bayern Munich",
+                ucl_ctx,
+                puzzle_date="2027-02-14",
+                context_date="2027-02-16",
+            )
+        )
+        self.assertFalse(
+            is_puzzle_context_matched(
+                "club_connect",
+                "Bayern Munich",
+                ucl_ctx,
+                puzzle_date="2027-02-16",
+                context_date="2027-02-16",
+                explicit_day=scheduled_cc_id + 999,
+            )
+        )
+        self.assertTrue(
+            is_puzzle_context_matched(
+                "club_connect",
+                "Bayern Munich",
+                ucl_ctx,
+                puzzle_date="2027-02-16",
+                context_date="2027-02-16",
+                explicit_day=scheduled_cc_id,
+            )
+        )
+
+        # 8. Localized EN/ES/PT metadata injection for newly matched flagship puzzles
+        localized_cases = (
+            ("2027-02-16", "club_connect", "Bayern Munich", "UCL"),
+            ("2027-04-24", "top_transfers", "Sevilla", "CopaDelReyFinal"),
+            ("2027-05-29", "top_transfers", "Bayern Munich", "DFBPokalFinal"),
+            ("2027-03-25", "top_scorers", "Real Madrid (2012-2026)", "NationsLeague"),
+        )
+        for d, mode, target, expected_tag in localized_cases:
+            ctx = self.ledger[d]["matchday_context"]
+            for lang, hook_key in (("en", "hook"), ("es", "hook_es"), ("pt", "hook_pt")):
+                expected_hook = ctx[hook_key]
+                yt_title, yt_desc, yt_tags = build_default_metadata(
+                    mode, target, matchday_context=ctx, date_str=d, lang=lang
+                )
+                ig_cap = build_instagram_caption(
+                    mode, target, matchday_context=ctx, date_str=d, lang=lang
+                )
+                decorated = decorate_matchday_metadata(
+                    mode,
+                    target,
+                    matchday_context=ctx,
+                    yt_title="Base Title",
+                    yt_desc="Base Desc",
+                    yt_tags=[],
+                    ig_caption="Base IG",
+                    tt_caption="Base TT",
+                    lang=lang,
+                )
+                self.assertIn(expected_tag, yt_tags)
+                self.assertIn(ctx["clash_name"], yt_desc)
+                self.assertTrue(
+                    expected_hook in yt_title or "MATCHDAY:" in yt_title,
+                    f"Missing matchday hook in YouTube title ({d} {mode} {lang}): {yt_title}",
+                )
+                self.assertIn(expected_hook, ig_cap)
+                self.assertIn(f"#{expected_tag}", ig_cap)
+                self.assertIn(expected_hook, decorated["ig_caption"])
+                self.assertIn(expected_hook, decorated["tt_caption"])
+                self.assertIn(expected_tag, decorated["yt_tags"])
+
+        # 9. Zero false negatives and 100% parity with web pills across all 152 forward matchdays
+        forward_matchdays = [
+            d
+            for d in sorted(self.ledger)
+            if "2026-12-30" <= d <= "2027-12-30" and self.ledger[d].get("matchday_context")
+        ]
+        self.assertEqual(len(forward_matchdays), 152)
+        for d in forward_matchdays:
+            ctx = self.ledger[d]["matchday_context"]
+            cmg = ctx.get("context_matched_games", [])
+            for mode in self.ledger[d]["puzzles"]:
+                social_matched = is_puzzle_context_matched(mode, "", ctx)
+                web_matched = bool(fetch_daily.render_game_matchday_pill_html(ctx, mode))
+                self.assertEqual(
+                    social_matched,
+                    mode in cmg,
+                    f"Mismatch vs context_matched_games on {d} for {mode}",
+                )
+                self.assertEqual(
+                    social_matched,
+                    web_matched,
+                    f"Social vs web pill parity mismatch on {d} for {mode}",
+                )
 
 
 if __name__ == "__main__":
