@@ -10118,6 +10118,44 @@
     return (stopDailyRolloverMonitor = stop);
   }
 
+  const SUGGESTION_ACCENT_HUE_BY_HEX = {
+    '#00f0ff': 'cyan',
+    '#059669': 'green',
+    '#39ff14': 'green',
+    '#f59e0b': 'amber',
+    '#a3e635': 'lime',
+    '#e879f9': 'fuchsia',
+    '#0ea5e9': 'cyan',
+    '#38bdf8': 'sky',
+    '#f97316': 'orange',
+    '#10b981': 'emerald',
+    '#c084fc': 'purple',
+    '#a855f7': 'purple',
+    '#ff6699': 'pink',
+    '#ff94b8': 'pink',
+    '#ec4899': 'pink',
+    '#06b6d4': 'teal',
+    '#f43f5e': 'rose',
+    '#fb7185': 'rose',
+    '#0284c7': 'blue',
+    '#a5b4fc': 'indigo',
+    '#818cf8': 'indigo',
+    '#6366f1': 'indigo',
+    '#4338ca': 'indigo',
+  };
+
+  const suggestionAccentClass = (game) => {
+    const hue =
+      game?.hue ||
+      SUGGESTION_ACCENT_HUE_BY_HEX[
+        String(game?.color || '')
+          .trim()
+          .toLowerCase()
+      ] ||
+      'emerald';
+    return `fa-accent-${hue}`;
+  };
+
   let stopSuggestionsRollover = null;
 
   function initGameSuggestions(opts = {}) {
@@ -10158,10 +10196,11 @@
     const cardsHtml = otherGames
       .map((game) => {
         const sb = statusBadges[game.status];
+        const accentClass = suggestionAccentClass(game);
         return (
           `<a href="${game.url}" class="fa-suggestion-card" data-game-id="${game.id}" data-status="${game.status}" data-is-new="${!!game.isNew}">` +
-          `<div class="fa-suggestion-icon-wrap" style="color:${game.color}"><span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">${game.icon}</span></div>` +
-          `<div class="fa-suggestion-content"><div class="fa-suggestion-title-row"><span class="fa-suggestion-title" style="color:${game.color}">${uiT(game.nameKey, game.defaultName)}</span>` +
+          `<div class="fa-suggestion-icon-wrap ${accentClass}"><span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">${game.icon}</span></div>` +
+          `<div class="fa-suggestion-content"><div class="fa-suggestion-title-row"><span class="fa-suggestion-title ${accentClass}">${uiT(game.nameKey, game.defaultName)}</span>` +
           `<div class="fa-suggestion-badges">${game.isNew ? `<span class="fa-suggestion-badge-new fa-new-game-tag">${newText}</span>` : ''}${sb ? `<span class="fa-suggestion-badge-${sb[0]}">${sb[1]}</span>` : ''}</div></div><p class="fa-suggestion-tagline">${uiT(game.taglineKey, game.defaultTagline)}</p></div></a>`
         );
       })
