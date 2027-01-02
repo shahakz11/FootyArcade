@@ -836,6 +836,280 @@ class TestTopScorersCsvAndVerifier(unittest.TestCase):
                 any("not sorted descending by goals" in m for m in pack_msgs), pack_msgs
             )
 
+    def test_seed_conmebol_scorers_removed_from_build_transfer_datasets(self):
+        import build_transfer_datasets
+
+        self.assertFalse(
+            hasattr(build_transfer_datasets, "seed_conmebol_scorers_puzzles"),
+            "seed_conmebol_scorers_puzzles must be removed to prevent career-total seeding",
+        )
+        with open(os.path.join(ROOT_DIR, "build_transfer_datasets.py"), encoding="utf-8") as f:
+            src = f.read()
+        self.assertNotIn("--seed-conmebol-scorers", src)
+
+    def test_audit_top_scorers_tier1_provenance_guards_reject_fabricated_and_pass_valid(self):
+        # 1. Synthetic appearance guard: >= 2 rows matching appearances == max(goals * 2, 100) with goals >= 50
+        synthetic_board = {
+            "name": "Flamengo (2012–2026)",
+            "scorers": [
+                {
+                    "player_id": 7001,
+                    "player_name": "Romário",
+                    "club_name": "Flamengo",
+                    "goals": 755,
+                    "appearances": 1510,
+                    "nationality": "Brazil",
+                },
+                {
+                    "player_id": 7002,
+                    "player_name": "Zico",
+                    "club_name": "Flamengo",
+                    "goals": 500,
+                    "appearances": 1000,
+                    "nationality": "Brazil",
+                },
+            ]
+            + [
+                {
+                    "player_id": 7100 + i,
+                    "player_name": f"Filler {i}",
+                    "club_name": "Flamengo",
+                    "goals": 30 - i,
+                    "appearances": 80 + i,
+                    "nationality": "Brazil",
+                }
+                for i in range(8)
+            ],
+        }
+        v_synth = PuzzleVerifier(fix_mode=False, check_pool_parity=False)
+        with patch(
+            "scripts.verify_daily_puzzles.load_top_scorers", return_value=(synthetic_board, {})
+        ):
+            v_synth.audit_top_scorers(995)
+            msgs = [i["message"] for i in v_synth.issues if i["severity"] == "ERROR"]
+            self.assertTrue(
+                any("Synthetic appearance counts detected" in m for m in msgs),
+                f"Expected synthetic appearance ERROR, got: {msgs}",
+            )
+
+        # 2. Single-season plausibility cap: Brasileirão 2013 with Jesse Lingard 71g / 373a
+        implausible_season = {
+            "name": "Brasileirão 2013",
+            "scorers": [
+                {
+                    "player_id": 141660,
+                    "player_name": "Jesse Lingard",
+                    "club_name": "Corinthians",
+                    "goals": 71,
+                    "appearances": 373,
+                    "nationality": "England",
+                },
+                {
+                    "player_id": 7201,
+                    "player_name": "Season Overcap",
+                    "club_name": "Flamengo",
+                    "goals": 80,
+                    "appearances": 50,
+                    "nationality": "Brazil",
+                },
+            ]
+            + [
+                {
+                    "player_id": 7210 + i,
+                    "player_name": f"Season Player {i}",
+                    "club_name": "Flamengo",
+                    "goals": 15 - i,
+                    "appearances": 30,
+                    "nationality": "Brazil",
+                }
+                for i in range(8)
+            ],
+        }
+        v_season = PuzzleVerifier(fix_mode=False, check_pool_parity=False)
+        with patch(
+            "scripts.verify_daily_puzzles.load_top_scorers", return_value=(implausible_season, {})
+        ):
+            v_season.audit_top_scorers(994)
+            msgs = [i["message"] for i in v_season.issues if i["severity"] == "ERROR"]
+            self.assertTrue(
+                any("Implausible single-season totals" in m and "Jesse Lingard" in m for m in msgs),
+                f"Expected single-season appearances cap ERROR for Jesse Lingard, got: {msgs}",
+            )
+            self.assertTrue(
+                any(
+                    "Implausible single-season totals" in m and "Season Overcap" in m for m in msgs
+                ),
+                f"Expected single-season goals cap ERROR for Season Overcap, got: {msgs}",
+            )
+
+        # 3. Cross-board career-total duplication guard: identical (player_id, goals, apps) with goals >= 50
+        board_a = {
+            "name": "Flamengo (2012–2026)",
+            "scorers": [
+                {
+                    "player_id": 88001,
+                    "player_name": "Clone Star",
+                    "club_name": "Flamengo",
+                    "goals": 71,
+                    "appearances": 373,
+                    "nationality": "Brazil",
+                }
+            ]
+            + [
+                {
+                    "player_id": 88100 + i,
+                    "player_name": f"BoardA Player {i}",
+                    "club_name": "Flamengo",
+                    "goals": 25 - i,
+                    "appearances": 80 + i,
+                    "nationality": "Brazil",
+                }
+                for i in range(9)
+            ],
+        }
+        board_b = {
+            "name": "Vasco Da Gama (2012–2026)",
+            "scorers": [
+                {
+                    "player_id": 88001,
+                    "player_name": "Clone Star",
+                    "club_name": "Vasco Da Gama",
+                    "goals": 71,
+                    "appearances": 373,
+                    "nationality": "Brazil",
+                }
+            ]
+            + [
+                {
+                    "player_id": 88200 + i,
+                    "player_name": f"BoardB Player {i}",
+                    "club_name": "Vasco Da Gama",
+                    "goals": 24 - i,
+                    "appearances": 75 + i,
+                    "nationality": "Brazil",
+                }
+                for i in range(9)
+            ],
+        }
+        v_dup = PuzzleVerifier(fix_mode=False, check_pool_parity=False)
+        with patch("scripts.verify_daily_puzzles.load_top_scorers", return_value=(board_a, {})):
+            v_dup.audit_top_scorers(993)
+        with patch("scripts.verify_daily_puzzles.load_top_scorers", return_value=(board_b, {})):
+            v_dup.audit_top_scorers(992)
+        dup_msgs = [i["message"] for i in v_dup.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any("Cross-board career-total duplication" in m for m in dup_msgs),
+            f"Expected cross-board duplication ERROR, got: {dup_msgs}",
+        )
+
+        # 4. No false positives on legitimate European boards (Bundesliga 2020/21 & Barcelona club-era)
+        v_valid = PuzzleVerifier(fix_mode=False, check_pool_parity=False)
+        valid_season = {
+            "name": "Bundesliga 2020/21",
+            "scorers": [
+                {
+                    "player_id": 38253,
+                    "player_name": "Robert Lewandowski",
+                    "club_name": "Bayern Munich",
+                    "goals": 41,
+                    "appearances": 29,
+                    "nationality": "Poland",
+                }
+            ]
+            + [
+                {
+                    "player_id": 99000 + i,
+                    "player_name": f"Valid BL {i}",
+                    "club_name": "Bayern Munich",
+                    "goals": 20 - i,
+                    "appearances": 32,
+                    "nationality": "Germany",
+                }
+                for i in range(9)
+            ],
+        }
+        valid_club_era = {
+            "name": "Barcelona (2012–2026)",
+            "scorers": [
+                {
+                    "player_id": 28003,
+                    "player_name": "Lionel Messi",
+                    "club_name": "Barcelona",
+                    "goals": 50,
+                    "appearances": 100,
+                    "nationality": "Argentina",
+                }
+            ]
+            + [
+                {
+                    "player_id": 99100 + i,
+                    "player_name": f"Valid FCB {i}",
+                    "club_name": "Barcelona",
+                    "goals": 40 - i,
+                    "appearances": 120 + i,
+                    "nationality": "Spain",
+                }
+                for i in range(9)
+            ],
+        }
+        with patch(
+            "scripts.verify_daily_puzzles.load_top_scorers", return_value=(valid_season, {})
+        ):
+            v_valid.audit_top_scorers(991)
+        with patch(
+            "scripts.verify_daily_puzzles.load_top_scorers", return_value=(valid_club_era, {})
+        ):
+            v_valid.audit_top_scorers(990)
+        provenance_errors = [
+            i["message"]
+            for i in v_valid.issues
+            if i["severity"] == "ERROR"
+            and any(
+                kw in i["message"]
+                for kw in (
+                    "Synthetic appearance",
+                    "Implausible single-season",
+                    "Cross-board career-total duplication",
+                )
+            )
+        ]
+        self.assertEqual(
+            provenance_errors,
+            [],
+            f"Valid European boards must not trigger provenance guards: {provenance_errors}",
+        )
+
+    def test_all_360_live_top_scorers_boards_pass_tier1_provenance_guards(self):
+        csv_path = os.path.join(ROOT_DIR, "daily_scorers_games.csv")
+        with open(csv_path, encoding="utf-8") as f:
+            targets = {row["selected_target"].strip() for row in csv.DictReader(f)}
+
+        forbidden_markers = (
+            "Brasileirão",
+            "Copa Libertadores",
+            "Argentine Primera División",
+            "Flamengo (2012",
+            "Palmeiras (2012",
+            "Boca Juniors (2012",
+            "River Plate (2012",
+            "Internacional (2012",
+        )
+        for marker in forbidden_markers:
+            self.assertFalse(
+                any(marker in t for t in targets),
+                f"Fabricated CONMEBOL target matching '{marker}' still present in daily_scorers_games.csv",
+            )
+
+        verifier = PuzzleVerifier(fix_mode=False, check_pool_parity=False)
+        for day in range(1, 361):
+            verifier.audit_top_scorers(day)
+        errors = [i for i in verifier.issues if i["severity"] == "ERROR"]
+        self.assertEqual(
+            errors,
+            [],
+            f"Expected 0 ERRORs across all 360 daily_scorers_games.csv boards, got: {errors[:5]}",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

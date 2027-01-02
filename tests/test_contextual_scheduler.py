@@ -3157,11 +3157,11 @@ class TestContextualScheduler(unittest.TestCase):
         comp_map = meta.get("puzzle_to_scorers_comp", {})
         club_map = meta.get("puzzle_to_scorers_club", {})
 
-        # 1. All 119 competition puzzles across 10 leagues (7 European + 3 CONMEBOL) are extracted with zero overlap against 241 club puzzles
-        self.assertEqual(len(comp_map), 119)
-        self.assertEqual(len(club_map), 241)
+        # 1. All 98 competition puzzles across 7 European leagues are extracted with zero overlap against 262 club puzzles
+        self.assertEqual(len(comp_map), 98)
+        self.assertEqual(len(club_map), 262)
         self.assertEqual(set(comp_map.keys()) & set(club_map.keys()), set())
-        self.assertEqual(len(set(comp_map.values())), 10)
+        self.assertEqual(len(set(comp_map.values())), 7)
 
         for pnum, expected_comp in comp_map.items():
             ents = cps._entities_for_puzzle("top_scorers", pnum, meta)
@@ -5588,19 +5588,21 @@ class TestContextualScheduler(unittest.TestCase):
             self.assertEqual(meta["teammates_club_puzzles"][boca_key], [3])
 
     def test_audit_cross_csv_aliases_and_coverage_enforces_conmebol_across_all_pools(self):
-        """audit_cross_csv_aliases_and_coverage checks CONMEBOL + European TOP_TEAMS across all 5 club-indexed pools."""
+        """audit_cross_csv_aliases_and_coverage checks CONMEBOL across the 4 verified club-indexed pools while exempting daily_scorers_games.csv from unverified CONMEBOL club seeding."""
         import csv
         import tempfile
 
         from scripts.contextual_puzzle_scheduler import audit_cross_csv_aliases_and_coverage
 
-        # 1. Live repo must pass with 0 issues across all 5 pools
+        # 1. Live repo must pass with 0 issues across all pools
         live_issues = audit_cross_csv_aliases_and_coverage()
         self.assertEqual(
             live_issues, [], f"Live cross-CSV audit returned issues: {live_issues[:5]}"
         )
 
-        # 2. Synthetic temp dir with a CONMEBOL fixture club (Flamengo) missing from all 5 pools must flag all 5
+        # 2. Synthetic temp dir with a CONMEBOL fixture club (Flamengo) missing from all 5 pools
+        #    must flag the 4 CONMEBOL-enabled pools and NOT require CONMEBOL seeding in daily_scorers_games.csv,
+        #    while still flagging a missing European TOP_TEAMS club (Arsenal) in daily_scorers_games.csv.
         with tempfile.TemporaryDirectory() as tmpdir:
             os.makedirs(os.path.join(tmpdir, "data"), exist_ok=True)
             with open(
@@ -5614,11 +5616,16 @@ class TestContextualScheduler(unittest.TestCase):
                             "competition": "Brasileirão",
                             "home_club": "Flamengo",
                             "away_club": "Palmeiras",
-                        }
+                        },
+                        "2027-09-02": {
+                            "competition": "Premier League",
+                            "home_club": "Arsenal",
+                            "away_club": "Real Madrid",
+                        },
                     },
                     f,
                 )
-            # Write minimal CSVs covering Palmeiras only (missing Flamengo in all 5 pools)
+            # Write minimal CSVs covering Palmeiras & Real Madrid only (missing Flamengo & Arsenal)
             csv_specs = {
                 "daily_this_and_that_games.csv": (
                     ["game_day", "statement_a", "statement_b"],
@@ -5626,15 +5633,15 @@ class TestContextualScheduler(unittest.TestCase):
                 ),
                 "daily_passport_fc_games.csv": (
                     ["game_day", "club"],
-                    [[1, "Palmeiras"]],
+                    [[1, "Palmeiras"], [2, "Real Madrid"]],
                 ),
                 "daily_scorers_games.csv": (
                     ["game_day", "selected_target", "club_name"],
-                    [[1, "Palmeiras (2012–2026)", "Palmeiras"]],
+                    [[1, "Real Madrid (2012–2026)", "Real Madrid"]],
                 ),
                 "daily_played_with_games.csv": (
                     ["game_day", "mystery_id", "mystery_player", "shared_clubs"],
-                    [[1, "1", "Test Star", "Palmeiras"]],
+                    [[1, "1", "Test Star", "Palmeiras"], [2, "2", "Test Euro", "Real Madrid"]],
                 ),
                 "daily_linem_up_games.csv": (
                     ["game_day", "home_club_name", "away_club_name", "competition"],
@@ -5648,11 +5655,25 @@ class TestContextualScheduler(unittest.TestCase):
                     w.writerows(rows)
 
             issues = audit_cross_csv_aliases_and_coverage(base_dir=tmpdir)
-            for fname in csv_specs:
+            conmebol_required_pools = (
+                "daily_this_and_that_games.csv",
+                "daily_passport_fc_games.csv",
+                "daily_played_with_games.csv",
+                "daily_linem_up_games.csv",
+            )
+            for fname in conmebol_required_pools:
                 self.assertTrue(
                     any(fname in msg and "Flamengo" in msg for msg in issues),
                     f"Expected missing Flamengo coverage alert for {fname}, got: {issues}",
                 )
+            self.assertFalse(
+                any("daily_scorers_games.csv" in msg and "Flamengo" in msg for msg in issues),
+                f"daily_scorers_games.csv must not require unverified CONMEBOL club seeding: {issues}",
+            )
+            self.assertTrue(
+                any("daily_scorers_games.csv" in msg and "Arsenal" in msg for msg in issues),
+                f"daily_scorers_games.csv must still enforce European TOP_TEAMS coverage: {issues}",
+            )
             self.assertFalse(
                 any("Palmeiras" in msg for msg in issues),
                 f"Covered club Palmeiras should not be flagged: {issues}",
