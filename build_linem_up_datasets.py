@@ -41,7 +41,10 @@ from scripts.alias_utils import (
     normalize_text,
 )
 from scripts.csv_prefix_utils import read_existing_csv_prefix_df
-from scripts.dataset_source_loader import resolve_player_scores_archive_dir
+from scripts.dataset_source_loader import (
+    get_post_cutoff_clubs_by_player,
+    resolve_player_scores_archive_dir,
+)
 from scripts.nationality_utils import normalize_nationality, get_flag_emoji
 from scripts.transfermarkt_club_aliases import (
     TRANSFERMARKT_COMMON_CLUB_ALIASES,
@@ -235,6 +238,12 @@ def build_player_catalog():
             "highest_market_value_in_eur",
         ]
     ].to_dict(orient="index")
+
+    # Additive post-2026-07-01 club metadata overlay (never fabricates starting lineups)
+    post_cutoff_clubs = get_post_cutoff_clubs_by_player(root_dir=BASE_DIR)
+    for pid_str, club_id_map in post_cutoff_clubs.items():
+        if pid_str.isdigit() and int(pid_str) in player_meta and club_id_map:
+            player_meta[int(pid_str)]["post_cutoff_clubs"] = sorted(club_id_map.values())
 
     ap_lookup = {}
     if os.path.exists(all_players_path):

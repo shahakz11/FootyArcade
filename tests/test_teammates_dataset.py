@@ -44,7 +44,13 @@ def _is_valid_image_url(url: str) -> bool:
     cleaned = url.strip()
     if not cleaned or "default.jpg" in cleaned.lower():
         return False
-    return cleaned.startswith("http://") or cleaned.startswith("https://")
+    if "transfermarkt.technology" in cleaned.lower():
+        return False
+    return (
+        cleaned.startswith("http://")
+        or cleaned.startswith("https://")
+        or cleaned.startswith("/assets/")
+    )
 
 
 class TestTeammatesDataset(unittest.TestCase):

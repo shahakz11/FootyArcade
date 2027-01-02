@@ -28,5 +28,26 @@
         "pt": "junho de 2026"
       }
     }
+  },
+  "free_delta_overlay": {
+    "cutoff_date": "2026-07-01",
+    "as_of_date": "2027-01-01",
+    "sources": [
+      "wikidata_cc0_p54_club_stints",
+      "wikimedia_commons_p18_portraits",
+      "football-data.org_free_tier"
+    ],
+    "covered_modes": [
+      "this_and_that",
+      "player_chain",
+      "passport_fc",
+      "anyone_but",
+      "footy_grid",
+      "teammates",
+      "played_with",
+      "linem_up",
+      "top_transfers"
+    ],
+    "notes": "Additive post-2026-07-01 club stints and Wikimedia Commons portraits layered over the frozen June 2026 archive baseline without fabricating transfer fees or starting lineups."
   }
 }

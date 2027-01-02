@@ -26,10 +26,6 @@ from collections.abc import Sequence
 from typing import Any
 
 try:
-    from scripts.alias_utils import is_numeric_entity_id, normalize_entity_id
-except ModuleNotFoundError:
-    from alias_utils import is_numeric_entity_id, normalize_entity_id
-try:
     from scripts.kaggle_cache import resolve_kaggle_dataset_dir
 except ModuleNotFoundError:
     from kaggle_cache import resolve_kaggle_dataset_dir
@@ -168,36 +164,188 @@ def load_delta_scorers(root_dir: str = ROOT_DIR) -> dict[str, Any]:
     return comps if isinstance(comps, dict) else {}
 
 
-def get_post_cutoff_clubs_by_player(root_dir: str = ROOT_DIR) -> dict[str, set[str]]:
-    """Return mapping of canonical player_id (str) -> set of post-2026-07-01 club names.
+def _is_excluded_delta_club_name(club_name: str) -> bool:
+    try:
+        from scripts.alias_utils import (
+            is_national_team_country_name,
+            is_womens_club_name,
+            is_youth_or_reserve_club_name,
+        )
+    except ModuleNotFoundError:
+        from alias_utils import (
+            is_national_team_country_name,
+            is_womens_club_name,
+            is_youth_or_reserve_club_name,
+        )
 
-    Merges both Wikidata CC0 ``P54`` stints and ``football-data.org`` current-season
-    squad memberships where canonical player_id resolution succeeded.
+    raw = str(club_name or "").strip()
+    if not raw:
+        return True
+    lowered = raw.lower()
+    if (
+        "national football team" in lowered
+        or "national soccer team" in lowered
+        or "national team" in lowered
+        or "olympic football team" in lowered
+        or " men's national " in lowered
+        or " women's national " in lowered
+        or lowered.endswith(" national")
+    ):
+        return True
+    return (
+        is_national_team_country_name(raw)
+        or is_youth_or_reserve_club_name(raw)
+        or is_womens_club_name(raw)
+    )
+
+
+def _load_canonical_clubs_by_id(root_dir: str = ROOT_DIR) -> dict[str, str]:
+    """Load canonical club_id (str) -> club name mapping from all_clubs.json."""
+    clubs_path = os.path.join(root_dir, "all_clubs.json")
+    if not os.path.exists(clubs_path):
+        return {}
+    try:
+        with open(clubs_path, encoding="utf-8") as f:
+            raw = json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return {}
+    if not isinstance(raw, list):
+        return {}
+    out: dict[str, str] = {}
+    for entry in raw:
+        if not isinstance(entry, dict):
+            continue
+        cid = entry.get("club_id")
+        cname = str(entry.get("name") or "").strip()
+        if cid is not None and cname:
+            out[str(cid).strip()] = cname
+    return out
+
+
+def get_post_cutoff_clubs_by_player(root_dir: str = ROOT_DIR) -> dict[str, dict[str, str]]:
+    """Return mapping of canonical player_id (str) -> {canonical_club_id (str): canonical_club_name}.
+
+    Merges both ``data/delta/squads_delta.json`` active squad memberships and
+    ``data/delta/club_stints_delta.json`` Wikidata CC0 ``P54`` stints, joined
+    deterministically through ``data/entity_crosswalk.json`` and ``all_clubs.json``.
+    Excludes national teams, youth/reserve teams, unresolved ``club_id: null`` rows,
+    and uncorroborated zero/null-appearance stints.
     """
-    clubs_by_player: dict[str, set[str]] = {}
-    for stint in load_delta_club_stints(root_dir=root_dir):
-        pid = str(stint["player_id"]).strip()
-        cname = str(stint.get("club_name") or "").strip()
-        if pid and cname:
-            clubs_by_player.setdefault(pid, set()).add(cname)
+    all_clubs_by_id = _load_canonical_clubs_by_id(root_dir=root_dir)
+    crosswalk = load_entity_crosswalk(root_dir=root_dir)
 
+    cw_club_name_by_id: dict[str, str] = {}
+    club_qid_to_id: dict[str, str] = {}
+    fd_club_id_to_id: dict[int, str] = {}
+    for cid_str, rec in (crosswalk.get("clubs") or {}).items():
+        if not isinstance(rec, dict):
+            continue
+        cid_clean = str(cid_str).strip()
+        if not cid_clean:
+            continue
+        cname = all_clubs_by_id.get(cid_clean) or str(rec.get("name") or "").strip()
+        if cname:
+            cw_club_name_by_id[cid_clean] = cname
+        qid = str(rec.get("wikidata_qid") or "").strip()
+        if qid:
+            club_qid_to_id[qid] = cid_clean
+        fd_id = rec.get("football_data_id")
+        if isinstance(fd_id, int):
+            fd_club_id_to_id[fd_id] = cid_clean
+
+    player_qid_to_id: dict[str, str] = {}
+    for pid_str, rec in (crosswalk.get("players") or {}).items():
+        if isinstance(rec, dict) and rec.get("wikidata_qid"):
+            player_qid_to_id[str(rec["wikidata_qid"]).strip()] = str(pid_str).strip()
+
+    canonical_clubs_by_id = {**cw_club_name_by_id, **all_clubs_by_id}
+
+    clubs_by_player: dict[str, dict[str, str]] = {}
+    corroborated_pairs: set[tuple[str, str]] = set()
+
+    # 1. Active squad memberships from data/delta/squads_delta.json
     for comp_data in load_delta_squads(root_dir=root_dir).values():
         if not isinstance(comp_data, dict):
             continue
         for team in comp_data.get("teams") or []:
             if not isinstance(team, dict):
                 continue
-            tname = str(team.get("name") or "").strip()
-            if not tname:
+            raw_cid = team.get("club_id")
+            fd_tid = team.get("football_data_team_id")
+            resolved_cid: str | None = None
+            if raw_cid is not None and str(raw_cid).strip() in canonical_clubs_by_id:
+                resolved_cid = str(raw_cid).strip()
+            elif isinstance(fd_tid, int) and fd_tid in fd_club_id_to_id:
+                cand = fd_club_id_to_id[fd_tid]
+                if cand in canonical_clubs_by_id:
+                    resolved_cid = cand
+            if not resolved_cid:
+                continue
+            canonical_name = canonical_clubs_by_id[resolved_cid]
+            if _is_excluded_delta_club_name(canonical_name):
                 continue
             for member in team.get("squad") or []:
                 if not isinstance(member, dict):
                     continue
+                if member.get("resolution_status") != "matched":
+                    continue
                 pid = member.get("player_id")
-                if pid is not None and member.get("resolution_status") == "matched":
-                    clubs_by_player.setdefault(str(pid).strip(), set()).add(tname)
+                if pid is None:
+                    continue
+                pid_str = str(pid).strip()
+                if pid_str:
+                    clubs_by_player.setdefault(pid_str, {})[resolved_cid] = canonical_name
+                    corroborated_pairs.add((pid_str, resolved_cid))
+
+    # 2. Post-cutoff club stints from data/delta/club_stints_delta.json
+    for stint in load_delta_club_stints(root_dir=root_dir):
+        raw_pid = stint.get("player_id")
+        pid_str = str(raw_pid).strip() if raw_pid is not None else ""
+        if not pid_str:
+            p_qid = str(stint.get("player_wikidata_qid") or "").strip()
+            pid_str = player_qid_to_id.get(p_qid, "")
+        if not pid_str:
+            continue
+
+        raw_name = str(stint.get("club_name") or "").strip()
+        if raw_name and _is_excluded_delta_club_name(raw_name):
+            continue
+
+        raw_cid = stint.get("club_id")
+        raw_qid = str(stint.get("club_wikidata_qid") or "").strip()
+        resolved_cid = None
+        if raw_cid is not None and str(raw_cid).strip() in canonical_clubs_by_id:
+            resolved_cid = str(raw_cid).strip()
+        elif raw_qid and raw_qid in club_qid_to_id:
+            cand = club_qid_to_id[raw_qid]
+            if cand in canonical_clubs_by_id:
+                resolved_cid = cand
+        if not resolved_cid:
+            continue
+
+        canonical_name = canonical_clubs_by_id[resolved_cid]
+        if _is_excluded_delta_club_name(canonical_name):
+            continue
+
+        apps = stint.get("appearances")
+        has_verified_apps = (
+            isinstance(apps, (int, float)) and not isinstance(apps, bool) and apps > 0
+        )
+        if not has_verified_apps and (pid_str, resolved_cid) not in corroborated_pairs:
+            continue
+
+        clubs_by_player.setdefault(pid_str, {})[resolved_cid] = canonical_name
 
     return clubs_by_player
+
+
+def get_post_cutoff_club_names_by_player(root_dir: str = ROOT_DIR) -> dict[str, set[str]]:
+    """Return mapping of canonical player_id (str) -> set of canonical post-2026-07-01 club names."""
+    return {
+        pid: set(club_map.values())
+        for pid, club_map in get_post_cutoff_clubs_by_player(root_dir=root_dir).items()
+        if club_map
+    }
 
 
 def _parse_positive_eur(raw_val: Any) -> int:
@@ -237,6 +385,11 @@ def load_tracked_csv_peak_market_values(root_dir: str = ROOT_DIR) -> dict[str, i
 
     Returns a dict mapping canonical ``str(player_id)`` -> maximum positive integer EUR floor.
     """
+    try:
+        from scripts.alias_utils import is_numeric_entity_id, normalize_entity_id
+    except ModuleNotFoundError:
+        from alias_utils import is_numeric_entity_id, normalize_entity_id
+
     out: dict[str, int] = {}
     csv.field_size_limit(sys.maxsize)
 

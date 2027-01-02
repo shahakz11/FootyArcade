@@ -39,7 +39,9 @@ from scripts.alias_utils import (
 )
 from scripts.csv_prefix_utils import read_existing_csv_prefix
 from scripts.i18n_es import translate_nationality_es
-from scripts.dataset_source_loader import resolve_player_scores_archive_dir
+from scripts.dataset_source_loader import (
+    resolve_player_scores_archive_dir,
+)
 from scripts.llm_verify_utils import max_answers_for_category
 from scripts.nationality_utils import normalize_nationality
 from scripts.player_catalog_cache import (
@@ -508,6 +510,8 @@ def _best_dc_path():
 def load_career_db():
     cache = os.path.join(ROOT_DIR, ".player_career_db.pkl")
     if os.path.exists(cache):
+        # load_merged_career_db_cached already merges post-2026-07-01 delta clubs
+        # via scripts/player_catalog_cache.py (Source 4).
         return load_merged_career_db_cached(base_dir=ROOT_DIR, pkl_path=cache)
     raise FileNotFoundError(
         ".player_career_db.pkl not found. Run build_player_chain_datasets.py first."
@@ -805,13 +809,20 @@ class ThisAndThatEngine:
             return cached
         league_info = LEAGUES.get(league_id, {})
         roster_pids = set()
+        indexed_pids = set()
         for comp_id in league_info.get("comp_ids", []):
             for pid in self.league_index_pids.get(comp_id, set()):
+                indexed_pids.add(pid)
                 name = self._resolve_entity_name(pid)
                 if name and self._is_valid_answer(name):
                     roster_pids.add(pid)
         for lclub in league_info.get("clubs", []):
             for pid in self.club_to_entities.get(lclub, set()):
+                # When data/league_membership_index.json is populated for this league,
+                # integer player_ids must be verified by the index (preventing false
+                # positives when a player joins a relegated club post-cutoff, e.g. Abha).
+                if indexed_pids and isinstance(pid, int):
+                    continue
                 name = self._resolve_entity_name(pid)
                 if (name, lclub) in DISALLOWED_PLAYER_CLUBS:
                     continue

@@ -59,6 +59,7 @@ from scripts.alias_utils import (
 from scripts.csv_prefix_utils import read_existing_csv_prefix
 from scripts.enrich_player_market_values import to_macro_pos
 from scripts.dataset_source_loader import (
+    get_post_cutoff_clubs_by_player,
     resolve_football_datasets_archive_dir,
     resolve_player_scores_archive_dir,
 )
@@ -1416,6 +1417,23 @@ def build_player_career_database(cache_path=None):
             club_cleaner=clean_club_name,
             overwrite_metadata=False,
         )
+
+    # 4b. Additive post-2026-07-01 free delta club stints & active squads (never creating new homonyms)
+    post_cutoff_clubs = get_post_cutoff_clubs_by_player(root_dir=base_dir)
+    for pid_str, club_id_map in post_cutoff_clubs.items():
+        neid = normalize_entity_id(pid_str)
+        if neid is None or neid not in entity_name:
+            continue
+        for raw_cname in club_id_map.values():
+            cleaned = clean_club_name(raw_cname)
+            if (
+                not cleaned
+                or is_youth_or_reserve_club_name(cleaned)
+                or is_womens_club_name(cleaned)
+            ):
+                continue
+            club_to_entities[cleaned].add(neid)
+            entity_clubs[neid].add(cleaned)
 
     # 4. Index nationality strictly per entity_id (never collapsing homonyms into name-keyed unions)
     for eid, name in entity_name.items():

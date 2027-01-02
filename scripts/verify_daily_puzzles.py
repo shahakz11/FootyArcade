@@ -31,6 +31,7 @@ Key Capabilities:
    - Live audit logging to Google Sheet via Apps Script webhook (Puzzle Audits tab).
 """
 
+import glob
 import hashlib
 import math
 import os
@@ -448,6 +449,7 @@ from scripts.player_catalog_cache import (
     load_cached_verifier_player_indexes,
     load_career_db_cached,
     load_json_cached,
+    load_merged_career_db_cached,
     load_raw_all_players,
 )
 
@@ -1905,10 +1907,12 @@ def _get_anyone_but_ref_data(reload_cache=False):
 
 
 def _get_anyone_but_career_db():
-    """Lazily load .player_career_db.pkl only when verifying potential nat_club homonyms."""
+    """Lazily load merged career DB (including post-cutoff delta clubs) when verifying nat_club homonyms."""
     cache_path = os.path.join(PROJECT_ROOT, ".player_career_db.pkl")
     if os.path.exists(cache_path):
-        _, _, club_to_entities, entity_name, _ = load_career_db_cached(cache_path)
+        _, _, club_to_entities, entity_name, _ = load_merged_career_db_cached(
+            base_dir=PROJECT_ROOT, pkl_path=cache_path
+        )
         return (club_to_entities, entity_name)
     return ({}, {})
 
@@ -2461,14 +2465,16 @@ class PuzzleVerifier:
         return norm_cn
 
     def _get_career_db_entities(self):
-        """Lazily load (club_to_entities, entity_name, entity_clubs) from .player_career_db.pkl."""
+        """Lazily load (club_to_entities, entity_name, entity_clubs) from merged career DB."""
         if hasattr(self, "_career_db_entities_cache"):
             return self._career_db_entities_cache
         pkl_path = os.path.join(PROJECT_ROOT, ".player_career_db.pkl")
         result = ({}, {}, {})
         if os.path.exists(pkl_path):
             try:
-                _pc, _pm, c2e, ename, eclubs = load_career_db_cached(pkl_path)
+                _pc, _pm, c2e, ename, eclubs = load_merged_career_db_cached(
+                    base_dir=PROJECT_ROOT, pkl_path=pkl_path
+                )
                 result = (c2e, ename, eclubs)
             except Exception:
                 result = ({}, {}, {})
@@ -9037,7 +9043,7 @@ class PuzzleVerifier:
         # 5. Deterministic Tier 1 free delta pipeline crosswalk, freshness, and hotlink checks
         self.audit_free_delta_pipeline(root_dir=root_dir)
 
-        return len(self.issues) - issues_before
+        return sum(1 for i in self.issues[issues_before:] if i.get("severity") == "ERROR")
 
     def audit_free_delta_pipeline(self, root_dir=PROJECT_ROOT):
         """Deterministic Tier 1 audit for data/entity_crosswalk.json and data/delta/*.json."""
@@ -9146,6 +9152,131 @@ class PuzzleVerifier:
                             "ERROR",
                             f"data/delta/portraits_delta.json[{pid}]: prohibited Transfermarkt hotlink {img_url!r}",
                         )
+            elif fname == "club_stints_delta.json":
+                all_clubs_path = os.path.join(root_dir, "all_clubs.json")
+                if not os.path.exists(all_clubs_path):
+                    all_clubs_path = os.path.join(PROJECT_ROOT, "all_clubs.json")
+                canonical_club_names: set[str] = set()
+                if os.path.exists(all_clubs_path):
+                    try:
+                        all_clubs_raw = load_json_cached(all_clubs_path)
+                        if isinstance(all_clubs_raw, list):
+                            canonical_club_names = {
+                                str(c.get("name") or "").strip()
+                                for c in all_clubs_raw
+                                if isinstance(c, dict) and str(c.get("name") or "").strip()
+                            }
+                    except Exception:
+                        canonical_club_names = set()
+                for idx, stint in enumerate(payload.get("stints") or []):
+                    if not isinstance(stint, dict):
+                        continue
+                    cname = str(stint.get("club_name") or "").strip()
+                    cid = stint.get("club_id")
+                    if cid is None:
+                        self.log_issue(
+                            "free_delta_pipeline",
+                            0,
+                            "ERROR",
+                            f"data/delta/club_stints_delta.json[{idx}]: unresolved club_id=None for club_name={cname!r}",
+                        )
+                    cname_lower = cname.lower()
+                    if (
+                        "national football team" in cname_lower
+                        or "national soccer team" in cname_lower
+                        or "national team" in cname_lower
+                        or " men's national " in cname_lower
+                        or " women's national " in cname_lower
+                        or is_national_team_country_name(cname)
+                        or is_youth_or_reserve_club_name(cname)
+                        or is_womens_club_name(cname)
+                    ):
+                        self.log_issue(
+                            "free_delta_pipeline",
+                            0,
+                            "ERROR",
+                            f"data/delta/club_stints_delta.json[{idx}]: prohibited national/non-senior team {cname!r}",
+                        )
+                    elif canonical_club_names and cname not in canonical_club_names:
+                        self.log_issue(
+                            "free_delta_pipeline",
+                            0,
+                            "ERROR",
+                            f"data/delta/club_stints_delta.json[{idx}]: uncanonicalized club_name={cname!r} absent from all_clubs.json",
+                        )
+            elif fname == "squads_delta.json":
+                comps = payload.get("competitions") or {}
+                total_teams = sum(
+                    len(c.get("teams") or []) for c in comps.values() if isinstance(c, dict)
+                )
+                if total_teams == 0:
+                    fd_mode = str(payload.get("mode") or "unknown")
+                    severity = "ERROR" if fd_mode == "live_free_tier" else "WARNING"
+                    self.log_issue(
+                        "free_delta_pipeline",
+                        0,
+                        severity,
+                        f"data/delta/squads_delta.json: 0 teams populated across {len(comps)} competitions (mode={fd_mode})",
+                    )
+            elif fname == "scorers_delta.json":
+                comps = payload.get("competitions") or {}
+                total_scorers = sum(
+                    len(c.get("scorers") or []) for c in comps.values() if isinstance(c, dict)
+                )
+                if total_scorers == 0:
+                    fd_mode = str(payload.get("mode") or "unknown")
+                    severity = "ERROR" if fd_mode == "live_free_tier" else "WARNING"
+                    self.log_issue(
+                        "free_delta_pipeline",
+                        0,
+                        severity,
+                        f"data/delta/scorers_delta.json: 0 scorers populated across {len(comps)} competitions (mode={fd_mode})",
+                    )
+
+        # Tier 1 Transfermarkt hotlink guard across daily_teammates_games.csv and Teammates league packs
+        tm_csv_path = os.path.join(root_dir, "daily_teammates_games.csv")
+        if os.path.exists(tm_csv_path):
+            try:
+                with open(tm_csv_path, encoding="utf-8") as fh:
+                    tm_csv_text = fh.read()
+                if "transfermarkt.technology" in tm_csv_text.lower():
+                    hit_count = tm_csv_text.lower().count("transfermarkt.technology")
+                    self.log_issue(
+                        "free_delta_pipeline",
+                        0,
+                        "ERROR",
+                        f"daily_teammates_games.csv: {hit_count} prohibited Transfermarkt hotlink URL(s) detected",
+                    )
+            except OSError as exc:
+                self.log_issue(
+                    "free_delta_pipeline",
+                    0,
+                    "ERROR",
+                    f"daily_teammates_games.csv: failed to read for hotlink audit ({exc})",
+                )
+
+        lp_pattern = os.path.join(root_dir, "games", "league-packs", "*", "teammates", "*.json")
+        for lp_path in sorted(glob.glob(lp_pattern)):
+            try:
+                with open(lp_path, encoding="utf-8") as fh:
+                    lp_text = fh.read()
+                if "transfermarkt.technology" in lp_text.lower():
+                    hit_count = lp_text.lower().count("transfermarkt.technology")
+                    rel_lp = os.path.relpath(lp_path, root_dir)
+                    self.log_issue(
+                        "free_delta_pipeline",
+                        0,
+                        "ERROR",
+                        f"{rel_lp}: {hit_count} prohibited Transfermarkt hotlink URL(s) detected",
+                    )
+            except OSError as exc:
+                rel_lp = os.path.relpath(lp_path, root_dir)
+                self.log_issue(
+                    "free_delta_pipeline",
+                    0,
+                    "ERROR",
+                    f"{rel_lp}: failed to read for hotlink audit ({exc})",
+                )
         return len(self.issues) - issues_before
 
     def audit_club_homonym_regressions(self, root_dir=PROJECT_ROOT):
@@ -10584,6 +10715,22 @@ class PuzzleVerifier:
                 f"Main player '{main_name}' peak_value_eur {main_val} <= 40M",
             )
 
+        main_img_url = (main_player.get("image_url") or "").strip()
+        if "transfermarkt.technology" in main_img_url.lower():
+            self.log_issue(
+                "teammates",
+                puzzle_num,
+                "ERROR",
+                f"Main player '{main_name}' uses prohibited Transfermarkt hotlink image_url={main_img_url!r}",
+            )
+        elif not main_img_url or "default.jpg" in main_img_url.lower():
+            self.log_issue(
+                "teammates",
+                puzzle_num,
+                "ERROR",
+                f"Main player '{main_name}' missing valid portrait image_url",
+            )
+
         teammates = game_data.get("teammates") or []
         if len(teammates) != 10:
             self.log_issue(
@@ -10667,12 +10814,19 @@ class PuzzleVerifier:
             prev_val = t_val
 
             img_url = (t.get("image_url") or "").strip()
-            if not img_url or "default.jpg" in img_url:
+            if "transfermarkt.technology" in img_url.lower():
                 self.log_issue(
                     "teammates",
                     puzzle_num,
                     "ERROR",
-                    f"Teammate '{t_name}' missing valid Transfermarkt image_url",
+                    f"Teammate '{t_name}' uses prohibited Transfermarkt hotlink image_url={img_url!r}",
+                )
+            elif not img_url or "default.jpg" in img_url.lower():
+                self.log_issue(
+                    "teammates",
+                    puzzle_num,
+                    "ERROR",
+                    f"Teammate '{t_name}' missing valid portrait image_url",
                 )
             shared_clubs = t.get("shared_clubs") or []
             if not shared_clubs:

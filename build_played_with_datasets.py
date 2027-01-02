@@ -33,6 +33,7 @@ from scripts.coappearance_dataset_utils import (
     build_validated_game_teams,
     load_canonical_club_map,
 )
+from scripts.dataset_source_loader import get_post_cutoff_clubs_by_player
 from scripts.nationality_utils import normalize_nationality
 from scripts.player_scores_utils import (
     CLUB_ALIASES as ALIASES,  # noqa: F401
@@ -111,6 +112,16 @@ def load_dataset(
             else "",
             "image_url": r.get("image_url", "") if pd.notna(r.get("image_url", "")) else "",
         }
+
+    # Additive post-2026-07-01 club metadata overlay (never fabricates co-appearance edges)
+    post_cutoff_clubs = get_post_cutoff_clubs_by_player()
+    for pid_str, club_id_map in post_cutoff_clubs.items():
+        if pid_str.isdigit() and int(pid_str) in p_info and club_id_map:
+            p_info[int(pid_str)]["post_cutoff_clubs"] = sorted(club_id_map.values())
+            if career_club_index is not None:
+                prev_clubs = career_club_index.get(pid_str)
+                merged_clubs = set(prev_clubs or ()) | set(club_id_map.values())
+                career_club_index[pid_str] = frozenset(merged_clubs)
 
     # 3. Appearances
     print("Loading match appearances...")
