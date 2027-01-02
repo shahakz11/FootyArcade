@@ -43,11 +43,17 @@ Covers:
     /games/more_or_less.html, and /games/played_with.html, typing-target and
     active-modal guards, footer button focus restoration, and localized ES modal
     rendering after lazy i18n loading.
+15. Give Up dialog rescue actions (#fa-confirm-streak-note, #fa-confirm-rescue,
+    #fa-confirm-switch), hint rescue execution and give_up_rescue_hint telemetry,
+    cross-game switch navigation and give_up_rescue_switch telemetry, archive
+    suppression on /games/passport_fc_d1.html, and partial-surrender streak
+    preservation on /games/passport_fc.html.
 """
 
 from __future__ import annotations
 
 import base64
+from datetime import date, timedelta
 import json
 import re
 import unittest
@@ -4230,6 +4236,339 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                 es_page.keyboard.press("Escape")
                 es_modal.wait_for(state="hidden", timeout=5000)
                 self.assert_no_page_errors(es_guard, f"footy shortcuts ES i18n ({es_route})")
+
+    def test_give_up_rescue_modal_rendering_and_hint_rescue_e2e(self):
+        """Give Up modal renders rescue actions by capability, executes board hints, and omits exhausted hints."""
+        cases = (
+            ("passport_fc", "/games/passport_fc.html", True),
+            ("player_chain", "/games/player_chain.html", True),
+            ("anyone_but", "/games/anyone_but.html", False),
+        )
+        for game_id, route, expects_hint_rescue in cases:
+            with self.subTest(game=game_id, route=route):
+                page, guard = self._open_game_page(route, wait_until="load")
+                self._dismiss_how_to_play_if_visible(page)
+                page.wait_for_function(
+                    "() => Boolean(window.FootyUI && typeof window.FootyUI.confirm === 'function')",
+                    timeout=8000,
+                )
+
+                # Intercept FootyUI.trackEvent to assert rescue telemetry without mutating game logic.
+                page.evaluate(
+                    """() => {
+                        window.__giveUpTrackedEvents = [];
+                        const orig = window.FootyUI.trackEvent;
+                        window.FootyUI.trackEvent = function (name, params) {
+                            window.__giveUpTrackedEvents.push({
+                                name,
+                                params: params ? { ...params } : null,
+                            });
+                            if (typeof orig === 'function') {
+                                return orig.apply(this, arguments);
+                            }
+                            return undefined;
+                        };
+                    }"""
+                )
+
+                give_up_btn = page.locator("#give-up-btn")
+                give_up_btn.wait_for(state="visible", timeout=5000)
+                give_up_btn.click()
+
+                confirm_ok = page.locator("#fa-confirm-ok")
+                confirm_ok.wait_for(state="visible", timeout=5000)
+
+                streak_note = page.locator("#fa-confirm-streak-note")
+                streak_note.wait_for(state="visible", timeout=5000)
+                self.assertEqual(
+                    streak_note.get_attribute("data-tone"),
+                    "warn",
+                    f"{route}: zero-score Give Up must render #fa-confirm-streak-note[data-tone='warn']",
+                )
+
+                switch_link = page.locator("#fa-confirm-switch")
+                switch_link.wait_for(state="visible", timeout=5000)
+                switch_href = (switch_link.get_attribute("href") or "").strip()
+                self.assertTrue(
+                    switch_href.endswith(".html") and not switch_href.startswith("http"),
+                    f"{route}: #fa-confirm-switch must render a valid local .html link, got {switch_href!r}",
+                )
+                self.assertNotIn(
+                    f"{game_id}.html",
+                    switch_href,
+                    f"{route}: #fa-confirm-switch must not point back to {game_id}",
+                )
+
+                rescue_btn = page.locator("#fa-confirm-rescue")
+                if not expects_hint_rescue:
+                    self.assertEqual(
+                        rescue_btn.count(),
+                        0,
+                        f"{route}: hintless mode must omit #fa-confirm-rescue",
+                    )
+                    page.locator("#fa-confirm-cancel").click()
+                    page.wait_for_function(
+                        "() => !document.querySelector('.fa-confirm-backdrop')",
+                        timeout=5000,
+                    )
+                    self.assert_no_page_errors(guard, f"give up rescue modal ({route})")
+                    continue
+
+                rescue_btn.wait_for(state="visible", timeout=5000)
+                rescue_btn.click()
+
+                # Confirm modal closes immediately when hint rescue is chosen.
+                page.wait_for_function(
+                    "() => !document.querySelector('.fa-confirm-backdrop')",
+                    timeout=5000,
+                )
+
+                # Verify the underlying board hint action actually executed.
+                if game_id == "passport_fc":
+                    hint_box = page.locator("#hint-display-box")
+                    hint_box.wait_for(state="visible", timeout=5000)
+                    hint_text = (page.locator("#hint-display-text").inner_text() or "").strip()
+                    self.assertTrue(
+                        bool(hint_text),
+                        f"{route}: clicking #fa-confirm-rescue must reveal non-empty #hint-display-text",
+                    )
+                elif game_id == "player_chain":
+                    nat_badge = page.locator("#player-nat-badge")
+                    nat_badge.wait_for(state="visible", timeout=5000)
+                    self.assertTrue(
+                        page.locator("#hint-nat-btn").is_hidden(),
+                        f"{route}: clicking #fa-confirm-rescue must consume #hint-nat-btn",
+                    )
+                    # Exhausted-hint edge case: reopening Give Up omits #fa-confirm-rescue cleanly.
+                    give_up_btn.click()
+                    confirm_ok.wait_for(state="visible", timeout=5000)
+                    self.assertEqual(
+                        page.locator("#fa-confirm-rescue").count(),
+                        0,
+                        f"{route}: exhausted-hint state must omit #fa-confirm-rescue on reopen",
+                    )
+                    page.locator("#fa-confirm-cancel").click()
+                    page.wait_for_function(
+                        "() => !document.querySelector('.fa-confirm-backdrop')",
+                        timeout=5000,
+                    )
+
+                tracked = page.evaluate("() => window.__giveUpTrackedEvents || []")
+                hint_events = [e for e in tracked if e.get("name") == "give_up_rescue_hint"]
+                self.assertEqual(
+                    len(hint_events),
+                    1,
+                    f"{route}: expected exactly one give_up_rescue_hint event, got {tracked!r}",
+                )
+                self.assertEqual(hint_events[0]["params"].get("from_game"), game_id)
+                self.assertEqual(hint_events[0]["params"].get("surface"), "give_up_modal")
+                self.assert_no_page_errors(guard, f"give up hint rescue ({route})")
+
+    def test_give_up_rescue_cross_game_switch_and_archive_suppression_e2e(self):
+        """Give Up cross-game switch tracks give_up_rescue_switch before navigating; archive routes suppress solo extras."""
+        with self.subTest(case="cross_game_switch", route="/games/passport_fc.html"):
+            route = "/games/passport_fc.html"
+            page, guard = self._open_game_page(route, wait_until="load")
+            self._dismiss_how_to_play_if_visible(page)
+            page.wait_for_function(
+                "() => Boolean(window.FootyUI && typeof window.FootyUI.confirm === 'function')",
+                timeout=8000,
+            )
+
+            # Persist intercepted trackEvent calls in sessionStorage so they survive navigation.
+            page.evaluate(
+                """() => {
+                    sessionStorage.removeItem('__giveUpSwitchEvents');
+                    const orig = window.FootyUI.trackEvent;
+                    window.FootyUI.trackEvent = function (name, params) {
+                        const prev = JSON.parse(sessionStorage.getItem('__giveUpSwitchEvents') || '[]');
+                        prev.push({ name, params: params ? { ...params } : null });
+                        sessionStorage.setItem('__giveUpSwitchEvents', JSON.stringify(prev));
+                        if (typeof orig === 'function') {
+                            return orig.apply(this, arguments);
+                        }
+                        return undefined;
+                    };
+                }"""
+            )
+
+            page.locator("#give-up-btn").click()
+            switch_link = page.locator("#fa-confirm-switch")
+            switch_link.wait_for(state="visible", timeout=5000)
+
+            target_href = (switch_link.get_attribute("href") or "").strip()
+            self.assertTrue(
+                target_href.endswith(".html"),
+                f"{route}: expected local .html switch href, got {target_href!r}",
+            )
+            expected_filename = target_href.rsplit("/", 1)[-1]
+            expected_to_game = expected_filename.removesuffix(".html")
+
+            with page.expect_navigation(wait_until="load", timeout=10000):
+                switch_link.click()
+
+            final_path = urlparse(page.url).path
+            self.assertTrue(
+                final_path.endswith(f"/{expected_filename}"),
+                f"{route}: clicking #fa-confirm-switch must navigate to {expected_filename}, got {page.url!r}",
+            )
+
+            captured = page.evaluate(
+                "() => JSON.parse(sessionStorage.getItem('__giveUpSwitchEvents') || '[]')"
+            )
+            switch_events = [e for e in captured if e.get("name") == "give_up_rescue_switch"]
+            self.assertEqual(
+                len(switch_events),
+                1,
+                f"{route}: expected one give_up_rescue_switch event before navigation, got {captured!r}",
+            )
+            self.assertEqual(switch_events[0]["params"].get("from_game"), "passport_fc")
+            self.assertEqual(switch_events[0]["params"].get("to_game"), expected_to_game)
+            self.assertEqual(switch_events[0]["params"].get("surface"), "give_up_modal")
+            self.assertTrue(switch_events[0]["params"].get("useBeacon"))
+            self.assert_no_page_errors(guard, "give up cross-game switch navigation")
+
+        with self.subTest(case="archive_suppression", route="/games/passport_fc_d1.html"):
+            archive_route = "/games/passport_fc_d1.html"
+            page, guard = self._open_game_page(archive_route, wait_until="load")
+            self._dismiss_how_to_play_if_visible(page)
+
+            give_up_btn = page.locator("#give-up-btn")
+            give_up_btn.wait_for(state="visible", timeout=5000)
+            give_up_btn.click()
+
+            confirm_ok = page.locator("#fa-confirm-ok")
+            confirm_ok.wait_for(state="visible", timeout=5000)
+            self.assertEqual(
+                page.locator("#fa-confirm-streak-note").count(),
+                0,
+                f"{archive_route}: archive route must omit #fa-confirm-streak-note",
+            )
+            self.assertEqual(
+                page.locator("#fa-confirm-switch").count(),
+                0,
+                f"{archive_route}: archive route must omit #fa-confirm-switch",
+            )
+            page.locator("#fa-confirm-cancel").click()
+            page.wait_for_function(
+                "() => !document.querySelector('.fa-confirm-backdrop')",
+                timeout=5000,
+            )
+            self.assert_no_page_errors(guard, f"give up archive suppression ({archive_route})")
+
+    def test_give_up_partial_surrender_preserves_seeded_streak_e2e(self):
+        """Partial-progress surrender on passport_fc shows safe streak note, keeps GAVE UP title, and preserves prior-day streak."""
+        route = "/games/passport_fc.html"
+        html_text = (REPO_ROOT / "games" / "passport_fc.html").read_text(encoding="utf-8")
+        puzzle_date_match = re.search(r'PUZZLE_DATE\s*=\s*"(\d{4}-\d{2}-\d{2})"', html_text)
+        self.assertIsNotNone(
+            puzzle_date_match,
+            "games/passport_fc.html must declare PUZZLE_DATE for deterministic streak seeding",
+        )
+        puzzle_date = puzzle_date_match.group(1)
+        prior_date = (date.fromisoformat(puzzle_date) - timedelta(days=1)).isoformat()
+
+        puzzle_num_match = re.search(r"PUZZLE_NUMBER\s*=\s*(\d+)", html_text)
+        puzzle_num = int(puzzle_num_match.group(1)) if puzzle_num_match else 1
+        seeded_streak = 4
+
+        page, guard = self.open_isolated_page(
+            viewport={"width": 1280, "height": 860},
+            accept_downloads=True,
+        )
+        # Pin browser UTC clock to active daily puzzle date so utcDayDiff stays 1 across UTC rollover.
+        page.clock.install(time=f"{puzzle_date}T12:00:00Z")
+        page.context.add_init_script(_INIT_SUPPRESS_MODALS_SCRIPT)
+        page.add_init_script(
+            f"""
+            localStorage.setItem(
+                'footy_v2_passport_fc',
+                JSON.stringify({{
+                    played: {seeded_streak},
+                    won: {seeded_streak},
+                    streak: {seeded_streak},
+                    bestStreak: {seeded_streak},
+                    lastPlayedDate: {json.dumps(prior_date)},
+                    lastPuzzleNum: {max(0, puzzle_num - 1)},
+                    history: {{}},
+                }})
+            );
+            """
+        )
+        page.goto(self.url_for(route), wait_until="load")
+        self._dismiss_how_to_play_if_visible(page)
+
+        # Submit one deterministic correct answer for step 1 so score > 0.
+        first_valid_player = page.evaluate(
+            "() => (typeof DAILY_PASSPORT_GAME !== 'undefined' && DAILY_PASSPORT_GAME.steps?.[0]?.valid_players?.[0]) || ''"
+        )
+        self.assertTrue(
+            bool(first_valid_player),
+            f"{route}: DAILY_PASSPORT_GAME.steps[0].valid_players[0] must be non-empty",
+        )
+
+        guess_input = page.locator("#guess-input")
+        guess_input.wait_for(state="visible", timeout=5000)
+        guess_input.fill(first_valid_player)
+        page.locator("#submit-btn").click()
+
+        page.wait_for_function(
+            "() => Number((document.getElementById('progress-step')?.textContent || '0').trim()) >= 2",
+            timeout=5000,
+        )
+
+        # Open Give Up dialog and assert safe partial-credit streak note.
+        page.locator("#give-up-btn").click()
+        streak_note = page.locator("#fa-confirm-streak-note")
+        streak_note.wait_for(state="visible", timeout=5000)
+        self.assertEqual(
+            streak_note.get_attribute("data-tone"),
+            "safe",
+            f"{route}: score > 0 Give Up must render #fa-confirm-streak-note[data-tone='safe']",
+        )
+        self.assertIn(
+            str(seeded_streak),
+            (streak_note.inner_text() or "").strip(),
+            f"{route}: safe streak note must mention seeded {seeded_streak}-day streak",
+        )
+
+        # Confirm surrender and verify GAVE UP title and persisted partial outcome + preserved streak.
+        page.locator("#fa-confirm-ok").click()
+        result_modal = page.locator("#result-modal")
+        result_modal.wait_for(state="visible", timeout=5000)
+        modal_title = (page.locator("#modal-title").inner_text() or "").strip().upper()
+        self.assertEqual(
+            modal_title,
+            "GAVE UP",
+            f"{route}: partial surrender result modal must keep GAVE UP title, got {modal_title!r}",
+        )
+
+        persisted = page.evaluate(
+            """() => {
+                const raw = localStorage.getItem('footy_v2_passport_fc');
+                return raw ? JSON.parse(raw) : null;
+            }"""
+        )
+        self.assertIsNotNone(persisted, "Expected persisted footy_v2_passport_fc storage record")
+        self.assertEqual(
+            persisted.get("streak"),
+            seeded_streak,
+            f"{route}: partial surrender must preserve seeded streak {seeded_streak}, got {persisted!r}",
+        )
+        self.assertEqual(persisted.get("bestStreak"), seeded_streak)
+        self.assertEqual(persisted.get("lastPlayedDate"), puzzle_date)
+
+        hist_entry = (persisted.get("history") or {}).get(str(puzzle_num))
+        self.assertIsNotNone(
+            hist_entry,
+            f"{route}: expected history entry for puzzle {puzzle_num} in {persisted!r}",
+        )
+        self.assertEqual(hist_entry.get("outcome"), "partial")
+        self.assertFalse(hist_entry.get("won"))
+        self.assertEqual(hist_entry.get("score"), 1)
+        self.assert_no_page_errors(
+            guard, f"give up partial surrender streak preservation ({route})"
+        )
 
 
 if __name__ == "__main__":

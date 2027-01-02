@@ -556,6 +556,7 @@ FootyUI.bootGamePermalink(
       // Give Up button
       FootyEngineKit.bindGiveUpButton({
         isGameOver: () => gameOver,
+        getScore: () => stepRecords.filter((r) => r && r.won).length,
         messageKey: 'pf_give_up_msg',
         messageFallback:
           'Are you sure you want to give up? The full ladder answers will be revealed.',
