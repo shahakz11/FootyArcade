@@ -1137,20 +1137,28 @@ class TestTopScorersCsvAndVerifier(unittest.TestCase):
         # Club-era cutoff filtering excludes brief top-flight clubs with cutoff <= 10
         high_df = pd.DataFrame([{"goals": 20 - i} for i in range(10)])  # cutoff 11
         low_df = pd.DataFrame([{"goals": 15 - i} for i in range(10)])  # cutoff 6
-        kept, dropped = filter_club_era_candidates_by_cutoff(
+        kept = filter_club_era_candidates_by_cutoff(
             [(1, "High FC", high_df), (2, "Brief FC", low_df)],
             min_cutoff_goals=MIN_CLUB_ERA_CUTOFF_GOALS,
         )
         self.assertEqual([cn for _, cn, _ in kept], ["High FC"])
-        self.assertEqual(dropped, [("Brief FC", 6)])
 
-        # Companion artifact preserves all day keys and tied lists
+        # Companion artifact preserves all day keys and tied lists (without touching repo file)
         day_df = top10.copy()
         day_df.insert(0, "game_day", 49)
         day_df.insert(1, "selected_target", "Test League 2017/18")
-        artifact = build_top_scorers_ties_artifact(day_df, {"Test League 2017/18": tied})
-        self.assertEqual(artifact["total_days"], 1)
-        self.assertEqual(len(artifact["days"]["49"]["tied_valid_scorers"]), 2)
+        artifact = build_top_scorers_ties_artifact(
+            day_df,
+            seasonal_full_groups={"Test League 2017/18": ranked},
+            output_path=None,
+        )
+        self.assertEqual(artifact["version"], 1)
+        self.assertEqual(len(artifact["days"]), 1)
+        self.assertEqual(artifact["days"]["49"]["cutoff_goals"], 12)
+        self.assertEqual(
+            [t["player_id"] for t in artifact["days"]["49"]["tied_valid_scorers"]],
+            [110, 111],
+        )
 
 
 if __name__ == "__main__":
