@@ -384,6 +384,7 @@ WAF_HEADER_NAMES = frozenset(
         "cf-mitigated",
         "x-varnish",
         "x-sucuri-id",
+        "x-amzn-waf-action",
     }
 )
 WAF_SERVER_HEADER_MARKERS = (
@@ -1531,7 +1532,17 @@ def is_waf_challenge(
     body: str = "",
     headers: dict[str, str] | None = None,
 ) -> bool:
-    """Distinguishes known WAF/bot-protection challenges (HTTP 403/406/429/503)."""
+    """Distinguishes known WAF/bot-protection challenges (HTTP 403/405/406/429/503).
+
+    HTTP 405 is treated as a WAF challenge only when an explicit non-empty
+    ``x-amzn-waf-action`` header (e.g. ``captcha`` or ``challenge``) is present,
+    so genuine HTTP 405 Method Not Allowed responses behind generic CDNs still fail.
+    """
+    if status_code == 405:
+        if not headers:
+            return False
+        lower_headers = {str(k).strip().lower(): str(v).strip().lower() for k, v in headers.items()}
+        return bool(lower_headers.get("x-amzn-waf-action"))
     if status_code not in (403, 406, 429, 503):
         return False
     lower_body = (body or "").lower()
