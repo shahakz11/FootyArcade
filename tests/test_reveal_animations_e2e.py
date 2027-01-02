@@ -112,6 +112,8 @@ class TestRevealAnimationsE2E(PlaywrightE2ETestCase):
                 localStorage.setItem('footy_htp_seen_player_chain', '1');
                 localStorage.setItem('footy_htp_seen_linem_up', '1');
                 localStorage.setItem('footy_htp_seen_teammates', '1');
+                localStorage.setItem('footy_htp_seen_footy_grid', '1');
+                localStorage.setItem('footy_htp_seen_career_flight', '1');
                 localStorage.setItem(
                     'footy_consent_v1',
                     JSON.stringify({ essential: true, analytics: false, ads: false, ts: Date.now() })
@@ -493,6 +495,140 @@ class TestRevealAnimationsE2E(PlaywrightE2ETestCase):
             "getComputedStyle(document.getElementById('active-round-card')).animationName"
         )
         self.assertEqual(tm_anim, "none")
+        guard.assert_no_errors()
+
+    def test_footy_grid_reveal_reload_reduced_motion_and_320px_headers(self) -> None:
+        # 1. Live solve applies fa-reveal-slot + fa-reveal-glow only to newly solved cell
+        page, guard = self.open_isolated_page(viewport=MOBILE_VIEWPORT)
+        self._dismiss_modals_and_consent(page)
+        page.goto(self.url_for("games/footy_grid.html"), wait_until="domcontentloaded")
+        page.wait_for_selector("#fg-cell-0")
+
+        p0 = page.evaluate("DAILY_FOOTYGRID_GAME.cells[0].top[0]")
+        page.click("#fg-cell-0")
+        page.fill("#guess-input", p0)
+        page.wait_for_selector("#autocomplete-list > *")
+        page.click("#autocomplete-list > *:first-child")
+        page.click("#submit-btn")
+
+        cell0_cls = page.evaluate("document.getElementById('fg-cell-0').className")
+        self.assertIn("fa-reveal-slot", cell0_cls)
+        self.assertIn("fa-reveal-glow", cell0_cls)
+
+        # Reload should NOT replay reveal classes
+        page.reload(wait_until="domcontentloaded")
+        page.wait_for_selector("#fg-cell-0")
+        reloaded_cls = page.evaluate("document.getElementById('fg-cell-0').className")
+        self.assertNotIn("fa-reveal-slot", reloaded_cls)
+        self.assertNotIn("fa-reveal-glow", reloaded_cls)
+        guard.assert_no_errors()
+
+        # 2. Reduced motion reports animationName == 'none'
+        page, guard = self.open_isolated_page(viewport=MOBILE_VIEWPORT)
+        page.emulate_media(reduced_motion="reduce")
+        self._dismiss_modals_and_consent(page)
+        page.goto(self.url_for("games/footy_grid.html"), wait_until="domcontentloaded")
+        page.wait_for_selector("#fg-cell-0")
+        p0 = page.evaluate("DAILY_FOOTYGRID_GAME.cells[0].top[0]")
+        page.click("#fg-cell-0")
+        page.fill("#guess-input", p0)
+        page.wait_for_selector("#autocomplete-list > *")
+        page.click("#autocomplete-list > *:first-child")
+        page.click("#submit-btn")
+        rm_anim = page.evaluate(
+            "getComputedStyle(document.getElementById('fg-cell-0')).animationName"
+        )
+        self.assertEqual(rm_anim, "none")
+        guard.assert_no_errors()
+
+        # 3. 320x640 zero horizontal clipping across EN/ES/PT for 11-12 char labels
+        for route in (
+            "games/footy_grid.html",
+            "es/games/footy_grid.html",
+            "pt/games/footy_grid.html",
+        ):
+            page, guard = self.open_isolated_page(viewport={"width": 320, "height": 640})
+            self._dismiss_modals_and_consent(page)
+            page.goto(self.url_for(route), wait_until="domcontentloaded")
+            page.wait_for_selector(".fg-axis-header")
+            page.evaluate(
+                """() => {
+                    const labels = ['Tottenham', 'Libertadores', 'Netherlands', 'Switzerland', 'Galatasaray', 'Brasileirão'];
+                    document.querySelectorAll('.fg-axis-header .fg-axis-label').forEach((el, i) => {
+                        if (labels[i]) el.textContent = labels[i];
+                    });
+                }"""
+            )
+            clipped = page.evaluate(
+                """() => Array.from(document.querySelectorAll('.fg-axis-header'))
+                    .filter((h) => h.scrollWidth > h.clientWidth)
+                    .map((h) => ({ text: h.textContent, scrollW: h.scrollWidth, clientW: h.clientWidth }))"""
+            )
+            self.assertEqual(
+                clipped, [], f"Clipped .fg-axis-header at 320x640 on {route}: {clipped}"
+            )
+            guard.assert_no_errors()
+
+    def test_career_flight_reveal_reload_and_reduced_motion(self) -> None:
+        # 1. Miss unlocks leg with fa-reveal-slot; win reveals hero with fa-reveal-hero
+        page, guard = self.open_isolated_page(viewport=MOBILE_VIEWPORT)
+        self._dismiss_modals_and_consent(page)
+        page.goto(self.url_for("games/career_flight.html"), wait_until="domcontentloaded")
+        page.wait_for_selector("#flight-legs-container [data-leg-index='0']")
+
+        target = page.evaluate("DAILY_CAREER_FLIGHT_GAME.player_name")
+        wrong_query = "Lionel Messi" if "messi" not in target.lower() else "Cristiano Ronaldo"
+        page.fill("#guess-input", wrong_query)
+        page.wait_for_selector("#autocomplete-list > *")
+        page.click("#autocomplete-list > *:first-child")
+        page.click("#submit-btn")
+
+        leg1_cls = page.evaluate(
+            "document.querySelector(\"#flight-legs-container [data-leg-index='1']\")?.className || ''"
+        )
+        self.assertIn("fa-reveal-slot", leg1_cls)
+
+        # Reload in-progress should NOT replay fa-reveal-slot
+        page.reload(wait_until="domcontentloaded")
+        page.wait_for_selector("#flight-legs-container [data-leg-index='1']")
+        reloaded_leg_cls = page.evaluate(
+            "document.querySelector(\"#flight-legs-container [data-leg-index='1']\")?.className || ''"
+        )
+        self.assertNotIn("fa-reveal-slot", reloaded_leg_cls)
+
+        # Win reveals #mystery-player-display with fa-reveal-hero
+        page.fill("#guess-input", target)
+        page.wait_for_selector("#autocomplete-list > *")
+        page.click("#autocomplete-list > *:first-child")
+        page.click("#submit-btn")
+        hero_cls = page.evaluate(
+            "document.getElementById('mystery-player-display')?.className || ''"
+        )
+        self.assertIn("fa-reveal-hero", hero_cls)
+
+        # Reload completed should NOT replay fa-reveal-hero
+        page.reload(wait_until="domcontentloaded")
+        page.wait_for_selector("#mystery-player-display")
+        reloaded_hero_cls = page.evaluate(
+            "document.getElementById('mystery-player-display')?.className || ''"
+        )
+        self.assertNotIn("fa-reveal-hero", reloaded_hero_cls)
+        guard.assert_no_errors()
+
+        # 2. Reduced motion reports animationName == 'none'
+        page, guard = self.open_isolated_page(viewport=MOBILE_VIEWPORT)
+        page.emulate_media(reduced_motion="reduce")
+        self._dismiss_modals_and_consent(page)
+        page.goto(self.url_for("games/career_flight.html"), wait_until="domcontentloaded")
+        page.wait_for_selector("#flight-legs-container [data-leg-index='0']")
+        page.fill("#guess-input", wrong_query)
+        page.wait_for_selector("#autocomplete-list > *")
+        page.click("#autocomplete-list > *:first-child")
+        page.click("#submit-btn")
+        rm_leg_anim = page.evaluate(
+            "getComputedStyle(document.querySelector(\"#flight-legs-container [data-leg-index='1']\")).animationName"
+        )
+        self.assertEqual(rm_leg_anim, "none")
         guard.assert_no_errors()
 
 
