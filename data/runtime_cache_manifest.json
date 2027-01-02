@@ -78,7 +78,7 @@
     "games/footy-sfx.min.js": "6f1529d3e05bde89",
     "games/engines/anyone_but.min.js": "95c9985a82519ff0",
     "games/engines/club_connect.min.js": "e23ff4eae6016be3",
-    "games/engines/footy_grid.min.js": "3255a35a12d725d4",
+    "games/engines/footy_grid.min.js": "c14ad79151fa07f7",
     "games/engines/linem_up.min.js": "db8047388d5f58ce",
     "games/engines/more_or_less.min.js": "571fe6ee407b39ca",
     "games/engines/passport_fc.min.js": "a22a695448ed2677",
@@ -90,5 +90,5 @@
     "games/engines/top_transfers.min.js": "4686d5e21c11f5aa",
     "games/engines/transfer_destination.min.js": "5e6122571661e504"
   },
-  "runtimeFingerprint": "36c232eeaed44d6b"
+  "runtimeFingerprint": "bf78f8f0a6ee9c96"
 }
