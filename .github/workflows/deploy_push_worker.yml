@@ -19,6 +19,8 @@ on:
       - 'scripts/lint_push_migrations.js'
       - 'tests/test_web_push_reminders.js'
       - '.github/workflows/deploy_push_worker.yml'
+  schedule:
+    - cron: '25 */6 * * *'
   workflow_dispatch:
     inputs:
       verify_only:
@@ -35,8 +37,44 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  check_drift:
+    name: Check Push Reminders Worker Drift
+    if: ${{ github.event_name == 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      should_deploy: ${{ steps.drift.outputs.should_deploy }}
+      target_commit: ${{ steps.drift.outputs.target_commit }}
+      live_commit: ${{ steps.drift.outputs.live_commit }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: '.python-version'
+
+      - name: Compare live deployedCommit against main
+        id: drift
+        env:
+          CONFIGURED_PUSH_API_ORIGIN: ${{ vars.PUSH_API_ORIGIN }}
+        run: |
+          set -euo pipefail
+          ORIGIN="${CONFIGURED_PUSH_API_ORIGIN:-https://push.playmaker.best}"
+          ORIGIN="${ORIGIN%/}"
+          python3 scripts/worker_drift.py \
+            --worker push-reminders \
+            --health-url "${ORIGIN}/api/push/health" \
+            --github-output "$GITHUB_OUTPUT"
+
   validate:
     name: Validate Push Reminders Worker
+    needs: check_drift
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || (needs.check_drift.result == 'success' && needs.check_drift.outputs.should_deploy == 'true')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -83,7 +121,7 @@ jobs:
   deploy:
     name: Migrate D1 & Deploy Push Reminders Worker
     needs: validate
-    if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch' }}
+    if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -91,6 +129,19 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+
+      - name: Resolve target commit for Push Reminders Worker
+        id: target_commit
+        run: |
+          set -euo pipefail
+          TARGET_COMMIT="$(git log -n 1 --format=%H -- workers/push-reminders scripts/verify_push_config.js scripts/lint_push_migrations.js tests/test_web_push_reminders.js .github/workflows/deploy_push_worker.yml)"
+          if [ -z "${TARGET_COMMIT}" ]; then
+            echo "::error::Failed to resolve target commit for Push Reminders Worker watched paths."
+            exit 1
+          fi
+          echo "commit=${TARGET_COMMIT}" >> "$GITHUB_OUTPUT"
+          echo "Target Push Reminders Worker commit: ${TARGET_COMMIT}"
 
       - name: Set up Node.js and install pinned Wrangler
         uses: ./.github/actions/setup-node-cached
@@ -208,15 +259,16 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PUSH_WORKER_USE_CUSTOM_DOMAIN: ${{ vars.PUSH_WORKER_USE_CUSTOM_DOMAIN }}
+          TARGET_COMMIT: ${{ steps.target_commit.outputs.commit }}
         run: |
           set -euo pipefail
           DEPLOY_LOG="$(mktemp)"
           trap 'rm -f "$DEPLOY_LOG"' EXIT
           if [ "${PUSH_WORKER_USE_CUSTOM_DOMAIN:-}" = "true" ]; then
-            ./node_modules/.bin/wrangler deploy --env custom_domain 2>&1 | tee "$DEPLOY_LOG"
+            ./node_modules/.bin/wrangler deploy --env custom_domain --var "DEPLOYED_COMMIT:${TARGET_COMMIT}" 2>&1 | tee "$DEPLOY_LOG"
             echo "worker_origin=https://push.playmaker.best" >> "$GITHUB_OUTPUT"
           else
-            ./node_modules/.bin/wrangler deploy 2>&1 | tee "$DEPLOY_LOG"
+            ./node_modules/.bin/wrangler deploy --var "DEPLOYED_COMMIT:${TARGET_COMMIT}" 2>&1 | tee "$DEPLOY_LOG"
             WORKER_ORIGIN="$(grep -Eo 'https://playmaker-push-reminders\.[a-z0-9-]+\.workers\.dev' "$DEPLOY_LOG" | head -n 1 || true)"
             if [ -n "$WORKER_ORIGIN" ]; then
               echo "worker_origin=${WORKER_ORIGIN}" >> "$GITHUB_OUTPUT"
@@ -250,11 +302,13 @@ jobs:
           DEPLOYED_WORKER_ORIGIN: ${{ steps.deploy_worker.outputs.worker_origin }}
           CONFIGURED_PUSH_API_ORIGIN: ${{ vars.PUSH_API_ORIGIN }}
           PUSH_WORKER_USE_CUSTOM_DOMAIN: ${{ vars.PUSH_WORKER_USE_CUSTOM_DOMAIN }}
+          EXPECTED_DEPLOYED_COMMIT: ${{ steps.target_commit.outputs.commit }}
         run: |
           set -euo pipefail
           node - <<'NODE'
             const { isValidVapidPublicKey, isValidPushApiOrigin } = require('./scripts/verify_push_config.js');
             const expectedKey = (process.env.VAPID_PUBLIC_KEY || '').trim();
+            const expectedCommit = (process.env.EXPECTED_DEPLOYED_COMMIT || '').trim();
             const useCustomDomain = (process.env.PUSH_WORKER_USE_CUSTOM_DOMAIN || '').trim() === 'true';
             const configuredOrigin = (process.env.CONFIGURED_PUSH_API_ORIGIN || '').trim().replace(/\/+$/, '');
             const deployedOrigin = (process.env.DEPLOYED_WORKER_ORIGIN || '').trim().replace(/\/+$/, '');
@@ -300,6 +354,20 @@ jobs:
               if (health.status !== 200 || !health.json || health.json.ok !== true) {
                 throw new Error(
                   `GET ${healthUrl} failed (status=${health.status}, body=${health.text.slice(0, 200)})`
+                );
+              }
+              const liveCommit =
+                typeof health.json.deployedCommit === 'string'
+                  ? health.json.deployedCommit.trim()
+                  : '';
+              if (!liveCommit || liveCommit === 'unknown') {
+                throw new Error(
+                  `GET ${healthUrl} returned missing or unknown deployedCommit=${JSON.stringify(health.json.deployedCommit)}`
+                );
+              }
+              if (expectedCommit && liveCommit !== expectedCommit) {
+                throw new Error(
+                  `GET ${healthUrl} returned deployedCommit=${liveCommit}, expected ${expectedCommit}`
                 );
               }
 

@@ -18,6 +18,7 @@ from scripts.ops_issue_sync import (
     _list_open_issues,
     audit_dirty_prs,
     audit_monitored_workflows,
+    audit_worker_drift,
     build_issue_marker,
     ensure_label,
     find_open_issues_by_key,
@@ -1662,6 +1663,133 @@ on:
             self.assertIn("Daily Sync v2", joined)
             self.assertIn("Daily Sync v1", joined)
             self.assertIn("does not match any top-level `name:`", joined)
+
+    def test_audit_worker_drift_opens_dedupes_and_autocloses_issues(self):
+        issues_state: list[dict[str, Any]] = []
+        next_num = 500
+        comments: list[tuple[str, str]] = []
+
+        def fake_api(endpoint: str, *, method: str = "GET", payload: dict[str, Any] | None = None):
+            nonlocal next_num
+            if method == "POST" and endpoint.endswith("/labels"):
+                return {"name": payload["name"] if payload else ""}
+            if method == "POST" and endpoint.endswith("/issues"):
+                next_num += 1
+                created = {
+                    "number": next_num,
+                    "title": payload["title"],
+                    "body": payload["body"],
+                    "labels": [{"name": n} for n in payload["labels"]],
+                    "user": {"login": "github-actions[bot]"},
+                }
+                issues_state.append(created)
+                return created
+            if method == "POST" and "/comments" in endpoint:
+                comments.append((endpoint, str((payload or {}).get("body") or "")))
+                return {"id": len(comments)}
+            if method == "PATCH" and "/issues/" in endpoint:
+                num = int(endpoint.rsplit("/", 1)[-1])
+                if payload and payload.get("state") == "closed":
+                    issues_state[:] = [i for i in issues_state if i["number"] != num]
+                return {"number": num}
+            return None
+
+        expected_ops = "1" * 40
+        expected_push = "2" * 40
+
+        def fake_git_commit(paths):
+            joined = " ".join(paths)
+            return expected_ops if "ops-cron" in joined else expected_push
+
+        # 1. Both workers drifted -> opens two deduplicated issues with correct domain labels
+        def drifted_fetcher(url: str):
+            if "ops.playmaker.best" in url:
+                return {
+                    "ok": True,
+                    "status": 200,
+                    "json": {
+                        "ok": True,
+                        "service": "playmaker-ops-cron",
+                        "deployedCommit": "9" * 40,
+                    },
+                    "latency_ms": 10,
+                    "error": "",
+                }
+            return {
+                "ok": True,
+                "status": 200,
+                "json": {
+                    "ok": True,
+                    "service": "playmaker-push-reminders",
+                    "deployedCommit": "unknown",
+                },
+                "latency_ms": 10,
+                "error": "",
+            }
+
+        res1 = audit_worker_drift(
+            "owner/repo",
+            open_issues=issues_state,
+            api_fn=fake_api,
+            git_commit_fn=fake_git_commit,
+            health_fetcher=drifted_fetcher,
+        )
+        self.assertEqual([r["action"] for r in res1], ["created", "created"])
+        self.assertEqual(len(issues_state), 2)
+        ops_issue = next(i for i in issues_state if "worker-drift:ops-cron" in i["body"])
+        push_issue = next(i for i in issues_state if "worker-drift:push-reminders" in i["body"])
+        self.assertIn("sev:p1-degraded", [lbl["name"] for lbl in ops_issue["labels"]])
+        self.assertIn("domain:hosting-edge", [lbl["name"] for lbl in ops_issue["labels"]])
+        self.assertIn("sev:p1-degraded", [lbl["name"] for lbl in push_issue["labels"]])
+        self.assertIn("domain:push-worker", [lbl["name"] for lbl in push_issue["labels"]])
+
+        # 2. Identical rerun -> noop (no duplicate issues)
+        res2 = audit_worker_drift(
+            "owner/repo",
+            open_issues=issues_state,
+            api_fn=fake_api,
+            git_commit_fn=fake_git_commit,
+            health_fetcher=drifted_fetcher,
+        )
+        self.assertEqual([r["action"] for r in res2], ["noop", "noop"])
+        self.assertEqual(len(issues_state), 2)
+
+        # 3. Workers catch up -> auto-closes both issues with resolution comments
+        def synced_fetcher(url: str):
+            if "ops.playmaker.best" in url:
+                return {
+                    "ok": True,
+                    "status": 200,
+                    "json": {
+                        "ok": True,
+                        "service": "playmaker-ops-cron",
+                        "deployedCommit": expected_ops,
+                    },
+                    "latency_ms": 10,
+                    "error": "",
+                }
+            return {
+                "ok": True,
+                "status": 200,
+                "json": {
+                    "ok": True,
+                    "service": "playmaker-push-reminders",
+                    "deployedCommit": expected_push,
+                },
+                "latency_ms": 10,
+                "error": "",
+            }
+
+        res3 = audit_worker_drift(
+            "owner/repo",
+            open_issues=issues_state,
+            api_fn=fake_api,
+            git_commit_fn=fake_git_commit,
+            health_fetcher=synced_fetcher,
+        )
+        self.assertEqual([r["action"] for r in res3], ["closed", "closed"])
+        self.assertEqual(issues_state, [])
+        self.assertEqual(len(comments), 2)
 
 
 if __name__ == "__main__":

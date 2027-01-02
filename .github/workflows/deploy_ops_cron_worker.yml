@@ -15,6 +15,8 @@ on:
       - 'workers/ops-cron/**'
       - 'tests/test_ops_cron_worker.js'
       - '.github/workflows/deploy_ops_cron_worker.yml'
+  schedule:
+    - cron: '15 */6 * * *'
   workflow_dispatch:
     inputs:
       verify_only:
@@ -31,8 +33,37 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  check_drift:
+    name: Check Ops Cron Worker Drift
+    if: ${{ github.event_name == 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      should_deploy: ${{ steps.drift.outputs.should_deploy }}
+      target_commit: ${{ steps.drift.outputs.target_commit }}
+      live_commit: ${{ steps.drift.outputs.live_commit }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: '.python-version'
+
+      - name: Compare live deployedCommit against main
+        id: drift
+        run: |
+          set -euo pipefail
+          python3 scripts/worker_drift.py --worker ops-cron --github-output "$GITHUB_OUTPUT"
+
   validate:
     name: Validate Ops Cron Worker
+    needs: check_drift
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || (needs.check_drift.result == 'success' && needs.check_drift.outputs.should_deploy == 'true')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -62,7 +93,7 @@ jobs:
   deploy:
     name: Deploy Ops Cron Worker to Cloudflare
     needs: validate
-    if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch' }}
+    if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -70,6 +101,19 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+
+      - name: Resolve target commit for Ops Cron Worker
+        id: target_commit
+        run: |
+          set -euo pipefail
+          TARGET_COMMIT="$(git log -n 1 --format=%H -- workers/ops-cron tests/test_ops_cron_worker.js .github/workflows/deploy_ops_cron_worker.yml)"
+          if [ -z "${TARGET_COMMIT}" ]; then
+            echo "::error::Failed to resolve target commit for Ops Cron Worker watched paths."
+            exit 1
+          fi
+          echo "commit=${TARGET_COMMIT}" >> "$GITHUB_OUTPUT"
+          echo "Target Ops Cron Worker commit: ${TARGET_COMMIT}"
 
       - name: Set up Node.js and install pinned Wrangler
         uses: ./.github/actions/setup-node-cached
@@ -101,9 +145,10 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TARGET_COMMIT: ${{ steps.target_commit.outputs.commit }}
         run: |
           set -euo pipefail
-          ./node_modules/.bin/wrangler deploy
+          ./node_modules/.bin/wrangler deploy --var "DEPLOYED_COMMIT:${TARGET_COMMIT}"
 
       - name: Sync Ops Cron Worker secrets
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.verify_only) }}
@@ -130,10 +175,12 @@ jobs:
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.verify_only) }}
         env:
           GITHUB_DISPATCH_TOKEN: ${{ secrets.OPS_CRON_GITHUB_TOKEN }}
+          EXPECTED_DEPLOYED_COMMIT: ${{ steps.target_commit.outputs.commit }}
         run: |
           set -euo pipefail
           node - <<'NODE'
             const healthUrl = 'https://ops.playmaker.best/health';
+            const expectedCommit = (process.env.EXPECTED_DEPLOYED_COMMIT || '').trim();
             const expectDispatchConfigured = Boolean(
               (process.env.GITHUB_DISPATCH_TOKEN || '').trim()
             );
@@ -172,6 +219,20 @@ jobs:
               if (health.json.service !== 'playmaker-ops-cron') {
                 throw new Error(
                   `GET ${healthUrl} returned unexpected service=${JSON.stringify(health.json.service)}`
+                );
+              }
+              const liveCommit =
+                typeof health.json.deployedCommit === 'string'
+                  ? health.json.deployedCommit.trim()
+                  : '';
+              if (!liveCommit || liveCommit === 'unknown') {
+                throw new Error(
+                  `GET ${healthUrl} returned missing or unknown deployedCommit=${JSON.stringify(health.json.deployedCommit)}`
+                );
+              }
+              if (expectedCommit && liveCommit !== expectedCommit) {
+                throw new Error(
+                  `GET ${healthUrl} returned deployedCommit=${liveCommit}, expected ${expectedCommit}`
                 );
               }
               if (typeof health.json.jobsCount !== 'number' || health.json.jobsCount <= 0) {

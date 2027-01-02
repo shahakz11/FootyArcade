@@ -1087,9 +1087,11 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/health') {
+      const deployedCommit = String(env?.DEPLOYED_COMMIT || '').trim() || 'unknown';
       return jsonResponse({
         ok: true,
         service: 'playmaker-ops-cron',
+        deployedCommit,
         jobsCount: CRON_DISPATCH_JOBS.length,
         dispatchConfigured: Boolean(String(env?.GITHUB_DISPATCH_TOKEN || '').trim()),
         timestamp: new Date().toISOString(),

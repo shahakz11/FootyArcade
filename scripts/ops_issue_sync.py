@@ -12,9 +12,22 @@ import json
 import os
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from typing import Any
+
+try:
+    from scripts.worker_drift import (
+        WORKER_SPECS,
+        evaluate_worker_drift,
+        fetch_worker_health,
+    )
+except ImportError:
+    from worker_drift import (  # type: ignore[no-redef]
+        WORKER_SPECS,
+        evaluate_worker_drift,
+        fetch_worker_health,
+    )
 
 ISSUE_KEY_MARKER_PREFIX = "<!-- PLAYMAKER_ISSUE_KEY: "
 ISSUE_KEY_MARKER_SUFFIX = " -->"
@@ -878,6 +891,117 @@ def audit_dirty_prs(
     )
 
 
+def _build_worker_drift_alert_body(
+    spec: dict[str, Any],
+    drift: dict[str, Any],
+    *,
+    key: str,
+) -> str:
+    expected_sha = str(drift.get("expected_commit") or "")
+    live_sha = str(drift.get("live_commit") or "unknown")
+    reason = str(drift.get("reason") or "deployedCommit mismatch")
+    workflow_file = str(spec.get("workflow_file") or "")
+    workflow_name = str(spec.get("workflow_name") or "")
+    lines = [
+        build_issue_marker(key),
+        f"## Undeployed Worker Drift: {spec['name']}",
+        "",
+        "| Field | Value |",
+        "| --- | --- |",
+        f"| Worker | `{spec['name']}` |",
+        f"| Health URL | {drift['health_url']} |",
+        f"| Expected `main` commit | `{expected_sha}` |",
+        f"| Live `deployedCommit` | `{live_sha}` |",
+        f"| Detail | `{reason}` |",
+        "",
+        "### Remediation",
+        "",
+        f"Dispatch `{workflow_name}` (`{workflow_file}`) on `main` or wait for the next "
+        "scheduled drift reconciliation run to deploy the latest watched-path commit.",
+        "",
+        "_Managed automatically by `.github/workflows/ops_watchdog.yml`. "
+        "This issue will auto-close once the live Worker health endpoint reports the "
+        "expected `main` `deployedCommit`._",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def audit_worker_drift(
+    repo: str,
+    *,
+    worker_slugs: Sequence[str] | None = None,
+    workflow_name: str | None = None,
+    dry_run: bool = False,
+    open_issues: list[dict[str, Any]] | None = None,
+    api_fn: ApiFn = run_gh_api,
+    git_commit_fn: Callable[[Sequence[str]], str] | None = None,
+    health_fetcher: Callable[[str], dict[str, Any]] = fetch_worker_health,
+) -> list[dict[str, Any]]:
+    """Audit live Cloudflare Worker `deployedCommit` parity against `main` watched paths."""
+    if worker_slugs is not None:
+        slugs = [slug for slug in worker_slugs if slug in WORKER_SPECS]
+    elif workflow_name:
+        slugs = [
+            slug
+            for slug, spec in WORKER_SPECS.items()
+            if spec.get("workflow_name") == workflow_name
+        ]
+    else:
+        slugs = list(WORKER_SPECS)
+
+    if not slugs:
+        return []
+
+    issues = _list_open_issues(repo, api_fn=api_fn) if open_issues is None else open_issues
+    results: list[dict[str, Any]] = []
+    for slug in slugs:
+        spec = WORKER_SPECS[slug]
+        drift = evaluate_worker_drift(
+            slug,
+            git_commit_fn=git_commit_fn,
+            health_fetcher=health_fetcher,
+        )
+        key = f"worker-drift:{slug}"
+        labels = [str(spec["severity"]), str(spec["domain"])]
+        title = f"[Ops] Undeployed Worker drift: {spec['name']}"
+        if drift["drifted"]:
+            body = _build_worker_drift_alert_body(spec, drift, key=key)
+            results.append(
+                reconcile_issue(
+                    repo,
+                    key=key,
+                    title=title,
+                    body=body,
+                    labels=labels,
+                    status="alert",
+                    dry_run=dry_run,
+                    open_issues=issues,
+                    api_fn=api_fn,
+                )
+            )
+        else:
+            live_short = str(drift.get("live_commit") or "")[:12]
+            results.append(
+                reconcile_issue(
+                    repo,
+                    key=key,
+                    title=title,
+                    body="",
+                    labels=labels,
+                    status="ok",
+                    close_comment=(
+                        f"Resolved: live `{spec['name']}` now reports "
+                        f"`deployedCommit={live_short}` matching `main`."
+                    ),
+                    dry_run=dry_run,
+                    open_issues=issues,
+                    api_fn=api_fn,
+                )
+            )
+    return results
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Playmaker Ops Watchdog & GitHub Issue sync")
     parser.add_argument("--audit", action="store_true", help="Run watchdog audit and sync issues")
@@ -906,6 +1030,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=2.0,
         help="Hours before a dirty PR triggers an alert",
     )
+    parser.add_argument(
+        "--skip-worker-drift",
+        action="store_true",
+        help="Skip live Cloudflare Worker deployedCommit drift checks",
+    )
     return parser.parse_args(argv)
 
 
@@ -925,6 +1054,15 @@ def main(argv: list[str] | None = None) -> int:
         dry_run=args.dry_run,
         open_issues=open_issues,
     )
+    if not args.skip_worker_drift:
+        results.extend(
+            audit_worker_drift(
+                args.repo,
+                workflow_name=wf_filter,
+                dry_run=args.dry_run,
+                open_issues=open_issues,
+            )
+        )
     if not wf_filter:
         results.append(
             audit_dirty_prs(
