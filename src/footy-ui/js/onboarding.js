@@ -262,7 +262,7 @@ export const ONBOARDING_REGISTRY = {};
     'chain',
     {
       h: 'CHRONOLOGICAL FLIGHT MAP|MAPA CRONOLÓGICO DE VUELOS|MAPA CRONOLÓGICO DE VOOS',
-      n: [['Leg 1 ✈️', 'h'], ['Leg 2 ?', 'a'], ['???']],
+      n: [['Leg 1 ✈️|Tramo 1 ✈️|Trecho 1 ✈️', 'h'], ['Leg 2 ?|Tramo 2 ?|Trecho 2 ?', 'a'], ['???']],
       ar: '→',
     },
     [

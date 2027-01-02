@@ -1863,6 +1863,11 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
                 "GAME OVER",
                 "Seasons Shown",
                 "Fees Shown",
+                "legs",
+                "Chronological Flight Log",
+                "GIVE UP",
+                "Leg 1",
+                "Leg 2",
             ),
             (
                 "es",
@@ -1871,6 +1876,11 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
                 "FIN DE LA PARTIDA",
                 "Temporadas Visibles",
                 "Costes Visibles",
+                "tramos",
+                "Registro Cronológico de Vuelos",
+                "RENDIRSE",
+                "Tramo 1",
+                "Tramo 2",
             ),
             (
                 "pt",
@@ -1879,6 +1889,11 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
                 "FIM DE JOGO",
                 "Temporadas Visíveis",
                 "Valores Visíveis",
+                "trechos",
+                "Diário Cronológico de Voos",
+                "DESISTIR",
+                "Trecho 1",
+                "Trecho 2",
             ),
         )
 
@@ -1889,8 +1904,14 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
             expected_loss_title,
             expected_season_active,
             expected_fee_active,
+            expected_legs_unit,
+            forbidden_heading,
+            expected_give_up_ok,
+            expected_htp_leg1,
+            expected_htp_leg2,
         ) in locale_cases:
-            # 1. Progressive leg reveal, inline SVG route update, hint toggles, and win persistence
+            # 1. Progressive leg reveal, inline SVG route update, hint toggles, HTP localization,
+            #    win persistence, archive pills (<= 7), route summary, and reopen modal flow
             with self.subTest(locale=locale, path="mechanics_and_win"):
                 context, page, guard = create_isolated_page(
                     self.browser,
@@ -1898,9 +1919,16 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
                     reduced_motion="reduce",
                 )
                 try:
+                    prev_pnum = max(1, puzzle_num - 1)
+                    prev_date = (date.fromisoformat(puzzle_date) - timedelta(days=1)).isoformat()
                     context.add_init_script(
                         COOKIE_CONSENT_INIT_SCRIPT
                         + "localStorage.setItem('footy_v2_career_flight_htp_seen', '1');"
+                        + "if (!localStorage.getItem('footy_v2_career_flight')) {"
+                        + "localStorage.setItem('footy_v2_career_flight', JSON.stringify({"
+                        + f"played: 1, won: 1, streak: 1, bestStreak: 1, lastPlayedDate: '{prev_date}', lastPuzzleNum: {prev_pnum},"
+                        + f"history: {{ '{prev_pnum}': {{ won: true, outcome: 'win', score: 4, maxScore: 5, date: '{prev_date}' }} }}"
+                        + "})); }"
                     )
                     page.clock.install(time=f"{puzzle_date}T12:00:00Z")
                     page.goto(self.url_for(route), wait_until="domcontentloaded")
@@ -1911,6 +1939,31 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
                     self.assertEqual(
                         page.locator("#flight-legs-container [data-leg-index]").count(), 1
                     )
+
+                    # Verify localized How-To-Play chain nodes (no English leaks in ES/PT)
+                    page.locator("#how-to-play-btn").click()
+                    expect(page.locator("#how-to-play-modal")).to_be_visible(timeout=5000)
+                    htp_text = page.locator("#how-to-play-modal").inner_text()
+                    self.assertIn(expected_htp_leg1, htp_text)
+                    self.assertIn(expected_htp_leg2, htp_text)
+                    if locale != "en":
+                        self.assertNotIn("Leg 1", htp_text)
+                        self.assertNotIn("Leg 2", htp_text)
+                    page.locator("#close-how-to-play-btn2").click()
+                    expect(page.locator("#how-to-play-modal")).to_be_hidden(timeout=5000)
+
+                    # Verify Give Up rescue dialog: localized confirm CTA, streak warning, hint CTA, switch CTA
+                    page.locator("#give-up-btn").click()
+                    confirm_card = page.locator(".fa-confirm-card")
+                    expect(confirm_card).to_be_visible(timeout=5000)
+                    expect(page.locator("#fa-confirm-ok")).to_have_text(
+                        expected_give_up_ok, timeout=5000
+                    )
+                    expect(page.locator("#fa-confirm-streak-note")).to_be_visible(timeout=5000)
+                    expect(page.locator("#fa-confirm-rescue")).to_be_visible(timeout=5000)
+                    expect(page.locator("#fa-confirm-switch")).to_be_visible(timeout=5000)
+                    page.locator("#fa-confirm-cancel").click()
+                    expect(confirm_card).to_be_hidden(timeout=5000)
 
                     solution = _extract_live_puzzle_solution(page, "career_flight")
                     target_name = str(solution["player_name"])
@@ -1961,6 +2014,34 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
                     )
                     expect(page.locator("#mystery-player-display")).to_contain_text(
                         target_name, timeout=5000
+                    )
+
+                    # Verify clean localized #modal-route-summary and <= 7 archive links with played status
+                    route_summary_txt = page.locator("#modal-route-summary").inner_text()
+                    self.assertIn(expected_legs_unit, route_summary_txt)
+                    self.assertNotIn(forbidden_heading, route_summary_txt)
+                    bit_links = page.locator("#back-in-time-container a")
+                    self.assertLessEqual(
+                        bit_links.count(),
+                        7,
+                        f"[{locale}] Expected <= 7 archive links, got {bit_links.count()}",
+                    )
+                    if bit_links.count() > 0:
+                        first_bit_classes = bit_links.first.get_attribute("class") or ""
+                        self.assertIn(
+                            "fa-bit-link--won",
+                            first_bit_classes,
+                            f"[{locale}] Expected yesterday archive pill to have class fa-bit-link--won, got {first_bit_classes!r}",
+                        )
+
+                    # Close result modal and verify #reopen-modal-btn reopens it reliably
+                    page.locator("#modal-close-btn").click()
+                    expect(page.locator("#result-modal")).to_be_hidden(timeout=5000)
+                    expect(page.locator("#reopen-modal-btn")).to_be_visible(timeout=5000)
+                    page.locator("#reopen-modal-btn").click()
+                    expect(page.locator("#result-modal")).to_be_visible(timeout=5000)
+                    expect(page.locator("#modal-title")).to_have_text(
+                        expected_win_title, timeout=5000
                     )
 
                     storage_snap = _read_mode_storage_snapshot(page, "footy_v2_career_flight")
@@ -2031,6 +2112,28 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
                     storage_snap = _read_mode_storage_snapshot(page, "footy_v2_career_flight")
                     self.assertFalse(_storage_has_won_true(storage_snap))
                     guard.assert_no_errors(context=f"career_flight out-of-lives loss [{locale}]")
+                finally:
+                    context.close()
+
+        # 3. Lobby NEW badge verification for Career Flight within its 30-day launch window
+        for lobby_route, expected_new_label in (
+            ("index.html", "New"),
+            ("es/index.html", "Nuevo"),
+        ):
+            with self.subTest(lobby_route=lobby_route, path="lobby_new_badge"):
+                context, page, guard = create_isolated_page(
+                    self.browser,
+                    viewport={"width": 1280, "height": 800},
+                    reduced_motion="reduce",
+                )
+                try:
+                    context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
+                    page.clock.install(time=f"{puzzle_date}T12:00:00Z")
+                    page.goto(self.url_for(lobby_route), wait_until="domcontentloaded")
+                    cf_card = page.locator("[data-game-id='career_flight']").first
+                    expect(cf_card).to_be_visible(timeout=10000)
+                    expect(cf_card).to_contain_text(expected_new_label, timeout=5000)
+                    guard.assert_no_errors(context=f"career_flight lobby NEW badge [{lobby_route}]")
                 finally:
                     context.close()
 

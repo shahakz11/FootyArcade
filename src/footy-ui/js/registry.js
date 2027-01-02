@@ -170,7 +170,7 @@ export const GAMES_REGISTRY = [
     color: '#0284c7',
     defaultName: 'Career Flight',
     defaultTagline: 'Deduce a mystery star from their chronological flight map',
-    launchDate: '2026-07-27',
+    launchDate: '2026-12-23',
     cycleDays: 360,
     mechanic: 'player_search',
     friction: 'standard',

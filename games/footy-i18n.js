@@ -142,7 +142,6 @@
       cc_wrong_club_msg: "Not {club}. Here's another player hint.",
       cc_wrong_club_title: 'WRONG CLUB!',
       cf_already_guessed: 'You already guessed {name}!',
-      cf_flight_log_heading: 'Chronological Flight Log',
       cf_free_transfer: 'Free Transfer',
       cf_hint_fee_active: 'Fees Shown',
       cf_hint_fee_btn: 'Fee Hint',
@@ -153,6 +152,7 @@
       cf_map_aria:
         'Interactive chronological career flight map showing {revealed} of {total} transfer legs',
       cf_odometer_unit: 'km',
+      cf_route_legs_unit: 'legs',
       cf_select_player_error: 'Please select a footballer from the autocomplete dropdown.',
       cf_travel_drive: 'Domestic Drive',
       cf_travel_flight: 'Flight',
@@ -1368,7 +1368,6 @@
       cc_wrong_club_msg: 'No es el {club}. Aquí tienes otra pista.',
       cc_wrong_club_title: '¡CLUB INCORRECTO!',
       cf_already_guessed: '¡Ya probaste con {name}!',
-      cf_flight_log_heading: 'Registro Cronológico de Vuelos',
       cf_free_transfer: 'Agente Libre',
       cf_hint_fee_active: 'Costes Visibles',
       cf_hint_fee_btn: 'Pista Coste',
@@ -1379,6 +1378,7 @@
       cf_map_aria:
         'Mapa cronológico interactivo de vuelos mostrando {revealed} de {total} tramos de traspaso',
       cf_odometer_unit: 'km',
+      cf_route_legs_unit: 'tramos',
       cf_select_player_error: 'Por favor, selecciona un futbolista de la lista desplegable.',
       cf_travel_drive: 'Viaje Nacional',
       cf_travel_flight: 'Vuelo',
@@ -2608,7 +2608,6 @@
       cc_wrong_club_msg: 'Não é {club}. Aqui está mais um jogador de dica.',
       cc_wrong_club_title: 'CLUBE ERRADO!',
       cf_already_guessed: 'Você já chutou {name}!',
-      cf_flight_log_heading: 'Diário Cronológico de Voos',
       cf_free_transfer: 'Sem Custos',
       cf_hint_fee_active: 'Valores Visíveis',
       cf_hint_fee_btn: 'Dica Valor',
@@ -2619,6 +2618,7 @@
       cf_map_aria:
         'Mapa cronológico interativo de voos mostrando {revealed} de {total} trechos de transferência',
       cf_odometer_unit: 'km',
+      cf_route_legs_unit: 'trechos',
       cf_select_player_error: 'Por favor, selecione um jogador da lista suspensa.',
       cf_travel_drive: 'Viagem Nacional',
       cf_travel_flight: 'Voo',

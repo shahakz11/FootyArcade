@@ -2806,7 +2806,7 @@
     "accentHex": "#0284c7",
     "initialLives": 5,
     "maxBackDays": 7,
-    "launchDate": "2026-07-27",
+    "launchDate": "2026-12-23",
     "cycleDays": 360,
     "templateFile": "career_flight_template.html",
     "dataVariable": "DAILY_CAREER_FLIGHT_GAME",
