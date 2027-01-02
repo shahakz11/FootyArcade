@@ -3,6 +3,7 @@ import { getLocale, getLocalePrefix, getDisplayMode } from './core.js';
 import { FootyAnnouncer } from './accessibility.js';
 import { trackEvent } from './analytics.js';
 import { FootyDailyProgress } from './daily-progress.js';
+import { getActiveDailyGameCount } from './registry.js';
 import { runtimeState } from './state.js';
 
 export const REMINDER_PREFS_STORAGE_KEY = 'footy_v2_reminder_prefs';
@@ -214,13 +215,20 @@ function _resolveReminderCopy(opts = {}, defaultUtmContent = '') {
       'Playmaker Quiz Diário de Futebol'
     );
   const resetInfo = formatLocalUtcResetTime({ lang, timeZone: opts.timeZone, now: opts.now });
+  const activeModeCount =
+    typeof getActiveDailyGameCount === 'function'
+      ? getActiveDailyGameCount()
+      : typeof window !== 'undefined' &&
+          typeof window.FootyUI?.getActiveDailyGameCount === 'function'
+        ? window.FootyUI.getActiveDailyGameCount()
+        : 14;
   const description =
     opts.description ||
     `${_pickRem(
       lang,
-      "Play today's 12 daily games before",
-      'Juega los 12 retos diarios antes de',
-      'Jogue os 12 desafios diários antes de'
+      `Play today's ${activeModeCount} daily games before`,
+      `Juega los ${activeModeCount} retos diarios antes de`,
+      `Jogue os ${activeModeCount} desafios diários antes de`
     )} ${resetInfo.label}: ${url}`;
   return {
     lang,

@@ -1,5 +1,6 @@
-// Shared 12-game Daily Scorecard text + lazy PNG sharing module
+// Shared Daily Scorecard text + lazy PNG sharing module
 import { runtimeState } from './state.js';
+import { getActiveDailyGameCount } from './registry.js';
 import {
   todayStr,
   remapEmojiGrid,
@@ -39,7 +40,7 @@ function _resolveScorecardContext(cfg) {
   const snapshot = cfg.snapshot ||
     dp?.getSnapshot?.({ context: cfg.context || 'hub', lang }) || {
       completed: 0,
-      total: 12,
+      total: getActiveDailyGameCount(),
       games: [],
     };
   const arcadeStreak =

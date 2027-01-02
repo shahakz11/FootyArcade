@@ -779,7 +779,12 @@ function isCleanSheetWin(opts, isWin) {
 import { runtimeState } from './state.js';
 import { FootyAnnouncer } from './accessibility.js';
 import { FootyDialog, setFieldInvalid } from './dialog.js';
-import { GAMES_REGISTRY, getGamePuzzleNum, getMinArchivePuzzleNum } from './registry.js';
+import {
+  GAMES_REGISTRY,
+  getActiveDailyGameCount,
+  getGamePuzzleNum,
+  getMinArchivePuzzleNum,
+} from './registry.js';
 import { FootyStorage } from './storage.js';
 import {
   STREAK_MILESTONES,
@@ -4535,7 +4540,7 @@ export function FootyModal(cfg, facade) {
                 : '';
 
             if (isDailySweep) {
-              const segCount = Math.max(1, snapshot.total || 12);
+              const segCount = Math.max(1, snapshot.total || getActiveDailyGameCount());
               const sweepSegmentsHtml = Array.from(
                 { length: segCount },
                 () => '<span class="fa-modal-sweep-seg" aria-hidden="true"></span>'
@@ -4547,7 +4552,7 @@ export function FootyModal(cfg, facade) {
                 `<span class="fa-modal-daily-progress-count fa-modal-sweep-title">${faIconSvg(ICON_EMOJI_EVENTS, 16, 'fa-daily-sweep-icon shrink-0')}<span>${escapeStatsHtml(playedLabel)}</span></span>` +
                 `${resetTimerHtml}</div>` +
                 `<span class="fa-modal-reset-group">${reminderBtnHtml}</span></div>` +
-                `<div class="fa-modal-sweep-segments" role="progressbar" aria-label="${escapeStatsHtml(playedLabel)}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}">${sweepSegmentsHtml}</div>`;
+                `<div class="fa-modal-sweep-segments" style="--fa-sweep-count: ${segCount};" role="progressbar" aria-label="${escapeStatsHtml(playedLabel)}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}">${sweepSegmentsHtml}</div>`;
             } else {
               progressEl.innerHTML =
                 rolloverRefreshHtml +

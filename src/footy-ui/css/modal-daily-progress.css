@@ -453,7 +453,7 @@
   transition: width 0.3s ease;
 }
 
-/* ── 12/12 Daily Sweep Celebration Banner (End-Game Modal) ── */
+/* ── Daily Sweep Celebration Banner (End-Game Modal) ── */
 .fa-modal-daily-progress.is-daily-sweep {
   border-color: #d97706;
   background: linear-gradient(90deg, rgba(159, 244, 204, 0.32) 0%, rgba(255, 222, 164, 0.55) 100%);
@@ -474,7 +474,7 @@
 }
 .fa-modal-sweep-segments {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--fa-sweep-count, 14), minmax(0, 1fr));
   gap: 4px;
   width: 100%;
 }

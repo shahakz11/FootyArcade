@@ -28,7 +28,12 @@ const _UTC_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const _LOBBY_VIEWS = ['overview', 'calendar', 'trophies'];
 import { runtimeState } from './state.js';
 import { utcDayDiff } from './date-utils.js';
-import { GAMES_REGISTRY, PUZZLE_ARCHIVE_RETENTION_DAYS, getGamePuzzleNum } from './registry.js';
+import {
+  GAMES_REGISTRY,
+  PUZZLE_ARCHIVE_RETENTION_DAYS,
+  getActiveDailyGameCount,
+  getGamePuzzleNum,
+} from './registry.js';
 import { FootyAnnouncer } from './accessibility.js';
 import { FootyDialog } from './dialog.js';
 import { FootyStorage } from './storage.js';
@@ -1096,11 +1101,12 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
   };
 
   const title = _stPick(lang, 'Arcade Statistics', 'Estadísticas Arcade', 'Estatísticas Arcade');
+  const activeModeCount = getActiveDailyGameCount();
   const subtitle = _stPick(
     lang,
-    'All 12 Daily Modes',
-    'Los 12 Modos Diarios',
-    'Todos os 12 Modos Diários'
+    `All ${activeModeCount} Daily Modes`,
+    `Los ${activeModeCount} Modos Diarios`,
+    `Todos os ${activeModeCount} Modos Diários`
   );
   const closeAria = statsT('stats_close_aria', 'Close statistics');
   const closeText = statsT('pwa_close_label', 'Close');

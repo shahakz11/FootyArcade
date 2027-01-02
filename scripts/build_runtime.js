@@ -1148,6 +1148,7 @@ function compactRegistrySource(rawSource) {
     'cycleDays',
     'mechanic',
     'friction',
+    'maxScore',
     'supportsVar',
     'initialLives',
     'lowerIsBetter',
@@ -1160,6 +1161,7 @@ function compactRegistrySource(rawSource) {
       Number.isInteger(g.initialLives) &&
       g.initialLives >= 0 &&
       typeof g.lowerIsBetter === 'boolean' &&
+      (g.maxScore === undefined || (Number.isInteger(g.maxScore) && g.maxScore > 0)) &&
       fields.every((k) => !/[\t\n]/.test(String(g[k] ?? '')))
     );
   });
@@ -1179,6 +1181,7 @@ function compactRegistrySource(rawSource) {
         g.lowerIsBetter ? '1' : '',
         !g.mechanic || g.mechanic === 'player_search' ? '' : g.mechanic[0],
         g.friction === 'low' ? '1' : '',
+        g.maxScore === undefined || g.maxScore === 10 ? '' : g.maxScore,
       ].join('\t')
     )
     .join('\n');
@@ -1191,8 +1194,8 @@ function compactRegistrySource(rawSource) {
     : '';
   const replacement = [
     `export const GAMES_REGISTRY = ${JSON.stringify(packed)}.split('\\n').map((_r) => {`,
-    "  const [id, icon, color, defaultName, defaultTagline, launchDate, _c, _v, _l, _lb, _m, _f] = _r.split('\\t');",
-    `  return { id, icon, color, defaultName, defaultTagline, launchDate, cycleDays: _c ? +_c : 360, supportsVar: _v !== '0', initialLives: _l === '' ? 5 : +_l, lowerIsBetter: _lb === '1', mechanic: { c: 'club_search', g: 'grid_lineup', q: 'quick_tap' }[_m] || 'player_search', friction: _f ? 'low' : 'standard'${derivedProps} };`,
+    "  const [id, icon, color, defaultName, defaultTagline, launchDate, _c, _v, _l, _lb, _m, _f, _ms] = _r.split('\\t');",
+    `  return { id, icon, color, defaultName, defaultTagline, launchDate, cycleDays: _c ? +_c : 360, supportsVar: _v !== '0', initialLives: _l === '' ? 5 : +_l, lowerIsBetter: _lb === '1', mechanic: { c: 'club_search', g: 'grid_lineup', q: 'quick_tap' }[_m] || 'player_search', friction: _f ? 'low' : 'standard', maxScore: _ms === '' ? 10 : +_ms${derivedProps} };`,
     '});',
   ].join('\n');
   let out = rawSource.replace(match[0], replacement);
@@ -3140,7 +3143,62 @@ function syncModulePreloadsInHtml(rawHtml, staticChunks) {
   });
 }
 
-async function syncStaticChunksInSwSource(rawSwSource, staticChunks) {
+function readActiveDailyGameCountFromRegistry(rootDir = ROOT) {
+  const registryPath = path.join(rootDir, 'src', 'footy-ui', 'js', 'registry.js');
+  const rawSource = fs.readFileSync(registryPath, 'utf8');
+  const match = rawSource.match(/export const GAMES_REGISTRY = \[[\s\S]*?\n\];/);
+  if (!match) {
+    throw new Error('Could not locate GAMES_REGISTRY array in src/footy-ui/js/registry.js');
+  }
+  const vm = require('vm');
+  const arrExpr = match[0].replace(/^export const GAMES_REGISTRY = /, '').replace(/;$/, '');
+  const list = vm.runInNewContext(`(${arrExpr})`);
+  if (!Array.isArray(list) || !list.length) {
+    throw new Error('GAMES_REGISTRY must be a non-empty array');
+  }
+  return list.filter((g) => g && g.id && g.status !== 'coming_soon').length;
+}
+
+function syncPushDefaultCopyModeCountInSwSource(rawSwSource, activeModeCount) {
+  if (!Number.isInteger(activeModeCount) || activeModeCount < 1) {
+    throw new Error(`Invalid activeModeCount for sw.js PUSH_DEFAULT_COPY: ${activeModeCount}`);
+  }
+  const pushCopyRe = /(const\s+PUSH_DEFAULT_COPY\s*=\s*\{)([\s\S]*?)(\n\};)/;
+  const match = rawSwSource.match(pushCopyRe);
+  if (!match) {
+    throw new Error('Could not locate PUSH_DEFAULT_COPY object in sw.js');
+  }
+  let block = match[2];
+  const patterns = [
+    {
+      locale: 'en',
+      re: /(Today's\s+)\d+(\s+daily football puzzles)/g,
+      replacement: `$1${activeModeCount}$2`,
+    },
+    {
+      locale: 'es',
+      re: /(Los\s+)\d+(\s+juegos diarios de fútbol)/g,
+      replacement: `$1${activeModeCount}$2`,
+    },
+    {
+      locale: 'pt',
+      re: /(Os\s+)\d+(\s+jogos diários de futebol)/g,
+      replacement: `$1${activeModeCount}$2`,
+    },
+  ];
+  for (const { locale, re, replacement } of patterns) {
+    if (!re.test(block)) {
+      throw new Error(
+        `Could not locate ${locale} daily mode count copy inside PUSH_DEFAULT_COPY in sw.js`
+      );
+    }
+    re.lastIndex = 0;
+    block = block.replace(re, replacement);
+  }
+  return rawSwSource.replace(pushCopyRe, `$1${block}$3`);
+}
+
+async function syncStaticChunksInSwSource(rawSwSource, staticChunks, activeModeCount = null) {
   const chunks = Array.from(new Set(staticChunks || [])).sort();
   const precacheRe = /(const\s+PRECACHE_ASSETS\s*=\s*\[)([\s\S]*?)(\];)/;
   const match = rawSwSource.match(precacheRe);
@@ -3160,7 +3218,10 @@ async function syncStaticChunksInSwSource(rawSwSource, staticChunks) {
     existingEntries.push(...chunkEntries);
   }
   const formattedList = existingEntries.map((entry) => `  '${entry}',`).join('\n');
-  const updated = rawSwSource.replace(precacheRe, `$1\n${formattedList}\n$3`);
+  let updated = rawSwSource.replace(precacheRe, `$1\n${formattedList}\n$3`);
+  if (Number.isInteger(activeModeCount) && activeModeCount > 0) {
+    updated = syncPushDefaultCopyModeCountInSwSource(updated, activeModeCount);
+  }
   return prettier.format(updated, {
     ...PRETTIER_CONFIG,
     parser: 'babel',
@@ -3479,10 +3540,11 @@ async function main() {
   const staticUiChunks = extractStaticFootyUiChunks(outputs);
   const staticShellChunks = extractStaticFootyShellChunks(outputs);
   const precacheChunks = extractPrecacheFootyUiChunks(outputs);
+  const activeModeCount = readActiveDailyGameCountFromRegistry(ROOT);
   const swPath = path.join(ROOT, 'sw.js');
   if (fs.existsSync(swPath)) {
     const swExisting = fs.readFileSync(swPath, 'utf8');
-    const swSynced = await syncStaticChunksInSwSource(swExisting, precacheChunks);
+    const swSynced = await syncStaticChunksInSwSource(swExisting, precacheChunks, activeModeCount);
     const kb = (Buffer.byteLength(swSynced, 'utf8') / 1024).toFixed(1);
     if (checkOnly) {
       if (swExisting !== swSynced) {
@@ -3621,6 +3683,8 @@ module.exports = {
   extractDailyPackLazyChunks,
   syncDailyPackLazyChunksInLobbySource,
   syncModulePreloadsInHtml,
+  readActiveDailyGameCountFromRegistry,
+  syncPushDefaultCopyModeCountInSwSource,
   syncStaticChunksInSwSource,
   collectGameHtmlFiles,
   collectRuntimeHtmlFiles,
