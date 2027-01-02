@@ -676,6 +676,7 @@ export async function shareMilestoneCard(badgeOrId, opts = {}) {
     unlockedCount: shelf.unlockedCount,
     totalCount: shelf.totalCount,
     cleanSweepCount: shelf.cleanSweepCount,
+    totalDailyModes: getActiveDailyGameCount(),
     lang,
     displayPrefs: opts.displayPrefs || getDisplayPrefs(),
   };
