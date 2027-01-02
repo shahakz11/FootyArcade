@@ -326,7 +326,7 @@
   border-color: var(--fa-text-secondary);
 }
 .fa-var-report-link:focus-visible {
-  outline: 2px solid var(--fa-accent);
+  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
   outline-offset: 2px;
   box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
 }

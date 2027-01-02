@@ -1,4 +1,4 @@
-/* global window, document, location, navigator, URLSearchParams, setTimeout, clearTimeout */
+/* global window, document, location, navigator, URLSearchParams, setTimeout */
 /* Custom Puzzle Studio — Stateless URL-Encoded Puzzle Builder
  * Supports: club_connect, played_with, transfer_destination
  * Bound to FootyCatalog & FootyDropdown for verified players and clubs.
@@ -597,12 +597,14 @@ import {
         if (!picked) return;
         input.value = picked;
         onVerifiedSelect(picked);
+        supersedeUndoSnapshot();
         refreshPreviewAndValidation();
       },
     });
 
     input.addEventListener('input', () => {
       onRawInput(input.value);
+      supersedeUndoSnapshot();
       refreshPreviewAndValidation();
     });
   }
@@ -1187,6 +1189,7 @@ import {
         addClubBtn.addEventListener('click', () => {
           if (b.clubs.length < 7) {
             b.clubs.push({ name: '', verified: false, year: '' });
+            supersedeUndoSnapshot();
             renderStudio(`#cps-td-c-${b.clubs.length - 1}`);
           }
         });
@@ -1196,6 +1199,7 @@ import {
           const idx = Number(btn.getAttribute('data-remove-club'));
           if (b.clubs.length > 4 && Number.isInteger(idx) && idx >= 0 && idx < b.clubs.length) {
             b.clubs.splice(idx, 1);
+            supersedeUndoSnapshot();
             renderStudio(`#cps-td-c-${Math.min(idx, b.clubs.length - 1)}`);
           }
         });
@@ -1216,6 +1220,7 @@ import {
         } else if (kind === 'td-year' && state.boards.transfer_destination.clubs[idx]) {
           state.boards.transfer_destination.clubs[idx].year = input.value;
         }
+        supersedeUndoSnapshot();
         refreshPreviewAndValidation();
       });
     });
@@ -1233,14 +1238,19 @@ import {
     if (noteInput) {
       noteInput.addEventListener('input', () => {
         state.note = noteInput.value;
+        supersedeUndoSnapshot();
         refreshPreviewAndValidation();
       });
     }
   }
 
-  const UNDO_TOAST_TIMEOUT_MS = 8000;
   let pendingUndoSnapshot = null;
-  let pendingUndoTimer = null;
+
+  function supersedeUndoSnapshot() {
+    if (pendingUndoSnapshot) {
+      dismissUndoToast();
+    }
+  }
 
   function cloneBoardState(board) {
     return JSON.parse(JSON.stringify(board));
@@ -1271,20 +1281,35 @@ import {
   }
 
   function dismissUndoToast(opts) {
-    if (pendingUndoTimer !== null) {
-      clearTimeout(pendingUndoTimer);
-      pendingUndoTimer = null;
-    }
     const prevSnapshot = pendingUndoSnapshot;
     pendingUndoSnapshot = null;
     const toast = document.getElementById('cps-undo-toast');
-    const focusWasInside =
-      toast && document.activeElement && toast.contains(document.activeElement);
+    const focusWasInside = Boolean(
+      toast && document.activeElement && toast.contains(document.activeElement)
+    );
     if (toast) toast.remove();
-    if (opts?.restoreFocus && focusWasInside && prevSnapshot?.sourceFocusTarget) {
-      const nextFocusEl = root.querySelector(prevSnapshot.sourceFocusTarget);
-      if (nextFocusEl && typeof nextFocusEl.focus === 'function') {
-        nextFocusEl.focus();
+    if (focusWasInside && opts?.restoreFocus !== false) {
+      const primaryTarget = prevSnapshot?.sourceFocusTarget || null;
+      const fallbackSelectors = ['#cps-reset-btn', '#cps-example-btn', '#cps-studio-tabpanel'];
+      const ui = getUI();
+      const moved =
+        typeof ui?.moveFocusSafely === 'function'
+          ? ui.moveFocusSafely(primaryTarget, fallbackSelectors)
+          : null;
+      if (!moved) {
+        const candidates = primaryTarget
+          ? [primaryTarget, ...fallbackSelectors]
+          : fallbackSelectors;
+        for (const sel of candidates) {
+          const nextFocusEl = root.querySelector(sel);
+          if (nextFocusEl && typeof nextFocusEl.focus === 'function') {
+            if (sel === '#cps-studio-tabpanel' && !nextFocusEl.hasAttribute('tabindex')) {
+              nextFocusEl.setAttribute('tabindex', '-1');
+            }
+            nextFocusEl.focus();
+            break;
+          }
+        }
       }
     }
   }
@@ -1301,16 +1326,17 @@ import {
   }
 
   function showUndoToast(message, snapshot) {
-    dismissUndoToast();
+    dismissUndoToast({ restoreFocus: false });
     pendingUndoSnapshot = snapshot;
+    const ui = getUI();
+    const hasAnnouncer = typeof ui?.FootyAnnouncer?.announce === 'function';
     const host = getOrCreateUndoToastHost();
     const toast = document.createElement('div');
     toast.id = 'cps-undo-toast';
     toast.className = 'cps-undo-toast';
-    toast.setAttribute('role', 'status');
-    toast.setAttribute('aria-live', 'polite');
+    const msgLiveAttrs = hasAnnouncer ? '' : ' role="status" aria-live="polite"';
     toast.innerHTML = `
-      <span class="cps-undo-toast-msg">${esc(message)}</span>
+      <span class="cps-undo-toast-msg"${msgLiveAttrs}>${esc(message)}</span>
       <div class="cps-undo-toast-actions">
         <button type="button" id="cps-undo-btn" class="cps-undo-btn">${esc(T.undo)}</button>
         <button type="button" id="cps-undo-dismiss-btn" class="cps-undo-dismiss-btn" aria-label="${esc(T.dismiss)}">
@@ -1320,9 +1346,20 @@ import {
     `;
     host.appendChild(toast);
 
+    if (hasAnnouncer) {
+      ui.FootyAnnouncer.announce(message, 'polite');
+    }
+
+    toast.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        dismissUndoToast({ restoreFocus: true });
+      }
+    });
+
     toast.querySelector('#cps-undo-btn')?.addEventListener('click', () => {
       const snap = pendingUndoSnapshot;
-      dismissUndoToast();
+      dismissUndoToast({ restoreFocus: false });
       if (!snap) return;
       state.mode = snap.mode;
       state.boards[snap.mode] = cloneBoardState(snap.board);
@@ -1333,10 +1370,6 @@ import {
     toast.querySelector('#cps-undo-dismiss-btn')?.addEventListener('click', () => {
       dismissUndoToast({ restoreFocus: true });
     });
-
-    pendingUndoTimer = setTimeout(() => {
-      dismissUndoToast();
-    }, UNDO_TOAST_TIMEOUT_MS);
   }
 
   function loadExampleForCurrentMode(focusTarget) {

@@ -1601,6 +1601,7 @@
       randomAria: 'Play a random unplayed archive puzzle',
       today: 'Today',
       empty: 'No puzzles match this filter.',
+      showAll: 'Show all',
       weekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
       months: [
         'January',
@@ -1655,6 +1656,7 @@
       randomAria: 'Jugar un puzzle del archivo sin jugar al azar',
       today: 'Hoy',
       empty: 'No hay puzzles para este filtro.',
+      showAll: 'Mostrar todos',
       weekdays: ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'],
       months: [
         'Enero',
@@ -1709,6 +1711,7 @@
       randomAria: 'Jogar um desafio do arquivo ainda não jogado',
       today: 'Hoje',
       empty: 'Nenhum desafio corresponde a este filtro.',
+      showAll: 'Mostrar todos',
       weekdays: ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'],
       months: [
         'Janeiro',
@@ -1774,7 +1777,7 @@ html[data-theme="dark"] .fa-ab-hdr{background:#111827;border-color:rgba(255,255,
 .fa-ab-sub{display:flex;align-items:center;gap:8px;margin-top:3px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--fa-positive-text,#065f46);letter-spacing:.04em}
 .fa-ab-close{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;width:44px;height:44px;border-radius:12px;border:1.5px solid rgb(var(--fa-accent-rgb,4,120,87));background:#FFFFFF;color:#0F172A;cursor:pointer;flex-shrink:0;padding:0;box-sizing:border-box}
 .fa-ab-close:hover{background:#F1F5F9}
-.fa-ab-close:focus-visible,.fa-ab-select:focus-visible,.fa-ab-pill:focus-visible,.fa-ab-mbtn:focus-visible,.fa-ab-cell:focus-visible,.fa-ab-row:focus-visible,.fa-ab-jinput:focus-visible,.fa-ab-jbtn:focus-visible,.fa-ab-rbtn:focus-visible{outline:2px solid rgb(var(--fa-accent-rgb,4,120,87));outline-offset:2px;box-shadow:0 0 0 2px var(--fa-focus-ring-inner,#ffffff)}
+.fa-ab-close:focus-visible,.fa-ab-select:focus-visible,.fa-ab-pill:focus-visible,.fa-ab-mbtn:focus-visible,.fa-ab-cell:focus-visible,.fa-ab-row:focus-visible,.fa-ab-jinput:focus-visible,.fa-ab-jbtn:focus-visible,.fa-ab-rbtn:focus-visible,.fa-ab-reset-btn:focus-visible{outline:2px solid rgb(var(--fa-accent-rgb,4,120,87));outline-offset:2px;box-shadow:0 0 0 2px var(--fa-focus-ring-inner,#ffffff)}
 html[data-theme="dark"] .fa-ab-close{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.18);color:#F8FAFC}
 html[data-theme="dark"] .fa-ab-close:hover{background:rgba(255,255,255,.12)}
 .fa-ab-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column}
@@ -1860,6 +1863,12 @@ html[data-contrast="high"] .fa-ab-badge--unplayed{background:var(--fa-surface-su
 .fa-ab-note{margin:10px 0 0;font-size:11.5px;line-height:1.35;color:#475569;text-align:center}
 html[data-theme="dark"] .fa-ab-note{color:#94A3B8}
 .fa-ab-empty{padding:28px 12px;text-align:center;font-size:13px;color:var(--fa-text-muted,#475569)}
+.fa-ab-empty--cal{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin-bottom:10px;border-radius:12px;border:1px solid #E2E8F0;background:#F8FAFC;text-align:left}
+html[data-theme="dark"] .fa-ab-empty--cal{background:#1E293B;border-color:rgba(255,255,255,.14)}
+.fa-ab-empty-msg{margin:0;font-size:13px;font-weight:600;color:var(--fa-text-muted,#475569)}
+html[data-theme="dark"] .fa-ab-empty-msg{color:#CBD5E1}
+.fa-ab-reset-btn{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0 14px;border:0;border-radius:10px;background:var(--fa-cta-start,#047857);color:var(--fa-cta-text,#ffffff);font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0;box-sizing:border-box}
+.fa-ab-reset-btn:hover{background:var(--fa-cta-end,#065f46)}
 .fa-ab-ftr{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 18px;background:#F8FAFC;border-top:1px solid #E2E8F0;flex-shrink:0}
 html[data-theme="dark"] .fa-ab-ftr{background:#0F172A;border-color:rgba(255,255,255,.1)}
 .fa-ab-jump{display:flex;align-items:center;gap:8px;flex:1 1 auto;min-width:0}
@@ -1907,6 +1916,14 @@ html[data-contrast="high"] .fa-ab-rbtn{background:var(--fa-badge-solved-bg,#fff7
     return Object.keys(ARCHIVE_MODE_NAMES).map((id) => ({ id, launchDate: '2026-07-27' }));
   }
 
+  function _formatModeIdFallback(modeId) {
+    return String(modeId || '')
+      .split(/[_\-\s]+/)
+      .filter(Boolean)
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join(' ');
+  }
+
   function _getModeDisplayName(modeId, lang) {
     const reg = _getArchiveModes().find((g) => g.id === modeId);
     const i18n = typeof window !== 'undefined' ? window.FootyI18n : null;
@@ -1922,7 +1939,7 @@ html[data-contrast="high"] .fa-ab-rbtn{background:var(--fa-badge-solved-bg,#fff7
     }
     const entry = ARCHIVE_MODE_NAMES[modeId];
     if (entry) return entry[lang] || entry.en;
-    return reg?.defaultName || reg?.name || modeId;
+    return reg?.defaultName || reg?.name || _formatModeIdFallback(modeId);
   }
 
   function _getModeBounds(modeObj) {
@@ -2214,6 +2231,7 @@ html[data-contrast="high"] .fa-ab-rbtn{background:var(--fa-badge-solved-bg,#fff7
         const firstDow = new Date(Date.UTC(curY, curM, 1)).getUTCDay();
         const daysInMonth = new Date(Date.UTC(curY, curM + 1, 0)).getUTCDate();
         const cells = [];
+        let matchedCount = 0;
         for (let i = 0; i < firstDow; i++) {
           cells.push('<span class="fa-ab-cell fa-ab-cell--empty" aria-hidden="true"></span>');
         }
@@ -2223,14 +2241,15 @@ html[data-contrast="high"] .fa-ab-rbtn{background:var(--fa-badge-solved-bg,#fff7
           if (pNum) {
             const st = data.statuses[pNum] || 'unplayed';
             const matches = _matchesFilter(st, state.filter);
+            if (matches) matchedCount += 1;
             const href = _buildArchivePuzzleUrl(data.modeObj.id, pNum, data.todayNum, lang);
             const isToday = pNum === data.todayNum;
             const isSelected = Boolean(state.targetDate && iso === state.targetDate);
-            const aria = `#${pNum} (${_formatShortDate(iso, copy)}) — ${statusLabels[st] || st}`;
+            const aria = `${day} #${pNum} (${_formatShortDate(iso, copy)}) — ${statusLabels[st] || st}`;
             const dimAttrs = matches ? '' : ' tabindex="-1" aria-disabled="true"';
             const selectedAttr = isSelected ? ' data-ab-selected="true"' : '';
             cells.push(
-              `<a href="${href}" class="fa-ab-cell fa-ab-cell--${st}${isToday ? ' fa-ab-cell--today' : ''}${isSelected ? ' fa-ab-cell--selected' : ''}${matches ? '' : ' fa-ab-cell--dim'}"${dimAttrs}${selectedAttr} data-ab-pnum="${pNum}" data-ab-status="${st}" aria-label="${aria}"><span class="fa-ab-day">${day}</span><span class="fa-ab-pnum">#${pNum}</span><span class="fa-ab-dot fa-ab-dot--${st}" aria-hidden="true"></span></a>`
+              `<a href="${href}" class="fa-ab-cell fa-ab-cell--${st}${isToday ? ' fa-ab-cell--today' : ''}${isSelected ? ' fa-ab-cell--selected' : ''}${matches ? '' : ' fa-ab-cell--dim'}"${dimAttrs}${selectedAttr} data-ab-pnum="${pNum}" data-ab-status="${st}" aria-label="${aria}"><span class="fa-ab-day">${day}</span> <span class="fa-ab-pnum">#${pNum}</span><span class="fa-ab-dot fa-ab-dot--${st}" aria-hidden="true"></span></a>`
             );
           } else {
             cells.push(
@@ -2238,6 +2257,10 @@ html[data-contrast="high"] .fa-ab-rbtn{background:var(--fa-badge-solved-bg,#fff7
             );
           }
         }
+        const emptyBanner =
+          state.filter !== 'all' && matchedCount === 0
+            ? `<div class="fa-ab-empty fa-ab-empty--cal" role="status"><p class="fa-ab-empty-msg">${copy.empty}</p><button type="button" class="fa-ab-reset-btn" data-ab-filter="all">${copy.showAll}</button></div>`
+            : '';
         bodyHtml = `
           <div class="fa-ab-mnav">
             <button type="button" class="fa-ab-mbtn" data-ab-month="-1" aria-label="${copy.prevMonth}"${state.monthYear <= data.minMonthIdx ? ' disabled' : ''}>
@@ -2248,6 +2271,7 @@ html[data-contrast="high"] .fa-ab-rbtn{background:var(--fa-badge-solved-bg,#fff7
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
             </button>
           </div>
+          ${emptyBanner}
           <div class="fa-ab-cal-scroll">
             <div class="fa-ab-wk">${copy.weekdays.map((w) => `<span>${w}</span>`).join('')}</div>
             <div class="fa-ab-grid">${cells.join('')}</div>
@@ -2381,6 +2405,14 @@ html[data-contrast="high"] .fa-ab-rbtn{background:var(--fa-badge-solved-bg,#fff7
             (activeEl.getAttribute?.('data-ab-month') ? activeEl : null)
           : null;
       const activeMonthDelta = activeMonthBtn ? activeMonthBtn.getAttribute('data-ab-month') : null;
+      const activeBodyFilterBtn =
+        activeEl && bodyEl.contains?.(activeEl)
+          ? activeEl.closest?.('[data-ab-filter]') ||
+            (activeEl.getAttribute?.('data-ab-filter') ? activeEl : null)
+          : null;
+      const activeBodyFilterVal = activeBodyFilterBtn
+        ? activeBodyFilterBtn.getAttribute('data-ab-filter')
+        : null;
 
       const modeName = _getModeDisplayName(data.modeObj.id, lang);
       const titleEl = dialog.querySelector?.('#fa-ab-title');
@@ -2435,6 +2467,15 @@ html[data-contrast="high"] .fa-ab-rbtn{background:var(--fa-badge-solved-bg,#fff7
         const target =
           (sameBtn && !sameBtn.disabled && sameBtn) ||
           (oppBtn && !oppBtn.disabled && oppBtn) ||
+          dialog.querySelector?.('[data-ab-close]') ||
+          dialog;
+        try {
+          target?.focus?.();
+        } catch (_) {}
+      } else if (activeBodyFilterVal) {
+        const target =
+          dialog.querySelector?.(`.fa-ab-pills [data-ab-filter="${activeBodyFilterVal}"]`) ||
+          dialog.querySelector?.(`[data-ab-filter="${activeBodyFilterVal}"]`) ||
           dialog.querySelector?.('[data-ab-close]') ||
           dialog;
         try {

@@ -1796,6 +1796,160 @@ class TestResponsiveReflow(unittest.TestCase):
             server.shutdown()
             server.server_close()
 
+    def test_shortcuts_modal_mobile_reflow_e2e(self):
+        """Verify #fa-shortcuts-modal uses modal-shell.css with 0px overflow across EN/ES/PT at 320x640 and 390x844."""
+        shortcuts_css = re.sub(r"/\*[\s\S]*?\*/", "", read_file("src/footy-ui/css/shortcuts.css"))
+        for removed_selector in (
+            "#fa-shortcuts-modal",
+            ".fa-shortcuts-header",
+            ".fa-shortcuts-title",
+            ".fa-shortcuts-close-btn",
+            ".fa-shortcuts-divider",
+        ):
+            self.assertNotIn(
+                removed_selector,
+                shortcuts_css,
+                f"src/footy-ui/css/shortcuts.css must not duplicate shared shell selector {removed_selector}",
+            )
+
+        modal_shell_css = read_file("src/footy-ui/css/modal-shell.css")
+        self.assertIn(".fa-dialog-header > div", modal_shell_css)
+        self.assertIn("min-width: 0", modal_shell_css)
+        self.assertIn("overflow-wrap: break-word", modal_shell_css)
+        self.assertIn(".fa-dialog-close-btn:focus-visible", modal_shell_css)
+
+        if not HAS_PLAYWRIGHT:
+            self.skipTest("playwright not installed")
+
+        from tests._playwright_e2e_helpers import install_external_route_blocker, open_guarded_page
+
+        server = _ThreadedHTTPServer(("127.0.0.1", 0), _QuietHandler)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True)
+                try:
+                    locales = [
+                        ("en", "/index.html"),
+                        ("es", "/es/index.html"),
+                        ("pt", "/pt/index.html"),
+                    ]
+                    viewports = [(320, 640), (390, 844)]
+                    themes = ("light", "dark")
+
+                    for width, height in viewports:
+                        for theme in themes:
+                            for locale_code, route in locales:
+                                label = f"{locale_code} {route} {width}x{height} ({theme})"
+                                ctx = browser.new_context(
+                                    viewport={"width": width, "height": height},
+                                    service_workers="block",
+                                    reduced_motion="reduce",
+                                )
+                                try:
+                                    install_external_route_blocker(ctx)
+                                    ctx.add_init_script(
+                                        f"""
+                                        localStorage.setItem('playmaker_cookie_consent', 'granted');
+                                        localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({{
+                                            essential: true, analytics: false, timestamp: Date.now()
+                                        }}));
+                                        localStorage.setItem('footy_v2_display_prefs', JSON.stringify({{
+                                            theme: '{theme}', contrast: 'default'
+                                        }}));
+                                        """
+                                    )
+                                    page, guard = open_guarded_page(ctx)
+                                    page.goto(
+                                        f"http://127.0.0.1:{port}{route}",
+                                        wait_until="networkidle",
+                                    )
+                                    page.evaluate(
+                                        "() => window.FootyUI?.FootyShortcuts?.openModal?.()"
+                                    )
+                                    page.wait_for_selector(
+                                        "#fa-shortcuts-modal:not(.hidden) #fa-shortcuts-close-btn",
+                                        timeout=8000,
+                                    )
+                                    page.wait_for_timeout(150)
+
+                                    geom = page.evaluate(
+                                        """() => {
+                                            const modal = document.getElementById('fa-shortcuts-modal');
+                                            const card = modal.querySelector('.fa-dialog-card');
+                                            const header = modal.querySelector('.fa-dialog-header');
+                                            const title = document.getElementById('fa-shortcuts-title');
+                                            const closeBtn = document.getElementById('fa-shortcuts-close-btn');
+                                            const cr = card.getBoundingClientRect();
+                                            const hr = header.getBoundingClientRect();
+                                            const br = closeBtn.getBoundingClientRect();
+                                            const tr = title.getBoundingClientRect();
+                                            const lh = parseFloat(getComputedStyle(title).lineHeight) || 24;
+                                            return {
+                                                hasBackdropClass: modal.classList.contains('fa-dialog-backdrop'),
+                                                cardOverflow: card.scrollWidth - card.clientWidth,
+                                                headerOverflow: header.scrollWidth - header.clientWidth,
+                                                cardRight: cr.right,
+                                                closeRight: br.right,
+                                                closeWidth: br.width,
+                                                closeHeight: br.height,
+                                                headerHeight: hr.height,
+                                                titleLines: Math.round(tr.height / lh),
+                                            };
+                                        }"""
+                                    )
+                                    self.assertTrue(
+                                        geom["hasBackdropClass"],
+                                        f"{label}: #fa-shortcuts-modal must use .fa-dialog-backdrop",
+                                    )
+                                    self.assertEqual(
+                                        geom["cardOverflow"],
+                                        0,
+                                        f"{label}: card horizontal overflow {geom['cardOverflow']}px != 0",
+                                    )
+                                    self.assertEqual(
+                                        geom["headerOverflow"],
+                                        0,
+                                        f"{label}: header horizontal overflow {geom['headerOverflow']}px != 0",
+                                    )
+                                    self.assertGreaterEqual(
+                                        geom["closeWidth"],
+                                        44.0,
+                                        f"{label}: #fa-shortcuts-close-btn width {geom['closeWidth']} < 44",
+                                    )
+                                    self.assertGreaterEqual(
+                                        geom["closeHeight"],
+                                        44.0,
+                                        f"{label}: #fa-shortcuts-close-btn height {geom['closeHeight']} < 44",
+                                    )
+                                    self.assertLessEqual(
+                                        geom["closeRight"],
+                                        geom["cardRight"] + 0.5,
+                                        f"{label}: close button clips card right edge "
+                                        f"(closeRight={geom['closeRight']}, cardRight={geom['cardRight']})",
+                                    )
+                                    if width == 320 and locale_code in ("es", "pt"):
+                                        self.assertLess(
+                                            geom["headerHeight"],
+                                            130.0,
+                                            f"{label}: header height {geom['headerHeight']}px too tall",
+                                        )
+                                        self.assertLessEqual(
+                                            geom["titleLines"],
+                                            2,
+                                            f"{label}: title wrapped to {geom['titleLines']} lines (> 2)",
+                                        )
+                                    guard.assert_no_errors(label)
+                                finally:
+                                    ctx.close()
+                finally:
+                    browser.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()
