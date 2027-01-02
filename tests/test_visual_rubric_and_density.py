@@ -85,6 +85,8 @@ def baseline_route_key(route: str) -> str:
         return "/answers/<latest>/"
     if re.fullmatch(r"/es/respuestas/\d{4}-\d{2}-\d{2}/", route):
         return "/es/respuestas/<latest>/"
+    if re.fullmatch(r"/pt/respostas/\d{4}-\d{2}-\d{2}/", route):
+        return "/pt/respostas/<latest>/"
     return route
 
 
@@ -96,13 +98,7 @@ GAME_ROUTES: tuple[str, ...] = tuple(
 CORE_ROUTES: tuple[str, ...] = ("/", "/es/") + GAME_ROUTES
 
 PT_LOBBY_ROUTES: tuple[str, ...] = ("/pt/",)
-PT_GAME_ROUTES: tuple[str, ...] = (
-    "/pt/games/top_transfers.html",
-    "/pt/games/club_connect.html",
-    "/pt/games/more_or_less.html",
-    "/pt/games/passport_fc.html",
-    "/pt/games/played_with.html",
-)
+PT_GAME_ROUTES: tuple[str, ...] = tuple(f"/pt/games/{mode}.html" for mode in GAME_MODES)
 POST_ROLLOVER_CLUB_CONNECT_ROUTES: tuple[str, ...] = (
     "/games/club_connect.html",
     "/es/games/club_connect.html",
@@ -118,18 +114,24 @@ LEAGUE_HUB_ROUTES: tuple[str, ...] = (
     "/pt/ligas/brasileirao/",
     "/pt/ligas/copa-libertadores/",
 )
-PLAY_MODIFIER_ROUTES: tuple[str, ...] = ("/play/pass-and-play/",)
+PLAY_MODIFIER_ROUTES: tuple[str, ...] = (
+    "/play/pass-and-play/",
+    "/pt/jogar/passa-e-joga/",
+)
 LEAGUE_MODE_ROUTES: tuple[str, ...] = (
     "/leagues/europa-league/top-transfers/",
     "/es/ligas/europa-league/top-fichajes/",
+    "/pt/ligas/europa-league/top-transferencias/",
 )
 ANSWERS_HUB_ROUTES: tuple[str, ...] = (
     "/answers/",
     "/es/respuestas/",
+    "/pt/respostas/",
 )
 LATEST_ANSWERS_ROUTES: tuple[str, ...] = (
     resolve_latest_dated_answers_route("answers", "/answers"),
     resolve_latest_dated_answers_route("es/respuestas", "/es/respuestas"),
+    resolve_latest_dated_answers_route("pt/respostas", "/pt/respostas"),
 )
 TRIVIA_HUB_ROUTES: tuple[str, ...] = (
     "/trivia/",
@@ -138,6 +140,7 @@ TRIVIA_HUB_ROUTES: tuple[str, ...] = (
 GUIDE_ROUTES: tuple[str, ...] = (
     "/guides/how-to-play/",
     "/es/guias/como-jugar/",
+    "/pt/guias/como-jogar/",
     "/guides/transfer-trivia-fact-check/",
 )
 ENTITY_HUB_ROUTES: tuple[str, ...] = (
@@ -206,10 +209,94 @@ EDITORIAL_REPRESENTATIVE_ROUTES: tuple[str, ...] = (
     "/games/top_transfers.html",
     "/games/more_or_less.html",
     "/games/passport_fc.html",
+    "/pt/games/top_transfers.html",
+    "/pt/games/more_or_less.html",
+    "/pt/games/passport_fc.html",
     "/leagues/europa-league/",
     "/leagues/brasileirao/",
     "/offline.html",
 )
+
+_MEASURE_RETURNING_USER_LOBBY_JS = """() => {
+    const clientWidth = document.documentElement.clientWidth || window.innerWidth;
+    const measureEl = (selector) => {
+        const el = document.querySelector(selector);
+        if (!el) return { found: false, visible: false, clipped: false };
+        if (el.closest('.hidden, [hidden], [aria-hidden="true"]')) {
+            return { found: true, visible: false, clipped: false };
+        }
+        const st = getComputedStyle(el);
+        const r = el.getBoundingClientRect();
+        const visible =
+            st.display !== 'none' &&
+            st.visibility !== 'hidden' &&
+            parseFloat(st.opacity || '1') > 0 &&
+            r.width > 0 &&
+            r.height > 0;
+        const clipped = visible && (r.left < -1 || r.right > clientWidth + 1);
+        return {
+            found: true,
+            visible,
+            clipped,
+            left: Math.round(r.left * 10) / 10,
+            right: Math.round(r.right * 10) / 10,
+            top: Math.round(r.top * 10) / 10,
+            bottom: Math.round(r.bottom * 10) / 10,
+            width: Math.round(r.width * 10) / 10,
+            height: Math.round(r.height * 10) / 10,
+            viewportWidth: clientWidth,
+        };
+    };
+
+    const controls = {
+        progressStrip: measureEl('#fa-daily-progress-strip'),
+        streakPill: measureEl('#fa-hub-arcade-streak-pill'),
+        shareScorecardBtn: measureEl('#fa-hub-share-scorecard-btn'),
+        shareImageBtn: measureEl('#fa-hub-share-image-btn'),
+        nextGameCta: measureEl('#fa-hub-next-game-cta'),
+    };
+
+    const badgeSelectors = {
+        won: '.fa-status-badge-won',
+        partial: '.fa-status-badge-partial',
+        loss: '.fa-status-badge-loss',
+        in_progress: '.fa-status-badge-in-progress',
+    };
+    const cardBadges = {};
+    for (const [status, selector] of Object.entries(badgeSelectors)) {
+        cardBadges[status] = measureEl(selector);
+    }
+
+    return {
+        controls,
+        cardBadges,
+    };
+}"""
+
+_MEASURE_DAILY_SWEEP_LOBBY_JS = """() => {
+    const strip = document.getElementById('fa-daily-progress-strip');
+    const confetti = document.getElementById('fa-lobby-sweep-confetti');
+    const pieces = confetti
+        ? confetti.querySelectorAll('.fa-lobby-confetti-piece').length
+        : 0;
+    const allDoneBadge = document.getElementById('fa-hub-all-done-badge');
+    const shareBtn = document.getElementById('fa-hub-share-scorecard-btn');
+    const shareImgBtn = document.getElementById('fa-hub-share-image-btn');
+    const isVisible = (el) => {
+        if (!el || el.closest('.hidden, [hidden], [aria-hidden="true"]')) return false;
+        const st = getComputedStyle(el);
+        const r = el.getBoundingClientRect();
+        return st.display !== 'none' && st.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+    };
+    return {
+        hasDailySweepClass: Boolean(strip && strip.classList.contains('is-daily-sweep')),
+        confettiPresent: Boolean(confetti),
+        confettiPieceCount: pieces,
+        allDoneBadgeVisible: isVisible(allDoneBadge),
+        shareScorecardVisible: isVisible(shareBtn),
+        shareImageVisible: isVisible(shareImgBtn),
+    };
+}"""
 
 _DISMISS_HTP_JS = """() => {
     const modal = document.getElementById('how-to-play-modal');
@@ -2321,6 +2408,240 @@ def evaluate_baseline_drift(
                     f"{cap_val - measured_val:.4f} (margin {effective_margin:.4f})"
                 )
 
+    # 9. returning_user_lobbies integer caps
+    ret_cfg = baseline.get("returning_user_lobbies", {})
+    ret_data: dict[str, dict[str, dict[str, Any]]] = audit_report.get("returning_user_lobbies", {})
+    if ret_data and isinstance(ret_cfg, dict):
+        measured_max_ov = 0
+        measured_max_clip_320 = 0
+        measured_max_undersized = 0
+        measured_max_overlaps = 0
+        for vp_map in ret_data.values():
+            for vp_label, metrics in vp_map.items():
+                measured_max_ov = max(measured_max_ov, int(metrics.get("overflow_px", 0)))
+                measured_max_undersized = max(
+                    measured_max_undersized, int(metrics.get("undersized_count", 0))
+                )
+                measured_max_overlaps = max(
+                    measured_max_overlaps, len(metrics.get("hitbox_overlaps", []))
+                )
+                if vp_label == "320x568":
+                    measured_max_clip_320 = max(
+                        measured_max_clip_320, len(metrics.get("clipped_controls", []))
+                    )
+        for cap_key, measured in (
+            ("max_overflow_px", measured_max_ov),
+            ("max_clipped_320", measured_max_clip_320),
+            ("max_undersized", measured_max_undersized),
+            ("max_overlaps", measured_max_overlaps),
+        ):
+            if cap_key in ret_cfg and int(ret_cfg[cap_key]) > measured:
+                failures.append(
+                    f"baseline drift [returning_user_lobbies.{cap_key}]: "
+                    f"cap={int(ret_cfg[cap_key])} > measured={measured}"
+                )
+
+    return failures
+
+
+def evaluate_returning_user_lobbies(
+    returning_data: dict[str, dict[str, dict[str, Any]]],
+    baseline: dict[str, Any],
+) -> list[str]:
+    """Return failure messages for returning-user lobby layout, controls, badges, or fold regressions."""
+    failures: list[str] = []
+    if not returning_data:
+        return ["returning_user_lobbies: audit did not execute"]
+    cfg = baseline.get("returning_user_lobbies", {})
+    fold_cfg = baseline.get("above_the_fold", {})
+    fold_height = float(fold_cfg.get("fold_height_px", 844))
+    max_grid_top = float(
+        cfg.get("lobby_max_grid_top_px", fold_cfg.get("lobby_max_grid_top_px", 500))
+    )
+    max_overflow_px = int(cfg.get("max_overflow_px", 0))
+    max_clipped_320 = int(cfg.get("max_clipped_320", 0))
+    max_undersized = int(cfg.get("max_undersized", 0))
+    max_overlaps = int(cfg.get("max_overlaps", 0))
+    min_touch_px = int(baseline.get("touch_targets", {}).get("min_size_px", 44))
+
+    required_controls = (
+        ("progressStrip", "#fa-daily-progress-strip"),
+        ("streakPill", "#fa-hub-arcade-streak-pill"),
+        ("shareScorecardBtn", "#fa-hub-share-scorecard-btn"),
+        ("shareImageBtn", "#fa-hub-share-image-btn"),
+        ("nextGameCta", "#fa-hub-next-game-cta"),
+    )
+    required_statuses = ("won", "partial", "loss", "in_progress")
+
+    for route in LOBBY_ROUTES:
+        vp_map = returning_data.get(route)
+        if not vp_map:
+            failures.append(f"returning_user_lobbies:{route}: missing audit data")
+            continue
+        for vp_label in ("390x844", "320x568"):
+            metrics = vp_map.get(vp_label)
+            if not metrics:
+                failures.append(
+                    f"returning_user_lobbies:{route} [{vp_label}]: missing viewport data"
+                )
+                continue
+            ov_px = int(metrics.get("overflow_px", 0))
+            if ov_px > max_overflow_px:
+                failures.append(
+                    f"returning_user_lobbies:{route} [{vp_label}]: horizontal overflow={ov_px}px "
+                    f"(cap {max_overflow_px}px)"
+                )
+            clipped = metrics.get("clipped_controls", [])
+            if vp_label == "320x568" and len(clipped) > max_clipped_320:
+                sample = ", ".join(
+                    f"{item['selector']} (left={item['left']}px, right={item['right']}px, vw={item['viewportWidth']}px)"
+                    for item in clipped[:5]
+                )
+                failures.append(
+                    f"returning_user_lobbies:{route} [{vp_label}]: {len(clipped)} clipped control(s) "
+                    f"(cap {max_clipped_320}); sample: {sample}"
+                )
+            undersized_count = int(metrics.get("undersized_count", 0))
+            if undersized_count > max_undersized:
+                sample = ", ".join(
+                    f"{item['selector']} ({item['width']}x{item['height']}px @ y={item['top']}px)"
+                    for item in metrics.get("undersized_targets", [])[:5]
+                )
+                failures.append(
+                    f"returning_user_lobbies:{route} [{vp_label}]: {undersized_count} control(s) "
+                    f"below {min_touch_px}x{min_touch_px}px (cap {max_undersized}); sample: {sample}"
+                )
+            overlaps = metrics.get("hitbox_overlaps", [])
+            if len(overlaps) > max_overlaps:
+                sample = ", ".join(
+                    f"{item['first']} <-> {item['second']} "
+                    f"(overlap {item['overlapX']}x{item['overlapY']}px)"
+                    for item in overlaps[:5]
+                )
+                failures.append(
+                    f"returning_user_lobbies:{route} [{vp_label}]: {len(overlaps)} hitbox overlap(s) "
+                    f"(cap {max_overlaps}); sample: {sample}"
+                )
+
+            controls = metrics.get("controls", {})
+            for key, selector in required_controls:
+                info = controls.get(key) or {}
+                if not info.get("visible", False):
+                    failures.append(
+                        f"returning_user_lobbies:{route} [{vp_label}]: required control "
+                        f"{selector} is not visible"
+                    )
+                elif info.get("clipped", False):
+                    failures.append(
+                        f"returning_user_lobbies:{route} [{vp_label}]: required control "
+                        f"{selector} is clipped (left={info.get('left')}px, "
+                        f"right={info.get('right')}px, vw={info.get('viewportWidth')}px)"
+                    )
+
+            card_badges = metrics.get("card_badges", {})
+            for status in required_statuses:
+                badge = card_badges.get(status) or {}
+                if not badge.get("visible", False):
+                    failures.append(
+                        f"returning_user_lobbies:{route} [{vp_label}]: card status badge "
+                        f"'{status}' is not visible"
+                    )
+                elif badge.get("clipped", False):
+                    failures.append(
+                        f"returning_user_lobbies:{route} [{vp_label}]: card status badge "
+                        f"'{status}' is clipped (left={badge.get('left')}px, "
+                        f"right={badge.get('right')}px, vw={badge.get('viewportWidth')}px)"
+                    )
+
+            if vp_label == "390x844":
+                fold = metrics.get("fold") or {}
+                grid_top = fold.get("gridTop")
+                full_cards = int(fold.get("fullCardsAbove", 0))
+                headers_above = int(fold.get("cardHeadersAbove", 0))
+                if grid_top is None:
+                    failures.append(
+                        f"returning_user_lobbies:{route} [390x844]: missing #games-grid"
+                    )
+                else:
+                    if float(grid_top) > max_grid_top:
+                        failures.append(
+                            f"returning_user_lobbies:{route} [390x844]: #games-grid starts too low "
+                            f"at y={grid_top}px (max allowed {max_grid_top}px)"
+                        )
+                    if full_cards < 1 and headers_above < 2:
+                        failures.append(
+                            f"returning_user_lobbies:{route} [390x844]: insufficient cards above "
+                            f"{fold_height}px (fullCardsAbove={full_cards}, "
+                            f"cardHeadersAbove={headers_above})"
+                        )
+    return failures
+
+
+def evaluate_daily_sweep_lobbies(
+    sweep_data: dict[str, dict[str, dict[str, Any]]],
+    baseline: dict[str, Any],
+) -> list[str]:
+    """Return failure messages if default-motion daily-sweep lobby celebrations fail or clip."""
+    _ = baseline
+    failures: list[str] = []
+    if not sweep_data:
+        return ["daily_sweep_lobbies: audit did not execute"]
+    for route in LOBBY_ROUTES:
+        vp_map = sweep_data.get(route)
+        if not vp_map:
+            failures.append(f"daily_sweep_lobbies:{route}: missing audit data")
+            continue
+        for vp_label in ("390x844", "320x568"):
+            metrics = vp_map.get(vp_label)
+            if not metrics:
+                failures.append(f"daily_sweep_lobbies:{route} [{vp_label}]: missing viewport data")
+                continue
+            if metrics.get("reduced_motion_matched", True):
+                failures.append(
+                    f"daily_sweep_lobbies:{route} [{vp_label}]: context unexpectedly matched "
+                    "prefers-reduced-motion: reduce"
+                )
+            if not metrics.get("has_daily_sweep_class", False):
+                failures.append(
+                    f"daily_sweep_lobbies:{route} [{vp_label}]: #fa-daily-progress-strip missing "
+                    "is-daily-sweep class"
+                )
+            if (
+                not metrics.get("confetti_present", False)
+                or int(metrics.get("confetti_piece_count", 0)) <= 0
+            ):
+                failures.append(
+                    f"daily_sweep_lobbies:{route} [{vp_label}]: #fa-lobby-sweep-confetti did not "
+                    f"render pieces (present={metrics.get('confetti_present')}, "
+                    f"pieces={metrics.get('confetti_piece_count', 0)})"
+                )
+            if not metrics.get("all_done_badge_visible", False):
+                failures.append(
+                    f"daily_sweep_lobbies:{route} [{vp_label}]: #fa-hub-all-done-badge not visible"
+                )
+            if not metrics.get("share_scorecard_visible", False):
+                failures.append(
+                    f"daily_sweep_lobbies:{route} [{vp_label}]: #fa-hub-share-scorecard-btn not visible"
+                )
+            if not metrics.get("share_image_visible", False):
+                failures.append(
+                    f"daily_sweep_lobbies:{route} [{vp_label}]: #fa-hub-share-image-btn not visible"
+                )
+            ov_px = int(metrics.get("overflow_px", 0))
+            if ov_px > 0:
+                failures.append(
+                    f"daily_sweep_lobbies:{route} [{vp_label}]: horizontal overflow={ov_px}px"
+                )
+            clipped = metrics.get("clipped_controls", [])
+            if vp_label == "320x568" and clipped:
+                sample = ", ".join(
+                    f"{item['selector']} (left={item['left']}px, right={item['right']}px, vw={item['viewportWidth']}px)"
+                    for item in clipped[:5]
+                )
+                failures.append(
+                    f"daily_sweep_lobbies:{route} [{vp_label}]: {len(clipped)} clipped control(s); "
+                    f"sample: {sample}"
+                )
     return failures
 
 
@@ -2438,6 +2759,171 @@ def _get_embedded_puzzle_utc_date(game_id: str, game_rel_path: str) -> str:
             launch = date.fromisoformat(entry["launchDate"])
             return (launch + timedelta(days=puzzle_num - 1)).isoformat()
     raise AssertionError(f"Could not resolve launchDate for {game_id!r} in games.json")
+
+
+def _build_returning_user_lobby_storage(today: str) -> dict[str, str]:
+    """Build deterministic UTC-anchored localStorage for a returning user with mixed statuses and a 5-day streak."""
+    today_date = date.fromisoformat(today)
+    streak_dates = [(today_date - timedelta(days=offset)).isoformat() for offset in range(5)]
+    games = json.loads((REPO_ROOT / "games.json").read_text(encoding="utf-8"))
+    active_ids = [entry["id"] for entry in games if entry.get("id")]
+
+    entries: dict[str, str] = {
+        "playmaker_cookie_consent": "granted",
+        "footy_consent": "accepted",
+        "footy_v2_arcade_streak": json.dumps(
+            {
+                "version": 1,
+                "current": 5,
+                "best": 5,
+                "freezes": 1,
+                "maxFreezes": 2,
+                "lastPlayedDate": today,
+                "lastEarnedAtStreak": 5,
+                "frozenDates": [],
+                "repairedDates": [],
+            }
+        ),
+    }
+
+    if len(active_ids) < 4:
+        raise AssertionError(
+            f"Expected at least 4 active games in games.json, found {len(active_ids)}"
+        )
+
+    won_id, partial_id, loss_id, in_progress_id = active_ids[:4]
+    won_history = {
+        str(100 - idx): {
+            "won": True,
+            "outcome": "win",
+            "score": 10,
+            "maxScore": 10,
+            "date": d_str,
+        }
+        for idx, d_str in enumerate(streak_dates)
+    }
+    entries[f"footy_v2_{won_id}"] = json.dumps(
+        {
+            "played": 5,
+            "won": 5,
+            "streak": 5,
+            "bestStreak": 5,
+            "lastPlayedDate": today,
+            "lastPuzzleNum": 100,
+            "history": won_history,
+        }
+    )
+    entries[f"footy_v2_{partial_id}"] = json.dumps(
+        {
+            "played": 3,
+            "won": 2,
+            "streak": 0,
+            "bestStreak": 2,
+            "lastPlayedDate": today,
+            "lastPuzzleNum": 100,
+            "history": {
+                "100": {
+                    "won": False,
+                    "outcome": "partial",
+                    "score": 7,
+                    "maxScore": 10,
+                    "date": today,
+                }
+            },
+        }
+    )
+    entries[f"footy_v2_{loss_id}"] = json.dumps(
+        {
+            "played": 2,
+            "won": 1,
+            "streak": 0,
+            "bestStreak": 1,
+            "lastPlayedDate": today,
+            "lastPuzzleNum": 100,
+            "history": {
+                "100": {
+                    "won": False,
+                    "outcome": "loss",
+                    "score": 3,
+                    "maxScore": 10,
+                    "date": today,
+                }
+            },
+        }
+    )
+    entries[f"footy_v2_{in_progress_id}_inprogress"] = json.dumps(
+        {
+            "date": today,
+            "puzzleNum": 100,
+            "state": {
+                "guesses": ["Lionel Messi"],
+                "lives": 4,
+            },
+        }
+    )
+    return entries
+
+
+def _build_daily_sweep_lobby_storage(today: str) -> dict[str, str]:
+    """Build deterministic UTC-anchored localStorage with every active daily game completed today."""
+    games = json.loads((REPO_ROOT / "games.json").read_text(encoding="utf-8"))
+    active_ids = [entry["id"] for entry in games if entry.get("id")]
+    entries: dict[str, str] = {
+        "playmaker_cookie_consent": "granted",
+        "footy_consent": "accepted",
+        "footy_v2_arcade_streak": json.dumps(
+            {
+                "version": 1,
+                "current": 5,
+                "best": 5,
+                "freezes": 1,
+                "maxFreezes": 2,
+                "lastPlayedDate": today,
+                "lastEarnedAtStreak": 5,
+                "frozenDates": [],
+                "repairedDates": [],
+            }
+        ),
+    }
+    for game_id in active_ids:
+        entries[f"footy_v2_{game_id}"] = json.dumps(
+            {
+                "played": 1,
+                "won": 1,
+                "streak": 1,
+                "bestStreak": 1,
+                "lastPlayedDate": today,
+                "lastPuzzleNum": 1,
+                "history": {
+                    "1": {
+                        "won": True,
+                        "outcome": "win",
+                        "score": 5,
+                        "maxScore": 5,
+                        "date": today,
+                    }
+                },
+            }
+        )
+    return entries
+
+
+def _storage_init_script(entries: dict[str, str], *, clear_session_storage: bool = False) -> str:
+    """Return an add_init_script payload that seeds localStorage deterministically."""
+    payload = json.dumps(entries)
+    clear_session_js = (
+        "try { sessionStorage.clear(); } catch (_) {}" if clear_session_storage else ""
+    )
+    return (
+        f"(() => {{"
+        f"  try {{ localStorage.clear(); }} catch (_) {{}}"
+        f"  {clear_session_js}"
+        f"  const items = {payload};"
+        f"  for (const [k, v] of Object.entries(items)) {{"
+        f"    try {{ localStorage.setItem(k, v); }} catch (_) {{}}"
+        f"  }}"
+        f"}})();"
+    )
 
 
 def _seed_all_done_and_milestone_storage(page: Page, today: str | None = None) -> None:
@@ -3279,6 +3765,11 @@ class TestVisualRubricAndDensity(unittest.TestCase):
         def _run_desktop_pass(base_url: str) -> dict[str, Any]:
             local_desktop_cls: dict[str, dict[str, Any]] = {}
             local_desktop_screenshots: dict[str, Any] = {}
+            local_returning_lobbies: dict[str, dict[str, dict[str, Any]]] = {}
+            local_daily_sweep_lobbies: dict[str, dict[str, dict[str, Any]]] = {}
+
+            returning_storage = _build_returning_user_lobby_storage(embedded_puzzle_date)
+            daily_sweep_storage = _build_daily_sweep_lobby_storage(embedded_puzzle_date)
 
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch(**launch_kwargs)
@@ -3318,12 +3809,142 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                             desktop_guard.assert_no_errors(f"desktop_cls:{route}")
                     finally:
                         desktop_ctx.close()
+
+                    # Pass 7: Seeded returning-user lobby pass at 390x844 and 320x568 across /, /es/, /pt/
+                    for vp_label, vp in (
+                        ("390x844", MOBILE_VIEWPORT),
+                        ("320x568", NARROW_VIEWPORT),
+                    ):
+                        ret_ctx = browser.new_context(
+                            viewport=vp,
+                            service_workers="block",
+                            reduced_motion="reduce",
+                        )
+                        try:
+                            ret_ctx.clock.install(time=embedded_puzzle_clock_iso)
+                            install_external_route_blocker(ret_ctx)
+                            ret_ctx.add_init_script(_storage_init_script(returning_storage))
+                            ret_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
+                            ret_page, ret_guard = open_guarded_page(ret_ctx)
+                            for route in LOBBY_ROUTES:
+                                ret_guard.clear()
+                                ret_page.goto(f"{base_url}{route}", wait_until="load")
+                                ret_page.evaluate(_WAIT_DEFERRED_STYLES_JS)
+                                ret_page.evaluate(_WAIT_FETCHES_SETTLED_JS)
+                                ret_page.wait_for_selector(
+                                    "#fa-daily-progress-strip:not(.hidden)", timeout=5000
+                                )
+                                ret_page.wait_for_selector(
+                                    "#fa-hub-arcade-streak-pill", timeout=5000
+                                )
+                                mob_metrics = ret_page.evaluate(
+                                    _MEASURE_MOBILE_JS,
+                                    {
+                                        "routeKind": "lobby",
+                                        "foldHeight": vp["height"],
+                                        "minTouchPx": min_touch_px,
+                                    },
+                                )
+                                ret_controls = ret_page.evaluate(_MEASURE_RETURNING_USER_LOBBY_JS)
+                                if cls.artifact_dir is not None and vp_label == "390x844":
+                                    _capture_viewport_screenshot(
+                                        ret_page,
+                                        route,
+                                        cls.artifact_dir,
+                                        "returning_lobby_390x844",
+                                    )
+                                ret_guard.assert_no_errors(f"returning_lobby:{route}:{vp_label}")
+                                local_returning_lobbies.setdefault(route, {})[vp_label] = {
+                                    "overflow_px": mob_metrics["overflowPx"],
+                                    "fold": mob_metrics["fold"],
+                                    "undersized_count": mob_metrics["undersizedCount"],
+                                    "undersized_targets": mob_metrics["undersizedTargets"],
+                                    "hitbox_overlaps": mob_metrics["hitboxOverlaps"],
+                                    "clipped_controls": mob_metrics["clippedControls"],
+                                    "controls": ret_controls["controls"],
+                                    "card_badges": ret_controls["cardBadges"],
+                                }
+                        finally:
+                            ret_ctx.close()
+
+                    # Pass 8: Default-motion full daily-sweep lobby pass (NO reduced_motion="reduce")
+                    for vp_label, vp in (
+                        ("390x844", MOBILE_VIEWPORT),
+                        ("320x568", NARROW_VIEWPORT),
+                    ):
+                        sweep_ctx = browser.new_context(
+                            viewport=vp,
+                            service_workers="block",
+                        )
+                        try:
+                            sweep_ctx.clock.install(time=embedded_puzzle_clock_iso)
+                            install_external_route_blocker(sweep_ctx)
+                            sweep_ctx.add_init_script(
+                                _storage_init_script(
+                                    daily_sweep_storage, clear_session_storage=True
+                                )
+                            )
+                            sweep_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
+                            sweep_page, sweep_guard = open_guarded_page(sweep_ctx)
+                            for route in LOBBY_ROUTES:
+                                sweep_guard.clear()
+                                sweep_page.goto(f"{base_url}{route}", wait_until="load")
+                                sweep_page.wait_for_selector(
+                                    "#fa-daily-progress-strip.is-daily-sweep", timeout=5000
+                                )
+                                reduced_motion_matched = bool(
+                                    sweep_page.evaluate(
+                                        "() => window.matchMedia('(prefers-reduced-motion: reduce)').matches"
+                                    )
+                                )
+                                sweep_state = sweep_page.evaluate(_MEASURE_DAILY_SWEEP_LOBBY_JS)
+                                sweep_page.evaluate(_WAIT_DEFERRED_STYLES_JS)
+                                sweep_page.evaluate(_WAIT_FETCHES_SETTLED_JS)
+                                sweep_mob = sweep_page.evaluate(
+                                    _MEASURE_MOBILE_JS,
+                                    {
+                                        "routeKind": "lobby",
+                                        "foldHeight": vp["height"],
+                                        "minTouchPx": min_touch_px,
+                                    },
+                                )
+                                if cls.artifact_dir is not None and vp_label == "390x844":
+                                    _capture_viewport_screenshot(
+                                        sweep_page,
+                                        route,
+                                        cls.artifact_dir,
+                                        "daily_sweep_lobby_390x844",
+                                    )
+                                sweep_guard.assert_no_errors(
+                                    f"daily_sweep_lobby:{route}:{vp_label}"
+                                )
+                                local_daily_sweep_lobbies.setdefault(route, {})[vp_label] = {
+                                    "reduced_motion_matched": reduced_motion_matched,
+                                    "has_daily_sweep_class": bool(
+                                        sweep_state["hasDailySweepClass"]
+                                    ),
+                                    "confetti_present": bool(sweep_state["confettiPresent"]),
+                                    "confetti_piece_count": int(sweep_state["confettiPieceCount"]),
+                                    "all_done_badge_visible": bool(
+                                        sweep_state["allDoneBadgeVisible"]
+                                    ),
+                                    "share_scorecard_visible": bool(
+                                        sweep_state["shareScorecardVisible"]
+                                    ),
+                                    "share_image_visible": bool(sweep_state["shareImageVisible"]),
+                                    "overflow_px": sweep_mob["overflowPx"],
+                                    "clipped_controls": sweep_mob["clippedControls"],
+                                }
+                        finally:
+                            sweep_ctx.close()
                 finally:
                     browser.close()
 
             return {
                 "desktop_cls": local_desktop_cls,
                 "desktop_screenshots": local_desktop_screenshots,
+                "returning_user_lobbies": local_returning_lobbies,
+                "daily_sweep_lobbies": local_daily_sweep_lobbies,
             }
 
         with (
@@ -3353,6 +3974,8 @@ class TestVisualRubricAndDensity(unittest.TestCase):
         for route, desktop_shot in desktop_result["desktop_screenshots"].items():
             screenshot_manifest.setdefault(route, {})["desktop"] = desktop_shot
         default_motion_celebration = overlay_theme_result["celebration"]
+        returning_user_lobbies = desktop_result["returning_user_lobbies"]
+        daily_sweep_lobbies = desktop_result["daily_sweep_lobbies"]
 
         elapsed_seconds = round(time.monotonic() - started, 2)
         cls.audit_report = {
@@ -3366,6 +3989,8 @@ class TestVisualRubricAndDensity(unittest.TestCase):
             "high_contrast": high_contrast_data,
             "post_rollover": post_rollover_data,
             "default_motion_celebration": default_motion_celebration,
+            "returning_user_lobbies": returning_user_lobbies,
+            "daily_sweep_lobbies": daily_sweep_lobbies,
             "overlays": overlays_data,
             "synthetic_dom_checks": synthetic_dom_checks,
             "screenshots": screenshot_manifest,
@@ -3495,6 +4120,18 @@ class TestVisualRubricAndDensity(unittest.TestCase):
         )
         self.assertEqual(failures, [], "\n".join(failures))
 
+    def test_returning_user_lobby_layout_and_controls(self) -> None:
+        failures = evaluate_returning_user_lobbies(
+            self.audit_report["returning_user_lobbies"], self.baseline
+        )
+        self.assertEqual(failures, [], "\n".join(failures))
+
+    def test_daily_sweep_lobby_celebration_default_motion(self) -> None:
+        failures = evaluate_daily_sweep_lobbies(
+            self.audit_report["daily_sweep_lobbies"], self.baseline
+        )
+        self.assertEqual(failures, [], "\n".join(failures))
+
     def test_cls_budget_all_routes(self) -> None:
         failures = evaluate_cls_budget(self.audit_report["routes"], self.baseline)
         self.assertEqual(failures, [], "\n".join(failures))
@@ -3515,6 +4152,13 @@ class TestVisualRubricAndDensity(unittest.TestCase):
         self.assertEqual(route_to_slug("/pt/"), "pt_lobby")
         self.assertEqual(route_to_slug("/pt/ligas/brasileirao/"), "pt_ligas_brasileirao")
         self.assertEqual(route_to_slug("/pt/offline.html"), "pt_offline")
+        self.assertEqual(baseline_route_key("/answers/2026-12-31/"), "/answers/<latest>/")
+        self.assertEqual(
+            baseline_route_key("/es/respuestas/2026-12-31/"), "/es/respuestas/<latest>/"
+        )
+        self.assertEqual(baseline_route_key("/pt/respostas/2026-12-31/"), "/pt/respostas/<latest>/")
+        self.assertEqual(baseline_route_key("/pt/respostas/"), "/pt/respostas/")
+        self.assertEqual(len(PT_GAME_ROUTES), len(GAME_MODES))
         all_slugs = [route_to_slug(r) for r in ALL_ROUTES]
         self.assertEqual(
             len(set(all_slugs)), len(ALL_ROUTES), "Duplicate screenshot slugs detected"
@@ -4076,6 +4720,185 @@ class TestVisualRubricAndDensity(unittest.TestCase):
             self.baseline,
         )
         self.assertEqual(len(motion_failures), 3)
+
+        returning_failures = evaluate_returning_user_lobbies(
+            {
+                "/pt/": {
+                    "390x844": {
+                        "overflow_px": 14,
+                        "fold": {
+                            "kind": "lobby",
+                            "gridTop": 640.0,
+                            "fullCardsAbove": 0,
+                            "cardHeadersAbove": 1,
+                        },
+                        "undersized_count": 2,
+                        "undersized_targets": [
+                            {
+                                "selector": "#fa-hub-share-image-btn",
+                                "width": 32.0,
+                                "height": 32.0,
+                                "top": 220.0,
+                            }
+                        ],
+                        "hitbox_overlaps": [
+                            {
+                                "first": "#fa-hub-share-scorecard-btn",
+                                "second": "#fa-hub-share-image-btn",
+                                "overlapX": 6.0,
+                                "overlapY": 6.0,
+                            }
+                        ],
+                        "clipped_controls": [],
+                        "controls": {
+                            "progressStrip": {"found": True, "visible": True, "clipped": False},
+                            "streakPill": {"found": False, "visible": False, "clipped": False},
+                            "shareScorecardBtn": {"found": True, "visible": True, "clipped": False},
+                            "shareImageBtn": {"found": True, "visible": True, "clipped": False},
+                            "nextGameCta": {"found": True, "visible": True, "clipped": False},
+                        },
+                        "card_badges": {
+                            "won": {"found": True, "visible": True, "clipped": False},
+                            "partial": {"found": False, "visible": False, "clipped": False},
+                            "loss": {"found": True, "visible": True, "clipped": False},
+                            "in_progress": {"found": True, "visible": True, "clipped": False},
+                        },
+                    },
+                    "320x568": {
+                        "overflow_px": 0,
+                        "fold": {"kind": "lobby", "gridTop": 380.0},
+                        "undersized_count": 0,
+                        "undersized_targets": [],
+                        "hitbox_overlaps": [],
+                        "clipped_controls": [
+                            {
+                                "selector": "#fa-hub-next-game-cta",
+                                "left": 0.0,
+                                "right": 344.0,
+                                "viewportWidth": 320,
+                            }
+                        ],
+                        "controls": {
+                            "progressStrip": {"found": True, "visible": True, "clipped": False},
+                            "streakPill": {"found": True, "visible": True, "clipped": False},
+                            "shareScorecardBtn": {"found": True, "visible": True, "clipped": False},
+                            "shareImageBtn": {"found": True, "visible": True, "clipped": False},
+                            "nextGameCta": {
+                                "found": True,
+                                "visible": True,
+                                "clipped": True,
+                                "left": 0.0,
+                                "right": 344.0,
+                                "viewportWidth": 320,
+                            },
+                        },
+                        "card_badges": {
+                            "won": {"found": True, "visible": True, "clipped": False},
+                            "partial": {"found": True, "visible": True, "clipped": False},
+                            "loss": {"found": True, "visible": True, "clipped": False},
+                            "in_progress": {"found": True, "visible": True, "clipped": False},
+                        },
+                    },
+                }
+            },
+            self.baseline,
+        )
+        self.assertTrue(any("horizontal overflow=14px" in msg for msg in returning_failures))
+        self.assertTrue(any("#fa-hub-arcade-streak-pill" in msg for msg in returning_failures))
+        self.assertTrue(any("card status badge 'partial'" in msg for msg in returning_failures))
+        self.assertTrue(any("#games-grid starts too low" in msg for msg in returning_failures))
+        self.assertTrue(
+            any("320x568" in msg and "#fa-hub-next-game-cta" in msg for msg in returning_failures)
+        )
+
+        sweep_failures = evaluate_daily_sweep_lobbies(
+            {
+                "/pt/": {
+                    "390x844": {
+                        "reduced_motion_matched": True,
+                        "has_daily_sweep_class": False,
+                        "confetti_present": False,
+                        "confetti_piece_count": 0,
+                        "all_done_badge_visible": False,
+                        "share_scorecard_visible": False,
+                        "share_image_visible": False,
+                        "overflow_px": 10,
+                        "clipped_controls": [],
+                    },
+                    "320x568": {
+                        "reduced_motion_matched": False,
+                        "has_daily_sweep_class": True,
+                        "confetti_present": True,
+                        "confetti_piece_count": 20,
+                        "all_done_badge_visible": True,
+                        "share_scorecard_visible": True,
+                        "share_image_visible": True,
+                        "overflow_px": 0,
+                        "clipped_controls": [
+                            {
+                                "selector": "#fa-hub-share-image-btn",
+                                "left": 260.0,
+                                "right": 340.0,
+                                "viewportWidth": 320,
+                            }
+                        ],
+                    },
+                }
+            },
+            self.baseline,
+        )
+        self.assertTrue(any("prefers-reduced-motion: reduce" in msg for msg in sweep_failures))
+        self.assertTrue(any("is-daily-sweep" in msg for msg in sweep_failures))
+        self.assertTrue(any("#fa-lobby-sweep-confetti" in msg for msg in sweep_failures))
+        self.assertTrue(any("horizontal overflow=10px" in msg for msg in sweep_failures))
+        self.assertTrue(
+            any("320x568" in msg and "#fa-hub-share-image-btn" in msg for msg in sweep_failures)
+        )
+
+        ret_drift_failures = evaluate_baseline_drift(
+            {
+                "routes": {},
+                "overlays": {},
+                "editorial": {},
+                "high_contrast": {},
+                "returning_user_lobbies": {
+                    "/": {
+                        "390x844": {
+                            "overflow_px": 0,
+                            "undersized_count": 0,
+                            "hitbox_overlaps": [],
+                            "clipped_controls": [],
+                        },
+                        "320x568": {
+                            "overflow_px": 0,
+                            "undersized_count": 0,
+                            "hitbox_overlaps": [],
+                            "clipped_controls": [],
+                        },
+                    }
+                },
+            },
+            {
+                "returning_user_lobbies": {
+                    "max_overflow_px": 2,
+                    "max_clipped_320": 1,
+                    "max_undersized": 1,
+                    "max_overlaps": 1,
+                }
+            },
+        )
+        self.assertTrue(
+            any("returning_user_lobbies.max_overflow_px" in msg for msg in ret_drift_failures)
+        )
+        self.assertTrue(
+            any("returning_user_lobbies.max_clipped_320" in msg for msg in ret_drift_failures)
+        )
+        self.assertTrue(
+            any("returning_user_lobbies.max_undersized" in msg for msg in ret_drift_failures)
+        )
+        self.assertTrue(
+            any("returning_user_lobbies.max_overlaps" in msg for msg in ret_drift_failures)
+        )
 
 
 class TestResultModalShareCardAndDrawer(unittest.TestCase):
