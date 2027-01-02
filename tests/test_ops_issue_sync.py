@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import re
+import tempfile
 import unittest
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -12,6 +14,7 @@ from scripts.ops_issue_sync import (
     DEFAULT_LABELS,
     DEFAULT_OPEN_PULLS_MAX_PAGES,
     MONITORED_WORKFLOWS,
+    UNMONITORED_SCHEDULED_WORKFLOWS,
     _list_open_issues,
     audit_dirty_prs,
     audit_monitored_workflows,
@@ -22,6 +25,310 @@ from scripts.ops_issue_sync import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+def _strip_unquoted_yaml_comment(raw: str) -> str:
+    """Strip a trailing `# ...` YAML comment when outside single or double quotes."""
+    in_single = False
+    in_double = False
+    i = 0
+    while i < len(raw):
+        ch = raw[i]
+        if ch == "'" and not in_double:
+            if in_single and i + 1 < len(raw) and raw[i + 1] == "'":
+                i += 2
+                continue
+            in_single = not in_single
+        elif ch == '"' and not in_single:
+            if ch == '"' and (i == 0 or raw[i - 1] != "\\"):
+                in_double = not in_double
+        elif ch == "#" and not in_single and not in_double:
+            if i == 0 or raw[i - 1].isspace():
+                return raw[:i].rstrip()
+        i += 1
+    return raw.strip()
+
+
+def _unquote_yaml_scalar(raw: str) -> str:
+    """Parse a single-line YAML scalar (unquoted, single-quoted, or double-quoted)."""
+    value = _strip_unquoted_yaml_comment(raw).strip()
+    if len(value) >= 2 and value[0] == "'" and value[-1] == "'":
+        return value[1:-1].replace("''", "'")
+    if len(value) >= 2 and value[0] == '"' and value[-1] == '"':
+        inner = value[1:-1]
+        return (
+            inner.replace('\\"', '"')
+            .replace("\\\\", "\\")
+            .replace("\\n", "\n")
+            .replace("\\t", "\t")
+        )
+    return value
+
+
+def _split_yaml_flow_sequence(raw: str) -> list[str]:
+    """Split an inline YAML flow sequence (`[a, 'b', "c"]`) into unquoted scalar items."""
+    text = _strip_unquoted_yaml_comment(raw).strip()
+    if not (text.startswith("[") and text.endswith("]")):
+        return []
+    inner = text[1:-1].strip()
+    if not inner:
+        return []
+    items: list[str] = []
+    buf: list[str] = []
+    in_single = False
+    in_double = False
+    i = 0
+    while i < len(inner):
+        ch = inner[i]
+        if ch == "'" and not in_double:
+            if in_single and i + 1 < len(inner) and inner[i + 1] == "'":
+                buf.append("''")
+                i += 2
+                continue
+            in_single = not in_single
+            buf.append(ch)
+        elif ch == '"' and not in_single:
+            if i == 0 or inner[i - 1] != "\\":
+                in_double = not in_double
+            buf.append(ch)
+        elif ch == "," and not in_single and not in_double:
+            item = _unquote_yaml_scalar("".join(buf))
+            if item:
+                items.append(item)
+            buf = []
+        else:
+            buf.append(ch)
+        i += 1
+    tail = _unquote_yaml_scalar("".join(buf))
+    if tail:
+        items.append(tail)
+    return items
+
+
+def parse_workflow_metadata(text: str) -> dict[str, Any]:
+    """Extract top-level `name` and whether top-level `on` includes a `schedule` trigger."""
+    workflow_name: str | None = None
+    has_schedule = False
+    in_on_block = False
+    on_child_indent: int | None = None
+
+    for raw_line in text.splitlines():
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+
+        indent = len(raw_line) - len(raw_line.lstrip(" "))
+
+        if indent == 0:
+            in_on_block = False
+            on_child_indent = None
+
+            name_match = re.match(r"^(?:name|'name'|\"name\")\s*:\s*(.*)$", raw_line)
+            if name_match:
+                parsed_name = _unquote_yaml_scalar(name_match.group(1))
+                if parsed_name:
+                    workflow_name = parsed_name
+                continue
+
+            on_match = re.match(r"^(?:on|'on'|\"on\")\s*:\s*(.*)$", raw_line)
+            if on_match:
+                rest = _strip_unquoted_yaml_comment(on_match.group(1)).strip()
+                if not rest:
+                    in_on_block = True
+                elif rest.startswith("["):
+                    events = _split_yaml_flow_sequence(rest)
+                    if "schedule" in events:
+                        has_schedule = True
+                elif rest.startswith("{"):
+                    if re.search(r"(?:^|[{,\s])(?:schedule|'schedule'|\"schedule\")\s*:", rest):
+                        has_schedule = True
+                elif _unquote_yaml_scalar(rest) == "schedule":
+                    has_schedule = True
+            continue
+
+        if in_on_block:
+            if on_child_indent is None:
+                on_child_indent = indent
+            if indent == on_child_indent and re.match(
+                r"^(?:schedule|'schedule'|\"schedule\")\s*:", stripped
+            ):
+                has_schedule = True
+
+    return {"name": workflow_name, "has_schedule": has_schedule}
+
+
+def parse_workflow_run_workflows(text: str) -> list[str]:
+    """Extract workflow names listed under `on.workflow_run.workflows` using stdlib only."""
+    workflows: list[str] = []
+    in_on_block = False
+    on_child_indent: int | None = None
+    in_workflow_run = False
+    workflow_run_child_indent: int | None = None
+    in_workflows_list = False
+    workflows_key_indent: int | None = None
+
+    for raw_line in text.splitlines():
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+
+        indent = len(raw_line) - len(raw_line.lstrip(" "))
+
+        if indent == 0:
+            in_on_block = False
+            on_child_indent = None
+            in_workflow_run = False
+            workflow_run_child_indent = None
+            in_workflows_list = False
+            workflows_key_indent = None
+
+            on_match = re.match(r"^(?:on|'on'|\"on\")\s*:\s*(.*)$", raw_line)
+            if on_match and not _strip_unquoted_yaml_comment(on_match.group(1)).strip():
+                in_on_block = True
+            continue
+
+        if not in_on_block:
+            continue
+
+        if on_child_indent is None:
+            on_child_indent = indent
+
+        if indent == on_child_indent:
+            in_workflow_run = False
+            workflow_run_child_indent = None
+            in_workflows_list = False
+            workflows_key_indent = None
+            if re.match(r"^(?:workflow_run|'workflow_run'|\"workflow_run\")\s*:\s*$", stripped):
+                in_workflow_run = True
+            continue
+
+        if not in_workflow_run:
+            continue
+
+        if in_workflows_list and workflows_key_indent is not None:
+            if indent <= workflows_key_indent and not stripped.startswith("-"):
+                in_workflows_list = False
+                workflows_key_indent = None
+            elif stripped.startswith("-"):
+                item = _unquote_yaml_scalar(stripped[1:].strip())
+                if item:
+                    workflows.append(item)
+                continue
+
+        if workflow_run_child_indent is None:
+            workflow_run_child_indent = indent
+
+        if indent == workflow_run_child_indent:
+            wf_match = re.match(r"^(?:workflows|'workflows'|\"workflows\")\s*:\s*(.*)$", stripped)
+            if wf_match:
+                rest = _strip_unquoted_yaml_comment(wf_match.group(1)).strip()
+                if rest.startswith("["):
+                    workflows.extend(_split_yaml_flow_sequence(rest))
+                elif not rest:
+                    in_workflows_list = True
+                    workflows_key_indent = indent
+
+    return workflows
+
+
+def find_scheduled_workflow_parity_errors(
+    workflows_dir: Path,
+    monitored_workflows: Sequence[Mapping[str, Any]],
+    unmonitored_scheduled_workflows: Mapping[str, str],
+    *,
+    watchdog_filename: str = "ops_watchdog.yml",
+) -> list[str]:
+    """Validate two-way parity between scheduled workflows, MONITORED_WORKFLOWS, and ops_watchdog."""
+    errors: list[str] = []
+
+    workflow_files = sorted(
+        p for p in workflows_dir.iterdir() if p.is_file() and p.suffix in {".yml", ".yaml"}
+    )
+    all_workflow_names: dict[str, list[str]] = {}
+    scheduled_files: dict[str, str | None] = {}
+
+    for wf_path in workflow_files:
+        meta = parse_workflow_metadata(wf_path.read_text(encoding="utf-8"))
+        wf_name = meta["name"]
+        if wf_name:
+            all_workflow_names.setdefault(wf_name, []).append(wf_path.name)
+        if meta["has_schedule"]:
+            scheduled_files[wf_path.name] = wf_name
+
+    # Validate allowlist rationales
+    for filename, rationale in sorted(unmonitored_scheduled_workflows.items()):
+        if not str(rationale).strip():
+            errors.append(
+                f"Allowlisted workflow {filename!r} in UNMONITORED_SCHEDULED_WORKFLOWS must "
+                "include a non-empty rationale."
+            )
+
+    monitored_names_list = [str(spec["name"]) for spec in monitored_workflows]
+    monitored_names = set(monitored_names_list)
+    if len(monitored_names) != len(monitored_names_list):
+        seen: set[str] = set()
+        dupes = sorted(
+            {name for name in monitored_names_list if name in seen or seen.add(name)}  # type: ignore[func-returns-value]
+        )
+        errors.append(f"Duplicate workflow names in MONITORED_WORKFLOWS: {dupes}")
+
+    # Invariant 1: Every scheduled workflow not allowlisted is registered in MONITORED_WORKFLOWS.
+    for filename, wf_name in sorted(scheduled_files.items()):
+        if filename in unmonitored_scheduled_workflows:
+            continue
+        if not wf_name:
+            errors.append(
+                f"Scheduled workflow {filename!r} is missing a top-level `name:` field and "
+                "cannot be matched in MONITORED_WORKFLOWS."
+            )
+            continue
+        if wf_name not in monitored_names:
+            errors.append(
+                f"Scheduled workflow {filename!r} (name={wf_name!r}) is not registered in "
+                "MONITORED_WORKFLOWS (scripts/ops_issue_sync.py) and not allowlisted in "
+                "UNMONITORED_SCHEDULED_WORKFLOWS."
+            )
+
+    # Invariant 2: Every entry in MONITORED_WORKFLOWS matches an existing workflow file `name:`.
+    for wf_name in sorted(monitored_names):
+        if wf_name not in all_workflow_names:
+            errors.append(
+                f"MONITORED_WORKFLOWS entry {wf_name!r} does not match any top-level `name:` "
+                f"in {workflows_dir}."
+            )
+
+    # Invariant 3: ops_watchdog.yml `on.workflow_run.workflows` equals MONITORED_WORKFLOWS names.
+    watchdog_path = workflows_dir / watchdog_filename
+    if not watchdog_path.is_file():
+        errors.append(f"Watchdog workflow file not found: {watchdog_path}")
+    else:
+        watchdog_names_list = parse_workflow_run_workflows(
+            watchdog_path.read_text(encoding="utf-8")
+        )
+        watchdog_names = set(watchdog_names_list)
+        if len(watchdog_names) != len(watchdog_names_list):
+            seen_wd: set[str] = set()
+            dupes_wd = sorted(
+                {name for name in watchdog_names_list if name in seen_wd or seen_wd.add(name)}  # type: ignore[func-returns-value]
+            )
+            errors.append(
+                f"Duplicate workflow names in {watchdog_filename} `on.workflow_run.workflows`: "
+                f"{dupes_wd}"
+            )
+        missing_in_watchdog = sorted(monitored_names - watchdog_names)
+        if missing_in_watchdog:
+            errors.append(
+                f"Workflows in MONITORED_WORKFLOWS missing from {watchdog_filename} "
+                f"`on.workflow_run.workflows`: {missing_in_watchdog}"
+            )
+        extra_in_watchdog = sorted(watchdog_names - monitored_names)
+        if extra_in_watchdog:
+            errors.append(
+                f"Extra or stale workflows in {watchdog_filename} `on.workflow_run.workflows` "
+                f"not in MONITORED_WORKFLOWS: {extra_in_watchdog}"
+            )
+
+    return errors
 
 
 class TestOpsIssueSync(unittest.TestCase):
@@ -1139,6 +1446,222 @@ class TestOpsIssueSync(unittest.TestCase):
                 for method, endpoint, _ in calls
             )
         )
+
+    def test_scheduled_workflow_two_way_parity(self):
+        workflows_dir = REPO_ROOT / ".github" / "workflows"
+        errors = find_scheduled_workflow_parity_errors(
+            workflows_dir,
+            MONITORED_WORKFLOWS,
+            UNMONITORED_SCHEDULED_WORKFLOWS,
+        )
+        self.assertEqual(
+            errors,
+            [],
+            "Ops Watchdog scheduled workflow parity check failed:\n- " + "\n- ".join(errors),
+        )
+        self.assertIn("ops_watchdog.yml", UNMONITORED_SCHEDULED_WORKFLOWS)
+        monitored_names = {spec["name"] for spec in MONITORED_WORKFLOWS}
+        self.assertIn("Weekly Free Football Data Delta Sync", monitored_names)
+        self.assertIn("Sync & Audit Branch Protection Ruleset", monitored_names)
+
+
+class TestScheduledWorkflowParityHelpers(unittest.TestCase):
+    def _write_workflow(self, directory: Path, filename: str, content: str) -> Path:
+        path = directory / filename
+        path.write_text(content, encoding="utf-8")
+        return path
+
+    def test_parse_workflow_metadata_handles_quotes_comments_and_inline_on(self):
+        quoted_meta = parse_workflow_metadata(
+            """
+name: "Quoted: Workflow #1" # trailing comment
+'on':
+  # schedule: commented out must not trigger
+  workflow_dispatch:
+    inputs:
+      schedule:
+        description: 'not a top-level trigger'
+"""
+        )
+        self.assertEqual(quoted_meta["name"], "Quoted: Workflow #1")
+        self.assertFalse(quoted_meta["has_schedule"])
+
+        inline_list_meta = parse_workflow_metadata(
+            """
+name: 'Single Quoted ''Workflow'''
+on: [workflow_dispatch, schedule]
+"""
+        )
+        self.assertEqual(inline_list_meta["name"], "Single Quoted 'Workflow'")
+        self.assertTrue(inline_list_meta["has_schedule"])
+
+    def test_parse_workflow_run_workflows_handles_block_and_inline_sequences(self):
+        block_names = parse_workflow_run_workflows(
+            """
+name: Ops Watchdog
+on:
+  workflow_run:
+    workflows:
+      - Alpha Job
+      - 'Beta: Job'
+      - "Gamma Job" # comment
+    types: [completed]
+  schedule:
+    - cron: '45 */6 * * *'
+"""
+        )
+        self.assertEqual(block_names, ["Alpha Job", "Beta: Job", "Gamma Job"])
+
+        inline_names = parse_workflow_run_workflows(
+            """
+name: Ops Watchdog
+on:
+  workflow_run:
+    workflows: [Alpha Job, "Beta, Job"]
+    types: [completed]
+"""
+        )
+        self.assertEqual(inline_names, ["Alpha Job", "Beta, Job"])
+
+    def test_parity_passes_with_allowlisted_scheduled_workflow(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            wf_dir = Path(tmp)
+            self._write_workflow(
+                wf_dir,
+                "daily_job.yml",
+                "name: Daily Job\non:\n  schedule:\n    - cron: '0 6 * * *'\n",
+            )
+            self._write_workflow(
+                wf_dir,
+                "ops_watchdog.yml",
+                (
+                    "name: Ops Watchdog\n"
+                    "on:\n"
+                    "  workflow_run:\n"
+                    "    workflows:\n"
+                    "      - Daily Job\n"
+                    "    types: [completed]\n"
+                    "  schedule:\n"
+                    "    - cron: '45 */6 * * *'\n"
+                ),
+            )
+            self._write_workflow(
+                wf_dir,
+                "intentional_skip.yaml",
+                "name: Intentional Skip\non:\n  schedule:\n    - cron: '0 1 * * *'\n",
+            )
+            errors = find_scheduled_workflow_parity_errors(
+                wf_dir,
+                [{"slug": "daily-job", "name": "Daily Job"}],
+                {
+                    "ops_watchdog.yml": "Watchdog cannot monitor itself.",
+                    "intentional_skip.yaml": "Intentionally excluded test fixture.",
+                },
+            )
+            self.assertEqual(errors, [])
+
+    def test_parity_detects_missing_registration_for_scheduled_workflow(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            wf_dir = Path(tmp)
+            self._write_workflow(
+                wf_dir,
+                "unregistered_sync.yaml",
+                "name: Unregistered Sync\non:\n  schedule:\n    - cron: '0 7 * * 1'\n",
+            )
+            self._write_workflow(
+                wf_dir,
+                "ops_watchdog.yml",
+                (
+                    "name: Ops Watchdog\n"
+                    "on:\n"
+                    "  workflow_run:\n"
+                    "    workflows: []\n"
+                    "  schedule:\n"
+                    "    - cron: '45 */6 * * *'\n"
+                ),
+            )
+            errors = find_scheduled_workflow_parity_errors(
+                wf_dir,
+                [],
+                {"ops_watchdog.yml": "Watchdog cannot monitor itself."},
+            )
+            self.assertEqual(len(errors), 1)
+            self.assertIn("unregistered_sync.yaml", errors[0])
+            self.assertIn("Unregistered Sync", errors[0])
+
+    def test_parity_detects_extra_and_missing_ops_watchdog_entries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            wf_dir = Path(tmp)
+            self._write_workflow(
+                wf_dir,
+                "daily_a.yml",
+                "name: Daily A\non:\n  schedule:\n    - cron: '0 6 * * *'\n",
+            )
+            self._write_workflow(
+                wf_dir,
+                "daily_b.yml",
+                "name: Daily B\non:\n  schedule:\n    - cron: '0 7 * * *'\n",
+            )
+            self._write_workflow(
+                wf_dir,
+                "ops_watchdog.yml",
+                (
+                    "name: Ops Watchdog\n"
+                    "on:\n"
+                    "  workflow_run:\n"
+                    "    workflows:\n"
+                    "      - Daily A\n"
+                    "      - Stale Ghost Workflow\n"
+                    "    types: [completed]\n"
+                    "  schedule:\n"
+                    "    - cron: '45 */6 * * *'\n"
+                ),
+            )
+            errors = find_scheduled_workflow_parity_errors(
+                wf_dir,
+                [
+                    {"slug": "daily-a", "name": "Daily A"},
+                    {"slug": "daily-b", "name": "Daily B"},
+                ],
+                {"ops_watchdog.yml": "Watchdog cannot monitor itself."},
+            )
+            joined = "\n".join(errors)
+            self.assertIn("missing from ops_watchdog.yml", joined)
+            self.assertIn("Daily B", joined)
+            self.assertIn("Extra or stale workflows in ops_watchdog.yml", joined)
+            self.assertIn("Stale Ghost Workflow", joined)
+
+    def test_parity_detects_renamed_workflow(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            wf_dir = Path(tmp)
+            self._write_workflow(
+                wf_dir,
+                "daily_sync.yml",
+                "name: Daily Sync v2\non:\n  schedule:\n    - cron: '0 6 * * *'\n",
+            )
+            self._write_workflow(
+                wf_dir,
+                "ops_watchdog.yml",
+                (
+                    "name: Ops Watchdog\n"
+                    "on:\n"
+                    "  workflow_run:\n"
+                    "    workflows:\n"
+                    "      - Daily Sync v1\n"
+                    "    types: [completed]\n"
+                    "  schedule:\n"
+                    "    - cron: '45 */6 * * *'\n"
+                ),
+            )
+            errors = find_scheduled_workflow_parity_errors(
+                wf_dir,
+                [{"slug": "daily-sync", "name": "Daily Sync v1"}],
+                {"ops_watchdog.yml": "Watchdog cannot monitor itself."},
+            )
+            joined = "\n".join(errors)
+            self.assertIn("Daily Sync v2", joined)
+            self.assertIn("Daily Sync v1", joined)
+            self.assertIn("does not match any top-level `name:`", joined)
 
 
 if __name__ == "__main__":
