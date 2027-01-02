@@ -602,30 +602,65 @@ class TestLive1v1RoomsE2E(PlaywrightE2ETestCase):
                         expect(live_tab).to_have_attribute("aria-pressed", "false")
                         expect(async_tab).to_have_attribute("aria-pressed", "true")
 
+                        career_card = page.locator(
+                            'a[data-play-card="1"][data-default-href*="career_flight.html?mode=open-challenge"]'
+                        )
+                        expect(career_card).to_be_visible(timeout=5000)
+
                         live_tab.click()
                         expect(live_tab).to_have_attribute("aria-pressed", "true", timeout=5000)
                         expect(async_tab).to_have_attribute("aria-pressed", "false", timeout=5000)
+                        expect(career_card).to_be_hidden(timeout=5000)
 
                         card_state = page.evaluate(
                             """() => {
                                 const cards = Array.from(document.querySelectorAll('a[data-play-card="1"]'));
+                                const visibleCards = cards.filter(
+                                    (c) => !c.hidden && !c.classList.contains('hidden') && c.getAttribute('aria-hidden') !== 'true'
+                                );
+                                const career = cards.find((c) =>
+                                    (c.getAttribute('data-default-href') || '').includes('career_flight.html')
+                                );
                                 return {
-                                    count: cards.length,
-                                    allMatchedLiveHref: cards.every((c) => {
+                                    totalCount: cards.length,
+                                    visibleCount: visibleCards.length,
+                                    allVisibleMatchedLiveHref: visibleCards.every((c) => {
                                         const liveHref = c.getAttribute('data-live-href');
                                         return Boolean(liveHref) && c.getAttribute('href') === liveHref;
                                     }),
-                                    sampleHref: cards[0]?.getAttribute('href') || '',
-                                    sampleTag: cards[0]?.querySelector('[data-play-card-tag]')?.textContent?.trim() || '',
+                                    careerHidden: Boolean(
+                                        career &&
+                                        career.hidden &&
+                                        career.classList.contains('hidden') &&
+                                        career.getAttribute('aria-hidden') === 'true' &&
+                                        !career.hasAttribute('data-live-href')
+                                    ),
+                                    headingText: document.getElementById('play-launcher-heading')?.textContent?.trim() || '',
+                                    sampleHref: visibleCards[0]?.getAttribute('href') || '',
+                                    sampleTag: visibleCards[0]?.querySelector('[data-play-card-tag]')?.textContent?.trim() || '',
                                     scrollWidth: document.documentElement.scrollWidth,
                                     innerWidth: window.innerWidth,
                                 };
                             }"""
                         )
-                        self.assertGreaterEqual(card_state["count"], 10)
+                        self.assertGreaterEqual(card_state["visibleCount"], 10)
+                        self.assertLess(
+                            card_state["visibleCount"],
+                            card_state["totalCount"],
+                            f"Expected unsupported Live 1v1 cards to be hidden on {path}",
+                        )
                         self.assertTrue(
-                            card_state["allMatchedLiveHref"],
-                            f"Expected all cards to switch to data-live-href on {path}",
+                            card_state["allVisibleMatchedLiveHref"],
+                            f"Expected all visible cards to switch to data-live-href on {path}",
+                        )
+                        self.assertTrue(
+                            card_state["careerHidden"],
+                            f"Expected career_flight card to be hidden in Live 1v1 mode on {path}",
+                        )
+                        self.assertIn(
+                            str(card_state["visibleCount"]),
+                            card_state["headingText"],
+                            f"Expected Live 1v1 heading to match visible card count on {path}: {card_state['headingText']}",
                         )
                         self.assertIn(expected_prefix, card_state["sampleHref"])
                         self.assertEqual(card_state["sampleTag"], expected_tag)
@@ -635,6 +670,26 @@ class TestLive1v1RoomsE2E(PlaywrightE2ETestCase):
                             f"Horizontal overflow on {path} ({vp_name}): "
                             f"scrollWidth={card_state['scrollWidth']} > innerWidth={card_state['innerWidth']}",
                         )
+
+                        # Switch back to Async Challenge and confirm career_flight reappears
+                        async_tab.click()
+                        expect(async_tab).to_have_attribute("aria-pressed", "true", timeout=5000)
+                        expect(live_tab).to_have_attribute("aria-pressed", "false", timeout=5000)
+                        expect(career_card).to_be_visible(timeout=5000)
+                        self.assertIsNone(career_card.get_attribute("aria-hidden"))
+                        self.assertIn(
+                            "career_flight.html?mode=open-challenge",
+                            career_card.get_attribute("href") or "",
+                        )
+
+                        # Deep-linking with ?tab=live hides unsupported cards on initial load
+                        if vp_name == "desktop":
+                            page.goto(
+                                self.url_for(f"{path}?tab=live"), wait_until="domcontentloaded"
+                            )
+                            expect(live_tab).to_have_attribute("aria-pressed", "true", timeout=5000)
+                            expect(career_card).to_be_hidden(timeout=5000)
+
                         guard.assert_no_errors(context=f"{lang} hub {vp_name}")
                     finally:
                         context.close()

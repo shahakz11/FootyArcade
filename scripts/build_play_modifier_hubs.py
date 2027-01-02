@@ -669,7 +669,7 @@ def _render_comparison_table(
 LIVE_ROOM_GAS_URL = "https://script.google.com/macros/s/AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA/exec"
 
 
-def _render_live_1v1_entry_bar(cfg: dict, code: str, game_prefix: str) -> str:
+def _render_live_1v1_entry_bar(cfg: dict, code: str, game_prefix: str, live_mode_count: int) -> str:
     if cfg["slug"] not in ("pass-and-play", "online-challenge"):
         return ""
     is_es = code == "es"
@@ -693,7 +693,7 @@ def _render_live_1v1_entry_bar(cfg: dict, code: str, game_prefix: str) -> str:
         invalid_msg = "Digite um código válido de 6 caracteres (ex: K7M-4PX)."
         not_found_msg = "Sala não encontrada ou expirada. Confira o código."
         net_err_msg = "Erro de rede ao buscar a sala. Tente novamente."
-        live_heading = "CRIE UMA SALA 1V1 AO VIVO EM QUALQUER MODO (12 MODOS)"
+        live_heading = f"CRIE UMA SALA 1V1 AO VIVO EM QUALQUER MODO ({live_mode_count} MODOS)"
         live_tag = "1V1 AO VIVO"
     elif is_es:
         tab_local = "Pasa y Juega Local"
@@ -708,7 +708,7 @@ def _render_live_1v1_entry_bar(cfg: dict, code: str, game_prefix: str) -> str:
         invalid_msg = "Introduce un código válido de 6 caracteres (ej. K7M-4PX)."
         not_found_msg = "Sala no encontrada o expirada. Revisa el código."
         net_err_msg = "Error de red al buscar la sala. Inténtalo de nuevo."
-        live_heading = "CREA UNA SALA 1V1 EN VIVO AL INSTANTE (12 MODOS)"
+        live_heading = f"CREA UNA SALA 1V1 EN VIVO AL INSTANTE ({live_mode_count} MODOS)"
         live_tag = "1V1 EN VIVO"
     else:
         tab_local = "Local Pass & Play"
@@ -723,7 +723,7 @@ def _render_live_1v1_entry_bar(cfg: dict, code: str, game_prefix: str) -> str:
         invalid_msg = "Enter a valid 6-character room code (e.g. K7M-4PX)."
         not_found_msg = "Room not found or expired. Double-check the code."
         net_err_msg = "Network error looking up room. Please try again."
-        live_heading = "CREATE A LIVE 1V1 ROOM INSTANTLY (12 MODES)"
+        live_heading = f"CREATE A LIVE 1V1 ROOM INSTANTLY ({live_mode_count} MODES)"
         live_tag = "LIVE 1V1"
 
     active_cls = "bg-accent/20 text-accent border-accent/60 shadow-sm"
@@ -791,68 +791,87 @@ def _render_live_1v1_entry_bar(cfg: dict, code: str, game_prefix: str) -> str:
             var ACTIVE_CLS = "{active_cls}".split(" ");
             var IDLE_CLS = "{idle_cls}".split(" ");
 
-            var defaultBtn = document.querySelector('[data-hub-tab="default"]');
-            var liveBtn = document.getElementById("fa-hub-tab-live");
-            var headingEl = document.getElementById("play-launcher-heading");
-            var defaultHeading = headingEl ? headingEl.textContent : "";
+            function initLiveEntryBar() {{
+                var defaultBtn = document.querySelector('[data-hub-tab="default"]');
+                var liveBtn = document.getElementById("fa-hub-tab-live");
+                var headingEl = document.getElementById("play-launcher-heading");
+                var defaultHeading = headingEl ? headingEl.textContent : "";
 
-            function setBtnStyle(btn, active) {{
-                if (!btn) return;
-                btn.setAttribute("aria-pressed", active ? "true" : "false");
-                (active ? IDLE_CLS : ACTIVE_CLS).forEach(function (c) {{ if (c) btn.classList.remove(c); }});
-                (active ? ACTIVE_CLS : IDLE_CLS).forEach(function (c) {{ if (c) btn.classList.add(c); }});
+                function setBtnStyle(btn, active) {{
+                    if (!btn) return;
+                    btn.setAttribute("aria-pressed", active ? "true" : "false");
+                    (active ? IDLE_CLS : ACTIVE_CLS).forEach(function (c) {{ if (c) btn.classList.remove(c); }});
+                    (active ? ACTIVE_CLS : IDLE_CLS).forEach(function (c) {{ if (c) btn.classList.add(c); }});
+                }}
+
+                function setTab(mode) {{
+                    var isLive = mode === "live";
+                    setBtnStyle(defaultBtn, !isLive);
+                    setBtnStyle(liveBtn, isLive);
+                    if (headingEl) headingEl.textContent = isLive ? LIVE_HEADING : defaultHeading;
+                    document.querySelectorAll('a[data-play-card="1"]').forEach(function (card) {{
+                        var liveHref = card.getAttribute("data-live-href");
+                        var defaultHref = card.getAttribute("data-default-href");
+                        if (isLive && !liveHref) {{
+                            card.classList.add("hidden");
+                            card.hidden = true;
+                            card.setAttribute("aria-hidden", "true");
+                            return;
+                        }}
+                        card.classList.remove("hidden");
+                        card.hidden = false;
+                        card.removeAttribute("aria-hidden");
+                        var targetHref = isLive ? liveHref : defaultHref;
+                        if (targetHref) card.setAttribute("href", targetHref);
+                        var tagEl = card.querySelector("[data-play-card-tag]");
+                        if (tagEl) tagEl.textContent = isLive ? LIVE_TAG : (card.getAttribute("data-default-tag") || tagEl.textContent);
+                    }});
+                }}
+
+                if (defaultBtn) defaultBtn.addEventListener("click", function () {{ setTab("default"); }});
+                if (liveBtn) liveBtn.addEventListener("click", function () {{ setTab("live"); }});
+                try {{
+                    var params = new URLSearchParams(window.location.search || "");
+                    if (params.get("tab") === "live") setTab("live");
+                }} catch (_) {{}}
+
+                var form = document.getElementById("fa-hub-live-join-form");
+                var input = document.getElementById("fa-hub-live-code-input");
+                var submitBtn = document.getElementById("fa-hub-live-join-btn");
+                var errEl = document.getElementById("fa-hub-live-join-err");
+                if (form && input) {{
+                    form.addEventListener("submit", function (e) {{
+                        e.preventDefault();
+                        var raw = String(input.value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+                        if (errEl) {{ errEl.classList.add("hidden"); errEl.textContent = ""; }}
+                        if (!/^[A-Z0-9]{{6}}$/.test(raw)) {{
+                            if (errEl) {{ errEl.textContent = INVALID_MSG; errEl.classList.remove("hidden"); }}
+                            return;
+                        }}
+                        if (submitBtn) {{ submitBtn.disabled = true; submitBtn.textContent = JOINING_LABEL; }}
+                        fetch(GAS_URL + "?action=get_live_room&code=" + encodeURIComponent(raw), {{ method: "GET", mode: "cors", credentials: "omit" }})
+                            .then(function (res) {{ return res.json(); }})
+                            .then(function (data) {{
+                                if (data && data.status === "success" && data.room && data.room.gameId) {{
+                                    window.location.assign(GAME_PREFIX + encodeURIComponent(data.room.gameId) + ".html?room=" + encodeURIComponent(raw));
+                                    return;
+                                }}
+                                if (errEl) {{ errEl.textContent = NOT_FOUND_MSG; errEl.classList.remove("hidden"); }}
+                            }})
+                            .catch(function () {{
+                                if (errEl) {{ errEl.textContent = NET_ERR_MSG; errEl.classList.remove("hidden"); }}
+                            }})
+                            .finally(function () {{
+                                if (submitBtn) {{ submitBtn.disabled = false; submitBtn.textContent = JOIN_LABEL; }}
+                            }});
+                    }});
+                }}
             }}
 
-            function setTab(mode) {{
-                var isLive = mode === "live";
-                setBtnStyle(defaultBtn, !isLive);
-                setBtnStyle(liveBtn, isLive);
-                if (headingEl) headingEl.textContent = isLive ? LIVE_HEADING : defaultHeading;
-                document.querySelectorAll('a[data-play-card="1"]').forEach(function (card) {{
-                    var targetHref = isLive ? card.getAttribute("data-live-href") : card.getAttribute("data-default-href");
-                    if (targetHref) card.setAttribute("href", targetHref);
-                    var tagEl = card.querySelector("[data-play-card-tag]");
-                    if (tagEl) tagEl.textContent = isLive ? LIVE_TAG : (card.getAttribute("data-default-tag") || tagEl.textContent);
-                }});
-            }}
-
-            if (defaultBtn) defaultBtn.addEventListener("click", function () {{ setTab("default"); }});
-            if (liveBtn) liveBtn.addEventListener("click", function () {{ setTab("live"); }});
-            try {{
-                var params = new URLSearchParams(window.location.search || "");
-                if (params.get("tab") === "live") setTab("live");
-            }} catch (_) {{}}
-
-            var form = document.getElementById("fa-hub-live-join-form");
-            var input = document.getElementById("fa-hub-live-code-input");
-            var submitBtn = document.getElementById("fa-hub-live-join-btn");
-            var errEl = document.getElementById("fa-hub-live-join-err");
-            if (form && input) {{
-                form.addEventListener("submit", function (e) {{
-                    e.preventDefault();
-                    var raw = String(input.value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-                    if (errEl) {{ errEl.classList.add("hidden"); errEl.textContent = ""; }}
-                    if (!/^[A-Z0-9]{{6}}$/.test(raw)) {{
-                        if (errEl) {{ errEl.textContent = INVALID_MSG; errEl.classList.remove("hidden"); }}
-                        return;
-                    }}
-                    if (submitBtn) {{ submitBtn.disabled = true; submitBtn.textContent = JOINING_LABEL; }}
-                    fetch(GAS_URL + "?action=get_live_room&code=" + encodeURIComponent(raw), {{ method: "GET", mode: "cors", credentials: "omit" }})
-                        .then(function (res) {{ return res.json(); }})
-                        .then(function (data) {{
-                            if (data && data.status === "success" && data.room && data.room.gameId) {{
-                                window.location.assign(GAME_PREFIX + encodeURIComponent(data.room.gameId) + ".html?room=" + encodeURIComponent(raw));
-                                return;
-                            }}
-                            if (errEl) {{ errEl.textContent = NOT_FOUND_MSG; errEl.classList.remove("hidden"); }}
-                        }})
-                        .catch(function () {{
-                            if (errEl) {{ errEl.textContent = NET_ERR_MSG; errEl.classList.remove("hidden"); }}
-                        }})
-                        .finally(function () {{
-                            if (submitBtn) {{ submitBtn.disabled = false; submitBtn.textContent = JOIN_LABEL; }}
-                        }});
-                }});
+            if (document.readyState === "loading") {{
+                document.addEventListener("DOMContentLoaded", initLiveEntryBar);
+            }} else {{
+                initLiveEntryBar();
             }}
         }})();
         </script>"""
@@ -923,6 +942,7 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
                     g.get("accentHex", "#10b981"),
                     "2J LOCAL" if is_pt else "2P LOCAL",
                     g.get("icon", "sports_soccer"),
+                    True,
                 )
             )
         launcher_heading = (
@@ -939,6 +959,9 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
             gname = get_game_locale_field(g, "name", code)
             gdesc = get_game_locale_field(g, "description", code)
             href = f"{game_prefix}{g['id']}.html?mode=open-challenge"
+            supports_live_1v1 = bool(
+                g.get("supportsPassAndPlay") or g.get("supports_pass_and_play")
+            )
             launcher_items.append(
                 (
                     gname,
@@ -947,6 +970,7 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
                     g.get("accentHex", "#0ea5e9"),
                     "DESAFIO 1V1" if is_pt else ("RETO 1V1" if is_es else "1V1 SEED"),
                     g.get("icon", "sports_soccer"),
+                    supports_live_1v1,
                 )
             )
         launcher_heading = (
@@ -1150,9 +1174,14 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
     play_now_label = "JOGAR AGORA" if is_pt else ("JUGAR AHORA" if is_es else "PLAY NOW")
     supports_live_toggle = cfg["slug"] in ("pass-and-play", "online-challenge")
 
-    def _card_live_attrs(href_val: str, tag_val: str) -> str:
+    def _card_live_attrs(href_val: str, tag_val: str, supports_live_1v1: bool) -> str:
         if not supports_live_toggle:
             return ""
+        if not supports_live_1v1:
+            return (
+                f' data-play-card="1" data-default-href="{_esc(href_val)}"'
+                f' data-live-supported="0" data-default-tag="{_esc(tag_val)}"'
+            )
         live_href = href_val.split("?")[0] + "?mode=live-1v1"
         return (
             f' data-play-card="1" data-default-href="{_esc(href_val)}"'
@@ -1160,7 +1189,7 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
         )
 
     cards_html = "\n".join(
-        f"""                <a href="{href}"{' rel="nofollow"' if "?" in href else ""}{_card_live_attrs(href, tag)} class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
+        f"""                <a href="{href}"{' rel="nofollow"' if "?" in href else ""}{_card_live_attrs(href, tag, supports_live_1v1)} class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
                     <div class="space-y-1.5">
                         <div class="flex items-center justify-between gap-2">
                             <span data-play-card-tag="1" class="font-mono text-[10px] uppercase tracking-widest fa-accent-{accent_hue_from_hex(col)}">{_esc(tag)}</span>
@@ -1174,8 +1203,11 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>"""
-        for gname, gdesc, href, col, tag, icon_name in (
-            item if len(item) == 6 else (*item, "public") for item in launcher_items
+        for gname, gdesc, href, col, tag, icon_name, supports_live_1v1 in (
+            item
+            if len(item) == 7
+            else ((*item, False) if len(item) == 6 else (*item, "public", False))
+            for item in launcher_items
         )
     )
 
@@ -1321,7 +1353,7 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
         breadcrumb_first=True,
     )
 
-    live_entry_html = _render_live_1v1_entry_bar(cfg, code, game_prefix)
+    live_entry_html = _render_live_1v1_entry_bar(cfg, code, game_prefix, pnp_count)
     main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-3">
             <nav aria-label="{nav_aria}" data-breadcrumb="true" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{home_crumb}</a>
