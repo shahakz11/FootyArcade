@@ -1,6 +1,6 @@
 {
   "schema_version": 3,
-  "description": "Ratchet baseline for Playmaker visual rubric & mobile density CI gate across 71 EN/ES/PT routes (26 core + 45 representative hubs, guides, legal, and utility templates), 9 interactive overlays, below-fold controls, Editorial light & dark parity, light & dark high-contrast modes, default-motion celebrations, and CLS budgets. Enforced by evaluate_baseline_drift: zero dead slack above measured integer counts and <= 0.03 margin on per-route CLS caps.",
+  "description": "Ratchet baseline for Playmaker visual rubric & mobile density CI gate across 86 EN/ES/PT routes (28 core + 58 representative PT-BR, hub, guide, legal, and utility templates), 9 interactive overlays, seeded returning-user & daily-sweep lobbies, below-fold controls, Editorial light & dark parity, light & dark high-contrast modes, default-motion celebrations, and CLS budgets. Enforced by evaluate_baseline_drift: zero dead slack above measured integer counts and <= 0.03 margin on per-route CLS caps.",
   "horizontal_overflow": {
     "max_overflow_routes": 0,
     "max_clipped_controls_320": 0,
@@ -50,10 +50,18 @@
       "/es/games/more_or_less.html": 0,
       "/pt/": 0,
       "/pt/games/top_transfers.html": 0,
+      "/pt/games/transfer_destination.html": 0,
+      "/pt/games/top_scorers.html": 0,
       "/pt/games/club_connect.html": 0,
-      "/pt/games/more_or_less.html": 0,
+      "/pt/games/player_chain.html": 0,
       "/pt/games/passport_fc.html": 0,
       "/pt/games/played_with.html": 0,
+      "/pt/games/linem_up.html": 0,
+      "/pt/games/teammates.html": 0,
+      "/pt/games/this_and_that.html": 0,
+      "/pt/games/anyone_but.html": 0,
+      "/pt/games/more_or_less.html": 0,
+      "/pt/games/footy_grid.html": 0,
       "/leagues/premier-league/": 0,
       "/leagues/europa-league/": 0,
       "/es/ligas/europa-league/": 0,
@@ -63,14 +71,18 @@
       "/pt/ligas/copa-libertadores/": 0,
       "/leagues/europa-league/top-transfers/": 0,
       "/es/ligas/europa-league/top-fichajes/": 0,
+      "/pt/ligas/europa-league/top-transferencias/": 0,
       "/answers/": 0,
       "/es/respuestas/": 0,
+      "/pt/respostas/": 0,
       "/answers/<latest>/": 0,
       "/es/respuestas/<latest>/": 0,
+      "/pt/respostas/<latest>/": 0,
       "/trivia/": 2,
       "/es/trivia/": 2,
       "/guides/how-to-play/": 0,
       "/es/guias/como-jugar/": 0,
+      "/pt/guias/como-jogar/": 0,
       "/guides/transfer-trivia-fact-check/": 0,
       "/clubs/barcelona/": 0,
       "/es/clubes/barcelona/": 0,
@@ -80,6 +92,7 @@
       "/nations/brazil/": 0,
       "/leagues/": 0,
       "/play/pass-and-play/": 0,
+      "/pt/jogar/passa-e-joga/": 0,
       "/clubs/": 0,
       "/guides/": 0,
       "/privacy.html": 2,
@@ -97,7 +110,7 @@
   },
   "below_fold_controls": {
     "min_size_px": 44,
-    "max_total_undersized": 52,
+    "max_total_undersized": 55,
     "max_clipped_controls_320": 0,
     "per_route_max_undersized": {
       "/": 0,
@@ -128,10 +141,18 @@
       "/es/games/more_or_less.html": 0,
       "/pt/": 0,
       "/pt/games/top_transfers.html": 0,
+      "/pt/games/transfer_destination.html": 0,
+      "/pt/games/top_scorers.html": 0,
       "/pt/games/club_connect.html": 0,
-      "/pt/games/more_or_less.html": 0,
+      "/pt/games/player_chain.html": 0,
       "/pt/games/passport_fc.html": 0,
       "/pt/games/played_with.html": 0,
+      "/pt/games/linem_up.html": 0,
+      "/pt/games/teammates.html": 0,
+      "/pt/games/this_and_that.html": 0,
+      "/pt/games/anyone_but.html": 0,
+      "/pt/games/more_or_less.html": 0,
+      "/pt/games/footy_grid.html": 0,
       "/leagues/premier-league/": 0,
       "/leagues/europa-league/": 0,
       "/es/ligas/europa-league/": 0,
@@ -141,14 +162,18 @@
       "/pt/ligas/copa-libertadores/": 0,
       "/leagues/europa-league/top-transfers/": 3,
       "/es/ligas/europa-league/top-fichajes/": 3,
+      "/pt/ligas/europa-league/top-transferencias/": 3,
       "/answers/": 0,
       "/es/respuestas/": 0,
+      "/pt/respostas/": 0,
       "/answers/<latest>/": 0,
       "/es/respuestas/<latest>/": 0,
+      "/pt/respostas/<latest>/": 0,
       "/trivia/": 0,
       "/es/trivia/": 0,
       "/guides/how-to-play/": 0,
       "/es/guias/como-jugar/": 0,
+      "/pt/guias/como-jogar/": 0,
       "/guides/transfer-trivia-fact-check/": 0,
       "/clubs/barcelona/": 0,
       "/es/clubes/barcelona/": 0,
@@ -158,6 +183,7 @@
       "/nations/brazil/": 0,
       "/leagues/": 0,
       "/play/pass-and-play/": 0,
+      "/pt/jogar/passa-e-joga/": 0,
       "/clubs/": 0,
       "/guides/": 0,
       "/privacy.html": 6,
@@ -240,6 +266,9 @@
         "/games/top_transfers.html": 0,
         "/games/more_or_less.html": 0,
         "/games/passport_fc.html": 0,
+        "/pt/games/top_transfers.html": 0,
+        "/pt/games/more_or_less.html": 0,
+        "/pt/games/passport_fc.html": 0,
         "/leagues/europa-league/": 0,
         "/leagues/brasileirao/": 0,
         "/offline.html": 0
@@ -251,6 +280,9 @@
         "/games/top_transfers.html": 0,
         "/games/more_or_less.html": 0,
         "/games/passport_fc.html": 0,
+        "/pt/games/top_transfers.html": 0,
+        "/pt/games/more_or_less.html": 0,
+        "/pt/games/passport_fc.html": 0,
         "/leagues/europa-league/": 0,
         "/leagues/brasileirao/": 0,
         "/offline.html": 0
@@ -274,12 +306,25 @@
     "max_cls": 0.1,
     "drift_margin": 0.03,
     "per_route_max_cls": {
+      "/pt/games/anyone_but.html": {
+        "320x568": 0.14
+      },
       "/leagues/europa-league/top-transfers/": {
         "390x844": 0.13
       },
       "/es/ligas/europa-league/top-fichajes/": {
         "390x844": 0.13
+      },
+      "/pt/ligas/europa-league/top-transferencias/": {
+        "390x844": 0.13
       }
     }
+  },
+  "returning_user_lobbies": {
+    "max_overflow_px": 0,
+    "max_clipped_320": 0,
+    "max_undersized": 1,
+    "max_overlaps": 0,
+    "lobby_max_grid_top_px": 500
   }
 }
