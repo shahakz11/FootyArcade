@@ -255,6 +255,7 @@ const ALLTIME_LEADERBOARD_HEADERS = [
   'Days Played',
   'Last Played UTC Date',
   'Updated At',
+  'Last Rolled UTC Date',
 ];
 const PRIVATE_LEAGUES_SHEET_NAME = 'Private_Leagues';
 const PRIVATE_LEAGUE_MEMBERS_SHEET_NAME = 'Private_League_Members';
@@ -19413,6 +19414,7 @@ function getAllTimeLeaderboardColIndices_(headers) {
     daysPlayedIdx: resolveHeaderIdx_(headerMap, 'days played', 4),
     lastPlayedUtcDateIdx: resolveHeaderIdx_(headerMap, 'last played utc date', 5),
     updatedAtIdx: resolveHeaderIdx_(headerMap, 'updated at', 6),
+    lastRolledUtcDateIdx: resolveHeaderIdx_(headerMap, 'last rolled utc date', 7),
   };
 }
 
@@ -20611,21 +20613,23 @@ function handleGetDailyLeaderboard_(params) {
 
 /**
  * Rolls up expired Daily_Leaderboard_Entries rows into AllTime_Leaderboard_Totals
- * (deduplicated by UTC Date + Game ID, guarded by a persisted watermark date)
- * before deleting expired rows from Daily_Leaderboard_Entries.
+ * one ascending UTC date at a time (deduplicated by UTC Date + Game ID, guarded by
+ * both a per-row Last Rolled UTC Date column and a persisted watermark date, and
+ * bounded by the shared execution timer) before deleting confirmed expired rows.
  */
-function rollupExpiredRowsToAllTimeInLock_(doc, expiredRows, lbCols, sheetTz) {
-  const watermarkDate = readAllTimeLeaderboardRollupWatermark_();
-  const deltaByPid = new Map();
-  let maxRolledDate = watermarkDate;
-  let eligibleRowCount = 0;
+function rollupExpiredRowsToAllTimeInLock_(doc, expiredRows, lbCols, sheetTz, timer) {
+  const isTimerExpired = () =>
+    Boolean(timer && typeof timer.isExpired === 'function' && timer.isExpired());
+  const initialWatermarkDate = readAllTimeLeaderboardRollupWatermark_();
+  let confirmedWatermarkDate = initialWatermarkDate;
+  const deltaByDate = new Map();
 
   for (let i = 0; i < expiredRows.length; i++) {
     const row = expiredRows[i];
     if (!Array.isArray(row)) continue;
     const rowDate = normalizeSheetDateString_(row[lbCols.utcDateIdx], sheetTz);
     if (!rowDate) continue;
-    if (watermarkDate && rowDate <= watermarkDate) continue;
+    if (initialWatermarkDate && rowDate <= initialWatermarkDate) continue;
     const pid = String(unquoteSheetCell_(row[lbCols.participantIdIdx]) || '').trim();
     if (!pid) continue;
     const gameId = String(unquoteSheetCell_(row[lbCols.gameIdIdx]) || '')
@@ -20637,9 +20641,10 @@ function rollupExpiredRowsToAllTimeInLock_(doc, expiredRows, lbCols, sheetTz) {
     const tsMs = parseSheetTimestampMs_(row[lbCols.updatedAtIdx]);
     const safeTs = Number.isFinite(tsMs) ? tsMs : 0;
 
-    eligibleRowCount += 1;
-    if (!maxRolledDate || rowDate > maxRolledDate) {
-      maxRolledDate = rowDate;
+    let deltaByPid = deltaByDate.get(rowDate);
+    if (!deltaByPid) {
+      deltaByPid = new Map();
+      deltaByDate.set(rowDate, deltaByPid);
     }
 
     let rec = deltaByPid.get(pid);
@@ -20651,9 +20656,11 @@ function rollupExpiredRowsToAllTimeInLock_(doc, expiredRows, lbCols, sheetTz) {
         lastPlayedUtcDate: rowDate,
         daysSet: new Set(),
         games: new Map(),
+        entryCount: 0,
       };
       deltaByPid.set(pid, rec);
     }
+    rec.entryCount += 1;
     rec.daysSet.add(rowDate);
     if (rowDate > rec.lastPlayedUtcDate) {
       rec.lastPlayedUtcDate = rowDate;
@@ -20671,13 +20678,16 @@ function rollupExpiredRowsToAllTimeInLock_(doc, expiredRows, lbCols, sheetTz) {
     );
   }
 
-  if (deltaByPid.size === 0) {
+  if (deltaByDate.size === 0) {
     return {
       rolledUpEntries: 0,
       rolledUpParticipants: 0,
-      watermarkDate: watermarkDate,
+      watermarkDate: confirmedWatermarkDate,
+      partial: false,
     };
   }
+
+  const sortedDates = Array.from(deltaByDate.keys()).sort();
 
   const persistedSpreadsheetId = getPersistedSpreadsheetId_();
   let atSheet = null;
@@ -20712,163 +20722,234 @@ function rollupExpiredRowsToAllTimeInLock_(doc, expiredRows, lbCols, sheetTz) {
   }
 
   const nowIso = new Date().toISOString();
-  const modifiedRowIndices = new Set();
-  const rowsToAppend = [];
+  let rolledUpEntries = 0;
+  const rolledUpParticipantIds = new Set();
+  let partial = false;
+  let partialReason = '';
 
-  deltaByPid.forEach((delta, pid) => {
-    let deltaPoints = 0;
-    delta.games.forEach((g) => {
-      deltaPoints += g.pts;
-    });
-    const deltaGames = delta.games.size;
-    const deltaDays = delta.daysSet.size;
-    const deltaUpdatedIso = delta.latestTs > 0 ? new Date(delta.latestTs).toISOString() : nowIso;
-
-    if (existingRowIdxByPid.has(pid)) {
-      const idx = existingRowIdxByPid.get(pid);
-      const row = existingRows[idx].slice();
-      while (row.length < numCols) row.push('');
-      const prevPoints = Math.max(0, Math.round(Number(row[atCols.totalPointsIdx]) || 0));
-      const prevGames = Math.max(0, Math.round(Number(row[atCols.gamesCompletedIdx]) || 0));
-      const prevDays = Math.max(0, Math.round(Number(row[atCols.daysPlayedIdx]) || 0));
-      const prevLastDate = normalizeSheetDateString_(row[atCols.lastPlayedUtcDateIdx], sheetTz);
-      const prevTs = parseSheetTimestampMs_(row[atCols.updatedAtIdx]);
-      const prevSafeTs = Number.isFinite(prevTs) ? prevTs : 0;
-
-      row[atCols.participantIdIdx] = pid;
-      if (
-        delta.latestTs >= prevSafeTs ||
-        !String(unquoteSheetCell_(row[atCols.playerNameIdx]) || '').trim()
-      ) {
-        row[atCols.playerNameIdx] = delta.nickname;
-        row[atCols.updatedAtIdx] = deltaUpdatedIso;
-      }
-      row[atCols.totalPointsIdx] = prevPoints + deltaPoints;
-      row[atCols.gamesCompletedIdx] = prevGames + deltaGames;
-      row[atCols.daysPlayedIdx] = prevDays + deltaDays;
-      const mergedLastDate =
-        !prevLastDate || delta.lastPlayedUtcDate > prevLastDate
-          ? delta.lastPlayedUtcDate
-          : prevLastDate;
-      row[atCols.lastPlayedUtcDateIdx] = formatSheetPlainTextDate_(mergedLastDate);
-      existingRows[idx] = row;
-      modifiedRowIndices.add(idx);
-    } else {
-      const newRow = new Array(numCols).fill('');
-      newRow[atCols.participantIdIdx] = pid;
-      newRow[atCols.playerNameIdx] = delta.nickname;
-      newRow[atCols.totalPointsIdx] = deltaPoints;
-      newRow[atCols.gamesCompletedIdx] = deltaGames;
-      newRow[atCols.daysPlayedIdx] = deltaDays;
-      newRow[atCols.lastPlayedUtcDateIdx] = formatSheetPlainTextDate_(delta.lastPlayedUtcDate);
-      newRow[atCols.updatedAtIdx] = deltaUpdatedIso;
-      rowsToAppend.push(sanitizeRow(newRow));
+  for (let d = 0; d < sortedDates.length; d++) {
+    if (isTimerExpired()) {
+      partial = true;
+      partialReason = 'time_budget_exceeded';
+      break;
     }
-  });
 
-  if (modifiedRowIndices.size > 0) {
-    const rowNumbers = [];
-    modifiedRowIndices.forEach((idx) => {
-      rowNumbers.push(idx + 2);
+    const batchDate = sortedDates[d];
+    const batchDatePlain = formatSheetPlainTextDate_(batchDate);
+    const deltaByPid = deltaByDate.get(batchDate);
+    const modifiedRowIndices = new Set();
+    const rowsToAppend = [];
+    const appendedPids = [];
+    let batchEntryCount = 0;
+    const batchParticipantIds = new Set();
+
+    deltaByPid.forEach((delta, pid) => {
+      let deltaPoints = 0;
+      delta.games.forEach((g) => {
+        deltaPoints += g.pts;
+      });
+      const deltaGames = delta.games.size;
+      const deltaDays = delta.daysSet.size;
+      const deltaUpdatedIso = delta.latestTs > 0 ? new Date(delta.latestTs).toISOString() : nowIso;
+
+      if (existingRowIdxByPid.has(pid)) {
+        const idx = existingRowIdxByPid.get(pid);
+        const row = existingRows[idx].slice();
+        while (row.length < numCols) row.push('');
+        const prevLastRolledDate = normalizeSheetDateString_(
+          row[atCols.lastRolledUtcDateIdx],
+          sheetTz
+        );
+        if (prevLastRolledDate && prevLastRolledDate >= batchDate) {
+          return;
+        }
+        const prevPoints = Math.max(0, Math.round(Number(row[atCols.totalPointsIdx]) || 0));
+        const prevGames = Math.max(0, Math.round(Number(row[atCols.gamesCompletedIdx]) || 0));
+        const prevDays = Math.max(0, Math.round(Number(row[atCols.daysPlayedIdx]) || 0));
+        const prevLastDate = normalizeSheetDateString_(row[atCols.lastPlayedUtcDateIdx], sheetTz);
+        const prevTs = parseSheetTimestampMs_(row[atCols.updatedAtIdx]);
+        const prevSafeTs = Number.isFinite(prevTs) ? prevTs : 0;
+
+        row[atCols.participantIdIdx] = pid;
+        if (
+          delta.latestTs >= prevSafeTs ||
+          !String(unquoteSheetCell_(row[atCols.playerNameIdx]) || '').trim()
+        ) {
+          row[atCols.playerNameIdx] = delta.nickname;
+          row[atCols.updatedAtIdx] = deltaUpdatedIso;
+        }
+        row[atCols.totalPointsIdx] = prevPoints + deltaPoints;
+        row[atCols.gamesCompletedIdx] = prevGames + deltaGames;
+        row[atCols.daysPlayedIdx] = prevDays + deltaDays;
+        const mergedLastDate =
+          !prevLastDate || delta.lastPlayedUtcDate > prevLastDate
+            ? delta.lastPlayedUtcDate
+            : prevLastDate;
+        row[atCols.lastPlayedUtcDateIdx] = formatSheetPlainTextDate_(mergedLastDate);
+        row[atCols.lastRolledUtcDateIdx] = batchDatePlain;
+        existingRows[idx] = row;
+        modifiedRowIndices.add(idx);
+        batchEntryCount += delta.entryCount;
+        batchParticipantIds.add(pid);
+      } else {
+        const newRow = new Array(numCols).fill('');
+        newRow[atCols.participantIdIdx] = pid;
+        newRow[atCols.playerNameIdx] = delta.nickname;
+        newRow[atCols.totalPointsIdx] = deltaPoints;
+        newRow[atCols.gamesCompletedIdx] = deltaGames;
+        newRow[atCols.daysPlayedIdx] = deltaDays;
+        newRow[atCols.lastPlayedUtcDateIdx] = formatSheetPlainTextDate_(delta.lastPlayedUtcDate);
+        newRow[atCols.updatedAtIdx] = deltaUpdatedIso;
+        newRow[atCols.lastRolledUtcDateIdx] = batchDatePlain;
+        rowsToAppend.push(sanitizeRow(newRow));
+        appendedPids.push(pid);
+        batchEntryCount += delta.entryCount;
+        batchParticipantIds.add(pid);
+      }
     });
-    const contiguousRanges = groupContiguousRowNumbers_(rowNumbers);
 
-    let batchUpdatedV4 = false;
-    if (persistedSpreadsheetId && hasSheetsValuesMethod_('batchUpdate')) {
-      try {
-        const batchData = [];
-        for (let r = 0; r < contiguousRanges.length; r++) {
-          const seg = contiguousRanges[r];
-          const rangeRows = [];
-          for (let rowNum = seg.start; rowNum <= seg.end; rowNum++) {
-            rangeRows.push(sanitizeRow(existingRows[rowNum - 2]));
+    let abortedMidBatch = false;
+
+    if (modifiedRowIndices.size > 0) {
+      const rowNumbers = [];
+      modifiedRowIndices.forEach((idx) => {
+        rowNumbers.push(idx + 2);
+      });
+      const contiguousRanges = groupContiguousRowNumbers_(rowNumbers);
+
+      let batchUpdatedV4 = false;
+      if (persistedSpreadsheetId && hasSheetsValuesMethod_('batchUpdate')) {
+        try {
+          const batchData = [];
+          for (let r = 0; r < contiguousRanges.length; r++) {
+            const seg = contiguousRanges[r];
+            const rangeRows = [];
+            for (let rowNum = seg.start; rowNum <= seg.end; rowNum++) {
+              rangeRows.push(sanitizeRow(existingRows[rowNum - 2]));
+            }
+            batchData.push({
+              range:
+                "'" +
+                ALLTIME_LEADERBOARD_SHEET_NAME +
+                "'!A" +
+                seg.start +
+                ':' +
+                endColLetter +
+                seg.end,
+              values: rangeRows,
+            });
           }
-          batchData.push({
-            range:
-              "'" +
+          Sheets.Spreadsheets.Values.batchUpdate(
+            { valueInputOption: 'RAW', data: batchData },
+            persistedSpreadsheetId
+          );
+          batchUpdatedV4 = true;
+        } catch (batchErr) {
+          console.warn(
+            'Sheets v4 batchUpdate failed for ' +
               ALLTIME_LEADERBOARD_SHEET_NAME +
-              "'!A" +
-              seg.start +
-              ':' +
-              endColLetter +
-              seg.end,
-            values: rangeRows,
-          });
+              '; falling back to SpreadsheetApp:',
+            batchErr
+          );
         }
-        Sheets.Spreadsheets.Values.batchUpdate(
-          { valueInputOption: 'RAW', data: batchData },
-          persistedSpreadsheetId
-        );
-        batchUpdatedV4 = true;
-      } catch (batchErr) {
-        console.warn(
-          'Sheets v4 batchUpdate failed for ' +
-            ALLTIME_LEADERBOARD_SHEET_NAME +
-            '; falling back to SpreadsheetApp:',
-          batchErr
-        );
       }
-    }
 
-    if (!batchUpdatedV4) {
-      atSheet = atSheet || ensureAllTimeLeaderboardSheet_(doc);
-      for (let r = 0; r < contiguousRanges.length; r++) {
-        const seg = contiguousRanges[r];
-        const count = seg.end - seg.start + 1;
-        const batchRows = [];
-        for (let rowNum = seg.start; rowNum <= seg.end; rowNum++) {
-          batchRows.push(sanitizeRow(existingRows[rowNum - 2]));
+      if (!batchUpdatedV4) {
+        atSheet = atSheet || ensureAllTimeLeaderboardSheet_(doc);
+        for (let r = 0; r < contiguousRanges.length; r++) {
+          if (isTimerExpired()) {
+            partial = true;
+            partialReason = 'time_budget_exceeded';
+            abortedMidBatch = true;
+            break;
+          }
+          const seg = contiguousRanges[r];
+          const count = seg.end - seg.start + 1;
+          const batchRows = [];
+          for (let rowNum = seg.start; rowNum <= seg.end; rowNum++) {
+            batchRows.push(sanitizeRow(existingRows[rowNum - 2]));
+          }
+          atSheet.getRange(seg.start, 1, count, numCols).setValues(batchRows);
         }
-        atSheet.getRange(seg.start, 1, count, numCols).setValues(batchRows);
-      }
-    }
-  }
-
-  if (rowsToAppend.length > 0) {
-    let appendedV4 = false;
-    if (
-      persistedSpreadsheetId &&
-      hasSheetsValuesMethod_('append') &&
-      safeCacheGetJson_(SHEET_INIT_CACHE_KEY_ALLTIME_LEADERBOARD)
-    ) {
-      try {
-        Sheets.Spreadsheets.Values.append(
-          { values: rowsToAppend },
-          persistedSpreadsheetId,
-          "'" + ALLTIME_LEADERBOARD_SHEET_NAME + "'!A1",
-          { valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' }
-        );
-        appendedV4 = true;
-      } catch (appendErr) {
-        console.warn(
-          'Sheets v4 append failed for ' +
-            ALLTIME_LEADERBOARD_SHEET_NAME +
-            '; falling back to SpreadsheetApp:',
-          appendErr
-        );
-        safeCacheRemoveKeys_([
-          SHEET_INIT_CACHE_KEY_ALLTIME_LEADERBOARD,
-          SHEET_HEADERS_CACHE_KEY_ALLTIME_LEADERBOARD,
-        ]);
       }
     }
 
-    if (!appendedV4) {
-      atSheet = atSheet || ensureAllTimeLeaderboardSheet_(doc);
-      const appendStart = Math.max(2, atSheet.getLastRow() + 1);
-      atSheet.getRange(appendStart, 1, rowsToAppend.length, numCols).setValues(rowsToAppend);
+    if (abortedMidBatch) {
+      break;
+    }
+
+    if (rowsToAppend.length > 0) {
+      let appendedV4 = false;
+      if (
+        persistedSpreadsheetId &&
+        hasSheetsValuesMethod_('append') &&
+        safeCacheGetJson_(SHEET_INIT_CACHE_KEY_ALLTIME_LEADERBOARD)
+      ) {
+        try {
+          Sheets.Spreadsheets.Values.append(
+            { values: rowsToAppend },
+            persistedSpreadsheetId,
+            "'" + ALLTIME_LEADERBOARD_SHEET_NAME + "'!A1",
+            { valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' }
+          );
+          appendedV4 = true;
+        } catch (appendErr) {
+          console.warn(
+            'Sheets v4 append failed for ' +
+              ALLTIME_LEADERBOARD_SHEET_NAME +
+              '; falling back to SpreadsheetApp:',
+            appendErr
+          );
+          safeCacheRemoveKeys_([
+            SHEET_INIT_CACHE_KEY_ALLTIME_LEADERBOARD,
+            SHEET_HEADERS_CACHE_KEY_ALLTIME_LEADERBOARD,
+          ]);
+        }
+      }
+
+      if (!appendedV4) {
+        if (isTimerExpired()) {
+          partial = true;
+          partialReason = 'time_budget_exceeded';
+          break;
+        }
+        atSheet = atSheet || ensureAllTimeLeaderboardSheet_(doc);
+        const appendStart = Math.max(2, atSheet.getLastRow() + 1);
+        atSheet.getRange(appendStart, 1, rowsToAppend.length, numCols).setValues(rowsToAppend);
+      }
+
+      for (let a = 0; a < rowsToAppend.length; a++) {
+        existingRowIdxByPid.set(appendedPids[a], existingRows.length);
+        existingRows.push(rowsToAppend[a].slice());
+      }
+    }
+
+    rolledUpEntries += batchEntryCount;
+    batchParticipantIds.forEach((pid) => {
+      rolledUpParticipantIds.add(pid);
+    });
+
+    if (!confirmedWatermarkDate || batchDate > confirmedWatermarkDate) {
+      const watermarkPersisted = writeAllTimeLeaderboardRollupWatermark_(batchDate);
+      if (!watermarkPersisted) {
+        partial = true;
+        partialReason = 'watermark_write_failed';
+        break;
+      }
+      confirmedWatermarkDate = batchDate;
     }
   }
 
-  if (maxRolledDate && (!watermarkDate || maxRolledDate > watermarkDate)) {
-    writeAllTimeLeaderboardRollupWatermark_(maxRolledDate);
-  }
-
-  return {
-    rolledUpEntries: eligibleRowCount,
-    rolledUpParticipants: deltaByPid.size,
-    watermarkDate: maxRolledDate,
+  const rollupResult = {
+    rolledUpEntries: rolledUpEntries,
+    rolledUpParticipants: rolledUpParticipantIds.size,
+    watermarkDate: confirmedWatermarkDate,
+    partial: partial,
   };
+  if (partialReason) {
+    rollupResult.reason = partialReason;
+  }
+  return rollupResult;
 }
 
 /**
@@ -20913,9 +20994,11 @@ function pruneExpiredDailyLeaderboardEntries(nowMsOverride) {
     let rolledUpParticipants = 0;
     let rollupWatermarkDate = readAllTimeLeaderboardRollupWatermark_();
     let partial = false;
+    let partialReason = '';
     if (sheet && sheet.getLastRow() >= 2) {
       if (timer.isExpired()) {
         partial = true;
+        partialReason = 'time_budget_exceeded';
         remainingEntries = sheet.getLastRow() - 1;
       } else {
         const headers = ensureDailyLeaderboardHeaders_(sheet);
@@ -20927,13 +21010,13 @@ function pruneExpiredDailyLeaderboardEntries(nowMsOverride) {
         for (let i = 1; i < data.length; i++) {
           if (timer.isExpired()) {
             partial = true;
+            partialReason = 'time_budget_exceeded';
             break;
           }
           const row = data[i];
           const rowDate = normalizeSheetDateString_(row[cols.utcDateIdx], sheetTz);
           if (rowDate && rowDate < cutoffDate) {
             expiredRows.push(row);
-            prunedEntries += 1;
           } else {
             keptRows.push(row);
           }
@@ -20943,21 +21026,50 @@ function pruneExpiredDailyLeaderboardEntries(nowMsOverride) {
           remainingEntries = data.length - 1;
         } else {
           remainingEntries = keptRows.length;
-          if (prunedEntries > 0) {
+          if (expiredRows.length > 0) {
             if (timer.isExpired()) {
               partial = true;
+              partialReason = 'time_budget_exceeded';
               prunedEntries = 0;
               remainingEntries = data.length - 1;
             } else {
-              const rollupRes = rollupExpiredRowsToAllTimeInLock_(doc, expiredRows, cols, sheetTz);
+              const rollupRes = rollupExpiredRowsToAllTimeInLock_(
+                doc,
+                expiredRows,
+                cols,
+                sheetTz,
+                timer
+              );
               rolledUpEntries = rollupRes.rolledUpEntries;
               rolledUpParticipants = rollupRes.rolledUpParticipants;
               rollupWatermarkDate = rollupRes.watermarkDate;
-
-              if (keptRows.length > 0) {
-                sheet.getRange(2, 1, keptRows.length, numCols).setValues(keptRows.map(sanitizeRow));
+              if (rollupRes.partial) {
+                partial = true;
+                partialReason = rollupRes.reason || 'time_budget_exceeded';
               }
-              sheet.deleteRows(2 + keptRows.length, prunedEntries);
+
+              const finalKeptRows = keptRows.slice();
+              let confirmedPrunedCount = 0;
+              for (let i = 0; i < expiredRows.length; i++) {
+                const expRow = expiredRows[i];
+                const expDate = normalizeSheetDateString_(expRow[cols.utcDateIdx], sheetTz);
+                if (rollupWatermarkDate && expDate && expDate <= rollupWatermarkDate) {
+                  confirmedPrunedCount += 1;
+                } else {
+                  finalKeptRows.push(expRow);
+                }
+              }
+
+              prunedEntries = confirmedPrunedCount;
+              remainingEntries = finalKeptRows.length;
+              if (confirmedPrunedCount > 0) {
+                if (finalKeptRows.length > 0) {
+                  sheet
+                    .getRange(2, 1, finalKeptRows.length, numCols)
+                    .setValues(finalKeptRows.map(sanitizeRow));
+                }
+                sheet.deleteRows(2 + finalKeptRows.length, confirmedPrunedCount);
+              }
             }
           }
         }
@@ -20969,9 +21081,11 @@ function pruneExpiredDailyLeaderboardEntries(nowMsOverride) {
       leaguePrune = pruneInactivePrivateLeaguesInDoc_(doc, nowMs, timer);
       if (leaguePrune.partial) {
         partial = true;
+        partialReason = 'time_budget_exceeded';
       }
     } else if (!partial) {
       partial = true;
+      partialReason = 'time_budget_exceeded';
     }
 
     safeCacheRemoveKeys_([
@@ -20992,7 +21106,7 @@ function pruneExpiredDailyLeaderboardEntries(nowMsOverride) {
       partial: partial,
     };
     if (partial) {
-      result.reason = 'time_budget_exceeded';
+      result.reason = partialReason || 'time_budget_exceeded';
       result.elapsedMs = timer.elapsedMs();
     }
     return result;

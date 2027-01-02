@@ -5576,6 +5576,7 @@ async function run() {
       'Days Played',
       'Last Played UTC Date',
       'Updated At',
+      'Last Rolled UTC Date',
     ]);
     assert.ok(
       !headers.some((h) => /\b(email|phone|ip|address)\b/i.test(String(h))),
@@ -5591,11 +5592,13 @@ async function run() {
     assert.strictEqual(Number(alpha[3]), 3);
     assert.strictEqual(Number(alpha[4]), 2);
     assert.strictEqual(ctx.normalizeSheetDateString_(alpha[5]), dayOld2);
+    assert.strictEqual(ctx.normalizeSheetDateString_(alpha[7]), dayOld2);
     assert.strictEqual(beta[1], 'BetaStar');
     assert.strictEqual(Number(beta[2]), 80);
     assert.strictEqual(Number(beta[3]), 1);
     assert.strictEqual(Number(beta[4]), 1);
     assert.strictEqual(ctx.normalizeSheetDateString_(beta[5]), dayOld1);
+    assert.strictEqual(ctx.normalizeSheetDateString_(beta[7]), dayOld1);
 
     // Re-insert an already-rolled-up date (<= watermark) and re-run prune: must delete without double-counting
     dailySheet.appendRow([
@@ -5643,6 +5646,7 @@ async function run() {
     assert.strictEqual(Number(alphaAfterDay3[3]), 4);
     assert.strictEqual(Number(alphaAfterDay3[4]), 3);
     assert.strictEqual(ctx.normalizeSheetDateString_(alphaAfterDay3[5]), '2026-12-03');
+    assert.strictEqual(ctx.normalizeSheetDateString_(alphaAfterDay3[7]), '2026-12-03');
     assert.ok(rpcCounts.v4Get >= 1, 'Expected Sheets v4 Values.get usage during rollup');
 
     // Verify SpreadsheetApp fallback when Sheets v4 is unavailable
@@ -5669,7 +5673,336 @@ async function run() {
     assert.strictEqual(fbRes.rolledUpParticipants, 1);
     const fbAllTime = fbDoc.getSheetByName('AllTime_Leaderboard_Totals');
     assert.ok(fbAllTime && fbAllTime._rows.length === 2);
+    assert.deepStrictEqual(fbAllTime._rows[0], headers);
     assert.strictEqual(Number(fbAllTime._rows[1][2]), 100);
+    assert.strictEqual(
+      sbFallback.ctx.normalizeSheetDateString_(fbAllTime._rows[1][7]),
+      '2026-11-20'
+    );
+  });
+
+  await test('GAS All-Time Fault Injection: mid-rollup append failure guards existing rows via Last Rolled UTC Date and retry yields exact totals', () => {
+    const { ctx, v4Faults } = createGasSandbox({ enableSheetsV4: true });
+    const doc = ctx.SpreadsheetApp.getActiveSpreadsheet();
+    const scriptProps = ctx.PropertiesService.getScriptProperties();
+    const nowMs = Date.UTC(2026, 11, 24, 12, 0, 0);
+    const dayExpired = '2026-12-01';
+    const dayRecent = '2026-12-23';
+
+    // Pre-seed AllTime_Leaderboard_Totals with a legacy 7-column row (empty Last Rolled UTC Date)
+    const allTimeSheet = ctx.ensureAllTimeLeaderboardSheet_(doc);
+    allTimeSheet
+      .getRange(2, 1, 1, 7)
+      .setValues([
+        ['p_alpha123', 'AlphaBase', 100, 1, 1, '2026-11-15', '2026-11-15T12:00:00.000Z'],
+      ]);
+    scriptProps.setProperty('ALLTIME_LEADERBOARD_ROLLUP_WATERMARK_V1', '2026-11-15');
+
+    const dailySheet = ctx.ensureDailyLeaderboardSheet_(doc);
+    dailySheet.getRange(2, 1, 3, 8).setValues([
+      [
+        dayExpired,
+        'p_alpha123',
+        'AlphaDay1',
+        'top_transfers',
+        9,
+        10,
+        90,
+        '2026-12-01T10:00:00.000Z',
+      ],
+      [dayExpired, 'p_new12345', 'NewPlayer', 'passport_fc', 6, 6, 100, '2026-12-01T11:00:00.000Z'],
+      [
+        dayRecent,
+        'p_alpha123',
+        'AlphaToday',
+        'top_transfers',
+        10,
+        10,
+        100,
+        '2026-12-23T12:00:00.000Z',
+      ],
+    ]);
+
+    // Simulate append failure across both v4 append and SpreadsheetApp fallback after batchUpdate succeeds
+    let failFallbackAppend = true;
+    v4Faults.append = new Error('Simulated Sheets v4 append 503');
+    const origGetRange = allTimeSheet.getRange.bind(allTimeSheet);
+    allTimeSheet.getRange = (startRow, startCol, numRows, numCols) => {
+      const rangeObj = origGetRange(startRow, startCol, numRows, numCols);
+      const origSetValues = rangeObj.setValues.bind(rangeObj);
+      rangeObj.setValues = (vals) => {
+        if (failFallbackAppend && startRow >= 3) {
+          throw new Error('Simulated SpreadsheetApp append failure');
+        }
+        return origSetValues(vals);
+      };
+      return rangeObj;
+    };
+
+    assert.throws(() => {
+      ctx.pruneExpiredDailyLeaderboardEntries(nowMs);
+    }, /Simulated SpreadsheetApp append failure/);
+
+    // Existing row was updated and guarded with Last Rolled UTC Date, watermark stayed stale, source rows intact
+    assert.strictEqual(Number(allTimeSheet._rows[1][2]), 190);
+    assert.strictEqual(Number(allTimeSheet._rows[1][3]), 2);
+    assert.strictEqual(Number(allTimeSheet._rows[1][4]), 2);
+    assert.strictEqual(ctx.normalizeSheetDateString_(allTimeSheet._rows[1][7]), dayExpired);
+    assert.strictEqual(allTimeSheet._rows.length, 2, 'New player append should have failed');
+    assert.strictEqual(
+      scriptProps.getProperty('ALLTIME_LEADERBOARD_ROLLUP_WATERMARK_V1'),
+      '2026-11-15'
+    );
+    assert.strictEqual(dailySheet._rows.length, 4, 'Source rows must remain intact after failure');
+
+    // Clear fault and retry: p_alpha123 must NOT double-count (stays 190, not 280), p_new12345 appends cleanly
+    v4Faults.append = null;
+    failFallbackAppend = false;
+    const retryRes = ctx.pruneExpiredDailyLeaderboardEntries(nowMs);
+    assert.strictEqual(retryRes.partial, false);
+    assert.strictEqual(retryRes.prunedEntries, 2);
+    assert.strictEqual(retryRes.remainingEntries, 1);
+    assert.strictEqual(retryRes.rollupWatermarkDate, dayExpired);
+    assert.strictEqual(
+      scriptProps.getProperty('ALLTIME_LEADERBOARD_ROLLUP_WATERMARK_V1'),
+      dayExpired
+    );
+
+    const rowsByPid = new Map(allTimeSheet._rows.slice(1).map((r) => [r[0], r]));
+    const alpha = rowsByPid.get('p_alpha123');
+    const newbie = rowsByPid.get('p_new12345');
+    assert.strictEqual(Number(alpha[2]), 190, 'Retry must not double-count existing participant');
+    assert.strictEqual(Number(alpha[3]), 2);
+    assert.strictEqual(Number(alpha[4]), 2);
+    assert.strictEqual(ctx.normalizeSheetDateString_(alpha[7]), dayExpired);
+    assert.ok(newbie, 'New participant must be appended on retry');
+    assert.strictEqual(Number(newbie[2]), 100);
+    assert.strictEqual(Number(newbie[3]), 1);
+    assert.strictEqual(Number(newbie[4]), 1);
+    assert.strictEqual(ctx.normalizeSheetDateString_(newbie[7]), dayExpired);
+    assert.strictEqual(dailySheet._rows.length, 2, 'Only active row should remain after retry');
+  });
+
+  await test('GAS All-Time Fault Injection: PropertiesService watermark write failure aborts pruning, returns partial: true, and reconciles cleanly on retry', () => {
+    const { ctx } = createGasSandbox({ enableSheetsV4: true });
+    const doc = ctx.SpreadsheetApp.getActiveSpreadsheet();
+    const nowMs = Date.UTC(2026, 11, 24, 12, 0, 0);
+    const day1 = '2026-12-01';
+    const day2 = '2026-12-02';
+    const dayRecent = '2026-12-23';
+
+    const dailySheet = ctx.ensureDailyLeaderboardSheet_(doc);
+    dailySheet.getRange(2, 1, 3, 8).setValues([
+      [day1, 'p_alpha123', 'AlphaDay1', 'top_transfers', 8, 10, 80, '2026-12-01T10:00:00.000Z'],
+      [day2, 'p_alpha123', 'AlphaDay2', 'passport_fc', 6, 6, 100, '2026-12-02T10:00:00.000Z'],
+      [
+        dayRecent,
+        'p_alpha123',
+        'AlphaToday',
+        'top_transfers',
+        10,
+        10,
+        100,
+        '2026-12-23T12:00:00.000Z',
+      ],
+    ]);
+
+    const origPropsProvider = ctx.PropertiesService.getScriptProperties;
+    let failWatermarkWrite = true;
+    ctx.PropertiesService.getScriptProperties = () => {
+      const inner = origPropsProvider();
+      return {
+        getProperty: (k) => inner.getProperty(k),
+        setProperty: (k, v) => {
+          if (failWatermarkWrite && k === 'ALLTIME_LEADERBOARD_ROLLUP_WATERMARK_V1') {
+            throw new Error('PropertiesService quota exceeded');
+          }
+          return inner.setProperty(k, v);
+        },
+      };
+    };
+
+    const res1 = ctx.pruneExpiredDailyLeaderboardEntries(nowMs);
+    assert.strictEqual(res1.partial, true);
+    assert.strictEqual(res1.reason, 'watermark_write_failed');
+    assert.strictEqual(res1.prunedEntries, 0, 'Must not delete unwatermarked expired rows');
+    assert.strictEqual(res1.remainingEntries, 3);
+    assert.strictEqual(res1.rollupWatermarkDate, '');
+    assert.strictEqual(dailySheet._rows.length, 4, 'All Daily_Leaderboard_Entries rows must stay');
+
+    const allTimeSheet = doc.getSheetByName('AllTime_Leaderboard_Totals');
+    assert.strictEqual(Number(allTimeSheet._rows[1][2]), 80, 'Only day1 should have been written');
+    assert.strictEqual(ctx.normalizeSheetDateString_(allTimeSheet._rows[1][7]), day1);
+
+    // Clear PropertiesService fault and retry: day1 must not double-count, day2 rolls up, all expired rows prune
+    failWatermarkWrite = false;
+    const res2 = ctx.pruneExpiredDailyLeaderboardEntries(nowMs);
+    assert.strictEqual(res2.partial, false);
+    assert.strictEqual(res2.prunedEntries, 2);
+    assert.strictEqual(res2.remainingEntries, 1);
+    assert.strictEqual(res2.rollupWatermarkDate, day2);
+    assert.strictEqual(
+      origPropsProvider().getProperty('ALLTIME_LEADERBOARD_ROLLUP_WATERMARK_V1'),
+      day2
+    );
+    assert.strictEqual(
+      Number(allTimeSheet._rows[1][2]),
+      180,
+      'Exact total without double-counting'
+    );
+    assert.strictEqual(Number(allTimeSheet._rows[1][3]), 2);
+    assert.strictEqual(Number(allTimeSheet._rows[1][4]), 2);
+    assert.strictEqual(ctx.normalizeSheetDateString_(allTimeSheet._rows[1][7]), day2);
+    assert.strictEqual(dailySheet._rows.length, 2);
+  });
+
+  await test('GAS All-Time Fault Injection: mid-rollup timer expiry commits completed UTC dates, preserves remaining expired dates, and guards partial SpreadsheetApp range writes', () => {
+    // Part A: timer expires between UTC date batches (day1 completes, day2 stays intact)
+    const sbDates = createGasSandbox({ enableSheetsV4: true });
+    const docDates = sbDates.ctx.SpreadsheetApp.getActiveSpreadsheet();
+    const propsDates = sbDates.ctx.PropertiesService.getScriptProperties();
+    const nowMs = Date.UTC(2026, 11, 24, 12, 0, 0);
+    const day1 = '2026-12-01';
+    const day2 = '2026-12-02';
+    const dayRecent = '2026-12-23';
+
+    const dailyDates = sbDates.ctx.ensureDailyLeaderboardSheet_(docDates);
+    dailyDates.getRange(2, 1, 3, 8).setValues([
+      [day1, 'p_alpha123', 'AlphaDay1', 'top_transfers', 8, 10, 80, '2026-12-01T10:00:00.000Z'],
+      [day2, 'p_alpha123', 'AlphaDay2', 'passport_fc', 6, 6, 100, '2026-12-02T10:00:00.000Z'],
+      [
+        dayRecent,
+        'p_alpha123',
+        'AlphaToday',
+        'top_transfers',
+        10,
+        10,
+        100,
+        '2026-12-23T12:00:00.000Z',
+      ],
+    ]);
+
+    const origCreateTimer = sbDates.ctx.createExecutionTimer_;
+    let expireAfterDay1 = false;
+    const origWriteWm = sbDates.ctx.writeAllTimeLeaderboardRollupWatermark_;
+    sbDates.ctx.writeAllTimeLeaderboardRollupWatermark_ = (utcDate) => {
+      const ok = origWriteWm(utcDate);
+      if (utcDate === day1) {
+        expireAfterDay1 = true;
+      }
+      return ok;
+    };
+    sbDates.ctx.createExecutionTimer_ = () => ({
+      startedAt: nowMs,
+      maxMs: 270000,
+      elapsedMs: () => (expireAfterDay1 ? 270500 : 100),
+      remainingMs: () => (expireAfterDay1 ? 0 : 269900),
+      isExpired: () => expireAfterDay1,
+    });
+
+    const partialRes = sbDates.ctx.pruneExpiredDailyLeaderboardEntries(nowMs);
+    assert.strictEqual(partialRes.partial, true);
+    assert.strictEqual(partialRes.reason, 'time_budget_exceeded');
+    assert.strictEqual(partialRes.rollupWatermarkDate, day1);
+    assert.strictEqual(propsDates.getProperty('ALLTIME_LEADERBOARD_ROLLUP_WATERMARK_V1'), day1);
+    assert.strictEqual(partialRes.prunedEntries, 1, 'Only completed day1 should be pruned');
+    assert.strictEqual(partialRes.remainingEntries, 2, 'day2 and dayRecent must remain');
+    assert.strictEqual(dailyDates._rows.length, 3);
+    const remainingDates = dailyDates._rows
+      .slice(1)
+      .map((r) => sbDates.ctx.normalizeSheetDateString_(r[0]))
+      .sort();
+    assert.deepStrictEqual(remainingDates, [day2, dayRecent]);
+
+    // Next trigger run with fresh timer completes day2 cleanly
+    sbDates.ctx.createExecutionTimer_ = origCreateTimer;
+    sbDates.ctx.writeAllTimeLeaderboardRollupWatermark_ = origWriteWm;
+    const resumeRes = sbDates.ctx.pruneExpiredDailyLeaderboardEntries(nowMs);
+    assert.strictEqual(resumeRes.partial, false);
+    assert.strictEqual(resumeRes.prunedEntries, 1);
+    assert.strictEqual(resumeRes.remainingEntries, 1);
+    assert.strictEqual(resumeRes.rollupWatermarkDate, day2);
+    const atDates = docDates.getSheetByName('AllTime_Leaderboard_Totals');
+    assert.strictEqual(Number(atDates._rows[1][2]), 180);
+    assert.strictEqual(Number(atDates._rows[1][3]), 2);
+    assert.strictEqual(Number(atDates._rows[1][4]), 2);
+    assert.strictEqual(sbDates.ctx.normalizeSheetDateString_(atDates._rows[1][7]), day2);
+
+    // Part B: timer expires mid-way through SpreadsheetApp fallback contiguous range writes
+    const sbFb = createGasSandbox();
+    sbFb.ctx.Sheets = null;
+    const docFb = sbFb.ctx.SpreadsheetApp.getActiveSpreadsheet();
+    const propsFb = sbFb.ctx.PropertiesService.getScriptProperties();
+    const atFb = sbFb.ctx.ensureAllTimeLeaderboardSheet_(docFb);
+    // 3 existing rows: update row 2 (p_one) and row 4 (p_three) so they form 2 non-contiguous ranges
+    atFb.getRange(2, 1, 3, 8).setValues([
+      ['p_one12345', 'One', 100, 1, 1, '2026-11-10', '2026-11-10T10:00:00.000Z', '2026-11-10'],
+      ['p_two12345', 'Two', 100, 1, 1, '2026-11-10', '2026-11-10T10:00:00.000Z', '2026-11-10'],
+      ['p_three123', 'Three', 100, 1, 1, '2026-11-10', '2026-11-10T10:00:00.000Z', '2026-11-10'],
+    ]);
+    propsFb.setProperty('ALLTIME_LEADERBOARD_ROLLUP_WATERMARK_V1', '2026-11-10');
+
+    const dailyFb = sbFb.ctx.ensureDailyLeaderboardSheet_(docFb);
+    dailyFb.getRange(2, 1, 3, 8).setValues([
+      [day1, 'p_one12345', 'One', 'top_transfers', 9, 10, 90, '2026-12-01T10:00:00.000Z'],
+      [day1, 'p_three123', 'Three', 'top_transfers', 8, 10, 80, '2026-12-01T10:00:00.000Z'],
+      [day1, 'p_four1234', 'Four', 'passport_fc', 6, 6, 100, '2026-12-01T10:00:00.000Z'],
+    ]);
+
+    let fbExpired = false;
+    const origFbGetRange = atFb.getRange.bind(atFb);
+    atFb.getRange = (startRow, startCol, numRows, numCols) => {
+      const rangeObj = origFbGetRange(startRow, startCol, numRows, numCols);
+      const origSetValues = rangeObj.setValues.bind(rangeObj);
+      rangeObj.setValues = (vals) => {
+        const res = origSetValues(vals);
+        if (startRow === 2 && numRows === 1) {
+          // Expire immediately after first contiguous range write (p_one12345)
+          fbExpired = true;
+        }
+        return res;
+      };
+      return rangeObj;
+    };
+
+    const origFbTimer = sbFb.ctx.createExecutionTimer_;
+    sbFb.ctx.createExecutionTimer_ = () => ({
+      startedAt: nowMs,
+      maxMs: 270000,
+      elapsedMs: () => (fbExpired ? 270500 : 100),
+      remainingMs: () => (fbExpired ? 0 : 269900),
+      isExpired: () => fbExpired,
+    });
+
+    const fbPartial = sbFb.ctx.pruneExpiredDailyLeaderboardEntries(nowMs);
+    assert.strictEqual(fbPartial.partial, true);
+    assert.strictEqual(fbPartial.reason, 'time_budget_exceeded');
+    assert.strictEqual(fbPartial.prunedEntries, 0);
+    assert.strictEqual(
+      propsFb.getProperty('ALLTIME_LEADERBOARD_ROLLUP_WATERMARK_V1'),
+      '2026-11-10'
+    );
+    assert.strictEqual(Number(atFb._rows[1][2]), 190, 'p_one12345 updated in first range');
+    assert.strictEqual(sbFb.ctx.normalizeSheetDateString_(atFb._rows[1][7]), day1);
+    assert.strictEqual(Number(atFb._rows[3][2]), 100, 'p_three123 not yet updated due to timer');
+    assert.strictEqual(atFb._rows.length, 4, 'p_four1234 not yet appended due to timer');
+    assert.strictEqual(dailyFb._rows.length, 4, 'Expired rows must stay until watermark advances');
+
+    // Retry with fresh timer: p_one12345 skipped via Last Rolled UTC Date, p_three123 updated, p_four1234 appended
+    fbExpired = false;
+    sbFb.ctx.createExecutionTimer_ = origFbTimer;
+    const fbResume = sbFb.ctx.pruneExpiredDailyLeaderboardEntries(nowMs);
+    assert.strictEqual(fbResume.partial, false);
+    assert.strictEqual(fbResume.prunedEntries, 3);
+    assert.strictEqual(fbResume.remainingEntries, 0);
+    assert.strictEqual(fbResume.rollupWatermarkDate, day1);
+    const fbByPid = new Map(atFb._rows.slice(1).map((r) => [r[0], r]));
+    assert.strictEqual(Number(fbByPid.get('p_one12345')[2]), 190, 'Zero double-counting on p_one');
+    assert.strictEqual(Number(fbByPid.get('p_three123')[2]), 180);
+    assert.strictEqual(Number(fbByPid.get('p_four1234')[2]), 100);
+    assert.strictEqual(sbFb.ctx.normalizeSheetDateString_(fbByPid.get('p_three123')[7]), day1);
+    assert.strictEqual(sbFb.ctx.normalizeSheetDateString_(fbByPid.get('p_four1234')[7]), day1);
+    assert.strictEqual(dailyFb._rows.length, 1);
   });
 
   await test('GAS All-Time: global period=all_time merges rolled-up + active rows, stays under CACHE_MAX_BYTES for 1,000 players, and resolves #850 via tail shards', () => {
