@@ -376,9 +376,6 @@
   border: 1px solid var(--fa-border-subtle);
   flex-shrink: 0;
 }
-:root:not([data-theme=dark]) .fa-suggestion-icon-wrap {
-  color: rgb(var(--fa-accent-rgb)) !important;
-}
 .fa-suggestion-icon {
   font-size: 20px;
 }
@@ -402,9 +399,6 @@
 .fa-suggestion-card:hover .fa-suggestion-title {
   filter: brightness(1.2) drop-shadow(0 0 8px currentColor);
 }
-:root:not([data-theme=dark]) .fa-suggestion-title {
-  color: var(--fa-text-strong) !important;
-}
 :root[data-theme=dark]:not([data-contrast=high]) .fa-suggestion-card[data-game-id=transfer_destination] .fa-suggestion-title {
   color: #10b981 !important;
 }
@@ -419,7 +413,6 @@
 }
 :root:not([data-theme=dark]) .fa-suggestion-card:hover .fa-suggestion-title {
   filter: none;
-  color: var(--fa-correct-hex) !important;
 }
 .fa-suggestion-tagline {
   font:

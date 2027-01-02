@@ -273,6 +273,45 @@ class TestGameSuggestions(unittest.TestCase):
             r"@media\s*\(max-width:\s*640px\)\s*,\s*\(pointer:\s*coarse\)\s*\{[\s\S]*?\.fa-suggestions-leagues\s+a\s*,\s*\.fa-suggestions-back\s+a\s*\{[^}]*min-height\s*:\s*44px",
         )
 
+    def test_suggestion_cards_use_theme_aware_accent_classes(self):
+        """Verify light-mode !important color overrides are removed and runtime hydration uses fa-accent-<hue> classes."""
+        css_path = os.path.join(self.root_dir, "games", "footy-ui-deferred.css")
+        with open(css_path, encoding="utf-8") as f:
+            css_content = f.read()
+
+        # Light-mode !important overrides that flattened icon and title accents must be removed.
+        self.assertNotRegex(
+            css_content,
+            r":root:not\(\[data-theme=['\"]?dark['\"]?\]\)\s*\.fa-suggestion-icon-wrap\s*\{[^}]*!important",
+        )
+        self.assertNotRegex(
+            css_content,
+            r":root:not\(\[data-theme=['\"]?dark['\"]?\]\)\s*\.fa-suggestion-title\s*\{[^}]*!important",
+        )
+        hover_match = re.search(
+            r":root:not\(\[data-theme=['\"]?dark['\"]?\]\)\s*\.fa-suggestion-card:hover\s*\.fa-suggestion-title\s*\{([^}]*)\}",
+            css_content,
+        )
+        self.assertIsNotNone(hover_match, "Light-mode hover title rule must be preserved")
+        self.assertRegex(hover_match.group(1), r"filter\s*:\s*none")
+        self.assertNotRegex(hover_match.group(1), r"color\s*:")
+
+        # Dark-mode and high-contrast overrides for transfer_destination and career_flight remain intact.
+        for game_id in ("transfer_destination", "career_flight"):
+            self.assertRegex(
+                css_content,
+                rf"\.fa-suggestion-card\[data-game-id=['\"]?{game_id}['\"]?\]",
+            )
+
+        # Runtime JS hydration must emit fa-accent-<hue> classes rather than inline style="color:..."
+        ui_path = os.path.join(self.root_dir, "games", "footy-ui.js")
+        with open(ui_path, encoding="utf-8") as f:
+            ui_content = f.read()
+        self.assertIn('class="fa-suggestion-icon-wrap ${accentClass}"', ui_content)
+        self.assertIn('class="fa-suggestion-title ${accentClass}"', ui_content)
+        self.assertNotIn('class="fa-suggestion-icon-wrap" style="color:${game.color}"', ui_content)
+        self.assertNotIn('class="fa-suggestion-title" style="color:${game.color}"', ui_content)
+
     def test_suggestions_target_size_sync_classes(self):
         """Verify JS renderer and compiled EN/ES game HTML include synchronous 28px target-size Tailwind classes."""
         ui_path = os.path.join(self.root_dir, "games", "footy-ui.js")

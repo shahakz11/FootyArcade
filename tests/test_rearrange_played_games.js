@@ -812,6 +812,105 @@ it('8. FootyLobby.loadGames sorts won, partial, and lost new games below unplaye
   });
 });
 
+it('10. initGameSuggestions renders theme-aware fa-accent-<hue> classes without inline color styles and falls back to emerald', () => {
+  global.localStorage.clear();
+  for (let k in mockElements) delete mockElements[k];
+
+  const container = getMockElement('fa-game-suggestions');
+  FootyUI.initGameSuggestions({
+    containerId: 'fa-game-suggestions',
+    currentGame: 'top_transfers',
+  });
+
+  const cards = container.querySelectorAll('.fa-suggestion-card');
+  assert.strictEqual(cards.length, 13);
+
+  const expectedHues = {
+    transfer_destination: 'green',
+    top_scorers: 'amber',
+    club_connect: 'fuchsia',
+    player_chain: 'sky',
+    played_with: 'orange',
+    passport_fc: 'emerald',
+    this_and_that: 'purple',
+    anyone_but: 'pink',
+    linem_up: 'lime',
+    teammates: 'teal',
+    more_or_less: 'rose',
+    footy_grid: 'indigo',
+    career_flight: 'blue',
+  };
+
+  for (const card of cards) {
+    const id = card.getAttribute('data-game-id');
+    const hue = expectedHues[id];
+    assert(hue, `Unexpected game id in suggestions: ${id}`);
+    assert(
+      card.innerHTML.includes(`class="fa-suggestion-icon-wrap fa-accent-${hue}"`),
+      `${id} icon wrap must use fa-accent-${hue}`
+    );
+    assert(
+      card.innerHTML.includes(`class="fa-suggestion-title fa-accent-${hue}"`),
+      `${id} title must use fa-accent-${hue}`
+    );
+    assert(
+      !card.innerHTML.includes('style="color:'),
+      `${id} must not inject inline style="color:..."`
+    );
+  }
+
+  // Fallback to fa-accent-emerald for an unmapped hex color and support explicit hue property
+  FootyUI.initGameSuggestions({
+    containerId: 'fa-game-suggestions',
+    currentGame: null,
+    snapshot: {
+      games: [
+        {
+          id: 'custom_unmapped',
+          url: 'custom_unmapped.html',
+          icon: 'sports_soccer',
+          color: '#123456',
+          defaultName: 'Custom Unmapped',
+          defaultTagline: 'Test fallback',
+          nameKey: 'game_custom_unmapped',
+          taglineKey: 'tagline_custom_unmapped',
+          status: 'unplayed',
+          isNew: false,
+        },
+        {
+          id: 'custom_hue',
+          url: 'custom_hue.html',
+          icon: 'sports_soccer',
+          color: '#123456',
+          hue: 'cyan',
+          defaultName: 'Custom Hue',
+          defaultTagline: 'Test explicit hue',
+          nameKey: 'game_custom_hue',
+          taglineKey: 'tagline_custom_hue',
+          status: 'unplayed',
+          isNew: false,
+        },
+      ],
+    },
+  });
+
+  const customCards = container.querySelectorAll('.fa-suggestion-card');
+  const unmappedCard = customCards.find(
+    (c) => c.getAttribute('data-game-id') === 'custom_unmapped'
+  );
+  const explicitHueCard = customCards.find((c) => c.getAttribute('data-game-id') === 'custom_hue');
+  assert(
+    unmappedCard.innerHTML.includes('class="fa-suggestion-icon-wrap fa-accent-emerald"') &&
+      unmappedCard.innerHTML.includes('class="fa-suggestion-title fa-accent-emerald"'),
+    'Unmapped hex color must fall back to fa-accent-emerald'
+  );
+  assert(
+    explicitHueCard.innerHTML.includes('class="fa-suggestion-icon-wrap fa-accent-cyan"') &&
+      explicitHueCard.innerHTML.includes('class="fa-suggestion-title fa-accent-cyan"'),
+    'Explicit hue property must take precedence'
+  );
+});
+
 if (failed > 0) {
   console.error(`\nFAILED: ${failed} tests failed.`);
   process.exit(1);
