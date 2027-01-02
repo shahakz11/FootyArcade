@@ -367,7 +367,11 @@ function matchesPushLocalePath(pathname, locale) {
 
 function isActiveGameRoute(pathname) {
   const p = String(pathname || '');
-  return /^\/(?:(?:es|pt)\/)?games\/[^/]+(?:\.html)?$/i.test(p);
+  if (/^\/(?:(?:es|pt)\/)?games\/[^/]+(?:\.html)?$/i.test(p)) {
+    return true;
+  }
+  const normalized = p.replace(/\/+$/, '').replace(/\/index\.html$/i, '');
+  return /^\/(?:leagues|(?:es|pt)\/ligas)\/[^/]+\/[^/]+$/i.test(normalized);
 }
 
 function isLobbyRoute(pathname) {
