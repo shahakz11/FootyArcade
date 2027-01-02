@@ -101,6 +101,7 @@ function createHarness(pathname = '/games/top_transfers.html', opts = {}) {
       },
       set innerHTML(v) {
         el._innerHTML = String(v || '');
+        children.length = 0;
         const tagRe = /<([a-z0-9]+)\b[^>]*\bid="([^"]+)"[^>]*>/gi;
         for (const m of el._innerHTML.matchAll(tagRe)) {
           const tag = m[1];
@@ -109,6 +110,7 @@ function createHarness(pathname = '/games/top_transfers.html', opts = {}) {
           const sub = createEl(tag, cid);
           sub.parentNode = el;
           sub.parentElement = el;
+          children.push(sub);
           const valMatch = fullTag.match(/\bvalue="([^"]*)"/);
           if (valMatch) sub.value = valMatch[1];
           const hrefMatch = fullTag.match(/\bhref="([^"]*)"/);
@@ -156,9 +158,17 @@ function createHarness(pathname = '/games/top_transfers.html', opts = {}) {
         return newNode;
       },
       remove() {
-        if (!el.parentNode) return;
-        const idx = el.parentNode.children.indexOf(el);
-        if (idx >= 0) el.parentNode.children.splice(idx, 1);
+        if (el.parentNode) {
+          const idx = el.parentNode.children.indexOf(el);
+          if (idx >= 0) el.parentNode.children.splice(idx, 1);
+          el.parentNode = null;
+          el.parentElement = null;
+        }
+        const unregister = (node) => {
+          if (node.id && elementsById.get(node.id) === node) elementsById.delete(node.id);
+          (node.children || []).forEach(unregister);
+        };
+        unregister(el);
       },
       addEventListener(type, fn) {
         if (!listeners.has(type)) listeners.set(type, []);
@@ -214,11 +224,13 @@ function createHarness(pathname = '/games/top_transfers.html', opts = {}) {
   resultModal.className = 'hidden';
   const resultModalCard = createEl('div', 'result-modal-card');
   resultModalCard.className = 'fa-modal-card';
+  const modalCloseBtn = createEl('button', 'modal-close-btn');
+  resultModalCard.appendChild(modalCloseBtn);
   resultModal.appendChild(resultModalCard);
   body.appendChild(resultModal);
 
   const documentElement = {
-    lang: pathname.startsWith('/es/') ? 'es' : 'en',
+    lang: pathname.startsWith('/es/') ? 'es' : pathname.startsWith('/pt/') ? 'pt' : 'en',
     style: { setProperty() {} },
     setAttribute() {},
     getAttribute: () => null,
@@ -367,6 +379,11 @@ function createHarness(pathname = '/games/top_transfers.html', opts = {}) {
     Error,
     Promise,
   };
+  if (opts.notificationPermission) {
+    const notifObj = { permission: opts.notificationPermission };
+    sandbox.Notification = notifObj;
+    windowObj.Notification = notifObj;
+  }
   windowObj.window = windowObj;
 
   vm.createContext(sandbox);
@@ -772,7 +789,8 @@ test('renders DAILY REMINDERS in #fa-settings-modal, handles downloads, Google C
   const modal = h.document.getElementById('fa-settings-modal');
   assert.ok(modal.innerHTML.includes('DAILY REMINDERS'));
   assert.ok(modal.innerHTML.includes('Daily Reminder Time'));
-  assert.ok(modal.innerHTML.includes('Download .ics'));
+  assert.ok(modal.innerHTML.includes('Calendar file'));
+  assert.ok(!modal.innerHTML.includes('Download .ics'));
   assert.ok(modal.innerHTML.includes('Google Calendar'));
 
   const timeInput = h.document.getElementById('fa-reminder-time-input');
@@ -1023,9 +1041,12 @@ test('renders Spanish DAILY REMINDERS in #fa-settings-modal and inline reminder 
   const reminderCard = h.document.getElementById('fa-modal-reminder-card');
   assert.ok(reminderCard, 'Expected inline #fa-modal-reminder-card in Spanish post-game modal');
   assert.ok(reminderCard.innerHTML.includes('Recordatorio Diario'));
-  assert.ok(reminderCard.innerHTML.includes('Descargar .ics'));
+  assert.ok(reminderCard.innerHTML.includes('Apple / Outlook'));
+  assert.ok(reminderCard.innerHTML.includes('Google Calendar'));
+  assert.ok(reminderCard.innerHTML.includes('Archivo de calendario'));
+  assert.ok(!reminderCard.innerHTML.includes('.ics'));
 
-  // Clicking inline .ics activates reminder inline and switches to #fa-modal-reminder-active
+  // Clicking inline calendar button activates reminder inline and switches to #fa-modal-reminder-active
   h.document.getElementById('fa-modal-reminder-ics-btn').click();
   const activeBtn = h.document.getElementById('fa-modal-reminder-active');
   assert.ok(activeBtn, 'Expected #fa-modal-reminder-active after inline calendar reminder action');
@@ -1038,9 +1059,13 @@ test('renders Spanish DAILY REMINDERS in #fa-settings-modal and inline reminder 
   assert.ok(settingsModal.innerHTML.includes('id="fa-settings-reminders"'));
   assert.ok(settingsModal.innerHTML.includes('RECORDATORIOS DIARIOS'));
   assert.ok(settingsModal.innerHTML.includes('Hora del Recordatorio Diario'));
-  assert.ok(settingsModal.innerHTML.includes('Descargar .ics'));
+  assert.ok(settingsModal.innerHTML.includes('Archivo de calendario'));
   assert.ok(
-    !settingsModal.innerHTML.includes('Download .ics'),
+    !settingsModal.innerHTML.includes('Descargar .ics'),
+    'Must not expose raw .ics jargon in Spanish Settings'
+  );
+  assert.ok(
+    !settingsModal.innerHTML.includes('Calendar file'),
     'Must not leak English button copy'
   );
   assert.deepStrictEqual(
@@ -1128,6 +1153,138 @@ test('Settings active reminder badge renders localized state in EN/ES and maps c
   assert.ok(
     openSources.includes('lobby_progress_strip'),
     '#fa-hub-reminder-chip must map to lobby_progress_strip'
+  );
+});
+
+test('persists dismissedUntil cooldown, dismisses #fa-modal-reminder-card safely with focus retention, and clears cooldown on activation', () => {
+  const h = createHarness('/games/top_transfers.html', { grantConsent: true });
+  h.fireDOMContentLoaded();
+
+  const futureIso = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  h.FootyUI.setReminderPrefs({ dismissedUntil: futureIso });
+  assert.strictEqual(
+    h.FootyUI.getReminderPrefs().dismissedUntil,
+    futureIso,
+    'getReminderPrefs must preserve valid dismissedUntil ISO timestamp'
+  );
+
+  // Invalid dismissedUntil must be ignored
+  h.FootyUI.setReminderPrefs({ dismissedUntil: 'not-a-date' });
+  assert.strictEqual(
+    h.FootyUI.getReminderPrefs().dismissedUntil,
+    undefined,
+    'Invalid dismissedUntil must be dropped by normalization'
+  );
+
+  // Open post-game modal and verify dismiss button & plain labels
+  const postModal = new h.FootyUI.FootyModal({ modalId: 'result-modal' });
+  postModal.show({ won: true, score: 8, maxScore: 10, gameId: 'top_transfers', track: false });
+
+  const reminderCard = h.document.getElementById('fa-modal-reminder-card');
+  assert.ok(reminderCard, 'Expected #fa-modal-reminder-card on initial open');
+  assert.ok(
+    reminderCard.innerHTML.includes('Apple / Outlook'),
+    'Expected plain Apple / Outlook label'
+  );
+  assert.ok(
+    reminderCard.innerHTML.includes('Google Calendar'),
+    'Expected plain Google Calendar label'
+  );
+  assert.ok(!reminderCard.innerHTML.includes('.ics'), 'Must not show raw .ics label in card');
+
+  const dismissBtn = h.document.getElementById('fa-modal-reminder-dismiss-btn');
+  assert.ok(dismissBtn, 'Expected #fa-modal-reminder-dismiss-btn inside reminder card');
+  assert.ok(
+    reminderCard.innerHTML.includes('aria-label="Dismiss reminder"'),
+    'Expected localized EN dismiss aria-label'
+  );
+
+  // Focus dismiss button, click it, and verify focus stays inside #result-modal
+  dismissBtn.focus();
+  dismissBtn.click();
+
+  assert.strictEqual(
+    h.document.getElementById('fa-modal-reminder-card'),
+    null,
+    'Clicking dismiss button must remove #fa-modal-reminder-card from DOM'
+  );
+  const prefsAfterDismiss = h.FootyUI.getReminderPrefs();
+  assert.ok(
+    prefsAfterDismiss.dismissedUntil && Date.parse(prefsAfterDismiss.dismissedUntil) > Date.now(),
+    'Dismissing must persist a future dismissedUntil cooldown'
+  );
+  assert.strictEqual(
+    h.document.activeElement?.id,
+    'modal-close-btn',
+    'Dismissing focused reminder card must move focus safely to #modal-close-btn'
+  );
+
+  const dismissEvents = h
+    .flushAnalyticsEvents()
+    .filter((e) => e.eventName === 'reminder_card_dismiss');
+  assert.strictEqual(dismissEvents.length, 1, 'Must track reminder_card_dismiss analytics event');
+
+  // Reopening result modal during cooldown must keep card suppressed
+  postModal.hide();
+  postModal.show({ won: true, score: 9, maxScore: 10, gameId: 'top_transfers', track: false });
+  assert.strictEqual(
+    h.document.getElementById('fa-modal-reminder-card'),
+    null,
+    'Post-game modal must suppress #fa-modal-reminder-card while dismissedUntil is in the future'
+  );
+
+  // Activating a calendar reminder clears dismissedUntil cooldown
+  h.FootyUI.downloadDailyReminderIcs({ time: '09:00', lang: 'en' });
+  assert.strictEqual(
+    h.FootyUI.getReminderPrefs().dismissedUntil,
+    undefined,
+    'Activating reminder must clear dismissedUntil cooldown'
+  );
+});
+
+test('suppresses #fa-modal-reminder-card on modal open when Notification.permission is denied and preserves PT-BR plain labels', () => {
+  const hDenied = createHarness('/games/top_transfers.html', {
+    grantConsent: true,
+    notificationPermission: 'denied',
+  });
+  hDenied.fireDOMContentLoaded();
+
+  const postModal = new hDenied.FootyUI.FootyModal({ modalId: 'result-modal' });
+  postModal.show({ won: true, score: 8, maxScore: 10, gameId: 'top_transfers', track: false });
+  assert.strictEqual(
+    Boolean(hDenied.document.getElementById('fa-modal-reminder-card')),
+    false,
+    'Post-game modal must suppress #fa-modal-reminder-card when Notification.permission is denied'
+  );
+
+  // PT-BR plain labels & localized dismiss aria-label
+  const hPt = createHarness('/pt/games/top_transfers.html');
+  hPt.fireDOMContentLoaded();
+  const ptModal = new hPt.FootyUI.FootyModal({ modalId: 'result-modal' });
+  ptModal.show({ won: true, score: 8, maxScore: 10, gameId: 'top_transfers', track: false });
+
+  const ptCard = hPt.document.getElementById('fa-modal-reminder-card');
+  assert.ok(ptCard, 'Expected #fa-modal-reminder-card in PT-BR');
+  assert.ok(ptCard.innerHTML.includes('Apple / Outlook'), 'Expected Apple / Outlook in PT-BR');
+  assert.ok(ptCard.innerHTML.includes('Google Agenda'), 'Expected Google Agenda in PT-BR');
+  assert.ok(
+    ptCard.innerHTML.includes('Arquivo de agenda'),
+    'Expected Arquivo de agenda aria-label'
+  );
+  assert.ok(!ptCard.innerHTML.includes('.ics'), 'Must not show raw .ics in PT-BR reminder card');
+  assert.ok(
+    ptCard.innerHTML.includes('aria-label="Dispensar lembrete"'),
+    'Expected localized PT-BR dismiss aria-label'
+  );
+
+  // Activating #fa-modal-reminder-ics-btn while focused moves focus to #fa-modal-reminder-active
+  const icsBtn = hPt.document.getElementById('fa-modal-reminder-ics-btn');
+  icsBtn.focus();
+  icsBtn.click();
+  assert.strictEqual(
+    hPt.document.activeElement?.id,
+    'fa-modal-reminder-active',
+    'Activating #fa-modal-reminder-ics-btn while focused must move focus to #fa-modal-reminder-active'
   );
 });
 

@@ -1276,7 +1276,7 @@
     "rem_cta": "Set Daily Reminder",
     "rem_desc": "Choose when to get reminded before the 00:00 UTC reset",
     "rem_desc_local": "Choose when to get reminded before the {resetTime} reset",
-    "rem_ics": "Download .ics",
+    "rem_ics": "Calendar file",
     "rem_lbl": "Daily Reminder Time",
     "rem_push_active_short": "Push · {time}",
     "rem_push_err_api": "Server could not save reminder. Retry.",

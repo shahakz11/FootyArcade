@@ -242,8 +242,40 @@
   cursor: wait;
 }
 
+.fa-modal-reminder-card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.fa-modal-reminder-dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -0.35rem -0.35rem -0.35rem 0;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--fa-text-secondary);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.fa-modal-reminder-dismiss:hover {
+  background: var(--fa-surface-subtle-hover-bg);
+  color: var(--fa-text-strong);
+}
+
 .fa-modal-reminder-primary-btn:focus-visible,
-.fa-modal-reminder-cal-btn:focus-visible {
+.fa-modal-reminder-cal-btn:focus-visible,
+.fa-modal-reminder-dismiss:focus-visible {
   outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
   outline-offset: 2px;
 }
@@ -317,7 +349,7 @@
   }
 
   .fa-modal-reminder-card {
-    padding: 0.2rem 0.6rem;
+    padding: 0.45rem 0.65rem;
   }
 
   .fa-modal-reminder-primary-btn {

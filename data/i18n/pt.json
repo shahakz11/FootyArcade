@@ -1751,7 +1751,7 @@
     "rem_cta": "Definir Lembrete Diário",
     "rem_desc": "Escolha quando receber lembrete antes do reinício às 00:00 UTC",
     "rem_desc_local": "Escolha quando receber lembrete antes do reinício às {resetTime}",
-    "rem_ics": "Baixar .ics",
+    "rem_ics": "Arquivo de agenda",
     "rem_lbl": "Horário do Lembrete Diário",
     "rem_push_active_short": "Push · {time}",
     "rem_push_err_api": "O servidor não salvou o horário. Tente novamente.",
