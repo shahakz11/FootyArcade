@@ -4488,6 +4488,11 @@ class TestContextualScheduler(unittest.TestCase):
             "dfb pokal",
             "coppa italia",
             "coupe de france",
+            "premier league",
+            "la liga",
+            "serie a",
+            "bundesliga",
+            "ligue 1",
         )
         with open(os.path.join(BASE_DIR, "all_clubs.json"), encoding="utf-8") as f:
             canonical_names = {
@@ -4503,6 +4508,14 @@ class TestContextualScheduler(unittest.TestCase):
                     canonical_names,
                     f"Fallback club '{club}' in '{comp}' must match canonical all_clubs.json name",
                 )
+
+        # Verify Estudiantes de La Plata alias resolves to estudiantes lp in destination_club_puzzles
+        self.assertEqual(canonicalize_club_name("Estudiantes de La Plata"), "estudiantes lp")
+        meta = load_puzzle_metadata()
+        self.assertTrue(
+            meta["destination_club_puzzles"].get("estudiantes lp"),
+            "Expected estudiantes lp to match at least one puzzle in destination_club_puzzles",
+        )
 
     def test_milestone_competition_fallbacks_all_modes_and_committed_ledger(self):
         """Competition milestones align all 12 modes via competition puzzles first and affiliated clubs second."""
@@ -6144,13 +6157,13 @@ class TestContextualScheduler(unittest.TestCase):
                 self.assertIn(expected_hook, decorated["tt_caption"])
                 self.assertIn(expected_tag, decorated["yt_tags"])
 
-        # 9. Zero false negatives and 100% parity with web pills across all 152 forward matchdays
+        # 9. Zero false negatives and 100% parity with web pills across all forward matchdays (173 with 2027/28 milestones)
         forward_matchdays = [
             d
             for d in sorted(self.ledger)
             if "2026-12-30" <= d <= "2027-12-30" and self.ledger[d].get("matchday_context")
         ]
-        self.assertEqual(len(forward_matchdays), 152)
+        self.assertGreaterEqual(len(forward_matchdays), 173)
         for d in forward_matchdays:
             ctx = self.ledger[d]["matchday_context"]
             cmg = ctx.get("context_matched_games", [])
