@@ -38,6 +38,7 @@ DEFAULT_MIN_FORWARD_DAYS = 365
 # is not starved by 100-day lookahead across dozens of career clubs / nationalities.
 MORE_OR_LESS_LOOKAHEAD_DAYS = 7
 PASSPORT_FC_NAT_LOOKAHEAD_DAYS = 7
+FOOTY_GRID_LOOKAHEAD_DAYS = 7
 
 # Pool coverage & repeat-skew audit guardrails enforced by audit_schedule_freeze.
 MIN_CYCLE_WINDOW_COVERAGE_RATIO = 0.65
@@ -69,6 +70,14 @@ DYNAMIC_ENTITY_FREEZE_CUTOFF = datetime.date(2026, 12, 26)
 # Rollout cutoff for player_chain/teammates freeze buckets, raised top_transfers_nationality
 # window, cross-mode clue-player spoiler guards, and adjacent-day cross-mode club guards.
 EXTENDED_FREEZE_CUTOFF = datetime.date(2026, 12, 26)
+
+# Rollout cutoff for footy_grid and career_flight entity freeze buckets so already-published
+# dates through this cutoff are preserved verbatim.
+FOOTY_GRID_CAREER_FLIGHT_CUTOFF = datetime.date(2027, 1, 2)
+
+# Explicit exemptions for active modes in games.json that intentionally do not declare
+# an entity freeze bucket in ENTITY_FREEZE_CONFIG (fail-closed by default).
+ENTITY_FREEZE_EXEMPT_MODES = frozenset()
 
 # Cross-mode player uniqueness minimum day gap across player-centric modes (blocks same-day and consecutive-day repeats).
 CROSS_MODE_PLAYER_MIN_DAYS = 2
@@ -176,6 +185,24 @@ ENTITY_FREEZE_CONFIG = {
         "entity_type": "player",
         "min_days": 7,  # 1,171 unique players across 365 11-node chains (max freq 11)
         "enforce_after": CROSS_MODE_FREEZE_CUTOFF,
+    },
+    "career_flight": {
+        "game_id": "career_flight",
+        "entity_type": "player",
+        "min_days": FREEZE_DAYS,  # 360 unique player career routes (reuses daily_destination_games.csv)
+        "enforce_after": FOOTY_GRID_CAREER_FLIGHT_CUTOFF,
+    },
+    "footy_grid_club": {
+        "game_id": "footy_grid",
+        "entity_type": "club_secondary",
+        "min_days": 2,  # 45 unique clubs across 360 grids (~4.3 clubs/grid, max freq 56 -> 6d ceiling)
+        "enforce_after": FOOTY_GRID_CAREER_FLIGHT_CUTOFF,
+    },
+    "footy_grid_nationality": {
+        "game_id": "footy_grid",
+        "entity_type": "nationality",
+        "min_days": 3,  # 21 unique nations across 252/360 grids (max freq 48 -> 7d freq cap)
+        "enforce_after": FOOTY_GRID_CAREER_FLIGHT_CUTOFF,
     },
 }
 
@@ -935,6 +962,16 @@ def load_puzzle_metadata(base_dir=None):
     puzzle_to_this_and_that_nats_raw = defaultdict(set)
     puzzle_to_this_and_that_statements = defaultdict(list)
 
+    footy_grid_club_puzzles = defaultdict(list)
+    footy_grid_pair_puzzles = defaultdict(list)
+    footy_grid_puzzle_clubs_raw = defaultdict(set)
+    puzzle_to_footy_grid_clubs_ordered = {}
+    puzzle_to_footy_grid_clubs_raw = {}
+    footy_grid_nat_puzzles = defaultdict(list)
+    puzzle_to_footy_grid_nats_set = defaultdict(set)
+    puzzle_to_footy_grid_nats_ordered = {}
+    puzzle_to_footy_grid_nats_raw = {}
+
     # 1. daily_transfer_games.csv (top_transfers odd slots + club_connect)
     transfers_path = os.path.join(root, "daily_transfer_games.csv")
     if os.path.exists(transfers_path):
@@ -1626,6 +1663,72 @@ def load_puzzle_metadata(base_dir=None):
         pnum: frozenset(nats_set) for pnum, nats_set in puzzle_to_this_and_that_nats_raw.items()
     }
 
+    # 13. daily_footy_grid_games.csv (footy_grid: 3x3 row/column club & nation headers)
+    footy_grid_path = os.path.join(root, "daily_footy_grid_games.csv")
+    if os.path.exists(footy_grid_path):
+        with open(footy_grid_path, encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                pnum = int(r.get("game_day", 1))
+                fg_clubs_ordered = []
+                fg_clubs_raw = {}
+                fg_nats_ordered = []
+                fg_nats_raw = {}
+                for col in ("rows_json", "cols_json"):
+                    raw_axes = (r.get(col) or "").strip()
+                    if not raw_axes:
+                        continue
+                    try:
+                        axes = json.loads(raw_axes)
+                    except json.JSONDecodeError:
+                        continue
+                    if not isinstance(axes, list):
+                        continue
+                    for axis in axes:
+                        if not isinstance(axis, dict):
+                            continue
+                        axis_type = (axis.get("type") or "").strip().lower()
+                        raw_id = str(axis.get("id") or "").strip()
+                        raw_label = (axis.get("label_en") or "").strip()
+                        raw_value = raw_id.split(":", 1)[1].strip() if ":" in raw_id else raw_label
+                        if axis_type == "club":
+                            canon_c = canonicalize_club_name(raw_value or raw_label)
+                            if canon_c:
+                                footy_grid_puzzle_clubs_raw[pnum].add(canon_c)
+                                if canon_c not in fg_clubs_raw:
+                                    fg_clubs_ordered.append(canon_c)
+                                    fg_clubs_raw[canon_c] = raw_label or raw_value or canon_c
+                                if pnum not in footy_grid_club_puzzles[canon_c]:
+                                    footy_grid_club_puzzles[canon_c].append(pnum)
+                        elif axis_type == "nation":
+                            canon_n = canonicalize_nationality(raw_value or raw_label)
+                            if canon_n:
+                                puzzle_to_footy_grid_nats_set[pnum].add(canon_n)
+                                if canon_n not in fg_nats_raw:
+                                    fg_nats_ordered.append(canon_n)
+                                    fg_nats_raw[canon_n] = raw_label or raw_value or canon_n
+                                if pnum not in footy_grid_nat_puzzles[canon_n]:
+                                    footy_grid_nat_puzzles[canon_n].append(pnum)
+                if fg_clubs_ordered:
+                    puzzle_to_footy_grid_clubs_ordered[pnum] = tuple(fg_clubs_ordered)
+                    puzzle_to_footy_grid_clubs_raw[pnum] = fg_clubs_raw
+                if fg_nats_ordered:
+                    puzzle_to_footy_grid_nats_ordered[pnum] = tuple(fg_nats_ordered)
+                    puzzle_to_footy_grid_nats_raw[pnum] = fg_nats_raw
+
+        for pnum, clubs_set in footy_grid_puzzle_clubs_raw.items():
+            sorted_clubs = sorted(clubs_set)
+            for i in range(len(sorted_clubs)):
+                for j in range(i + 1, len(sorted_clubs)):
+                    pair_key = (sorted_clubs[i], sorted_clubs[j])
+                    footy_grid_pair_puzzles[pair_key].append(pnum)
+
+    puzzle_to_footy_grid_clubs = {
+        pnum: frozenset(clubs_set) for pnum, clubs_set in footy_grid_puzzle_clubs_raw.items()
+    }
+    puzzle_to_footy_grid_nats = {
+        pnum: frozenset(nats_set) for pnum, nats_set in puzzle_to_footy_grid_nats_set.items()
+    }
+
     played_with_club_puzzles = {}
     for club in set(played_with_club_counts.keys()) | set(played_with_career_club_puzzles.keys()):
         direct_counts = played_with_club_counts.get(club, {})
@@ -1737,6 +1840,15 @@ def load_puzzle_metadata(base_dir=None):
         "more_or_less_nat_puzzles": more_or_less_nat_puzzles,
         "puzzle_to_more_or_less_clubs": puzzle_to_more_or_less_clubs,
         "puzzle_to_more_or_less_nats": puzzle_to_more_or_less_nats,
+        "footy_grid_club_puzzles": dict(footy_grid_club_puzzles),
+        "footy_grid_pair_puzzles": dict(footy_grid_pair_puzzles),
+        "footy_grid_nat_puzzles": dict(footy_grid_nat_puzzles),
+        "puzzle_to_footy_grid_clubs": puzzle_to_footy_grid_clubs,
+        "puzzle_to_footy_grid_clubs_ordered": puzzle_to_footy_grid_clubs_ordered,
+        "puzzle_to_footy_grid_clubs_raw": puzzle_to_footy_grid_clubs_raw,
+        "puzzle_to_footy_grid_nats": puzzle_to_footy_grid_nats,
+        "puzzle_to_footy_grid_nats_ordered": puzzle_to_footy_grid_nats_ordered,
+        "puzzle_to_footy_grid_nats_raw": puzzle_to_footy_grid_nats_raw,
     }
 
 
@@ -1842,14 +1954,35 @@ def _entities_for_puzzle(game_id, pnum, metadata):
                 entities.append(("more_or_less_player", pid, raw_names.get(pid, pid)))
         return entities
 
+    if game_id == "career_flight":
+        pid = metadata.get("puzzle_to_destination_player_id", {}).get(pnum)
+        pname = metadata.get("puzzle_to_destination_player_name", {}).get(pnum, pid)
+        return [("career_flight", pid, pname)] if pid else []
+
+    if game_id == "footy_grid":
+        entities = []
+        raw_clubs = metadata.get("puzzle_to_footy_grid_clubs_raw", {}).get(pnum, {})
+        for canon_club in metadata.get("puzzle_to_footy_grid_clubs_ordered", {}).get(pnum, ()):
+            if canon_club:
+                entities.append(
+                    ("footy_grid_club", canon_club, raw_clubs.get(canon_club, canon_club))
+                )
+        raw_nats = metadata.get("puzzle_to_footy_grid_nats_raw", {}).get(pnum, {})
+        for canon_nat in metadata.get("puzzle_to_footy_grid_nats_ordered", {}).get(pnum, ()):
+            if canon_nat:
+                entities.append(
+                    ("footy_grid_nationality", canon_nat, raw_nats.get(canon_nat, canon_nat))
+                )
+        return entities
+
     return []
 
 
 def _cross_mode_players_for_puzzle(game_id, pnum, metadata):
     """
     Return a list of canonical (player_id, player_name) tuples for a player-centric mode
-    (played_with, teammates, transfer_destination, player_chain, anyone_but, more_or_less),
-    or [] for non-player-centric modes.
+    (played_with, teammates, transfer_destination, career_flight, player_chain, anyone_but,
+    more_or_less), or [] for non-player-centric modes.
     """
     if game_id == "played_with":
         pid = metadata.get("puzzle_to_played_with_mystery_id", {}).get(pnum)
@@ -1859,7 +1992,7 @@ def _cross_mode_players_for_puzzle(game_id, pnum, metadata):
         pid = metadata.get("puzzle_to_teammates_player_id", {}).get(pnum)
         pname = metadata.get("puzzle_to_teammates_player_name", {}).get(pnum, pid)
         return [(pid, pname)] if pid else []
-    if game_id == "transfer_destination":
+    if game_id in ("transfer_destination", "career_flight"):
         pid = metadata.get("puzzle_to_destination_player_id", {}).get(pnum)
         pname = metadata.get("puzzle_to_destination_player_name", {}).get(pnum, pid)
         return [(pid, pname)] if pid else []
@@ -2192,10 +2325,18 @@ def audit_entity_freeze_pool_bounds(metadata=None, active_games=None, freeze_con
             elif cfg.get("entity_type") == "clash_pair":
                 safe_floor = min(FREEZE_DAYS, max(1, b_stats["cycle_days"] // max(1, max_freq)))
             else:
-                safe_floor = min(
-                    FREEZE_DAYS,
-                    max(1, int(round(unique * b_stats["play_interval"] * 0.70))),
+                freq_cap = (
+                    b_stats["cycle_days"] // max_freq if max_freq > 0 else b_stats["cycle_days"]
                 )
+                if freq_cap < ceiling * 0.5:
+                    # Heavily frequency-skewed single-entity pools (e.g., footy_grid_nationality
+                    # where top nation appears in 48/360 puzzles -> 7d freq cap vs 30d uniform cap).
+                    safe_floor = max(1, int(freq_cap * 0.20))
+                else:
+                    safe_floor = min(
+                        FREEZE_DAYS,
+                        max(1, int(round(unique * b_stats["play_interval"] * 0.70))),
+                    )
             if configured < safe_floor:
                 issues.append(
                     f"🚨 Pool-Size Drift in {bucket}: configured min_days={configured} falls "
@@ -2319,10 +2460,17 @@ def _build_fixture_lookahead_index(fixtures_map, start_date, total_days, effecti
                     "transfer_destination", ENTITY_FREEZE_CONFIG["transfer_destination"]["min_days"]
                 ),
             ),
+            (
+                "career_flight",
+                min_days_map.get(
+                    "career_flight", ENTITY_FREEZE_CONFIG["career_flight"]["min_days"]
+                ),
+            ),
             ("player_chain", FREEZE_DAYS),
             ("anyone_but", FREEZE_DAYS),
             ("this_and_that", FREEZE_DAYS),
             ("more_or_less", MORE_OR_LESS_LOOKAHEAD_DAYS),
+            ("footy_grid", FOOTY_GRID_LOOKAHEAD_DAYS),
         ):
             mode_end_idx = d_idx + mode_min_days
             mode_pairs = defaultdict(list)
@@ -2347,6 +2495,7 @@ def _build_fixture_lookahead_index(fixtures_map, start_date, total_days, effecti
         # reserves puzzles featuring competing nations ahead of international breaks.
         for mode_prefix, mode_min_days in (
             ("transfer_destination", FREEZE_DAYS),
+            ("career_flight", FREEZE_DAYS),
             ("played_with", FREEZE_DAYS),
             ("teammates", FREEZE_DAYS),
             ("passport_fc", PASSPORT_FC_NAT_LOOKAHEAD_DAYS),
@@ -2354,6 +2503,7 @@ def _build_fixture_lookahead_index(fixtures_map, start_date, total_days, effecti
             ("anyone_but", FREEZE_DAYS),
             ("this_and_that", FREEZE_DAYS),
             ("more_or_less", MORE_OR_LESS_LOOKAHEAD_DAYS),
+            ("footy_grid", FOOTY_GRID_LOOKAHEAD_DAYS),
         ):
             mode_end_idx = d_idx + mode_min_days
             mode_nats = defaultdict(list)
@@ -2383,6 +2533,8 @@ def _build_bucket_valid_entities(metadata):
         "club_connect": set(club_puzzles.keys()),
         "top_scorers": set(scorers_club_puzzles.keys()),
         "linem_up_club": set(metadata.get("linem_up_club_puzzles", {}).keys()),
+        "footy_grid_club": set(metadata.get("footy_grid_club_puzzles", {}).keys()),
+        "footy_grid_nationality": set(metadata.get("footy_grid_nat_puzzles", {}).keys()),
         "top_transfers_club": {
             c for c, pids in club_puzzles.items() if any(p % 2 == 1 for p in pids)
         },
@@ -2502,6 +2654,9 @@ def build_schedule_ledger(
     more_or_less_club_puzzles = metadata.get("more_or_less_club_puzzles", {})
     more_or_less_pair_puzzles = metadata.get("more_or_less_pair_puzzles", {})
     puzzle_to_more_or_less_clubs = metadata.get("puzzle_to_more_or_less_clubs", {})
+    footy_grid_club_puzzles = metadata.get("footy_grid_club_puzzles", {})
+    footy_grid_pair_puzzles = metadata.get("footy_grid_pair_puzzles", {})
+    puzzle_to_footy_grid_clubs = metadata.get("puzzle_to_footy_grid_clubs", {})
 
     passport_nat_puzzles = metadata.get("passport_nat_puzzles", {})
     puzzle_to_passport_nats = metadata.get("puzzle_to_passport_nats", {})
@@ -2519,10 +2674,17 @@ def build_schedule_ledger(
     puzzle_to_this_and_that_nats = metadata.get("puzzle_to_this_and_that_nats", {})
     more_or_less_nat_puzzles = metadata.get("more_or_less_nat_puzzles", {})
     puzzle_to_more_or_less_nats = metadata.get("puzzle_to_more_or_less_nats", {})
+    footy_grid_nat_puzzles = metadata.get("footy_grid_nat_puzzles", {})
+    puzzle_to_footy_grid_nats = metadata.get("puzzle_to_footy_grid_nats", {})
 
     mode_nat_lookahead = {
         "transfer_destination": {
             "nats_bucket": "transfer_destination_nats",
+            "puzzle_to_nats": puzzle_to_destination_nats,
+            "nat_puzzles": destination_nat_puzzles,
+        },
+        "career_flight": {
+            "nats_bucket": "career_flight_nats",
             "puzzle_to_nats": puzzle_to_destination_nats,
             "nat_puzzles": destination_nat_puzzles,
         },
@@ -2561,12 +2723,25 @@ def build_schedule_ledger(
             "puzzle_to_nats": puzzle_to_more_or_less_nats,
             "nat_puzzles": more_or_less_nat_puzzles,
         },
+        "footy_grid": {
+            "nats_bucket": "footy_grid_nats",
+            "puzzle_to_nats": puzzle_to_footy_grid_nats,
+            "nat_puzzles": footy_grid_nat_puzzles,
+        },
     }
 
     pair_club_lookahead = {
         "transfer_destination": {
             "pairs_bucket": "transfer_destination_pairs",
             "clubs_bucket": "transfer_destination_clubs",
+            "puzzle_to_clubs": puzzle_to_destination_clubs,
+            "puzzle_to_pairs": None,
+            "pair_puzzles": destination_pair_puzzles,
+            "club_puzzles": destination_club_puzzles,
+        },
+        "career_flight": {
+            "pairs_bucket": "career_flight_pairs",
+            "clubs_bucket": "career_flight_clubs",
             "puzzle_to_clubs": puzzle_to_destination_clubs,
             "puzzle_to_pairs": None,
             "pair_puzzles": destination_pair_puzzles,
@@ -2603,6 +2778,14 @@ def build_schedule_ledger(
             "puzzle_to_pairs": None,
             "pair_puzzles": more_or_less_pair_puzzles,
             "club_puzzles": more_or_less_club_puzzles,
+        },
+        "footy_grid": {
+            "pairs_bucket": "footy_grid_pairs",
+            "clubs_bucket": "footy_grid_clubs",
+            "puzzle_to_clubs": puzzle_to_footy_grid_clubs,
+            "puzzle_to_pairs": None,
+            "pair_puzzles": footy_grid_pair_puzzles,
+            "club_puzzles": footy_grid_club_puzzles,
         },
     }
 
@@ -4855,7 +5038,15 @@ def build_schedule_ledger(
         if "more_or_less" in game_meta_map:
             select_pair_and_club_matchday("more_or_less")
 
-        # M. All remaining active games from games.json (any future active modes)
+        # M. Career Flight (Derby-Pair -> Single-Club -> International Nationality Matchday Target)
+        if "career_flight" in game_meta_map:
+            select_pair_and_club_matchday("career_flight")
+
+        # N. Footy Grid (Derby-Pair -> Single-Club -> International Nationality Matchday Target)
+        if "footy_grid" in game_meta_map:
+            select_pair_and_club_matchday("footy_grid")
+
+        # O. All remaining active games from games.json (any future active modes)
         for gid in game_ids:
             if gid not in day_entry["puzzles"]:
                 select_from_rotation(gid)
@@ -5183,6 +5374,17 @@ def audit_schedule_freeze(ledger=None, entity_freeze_after=None, games_json_path
     prev_top_transfers_pnum = None
     issues = []
     matchdays_count = 0
+
+    configured_freeze_modes = {
+        cfg.get("game_id") for cfg in ENTITY_FREEZE_CONFIG.values() if cfg.get("game_id")
+    }
+    for gid in games:
+        if gid not in configured_freeze_modes and gid not in ENTITY_FREEZE_EXEMPT_MODES:
+            issues.append(
+                f"🚨 Missing Entity Freeze Configuration for active mode '{gid}': "
+                f"declare a bucket in ENTITY_FREEZE_CONFIG or add an explicit exemption in "
+                f"ENTITY_FREEZE_EXEMPT_MODES."
+            )
 
     for day_idx, date_str in enumerate(sorted_dates):
         current_date = _parse_date(date_str)
