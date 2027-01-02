@@ -1265,6 +1265,237 @@ function run() {
   console.log(
     '  ✓ 13. Random Unplayed shuffle, todayNum exclusion, all-played fallback (EN/ES/PT), and analytics verified'
   );
+
+  // 14. Localized footy_grid & career_flight labels (EN/ES/PT) and _getModeDisplayName fallback chain
+  {
+    for (const tc of [
+      {
+        lang: 'en',
+        path: '/games/footy_grid.html',
+        gridName: 'Footy Grid',
+        gridTitle: 'Footy Grid Archive',
+        flightName: 'Career Flight',
+        flightTitle: 'Career Flight Archive',
+      },
+      {
+        lang: 'es',
+        path: '/es/games/footy_grid.html',
+        gridName: 'Cuadrícula Fútbol',
+        gridTitle: 'Archivo de Cuadrícula Fútbol',
+        flightName: 'Vuelo de Carrera',
+        flightTitle: 'Archivo de Vuelo de Carrera',
+      },
+      {
+        lang: 'pt',
+        path: '/pt/games/footy_grid.html',
+        gridName: 'Grade Futebol',
+        gridTitle: 'Arquivo de Grade Futebol',
+        flightName: 'Voo de Carreira',
+        flightTitle: 'Arquivo de Voo de Carreira',
+      },
+    ]) {
+      const env = createSandbox({
+        pathname: tc.path,
+        nowMs: Date.UTC(2026, 11, 15, 12, 0, 0),
+      });
+      const { FootyUI } = env.sandbox;
+
+      const gridModal = FootyUI.openArchiveBrowser('footy_grid', { lang: tc.lang });
+      assert.ok(
+        gridModal.element.innerHTML.includes(`value="footy_grid" selected>${tc.gridName}</option>`),
+        `${tc.lang}: footy_grid option must render localized label "${tc.gridName}"`
+      );
+      assert.ok(
+        gridModal.element.innerHTML.includes(`value="career_flight">${tc.flightName}</option>`),
+        `${tc.lang}: career_flight option must render localized label "${tc.flightName}"`
+      );
+      assert.ok(
+        gridModal.element.innerHTML.includes(`>${tc.gridTitle}</h2>`),
+        `${tc.lang}: #fa-ab-title must render "${tc.gridTitle}"`
+      );
+      assert.ok(
+        !gridModal.element.innerHTML.includes('>footy_grid<') &&
+          !gridModal.element.innerHTML.includes('>career_flight<'),
+        `${tc.lang}: raw snake_case IDs must never appear in option labels`
+      );
+      gridModal.close();
+
+      const flightModal = FootyUI.openArchiveBrowser('career_flight', { lang: tc.lang });
+      assert.ok(
+        flightModal.element.innerHTML.includes(`>${tc.flightTitle}</h2>`),
+        `${tc.lang}: career_flight #fa-ab-title must render "${tc.flightTitle}"`
+      );
+      flightModal.close();
+    }
+
+    // Fallback chain: i18n.t(nameKey) -> reg.defaultName -> title-cased modeId
+    const fbEnv = createSandbox({
+      pathname: '/games/club_connect.html',
+      nowMs: Date.UTC(2026, 11, 15, 12, 0, 0),
+    });
+    const { FootyUI } = fbEnv.sandbox;
+    FootyUI.GAMES_REGISTRY.push(
+      {
+        id: 'i18n_only_mode',
+        nameKey: 'custom_i18n_only_mode',
+        defaultName: 'Default Should Not Win',
+        launchDate: '2026-10-01',
+      },
+      {
+        id: 'default_name_mode',
+        nameKey: 'missing_key_for_default_mode',
+        defaultName: 'Custom Default Mode',
+        launchDate: '2026-10-01',
+      },
+      {
+        id: 'unmapped_future_quiz',
+        nameKey: 'missing_key_for_unmapped',
+        launchDate: '2026-10-01',
+      }
+    );
+    fbEnv.sandbox.FootyI18n = {
+      t(key) {
+        if (key === 'custom_i18n_only_mode') return 'Translated Via T';
+        return key;
+      },
+    };
+    const fbModal = FootyUI.openArchiveBrowser('unmapped_future_quiz', { lang: 'en' });
+    assert.ok(
+      fbModal.element.innerHTML.includes('value="i18n_only_mode">Translated Via T</option>'),
+      'Mode with FootyI18n.t translation must use translated name'
+    );
+    assert.ok(
+      fbModal.element.innerHTML.includes('value="default_name_mode">Custom Default Mode</option>'),
+      'Mode without i18n translation must fall back to reg.defaultName'
+    );
+    assert.ok(
+      fbModal.element.innerHTML.includes(
+        'value="unmapped_future_quiz" selected>Unmapped Future Quiz</option>'
+      ),
+      'Unmapped mode without defaultName must fall back to title-cased modeId'
+    );
+    assert.ok(
+      fbModal.element.innerHTML.includes('>Unmapped Future Quiz Archive</h2>'),
+      'Unmapped mode #fa-ab-title must use title-cased modeId'
+    );
+    assert.ok(
+      !fbModal.element.innerHTML.includes('>unmapped_future_quiz<'),
+      'Raw snake_case modeId must never appear as visible label'
+    );
+    fbModal.close();
+  }
+  console.log(
+    '  ✓ 14. Localized footy_grid & career_flight labels (EN/ES/PT) and title-case modeId fallback verified'
+  );
+
+  // 15. Calendar zero-match empty banner with localized "Show all" reset button and month nav above it
+  {
+    for (const tc of [
+      {
+        lang: 'en',
+        path: '/games/footy_grid.html',
+        emptyMsg: 'No puzzles match this filter.',
+        showAll: 'Show all',
+      },
+      {
+        lang: 'es',
+        path: '/es/games/footy_grid.html',
+        emptyMsg: 'No hay puzzles para este filtro.',
+        showAll: 'Mostrar todos',
+      },
+      {
+        lang: 'pt',
+        path: '/pt/games/footy_grid.html',
+        emptyMsg: 'Nenhum desafio corresponde a este filtro.',
+        showAll: 'Mostrar todos',
+      },
+    ]) {
+      const env = createSandbox({
+        pathname: tc.path,
+        nowMs: Date.UTC(2026, 11, 15, 12, 0, 0),
+      });
+      const { FootyUI } = env.sandbox;
+
+      // No solved puzzles -> Calendar + Solved filter renders .fa-ab-empty banner below .fa-ab-mnav
+      const modal = FootyUI.openArchiveBrowser('footy_grid', {
+        lang: tc.lang,
+        view: 'calendar',
+        filter: 'solved',
+      });
+      const html = modal.element.innerHTML;
+      const mnavIdx = html.indexOf('class="fa-ab-mnav"');
+      const emptyIdx = html.indexOf('class="fa-ab-empty fa-ab-empty--cal"');
+      assert.ok(mnavIdx >= 0, `${tc.lang}: month navigation must remain visible in empty state`);
+      assert.ok(
+        emptyIdx > mnavIdx,
+        `${tc.lang}: Calendar empty banner must render below month navigation`
+      );
+      assert.ok(html.includes(tc.emptyMsg), `${tc.lang}: missing localized empty message`);
+      assert.ok(
+        html.includes(`data-ab-filter="all">${tc.showAll}</button>`),
+        `${tc.lang}: missing localized Show all reset button with data-ab-filter="all"`
+      );
+
+      // Clicking the reset button switches filter back to 'all' and removes the empty banner
+      const resetBtn = createEl('BUTTON');
+      resetBtn.setAttribute('data-ab-filter', 'all');
+      resetBtn.closest = (sel) => (sel === '[data-ab-filter]' ? resetBtn : null);
+      modal.element.dispatch('click', { target: resetBtn });
+      assert.ok(
+        !modal.element.innerHTML.includes('fa-ab-empty--cal'),
+        `${tc.lang}: clicking Show all must clear Calendar empty banner`
+      );
+      assert.ok(
+        modal.element.innerHTML.includes('data-ab-filter="all" aria-pressed="true"'),
+        `${tc.lang}: clicking Show all must activate the All filter pill`
+      );
+      modal.close();
+    }
+  }
+  console.log(
+    '  ✓ 15. Calendar zero-match .fa-ab-empty banner and Show all reset button (EN/ES/PT) verified'
+  );
+
+  // 16. WCAG 2.2 SC 2.5.3: playable calendar cell aria-label starts with visible "${day} #${pNum}" across EN/ES/PT
+  {
+    for (const tc of [
+      { lang: 'en', path: '/games/top_transfers.html' },
+      { lang: 'es', path: '/es/games/top_transfers.html' },
+      { lang: 'pt', path: '/pt/games/top_transfers.html' },
+    ]) {
+      const env = createSandbox({
+        pathname: tc.path,
+        nowMs: Date.UTC(2026, 11, 15, 12, 0, 0),
+      });
+      const { FootyUI } = env.sandbox;
+      const modal = FootyUI.openArchiveBrowser('top_transfers', {
+        lang: tc.lang,
+        view: 'calendar',
+      });
+      const cellRe =
+        /<a [^>]*class="fa-ab-cell[^"]*"[^>]*data-ab-pnum="(\d+)"[^>]*aria-label="([^"]+)"[^>]*><span class="fa-ab-day">(\d+)<\/span>\s*<span class="fa-ab-pnum">#(\d+)<\/span>/g;
+      let match;
+      let count = 0;
+      while ((match = cellRe.exec(modal.element.innerHTML)) !== null) {
+        count += 1;
+        const [, pnumAttr, ariaLabel, dayText, pnumText] = match;
+        assert.strictEqual(pnumAttr, pnumText, `${tc.lang}: pnum attr must match visible #pnum`);
+        const expectedPrefix = `${dayText} #${pnumText} (`;
+        assert.ok(
+          ariaLabel.startsWith(expectedPrefix),
+          `${tc.lang}: aria-label "${ariaLabel}" must start with "${expectedPrefix}" for WCAG 2.2 SC 2.5.3`
+        );
+      }
+      assert.ok(
+        count >= 15,
+        `${tc.lang}: expected at least 15 playable cells in December, got ${count}`
+      );
+      modal.close();
+    }
+  }
+  console.log(
+    '  ✓ 16. WCAG 2.2 SC 2.5.3 playable calendar cell aria-label prefix verified across EN/ES/PT'
+  );
   console.log('All Archive Browser modal tests passed!');
 }
 
