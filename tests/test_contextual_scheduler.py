@@ -2310,14 +2310,24 @@ class TestContextualScheduler(unittest.TestCase):
         self.assertTrue(all(b == "this_and_that_statement" for b, _, _ in tat_entities))
         self.assertEqual(cps._entity_for_puzzle("this_and_that", 1, meta), tat_entities[0])
 
-        # Verify all 16 buckets are configured and linem_up_club uses club_secondary
-        self.assertEqual(len(cps.ENTITY_FREEZE_CONFIG), 16)
+        # Verify all 19 buckets are configured and linem_up_club/footy_grid_club use club_secondary
+        self.assertEqual(len(cps.ENTITY_FREEZE_CONFIG), 19)
         self.assertEqual(cps.ENTITY_FREEZE_CONFIG["linem_up_club"]["entity_type"], "club_secondary")
         self.assertEqual(cps.ENTITY_FREEZE_CONFIG["linem_up_club"]["min_days"], 3)
         self.assertEqual(cps.ENTITY_FREEZE_CONFIG["linem_up"]["min_days"], 30)
         self.assertEqual(cps.ENTITY_FREEZE_CONFIG["anyone_but_table_label"]["min_days"], 14)
         self.assertEqual(cps.ENTITY_FREEZE_CONFIG["this_and_that_statement"]["min_days"], 7)
         self.assertEqual(cps.ENTITY_FREEZE_CONFIG["more_or_less_player"]["min_days"], 7)
+        self.assertEqual(cps.ENTITY_FREEZE_CONFIG["career_flight"]["entity_type"], "player")
+        self.assertEqual(cps.ENTITY_FREEZE_CONFIG["career_flight"]["min_days"], cps.FREEZE_DAYS)
+        self.assertEqual(
+            cps.ENTITY_FREEZE_CONFIG["footy_grid_club"]["entity_type"], "club_secondary"
+        )
+        self.assertGreaterEqual(cps.ENTITY_FREEZE_CONFIG["footy_grid_club"]["min_days"], 2)
+        self.assertEqual(
+            cps.ENTITY_FREEZE_CONFIG["footy_grid_nationality"]["entity_type"], "nationality"
+        )
+        self.assertGreaterEqual(cps.ENTITY_FREEZE_CONFIG["footy_grid_nationality"]["min_days"], 2)
 
         # Build a clean 365-day fresh ledger and confirm zero violations across all 11 buckets
         fresh_ledger = build_schedule_ledger(
@@ -5693,6 +5703,247 @@ class TestContextualScheduler(unittest.TestCase):
         )
         self.assertEqual(canonicalize_competition_name("La Liga"), "la liga")
         self.assertEqual(canonicalize_competition_name("Primera División"), "la liga")
+
+    def test_footy_grid_and_career_flight_metadata_and_freeze_entities(self):
+        """Verifies footy_grid CSV indexing, career_flight metadata reuse, and entity freeze tuples."""
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        self.assertGreaterEqual(len(meta["footy_grid_club_puzzles"]), 40)
+        self.assertGreaterEqual(len(meta["footy_grid_nat_puzzles"]), 15)
+        self.assertGreater(len(meta["footy_grid_pair_puzzles"]), 100)
+        self.assertEqual(len(meta["puzzle_to_footy_grid_clubs"]), 360)
+
+        fg_entities = cps._entities_for_puzzle("footy_grid", 1, meta)
+        fg_buckets = {b for b, _, _ in fg_entities}
+        self.assertIn("footy_grid_club", fg_buckets)
+        self.assertEqual(
+            cps._cross_mode_clubs_for_puzzle("footy_grid", 1, meta),
+            [],
+            "footy_grid clubs must stay out of _cross_mode_clubs_for_puzzle",
+        )
+
+        cf_entities = cps._entities_for_puzzle("career_flight", 1, meta)
+        self.assertEqual(len(cf_entities), 1)
+        self.assertEqual(cf_entities[0][0], "career_flight")
+        self.assertEqual(
+            cf_entities[0][1],
+            meta["puzzle_to_destination_player_id"][1],
+        )
+        self.assertEqual(
+            cps._cross_mode_players_for_puzzle("career_flight", 1, meta),
+            cps._cross_mode_players_for_puzzle("transfer_destination", 1, meta),
+        )
+
+    def test_footy_grid_and_career_flight_2027_alignment_and_zero_repeats(self):
+        """Verifies 2027 post-cutoff matchday alignment, zero footy_grid header repeats, and zero career_flight collisions."""
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        cutoff_str = cps.FOOTY_GRID_CAREER_FLIGHT_CUTOFF.isoformat()
+        sorted_dates = sorted(self.ledger.keys())
+
+        md_2027 = [
+            d
+            for d in sorted_dates
+            if cutoff_str < d <= "2027-12-31" and self.ledger[d].get("matchday_context")
+        ]
+        self.assertGreater(len(md_2027), 100)
+
+        fg_aligned = [
+            d
+            for d in md_2027
+            if "footy_grid"
+            in (self.ledger[d]["matchday_context"].get("context_matched_games") or [])
+        ]
+        cf_aligned = [
+            d
+            for d in md_2027
+            if "career_flight"
+            in (self.ledger[d]["matchday_context"].get("context_matched_games") or [])
+        ]
+        self.assertGreater(
+            len(fg_aligned),
+            0,
+            "footy_grid must align with 2027 matchdays after rollout cutoff",
+        )
+        self.assertGreater(
+            len(cf_aligned),
+            0,
+            "career_flight must align with 2027 matchdays after rollout cutoff",
+        )
+
+        # Verify 0 consecutive-day club or nation header repeats in footy_grid after cutoff
+        for i in range(1, len(sorted_dates)):
+            d = sorted_dates[i]
+            if d <= cutoff_str:
+                continue
+            prev_d = sorted_dates[i - 1]
+            cur_e = {
+                (b, k)
+                for b, k, _ in cps._entities_for_puzzle(
+                    "footy_grid", self.ledger[d]["puzzles"]["footy_grid"], meta
+                )
+            }
+            prev_e = {
+                (b, k)
+                for b, k, _ in cps._entities_for_puzzle(
+                    "footy_grid", self.ledger[prev_d]["puzzles"]["footy_grid"], meta
+                )
+            }
+            self.assertEqual(
+                cur_e & prev_e,
+                set(),
+                f"Consecutive-day footy_grid header repeat on {d}: {cur_e & prev_e}",
+            )
+
+        # Verify 0 same-day or consecutive-day cross-mode player collisions for career_flight after cutoff
+        for i, d in enumerate(sorted_dates):
+            if d <= cutoff_str:
+                continue
+            cf_p = self.ledger[d]["puzzles"]["career_flight"]
+            cf_pids = {
+                pid for pid, _ in cps._cross_mode_players_for_puzzle("career_flight", cf_p, meta)
+            }
+            for other_g, other_p in self.ledger[d]["puzzles"].items():
+                if other_g == "career_flight":
+                    continue
+                other_pids = {
+                    pid for pid, _ in cps._cross_mode_players_for_puzzle(other_g, other_p, meta)
+                }
+                self.assertEqual(
+                    cf_pids & other_pids,
+                    set(),
+                    f"Same-day career_flight collision with {other_g} on {d}: {cf_pids & other_pids}",
+                )
+            if i > 0:
+                prev_d = sorted_dates[i - 1]
+                for other_g, other_p in self.ledger[prev_d]["puzzles"].items():
+                    prev_pids = {
+                        pid for pid, _ in cps._cross_mode_players_for_puzzle(other_g, other_p, meta)
+                    }
+                    self.assertEqual(
+                        cf_pids & prev_pids,
+                        set(),
+                        f"Consecutive-day career_flight collision with {other_g} ({prev_d}->{d}): {cf_pids & prev_pids}",
+                    )
+
+    def test_career_flight_cross_mode_player_collision_and_footy_grid_freeze_audit(self):
+        """Verifies audit_schedule_freeze catches career_flight cross-mode player collisions and footy_grid header repeats."""
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        cutoff_str = cps.FOOTY_GRID_CAREER_FLIGHT_CUTOFF.isoformat()
+        post_cutoff_dates = [d for d in sorted(self.ledger.keys()) if d > cutoff_str]
+        self.assertGreaterEqual(len(post_cutoff_dates), 10)
+        d0, d1 = post_cutoff_dates[2], post_cutoff_dates[3]
+
+        # 1. Inject same-day player collision between career_flight and transfer_destination
+        mutated_same_day = json.loads(json.dumps(self.ledger))
+        td_pnum = mutated_same_day[d0]["puzzles"]["transfer_destination"]
+        mutated_same_day[d0]["puzzles"]["career_flight"] = td_pnum
+        valid, issues = audit_schedule_freeze(mutated_same_day)
+        self.assertFalse(
+            valid, "Audit must fail on same-day career_flight/transfer_destination collision"
+        )
+        self.assertTrue(
+            any("Cross-Mode Player Collision" in iss and "career_flight" in iss for iss in issues),
+            f"Expected Cross-Mode Player Collision for career_flight, got: {issues[:5]}",
+        )
+
+        # 2. Inject consecutive-day footy_grid_club repeat
+        shared_club_pair = next(
+            (pnums[:2] for pnums in meta["footy_grid_club_puzzles"].values() if len(pnums) >= 2),
+            None,
+        )
+        self.assertIsNotNone(shared_club_pair)
+        mutated_fg = json.loads(json.dumps(self.ledger))
+        mutated_fg[d0]["puzzles"]["footy_grid"] = shared_club_pair[0]
+        mutated_fg[d1]["puzzles"]["footy_grid"] = shared_club_pair[1]
+        fg_valid, fg_issues = audit_schedule_freeze(mutated_fg)
+        self.assertFalse(fg_valid, "Audit must fail on consecutive-day footy_grid_club repeat")
+        self.assertTrue(
+            any("Entity Freeze Violation in footy_grid_club" in iss for iss in fg_issues),
+            f"Expected footy_grid_club violation, got: {fg_issues[:5]}",
+        )
+
+    def test_audit_schedule_freeze_fails_closed_for_unconfigured_active_mode(self):
+        """Verifies audit_schedule_freeze fails closed when an active mode in games.json lacks a freeze bucket."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with open(os.path.join(BASE_DIR, "games.json"), encoding="utf-8") as f:
+                games_data = json.load(f)
+            games_data.append(
+                {
+                    "id": "mystery_unconfigured_mode",
+                    "status": "active",
+                    "launchDate": "2026-07-27",
+                    "cycleDays": 360,
+                }
+            )
+            custom_games_path = os.path.join(tmpdir, "games.json")
+            with open(custom_games_path, "w", encoding="utf-8") as f:
+                json.dump(games_data, f)
+
+            sample_dates = sorted(self.ledger.keys())[:5]
+            mini_ledger = {}
+            for idx, d in enumerate(sample_dates, start=1):
+                entry = json.loads(json.dumps(self.ledger[d]))
+                entry["puzzles"]["mystery_unconfigured_mode"] = idx
+                mini_ledger[d] = entry
+
+            valid, issues = audit_schedule_freeze(mini_ledger, games_json_path=custom_games_path)
+            self.assertFalse(
+                valid,
+                "audit_schedule_freeze must fail closed when an active mode has no freeze bucket",
+            )
+            self.assertTrue(
+                any(
+                    "Missing Entity Freeze Configuration for active mode 'mystery_unconfigured_mode'"
+                    in iss
+                    for iss in issues
+                ),
+                f"Expected missing freeze config error, got: {issues}",
+            )
+
+            # Explicit exemption in ENTITY_FREEZE_EXEMPT_MODES allows it to pass
+            with mock.patch.object(
+                cps,
+                "ENTITY_FREEZE_EXEMPT_MODES",
+                frozenset({"mystery_unconfigured_mode"}),
+            ):
+                exempt_valid, exempt_issues = audit_schedule_freeze(
+                    mini_ledger, games_json_path=custom_games_path
+                )
+                self.assertTrue(
+                    exempt_valid,
+                    f"Explicitly exempted mode should pass audit, got: {exempt_issues}",
+                )
+
+    def test_footy_grid_and_career_flight_matchday_pill_injection(self):
+        """Verifies inject_game_matchday_pill renders matchday pill inside <main> for footy_grid and career_flight."""
+        ctx = {
+            "clash_name": "Tottenham vs Manchester City",
+            "hook": "Premier League Matchday Special!",
+            "context_matched_games": ["footy_grid", "career_flight"],
+        }
+        for game_id, tpl_name in (
+            ("footy_grid", "footy_grid_template.html"),
+            ("career_flight", "career_flight_template.html"),
+        ):
+            tpl_path = os.path.join(BASE_DIR, "templates", tpl_name)
+            with open(tpl_path, encoding="utf-8") as f:
+                raw_html = f.read()
+            rendered = fetch_daily.inject_game_matchday_pill(raw_html, ctx, game_id, lang="en")
+            self.assertIn('id="fa-game-matchday-pill"', rendered)
+            self.assertIn(f'data-matchday-game="{game_id}"', rendered)
+            self.assertIn("Tottenham vs Manchester City", rendered)
+            main_idx = rendered.lower().find("<main")
+            pill_idx = rendered.find('id="fa-game-matchday-pill"')
+            self.assertGreater(main_idx, 0)
+            self.assertGreater(pill_idx, main_idx)
 
 
 if __name__ == "__main__":
