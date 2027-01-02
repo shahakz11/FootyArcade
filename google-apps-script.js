@@ -5298,11 +5298,17 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
   );
   let consecutiveGrounded429 = 0;
   let transient429GroundedModels = [];
+  const hardExhaustedModels = {};
   let attemptCount = 0;
 
   for (let i = 0; i < tierSteps.length; i++) {
     const step = tierSteps[i];
     const useSearch = Boolean(step && step.useSearch);
+    const stepModelKey =
+      step && typeof step.model === 'string' ? step.model.trim().toLowerCase() : '';
+    if (stepModelKey && hardExhaustedModels[stepModelKey]) {
+      continue;
+    }
     if (useSearch && skipRemainingGrounded) {
       continue;
     }
@@ -5457,16 +5463,34 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
       } else if (isHardModelExhaustion) {
         consecutiveGrounded429 = 0;
         transient429GroundedModels = [];
-        if (modelCooldownKeyForStep) {
-          safeCachePutJson_(
-            modelCooldownKeyForStep,
-            {
-              unavailable: true,
-              code: evaluated.statusCode,
-              reason: evaluated.statusCode === 404 ? 'model_not_found' : 'quota_exhausted',
-            },
-            VAR_GROUNDING_COOLDOWN_TTL_SECONDS
+        if (stepModelKey) {
+          hardExhaustedModels[stepModelKey] = true;
+        }
+        if (geminiApiKey && step && step.model) {
+          const hardCooldownPayload = {
+            unavailable: true,
+            code: evaluated.statusCode,
+            reason: evaluated.statusCode === 404 ? 'model_not_found' : 'quota_exhausted',
+          };
+          const groundedCooldownKey = buildVarGroundingCooldownCacheKey_(geminiApiKey, step.model);
+          const ungroundedCooldownKey = buildVarUngroundedCooldownCacheKey_(
+            geminiApiKey,
+            step.model
           );
+          if (groundedCooldownKey) {
+            safeCachePutJson_(
+              groundedCooldownKey,
+              hardCooldownPayload,
+              VAR_GROUNDING_COOLDOWN_TTL_SECONDS
+            );
+          }
+          if (ungroundedCooldownKey) {
+            safeCachePutJson_(
+              ungroundedCooldownKey,
+              hardCooldownPayload,
+              VAR_GROUNDING_COOLDOWN_TTL_SECONDS
+            );
+          }
         }
       } else if (isRpmQuota429) {
         // Transient per-minute rate limit: back off without blacklisting this model.
@@ -5497,16 +5521,33 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
         consecutiveGrounded429 = 0;
         transient429GroundedModels = [];
       }
-    } else if (isHardModelExhaustion && modelCooldownKeyForStep) {
-      safeCachePutJson_(
-        modelCooldownKeyForStep,
-        {
+    } else if (isHardModelExhaustion) {
+      if (stepModelKey) {
+        hardExhaustedModels[stepModelKey] = true;
+      }
+      if (geminiApiKey && step && step.model) {
+        const hardCooldownPayload = {
           unavailable: true,
           code: evaluated.statusCode,
           reason: evaluated.statusCode === 404 ? 'model_not_found' : 'quota_exhausted',
-        },
-        VAR_GROUNDING_COOLDOWN_TTL_SECONDS
-      );
+        };
+        const groundedCooldownKey = buildVarGroundingCooldownCacheKey_(geminiApiKey, step.model);
+        const ungroundedCooldownKey = buildVarUngroundedCooldownCacheKey_(geminiApiKey, step.model);
+        if (groundedCooldownKey) {
+          safeCachePutJson_(
+            groundedCooldownKey,
+            hardCooldownPayload,
+            VAR_GROUNDING_COOLDOWN_TTL_SECONDS
+          );
+        }
+        if (ungroundedCooldownKey) {
+          safeCachePutJson_(
+            ungroundedCooldownKey,
+            hardCooldownPayload,
+            VAR_GROUNDING_COOLDOWN_TTL_SECONDS
+          );
+        }
+      }
     } else if (
       evaluated &&
       evaluated.statusCode === 429 &&
@@ -5523,10 +5564,18 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
     // Check if there is at least one runnable step remaining after this one
     let hasNextRunnableStep = false;
     for (let nextIdx = i + 1; nextIdx < tierSteps.length; nextIdx++) {
-      if (!(Boolean(tierSteps[nextIdx] && tierSteps[nextIdx].useSearch) && skipRemainingGrounded)) {
-        hasNextRunnableStep = true;
-        break;
+      const nextStep = tierSteps[nextIdx];
+      const nextUseSearch = Boolean(nextStep && nextStep.useSearch);
+      const nextModelKey =
+        nextStep && typeof nextStep.model === 'string' ? nextStep.model.trim().toLowerCase() : '';
+      if (nextUseSearch && skipRemainingGrounded) {
+        continue;
       }
+      if (nextModelKey && hardExhaustedModels[nextModelKey]) {
+        continue;
+      }
+      hasNextRunnableStep = true;
+      break;
     }
 
     // Bounded jittered backoff before fallback on transient HTTP 429/503 if deadline budget permits
@@ -5557,6 +5606,81 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
     errorDetails: batchErrors.join(' | '),
     attemptIndex: 0,
   };
+}
+
+/**
+ * Context-aware guard for transfer_destination VAR verdicts.
+ * Rejects genuine loans, paid loans, loan returns, and free transfers while allowing valid paid
+ * permanent transfers that mention negated or prior loan/free wording (e.g. "not a loan",
+ * "not a free transfer", or "made permanent for €40M after an initial loan spell").
+ */
+function isTransferDestinationLoanOrFree_(varResult, canonicalParsedReason, rawParsedReason) {
+  const statText = String((varResult && varResult.stat) || '').trim();
+  const reasonText = [canonicalParsedReason || '', rawParsedReason || ''].join(' ').trim();
+  const genericLoanOrFreeRe =
+    /\b(?:loan(?:ed|s)?|free\s+transfer|free\s+agent|on\s+a\s+free|for\s+free)\b/i;
+  const negatedLoanOrFreeRe =
+    /\b(?:not\s+(?:a\s+)?(?:loan(?:\s+(?:move|deal|spell|transfer))?|on\s+loan|free\s+transfer|free\s+agent|on\s+a\s+free|for\s+free)|non[-\s]?loan)\b/gi;
+
+  // 1. Reject immediately when varResult.stat itself labels the move as a loan, free transfer,
+  //    free agent, or €0 transfer.
+  if (statText) {
+    const statWithoutNegated = statText.replace(negatedLoanOrFreeRe, ' ');
+    if (
+      /(?:^|[^\d])(?:€\s*0+(?:[.,]0+)?(?:\s*[mkb])?|0+(?:[.,]0+)?\s*€)(?=$|[^0-9.,])/i.test(
+        statText
+      ) ||
+      /^\s*free\s*$/i.test(statText) ||
+      genericLoanOrFreeRe.test(statWithoutNegated)
+    ) {
+      return true;
+    }
+  }
+
+  if (!reasonText) {
+    return false;
+  }
+
+  // 2. Extract numeric transfer fee across fee_amount, stat, and parsed reason text.
+  const feeAmount = parseNumericFee(
+    varResult && varResult.fee_amount,
+    [statText, reasonText].join(' ')
+  );
+
+  // 3. Strip explicit negated loan/free phrases before affirmative & fallback checks.
+  const withoutNegated = reasonText.replace(negatedLoanOrFreeRe, ' ');
+
+  // 4. Reject immediately on affirmative loan, paid-loan, or loan-return phrases even when a
+  //    positive loan fee exists.
+  const affirmativeLoanOrReturnRe =
+    /\b(?:on\s+loan|loan\s+fee|loan\s+move|loan\s+deal|loan\s+transfer|loaned\s+(?:to|from|out|by)|sent\s+on\s+loan|joined\s+on\s+loan|signed\s+on\s+loan|moved\s+on\s+loan|loan\s+return|returned\s+from\s+(?:a\s+|his\s+|their\s+)?loan|end\s+of\s+loan|recalled\s+from\s+loan)\b/i;
+  if (affirmativeLoanOrReturnRe.test(withoutNegated)) {
+    return true;
+  }
+
+  // 5. Strip prior-loan clauses only when a verified positive fee or explicit permanent-transfer
+  //    wording is present and no affirmative loan phrase matched.
+  let sanitizedReason = withoutNegated;
+  const hasExplicitPermanentWording =
+    /\b(?:permanent(?:ly)?|made\s+permanent|bought\s+permanently|triggered\s+(?:the\s+)?(?:buy|purchase)\s+option|exercised\s+(?:the\s+)?(?:buy|purchase)\s+option|loan[-\s]+to[-\s]+permanent)\b/i.test(
+      sanitizedReason
+    );
+  if (feeAmount > 0 || hasExplicitPermanentWording) {
+    const priorLoanClauseRe =
+      /\b(?:(?:after|following)\s+(?:an?\s+)?(?:initial\s+|previous\s+|prior\s+|earlier\s+|season[-\s]*long\s+|successful\s+|brief\s+|short\s+)?loan(?:\s+(?:spell|stint|period|stay|deal|move))?|loan[-\s]+to[-\s]+permanent)\b/gi;
+    sanitizedReason = sanitizedReason.replace(priorLoanClauseRe, ' ');
+  }
+
+  // 6. Trigger td_loan_or_free when remaining sanitized text matches loan/free wording or when
+  //    feeAmount <= 0 with an unnegated loan/free phrase.
+  if (genericLoanOrFreeRe.test(sanitizedReason)) {
+    return true;
+  }
+  if (feeAmount <= 0 && genericLoanOrFreeRe.test(withoutNegated)) {
+    return true;
+  }
+
+  return false;
 }
 
 /**
@@ -6267,15 +6391,11 @@ function handleVarCheck(payload) {
           const yearMismatch = Boolean(
             requiredYear && (!returnedYear || returnedYear !== requiredYear)
           );
-          const transferEvidenceText = [
-            varResult.stat || '',
-            canonicalParsedReason || '',
-            rawParsedReason || '',
-          ].join(' ');
-          const isLoanOrFreeTransfer =
-            /\b(?:loan(?:ed|s)?|free\s+transfer|free\s+agent|on\s+a\s+free|for\s+free)\b/i.test(
-              transferEvidenceText
-            );
+          const isLoanOrFreeTransfer = isTransferDestinationLoanOrFree_(
+            varResult,
+            canonicalParsedReason,
+            rawParsedReason
+          );
           if (!requiredDestClub || !fromMatchesGuess || !toMatchesDest) {
             varResult.accepted = false;
             setVarGuardReason_(varResult, locale, 'td_club_mismatch', {

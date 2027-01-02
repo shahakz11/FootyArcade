@@ -3918,6 +3918,113 @@ function testVarPromptParityQualifiersTransferGuardsCacheAndLock() {
     )
   );
 
+  // 4b. Context-aware Transfer Destination loan/free guard: paid permanent moves with negated or
+  // prior loan wording pass, while paid loans, free transfers, and loan returns still fail closed
+  const tdLoanGuardExpectedReason =
+    'Only paid permanent senior transfers qualify in Transfer Destination (loans and free transfers are excluded).';
+  const tdAcceptedCases = [
+    {
+      label: 'paid permanent transfer with negated loan wording',
+      puzzleNum: 206,
+      fee_amount: 25000000,
+      stat: '€25M',
+      reason: 'Permanent €25M transfer, not a loan.',
+    },
+    {
+      label: 'paid permanent transfer after initial loan spell',
+      puzzleNum: 207,
+      fee_amount: 40000000,
+      stat: '€40M',
+      reason: 'Made permanent for €40M after an initial loan spell.',
+    },
+    {
+      label: 'paid permanent transfer with negated free transfer wording',
+      puzzleNum: 208,
+      fee_amount: 25000000,
+      stat: '€25M',
+      reason: 'Signed for a €25M fee, not a free transfer.',
+    },
+  ];
+  for (const tc of tdAcceptedCases) {
+    const { response } = invokeVarCheck(
+      {
+        gameId: 'transfer_destination',
+        puzzleNum: tc.puzzleNum,
+        destination_club: 'Arsenal',
+        transfer_year: '2024',
+        theme: `Test Player ${tc.puzzleNum}`,
+        guess: 'Brentford',
+        context: `Transfer Destination Step 1 (2024): Test Player ${tc.puzzleNum} transferred TO Arsenal.`,
+      },
+      {
+        accepted: true,
+        from_club: 'Brentford',
+        to_club: 'Arsenal',
+        year: '2024',
+        fee_amount: tc.fee_amount,
+        stat: tc.stat,
+        reason: tc.reason,
+      }
+    );
+    assert.strictEqual(
+      response.accepted,
+      true,
+      `transfer_destination must accept ${tc.label} (got reason: ${response.reason})`
+    );
+  }
+
+  const tdRejectedCases = [
+    {
+      label: 'paid loan with loan fee',
+      puzzleNum: 209,
+      fee_amount: 5000000,
+      stat: '€5M',
+      reason: 'Joined on loan for a €5M loan fee in 2024.',
+    },
+    {
+      label: 'free transfer without loan stat label',
+      puzzleNum: 210,
+      fee_amount: 0,
+      stat: '',
+      reason: 'Joined on a free transfer in 2024.',
+    },
+    {
+      label: 'loan return',
+      puzzleNum: 211,
+      fee_amount: 0,
+      stat: '',
+      reason: 'Returned from loan in 2024.',
+    },
+  ];
+  for (const tc of tdRejectedCases) {
+    const result = invokeVarCheck(
+      {
+        gameId: 'transfer_destination',
+        puzzleNum: tc.puzzleNum,
+        destination_club: 'Arsenal',
+        transfer_year: '2024',
+        theme: `Test Player ${tc.puzzleNum}`,
+        guess: 'Brentford',
+        context: `Transfer Destination Step 1 (2024): Test Player ${tc.puzzleNum} transferred TO Arsenal.`,
+      },
+      {
+        accepted: true,
+        from_club: 'Brentford',
+        to_club: 'Arsenal',
+        year: '2024',
+        fee_amount: tc.fee_amount,
+        stat: tc.stat,
+        reason: tc.reason,
+      }
+    );
+    assertRejectedCleanly(`transfer_destination ${tc.label}`, result);
+    assert.strictEqual(
+      result.response.reason,
+      tdLoanGuardExpectedReason,
+      `transfer_destination ${tc.label} must return td_loan_or_free reason`
+    );
+  }
+
   // 5. Cache key transliteration for non-decomposing Latin characters
   const cacheTranslitPairs = [
     ['Martin Ødegaard', 'Martin Odegaard', 'martin_odegaard'],
